@@ -1751,6 +1751,7 @@
 	/* Dialogs fill the screen less a margin; their fixed desktop sizes are inline. */
 	.kb-dialog {
 		width: calc(100vw - 16px) !important;
+		max-width: none;
 		max-height: calc(100dvh - 16px);
 	}
 }

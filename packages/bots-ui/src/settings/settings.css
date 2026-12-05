@@ -15,8 +15,13 @@
 	flex-direction: column;
 	gap: var(--kb-space-2);
 	width: 198px;
-	padding: var(--kb-space-16) var(--kb-space-12);
+	/* The bottom clears the fade below, so the last section scrolls fully into view in a short window. */
+	padding: var(--kb-space-16) var(--kb-space-12) 28px;
 	overflow-y: auto;
+	overscroll-behavior: contain;
+	/* In a window too short for every section, the list fades out at the bottom edge instead of being cut there, which
+	   says there is more below. With room to spare nothing reaches the fade. */
+	mask-image: linear-gradient(to bottom, black calc(100% - 24px), transparent);
 }
 .kb-settings-nav__item {
 	display: flex;
@@ -24,7 +29,8 @@
 	align-items: center;
 	gap: 9px;
 	width: 173px;
-	height: 32px;
+	/* At least the measured 32px: a label made larger (browser text size, a longer word) grows the row, never spills. */
+	min-height: 32px;
 	padding: 7px 9px;
 	border: 0;
 	border-radius: var(--kb-radius-sm);
@@ -36,17 +42,35 @@
 	letter-spacing: var(--kb-tracking-wide);
 	text-align: start;
 	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
 	transition: background-color var(--kb-duration-hover) var(--kb-ease-hover);
 }
-.kb-settings-nav__item:hover {
-	background-color: var(--kb-color-fill);
+/* Sections that belong together sit together: the space between groups is several times the space inside one. */
+.kb-settings-nav__item[data-group-start] {
+	margin-top: var(--kb-space-12);
+}
+/* Only a real pointer hovers: on touch a tapped row would keep the wash and read as a second selected section. */
+@media (hover: hover) {
+	.kb-settings-nav__item:hover {
+		background-color: var(--kb-color-fill);
+	}
 }
 .kb-settings-nav__item[aria-current="page"] {
 	background-color: var(--kb-color-fill-active);
 }
 .kb-settings-nav__icon {
 	display: inline-flex;
+	flex: none;
 	color: var(--kb-color-text-secondary);
+	transition: color var(--kb-duration-hover) var(--kb-ease-hover);
+}
+/* The open section's icon takes the text colour too, so it is marked by more than a wash a shade off the hover's. */
+.kb-settings-nav__item[aria-current="page"] .kb-settings-nav__icon {
+	color: var(--kb-color-text);
+}
+.kb-settings-nav__label {
+	min-width: 0;
+	overflow-wrap: anywhere;
 }
 /* The phone's section picker; the side nav does this job on wider screens. */
 .kb-settings-picker {
@@ -75,6 +99,8 @@
 	flex: 1;
 	min-height: 0;
 	overflow-y: auto;
+	/* Scrolling past the end of a section stops here; it never moves the chat behind the dialog. */
+	overscroll-behavior: contain;
 	/* Reserved whether or not the page scrolls, so cards keep one width from section to section. */
 	scrollbar-gutter: stable;
 	/* Rows fade out under the dialog's edge instead of being cut; the content's bottom padding clears the last one. */
@@ -422,6 +448,7 @@
 	color: var(--kb-color-text-tertiary);
 	font-size: var(--kb-font-size-xs);
 	line-height: var(--kb-line-height-xs);
+	text-wrap: pretty;
 }
 .kb-set-card {
 	padding: var(--kb-space-8) 0;
@@ -464,6 +491,8 @@
 	color: var(--kb-color-text-secondary);
 	line-height: var(--kb-line-height-sm);
 	letter-spacing: var(--kb-tracking-tight);
+	/* No lone word on a hint's last line. */
+	text-wrap: pretty;
 }
 .kb-set-row__control {
 	display: flex;
@@ -580,8 +609,11 @@
 	display: flex;
 	align-items: center;
 	gap: var(--kb-space-8);
+	min-width: 0;
 	color: var(--kb-color-text-secondary);
 	line-height: var(--kb-line-height-sm);
+	/* A long address breaks inside itself rather than running under the buttons beside it. */
+	overflow-wrap: anywhere;
 }
 .kb-account-card__actions {
 	display: flex;
@@ -614,6 +646,8 @@
 	font-size: var(--kb-font-size-sm);
 	line-height: var(--kb-line-height-sm);
 	letter-spacing: var(--kb-tracking-wide);
+	/* "API keys 1" is one label: it never breaks between its words and its count. */
+	white-space: nowrap;
 	cursor: pointer;
 }
 .kb-vault__tab[aria-selected="true"] {
@@ -1056,9 +1090,15 @@
 	background-color: var(--kb-color-border);
 }
 
-/* Phone width (MobileNav's PHONE_QUERY): a row's control goes under its text instead of squeezing it to a word a line
-   and running off the edge (an API key field, Save and Sign in side by side). */
-@media (width <= 639px) {
+/* The page column is a container: its rows follow the width they get, not the window's. A tablet-width window keeps
+   the nav beside a narrower page, and that page wraps its rows as a phone does. */
+.kb-settings-panel__body {
+	container: kb-settings-page / inline-size;
+}
+
+/* A narrow page: a row's control goes under its text instead of squeezing it to a word a line and running off the
+   edge (an API key field, Save and Sign in side by side). */
+@container kb-settings-page (width < 600px) {
 	/* A section heading's control (the provider search) goes under the heading and its hint, at full width. */
 	.kb-set-section__head {
 		flex-wrap: wrap;
@@ -1088,6 +1128,123 @@
 		flex-wrap: wrap;
 		justify-content: flex-start;
 	}
+	/* The plan card's picture would squeeze its words into a column a word wide: the words take the row alone. */
+	.kb-plan-card__art {
+		display: none;
+	}
+	.kb-plan-card__copy {
+		width: auto;
+	}
+	/* A short control (a select, a toggle) stays beside its words; a wide one wraps under them, right-aligned. */
+	.kb-set-row {
+		flex-wrap: wrap;
+	}
+	.kb-set-row__copy {
+		flex: 1 1 160px;
+	}
+	/* A row with only a short title (Telegram's Bot) sizes its words to themselves, so its controls fit beside them. */
+	.kb-set-row:not(:has(.kb-set-row__hint)) .kb-set-row__copy {
+		flex-basis: auto;
+	}
+	/* Payments' limits stay one row per bot: the name takes what the two fields leave, cut short if it must be. */
+	.kb-set-row:has(.kb-limits) {
+		flex-wrap: nowrap;
+	}
+	.kb-set-row:has(.kb-limits) .kb-set-row__copy {
+		flex: 1 1 0;
+		min-width: 0;
+	}
+	.kb-set-row:has(.kb-limits) .kb-set-row__title span {
+		min-width: 0;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+	.kb-set-row:has(.kb-limits) .kb-set-row__control {
+		flex: none;
+		margin-left: 0;
+	}
+	/* Narrower fields leave the bot's name room to be read (beats the base rule further down this file). */
+	.kb-set-row .kb-limits {
+		grid-template-columns: repeat(2, 80px);
+	}
+	/* An address is the row's content: on a narrow page it wraps to a second line rather than being cut. */
+	.kb-set-address {
+		white-space: normal;
+	}
+	.kb-set-address__part {
+		white-space: nowrap;
+	}
+	/* The header names the columns in a word each. */
+	.kb-limits__head .kb-limits__long {
+		display: none;
+	}
+	.kb-limits__head .kb-limits__short {
+		display: inline;
+		white-space: nowrap;
+	}
+
+	/* A row with a hint (a provider, a model choice) gives its words the full width; the control goes under them. */
+	.kb-set-row:has(.kb-set-row__hint):not(
+			:has(.kb-set-row__control > .kb-switch, .kb-set-row__control > .kb-hover-actions__button, .kb-set-row__control > .kb-icon-button)
+		)
+		.kb-set-row__copy {
+		flex-basis: 100%;
+	}
+	.kb-set-row__control {
+		flex: 0 1 auto;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		min-width: 0;
+		margin-left: auto;
+	}
+	.kb-set-inline--wrap {
+		flex: 1 1 100%;
+	}
+	.kb-set-inline .kb-input {
+		flex: 1 1 140px;
+		min-width: 0;
+	}
+	/* The vault's kind tabs fill the row (a tab that does not fit starts a second one); its search box goes on a line
+	   of its own. */
+	.kb-vault__bar {
+		flex-wrap: wrap;
+		height: auto;
+		margin-bottom: 0;
+	}
+	.kb-vault__tabs {
+		flex-wrap: wrap;
+	}
+	.kb-vault__search {
+		flex: 1 1 100%;
+		margin-left: 0;
+	}
+	.kb-vault__search input {
+		flex: 1;
+		width: auto;
+	}
+}
+
+/* The account card's three buttons take most of the desktop page: on anything narrower they get a row of their own
+   under the name and address, which keep the card's width. */
+@container kb-settings-page (width < 672px) {
+	.kb-account-card {
+		flex-wrap: wrap;
+	}
+	.kb-account-card__body {
+		flex: 1 1 0;
+	}
+	.kb-account-card__meta {
+		flex-wrap: wrap;
+	}
+	.kb-account-card__actions {
+		flex: 1 1 100%;
+		flex-wrap: wrap;
+	}
+}
+
+/* Phone width (MobileNav's PHONE_QUERY): the dialog itself changes shape. */
+@media (width <= 639px) {
 	/* The nav gives way to the section picker above the page (here, not in shell.css: this file loads later and its
 	   desktop rules would win). The picker stops short of the dialog's close button. */
 	.kb-settings-dialog__layout {
@@ -1131,118 +1288,12 @@
 		overflow: hidden;
 		scrollbar-gutter: stable;
 	}
-	/* Name and address get the card's width; the buttons wrap onto a row of their own under them. */
-	.kb-account-card {
-		flex-wrap: wrap;
-	}
-	.kb-account-card__body {
-		flex: 1 1 0;
-	}
-	.kb-account-card__meta {
-		flex-wrap: wrap;
-		overflow-wrap: anywhere;
-	}
-	.kb-account-card__actions {
-		flex: 1 1 100%;
-		flex-wrap: wrap;
-	}
 	.kb-settings-panel__header {
 		height: auto;
 		padding: var(--kb-space-12) var(--kb-space-16) var(--kb-space-4);
 	}
 	.kb-settings-panel__content {
 		padding: var(--kb-space-16);
-	}
-	/* The plan card's picture would squeeze its words into a column a word wide: the words take the row alone. */
-	.kb-plan-card__art {
-		display: none;
-	}
-	.kb-plan-card__copy {
-		width: auto;
-	}
-	/* A short control (a select, a toggle) stays beside its words; a wide one wraps under them, right-aligned. */
-	.kb-set-row {
-		flex-wrap: wrap;
-	}
-	.kb-set-row__copy {
-		flex: 1 1 160px;
-	}
-	/* A row with only a short title (Telegram's Bot) sizes its words to themselves, so its controls fit beside them. */
-	.kb-set-row:not(:has(.kb-set-row__hint)) .kb-set-row__copy {
-		flex-basis: auto;
-	}
-	/* Payments' limits stay one row per bot: the name takes what the two fields leave, cut short if it must be. */
-	.kb-set-row:has(.kb-limits) {
-		flex-wrap: nowrap;
-	}
-	.kb-set-row:has(.kb-limits) .kb-set-row__copy {
-		flex: 1 1 0;
-		min-width: 0;
-	}
-	.kb-set-row:has(.kb-limits) .kb-set-row__title span {
-		min-width: 0;
-		overflow: hidden;
-		white-space: nowrap;
-		text-overflow: ellipsis;
-	}
-	.kb-set-row:has(.kb-limits) .kb-set-row__control {
-		flex: none;
-		margin-left: 0;
-	}
-	/* Narrower fields leave the bot's name room to be read (beats the base rule further down this file). */
-	.kb-set-row .kb-limits {
-		grid-template-columns: repeat(2, 80px);
-	}
-	/* An address is the row's content: on a phone it wraps to a second line rather than being cut. */
-	.kb-set-address {
-		white-space: normal;
-	}
-	.kb-set-address__part {
-		white-space: nowrap;
-	}
-	/* The header names the columns in a word each. */
-	.kb-limits__head .kb-limits__long {
-		display: none;
-	}
-	.kb-limits__head .kb-limits__short {
-		display: inline;
-		white-space: nowrap;
-	}
-
-	/* A row with a hint (a provider, a model choice) gives its words the full width; the control goes under them. */
-	.kb-set-row:has(.kb-set-row__hint):not(
-			:has(.kb-set-row__control > .kb-switch, .kb-set-row__control > .kb-hover-actions__button, .kb-set-row__control > .kb-icon-button)
-		)
-		.kb-set-row__copy {
-		flex-basis: 100%;
-	}
-	.kb-set-row__control {
-		flex: 0 1 auto;
-		flex-wrap: wrap;
-		justify-content: flex-end;
-		min-width: 0;
-		margin-left: auto;
-	}
-	.kb-set-inline--wrap {
-		flex: 1 1 100%;
-	}
-	.kb-set-inline .kb-input {
-		flex: 1 1 140px;
-		min-width: 0;
-	}
-	/* The vault's kind tabs fill the row; its search box goes on a line of its own. */
-	.kb-vault__bar {
-		flex-wrap: wrap;
-		height: auto;
-		margin-bottom: 0;
-	}
-	.kb-vault__search {
-		flex: 1 1 100%;
-		margin-left: 0;
-	}
-	.kb-vault__search input {
-		flex: 1;
-		width: auto;
 	}
 }
 

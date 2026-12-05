@@ -41,13 +41,17 @@ export type SettingsView = SettingsSection | "activity";
 
 type NavId = Exclude<SettingsView, "billing">;
 
-/** The sections, in nav order; billing opens the Usage & billing page. */
+/**
+ * The sections, in nav order; billing opens the Usage & billing page. `groupStart` opens a group in the nav: your
+ * account and its computer, then money, then what connects to the bots, then the activity log.
+ */
 export const SETTINGS_NAV: {
 	id: NavId;
 	label: string;
 	icon: ReactNode;
 	page: () => ReactNode;
 	action?: () => ReactNode;
+	groupStart?: true;
 }[] = [
 	{ id: "account", label: "General", icon: <Settings size={15} />, page: () => <Account /> },
 	{ id: "computer", label: "Computer", icon: <Monitor size={15} />, page: () => <ComputerSettings /> },
@@ -58,6 +62,7 @@ export const SETTINGS_NAV: {
 		id: "usage",
 		label: "Usage & billing",
 		icon: <BarChart3 size={15} />,
+		groupStart: true,
 		page: () => (
 			<>
 				<Usage />
@@ -66,7 +71,13 @@ export const SETTINGS_NAV: {
 		),
 	},
 	{ id: "payments", label: "Payments", icon: <Wallet size={15} />, page: () => <Payments /> },
-	{ id: "channels", label: "Chat apps", icon: <MessageCircle size={15} />, page: () => <Channels /> },
+	{
+		id: "channels",
+		label: "Chat apps",
+		icon: <MessageCircle size={15} />,
+		page: () => <Channels />,
+		groupStart: true,
+	},
 	// After the sections the reference app has, so theirs keep their places.
 	{ id: "providers", label: "AI providers", icon: <Sparkles size={15} />, page: () => <ProviderSettings /> },
 	{
@@ -77,7 +88,13 @@ export const SETTINGS_NAV: {
 		action: () => <AddGitHubApp />,
 	},
 	{ id: "api", label: "API & agents", icon: <Terminal size={15} />, page: () => <ApiKeys /> },
-	{ id: "activity", label: "Activity", icon: <ActivityIcon size={15} />, page: () => <Activity /> },
+	{
+		id: "activity",
+		label: "Activity",
+		icon: <ActivityIcon size={15} />,
+		page: () => <Activity />,
+		groupStart: true,
+	},
 ];
 
 const open = (id: NavId) => navigate(id === "activity" ? { name: "activity" } : { name: "settings", section: id });
@@ -115,10 +132,13 @@ export function SettingsDialog({ view, onClose }: { view: SettingsView; onClose:
 								className="kb-settings-nav__item"
 								aria-current={active ? "page" : undefined}
 								data-ref={ref}
+								data-group-start={item.groupStart ? "" : undefined}
 								onClick={() => open(item.id)}
 							>
-								<span className="kb-settings-nav__icon">{item.icon}</span>
-								<span>{item.label}</span>
+								<span className="kb-settings-nav__icon" aria-hidden>
+									{item.icon}
+								</span>
+								<span className="kb-settings-nav__label">{item.label}</span>
 							</button>
 						);
 					})}
@@ -146,7 +166,8 @@ export function SettingsDialog({ view, onClose }: { view: SettingsView; onClose:
 						</h2>
 						{current.action?.()}
 					</header>
-					<div className="kb-settings-panel__body" data-ref="settings-body">
+					{/* Keyed by section, so a section opens at its top rather than at the last one's scroll position. */}
+					<div className="kb-settings-panel__body" data-ref="settings-body" key={current.id}>
 						<div className="kb-settings-panel__content">{current.page()}</div>
 					</div>
 				</section>
