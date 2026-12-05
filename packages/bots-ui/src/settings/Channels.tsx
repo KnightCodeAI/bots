@@ -4,11 +4,12 @@
 // message is for (by name, or the router's pick), or stays pinned to one bot; group conversations have a listening
 // mode and rules. The account has one email address its bots all send from; the model that routes is chosen here.
 import type { Bot, ChannelLink, ModelRef } from "@knightcode/bots-protocol";
-import { Copy, Trash2, X } from "../icons/index.ts";
+import { Trash2, X } from "../icons/index.ts";
 import { useState } from "react";
 import { ModelPicker, modelKey, useModels } from "../bot/ModelPicker.tsx";
 import { formatTime } from "../chat/layout.ts";
 import { Button } from "../primitives/Button.tsx";
+import { CopyButton } from "../primitives/CopyButton.tsx";
 import { Input } from "../primitives/Input.tsx";
 import { Select } from "../primitives/Select.tsx";
 import { useBots, useResource, useStore } from "../state/store.ts";
@@ -53,7 +54,7 @@ export function Channels() {
 						<SettingsRow
 							title="Your bots' address"
 							hint={<Address address={data.address} />}
-							control={<CopyButton text={data.address} />}
+							control={<CopyAddress text={data.address} />}
 						/>
 					) : (
 						<SettingsRow
@@ -169,18 +170,8 @@ function Address({ address }: { address: string }) {
 	);
 }
 
-function CopyButton({ text }: { text: string }) {
-	return (
-		<button
-			type="button"
-			className="kb-hover-actions__button"
-			aria-label={`Copy ${text}`}
-			title="Copy address"
-			onClick={() => void navigator.clipboard?.writeText(text)}
-		>
-			<Copy size={14} />
-		</button>
-	);
+function CopyAddress({ text }: { text: string }) {
+	return <CopyButton text={text} label={`Copy ${text}`} title="Copy address" />;
 }
 
 /** The model that picks a bot for a message naming none: the owner's choice, else the main bot's own model. */

@@ -3,7 +3,8 @@
 import type { ApiKey, ApiTask } from "@knightcode/bots-protocol";
 import { useState } from "react";
 import { formatAge } from "../chat/layout.ts";
-import { Check, Copy, Plus } from "../icons/index.ts";
+import { Plus } from "../icons/index.ts";
+import { CopyButton } from "../primitives/CopyButton.tsx";
 import { Badge } from "../primitives/Badge.tsx";
 import { Button } from "../primitives/Button.tsx";
 import { Checkbox } from "../primitives/Checkbox.tsx";
@@ -246,29 +247,17 @@ function ShowKeyDialog({ made, onClose }: { made: { key: string; apiKey: ApiKey 
 /** Text in a code box with a copy button. */
 function CopyBlock({ text, label }: { text: string; label: string }) {
 	const toast = useToast();
-	const [copied, setCopied] = useState(false);
 	return (
 		<div className="kb-api-code">
 			<pre aria-label={label}>{text}</pre>
-			<button
-				type="button"
-				className="kb-hover-actions__button"
-				aria-label={`Copy ${label.toLowerCase()}`}
+			<CopyButton
+				text={text}
+				label={`Copy ${label.toLowerCase()}`}
 				title="Copy"
-				onClick={() =>
-					void navigator.clipboard
-						?.writeText(text)
-						.then(() => {
-							setCopied(true);
-							setTimeout(() => setCopied(false), 1500);
-						})
-						.catch(() =>
-							toast({ text: "Copying was blocked", detail: "Select the text and copy it.", tone: "warning" }),
-						)
+				onBlocked={() =>
+					toast({ text: "Copying was blocked", detail: "Select the text and copy it.", tone: "warning" })
 				}
-			>
-				{copied ? <Check size={14} /> : <Copy size={14} />}
-			</button>
+			/>
 		</div>
 	);
 }

@@ -1,15 +1,15 @@
 // Usage: the plan, this month's computer hours against what the plan includes, the spending limit for credits, and what
 // each bot used. Model costs are the providers' own; the user pays them directly.
-import type { Billing, Bot, UsageRow } from "@knightcode/bots-protocol";
+import type { Billing } from "@knightcode/bots-protocol";
 import { useEffect, useRef, useState } from "react";
 import { BotAvatarView } from "../avatar/BotAvatarView.tsx";
 import { Button } from "../primitives/Button.tsx";
 import { Input } from "../primitives/Input.tsx";
 import { Select } from "../primitives/Select.tsx";
+import { SettingsSection } from "../settings/parts.tsx";
 import { navigate } from "../shell/routes.ts";
 import { useBots, useResource, useStore } from "../state/store.ts";
-import { formatDay } from "../chat/layout.ts";
-import { UsageCaps } from "./UsageCaps.tsx";
+import { ModelUse } from "./ModelUse.tsx";
 import { around, paceOf, utcMonth } from "./pace.ts";
 import { PaceMark } from "./PaceMark.tsx";
 
@@ -170,7 +170,6 @@ export function PlanCard() {
 
 /** The usage page. */
 export function Usage() {
-	const store = useStore();
 	const {
 		data: billing,
 		error: billingError,
@@ -208,20 +207,18 @@ export function Usage() {
 	const pace = paceOf({ ...month, now: now.getTime(), used, total: included });
 	const plan = billing?.plan ?? "none";
 	const subscribed = plan === "active" || plan === "trial";
-	const planHint = billing.endsAt
-		? `Cancelled, ends on ${formatDay(billing.endsAt)}.`
-		: plan === "trial" && billing?.trialEndsAt
-			? `Trial ends on ${formatDay(billing.trialEndsAt)}.`
-			: billing?.renewsAt
-				? `Renews on ${formatDay(billing.renewsAt)}.`
-				: plan === "lapsed"
-					? "Your plan has lapsed."
-					: "";
 	return (
 		<>
 			<PlanCard />
-			<div className="kb-usage-section" data-ref="usage-section">
-				<section className="kb-usage-block">
+			<SettingsSection
+				title="Computer"
+				hint={
+					subscribed
+						? "Hours are included with your plan. Past them, the computer runs on credits."
+						: "Computer hours come with the plan, and its free trial includes some. Without a plan, the computer runs on credits."
+				}
+			>
+				<div className="kb-usage-section" data-ref="usage-section">
 					<div className="kb-usage-meter-card">
 						<div className="kb-usage-meter" data-ref="usage-meter">
 							<div className="kb-usage-meter__top">
@@ -260,103 +257,24 @@ export function Usage() {
 								</span>
 							</div>
 						</div>
-					</div>
-					<p className="kb-usage-note">
-						{subscribed
-							? "Included with your plan. Past it, the computer runs on credits."
-							: "Computer hours come with the plan, and its free trial includes some. Without a plan, the computer runs on credits."}
-					</p>
-				</section>
-				<section className="kb-usage-block">
-					<div className="kb-usage-card kb-usage-card--rows">
-						<div className="kb-usage-row">
+						<div className="kb-usage-row kb-usage-spend">
 							<div className="kb-usage-row__copy">
 								<span>Spending limit</span>
 								<span className="kb-usage-row__hint">
-									Monthly limit on computer credits. Bot purchases have their own limits in Payments.
+									Most credits the computer may use in a month. Bot purchases have their own limits in Payments.
 								</span>
 							</div>
 							<SpendingLimit value={billing.spendingLimit ?? null} />
 						</div>
 					</div>
-				</section>
-				<section className="kb-usage-block">
-					<h3 className="kb-usage-block__title">Manage plan</h3>
-					<div className="kb-usage-card kb-usage-card--plan">
-						<div className="kb-usage-row kb-usage-row--plain" data-ref="settings-row">
-							<div className="kb-usage-row__copy">
-								{/* Without a plan the hint already says so: the title does not repeat "None". */}
-								<span>{plan === "none" ? "No plan" : `Current plan: ${PLAN_LABELS[plan]}`}</span>
-								<span className="kb-usage-row__hint">
-									{[planHint, `${formatCredits(billing?.credits ?? 0)} in credits.`].filter(Boolean).join(" ")}
-								</span>
-							</div>
-						</div>
-						<div className="kb-usage-row kb-usage-row--plain">
-							<span>Credits, top-ups and receipts</span>
-							<Button variant="subtle" size="sm" onClick={showBilling}>
-								Top up
-							</Button>
-						</div>
-					</div>
-				</section>
-			</div>
-			{bots && <UsageCaps bots={bots.bots} />}
+				</div>
+			</SettingsSection>
 			{/* After the bots load, so each row shows its bot's name rather than its id. */}
-			{bots && archived && (
-				<UsageByBot
-					rows={usage?.rows ?? []}
-					bots={[...bots.bots, ...archived.bots.map((bot) => ({ ...bot, name: `${bot.name} (archived)` }))]}
-				/>
-			)}
+			{bots && archived && <ModelUse bots={bots.bots} archived={archived.bots} rows={usage?.rows ?? []} />}
 		</>
-	);
-}
-
-const PLAN_LABELS = { none: "None", trial: "Trial", active: "KnightCode Bots", lapsed: "Lapsed" } as const;
-
-/** Runs, tokens and the providers' reported cost per bot over the last 30 days. */
-function UsageByBot({ rows, bots }: { rows: UsageRow[]; bots: Bot[] }) {
-	const byBot = new Map<string, { runs: number; tokens: number; cost: number }>();
-	for (const row of rows) {
-		const total = byBot.get(row.botId) ?? { runs: 0, tokens: 0, cost: 0 };
-		total.runs += row.runs;
-		total.tokens += row.inputTokens + row.outputTokens;
-		total.cost += row.costUsd;
-		byBot.set(row.botId, total);
-	}
-	if (byBot.size === 0) return null;
-	return (
-		<section className="kb-usage-block">
-			<h3 className="kb-usage-block__title">Last 30 days, by bot</h3>
-			<table className="kb-usage-table">
-				<thead>
-					<tr>
-						<th scope="col">Bot</th>
-						<th scope="col">Runs</th>
-						<th scope="col">Tokens</th>
-						<th scope="col">Provider cost</th>
-					</tr>
-				</thead>
-				<tbody>
-					{[...byBot].map(([botId, total]) => (
-						<tr key={botId}>
-							<td>{bots.find((b) => b.id === botId)?.name ?? "A deleted bot"}</td>
-							<td>{total.runs}</td>
-							<td>{total.tokens.toLocaleString()}</td>
-							<td>{formatCredits(total.cost)}</td>
-						</tr>
-					))}
-				</tbody>
-			</table>
-		</section>
 	);
 }
 
 function formatHours(hours: number): string {
 	return `${Math.round(hours * 10) / 10} h`;
-}
-
-function formatCredits(dollars: number): string {
-	return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(dollars);
 }

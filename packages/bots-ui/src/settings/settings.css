@@ -87,9 +87,9 @@
 	height: 62px;
 	padding: 32px 54px 6px 32px;
 }
+/* The title starts on the cards' edge: no card reaches past the page's own heading. */
 .kb-settings-panel__title {
 	margin: 0;
-	padding-left: var(--kb-space-8);
 	font-size: var(--kb-font-size-xl);
 	line-height: 24px;
 	font-weight: var(--kb-font-weight-medium);
@@ -110,8 +110,9 @@
 	display: flex;
 	flex-direction: column;
 	gap: 28px;
-	/* The bottom clears the body's 24px fade, so the last control can scroll fully into view. */
-	padding: 22px 32px 46px;
+	/* The bottom clears the body's 24px fade, so the last control can scroll fully into view. The right side is 8px
+	   short of the left because the body reserves a scrollbar gutter beside it: the cards sit evenly in the panel. */
+	padding: 22px 24px 46px 32px;
 	font-size: var(--kb-font-size-sm);
 	line-height: normal;
 }
@@ -180,7 +181,7 @@
 }
 .kb-usage-block__title {
 	margin: 0 0 2px;
-	padding: 0 var(--kb-space-4) 0 14px;
+	padding: 0 var(--kb-space-4) 0 0;
 	color: var(--kb-color-text-secondary);
 	font-size: var(--kb-font-size-xs);
 	line-height: var(--kb-line-height-xs);
@@ -268,7 +269,7 @@
 }
 .kb-usage-note {
 	margin: 0;
-	padding: 0 var(--kb-space-4) 0 14px;
+	padding: 0 var(--kb-space-4) 0 0;
 	color: var(--kb-color-text-tertiary);
 	font-size: 11px;
 	line-height: 16px;
@@ -374,13 +375,14 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: var(--kb-space-16);
-	padding: 0 var(--kb-space-4) 0 14px;
+	/* Headings start on the cards' edge, so no card reaches past the words that name it; rows keep their 14px inside. */
+	padding: 0 var(--kb-space-4) 0 0;
 }
-/* A note set straight in a section or page (not under a heading) keeps the headings' inset. */
+/* A note set straight in a section or page (not under a heading) starts on the headings' edge too. */
 .kb-set-section > .kb-set-section__hint,
 .kb-settings-panel__content > .kb-set-section__hint {
 	margin: 0;
-	padding: 0 14px;
+	padding: 0;
 }
 .kb-set-section__head--hint {
 	align-items: flex-end;
@@ -564,6 +566,87 @@
 	line-height: var(--kb-line-height-sm);
 }
 
+/* A setting in your own words (SettingsNote): the card is the field. Its words start on the rows' 14px inset, it
+   grows with them up to a scroll, and focus draws the card's edge in the 3:1 control colour instead of a box inside. */
+.kb-set-note {
+	display: flex;
+	flex-direction: column;
+	padding: 0;
+	transition: box-shadow var(--kb-duration-hover) var(--kb-ease-hover);
+}
+.kb-set-note:focus-within {
+	box-shadow: 0 0 0 1px var(--kb-color-text-tertiary);
+	/* Forced colours drop shadows; a transparent outline is drawn in the system colour instead. */
+	outline: 1px solid transparent;
+}
+.kb-textarea.kb-set-note__field {
+	min-height: 0;
+	padding: 12px 14px 4px;
+	border: 0;
+	border-radius: 14px 14px 0 0;
+	background: transparent;
+	text-wrap: pretty;
+}
+@supports (field-sizing: content) {
+	.kb-textarea.kb-set-note__field {
+		field-sizing: content;
+		min-height: calc(var(--kb-note-rows, 3) * 1lh + 16px);
+		max-height: 320px;
+		resize: none;
+	}
+}
+.kb-set-note__foot {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--kb-space-8);
+	padding: 0 var(--kb-space-8) var(--kb-space-8) 14px;
+}
+.kb-set-note__count {
+	margin-inline-end: auto;
+	color: var(--kb-color-text-tertiary);
+	font-size: var(--kb-font-size-xs);
+	line-height: var(--kb-line-height-xs);
+	font-variant-numeric: tabular-nums;
+}
+/* One-line fields on a settings page match the note fields: a soft fill and no hard box, the edge drawn only on focus.
+   The 1px border stays, transparent, so sizes hold and forced colours still draw an edge. */
+.kb-settings-panel .kb-input,
+.kb-settings-panel .kb-vault__search {
+	border-color: transparent;
+	background-color: var(--kb-color-fill-active);
+	transition:
+		background-color var(--kb-duration-hover) var(--kb-ease-hover),
+		border-color var(--kb-duration-hover) var(--kb-ease-hover);
+}
+@media (hover: hover) {
+	.kb-settings-panel .kb-input:hover:not(:focus, :disabled),
+	.kb-settings-panel .kb-vault__search:hover:not(:focus-within) {
+		background-color: var(--kb-color-fill-strong);
+	}
+}
+.kb-settings-panel .kb-input:focus,
+.kb-settings-panel .kb-vault__search:focus-within {
+	border-color: var(--kb-color-text-tertiary);
+}
+.kb-settings-panel .kb-input[aria-invalid="true"] {
+	border-color: var(--kb-color-danger);
+}
+.kb-settings-panel .kb-input:disabled {
+	opacity: 0.6;
+}
+/* On a touch phone a field under 16px zooms the whole page when tapped. */
+@media (width <= 639px) and (pointer: coarse) {
+	.kb-textarea.kb-set-note__field,
+	.kb-settings-panel .kb-input,
+	.kb-settings-panel .kb-vault__search input {
+		font-size: 16px;
+	}
+	.kb-textarea.kb-set-note__field {
+		line-height: 22px;
+	}
+}
+
 /* Account */
 .kb-account-card {
 	display: flex;
@@ -689,7 +772,7 @@
 	outline: none;
 }
 .kb-vault__empty {
-	padding: 0 14px;
+	padding: 0;
 }
 
 /* Providers: what it is, its status, and whether coding runs can use it, one line each. */
@@ -1338,9 +1421,9 @@
 .kb-limits__short {
 	display: none;
 }
-/* Vault's Add variable starts on its section's 14px text inset, its + under the hint's first letter. */
+/* Vault's Add variable starts on its section's heading edge, its + under the hint's first letter. */
 .kb-vault__add {
-	margin-left: 14px;
+	margin-left: 0;
 	padding-left: 0;
 }
 /* A form's submit sits at its right edge, as a pill like every other settings action. */
@@ -1543,4 +1626,253 @@
 .kb-set-between {
 	justify-content: space-between;
 	align-items: flex-start;
+}
+
+/* Usage & billing, Computer: the spending limit sits in the hours card, under a hairline. */
+.kb-usage-spend {
+	padding: var(--kb-space-12) 14px;
+	border-top: 1px solid var(--kb-color-border-faint);
+}
+
+/* Model use: one row per bot (all bots first) with what it used and its caps in words. The cap nearest its end shows
+   as a bar under the row; the caps open in a panel under their row, one row at a time. */
+.kb-use {
+	padding: var(--kb-space-4) 0;
+}
+.kb-use__row {
+	padding: var(--kb-space-12) 14px;
+}
+.kb-use__row + .kb-use__row {
+	border-top: 1px solid var(--kb-color-border-faint);
+}
+/* All bots heads the list: a little more room under it says the rows below are its parts. */
+.kb-use__row:first-child {
+	padding-bottom: var(--kb-space-16);
+}
+.kb-use__head {
+	display: flex;
+	align-items: center;
+	gap: var(--kb-space-12);
+}
+.kb-use__mark {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 24px;
+	height: 24px;
+}
+.kb-use__row:first-child .kb-use__mark {
+	border-radius: 7px;
+	background-color: var(--kb-color-fill-active);
+	color: var(--kb-color-text-secondary);
+}
+.kb-use__copy {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+.kb-use__name {
+	overflow: hidden;
+	color: var(--kb-color-text);
+	line-height: var(--kb-line-height-sm);
+	letter-spacing: var(--kb-tracking-tight);
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+.kb-use__stats {
+	color: var(--kb-color-text-secondary);
+	font-size: var(--kb-font-size-xs);
+	line-height: var(--kb-line-height-xs);
+	font-variant-numeric: tabular-nums;
+}
+.kb-use__cost {
+	color: var(--kb-color-text);
+}
+/* The caps in words, as a pill that opens the editor; with none set it is a quiet "Add cap" that fills on hover. */
+.kb-use__caps {
+	flex: none;
+	max-width: 55%;
+	height: 28px;
+	padding: 0 var(--kb-space-12);
+	overflow: hidden;
+	border: 0;
+	border-radius: var(--kb-radius-full);
+	background-color: transparent;
+	color: var(--kb-color-text-secondary);
+	font: inherit;
+	font-size: var(--kb-font-size-sm);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+	transition:
+		background-color var(--kb-duration-hover) var(--kb-ease-hover),
+		color var(--kb-duration-hover) var(--kb-ease-hover);
+}
+.kb-use__caps[data-set] {
+	background-color: var(--kb-color-fill-active);
+	color: var(--kb-color-text);
+}
+@media (hover: hover) {
+	.kb-use__caps:hover {
+		background-color: var(--kb-color-fill-strong);
+		color: var(--kb-color-text);
+	}
+}
+.kb-use__caps[aria-expanded="true"] {
+	background-color: var(--kb-color-inverse);
+	color: var(--kb-color-page);
+}
+.kb-use__meter {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin: var(--kb-space-10) 0 0 36px;
+}
+.kb-use__meter-line {
+	color: var(--kb-color-text-tertiary);
+	font-size: var(--kb-font-size-xs);
+	line-height: var(--kb-line-height-xs);
+	font-variant-numeric: tabular-nums;
+	text-wrap: pretty;
+}
+.kb-use__meter[data-tone="close"] .kb-caps__fill {
+	background-color: rgb(217 145 30);
+}
+.kb-use__meter[data-tone="reached"] .kb-caps__fill {
+	background-color: var(--kb-color-danger);
+}
+.kb-use__meter[data-tone="reached"] .kb-use__meter-line {
+	color: var(--kb-color-danger);
+}
+.kb-use__note {
+	padding: 0;
+}
+/* The editor: a tinted panel under its row, columns named once, the row's words starting on the name's edge. */
+.kb-cap-editor {
+	display: flex;
+	flex-direction: column;
+	gap: var(--kb-space-10);
+	margin: var(--kb-space-12) 0 var(--kb-space-2) 36px;
+	padding: var(--kb-space-12);
+	border-radius: var(--kb-radius-md);
+	background-color: var(--kb-color-fill);
+	opacity: 1;
+	transition: opacity 200ms var(--kb-ease-out);
+	@starting-style {
+		opacity: 0;
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	.kb-cap-editor {
+		translate: 0 0;
+		transition:
+			opacity 200ms var(--kb-ease-out),
+			translate 200ms var(--kb-ease-out);
+		@starting-style {
+			translate: 0 -4px;
+		}
+	}
+}
+.kb-cap-editor__grid {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
+	align-items: center;
+	gap: var(--kb-space-6) var(--kb-space-8);
+}
+.kb-cap-editor__col {
+	padding-left: 11px;
+	color: var(--kb-color-text-tertiary);
+	font-size: var(--kb-font-size-xs);
+	line-height: var(--kb-line-height-xs);
+}
+.kb-cap-editor__unit {
+	padding-right: var(--kb-space-8);
+	color: var(--kb-color-text-secondary);
+	font-size: var(--kb-font-size-sm);
+}
+/* On the tinted panel the fields take the card's colour, so they still stand out from what is around them. */
+.kb-settings-panel .kb-cap-editor .kb-input {
+	background-color: var(--kb-color-surface);
+}
+.kb-cap-editor__foot {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--kb-space-6);
+}
+.kb-cap-editor__hint {
+	margin-inline-end: auto;
+	color: var(--kb-color-text-tertiary);
+	font-size: var(--kb-font-size-xs);
+	line-height: var(--kb-line-height-xs);
+}
+
+/* Credits: pick an amount from a segmented row or type one, then Add credits. */
+.kb-topup__row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--kb-space-8);
+}
+.kb-topup__presets {
+	display: inline-flex;
+	gap: 2px;
+	padding: 2px;
+	border-radius: var(--kb-radius-full);
+	background-color: var(--kb-color-fill-active);
+}
+.kb-topup__preset {
+	height: 28px;
+	padding: 0 var(--kb-space-12);
+	border: 0;
+	border-radius: var(--kb-radius-full);
+	background-color: transparent;
+	color: var(--kb-color-text-secondary);
+	font: inherit;
+	font-size: var(--kb-font-size-sm);
+	font-variant-numeric: tabular-nums;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+	transition:
+		background-color var(--kb-duration-hover) var(--kb-ease-hover),
+		color var(--kb-duration-hover) var(--kb-ease-hover);
+}
+@media (hover: hover) {
+	.kb-topup__preset:hover {
+		color: var(--kb-color-text);
+	}
+}
+.kb-topup__preset[aria-pressed="true"] {
+	background-color: var(--kb-color-inverse);
+	color: var(--kb-color-page);
+}
+.kb-topup__amount {
+	width: 104px;
+}
+.kb-topup__auto {
+	flex-wrap: wrap;
+	color: var(--kb-color-text-secondary);
+}
+.kb-topup__auto .kb-caps__input {
+	width: 88px;
+}
+
+@container kb-settings-page (width < 600px) {
+	/* The bar and the editor use the row's whole width; the stats wrap under the name. */
+	.kb-use__meter,
+	.kb-cap-editor {
+		margin-left: 0;
+	}
+	.kb-use__caps {
+		max-width: 45%;
+	}
+	/* The hint takes a line of its own, so the three buttons stay together on the next. */
+	.kb-cap-editor__hint {
+		flex-basis: 100%;
+	}
 }

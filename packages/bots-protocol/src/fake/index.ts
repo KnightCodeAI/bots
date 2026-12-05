@@ -5,6 +5,8 @@ import { freeRoutineColor } from "../routine-colors.ts";
 import {
 	type Approval,
 	type Bot,
+	type CapLimits,
+	type CapState,
 	type Group,
 	type Ticket,
 	type CatalogEntry,
@@ -1368,8 +1370,44 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 		},
 
 		// Routines, runs, usage
-		// The fake keeps no usage ledger, so it measures no caps.
-		usageCaps: () => ({ caps: [] }),
+		// Each cap that is set, measured against the seeded usage: all of it counts as this month, a twelfth as today.
+		usageCaps: () => {
+			const caps: CapState[] = [];
+			const at = new Date(now());
+			const nextDay = Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate() + 1);
+			const nextMonth = Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 1);
+			const measure = (limits: CapLimits | undefined, scope: "account" | "bot", botId?: string) => {
+				const rows = state.usage.filter((row) => botId === undefined || row.botId === botId);
+				const usd = rows.reduce((sum, row) => sum + row.costUsd, 0);
+				const tokens = rows.reduce((sum, row) => sum + row.inputTokens + row.outputTokens, 0);
+				for (const [field, period, unit, used] of [
+					["dailyUsd", "day", "usd", usd / 12],
+					["monthlyUsd", "month", "usd", usd],
+					["dailyTokens", "day", "tokens", Math.round(tokens / 12)],
+					["monthlyTokens", "month", "tokens", tokens],
+				] as const) {
+					const limit = limits?.[field];
+					if (!limit) continue;
+					const percent = Math.round((used / limit) * 100);
+					caps.push({
+						id: `${scope}${botId ? `:${botId}` : ""}:${period}:${unit}`,
+						scope,
+						botId,
+						period,
+						unit,
+						limit,
+						used,
+						percent,
+						warn: percent >= 80,
+						reached: percent >= 100,
+						resetsAt: period === "day" ? nextDay : nextMonth,
+					});
+				}
+			};
+			measure(state.account.usageCaps?.account, "account");
+			for (const bot of state.bots) measure(bot.caps, "bot", bot.id);
+			return { caps };
+		},
 		listRoutines: ({ botId }) => ({ routines: state.routines.filter((r) => botId === undefined || r.botId === botId) }),
 		// The fake keeps no schedules: each active routine's next run, when it falls in the span.
 		routineCalendar: ({ from, to }) => ({

@@ -52,6 +52,10 @@ export function Dialog({
 					data-ref={dataRef}
 					aria-describedby={undefined}
 					// A toast shows above it: pressing one (Undo, Reload) is not a click outside that closes it.
+					// A panel inside that closes on Escape itself (marked data-own-escape) keeps the dialog open.
+					onEscapeKeyDown={(event) => {
+						if ((event.target as Element | null)?.closest?.("[data-own-escape]")) event.preventDefault();
+					}}
 					onInteractOutside={(event) => {
 						if ((event.target as Element | null)?.closest?.(".kb-toast-layer")) event.preventDefault();
 					}}

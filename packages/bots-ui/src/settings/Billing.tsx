@@ -21,8 +21,8 @@ export function Billing() {
 	const store = useStore();
 	const { data: billing } = useResource("billing", (api) => api.getBilling({}));
 	const [amount, setAmount] = useState("15");
-	const [threshold, setThreshold] = useState("5");
-	const [refill, setRefill] = useState("15");
+	const [threshold, setThreshold] = useState<string>();
+	const [refill, setRefill] = useState<string>();
 	const value = Number(amount);
 	const pay = async (dollars: number) => {
 		const { url } = await store.api.topUp({ amount: dollars });
@@ -31,6 +31,18 @@ export function Billing() {
 	// Nothing until it loads: a balance of $0.00 and "No payments yet" would read as the account's real state.
 	if (!billing) return null;
 	const plan = billing.plan;
+	const shown = {
+		threshold: threshold ?? String(billing.autoTopUp.threshold ?? 5),
+		refill: refill ?? String(billing.autoTopUp.amount ?? 15),
+	};
+	const saveAuto = (enabled: boolean) =>
+		void store.api
+			.setAutoTopUp({
+				enabled,
+				threshold: enabled ? Math.max(1, Number(shown.threshold) || 5) : undefined,
+				amount: enabled ? Math.max(MIN_TOP_UP, Number(shown.refill) || 15) : undefined,
+			})
+			.then((next) => store.set("billing", () => next));
 	return (
 		<div className="kb-billing" id="kb-billing">
 			<SettingsSection title="Plan">
@@ -83,82 +95,92 @@ export function Billing() {
 				hint={`Balance ${money(billing?.credits ?? 0)}. Credits pay for computer time past your plan and pass-through services.`}
 			>
 				<SettingsCard>
-					<div className="kb-topup">
-						<div className="kb-topup__presets" role="group" aria-label="Top-up amounts">
-							{PRESETS.map((preset) => (
-								<Button key={preset} variant="secondary" size="sm" onClick={() => void pay(preset)}>
-									{money(preset).replace(".00", "")}
-								</Button>
-							))}
-						</div>
-						<form
-							className="kb-topup__custom"
-							onSubmit={(event) => {
-								event.preventDefault();
-								if (validTopUp(value)) void pay(value);
-							}}
-						>
-							<label className="kb-topup__field">
-								<span>$</span>
+					{/* Pick an amount (or type one), then pay: a preset never opens checkout on its own. */}
+					<form
+						className="kb-topup"
+						onSubmit={(event) => {
+							event.preventDefault();
+							if (validTopUp(value)) void pay(value);
+						}}
+					>
+						<div className="kb-topup__row">
+							<div className="kb-topup__presets" role="group" aria-label="Top-up amounts">
+								{PRESETS.map((preset) => (
+									<button
+										key={preset}
+										type="button"
+										className="kb-topup__preset"
+										aria-pressed={value === preset}
+										onClick={() => setAmount(String(preset))}
+									>
+										{money(preset).replace(".00", "")}
+									</button>
+								))}
+							</div>
+							<span className="kb-caps__input kb-topup__amount" data-unit="usd">
+								<span className="kb-caps__prefix">$</span>
 								<Input
 									type="number"
 									inputMode="decimal"
 									min={MIN_TOP_UP}
 									step="1"
 									aria-label="Amount"
+									aria-describedby="kb-topup-hint"
 									value={amount}
 									onChange={(e) => setAmount(e.target.value)}
 									aria-invalid={!validTopUp(value) || undefined}
 								/>
-							</label>
+							</span>
 							<Button variant="primary" size="sm" type="submit" disabled={!validTopUp(value)}>
 								Add credits
 							</Button>
-						</form>
-						{!validTopUp(value) && <p className="kb-set-row__hint">The smallest top-up is {money(MIN_TOP_UP)}.</p>}
-						<p className="kb-set-row__hint">
-							The payment fee comes off before credits are added; each receipt shows it.
+						</div>
+						<p className="kb-set-row__hint" id="kb-topup-hint">
+							{validTopUp(value)
+								? "The payment fee comes off before credits are added; each receipt shows it."
+								: `The smallest top-up is ${money(MIN_TOP_UP)}.`}
 						</p>
-					</div>
+					</form>
 					<SettingsRow
 						title="Automatic top-up"
 						hint={
 							billing?.autoTopUp.enabled
 								? `Adds ${money(billing.autoTopUp.amount ?? 0)} when the balance falls below ${money(billing.autoTopUp.threshold ?? 0)}.`
-								: "Off."
+								: "Off. Set the amounts below, then turn it on."
 						}
 						control={
 							<Toggle
 								label="Automatic top-up"
 								checked={billing?.autoTopUp.enabled ?? false}
-								onCheckedChange={(enabled) =>
-									void store.api
-										.setAutoTopUp({
-											enabled,
-											threshold: enabled ? Math.max(1, Number(threshold)) : undefined,
-											amount: enabled ? Math.max(MIN_TOP_UP, Number(refill)) : undefined,
-										})
-										.then((next) => store.set("billing", () => next))
-								}
+								onCheckedChange={(enabled) => saveAuto(enabled)}
 							/>
 						}
 					/>
-					{!billing?.autoTopUp.enabled && (
-						<div className="kb-topup__auto">
+					{/* The rule as a sentence, so each field says what it is; a change saves once the field is left. */}
+					<div className="kb-topup__auto">
+						<span>When the balance falls below</span>
+						<span className="kb-caps__input" data-unit="usd">
+							<span className="kb-caps__prefix">$</span>
 							<Input
-								aria-label="Top up when below"
+								aria-label="Top up when the balance falls below"
 								inputMode="decimal"
-								value={threshold}
+								value={shown.threshold}
 								onChange={(e) => setThreshold(e.target.value)}
+								onBlur={() => billing?.autoTopUp.enabled && saveAuto(true)}
 							/>
+						</span>
+						<span>add</span>
+						<span className="kb-caps__input" data-unit="usd">
+							<span className="kb-caps__prefix">$</span>
 							<Input
 								aria-label="Top up by"
 								inputMode="decimal"
-								value={refill}
+								value={shown.refill}
 								onChange={(e) => setRefill(e.target.value)}
+								onBlur={() => billing?.autoTopUp.enabled && saveAuto(true)}
 							/>
-						</div>
-					)}
+						</span>
+					</div>
 				</SettingsCard>
 			</SettingsSection>
 			<SettingsSection title="Receipts">

@@ -1,9 +1,11 @@
 // The pieces every settings page is built from, as measured: a section with a small heading, a card, and rows with a
 // title, an optional hint, and a control on the right. Titles carry a "copy link" button that shows on hover.
 import { CircleAlert, Link } from "../icons/index.ts";
-import { type ReactNode, useState } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Button } from "../primitives/Button.tsx";
+import { CopyButton } from "../primitives/CopyButton.tsx";
 import { Alert } from "../primitives/Feedback.tsx";
+import { Textarea } from "../primitives/Input.tsx";
 
 /** A stable anchor id for a title. */
 export const anchorOf = (text: string) =>
@@ -12,23 +14,15 @@ export const anchorOf = (text: string) =>
 		.replace(/[^a-z0-9]+/g, "-")
 		.replace(/^-|-$/g, "");
 
-/** Copies a link to this setting (the page with its anchor); a check shows briefly. */
+/** Copies a link to this setting (the page with its anchor); the link icon morphs into a tick for a moment. */
 export function CopyLink({ anchor, label }: { anchor: string; label: string }) {
-	const [copied, setCopied] = useState(false);
 	return (
-		<button
-			type="button"
+		<CopyButton
 			className="kb-copy-link"
-			data-copied={copied ? "" : undefined}
-			aria-label={`Copy link to the ${label} setting`}
-			onClick={() => {
-				void navigator.clipboard?.writeText(`${location.origin}${location.pathname}#${anchor}`);
-				setCopied(true);
-				setTimeout(() => setCopied(false), 1200);
-			}}
-		>
-			<Link size={14} />
-		</button>
+			label={`Copy link to the ${label} setting`}
+			icon={<Link size={14} />}
+			text={() => `${location.origin}${location.pathname}#${anchor}`}
+		/>
 	);
 }
 
@@ -62,6 +56,66 @@ export function SettingsSection({
 			)}
 			{children}
 		</section>
+	);
+}
+
+/**
+ * A setting written in your own words: the card is the field, so there is no box inside a box. It grows with what is
+ * written. Save sits at the card's foot, off until the words change, so the card never jumps when typing starts;
+ * Ctrl or Cmd+Enter saves too. Near the length limit the foot counts the characters.
+ */
+export function SettingsNote({
+	label,
+	value,
+	saved,
+	onChange,
+	onSave,
+	rows = 3,
+	maxLength,
+	placeholder,
+	saveLabel = "Save",
+}: {
+	label: string;
+	value: string;
+	saved: string;
+	onChange: (value: string) => void;
+	onSave: () => void;
+	rows?: number;
+	maxLength?: number;
+	placeholder?: string;
+	saveLabel?: string;
+}) {
+	const dirty = value.trim() !== saved.trim();
+	const nearLimit = maxLength !== undefined && value.length >= maxLength * 0.8;
+	const count = new Intl.NumberFormat();
+	return (
+		<div className="kb-set-card kb-set-note">
+			<Textarea
+				className="kb-set-note__field"
+				style={{ "--kb-note-rows": rows } as CSSProperties}
+				aria-label={label}
+				rows={rows}
+				maxLength={maxLength}
+				placeholder={placeholder}
+				value={value}
+				onChange={(event) => onChange(event.target.value)}
+				onKeyDown={(event) => {
+					if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || !dirty) return;
+					event.preventDefault();
+					onSave();
+				}}
+			/>
+			<div className="kb-set-note__foot">
+				{nearLimit && (
+					<span className="kb-set-note__count">
+						{count.format(value.length)} / {count.format(maxLength)}
+					</span>
+				)}
+				<Button variant="primary" size="sm" disabled={!dirty} onClick={onSave}>
+					{saveLabel}
+				</Button>
+			</div>
+		</div>
 	);
 }
 

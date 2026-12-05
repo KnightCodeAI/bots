@@ -1,7 +1,8 @@
 // Account: who you are (name, email, handle), appearance and time zone, the model new bots start with, sign-in methods
 // and passkeys, where you are signed in, and your data (export, delete). AI providers have their own page.
 import { confirmWithPasskey } from "../chat/spend.ts";
-import { Copy, KeyRound, Trash2 } from "../icons/index.ts";
+import { KeyRound, Trash2 } from "../icons/index.ts";
+import { CopyButton } from "../primitives/CopyButton.tsx";
 import { useEffect, useRef, useState } from "react";
 import { ModelPicker, useModels } from "../bot/ModelPicker.tsx";
 import { Button } from "../primitives/Button.tsx";
@@ -145,16 +146,7 @@ export function Account() {
 							<span className="kb-account-card__meta">
 								{account?.email}
 								{account?.handle && ` · ${account.handle}`}
-								{account?.email && (
-									<button
-										type="button"
-										className="kb-hover-actions__button"
-										aria-label="Copy email address"
-										onClick={() => void navigator.clipboard?.writeText(account.email!)}
-									>
-										<Copy size={13} />
-									</button>
-								)}
+								{account?.email && <CopyButton text={account.email} label="Copy email address" size={13} />}
 							</span>
 						</div>
 						<div className="kb-account-card__actions">

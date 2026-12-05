@@ -3,10 +3,10 @@
 import type { PreparationSettings } from "@knightcode/bots-protocol";
 import { useState } from "react";
 import { Button } from "../primitives/Button.tsx";
-import { Input, Textarea } from "../primitives/Input.tsx";
+import { Input } from "../primitives/Input.tsx";
 import { Toggle } from "../primitives/Toggle.tsx";
 import { useResource, useStore } from "../state/store.ts";
-import { NotLoaded, SettingsCard, SettingsRow, SettingsSection } from "./parts.tsx";
+import { NotLoaded, SettingsCard, SettingsNote, SettingsRow, SettingsSection } from "./parts.tsx";
 
 const RESOURCE = "preparation-settings";
 
@@ -43,25 +43,16 @@ export function Preparation() {
 				title="What to watch for"
 				hint="In your own words. Without it, bots prepare only for clear open needs."
 			>
-				<SettingsCard>
-					<div className="kb-set-pad">
-						<Textarea
-							aria-label="What to watch for"
-							rows={3}
-							maxLength={2000}
-							placeholder="Flag any invoice that is overdue. Tell me when a client asks for a meeting."
-							value={rule ?? settings.rule}
-							onChange={(event) => setRule(event.target.value)}
-						/>
-						{rule !== undefined && rule !== settings.rule && (
-							<div className="kb-set-inline">
-								<Button variant="primary" size="sm" onClick={() => save({ rule: rule.trim() })}>
-									Save
-								</Button>
-							</div>
-						)}
-					</div>
-				</SettingsCard>
+				<SettingsNote
+					label="What to watch for"
+					rows={3}
+					maxLength={2000}
+					placeholder="Flag any invoice that is overdue. Tell me when a client asks for a meeting."
+					value={rule ?? settings.rule}
+					saved={settings.rule}
+					onChange={setRule}
+					onSave={() => save({ rule: (rule ?? "").trim() })}
+				/>
 			</SettingsSection>
 			<SettingsSection
 				title="Quiet hours"

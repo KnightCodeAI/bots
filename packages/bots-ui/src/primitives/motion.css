@@ -270,3 +270,40 @@
 		animation-name: kb-fade-in;
 	}
 }
+
+/* Copy buttons: the icon morphs into a tick. Both icons share one cell; the leaving one shrinks to a quarter, blurs and
+   fades while the arriving one grows back from it, so a moving pointer can reverse the swap mid-way. */
+.kb-copy-swap {
+	display: inline-grid;
+	place-items: center;
+}
+.kb-copy-swap__icon {
+	display: inline-flex;
+	grid-area: 1 / 1;
+	transition-property: opacity, scale, filter;
+	transition-duration: 300ms;
+	transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+.kb-copy-swap__icon--done,
+[data-copied] .kb-copy-swap__icon--rest {
+	opacity: 0;
+	scale: 0.25;
+	filter: blur(4px);
+}
+[data-copied] .kb-copy-swap__icon--done {
+	opacity: 1;
+	scale: 1;
+	filter: blur(0);
+}
+/* Fewer moving parts: the two icons only cross-fade. */
+@media (prefers-reduced-motion: reduce) {
+	.kb-copy-swap__icon {
+		transition-property: opacity;
+	}
+	.kb-copy-swap__icon--done,
+	[data-copied] .kb-copy-swap__icon--rest,
+	[data-copied] .kb-copy-swap__icon--done {
+		scale: 1;
+		filter: none;
+	}
+}
