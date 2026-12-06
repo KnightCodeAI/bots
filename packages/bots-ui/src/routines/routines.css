@@ -1298,3 +1298,167 @@ button.kb-calendar__cell:active {
 		animation: none;
 	}
 }
+
+/* A routine's conversation, over its bot's chat (RoutineConversation.tsx). It opens and closes as a bot exchange does
+   (.kb-exchange-sheet); the header's tail is "› ● Routine" in the routine's colour. */
+.kb-routine-head {
+	padding-inline-start: 0;
+}
+.kb-routine-head__back {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--kb-space-8);
+	min-width: 0;
+	height: 100%;
+	padding: 0 0 0 7.5px;
+	border: 0;
+	border-radius: var(--kb-radius-full);
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+.kb-routine-head__back > :first-child {
+	flex: none;
+}
+.kb-routine-head__back:hover .kb-identity__name {
+	color: var(--kb-color-text-secondary);
+}
+.kb-routine-head__back:focus-visible {
+	outline: 2px solid var(--kb-color-accent);
+	outline-offset: 2px;
+}
+.kb-routine-head__sep {
+	display: inline-flex;
+	flex: none;
+	margin: 0 6px;
+	color: var(--kb-color-text-tertiary);
+}
+.kb-routine-head__routine {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	min-width: 0;
+}
+.kb-routine-head__dot,
+.kb-routine-row__dot {
+	flex: none;
+	width: 8px;
+	height: 8px;
+	border-radius: var(--kb-radius-full);
+	background-color: var(--kb-routine);
+}
+
+/* The conversation's first row: the routine, centred, as a chat opens on whom it is with. */
+.kb-routine-intro {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--kb-space-6);
+	padding: var(--kb-space-24) var(--kb-space-16) var(--kb-space-20);
+	text-align: center;
+	animation: kb-empty-in 260ms var(--kb-ease-fade) both;
+}
+.kb-routine-intro__badge {
+	display: inline-grid;
+	place-items: center;
+	width: 48px;
+	height: 48px;
+	margin-bottom: var(--kb-space-6);
+	border-radius: 16px;
+	background-color: color-mix(in srgb, var(--kb-routine) 22%, transparent);
+	color: var(--kb-color-text);
+}
+.kb-routine-intro__name {
+	margin: 0;
+	color: var(--kb-color-text);
+	font-size: var(--kb-font-size-xl);
+	font-weight: var(--kb-font-weight-semibold);
+	line-height: var(--kb-line-height-xl);
+	letter-spacing: var(--kb-tracking-title);
+	text-wrap: balance;
+}
+.kb-routine-intro__when {
+	margin: 0;
+	max-width: 52ch;
+	color: var(--kb-color-text-secondary);
+	font-size: var(--kb-font-size-sm);
+	line-height: var(--kb-line-height-sm);
+	text-wrap: pretty;
+}
+.kb-routine-intro__state {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin: 0;
+	color: var(--kb-color-text-secondary);
+	font-size: var(--kb-font-size-xs);
+	line-height: var(--kb-line-height-xs);
+}
+.kb-routine-intro__state::before {
+	content: "";
+	width: 6px;
+	height: 6px;
+	border-radius: var(--kb-radius-full);
+	background-color: var(--kb-color-text-tertiary);
+}
+.kb-routine-intro__state[data-state="on"]::before {
+	background-color: var(--kb-avatar-green);
+}
+.kb-routine-intro__actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: var(--kb-space-8);
+	margin-top: var(--kb-space-10);
+}
+.kb-routine-intro__hint {
+	margin: var(--kb-space-12) 0 0;
+	max-width: 46ch;
+	color: var(--kb-color-text-tertiary);
+	font-size: var(--kb-font-size-xs);
+	line-height: var(--kb-line-height-xs);
+	text-wrap: pretty;
+}
+
+/* Under a run's line in the chat: its routine conversation, as a thread's reply count. */
+.kb-run-open {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	margin-top: 2px;
+	padding: 3px 8px;
+	border: 0;
+	border-radius: var(--kb-radius-full);
+	background: transparent;
+	color: var(--kb-color-text-secondary);
+	font: inherit;
+	font-size: var(--kb-font-size-xs);
+	line-height: var(--kb-line-height-xs);
+	cursor: pointer;
+	transition:
+		color 120ms ease,
+		background-color 120ms ease;
+}
+.kb-run-open:hover,
+.kb-run-open:focus-visible {
+	background-color: color-mix(in srgb, var(--kb-routine) 14%, transparent);
+	color: var(--kb-color-text);
+}
+.kb-run-open:focus-visible {
+	outline: 2px solid var(--kb-color-accent);
+	outline-offset: 1px;
+}
+
+/* In the details pane: the routine's colour beside its name, as in its conversation's header. */
+.kb-routine-row__name {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+/* Under a bot's answer bubble, on its side. */
+.kb-run-open-row {
+	display: flex;
+	margin-top: 2px;
+}

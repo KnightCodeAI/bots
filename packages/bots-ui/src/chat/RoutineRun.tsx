@@ -6,7 +6,17 @@
 import type { CatalogEntry, RoutineColor, RoutineRunEntry, RoutineRunSource } from "@knightcode/bots-protocol";
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { AppTile } from "../connectors/Catalog.tsx";
-import { CalendarClock, ChevronDown, ChevronRight, CircleAlert, Mail, Play, Webhook, Zap } from "../icons/index.ts";
+import {
+	CalendarClock,
+	ChevronDown,
+	ChevronRight,
+	CircleAlert,
+	Mail,
+	MessageSquare,
+	Play,
+	Webhook,
+	Zap,
+} from "../icons/index.ts";
 import { routineColor } from "../routines/RoutineCalendar.tsx";
 import { useResource } from "../state/store.ts";
 import { formatTime } from "./layout.ts";
@@ -94,10 +104,24 @@ export function RunSource({ run, size = 14 }: { run: Pick<RoutineRunEntry, "sour
 }
 
 /** The row for a run, or for several quiet runs of one routine in a row. */
-export function RoutineRunRow({ runs, botId }: { runs: readonly RoutineRunEntry[]; botId?: string }) {
+export function RoutineRunRow({
+	runs,
+	botId,
+	onOpen,
+	replies = 0,
+}: {
+	runs: readonly RoutineRunEntry[];
+	botId?: string;
+	/** Opens the routine's conversation (absent inside it). */
+	onOpen?: (routineId: string, entryId?: string) => void;
+	/** Messages written in the routine's conversation after this run: the row links to them. */
+	replies?: number;
+}) {
 	const first = runs[0]!;
-	const { color } = useRunRoutine(first, botId);
+	const { routine, color } = useRunRoutine(first, botId);
 	const [open, setOpen] = useState(false);
+	const routineId = routine?.id ?? first.routineId;
+	const openConversation = onOpen && routineId ? () => onOpen(routineId, runs.at(-1)!.id) : undefined;
 	if (runs.length > 1)
 		return (
 			<div className="kb-run-group" data-ref="routine-run-group" style={paint(color)}>
@@ -120,6 +144,9 @@ export function RoutineRunRow({ runs, botId }: { runs: readonly RoutineRunEntry[
 							<GroupItem key={run.id} run={run} />
 						))}
 					</ul>
+				)}
+				{openConversation && (open || replies > 0) && (
+					<OpenConversation name={first.name} replies={replies} onOpen={openConversation} />
 				)}
 			</div>
 		);
@@ -146,7 +173,57 @@ export function RoutineRunRow({ runs, botId }: { runs: readonly RoutineRunEntry[
 				</span>
 			</button>
 			{open && <RunStart run={first} />}
+			{/* A run that answered links under its answer (RunConversationLink); one that did not, under its line. */}
+			{openConversation && (open || (replies > 0 && first.messages.length === 0)) && (
+				<OpenConversation
+					name={first.name}
+					replies={first.messages.length === 0 ? replies : 0}
+					onOpen={openConversation}
+				/>
+			)}
 		</div>
+	);
+}
+
+/** Under a run's last answer in the chat: its routine conversation's replies, once there are any. */
+export function RunConversationLink({
+	run,
+	botId,
+	replies,
+	onOpen,
+}: {
+	run: RoutineRunEntry;
+	botId?: string;
+	replies: number;
+	onOpen: (routineId: string, entryId?: string) => void;
+}) {
+	const { routine, color } = useRunRoutine(run, botId);
+	const routineId = routine?.id ?? run.routineId;
+	if (!routineId || replies === 0) return null;
+	return (
+		<div className="kb-run-open-row" style={paint(color)}>
+			<OpenConversation name={run.name} replies={replies} onOpen={() => onOpen(routineId, run.id)} />
+		</div>
+	);
+}
+
+/**
+ * Under a run's row: the way into its routine's conversation. Shown once something was said there after the run (as a
+ * thread's reply count), or while the row is open.
+ */
+function OpenConversation({ name, replies, onOpen }: { name: string; replies: number; onOpen: () => void }) {
+	return (
+		<button
+			type="button"
+			className="kb-run-open"
+			data-ref="open-routine-conversation"
+			aria-label={`Open the ${name} conversation${replies ? `, ${replies} ${replies === 1 ? "reply" : "replies"}` : ""}`}
+			onClick={onOpen}
+		>
+			<MessageSquare size={12} aria-hidden />
+			<span>{replies ? `${replies} ${replies === 1 ? "reply" : "replies"}` : "Open conversation"}</span>
+			<ChevronRight size={12} aria-hidden />
+		</button>
 	);
 }
 

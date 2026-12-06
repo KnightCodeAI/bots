@@ -38,6 +38,8 @@ interface Thread {
 	view: ConversationView;
 	log: { version: number; ops: Op[] }[];
 	run?: ReplyStream;
+	/** The routine whose conversation the owner last wrote in: the next answer goes there. */
+	routineId?: string;
 }
 
 const OPEN = 1;
@@ -139,7 +141,7 @@ export class FakeHub {
 		const key = keyOf(frame);
 		if (frame.type === "subscribe") this.subscribe(socket, key, frame.since);
 		else if (frame.type === "unsubscribe") socket.subscribed.delete(key);
-		else if (frame.type === "submit") this.submit(key, frame.text, frame.replyTo, frame.quote);
+		else if (frame.type === "submit") this.submit(key, frame.text, frame.replyTo, frame.quote, frame.routineId);
 		else if (frame.type === "stop") this.thread(key).run?.stop();
 		// The fake's runs never fail, so it never offers Try again: a retry has nothing to do.
 		else if (frame.type === "answer") this.answer(key, frame.entryId, frame.value);
@@ -158,7 +160,7 @@ export class FakeHub {
 		else socket.deliver({ type: "view", ...thread.target, version: thread.version, view: thread.view });
 	}
 
-	private submit(key: ThreadKey, text: string, replyTo?: string, quote?: string): void {
+	private submit(key: ThreadKey, text: string, replyTo?: string, quote?: string, routineId?: string): void {
 		const thread = this.thread(key);
 		this.append(key, {
 			kind: "message",
@@ -168,7 +170,10 @@ export class FakeHub {
 			createdAt: this.ctx.clock.now(),
 			...(replyTo ? { replyTo } : {}),
 			...(quote ? { quote } : {}),
+			...(routineId ? { routineId } : {}),
 		});
+		// The answer belongs where the owner wrote: the routine's conversation, or the chat.
+		thread.routineId = routineId;
 		// A message sent during a run steers it; the run keeps going.
 		if (thread.run) return;
 		const turns =
@@ -223,6 +228,7 @@ export class FakeHub {
 				requestId: `resp_${id}`,
 				role: "assistant",
 				...(group ? { botId: turn.botId } : {}),
+				...(thread.routineId ? { routineId: thread.routineId } : {}),
 				text: "",
 				streaming: true,
 				createdAt: this.ctx.clock.now(),

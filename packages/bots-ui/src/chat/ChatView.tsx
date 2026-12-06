@@ -23,6 +23,8 @@ import { firstTasks } from "./BotIntro.tsx";
 import { AnswerSend } from "./rich/AnswerCard.tsx";
 import { uploadPicked } from "./upload.ts";
 import { ModelPicker, useModels } from "../bot/ModelPicker.tsx";
+import { answeringInRoutine, chatOnly, repliesAfter, runOfLastAnswer } from "../routines/conversation.ts";
+import { openRoutineConversation, RoutineHeader, RoutineSheet } from "../routines/RoutineConversation.tsx";
 
 export interface ChatViewProps {
 	bot: Bot;
@@ -36,14 +38,35 @@ export function ChatView({ bot, paneOpen }: ChatViewProps) {
 	const [isTyping, onType] = useMoment();
 	const [isUploading, setUploading] = useState(false);
 	const [reaction, react] = useAvatarReaction();
-	// A bot-to-bot row opened: the exchange covers the chat until it is closed.
+	// A bot-to-bot row opened: the exchange covers the chat until it is closed. A routine's conversation does the same.
 	const exchange = useViewParam("exchange");
+	const routineParam = useViewParam("routine");
+	const routine = exchange ? null : routineParam;
+	// The chat shows each run as one line; what was said in a routine's conversation stays there, and so does the
+	// bot's work answering it.
+	const chatView = useMemo(
+		() => view && { ...view, entries: chatOnly(view.entries), running: view.running && !answeringInRoutine(view) },
+		[view],
+	);
+	const runActions = useMemo(() => {
+		const entries = view?.entries ?? [];
+		const answers = runOfLastAnswer(entries);
+		return {
+			openRoutine: (routineId: string) => openRoutineConversation(routineId),
+			routineReplies: (entryId: string) => repliesAfter(entries, entryId),
+			runAnswered: (entryId: string) => {
+				const runId = answers.get(entryId);
+				const run = runId ? entries.find((entry) => entry.id === runId) : undefined;
+				return run?.kind === "routine-run" ? run : undefined;
+			},
+		};
+	}, [view]);
 	const { data: botList } = useBots();
 	const bots = useMemo(() => new Map((botList?.bots ?? []).map((b) => [b.id, b])), [botList]);
 	// The pill pops in when a chat opens, but not when an exchange closes: the exchange tail has already shrunk back
 	// into this bot's pill, so it is the same pill (as in the reference). Stays set until another bot's chat opens.
 	const quietPill = useRef<string | undefined>(undefined);
-	if (exchange) quietPill.current = bot.id;
+	if (exchange || routine) quietPill.current = bot.id;
 	else if (quietPill.current !== bot.id) quietPill.current = undefined;
 	// Waiting on the user outranks everything; then the user's upload, the bot's turn, and the user typing.
 	const thread = threadState(view);
@@ -58,6 +81,8 @@ export function ChatView({ bot, paneOpen }: ChatViewProps) {
 			<header className="kb-toolbar" data-ref="toolbar">
 				{exchange ? (
 					<ExchangeHeader bot={bot} entryId={exchange} bots={bots} />
+				) : routine ? (
+					<RoutineHeader bot={bot} routineId={routine} />
 				) : (
 					<div role="group" data-ref="chat-header" style={{ display: "flex", justifyContent: "center", minWidth: 0 }}>
 						<span role="heading" aria-level={1} aria-label={bot.name} style={{ display: "flex", minWidth: 0 }}>
@@ -91,13 +116,20 @@ export function ChatView({ bot, paneOpen }: ChatViewProps) {
 			<Thread
 				key={bot.id}
 				target={target}
-				view={view}
+				view={chatView}
 				name={bot.name}
 				botId={bot.id}
 				onType={onType}
 				onUploading={setUploading}
 				onReact={react}
-				cover={exchange ? <ExchangeSheet botId={bot.id} entryId={exchange} bots={bots} /> : undefined}
+				extraActions={runActions}
+				cover={
+					exchange ? (
+						<ExchangeSheet botId={bot.id} entryId={exchange} bots={bots} />
+					) : routine ? (
+						<RoutineSheet key={routine} bot={bot} routineId={routine} view={view} />
+					) : undefined
+				}
 			/>
 		</>
 	);
@@ -115,6 +147,10 @@ export function Thread({
 	onType,
 	onUploading,
 	onReact,
+	routineId,
+	intro,
+	placeholder,
+	extraActions,
 }: {
 	target: ThreadTarget;
 	view: ConversationView | undefined;
@@ -132,6 +168,14 @@ export function Thread({
 	onUploading?: (isUploading: boolean) => void;
 	/** Called with how the bot takes something the user did (an approval, an answer, an emoji). */
 	onReact?: (state: AvatarState) => void;
+	/** A routine's conversation: what is sent here is written in it. */
+	routineId?: string;
+	/** The transcript's first row (a routine's conversation opens on the routine). */
+	intro?: ReactNode;
+	/** The message box's hint, instead of "Message <name>". */
+	placeholder?: string;
+	/** Actions beside the chat's own (opening a run's routine conversation from the chat). */
+	extraActions?: Partial<ChatActions>;
 }) {
 	const store = useStore();
 	const toast = useToast();
@@ -272,6 +316,7 @@ export function Thread({
 					pinned: (entryId) => pinIds.has(entryId),
 				}
 			: {}),
+		...extraActions,
 	};
 
 	const send = async (text: string, draft: Draft) => {
@@ -283,6 +328,7 @@ export function Thread({
 			attachments: attachments.length ? attachments : undefined,
 			replyTo: draft.replyTo?.id,
 			quote: draft.quote,
+			...(routineId ? { routineId } : {}),
 		});
 		// The server writes the message only after recalling memory (seconds); it shows here until then.
 		if (text)
@@ -368,6 +414,7 @@ export function Thread({
 							}
 							scrollerRef={transcript}
 							onAtBottom={setAtBottom}
+							intro={intro}
 						/>
 					</AnswerSend.Provider>
 				)}
@@ -382,7 +429,7 @@ export function Thread({
 				)}
 				{below}
 				<Composer
-					placeholder={`Message ${name}`}
+					placeholder={placeholder ?? `Message ${name}`}
 					running={view?.running ?? false}
 					onSend={(text, draft) => void send(text, draft)}
 					onStop={() => store.socket.stop(target)}
@@ -397,7 +444,7 @@ export function Thread({
 					}
 					onTeach={botId ? () => navigate(`/bots/${encodeURIComponent(botId)}/computer?teach=1`) : undefined}
 					suggestions={
-						"botId" in target && botId && view && view.entries.length === 0 && bots.get(botId)
+						"botId" in target && botId && !routineId && view && view.entries.length === 0 && bots.get(botId)
 							? firstTasks(bots.get(botId)!)
 							: undefined
 					}

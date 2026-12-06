@@ -8,7 +8,7 @@ import { myRoutinesTool, routineInput, setRoutineClock } from "@knightcode/bots-
 import { hostEntries } from "@knightcode/bots-core/threads";
 import { scopedDatabase } from "@knightcode/bots-db";
 import { testServerUrl } from "@knightcode/bots-db/testing";
-import type { Approval, Routine, Run } from "@knightcode/bots-protocol";
+import type { Approval, ConversationView, Routine, Run } from "@knightcode/bots-protocol";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import pg from "pg";
@@ -216,6 +216,35 @@ describe.skipIf(!testServerUrl)("routines", () => {
 		await expect.poll(marked, { timeout: 15_000 }).toBe(0);
 		socket.ws.close();
 	}, 60_000);
+
+	it("keeps a routine's conversation: a message written in it reaches the bot with the routine, and its history holds the runs and that talk", async () => {
+		const { client, bot } = await owner("Briefer");
+		await answering("Briefer", ["Three things today: a review, an invoice, a freeze.", "Shorter: review, invoice, freeze."]);
+		const routine = await create(client, bot.id, { name: "Morning brief", prompt: "Brief me.", triggers: [{ kind: "schedule", cron: "0 8 * * *", timeZone: "UTC" }], grant: noGrant });
+		const socket = await uiSocket(front, await socketTicket(client));
+		socket.send({ type: "subscribe", botId: bot.id });
+		await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();
+		await client.post(`/api/routines/${routine.id}/test`, {});
+		await expect.poll(() => socket.view(bot.id)?.entries.some((entry) => entry.kind === "routine-run" && entry.messages.length > 0), { timeout: 20_000 }).toBe(true);
+		await expect.poll(() => socket.view(bot.id)?.running, { timeout: 15_000 }).toBe(false);
+		socket.send({ type: "submit", botId: bot.id, text: "Make it shorter", routineId: routine.id, requestId: `r-${crypto.randomUUID()}` });
+		await expect
+			.poll(() => socket.view(bot.id)?.entries.find((entry) => entry.kind === "message" && entry.role === "assistant" && entry.text.startsWith("Shorter")), { timeout: 20_000 })
+			.toMatchObject({ routineId: routine.id });
+		expect(socket.view(bot.id)?.entries.find((entry) => entry.kind === "message" && entry.role === "user")).toMatchObject({ text: "Make it shorter", routineId: routine.id });
+		// The model heard which routine, and its latest report.
+		const { requests } = (await (await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__requests`)).json()) as { requests: { bot?: string; user: string }[] };
+		const asked = requests.filter((request) => request.bot === "Briefer").at(-1)!.user;
+		expect(asked).toContain(`<routine id="${routine.id}" name="Morning brief">`);
+		expect(asked).toContain("Its latest report: Three things today");
+		// Its history: the run and the talk, nothing else of the chat.
+		socket.send({ type: "submit", botId: bot.id, text: "Unrelated", requestId: `r-${crypto.randomUUID()}` });
+		await expect.poll(() => socket.view(bot.id)?.entries.filter((entry) => entry.kind === "message" && entry.role === "assistant").length, { timeout: 20_000 }).toBeGreaterThanOrEqual(2);
+		const history = (await (await client.post(`/api/bots/${bot.id}/history`, { routineId: routine.id })).json()) as ConversationView;
+		expect(history.entries.map((entry) => entry.kind)).toEqual(["routine-run", "message", "message"]);
+		expect((await client.post(`/api/bots/${bot.id}/history`, { routineId: "rt_missing" })).status).toBe(404);
+		socket.ws.close();
+	}, 90_000);
 
 	it("lets the bot schedule after reading a page itself, and not after someone else's text reached the run", async () => {
 		const { client, bot, accountId } = await owner("Scheduler");

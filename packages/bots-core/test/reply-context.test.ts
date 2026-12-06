@@ -9,6 +9,21 @@ describe("reply context", () => {
 	it("leaves plain text alone", () => {
 		expect(withReplyContext("hello", {})).toBe("hello");
 		expect(splitReplyContext("hello")).toEqual({ text: "hello" });
+		// Written in a routine's conversation: the model reads the routine and its report; the transcript gets its id.
+		const inRoutine = withReplyContext("make it shorter", {
+			routine: { id: "rt_1", name: 'Morning "brief"', report: "Three things today." },
+			replyTo: "e1",
+			replyText: "Three things",
+		});
+		expect(inRoutine).toMatch(
+			/^<routine id="rt_1" name="Morning brief">The owner wrote this in the conversation of your routine "Morning "brief"".*Its latest report: Three things today\.<\/routine>\n<reply-to id="e1">/,
+		);
+		expect(splitReplyContext(inRoutine)).toEqual({ text: "make it shorter", replyTo: "e1", routineId: "rt_1" });
+		expect(splitReplyContext(withReplyContext("hi", { routine: { id: "rt_2", name: "Sweep" } }))).toEqual({
+			text: "hi",
+			routineId: "rt_2",
+		});
+		expect(withReplyContext("hi", { routine: { id: "rt_2", name: "Sweep" } })).toContain("It has not reported yet.");
 	});
 
 	it("round-trips a reply and a quote, tags stripped from the shown text", () => {

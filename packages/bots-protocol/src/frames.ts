@@ -48,6 +48,8 @@ export const ClientFrameSchema = Type.Union([
 		attachments: Type.Optional(Type.Array(Id)),
 		replyTo: Type.Optional(Id),
 		quote: Type.Optional(Type.String()),
+		/** Written in this routine's conversation. */
+		routineId: Type.Optional(Id),
 	}),
 	threaded("stop", {}),
 	/** Tries a failed run again, from the note that says it failed (`entryId`). */

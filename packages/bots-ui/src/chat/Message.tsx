@@ -18,7 +18,7 @@ import { firstLink, LinkPreview } from "./LinkPreview.tsx";
 import { type MessageActionHandlers, MessageActions, Reactions } from "./MessageActions.tsx";
 import { AnswerCard } from "./rich/AnswerCard.tsx";
 import { Markdown } from "./rich/Markdown.tsx";
-import { RoutineRunRow } from "./RoutineRun.tsx";
+import { RoutineRunRow, RunConversationLink } from "./RoutineRun.tsx";
 import { ToolActivity } from "./ToolActivity.tsx";
 
 export type ChatActions = CardActions &
@@ -27,6 +27,12 @@ export type ChatActions = CardActions &
 		retry?: (entryId: string) => void;
 		/** Puts text in the message box to edit and send. */
 		draft?: (text: string) => void;
+		/** Opens a routine's conversation (from a run's row in the chat), at the run `entryId`. */
+		openRoutine?: (routineId: string, entryId?: string) => void;
+		/** How many messages were written in the run's routine conversation after the run `entryId`. */
+		routineReplies?: (entryId: string) => number;
+		/** The run whose last answer is the message `entryId`: its conversation link follows that bubble. */
+		runAnswered?: (entryId: string) => RoutineRunEntry | undefined;
 	};
 
 export interface MessageProps {
@@ -132,6 +138,7 @@ export function Message({
 			const author = !isUser && entry.botId ? bots.get(entry.botId) : undefined;
 			const opens = place === "first" || place === "single";
 			const closes = place === "last" || place === "single";
+			const answered = isUser || entry.streaming ? undefined : actions.runAnswered?.(entry.id);
 			return (
 				<div
 					className={`kb-entry kb-entry--message${isUser ? " kb-entry--user" : ""}${opens ? " kb-entry--opens" : ""}${author ? " kb-entry--authored" : ""}`}
@@ -213,6 +220,14 @@ export function Message({
 					)}
 					{entry.tools && bots.get(entry.botId ?? botId ?? "")?.showTools && <ToolActivity tools={entry.tools} />}
 					{link && <LinkPreview url={link} />}
+					{answered && actions.openRoutine && (
+						<RunConversationLink
+							run={answered}
+							botId={botId}
+							replies={actions.routineReplies?.(answered.id) ?? 0}
+							onOpen={actions.openRoutine}
+						/>
+					)}
 					{time}
 				</div>
 			);
@@ -234,7 +249,12 @@ export function Message({
 		case "routine-run":
 			return (
 				<div className="kb-entry" data-ref="row" data-entry={entry.id}>
-					<RoutineRunRow runs={runs ?? [entry]} botId={botId} />
+					<RoutineRunRow
+						runs={runs ?? [entry]}
+						botId={botId}
+						{...(actions.openRoutine ? { onOpen: actions.openRoutine } : {})}
+						replies={actions.routineReplies?.(entry.id) ?? 0}
+					/>
 					{time}
 				</div>
 			);

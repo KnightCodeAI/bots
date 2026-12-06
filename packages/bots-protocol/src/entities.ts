@@ -1498,6 +1498,8 @@ export const EntrySchema = Type.Union([
 		tools: Opt(Type.Array(Type.String())),
 		/** The model provider's id for the response that wrote this reply ("Copy request ID"), when it gave one. */
 		requestId: Opt(Type.String()),
+		/** Written in this routine's conversation (or the bot's answer there): it shows there, not in the chat. */
+		routineId: Opt(Id),
 	}),
 	Type.Object({ kind: Type.Literal("card"), id: Id, botId: Opt(Id), createdAt: Time, card: CardSchema }),
 	/** "Messaged <bot>" or "Message from <bot>"; opening it shows the exchange read-only. */

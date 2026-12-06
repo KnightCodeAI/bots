@@ -179,6 +179,28 @@ describe("a routine's run in the chat", () => {
 		active: true,
 	};
 
+	it("labels what was said in a routine's conversation, and the bot's answer there, with the routine", async () => {
+		const { project } = await import("../src/threads/live-view.ts");
+		const { withReplyContext } = await import("../src/threads/reply-context.ts");
+		const entries = [
+			user(
+				1,
+				"knightcode.user",
+				withReplyContext("make it shorter", { routine: { id: "rt_brief", name: "Brief", report: "Three things." } }),
+			),
+			answer(2, "Shorter."),
+			user(3, "knightcode.user", "thanks, and what is on Friday?"),
+			answer(4, "A review."),
+		];
+		const shown = project(view(entries), entries as never).entries;
+		expect(shown.map((entry) => entry.kind === "message" && [entry.text, entry.routineId])).toEqual([
+			["make it shorter", "rt_brief"],
+			["Shorter.", "rt_brief"],
+			["thanks, and what is on Friday?", undefined],
+			["A review.", undefined],
+		]);
+	});
+
 	it("never shows the line a bot answers when a finish check sent it on but it had already finished", async () => {
 		const { project } = await import("../src/threads/live-view.ts");
 		const { continueNote } = await import("../src/threads/finish-check.ts");

@@ -29,3 +29,19 @@ export function historyPage(view: ConversationView, before?: string, limit = 50)
 	const start = Math.max(0, stop - limit);
 	return { entries: view.entries.slice(start, stop), running: view.running, hasEarlier: view.hasEarlier || start > 0 };
 }
+
+/**
+ * A routine's conversation within the bot's: its runs (a run from before runs named their routine, by its name) and
+ * what the owner and the bot said in it.
+ */
+export function routineConversation(view: ConversationView, routine: { id: string; name: string }): ConversationView {
+	return {
+		...view,
+		entries: view.entries.filter(
+			(entry) =>
+				(entry.kind === "routine-run" &&
+					(entry.routineId === routine.id || (entry.routineId === undefined && entry.name === routine.name))) ||
+				(entry.kind === "message" && entry.routineId === routine.id),
+		),
+	};
+}

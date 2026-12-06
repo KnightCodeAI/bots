@@ -42,7 +42,7 @@ import {
 } from "@knightcode/bots-core/vault";
 import { listGroups } from "@knightcode/bots-core/groups";
 import { RoutineStore } from "@knightcode/bots-core/routines";
-import { addHostEntry, COMPUTER_DENIED_NOTE, historyPage, viewOfFrames } from "@knightcode/bots-core/threads";
+import { addHostEntry, COMPUTER_DENIED_NOTE, historyPage, routineConversation, viewOfFrames } from "@knightcode/bots-core/threads";
 import { answerClientApproval, approvalSettings, botApprovals, clientApproval, type GateContext, getApproval, replayRule, updateApprovalSettings } from "@knightcode/bots-core/approvals";
 import {
 	deleteFile,
@@ -508,9 +508,12 @@ export const HANDLERS: Handlers = {
 	}),
 	listTemplates: async () => ({ templates: TEMPLATES }),
 
-	getHistory: async (deps, principal, { botId, before, limit }) => {
+	getHistory: async (deps, principal, { botId, before, limit, routineId }) => {
 		await botCall(() => inAccount(deps, principal, (sql) => ownedBot(sql, botId)));
-		return historyPage(viewOfFrames(await framesSince(deps.pool, principal.accountId, botId, undefined)), before, limit);
+		const routine = routineId ? await inAccount(deps, principal, (sql) => new RoutineStore(sql, principal.accountId, botId).get(routineId)) : undefined;
+		if (routineId && !routine) throw notFound(`routine ${routineId}`);
+		const view = viewOfFrames(await framesSince(deps.pool, principal.accountId, botId, undefined));
+		return historyPage(routine ? routineConversation(view, routine) : view, before, limit);
 	},
 
 	uploadFile: async (deps, principal, { data, ...meta }) => {

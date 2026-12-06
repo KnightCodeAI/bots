@@ -858,7 +858,20 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 		},
 
 		// Conversations, files, approvals
-		getHistory: ({ botId, before, limit }) => history(`bot:${bot(botId).id}`, before, limit),
+		getHistory: ({ botId, before, limit, routineId }) => {
+			if (!routineId) return history(`bot:${bot(botId).id}`, before, limit);
+			const routine = find(state.routines, routineId, "routine");
+			const view = threadView(`bot:${bot(botId).id}`);
+			const entries = view.entries.filter(
+				(entry) =>
+					(entry.kind === "routine-run" && (entry.routineId === routine.id || entry.name === routine.name)) ||
+					(entry.kind === "message" && entry.routineId === routine.id),
+			);
+			const end = before ? entries.findIndex((entry) => entry.id === before) : entries.length;
+			const stop = end < 0 ? entries.length : end;
+			const start = Math.max(0, stop - (limit ?? 50));
+			return { entries: entries.slice(start, stop), running: view.running, hasEarlier: start > 0 };
+		},
 		getGroupHistory: ({ groupId, before, limit }) =>
 			history(`group:${find(state.groups, groupId, "group").id}`, before, limit),
 		react: ({ botId, entryId, emoji }) => react(`bot:${bot(botId).id}`, entryId, emoji),

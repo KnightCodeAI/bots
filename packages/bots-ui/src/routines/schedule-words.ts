@@ -46,6 +46,12 @@ export function cronWords(cron: string): string | undefined {
 	const m = Number(minute);
 	if (hour === "*" && dayOfMonth === "*" && dayOfWeek === "*")
 		return m === 0 ? "Every hour" : `Every hour at :${String(m).padStart(2, "0")}`;
+	const hours = /^\*\/(\d+)$/.exec(hour);
+	if (hours && dayOfMonth === "*" && dayOfWeek === "*") {
+		const n = Number(hours[1]);
+		const past = m === 0 ? "" : `, at :${String(m).padStart(2, "0")}`;
+		return n === 1 ? `Every hour${past}` : `Every ${n} hours${past}`;
+	}
 	if (!/^\d+$/.test(hour)) return undefined;
 	const at = clock(Number(hour), m);
 	if (dayOfMonth === "*" && dayOfWeek === "*") return `Every day at ${at}`;

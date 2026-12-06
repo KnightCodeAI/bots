@@ -22,6 +22,8 @@ export interface TranscriptProps {
 	scrollerRef?: RefObject<HTMLDivElement | null>;
 	/** Called as the reader scrolls to or away from the bottom. */
 	onAtBottom?: (atBottom: boolean) => void;
+	/** The first row, always (a routine's conversation opens on the routine); it stands in for the empty thread's. */
+	intro?: ReactNode;
 }
 
 /**
@@ -43,6 +45,7 @@ export function Transcript({
 	tail,
 	scrollerRef,
 	onAtBottom,
+	intro,
 }: TranscriptProps) {
 	const ownScroller = useRef<HTMLDivElement>(null);
 	const scroller = scrollerRef ?? ownScroller;
@@ -101,7 +104,8 @@ export function Transcript({
 			}}
 		>
 			<div className="kb-transcript__inner">
-				{view && rows.length === 0 && (
+				{intro}
+				{view && rows.length === 0 && !intro && (
 					<EmptyThread bot={botId ? bots.get(botId) : undefined} name={botName} onPick={actions.draft} />
 				)}
 				{rows.map((row) =>

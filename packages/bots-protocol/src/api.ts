@@ -504,7 +504,8 @@ export const ROUTES = [
 		"getHistory",
 		"POST",
 		"/api/bots/:botId/history",
-		Obj({ botId: Id, before: Opt(Id), limit: Opt(Type.Number()) }),
+		// With a routine: only its conversation (its runs and what was said in it).
+		Obj({ botId: Id, before: Opt(Id), limit: Opt(Type.Number()), routineId: Opt(Id) }),
 		ConversationViewSchema,
 	),
 	route(

@@ -158,6 +158,8 @@ export function project(
 	let quietTurn = false;
 	// A routine's run, from its input until the owner speaks again: one row that holds the bot's words, not bubbles.
 	let run: RoutineRunEntry | undefined;
+	// The routine whose conversation the owner last wrote in, until they write elsewhere: the bot's answers belong there.
+	let scoped: string | undefined;
 	// Routines handed to the work under way (their note in the chat names them): such a run joins that turn, so the
 	// turn's answer stays the chat's.
 	const handed = extras.entries.flatMap((extra) =>
@@ -192,6 +194,7 @@ export function project(
 		// Nobody typed a run's input: it is the run's row (a run from before its own entry kind, by its words).
 		if (runInput || (entry.kind === UserEntry.kind && isRoutineRunText(text))) {
 			answeringBot = false;
+			scoped = undefined;
 			const row: RoutineRunEntry = {
 				kind: "routine-run",
 				id: String(entry.id),
@@ -218,6 +221,7 @@ export function project(
 			// the "Message from" row.
 			answeringBot = intent !== undefined && intent !== "result";
 			run = undefined;
+			scoped = intent === undefined ? shown.routineId : undefined;
 			if (intent !== undefined) continue;
 		}
 		if (answeringBot) continue;
@@ -248,6 +252,7 @@ export function project(
 			createdAt: message.timestamp ?? 0,
 			...(context.replyTo ? { replyTo: context.replyTo } : {}),
 			...(context.quote !== undefined ? { quote: context.quote } : {}),
+			...(scoped ? { routineId: scoped } : {}),
 			...(attached.files?.length ? { attachments: attached.files } : {}),
 			...(requestId ? { requestId } : {}),
 			...(extras.reactions[String(entry.id)]?.length ? { reactions: extras.reactions[String(entry.id)] } : {}),
@@ -297,6 +302,7 @@ export function project(
 			text: streamed,
 			createdAt: partial.timestamp ?? 0,
 			streaming: true,
+			...(scoped ? { routineId: scoped } : {}),
 		});
 	// While a failed model call waits to be asked again (a dropped connection, an overloaded provider), the status line
 	// says so instead of an old status that looks stuck.

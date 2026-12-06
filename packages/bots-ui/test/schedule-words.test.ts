@@ -15,6 +15,8 @@ describe("schedule words", () => {
 		expect(cronWords("0 16 * * 5")).toBe(`Fridays at ${at(16)}`);
 		expect(cronWords("0 * * * *")).toBe("Every hour");
 		expect(cronWords("15 * * * *")).toBe("Every hour at :15");
+		expect(cronWords("0 */2 * * *")).toBe("Every 2 hours");
+		expect(cronWords("30 */6 * * *")).toBe("Every 6 hours, at :30");
 		expect(cronWords("*/10 * * * *")).toBe("Every 10 minutes");
 		expect(cronWords("0 9 1 * *")).toBe(`Monthly on the 1st at ${at(9)}`);
 		expect(cronWords("0 9 22 * *")).toBe(`Monthly on the 22nd at ${at(9)}`);

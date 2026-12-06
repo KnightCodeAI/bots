@@ -31,7 +31,8 @@ import { accountCredentials } from "@knightcode/bots-core/vault";
 import { addHostEntry, hostEntry, viewOfFrames, withReplyContext } from "@knightcode/bots-core/threads";
 import { framesSince } from "@knightcode/bots-db";
 import type { Database } from "@knightcode/bots-ports";
-import type { Bot, ClientFrame } from "@knightcode/bots-protocol";
+import type { Bot, ClientFrame, RoutineRunEntry } from "@knightcode/bots-protocol";
+import { RoutineStore } from "@knightcode/bots-core/routines";
 import type pg from "pg";
 
 /** What a bot's frames need. */
@@ -60,8 +61,12 @@ export async function botFrame(
 	if (frame.type === "submit" && (await cappedNote(work, accountId, botId))) return;
 	if (frame.type === "submit") {
 		// What the person answered travels with the message, so the model reads it and the transcript shows it.
-		const replied = frame.replyTo
-			? viewOfFrames(await framesSince(work.pool, accountId, botId, undefined)).entries.find((entry) => entry.id === frame.replyTo)
+		const shown = frame.replyTo || frame.routineId ? viewOfFrames(await framesSince(work.pool, accountId, botId, undefined)) : undefined;
+		const replied = frame.replyTo ? shown?.entries.find((entry) => entry.id === frame.replyTo) : undefined;
+		// Written in a routine's conversation: the model hears which routine and what its latest run reported.
+		const routine = frame.routineId ? await work.database.account(accountId, (sql) => new RoutineStore(sql, accountId, botId).get(frame.routineId!)) : undefined;
+		const lastRun = routine
+			? shown?.entries.findLast((entry): entry is RoutineRunEntry => entry.kind === "routine-run" && entry.routineId === routine.id && entry.messages.length > 0)
 			: undefined;
 		await ownerSpoke(work.database, accountId, botId, frame.text, replied?.kind === "message" ? replied.text : undefined);
 		// A typed reply answers a question still open (one without choices can only be answered so).
@@ -70,6 +75,7 @@ export async function botFrame(
 			...(frame.replyTo ? { replyTo: frame.replyTo } : {}),
 			...(frame.quote !== undefined ? { quote: frame.quote } : {}),
 			...(replied?.kind === "message" ? { replyText: replied.text } : {}),
+			...(routine ? { routine: { id: routine.id, name: routine.name, ...(lastRun ? { report: lastRun.messages.map((message) => message.text).join("\n\n") } : {}) } } : {}),
 		});
 		const attachments = frame.attachments ?? [];
 		// A PDF or an Office file goes onto the bot's computer, where its own tools open it.

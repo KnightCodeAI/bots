@@ -2,6 +2,8 @@
 // A reply or a quote travels in the user's message itself, as tags ahead of the text: the model reads what the person
 // answered, and the transcript strips the tags again to show the pill, so nothing else has to store it.
 const REPLY = /^<reply-to id="([^"]*)">([\s\S]*?)<\/reply-to>\n?/;
+// A message the owner wrote in a routine's conversation: which routine, and its latest report, for the model.
+const ROUTINE = /^<routine id="([^"]*)" name="[^"]*">[\s\S]*?<\/routine>\n?/;
 const QUOTE = /^<quote>([\s\S]*?)<\/quote>\n?/;
 
 /** Keeps a closing tag inside quoted text from ending the tag early. */
@@ -13,11 +15,18 @@ export interface ReplyContext {
 	/** The replied message's text, for the model; the transcript looks it up by id. */
 	replyText?: string;
 	quote?: string;
+	/** Written in this routine's conversation: its id, its name and its latest report. */
+	routine?: { id: string; name: string; report?: string };
 }
 
 /** The text the model receives: the context tags, a blank line, then what the person typed. */
 export function withReplyContext(text: string, context: ReplyContext): string {
 	let head = "";
+	if (context.routine) {
+		const { id, name, report } = context.routine;
+		const said = report?.trim() ? ` Its latest report: ${report.trim().slice(0, 1_500)}` : " It has not reported yet.";
+		head += `<routine id="${id.replace(/"/g, "")}" name="${name.replace(/"/g, "")}">The owner wrote this in the conversation of your routine "${escape(name)}": it is about that routine and its runs.${escape(said)}</routine>\n`;
+	}
 	if (context.replyTo)
 		head += `<reply-to id="${context.replyTo.replace(/"/g, "")}">${escape((context.replyText ?? "").slice(0, 600))}</reply-to>\n`;
 	if (context.quote) head += `<quote>${escape(context.quote.slice(0, 600))}</quote>\n`;
@@ -25,10 +34,18 @@ export function withReplyContext(text: string, context: ReplyContext): string {
 }
 
 /** Splits a user message back into its context and the person's own text. */
-export function splitReplyContext(text: string): { text: string; replyTo?: string; quote?: string } {
+export function splitReplyContext(text: string): {
+	text: string;
+	replyTo?: string;
+	quote?: string;
+	routineId?: string;
+} {
 	let rest = text;
 	let replyTo: string | undefined;
 	let quote: string | undefined;
+	const routine = ROUTINE.exec(rest);
+	const routineId = routine?.[1] || undefined;
+	if (routine) rest = rest.slice(routine[0].length);
 	const reply = REPLY.exec(rest);
 	if (reply) {
 		replyTo = reply[1];
@@ -39,11 +56,12 @@ export function splitReplyContext(text: string): { text: string; replyTo?: strin
 		quote = unescape(quoted[1]!);
 		rest = rest.slice(quoted[0].length);
 	}
-	if (!replyTo && quote === undefined) return { text };
+	if (!replyTo && quote === undefined && !routine) return { text };
 	return {
 		text: rest.replace(/^\n/, ""),
 		...(replyTo ? { replyTo } : {}),
 		...(quote !== undefined ? { quote } : {}),
+		...(routineId ? { routineId } : {}),
 	};
 }
 

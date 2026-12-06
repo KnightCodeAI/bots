@@ -1,6 +1,6 @@
 // A bot's thread: its live view for sockets, the history read back from stored deliveries, the host's entries (cards)
 // beside the transcript, the reply and attachment tags that travel inside a user's message, and the checks on replies.
-export { historyPage, type FrameText, viewOfFrames } from "./history.ts";
+export { historyPage, type FrameText, routineConversation, viewOfFrames } from "./history.ts";
 export { addCard, addHostEntry, findCard, hostEntries, hostEntry, patchCard } from "./host-entries.ts";
 export {
 	botMessageInput,
