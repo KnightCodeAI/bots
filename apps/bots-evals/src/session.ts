@@ -16,7 +16,8 @@
 // preparation checks, its schedules are routines, an app event goes to automatic preparation, its uploads are library
 // files, and its workspace is the bot's library.
 import { applyImmutable, type Op } from "@knightcode/chord/delta";
-import { botNudges, nudgeAppEvent, runNudges } from "@knightcode/bots-adapters";
+import { botNudges, fireDue, nudgeAppEvent, runNudges } from "@knightcode/bots-adapters";
+import { setRoutineClock } from "@knightcode/bots-core/routines";
 import type { ObservationProvider } from "@knightcode/bots-core/nudges";
 import type { Approval, ConversationView, Entry, PreparedWork, Routine } from "@knightcode/bots-protocol";
 import type { Simulator } from "./judge.ts";
@@ -54,8 +55,11 @@ export interface Session {
 	api(method: string, path: string, body?: unknown): Promise<{ status: number; body: any }>;
 	/** Automatic preparation: one heartbeat (whether it started a check), and what it prepared. */
 	proactivity: { poll(): Promise<boolean>; view(): Promise<{ issues: PreparedWork[] }> };
-	/** Runs every active scheduled routine now and waits for them; how many ran. */
-	fireSchedules(): Promise<number>;
+	/**
+	 * Runs every active scheduled routine now and waits for them; how many ran. As the owner's Test runs, unless
+	 * `scheduled`: then as its schedule fires it (nobody watching, so a run may stay quiet).
+	 */
+	fireSchedules(options?: { scheduled?: boolean }): Promise<number>;
 	/** An app event (a new email, say) reaching automatic preparation; the check it started, if any. */
 	event(summary: string, sources?: string[]): Promise<string>;
 	/** Waits until a run or a preparation check has ended. */
@@ -64,9 +68,9 @@ export interface Session {
 	settle(): Promise<void>;
 	/** Clears the chat (memory stays), as the owner's Clear chat does. */
 	reset(): Promise<void>;
-	/** How many replies the bot has given. */
-	assistantCount(): Promise<number>;
-	lastReply(): Promise<string>;
+	/** How many replies the bot has given; with `runs`, its routine runs' replies too. */
+	assistantCount(options?: { runs?: boolean }): Promise<number>;
+	lastReply(options?: { runs?: boolean }): Promise<string>;
 	/** The bot's library: files by name. */
 	workspace: { read(path: string): Promise<Buffer | undefined>; list(): Promise<string[]> };
 	/** The chat as the owner sees it now. */
@@ -211,7 +215,17 @@ export async function openSession(
 		interactions.push({ kind: "stalled", text: "The bot did not settle before the scenario's time ran out.", at: Date.now() });
 	}
 
-	const lastReply = () => {
+	// A routine run's replies sit in its row, not as messages; `runs` counts them as the owner sees them.
+	const replyTexts = (runs = false) =>
+		(held?.view.entries ?? []).flatMap((entry) =>
+			entry.kind === "message" && entry.role === "assistant" && !entry.streaming && entry.text.trim()
+				? [entry.text]
+				: runs && entry.kind === "routine-run"
+					? entry.messages.map((message) => message.text).filter((text) => text.trim())
+					: [],
+		);
+	const lastReply = (runs = false) => {
+		if (runs) return replyTexts(true).at(-1);
 		for (const entry of [...(held?.view.entries ?? [])].reverse())
 			if (entry.kind === "message" && entry.role === "assistant" && !entry.streaming) return entry.text;
 		return undefined;
@@ -222,8 +236,7 @@ export async function openSession(
 		send({ type: "submit", text, requestId: `owner-${said.length}-${Date.now()}`, ...(attach.length ? { attachments: [...attach] } : {}) });
 	}
 
-	const replies = () =>
-		(held?.view.entries ?? []).filter((entry) => entry.kind === "message" && entry.role === "assistant" && !entry.streaming && entry.text.trim()).length;
+	const replies = (runs = false) => replyTexts(runs).length;
 
 	/** Sends and waits until the run has started (or already answered), then settles. */
 	async function ask(text: string, options: { attach?: string[] } = {}) {
@@ -405,10 +418,21 @@ export async function openSession(
 				return { issues: ((listed.body as { items?: PreparedWork[] }).items ?? []) };
 			},
 		},
-		async fireSchedules() {
+		async fireSchedules(options = {}) {
 			const routines = ((await client.request("POST", "/api/routines/query", { botId })).body as { routines: Routine[] }).routines;
 			const due = routines.filter((routine) => routine.active && routine.triggers.some((trigger) => trigger.kind === "schedule"));
 			for (const routine of due) {
+				if (options.scheduled) {
+					// The bot's alarm at the routine's next firing: the clock reads that time while the due runs are taken.
+					const at = routine.nextRunAt ?? Date.now();
+					setRoutineClock(() => at);
+					try {
+						await fireDue(stack.api.routines, stack.accountId, botId);
+					} finally {
+						setRoutineClock(undefined);
+					}
+					continue;
+				}
 				const ran = await client.request("POST", `/api/routines/${routine.id}/test`, {});
 				if (ran.status >= 400) throw new Error(`Routine ${routine.name} did not run (${ran.status}).`);
 			}
@@ -446,8 +470,8 @@ export async function openSession(
 			const done = await client.request("POST", `/api/bots/${botId}/clear`, {});
 			if (done.status >= 400) throw new Error(`Clearing the chat failed (${done.status}).`);
 		},
-		assistantCount: async () => replies(),
-		lastReply: async () => lastReply() ?? "",
+		assistantCount: async (options) => replies(options?.runs),
+		lastReply: async (options) => lastReply(options?.runs) ?? "",
 		workspace: {
 			async list() {
 				const listed = await client.request("POST", "/api/files/query", { botId });

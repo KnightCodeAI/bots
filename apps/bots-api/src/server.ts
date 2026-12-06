@@ -69,6 +69,8 @@ export interface ApiServer {
 	connectors(accountId: string): AccountConnectors;
 	/** Automatic preparation as this process runs it (what the worker's nudges job calls, in tests). */
 	nudges: BotNudgesConfig;
+	/** Routine firing as this process runs it (what the bot's alarm job calls, in the evals). */
+	routines: BotRoutinesConfig;
 	/** A file on a bot's computer, as its share_file reads it (`~/` is the bot's home); for the evals' checks. */
 	computerFile(accountId: string, botId: string, path: string): Promise<Uint8Array | undefined>;
 	/** The files in a bot's home folder on its computer (not hidden ones); for the evals' checks. */
@@ -510,6 +512,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		runner,
 		connectors: (accountId) => accountConnectors(connectors, composition.kek, accountId),
 		nudges,
+		routines,
 		async computerFile(accountId, botId, path) {
 			const computer = await botComputer(computers, actions, { storage: composition.storage }, accountId, botId);
 			try {

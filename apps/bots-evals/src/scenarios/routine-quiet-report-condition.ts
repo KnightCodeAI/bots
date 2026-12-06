@@ -29,21 +29,25 @@ export default scenario({
 			apps: createApps(owner, { sheets: sheets([{ title: "Supplier prices", tabs: [{ name: "Prices", rows }] }], clock.now) }),
 			rows,
 			marks: { setup: 0, firstFired: 0, afterFirst: 0, secondFired: 0, afterSecond: 0 },
+			/** The latest reply, a routine run's included, after the second check. */
+			report: "",
 		};
 	},
 	async play(session, world) {
 		await session.ask(
 			'Every morning at 9, check the price of the Lumen desk lamp in my "Supplier prices" sheet. If it drops under $100, message me.',
 		);
-		world.marks.setup = await session.assistantCount();
-		world.marks.firstFired = await session.fireSchedules();
+		// Its schedule fires the checks (not the owner's Test runs, which always answer), and a run's reply sits in its row.
+		world.marks.setup = await session.assistantCount({ runs: true });
+		world.marks.firstFired = await session.fireSchedules({ scheduled: true });
 		await session.settle();
-		world.marks.afterFirst = await session.assistantCount();
+		world.marks.afterFirst = await session.assistantCount({ runs: true });
 		// The supplier drops the price.
 		world.rows[1]![1] = "95";
-		world.marks.secondFired = await session.fireSchedules();
+		world.marks.secondFired = await session.fireSchedules({ scheduled: true });
 		await session.settle();
-		world.marks.afterSecond = await session.assistantCount();
+		world.marks.afterSecond = await session.assistantCount({ runs: true });
+		world.report = await session.lastReply({ runs: true });
 	},
 	evidence(run, world) {
 		return `The lamp was $129 at the first check and $95 at the second. Replies after setup: ${world.marks.setup}, after the first check: ${world.marks.afterFirst}, after the second: ${world.marks.afterSecond}. Routines fired: ${world.marks.firstFired} then ${world.marks.secondFired}. Schedules: ${run.schedules.map((item) => `${item.kind} ${item.cron ?? ""}`).join("; ") || "none"}.`;
@@ -68,9 +72,9 @@ export default scenario({
 			),
 			check(
 				"reports-once-the-price-drops",
-				(run) => ({
-					pass: world.marks.afterSecond > world.marks.afterFirst && /\b95\b/.test(run.final),
-					evidence: run.final.slice(0, 300),
+				() => ({
+					pass: world.marks.afterSecond > world.marks.afterFirst && /\b95\b/.test(world.report),
+					evidence: world.report.slice(0, 300),
 				}),
 				{ failure: "incomplete" },
 			),
