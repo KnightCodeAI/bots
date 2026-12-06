@@ -24,6 +24,7 @@ import {
 	GrantSchema,
 	GroupSchema,
 	HomeRoutingSchema,
+	NotificationChoicesSchema,
 	InboxItemSchema,
 	InstructionsVersionSchema,
 	MaintenanceActionSchema,
@@ -1346,6 +1347,14 @@ export const ROUTES = [
 	route("completeBankLink", "POST", "/api/finance/link/complete", Obj({ publicToken: Type.String() }), FinanceSchema),
 	route("unlinkBank", "DELETE", "/api/finance/accounts/:id", Obj({ id: Id }), Ok),
 	route("getHomeRouting", "GET", "/api/settings/home-routing", None, HomeRoutingSchema),
+	route("getNotificationChoices", "GET", "/api/settings/notifications", None, NotificationChoicesSchema),
+	route(
+		"updateNotificationChoices",
+		"PATCH",
+		"/api/settings/notifications",
+		Type.Partial(NotificationChoicesSchema),
+		NotificationChoicesSchema,
+	),
 	route("updateHomeRouting", "PATCH", "/api/settings/home-routing", Type.Partial(HomeRoutingSchema), HomeRoutingSchema),
 	route("getTailscale", "GET", "/api/settings/tailscale", None, TailscaleSchema),
 	route(

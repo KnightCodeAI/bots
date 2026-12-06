@@ -962,6 +962,8 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 			const channels = config.channels;
 			// The finish check sent the bot on: the owner is pinged, and the board hands it work, when that run ends.
 			let goingOn = false;
+			// The run was a routine's: its answer is a routine report, for the owner's notification choices.
+			let byRoutine = false;
 			const next = (delivering.get(botId) ?? Promise.resolve())
 				.then(() => (channels ? deliverReplies(database, channels, bot) : undefined))
 				.catch((error: unknown) => console.error(`bot ${botId}: chat replies`, error))
@@ -974,6 +976,7 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 				.then(async (continued) => {
 					if (continued) return { continued };
 					const routineId = await routineOutcome(routines, bot);
+					byRoutine = routineId !== undefined;
 					// A task the owner gave that ended with work left goes on, once the check says so (not a routine's run,
 					// nor bots talking).
 					if (routineId || bySomeBot) return { routineId };
@@ -1000,7 +1003,9 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 				.catch((error: unknown) => console.error(`bot ${botId}: routine outcome`, error))
 				// The run answered: the owner's devices hear it (held while they are active).
 				.then(() =>
-					reply && !bySomeBot && !goingOn ? notifyOwner(actions, accountId, botId, "finish", reply) : undefined,
+					reply && !bySomeBot && !goingOn
+						? notifyOwner(actions, accountId, botId, "finish", reply, byRoutine ? "routines" : "replies")
+						: undefined,
 				)
 				.catch((error: unknown) => console.error(`bot ${botId}: notify`, error))
 				// Requests from other bots that this run answered: their results go back.

@@ -12,8 +12,9 @@ import {
 	type InboxInput,
 	isActive,
 	markPresence,
+	notificationChoices,
 	type NotifyLevel,
-	previewsAllowed,
+	type NotifyTopic,
 	pushFor,
 	removeSubscription,
 	sendPush,
@@ -90,13 +91,17 @@ export async function notifyOwner(
 	botId: string,
 	kind: "finish" | "input",
 	text?: string,
+	/** The kind of notice, for the owner's choices (a reply or a need of theirs when not given). */
+	topic?: NotifyTopic,
 ): Promise<void> {
 	const held = await config.database.account(accountId, async (sql) => {
 		const settings = await new SettingsStore(sql, accountId, botId).read();
 		const level: NotifyLevel = settings.notify ?? "input";
+		const choices = await notificationChoices(sql, accountId);
 		const push = pushFor(
-			{ botId, botName: settings.name, kind, level, ...(text ? { text } : {}) },
-			await previewsAllowed(sql, accountId),
+			{ botId, botName: settings.name, kind, level, ...(text ? { text } : {}), ...(topic ? { topic } : {}) },
+			choices.previews,
+			choices,
 		);
 		if (push) await hold(sql, accountId, push);
 		return push !== undefined;

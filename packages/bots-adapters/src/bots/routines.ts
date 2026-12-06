@@ -479,6 +479,7 @@ export async function routineOutcome(config: BotRoutinesConfig, bot: RunningBot)
 			botId,
 			"input",
 			`Routine "${paused.name}" is paused after ${paused.failures} failures.`,
+			"routines",
 		);
 	}
 	if (appEvents) await config.appEventsChanged?.(accountId);

@@ -158,6 +158,13 @@ describe.skipIf(!testServerUrl)("settings", () => {
 		socket.ws.close();
 	}, 60_000);
 
+	it("keeps the owner's notification choices: every kind on at first, previews off", async () => {
+		const { client } = await accountWithBot(front, "Notifier");
+		expect(await json(await client.get("/api/settings/notifications"))).toEqual({ needsYou: true, replies: true, routines: true, prepared: true, problems: true, previews: false });
+		expect(await json(await client.patch("/api/settings/notifications", { routines: false, previews: true }))).toEqual({ needsYou: true, replies: true, routines: false, prepared: true, problems: true, previews: true });
+		expect(await json(await client.get("/api/settings/notifications"))).toMatchObject({ routines: false, previews: true });
+	}, 60_000);
+
 	it("stores home routing, Tailscale and 1Password's state", async () => {
 		const { client } = await accountWithBot(front, "Router");
 		expect(await json<HomeRouting>(await client.get("/api/settings/home-routing"))).toEqual({ enabled: false, route: "desktop", failClosed: true, allowedPrivateHosts: [] });

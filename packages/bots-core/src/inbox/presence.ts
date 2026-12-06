@@ -3,6 +3,7 @@
 // never; the body carries only the preview the user allowed. Copied from the Worker's push/presence.ts; its edge
 // changed from the user object's SQLite to `Sql` in the account's scope, `active_until` and `push_preview` becoming
 // account documents.
+import type { NotificationChoices } from "@knightcode/bots-protocol";
 import type { Sql } from "@knightcode/bots-ports";
 import { readDoc, writeDoc } from "../account/docs.ts";
 import type { PushPayload, PushSubscription } from "./web-push.ts";
@@ -13,10 +14,40 @@ const PREVIEW_CHARS = 80;
 
 export type NotifyLevel = "finish" | "input" | "never";
 
+/** Which of the owner's notification choices a notice falls under. */
+export type NotifyTopic = "needsYou" | "replies" | "routines" | "prepared" | "problems";
+
+const CHOICES_DOC = "notification_choices";
+const CHOICES_DEFAULT = { needsYou: true, replies: true, routines: true, prepared: true, problems: true } as const;
+
+/** The owner's notification choices: every kind on until they turn one off; previews as push_preview keeps them. */
+export async function notificationChoices(sql: Sql, accountId: string): Promise<NotificationChoices> {
+	const kinds = await readDoc<Partial<NotificationChoices>>(sql, accountId, CHOICES_DOC, () => ({}));
+	return { ...CHOICES_DEFAULT, ...kinds, previews: await previewsAllowed(sql, accountId) };
+}
+
+/** Changes some of the owner's notification choices; the whole set after. */
+export async function setNotificationChoices(
+	sql: Sql,
+	accountId: string,
+	patch: Partial<NotificationChoices>,
+): Promise<NotificationChoices> {
+	const { previews, ...kinds } = patch;
+	if (previews !== undefined) await setPreviewsAllowed(sql, accountId, previews);
+	const current = await readDoc<Partial<NotificationChoices>>(sql, accountId, CHOICES_DOC, () => ({}));
+	const next = { ...current };
+	for (const key of Object.keys(CHOICES_DEFAULT) as NotifyTopic[])
+		if (typeof kinds[key] === "boolean") next[key] = kinds[key];
+	await writeDoc(sql, accountId, CHOICES_DOC, next);
+	return notificationChoices(sql, accountId);
+}
+
 export interface Notice {
 	botId: string;
 	botName: string;
 	kind: "finish" | "input";
+	/** The kind of notice, for the owner's choices; a reply or a need of theirs when not given. */
+	topic?: NotifyTopic;
 	level: NotifyLevel;
 	/** The text a preview would show (a reply, or what the bot needs). */
 	text?: string;
@@ -35,9 +66,15 @@ export const previewsAllowed = async (sql: Sql, accountId: string) =>
 export const setPreviewsAllowed = (sql: Sql, accountId: string, allowed: boolean) =>
 	writeDoc(sql, accountId, "push_preview", allowed ? "on" : "off");
 
-/** The push a notice becomes, or nothing when the bot's setting says not to notify. */
-export function pushFor(notice: Notice, previews: boolean): PushPayload | undefined {
+/** The push a notice becomes, or nothing when the bot's setting or the owner's choice for its kind says not to. */
+export function pushFor(
+	notice: Notice,
+	previews: boolean,
+	choices?: Pick<NotificationChoices, NotifyTopic>,
+): PushPayload | undefined {
 	if (notice.level === "never" || (notice.level === "input" && notice.kind !== "input")) return undefined;
+	const topic = notice.topic ?? (notice.kind === "input" ? "needsYou" : "replies");
+	if (choices && choices[topic] === false) return undefined;
 	const fallback = notice.kind === "input" ? "Needs your input" : "Finished";
 	const text = previews && notice.text ? notice.text.replace(/\s+/g, " ").trim() : "";
 	const body = text ? (text.length > PREVIEW_CHARS ? `${text.slice(0, PREVIEW_CHARS - 1)}…` : text) : fallback;

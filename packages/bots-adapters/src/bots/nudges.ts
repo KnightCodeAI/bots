@@ -146,6 +146,7 @@ export function botNudges(config: BotNudgesConfig, accountId: string, botId: str
 				botId,
 				"input",
 				delivered.summary,
+				"prepared",
 			);
 			// The chat's model hears what it nudged about, so "show me" or "send it" find the matter.
 			await queueAndWake(config, accountId, botId, {

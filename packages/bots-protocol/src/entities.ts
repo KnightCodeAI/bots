@@ -1236,6 +1236,22 @@ export const HomeRoutingSchema = Type.Object({
 });
 export type HomeRouting = Static<typeof HomeRoutingSchema>;
 
+/**
+ * What the owner's devices are told about, by kind, on top of each bot's own notification level: a bot that needs
+ * them (approvals, questions, sign-ins), its replies, routines (their reports, one paused after failures), work
+ * preparation got ready, and a bot that stopped making progress. `previews` shows what it is about in the
+ * notification, not only the bot's name.
+ */
+export const NotificationChoicesSchema = Type.Object({
+	needsYou: Type.Boolean(),
+	replies: Type.Boolean(),
+	routines: Type.Boolean(),
+	prepared: Type.Boolean(),
+	problems: Type.Boolean(),
+	previews: Type.Boolean(),
+});
+export type NotificationChoices = Static<typeof NotificationChoicesSchema>;
+
 export const TailscaleSchema = Type.Object({
 	joined: Type.Boolean(),
 	hasKey: Type.Boolean(),

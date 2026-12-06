@@ -1733,6 +1733,8 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			return { ok: true };
 		},
 		getHomeRouting: () => state.homeRouting,
+		getNotificationChoices: () => state.notificationChoices,
+		updateNotificationChoices: (patch) => Object.assign(state.notificationChoices, defined(patch)),
 		updateHomeRouting: (patch) => Object.assign(state.homeRouting, defined(patch)),
 		getTailscale: () => state.tailscale,
 		joinTailscale: ({ exitNode }) => Object.assign(state.tailscale, { joined: true, hasKey: true, exitNode }),

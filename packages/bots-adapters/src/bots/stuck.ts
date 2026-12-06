@@ -54,5 +54,5 @@ export async function checkStuck(
 	if (outcome.kind === "reminded") return;
 	// The process holding the bot takes the stop.
 	await publish(config.pool, { topic: topics.botWork(botId) });
-	await notifyOwner(config, accountId, botId, "input", `${outcome.name} stopped after making no progress.`);
+	await notifyOwner(config, accountId, botId, "input", `${outcome.name} stopped after making no progress.`, "problems");
 }

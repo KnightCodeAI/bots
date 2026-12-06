@@ -16,6 +16,7 @@ import type {
 	Finance,
 	Group,
 	HomeRouting,
+	NotificationChoices,
 	InboxItem,
 	InstructionsVersion,
 	ModelOption,
@@ -96,6 +97,7 @@ export interface FakeSeed {
 	payments: Payments;
 	finance: Finance;
 	homeRouting: HomeRouting;
+	notificationChoices: NotificationChoices;
 	tailscale: Tailscale;
 	channels: Channels;
 	billing: Billing;
@@ -1096,6 +1098,14 @@ export function defaultSeed(): FakeSeed {
 			],
 		},
 		homeRouting: { enabled: false, route: "desktop", failClosed: true, allowedPrivateHosts: [] },
+		notificationChoices: {
+			needsYou: true,
+			replies: true,
+			routines: true,
+			prepared: true,
+			problems: true,
+			previews: false,
+		},
 		tailscale: { joined: false, hasKey: false },
 		channels: {
 			links: [

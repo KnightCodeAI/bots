@@ -17,6 +17,7 @@ import {
 } from "@knightcode/bots-adapters";
 import { readDoc, updateDoc, writeDoc } from "@knightcode/bots-core/account";
 import { accountCredentials } from "@knightcode/bots-core/vault";
+import { notificationChoices, setNotificationChoices } from "@knightcode/bots-core/inbox";
 import type { Credential } from "@knightcode/ai";
 import type { HomeRouting, Tailscale } from "@knightcode/bots-protocol";
 import { publish, topics } from "@knightcode/bots-db";
@@ -46,6 +47,10 @@ export const SETTINGS_HANDLERS: Handlers = {
 			throw new HttpError(400, "invalid", (error instanceof Error ? error.message : String(error)).slice(0, 300));
 		}
 	},
+	getNotificationChoices: (deps, principal) =>
+		deps.database.account(principal.accountId, (sql) => notificationChoices(sql, principal.accountId)),
+	updateNotificationChoices: (deps, principal, patch) =>
+		deps.database.account(principal.accountId, (sql) => setNotificationChoices(sql, principal.accountId, patch)),
 	// The desktop app reads this to decide which private addresses it may connect to.
 	getHomeRouting: async (deps, principal) => {
 		const routing = await deps.database.account(principal.accountId, (sql) =>
