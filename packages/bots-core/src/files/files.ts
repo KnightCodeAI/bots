@@ -26,6 +26,8 @@ export interface FileStore {
 const MIME: Record<string, string> = {
 	md: "text/markdown",
 	txt: "text/plain",
+	log: "text/plain",
+	tsv: "text/tab-separated-values",
 	csv: "text/csv",
 	json: "application/json",
 	pdf: "application/pdf",
@@ -98,7 +100,8 @@ export async function putFile(
 		id,
 		name: meta.name,
 		size: bytes.length,
-		mime: meta.mime ?? mimeOf(meta.name),
+		// A browser sends no type for many files (a .log): then the name says what it is, so the bot can read it as text.
+		mime: meta.mime && meta.mime !== "application/octet-stream" ? meta.mime : mimeOf(meta.name),
 		kind: meta.kind,
 		bot_id: meta.botId ?? null,
 		created_at: Date.now(),

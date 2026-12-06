@@ -138,6 +138,10 @@ describe.skipIf(!testServerUrl)("files", () => {
 		expect(harness.storage.keys().filter((key) => key.includes(`/uploads/${upload.id}/`))).toEqual([]);
 		// Finished once: finishing again is refused.
 		expect((await client.post(`/api/uploads/${upload.id}/finish`, {})).status).toBe(400);
+		// A file the browser sent untyped takes its type from its name, so a .log reads as text.
+		const untyped = (await (await client.post("/api/files", { name: "app.log", mime: "application/octet-stream", kind: "attachment", data: base64("ok") })).json()) as FileRef;
+		expect(untyped.mime).toBe("text/plain");
+		expect(((await (await client.post("/api/files", { name: "blob.bin", mime: "application/octet-stream", kind: "attachment", data: base64("ok") })).json()) as FileRef).mime).toBe("application/octet-stream");
 		// Too large, and a stranger's bot, are refused at the start.
 		expect((await client.post("/api/uploads", { name: "x", mime: "text/plain", kind: "attachment", size: 201 * 1024 * 1024 })).status).toBe(400);
 		expect((await stranger.client.post("/api/uploads", { name: "x", mime: "text/plain", kind: "attachment", botId: bot.id, size: 10 })).status).toBe(404);
