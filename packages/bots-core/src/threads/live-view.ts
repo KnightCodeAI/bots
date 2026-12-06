@@ -39,6 +39,8 @@ export interface ViewExtras {
 	reactions: Record<string, { emoji: string; count: number; mine: boolean }[]>;
 	/** When the owner last cleared the chat: nothing older is shown. */
 	clearedAt?: number;
+	/** Masks the owner's saved secret values in the answer while it streams (the stored answer is masked already). */
+	mask?: (text: string) => string;
 }
 
 const NO_EXTRAS: ViewExtras = { entries: [], reactions: {} };
@@ -274,15 +276,16 @@ export function project(
 			entries[index] = plain;
 		}
 	const partial = live?.generation?.message as Message | undefined;
+	const streamed = partial ? (extras.mask ?? ((text: string) => text))(textOf(partial)) : "";
 	// A routine's run writes into its row.
-	if (partial && textOf(partial) && run && !answeringBot)
-		run.messages.push({ id: "streaming", text: textOf(partial), createdAt: partial.timestamp ?? 0, streaming: true });
-	else if (partial && textOf(partial) && !answeringBot)
+	if (partial && streamed && run && !answeringBot)
+		run.messages.push({ id: "streaming", text: streamed, createdAt: partial.timestamp ?? 0, streaming: true });
+	else if (partial && streamed && !answeringBot)
 		entries.push({
 			kind: "message",
 			id: "streaming",
 			role: "assistant",
-			text: textOf(partial),
+			text: streamed,
 			createdAt: partial.timestamp ?? 0,
 			streaming: true,
 		});

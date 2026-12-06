@@ -123,6 +123,13 @@ describe.skipIf(!testServerUrl)("settings", () => {
 		socket.ws.close();
 	}, 60_000);
 
+	it("masks the owner's saved secret values in the bot's reply", async () => {
+		const { client, bot } = await accountWithBot(front, "Quoter");
+		expect((await client.post("/api/vault", { kind: "env", name: "T_DEPLOY", value: "deploy-key-98765" })).status).toBe(200);
+		await model("/__script", { forBot: { Quoter: ["The variable holds deploy-key-98765."] } });
+		await run(client, bot.id, "what is in T_DEPLOY?", "The variable holds [secret removed].");
+	}, 60_000);
+
 	it("offers no Try again when the provider's content filter refused the reply", async () => {
 		const { client, bot } = await accountWithBot(front, "Filtered");
 		await model("/__script", { forBot: { Filtered: [{ error: "400 content_filter: the response was blocked" }] } });

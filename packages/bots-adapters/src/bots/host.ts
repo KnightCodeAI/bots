@@ -38,7 +38,7 @@ import { myComputerTool } from "./my-computer.ts";
 import { myScreenTools } from "./my-screen.ts";
 import { readAccount } from "@knightcode/bots-core/account";
 import { availableImageModels, botKnowledge, botOutput, getFile, imageTool } from "@knightcode/bots-core/files";
-import { accountCredentials, vaultDelete } from "@knightcode/bots-core/vault";
+import { accountCredentials, scrub, vaultDelete, vaultMaskValues } from "@knightcode/bots-core/vault";
 import {
 	approvalSettings,
 	computerChecker,
@@ -82,7 +82,7 @@ import {
 } from "@knightcode/bots-db";
 import type { ConnectorsConfig } from "@knightcode/bots-core/connectors";
 import { createRegistry, type Extension, type Registry, type ToolRegistration, type Wake } from "@knightcode/durable";
-import type { ObjectStorage } from "@knightcode/bots-ports";
+import type { Database, ObjectStorage } from "@knightcode/bots-ports";
 import type pg from "pg";
 import type { BotHarnessOptions, BotRunner, RunningBot } from "../runs/runner.ts";
 import type { InputHooks } from "../runs/wake.ts";
@@ -407,6 +407,7 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 				},
 			},
 			disabled: settings.disabledTools ?? [],
+			secrets: maskValues(database, config.kek, accountId),
 			knowledge: botKnowledge(files, accountId, botId),
 			gate: (intent, options) => gate(gateContext(actions, accountId, botId), intent, options),
 			memory: memory.memory,
@@ -802,7 +803,11 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 			let extras: ViewExtras = await viewExtras(database, accountId, botId);
 			const live = new LiveView(
 				(query, limit, ctx) => root.entries(query, limit, undefined, ctx),
-				() => extras,
+				() => {
+					// The values the bot's last request read: the streamed answer is masked with them.
+					const secrets = [...lastMaskValues(accountId)];
+					return secrets.length > 0 ? { ...extras, mask: (text: string) => scrub(text, secrets) } : extras;
+				},
 			);
 			// Versions continue after the newest stored one, so no socket mistakes this view's frames for older ones.
 			live.version = Math.max(live.version, (await latestFrameVersion(pool, accountId, botId)) + 1);
@@ -1035,4 +1040,27 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 			await entry.writing;
 		},
 	};
+}
+
+/** The accounts' saved secret values for masking, read at most every 30 seconds, and the last ones read. */
+const maskCache = new Map<string, { at: number; values: Promise<readonly string[]>; last: readonly string[] }>();
+
+function maskValues(database: Database, kek: CryptoKey, accountId: string): () => Promise<readonly string[]> {
+	return () => {
+		const held = maskCache.get(accountId);
+		if (held && Date.now() - held.at <= 30_000) return held.values;
+		const values = database.account(accountId, (sql) => vaultMaskValues(sql, kek, accountId));
+		const entry = { at: Date.now(), values, last: held?.last ?? [] };
+		maskCache.set(accountId, entry);
+		values.then(
+			(read) => (entry.last = read),
+			() => maskCache.delete(accountId),
+		);
+		return values;
+	};
+}
+
+/** The values last read for masking, for code that cannot wait (the streamed answer's projection). */
+function lastMaskValues(accountId: string): readonly string[] {
+	return maskCache.get(accountId)?.last ?? [];
 }

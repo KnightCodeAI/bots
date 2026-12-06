@@ -32,6 +32,7 @@ import { type Knowledge, knowledgeText, knowledgeTool } from "../files/knowledge
 import { asksForComputer, latestUserText, onComputerText, QUICK_WEB_TOOLS } from "../computers/computer-asked.ts";
 import { shortenOldMessages } from "../memory/context-rules.ts";
 import { askedOwner, guardModelReply, reasoningGuard } from "../threads/model-reply.ts";
+import { scrub } from "../vault/tools.ts";
 import type { BotSettings } from "./settings.ts";
 
 /** The name every bot's extension is installed under: the conversation stores it and resolves it by this name. */
@@ -66,6 +67,8 @@ export interface BotAgent {
 	web?: WebAccess & { entered(): Promise<void> };
 	/** Tools the owner turned off for this bot (update_bot stays on). */
 	disabled?: readonly string[];
+	/** The owner's saved secret values: masked in every tool result the bot reads and in its own words. */
+	secrets?(): Promise<readonly string[]>;
 }
 
 /** A bot always reads and narrows its own settings: this one cannot be turned off. */
@@ -156,8 +159,35 @@ function onComputerWhenAsked(tool: ToolRegistration, asked: { computer: boolean 
 	} as ToolRegistration;
 }
 
+/** A tool result with every secret masked in its text; the same result when none is in it. */
+export function maskedResult<R extends { output?: unknown }>(result: R, secrets: readonly string[]): R {
+	if (secrets.length === 0 || !Array.isArray(result.output)) return result;
+	let changed = false;
+	const output = (result.output as { type: string; text?: string }[]).map((block) => {
+		if (block.type !== "text" || typeof block.text !== "string") return block;
+		const text = scrub(block.text, [...secrets]);
+		if (text === block.text) return block;
+		changed = true;
+		return { ...block, text };
+	});
+	return changed ? { ...result, output } : result;
+}
+
+/** Masks every secret in a model response's words and reasoning, in place. */
+export function maskResponse(message: AssistantMessage, secrets: readonly string[]): void {
+	if (secrets.length === 0) return;
+	for (const block of message.content as { type: string; text?: string; thinking?: string }[]) {
+		if (block.type === "text" && typeof block.text === "string") block.text = scrub(block.text, [...secrets]);
+		if (block.type === "thinking" && typeof block.thinking === "string")
+			block.thinking = scrub(block.thinking, [...secrets]);
+	}
+}
+
 function botExtension(agent: BotAgent): Extension {
 	const reasoning = reasoningGuard();
+	/** Read before each request, so a value saved since is masked from the next step on. */
+	let secrets: readonly string[] | undefined;
+	const currentSecrets = async () => (secrets ??= (await agent.secrets?.().catch(() => undefined)) ?? []);
 	let waitingForOwner = false;
 	const asked = { computer: false };
 	return defineExtension({
@@ -165,16 +195,23 @@ function botExtension(agent: BotAgent): Extension {
 		tools: agent.computer ? offeredTools(agent).map((tool) => onComputerWhenAsked(tool, asked)) : offeredTools(agent),
 		hooks: [
 			// Web pages, files, the computer and apps reach the model fenced as data, never as instructions.
-			hook(ToolTask, { afterTool: (call, result) => fenceOutsideResult(call, result) }),
+			// A saved secret the bot's command printed, or a page showed, is masked before the model reads it.
+			hook(ToolTask, {
+				afterTool: async (call, result) => fenceOutsideResult(call, maskedResult(result, await currentSecrets())),
+			}),
 			hook(GenerationTask, {
-				beforeRequest: (request) => {
+				beforeRequest: async (request) => {
+					secrets = undefined;
+					await currentSecrets();
 					const messages = request.messages as readonly { role: string; content?: unknown }[];
 					waitingForOwner = askedOwner(messages);
 					asked.computer = agent.computer === true && asksForComputer(latestUserText(messages));
 					// Old messages are shortened by rule, so a long thread reaches a paid summary only when even that does not fit.
 					return { messages: reasoning.messages(shortenOldMessages(request.messages)) };
 				},
-				afterResponse: (message) => {
+				afterResponse: async (message) => {
+					// And never in its own words, even when it read one before this check existed.
+					maskResponse(message as AssistantMessage, await currentSecrets());
 					reasoning.response(message as AssistantMessage);
 					agent.onResponse?.(message as AssistantMessage);
 					guardModelReply(message as AssistantMessage, waitingForOwner);

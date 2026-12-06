@@ -14,6 +14,7 @@ export {
 	type VaultInput,
 	VaultInputError,
 	vaultList,
+	vaultMaskValues,
 	vaultPut,
 	vaultReveal,
 } from "./items.ts";

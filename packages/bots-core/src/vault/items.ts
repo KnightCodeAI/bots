@@ -184,6 +184,40 @@ export async function vaultEnvironment(sql: Sql, kek: CryptoKey, accountId: stri
 	return env;
 }
 
+/** Values shorter than this are not masked: a four-letter word in a reply is more likely a word than the secret. */
+const MASK_MIN = 6;
+/** A login's fields that name the account rather than unlock it. */
+const NAMING_FIELD = /^(user(name)?|e-?mail|login|account|name)$/i;
+
+/**
+ * The secret parts of every item, for masking them wherever a bot's text could repeat one (its command output prints a
+ * variable, a page shows a filled field, its reply quotes either): API credentials and variables whole, a login's
+ * password and other unlocking fields (not its username). Server-side only. Reading them to mask is not a use of
+ * them, so it is not recorded as a reveal. Runs in the account's scope.
+ */
+export async function vaultMaskValues(sql: Sql, kek: CryptoKey, accountId: string): Promise<string[]> {
+	const { rows } = await sql.query<{ id: string; kind: VaultItem["kind"]; sealed: string }>(
+		"SELECT id, kind, sealed FROM vault_items",
+	);
+	if (rows.length === 0) return [];
+	const key = await accountDataKey(sql, kek, accountId);
+	const values = new Set<string>();
+	for (const row of rows) {
+		const value = decoder.decode(await open(key, row.sealed, aad(row.id)));
+		if (row.kind !== "login") values.add(value);
+		else
+			try {
+				const parsed = JSON.parse(value) as Record<string, unknown>;
+				for (const [name, field] of Object.entries(parsed))
+					if (typeof field === "string" && !NAMING_FIELD.test(name)) values.add(field);
+			} catch {
+				// The older "user:password" form: only the password.
+				values.add(value.includes(":") ? value.slice(value.indexOf(":") + 1) : value);
+			}
+	}
+	return [...values].filter((value) => value.length >= MASK_MIN);
+}
+
 async function reveal(
 	sql: Sql,
 	kek: CryptoKey,

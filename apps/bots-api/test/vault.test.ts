@@ -19,6 +19,7 @@ import {
 	vaultDelete,
 	vaultEnvironment,
 	vaultList,
+	vaultMaskValues,
 	vaultPut,
 	vaultReveal,
 } from "@knightcode/bots-core/vault";
@@ -104,6 +105,20 @@ describe.skipIf(!testServerUrl)("the vault", () => {
 			await vaultPut(sql, kek, accountId, { kind: "env", name: "T_GREETING", value: "hello-env" });
 			await vaultPut(sql, kek, accountId, { kind: "api", name: "Billing", origin: "https://api.example.com", injection: "bearer", value: "sk_never_exported" });
 			expect(await vaultEnvironment(sql, kek, accountId)).toEqual({ T_GREETING: "hello-env" });
+		});
+	});
+
+	it("gives the values to mask: credentials and variables whole, a login's password but not its username, nothing short", async () => {
+		const { accountId } = await signedIn();
+		await database().account(accountId, async (sql) => {
+			await vaultPut(sql, kek, accountId, { kind: "env", name: "T_TOKEN", value: "env-token-123" });
+			await vaultPut(sql, kek, accountId, { kind: "env", name: "T_SHORT", value: "abc" });
+			await vaultPut(sql, kek, accountId, { kind: "api", name: "Billing", origin: "https://api.example.com", injection: "bearer", value: "sk_billing_456" });
+			await vaultPut(sql, kek, accountId, { kind: "login", name: "Shop", origin: "https://shop.example.com", value: JSON.stringify({ username: "dana@example.com", password: "hunter2-long" }) });
+			const before = (await sql.query<{ n: string }>("SELECT count(*) AS n FROM vault_reveals")).rows[0]!.n;
+			expect((await vaultMaskValues(sql, kek, accountId)).sort()).toEqual(["env-token-123", "hunter2-long", "sk_billing_456"]);
+			// Reading values to mask them is not a use: no reveal is recorded.
+			expect((await sql.query<{ n: string }>("SELECT count(*) AS n FROM vault_reveals")).rows[0]!.n).toBe(before);
 		});
 	});
 

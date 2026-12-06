@@ -114,6 +114,21 @@ it("says the model is being asked again while a failed call waits for its retry"
 	expect(project(view({ "knightcode.live": { run: {}, generation: { attempt: 2 } } }), []).activity).toBeUndefined();
 });
 
+it("masks saved secret values in the answer while it streams", async () => {
+	const { project } = await import("../src/threads/live-view.ts");
+	const partial = { role: "assistant", content: [{ type: "text", text: "It is deploy-key-98765" }], timestamp: 1 };
+	const view = { entries: [], docs: { "knightcode.live": { run: {}, generation: { attempt: 1, message: partial } } } };
+	const extras = {
+		entries: [],
+		reactions: {},
+		mask: (text: string) => text.replaceAll("deploy-key-98765", "[secret removed]"),
+	};
+	expect(project(view as unknown as ConversationView, [], false, extras).entries.at(-1)).toMatchObject({
+		id: "streaming",
+		text: "It is [secret removed]",
+	});
+});
+
 it("offers Try again only on the chat's latest entry, while the bot is not working", async () => {
 	const { project } = await import("../src/threads/live-view.ts");
 	const note = { kind: "event" as const, id: "e1", text: "The model did not answer.", createdAt: 1, retry: true };
