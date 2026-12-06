@@ -69,7 +69,7 @@ Bots uses these engine packages from the public repository: `ai`, `chord`, `code
 - The root config sets `erasableSyntaxOnly`: no parameter properties, `enum`, `namespace`/`module`, `import =`, `export =`, or other constructs needing JS emit.
 - The server packages keep to their layering: `bun run check:boundaries` (`scripts/checks/bots-import-boundaries.test.mjs`). Old violations are frozen in its allowlist with a reason; nothing new is added there.
 - Always ask before removing functionality or code that appears intentional.
-- The model catalog (`vendor/knightcode/packages/ai/src/providers/data/`) is generated, not committed: nothing type-checks, tests or builds until you run `bun run hydrate:model-data`.
+- The model catalog (`vendor/knightcode/packages/ai/src/providers/data/`) is generated, not committed: nothing type-checks, tests or builds until you run `bun run hydrate:model-data`. From a home connection the generator also rewrites the one committed file, `agentrouter.json` (CI runners are refused by AgentRouter and keep the committed one), which can break the type check: restore it with `git -C vendor/knightcode checkout -- packages/ai/src/providers/data/agentrouter.json`.
 - Code must work on Windows as well as POSIX. Path joins, spawned shells, and line endings are the usual breakages.
 
 ## Commands
