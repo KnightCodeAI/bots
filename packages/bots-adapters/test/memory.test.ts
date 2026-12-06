@@ -212,20 +212,23 @@ describe.skipIf(!testServerUrl)("memory", () => {
 	});
 
 	it("hides a note after its last day, lets it go as ended, and brings it back without the date", async () => {
-		const now = Date.UTC(2026, 11, 3, 12);
+		// Relative to today: the index reads the real clock, so a fixed date would pass and hide the note.
+		const now = Date.now();
+		const endsOn = new Date(now + 2 * 86_400_000).toISOString().slice(0, 10);
+		const [year, month, day] = endsOn.split("-").map(Number) as [number, number, number];
 		await writeNote("ender", {
 			name: "trip",
 			description: "in Lisbon",
 			body: "In Lisbon all week",
-			endsOn: "2026-12-05",
+			endsOn,
 		});
 		await writeNote("ender", { name: "home", description: "lives in Pune", body: "Lives in Pune" });
-		expect(await inBot("ender", (notes) => notes.indexText())).toContain("- trip: in Lisbon (until 2026-12-05)");
+		expect(await inBot("ender", (notes) => notes.indexText())).toContain(`- trip: in Lisbon (until ${endsOn})`);
 		// The last day counts until it is over everywhere.
-		expect((await inBot("ender", (notes) => notes.active(Date.UTC(2026, 11, 6, 6)))).map((n) => n.name)).toContain(
-			"trip",
-		);
-		const later = Date.UTC(2026, 11, 7, 0);
+		expect(
+			(await inBot("ender", (notes) => notes.active(Date.UTC(year, month - 1, day + 1, 6)))).map((n) => n.name),
+		).toContain("trip");
+		const later = Date.UTC(year, month - 1, day + 2, 0);
 		expect((await inBot("ender", (notes) => notes.active(later))).map((n) => n.name)).toEqual(["home"]);
 		expect(await inBot("ender", (notes) => notes.letGoEnded(now))).toEqual([]);
 		expect(await inBot("ender", (notes) => notes.letGoEnded(later))).toEqual(["trip"]);

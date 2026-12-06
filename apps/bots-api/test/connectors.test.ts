@@ -157,7 +157,9 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		const memory = async (client: Browser) => ((await (await client.get("/api/memory")).json()) as { notes: { name: string; description: string; body: string }[] }).notes;
 		const style = "Brief and warm; greets by first name and signs off with Cheers.";
 		const connect = async (client: Browser) => {
-			await fetch(models("/__script"), { method: "POST", body: JSON.stringify({ reset: true, replies: [JSON.stringify({ style })] }) });
+			// Answers only the style request (its input is {"emails": [...]}): another model call made meanwhile, such as the
+			// new bot's own first run, must not take the style reply.
+			await fetch(models("/__script"), { method: "POST", body: JSON.stringify({ reset: true, forText: { '{"emails":[': JSON.stringify({ style }) } }) });
 			const started = (await (await client.post("/api/connections/gmail", { skills: false })).json()) as { authorizeUrl: string };
 			await allow(started.authorizeUrl);
 			expect((await entryOf(client, "gmail"))?.connection?.status).toBe("connected");
