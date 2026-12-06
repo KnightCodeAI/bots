@@ -218,6 +218,12 @@ export const STALE_REF = "That ref is from an older version of the page, so noth
 
 /** Each bot's document (its main frame's load) at its last snapshot: a ref from an earlier document is refused. */
 const snapshotDocuments = new Map<string, string>();
+/**
+ * The document each bot last filled a login on. A sign-in that goes on in steps on the same page (an app that swaps the
+ * username box for the password box) may drop the masked field while its value stays in the page's memory, so scripts
+ * stay off until the page loads a new document, not only while a masked field is there.
+ */
+const filledDocuments = new Map<string, string>();
 /** The lines of each bot's page (all its words, its elements and frames) at its last snapshot, for what a step changed. */
 const lastSnapshots = new Map<string, { document: string; lines: string[] }>();
 /** The most of a page's words kept for telling what changed. */
@@ -503,7 +509,8 @@ export async function pageAction(send: Send, user: string, request: BrowserReque
 		case "evaluate": {
 			// A filled login's value sits in its field, where a script could read it: no scripts on such a page.
 			const masked = await send("Runtime.evaluate", { expression: "!!document.querySelector('[data-kb-masked]')", returnByValue: true });
-			if (masked.result?.value === true)
+			const filledHere = filledDocuments.get(user) !== undefined && filledDocuments.get(user) === (await documentId(send));
+			if (masked.result?.value === true || filledHere)
 				return { error: "A login was filled on this page, so scripts cannot run on it. Use the page's text and elements instead." };
 			const evaluated = await send("Runtime.evaluate", {
 				expression: request.script,
@@ -601,6 +608,7 @@ export async function pageAction(send: Send, user: string, request: BrowserReque
 						"function () { this.setAttribute('data-kb-masked', ''); this.style.webkitTextSecurity = 'disc'; this.value = ''; }",
 				});
 				await send("Input.insertText", { text: request.secret });
+				filledDocuments.set(user, await documentId(send));
 				return pageInfo(send);
 			}
 			return act(send, user, request, backendNodeId);
