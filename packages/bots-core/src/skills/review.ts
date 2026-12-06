@@ -3,6 +3,7 @@
 // improve, with why. The proposal is a card in the bot's chat; nothing is kept until the owner saves it. The chat and the
 // steps are data to the reviewer, never instructions, and a proposal holding a secret is dropped.
 import { redactSecrets } from "../memory/redact.ts";
+import { sameSkillName } from "./library.ts";
 
 /** Tool steps since the last review that call for the next one. */
 export const REVIEW_STEPS = 10;
@@ -117,13 +118,13 @@ export function parseReview(text: string, skills: readonly ReviewSkill[]): Propo
 	if (!name || !description || !content || content.length > PROPOSAL_CONTENT_MAX || !why) return undefined;
 	if ([name, description, content].some((part) => redactSecrets(part) !== part)) return undefined;
 	if (raw.action === "update") {
-		const target = skills.find((skill) => skill.own && skill.name.toLowerCase() === str("skill").toLowerCase());
+		const target = skills.find((skill) => skill.own && sameSkillName(skill.name, str("skill")));
 		// Only one of the bot's own skills, and only with a change.
 		if (!target || target.content.trim() === content) return undefined;
 		return { action: "update", skillId: target.id, name, description, content, why };
 	}
 	if (raw.action !== "create") return undefined;
 	// A new skill does not take the name of one the bot already has.
-	if (skills.some((skill) => skill.name.toLowerCase() === name.toLowerCase())) return undefined;
+	if (skills.some((skill) => sameSkillName(skill.name, name))) return undefined;
 	return { action: "create", name, description, content, why };
 }

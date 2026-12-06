@@ -8,6 +8,15 @@ import type { Skill, SkillFile, SkillFileUpload, SkillRevision, SkillScope } fro
 import type { Sql } from "@knightcode/bots-ports";
 import { SKILL_BYTES_MAX, SKILL_FILE_MAX, SKILL_FILES_MAX, skillFilePath, toBase64, uploadBytes } from "./files.ts";
 
+/**
+ * Whether two skill names are the same name: compared without case, and in one Unicode form, so "Café" typed with an
+ * accent letter and "Café" typed with a combining accent are one skill.
+ */
+export function sameSkillName(a: string, b: string): boolean {
+	const key = (name: string) => name.trim().normalize("NFC").toLowerCase();
+	return key(a) === key(b);
+}
+
 export interface SkillInput {
 	name: string;
 	description: string;
@@ -206,7 +215,7 @@ export class SkillLibrary {
 		for (const row of fileRows)
 			files.set(row.skill_id, [...(files.get(row.skill_id) ?? []), { path: row.path, size: row.size }]);
 		const { rows } = await this.#sql.query<Row>("SELECT * FROM skills ORDER BY name");
-		const q = filter.q?.toLowerCase();
+		const q = filter.q?.normalize("NFC").toLowerCase();
 		const used = await this.#used();
 		return rows
 			.map((row) => withUse(toSkill(row, files.get(row.id)), used))
@@ -214,7 +223,9 @@ export class SkillLibrary {
 				(skill) =>
 					(!filter.scope || skill.scope === filter.scope) &&
 					(skill.scope !== "bot" || !filter.botId || skill.botId === filter.botId) &&
-					(!q || skill.name.toLowerCase().includes(q) || skill.description.toLowerCase().includes(q)),
+					(!q ||
+						skill.name.normalize("NFC").toLowerCase().includes(q) ||
+						skill.description.normalize("NFC").toLowerCase().includes(q)),
 			);
 	}
 

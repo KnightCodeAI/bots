@@ -16,7 +16,7 @@ import { channels } from "../channels/settings.ts";
 import { CHANNEL_TITLES } from "../channels/replies.ts";
 import { redactSecrets } from "../memory/redact.ts";
 import { textOf } from "./files.ts";
-import { SkillLibrary } from "./library.ts";
+import { sameSkillName, SkillLibrary } from "./library.ts";
 
 /** What the skill tools read and what follows a change. */
 export interface AbilitiesContext {
@@ -115,10 +115,7 @@ export function skillTools(context: AbilitiesContext): {
 		database.account(accountId, (sql) => work(new SkillLibrary(sql, accountId)));
 	const usable = () => library((skills) => skills.list({ botId }));
 	const mine = async (name: string) =>
-		(await usable()).find(
-			(skill) =>
-				skill.scope === "bot" && skill.botId === botId && skill.name.toLowerCase() === name.trim().toLowerCase(),
-		);
+		(await usable()).find((skill) => skill.scope === "bot" && skill.botId === botId && sameSkillName(skill.name, name));
 	const note = async (value: string) => {
 		await database.account(accountId, (sql) =>
 			addHostEntry(sql, accountId, botId, {
@@ -144,7 +141,7 @@ export function skillTools(context: AbilitiesContext): {
 			}),
 			execute: async ({ name, file }, api, toolContext) => {
 				const all = await usable();
-				const skill = all.find((candidate) => candidate.name.toLowerCase() === name.trim().toLowerCase());
+				const skill = all.find((candidate) => sameSkillName(candidate.name, name));
 				if (!skill)
 					return text(
 						`No skill named ${name}.${
@@ -311,10 +308,10 @@ export function skillTools(context: AbilitiesContext): {
 				// Steps written while outside text is in play could be someone else's instructions: a new skill becomes a
 				// draft the owner reads and saves, and the bot's saved skills stay as they are.
 				const outside = await context.outside();
-				const name = args.name.trim().slice(0, 80);
+				const name = args.name.trim().normalize("NFC").slice(0, 80);
 				if (!name) return text("A skill needs a name.", true);
 				const existing = await mine(name);
-				const taken = !existing && (await usable()).some((skill) => skill.name.toLowerCase() === name.toLowerCase());
+				const taken = !existing && (await usable()).some((skill) => sameSkillName(skill.name, name));
 				if (taken)
 					return text(
 						`"${name}" is the owner's (or an app's) skill; it is changed in the skills library, not from chat.`,
