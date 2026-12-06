@@ -41,8 +41,9 @@ Bots uses these engine packages from the public repository: `ai`, `chord`, `code
   change there, and once it is merged, this repository moves the pin (`cd vendor/knightcode && git fetch && git
   checkout <sha>`, then commit the submodule change with the lockfile if it changed).
 - `main` may only pin a commit that is on the public `main`; CI checks it (`bun run check:engine-pin`). While engine
-  work Bots needs is in review in the public repository, CI also accepts that branch (named in
-  `.github/workflows/ci.yml`); remove it once the branch has merged.
+  work Bots needs is in review in the public repository, a Bots PR may pin it and run the check with
+  `--allow-branch <branch>`; it merges here only after the engine branch merged into public `main` (as a merge commit,
+  so the pinned commit stays on `main`).
 - After cloning: `git submodule update --init`. After pulling a pin change: `git submodule update`.
 - `ignore = dirty` is set for the submodule because generating the model catalog writes into it.
 

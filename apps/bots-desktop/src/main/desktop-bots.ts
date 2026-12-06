@@ -1,6 +1,7 @@
-// KnightCode Bots in the desktop app (spec section 15): signing in once through the system browser, keeping the
-// session in the OS keychain, and handing the renderer short-lived tickets. The browser, once signed in, sends the app
-// a one-time code by its knightcode://bots-signin link; the app trades it for a desktop session of its own.
+// The Bots desktop app's session (spec section 15): signing in once through the system browser, keeping the session
+// in the OS keychain, and handing the renderer short-lived tickets. The browser, once signed in, sends the app a
+// one-time code by a knightcode-bots://signin link (the Bots app's own scheme, apart from the KnightCode app's
+// knightcode://); the app trades it for a desktop session of its own.
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -77,7 +78,7 @@ export class DesktopBots {
 		return done;
 	}
 
-	/** The browser's link back (knightcode://bots-signin?code=…&state=…): trades the code for a session. */
+	/** The browser's link back (knightcode-bots://signin?code=…&state=…): trades the code for a session. */
 	async complete(link: string): Promise<void> {
 		const url = new URL(link);
 		const code = url.searchParams.get("code");
@@ -194,4 +195,4 @@ export class DesktopBots {
 	}
 }
 
-export const isBotsSignInLink = (url: string) => url.startsWith("knightcode://bots-signin");
+export const isBotsSignInLink = (url: string) => url.startsWith("knightcode-bots://signin");

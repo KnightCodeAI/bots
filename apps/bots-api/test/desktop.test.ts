@@ -105,7 +105,8 @@ describe.skipIf(!testServerUrl)("desktop", () => {
 		const asked = await client.get(`/auth/desktop?state=${state}`);
 		expect(asked.status).toBe(302);
 		const location = new URL(asked.headers.get("location")!);
-		expect(location.protocol).toBe("knightcode:");
+		expect(location.protocol).toBe("knightcode-bots:");
+		expect(location.host).toBe("signin");
 		const code = location.searchParams.get("code")!;
 		const app = browser(front);
 		expect((await app.post("/auth/desktop/exchange", { code, state: "t".repeat(20) })).status).toBe(401);

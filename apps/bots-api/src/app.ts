@@ -334,7 +334,7 @@ function mountAuth(app: Hono, routes: Routes): void {
 				Date.now() + 5 * 60_000,
 			]),
 		);
-		return new Response(null, { status: 302, headers: { location: `knightcode://bots-signin?code=${code}&state=${state}` } });
+		return new Response(null, { status: 302, headers: { location: `knightcode-bots://signin?code=${code}&state=${state}` } });
 	});
 	app.post("/auth/desktop/exchange", async (c) => {
 		const { code, state } = (await c.req.json().catch(() => ({}))) as { code?: unknown; state?: unknown };

@@ -15,8 +15,8 @@ permissions: {}
 
 jobs:
   # The engine (vendor/knightcode) is the public KnightCode repository at a pinned commit. Bots never runs on engine
-  # code that exists only here: the pin must be on public main. The allowed branch below is the engine work Bots
-  # needs that is still in review in the public repository; drop it once that branch has merged into main.
+  # code that exists only here: the pin must be on public main (an engine change in review may be pinned on a PR with
+  # --allow-branch <branch>, never on main).
   engine-pin:
     runs-on: ubuntu-latest
     permissions:
@@ -28,7 +28,7 @@ jobs:
           persist-credentials: false
 
       - name: Check the engine pin
-        run: bash scripts/check-engine-pin.sh --allow-branch feat/durable-postgres-storage
+        run: bash scripts/check-engine-pin.sh
 
   build-check:
     runs-on: ubuntu-latest
