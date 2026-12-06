@@ -3,10 +3,11 @@
 // the bot's pill and grows "› Routine" out of it; the transcript opens on the routine (when it runs, its next run, Run
 // now, Edit, Pause). Its runs still show in the chat as one line each, and a line links back here.
 import type { Bot, ConversationView, Entry, Routine } from "@knightcode/bots-protocol";
-import { type CSSProperties, useEffect, useMemo, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { BotAvatar } from "../avatar/BotAvatar.tsx";
 import { Thread } from "../chat/ChatView.tsx";
-import { CalendarClock, ChevronRight, Pause, Pencil, Play } from "../icons/index.ts";
+import { ChevronRight, Pause, Pencil, Play } from "../icons/index.ts";
+import { RoutineMark } from "../chat/RoutineRun.tsx";
 import { Button } from "../primitives/Button.tsx";
 import { useToast } from "../primitives/Toast.tsx";
 import { navigate, setViewParam } from "../shell/routes.ts";
@@ -65,7 +66,7 @@ export function RoutineHeader({ bot, routineId }: { bot: Bot; routineId: string 
 								<ChevronRight size={14} strokeWidth={2} />
 							</span>
 							<span className="kb-routine-head__routine">
-								<span className="kb-routine-head__dot" aria-hidden="true" />
+								<RoutineMark routine={routine} size={16} />
 								<span className="kb-identity__name" title={routine.name}>
 									{routine.name}
 								</span>
@@ -134,7 +135,7 @@ function RoutineIntro({
 	return (
 		<header className="kb-entry kb-routine-intro" data-ref="routine-intro">
 			<span className="kb-routine-intro__badge" aria-hidden="true">
-				<CalendarClock size={22} />
+				<RoutineMark routine={routine} size={24} />
 			</span>
 			<h2 className="kb-routine-intro__name">{routine.name}</h2>
 			<p className="kb-routine-intro__when">
@@ -151,7 +152,12 @@ function RoutineIntro({
 				<Button
 					size="sm"
 					variant="secondary"
-					onClick={() => navigate(`/bots/${encodeURIComponent(bot.id)}/routines/${encodeURIComponent(routine.id)}`)}
+					// The editor opens over this conversation, which stays open underneath; closing it comes back here.
+					onClick={() =>
+						navigate(
+							`/bots/${encodeURIComponent(bot.id)}/routines/${encodeURIComponent(routine.id)}?routine=${encodeURIComponent(routine.id)}`,
+						)
+					}
 				>
 					<Pencil size={14} /> Edit
 				</Button>
@@ -200,6 +206,7 @@ export function RoutineSheet({
 	const [earlier, setEarlier] = useState<Entry[]>();
 	useEffect(() => {
 		let gone = false;
+		setEarlier(undefined);
 		store.api
 			.getHistory({ botId: bot.id, routineId, limit: 200 })
 			.then((page) => !gone && setEarlier(page.entries))
@@ -209,12 +216,17 @@ export function RoutineSheet({
 		};
 	}, [store, bot.id, routineId]);
 	const [closing, setClosing] = useState(false);
+	// Moved here from another routine's conversation: the new content fades in (the first opening rises with the sheet).
+	const first = useRef(routineId);
+	const switched = routineId !== first.current;
 	const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 	const close = () => (reducedMotion ? closeRoutineConversation() : setClosing(true));
 	useEffect(() => {
 		// Escape closes it, unless it is closing a menu or clearing what is being typed.
 		const onKey = (event: KeyboardEvent) => {
 			if (event.key !== "Escape" || event.defaultPrevented) return;
+			// A dialog over it (the routine's editor) takes its own Escape.
+			if (document.querySelector("dialog[open], [role='dialog'], [role='alertdialog']")) return;
 			const typing = event.target instanceof HTMLTextAreaElement && event.target.value !== "";
 			if (!typing) close();
 		};
@@ -245,30 +257,35 @@ export function RoutineSheet({
 			className="kb-exchange-sheet kb-routine-sheet"
 			aria-label={routine ? `${routine.name} conversation` : "Routine conversation"}
 			data-closing={closing ? "" : undefined}
+			data-switched={switched ? "" : undefined}
 			data-ref="routine-sheet"
 			style={paint(color)}
 			onAnimationEnd={(event) => closing && event.target === event.currentTarget && closeRoutineConversation()}
 		>
 			{routine && (
-				<Thread
-					target={{ botId: bot.id }}
-					view={shown}
-					name={bot.name}
-					botId={bot.id}
-					routineId={routine.id}
-					placeholder={`Message ${bot.name} about ${routine.name}`}
-					intro={
-						<RoutineIntro
-							bot={bot}
-							routine={routine}
-							empty={
-								// "No runs yet" only once its history has arrived: a slow first load is not an empty routine.
-								earlier === undefined || !shown ? undefined : shown.entries.length === 0
-							}
-							onChanged={reload}
-						/>
-					}
-				/>
+				// Keyed by routine: its own draft and scroll; the new routine's content fades in over the sheet's own
+				// background, so moving between routines never shows the chat underneath.
+				<div key={routine.id} className="kb-routine-sheet__content">
+					<Thread
+						target={{ botId: bot.id }}
+						view={shown}
+						name={bot.name}
+						botId={bot.id}
+						routineId={routine.id}
+						placeholder={`Message ${bot.name} about ${routine.name}`}
+						intro={
+							<RoutineIntro
+								bot={bot}
+								routine={routine}
+								empty={
+									// "No runs yet" only once its history has arrived: a slow first load is not an empty routine.
+									earlier === undefined || !shown ? undefined : shown.entries.length === 0
+								}
+								onChanged={reload}
+							/>
+						}
+					/>
+				</div>
 			)}
 		</section>
 	);

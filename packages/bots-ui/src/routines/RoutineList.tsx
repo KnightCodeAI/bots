@@ -2,10 +2,9 @@
 // adds one, also when there are none.
 import { type Bot, isReminder, type Routine } from "@knightcode/bots-protocol";
 import { CalendarClock, Plus } from "../icons/index.ts";
-import type { CSSProperties } from "react";
 import { navigate } from "../shell/routes.ts";
 import { useResource } from "../state/store.ts";
-import { routineColor } from "./RoutineCalendar.tsx";
+import { RoutineMark } from "../chat/RoutineRun.tsx";
 import { openRoutineConversation } from "./RoutineConversation.tsx";
 import { PHONE_QUERY } from "../shell/MobileNav.tsx";
 
@@ -26,8 +25,6 @@ const routinePath = (botId: string, id = "new") =>
 export function RoutineList({ bot }: { bot: Bot }) {
 	const { data } = useResource(`routines:${bot.id}`, (api) => api.listRoutines({ botId: bot.id }));
 	const routines = data?.routines ?? [];
-	const { data: all } = useResource("routines:all", (api) => api.listRoutines({}));
-	const order = (all?.routines ?? []).map((routine) => routine.id);
 	const head = (
 		<div className="kb-group__title kb-group__title--action">
 			<span>Routines</span>
@@ -70,11 +67,7 @@ export function RoutineList({ bot }: { bot: Bot }) {
 							}
 						>
 							<span className="kb-routine-row__name">
-								<span
-									className="kb-routine-row__dot"
-									aria-hidden="true"
-									style={{ "--kb-routine": `var(--kb-routine-${routineColor(routine, order)})` } as CSSProperties}
-								/>
+								<RoutineMark routine={routine} size={14} />
 								{routine.name}
 							</span>
 							<span className="kb-group__value">{routineState(routine)}</span>

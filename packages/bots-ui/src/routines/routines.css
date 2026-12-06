@@ -1340,14 +1340,6 @@ button.kb-calendar__cell:active {
 	gap: 7px;
 	min-width: 0;
 }
-.kb-routine-head__dot,
-.kb-routine-row__dot {
-	flex: none;
-	width: 8px;
-	height: 8px;
-	border-radius: var(--kb-radius-full);
-	background-color: var(--kb-routine);
-}
 
 /* The conversation's first row: the routine, centred, as a chat opens on whom it is with. */
 .kb-routine-intro {
@@ -1464,4 +1456,25 @@ button.kb-calendar__cell:active {
 }
 .kb-routine-intro__loading {
 	margin-top: var(--kb-space-12);
+}
+/* The sheet stays as routines change; only what it holds is new, faded in over the sheet's own background. */
+.kb-routine-sheet__content {
+	position: absolute;
+	inset: 0;
+	animation: kb-routine-switch 160ms var(--kb-ease-out) both;
+}
+/* The first opening is the sheet's own rise; its content does not fade on top of it. */
+.kb-routine-sheet:not([data-switched]) > .kb-routine-sheet__content {
+	animation: none;
+}
+@keyframes kb-routine-switch {
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.kb-routine-sheet__content {
+		animation-duration: 1ms;
+	}
 }

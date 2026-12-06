@@ -127,7 +127,9 @@ export function ChatView({ bot, paneOpen }: ChatViewProps) {
 					exchange ? (
 						<ExchangeSheet botId={bot.id} entryId={exchange} bots={bots} />
 					) : routine ? (
-						<RoutineSheet key={routine} bot={bot} routineId={routine} view={view} />
+						// One sheet across routines: moving from one routine's conversation to another changes what it holds,
+						// never shows the chat underneath for a frame (RoutineSheet fades the new content in).
+						<RoutineSheet bot={bot} routineId={routine} view={view} />
 					) : undefined
 				}
 			/>

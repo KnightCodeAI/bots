@@ -37,7 +37,7 @@ import { InfoPane } from "./shell/InfoPane.tsx";
 import { RoutineEditor } from "./routines/RoutineEditor.tsx";
 import { type DesktopHost, DesktopHostContext, PlatformContext } from "./platform.ts";
 import { MobileNav, useIsPhone } from "./shell/MobileNav.tsx";
-import { formatRoute, navigate, type Route, routeInMemory, useViewParam, useRoute } from "./shell/routes.ts";
+import { formatRoute, navigate, type Route, routeInMemory, useViewParam, useRoute, viewParam } from "./shell/routes.ts";
 import { Sidebar, sidebarBotOrder } from "./shell/Sidebar.tsx";
 import { ThreadSocket } from "./state/socket.ts";
 import { BotsStore, StoreContext, useBots, useResource } from "./state/store.ts";
@@ -251,7 +251,10 @@ function Shell({ sidebarHeader }: { sidebarHeader?: ReactNode }) {
 					<RoutineEditor
 						bot={bot}
 						routineId={route.pane === "routine-new" ? undefined : route.routineId}
-						onClose={() => navigate({ name: "bot", botId: bot.id, pane: "details" })}
+						// Opened from the routine's conversation (still open underneath): back to it as it was.
+						onClose={() =>
+							viewParam("routine") ? history.back() : navigate({ name: "bot", botId: bot.id, pane: "details" })
+						}
 					/>
 				)}
 			{route.name === "bot" && bot && route.pane === "memory" && (

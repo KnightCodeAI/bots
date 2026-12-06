@@ -3,7 +3,7 @@
 // New email"). The bot's answer follows in the chat as its own messages (layout's withRunAnswers). The line opens, in
 // place, what started the run: the event as it arrived and the routine's instruction. Quiet runs of one routine in a
 // row fold into one line. Approvals the run needs stay in the chat as cards.
-import type { CatalogEntry, RoutineColor, RoutineRunEntry, RoutineRunSource } from "@knightcode/bots-protocol";
+import type { CatalogEntry, Routine, RoutineColor, RoutineRunEntry, RoutineRunSource } from "@knightcode/bots-protocol";
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { AppTile } from "../connectors/Catalog.tsx";
 import {
@@ -11,6 +11,7 @@ import {
 	ChevronDown,
 	ChevronRight,
 	CircleAlert,
+	Eye,
 	Mail,
 	MessageSquare,
 	Play,
@@ -101,6 +102,27 @@ export function RunSource({ run, size = 14 }: { run: Pick<RoutineRunEntry, "sour
 		default:
 			return box(<CalendarClock size={glyph} />);
 	}
+}
+
+/**
+ * A routine's own mark, as its runs show what started them: its first event trigger's logo (GitHub, Slack, mail, a
+ * webhook, an app's, a watched page's eye), else a schedule's calendar.
+ */
+export function RoutineMark({ routine, size = 14 }: { routine: Pick<Routine, "triggers">; size?: number }) {
+	const trigger = routine.triggers.find((candidate) => candidate.kind !== "schedule") ?? routine.triggers[0];
+	if (trigger?.kind === "watch")
+		return (
+			<span className="kb-run-source" data-source="watch" style={{ width: size, height: size }} aria-hidden>
+				<Eye size={size} />
+			</span>
+		);
+	const source: Pick<RoutineRunEntry, "source" | "appId"> =
+		trigger?.kind === "github" || trigger?.kind === "slack" || trigger?.kind === "email" || trigger?.kind === "webhook"
+			? { source: trigger.kind }
+			: trigger?.kind === "composio"
+				? { source: "app", appId: trigger.appId }
+				: { source: "schedule" };
+	return <RunSource run={source} size={size} />;
 }
 
 /** The row for a run, or for several quiet runs of one routine in a row. */
