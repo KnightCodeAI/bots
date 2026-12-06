@@ -36,7 +36,7 @@ export function currentTimeText(now: Date, timeZone?: string, previousInputAt?: 
 		local
 			? `Use the owner's time zone for times you mention unless they ask otherwise, judge what is past, upcoming, or overdue from it, write absolute dates rather than relative ones, and pass ${timeZone} as timeZone when you schedule.`
 			: "Use it to judge what is past, upcoming, or overdue, and write absolute dates rather than relative ones.",
-		"Never infer today's date from your training data or from timestamps quoted in the conversation.",
+		"Never infer today's date from your training data or from timestamps quoted in the conversation. Something due today is not late until its time has passed; when two sources give a different state for the same thing, the newer one holds.",
 	]
 		.filter(Boolean)
 		.join(" ");
