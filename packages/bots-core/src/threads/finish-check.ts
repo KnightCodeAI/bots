@@ -4,6 +4,8 @@
 // that finished, or that needs the owner (a question, a choice, a sign-in), is left alone. At most FINISH_CHECK_MAX
 // times per request, so a check that disagrees with the bot cannot keep it going.
 
+import { KEPT_REPLY } from "./live-view.ts";
+
 /** How many times one request may be sent on. */
 export const FINISH_CHECK_MAX = 2;
 
@@ -84,7 +86,7 @@ export function parseFinishVerdict(text: string): FinishVerdict | undefined {
 /** What the bot is told when the check sends it on. */
 export function continueNote(missing: string): string {
 	return finishCheckNote(
-		`A check of your last answer against the owner's request found work left: ${missing} Carry on and finish the owner's request now, doing only what they asked. If you cannot, say why in one or two lines. The check may have seen less than you did: when your answer already did all of it, keep what you said and reply only "That was everything."`,
+		`A check of your last answer against the owner's request found work left: ${missing} Carry on and finish the owner's request now, doing only what they asked. If you cannot, say why in one or two lines. The check may have seen less than you did: when your answer already did all of it, keep what you said and reply only "${KEPT_REPLY}"`,
 	);
 }
 

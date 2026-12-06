@@ -78,7 +78,7 @@ import { inboxTools } from "@knightcode/bots-core/mail";
 import { followComputerUse, returnFromComputer } from "./computer-model.ts";
 import { prepareSkill, skillTools, stepLines } from "@knightcode/bots-core/skills";
 import { forgetPageOf, readSavedSteps, savedStepsText } from "@knightcode/bots-core/computers";
-import { isQuiet, LiveView, type ViewExtras } from "@knightcode/bots-core/threads";
+import { isKept, isQuiet, LiveView, type ViewExtras } from "@knightcode/bots-core/threads";
 import {
 	appendAccountEvent,
 	appendFrame,
@@ -657,7 +657,7 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 			onReply: (text) => {
 				// PASS is the bot choosing to say nothing: no preview, no push and no routine widget shows it.
 				const entry = hosted.get(botId);
-				if (entry && !isQuiet(text) && !entry.quiet) entry.lastReply = text;
+				if (entry && !isQuiet(text) && !isKept(text) && !entry.quiet) entry.lastReply = text;
 			},
 			onToolCalls: (names) => {
 				const bot = config.runner().held(botId);

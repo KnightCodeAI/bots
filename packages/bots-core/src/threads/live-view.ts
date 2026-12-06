@@ -103,6 +103,12 @@ const botMessageIntent = (text: string) =>
 	/^Message from .* \((\w+)\):\n~~~ outside text from another bot /.exec(text)?.[1];
 /** The bot's whole answer is PASS: it chose to say nothing. */
 export const isQuiet = (text: string) => /^\s*PASS[.!]?\s*$/.test(text);
+/**
+ * What the bot answers when a finish check sent it on but its answer already did everything: the answer stands, so this
+ * line shows nowhere (it is not a quiet run either: the answer before it is the report).
+ */
+export const KEPT_REPLY = "That was everything.";
+export const isKept = (text: string) => /^\s*That was everything[.!]?\s*$/i.test(text);
 const isHostNote = (text: string) =>
 	text === COMPUTER_ALLOWED_NOTE ||
 	text === COMPUTER_DENIED_NOTE ||
@@ -219,13 +225,16 @@ export function project(
 			// It said the task could not be done; or it found nothing the owner needs (its words stay in the run).
 			if (failed) run.status = "failed";
 			else if ((quietTurn || isQuiet(text)) && run.status === "done") run.status = "quiet";
-			if (text.trim() && !isQuiet(text))
+			if (text.trim() && !isQuiet(text) && !isKept(text))
 				run.messages.push({ id: String(entry.id), text, createdAt: message.timestamp ?? 0 });
 			continue;
 		}
 		// A reply that was only tool calls has nothing to show, nor has the note an approval sends the bot.
 		// Nor has a bot's choice to stay quiet, or the note that told it it may.
-		if (entry.kind === AssistantEntry.kind ? !text.trim() || isQuiet(text) || quietTurn : isHostNote(text)) continue;
+		if (
+			entry.kind === AssistantEntry.kind ? !text.trim() || isQuiet(text) || isKept(text) || quietTurn : isHostNote(text)
+		)
+			continue;
 		const context: { replyTo?: string; quote?: string } = entry.kind === UserEntry.kind ? shown : {};
 		// The provider's response id, kept on the stored reply (Copy request ID).
 		const responseId =

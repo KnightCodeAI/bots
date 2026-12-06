@@ -63,6 +63,10 @@ it("shows a routine's run without the notes it carries for the bot, keeping its 
 		event: { kind: "webhook", routeKey: "k", title: "Hook", text: "Event body", fields: {} } as never,
 	});
 	expect(content).toMatch(/only tells the owner what it found/);
+	// "Message me" is the run's reply, not an email.
+	expect(content).toMatch(
+		/speaks to the owner through your reply.*send email or use another app only when the prompt names it/,
+	);
 	expect(content).toMatch(
 		/runs until: it is delivered\. Once that is reached, end it with my_routines, action finish, id rt_1/,
 	);
@@ -174,6 +178,22 @@ describe("a routine's run in the chat", () => {
 		grant: { actions: [], targets: [], limits: {} },
 		active: true,
 	};
+
+	it("never shows the line a bot answers when a finish check sent it on but it had already finished", async () => {
+		const { project } = await import("../src/threads/live-view.ts");
+		const { continueNote } = await import("../src/threads/finish-check.ts");
+		const entries = [
+			user(1, "knightcode.user", "List my action items"),
+			answer(2, "Renew the domain."),
+			user(3, "knightcode.user", continueNote("A second item.")),
+			answer(4, "That was everything."),
+		];
+		const shown = project(view(entries), entries as never).entries;
+		expect(shown.filter((entry) => entry.kind === "message").map((entry) => (entry as { text: string }).text)).toEqual([
+			"List my action items",
+			"Renew the domain.",
+		]);
+	});
 
 	it("is one row with what started it and the bot's words, never the owner's bubble", async () => {
 		const { routineInput } = await import("../src/routines/fire.ts");

@@ -166,6 +166,9 @@ export async function routineInput(
 	const tell = routine.tellOnly
 		? `\n\n${ROUTINE_NOTE}only tells the owner what it found: report it, and change, send or delete nothing. Any action you try asks the owner first.)`
 		: "";
+	// "Message me" in a routine is its report: a model otherwise emails the owner (to an address it does not have) and
+	// leaves the run's reply empty.
+	const report = `\n\n${ROUTINE_NOTE}speaks to the owner through your reply, which reaches them by itself. When the prompt says to message, tell, notify or alert them, say it in your reply; send email or use another app only when the prompt names it.)`;
 	const until = routine.until
 		? `\n\n${ROUTINE_NOTE}runs until: ${routine.until}. Once that is reached, end it with my_routines, action finish, id ${routine.id}, saying what was reached. Until then, do only this run's part.)`
 		: "";
@@ -197,7 +200,7 @@ export async function routineInput(
 	return {
 		requestId: `routine:${routine.id}:${digest}${attempt ? `:retry${attempt}` : ""}`,
 		// "Running now": a reminder's text ("Remind me to…") otherwise reads as a request to schedule it again.
-		content: `Routine "${routine.name}" is running now: ${routine.prompt}${late}${run.event ? `\n\n${run.event.text}` : ""}${name}${tell}${until}${checked}${last}${unattended}`,
+		content: `Routine "${routine.name}" is running now: ${routine.prompt}${late}${run.event ? `\n\n${run.event.text}` : ""}${name}${tell}${report}${until}${checked}${last}${unattended}`,
 		ownerRequest: `Routine "${routine.name}": ${routine.prompt}`.slice(0, 4000),
 		entry: { kind: ROUTINE_RUN_ENTRY, data: routineRunData(routine, run) },
 	};
