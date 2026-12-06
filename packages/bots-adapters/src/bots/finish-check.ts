@@ -87,13 +87,23 @@ export async function checkFinished(config: FinishCheckConfig, bot: RunningBot, 
 			(await sql.query<{ count: string }>("SELECT count(*) AS count FROM bot_inputs WHERE bot_id = $1", [botId]))
 				.rows[0]?.count ?? 0,
 		),
-		count: JSON.parse((await meta(sql, botId, COUNT_KEY)) || "null") as { entry: string; count: number } | null,
+		count: JSON.parse((await meta(sql, botId, COUNT_KEY)) || "null") as {
+			entry: string;
+			count: number;
+			/** The tool steps of the runs this request was already sent on from. */
+			steps?: string[];
+		} | null,
 	}));
 	if (!state.on || state.others || state.queued > 0) return false;
 	const request = await ownerRequest(bot);
 	if (!request || !worthChecking(request.text)) return false;
-	const count = state.count?.entry === request.id ? state.count.count : 0;
+	const same = state.count?.entry === request.id;
+	const count = same ? state.count!.count : 0;
 	if (count >= FINISH_CHECK_MAX) return false;
+	// A run sent on that only made steps it had made before for this request did no new work: sending it on again
+	// would get the same steps once more.
+	const earlier = same ? (state.count!.steps ?? []) : [];
+	if (count > 0 && run.steps.length > 0 && run.steps.every((step) => earlier.includes(step))) return false;
 	const helper = await helperOf(config, accountId, botId);
 	if (!helper) return false;
 	const verdict = parseFinishVerdict(
@@ -102,7 +112,8 @@ export async function checkFinished(config: FinishCheckConfig, bot: RunningBot, 
 	if (verdict?.verdict !== "continue") return false;
 	const now = Date.now();
 	await database.account(accountId, async (sql) => {
-		await setMeta(sql, accountId, botId, COUNT_KEY, JSON.stringify({ entry: request.id, count: count + 1 }));
+		const steps = [...new Set([...earlier, ...run.steps])].slice(-200);
+		await setMeta(sql, accountId, botId, COUNT_KEY, JSON.stringify({ entry: request.id, count: count + 1, steps }));
 		await addHostEntry(sql, accountId, botId, {
 			kind: "event",
 			id: `event-finish-${crypto.randomUUID()}`,

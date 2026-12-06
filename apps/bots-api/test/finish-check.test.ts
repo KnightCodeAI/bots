@@ -80,6 +80,22 @@ describe.skipIf(!testServerUrl)("the finish check", () => {
 		expect((await checks()).filter((check) => check.input.includes("write the weekly report"))).toHaveLength(2);
 	}, 60_000);
 
+	it("does not send a run on again when it only made the steps it had made before", async () => {
+		const { client, bot } = await accountWithBot(front, "Repeater");
+		const left = '{"verdict": "continue", "missing": "The second inbox is not checked."}';
+		const look = { tool: "set_status", args: { status: "Checking the inbox" } };
+		await script({
+			forBot: { Repeater: [look, "Checked the first inbox.", look, "Checked it again.", "Never asked."] },
+			finishFor: { "check both inboxes": left, "Checked it again.": left },
+		});
+		const socket = await open(client, bot.id, "check both inboxes for invoices");
+		await expect.poll(() => socket.messages(bot.id), { timeout: 30_000 }).toContain("assistant: Checked it again.");
+		await expect.poll(() => socket.view(bot.id)?.running, { timeout: 15_000 }).toBe(false);
+		await new Promise((resolve) => setTimeout(resolve, 1_500));
+		expect(events(socket, bot.id).filter((text) => text.startsWith("Not finished yet"))).toHaveLength(1);
+		expect(socket.messages(bot.id)).not.toContain("assistant: Never asked.");
+	}, 60_000);
+
 	it("leaves a finished task, and a bot whose owner turned the check off, as they ended", async () => {
 		const { client, bot } = await accountWithBot(front, "Done");
 		await script({ forBot: { Done: ["It is 21°C in Paris."] } });
