@@ -29,7 +29,10 @@ import {
 	executeAppTool,
 	mcpServerTools,
 	permissionFor,
+	readKeptResult,
+	readResultTool,
 	type ReadLibraryFile,
+	shownResult,
 	toolName,
 	useAppTool,
 } from "@knightcode/bots-core/connectors";
@@ -160,6 +163,9 @@ export async function botApps(
 				},
 			}),
 			addServerTool({ gate: botGate }),
+			readResultTool((id, offset) =>
+				connectors.database.account(accountId, (sql) => readKeptResult(sql, botId, id, offset)),
+			),
 			...(await appTools({
 				provider: connectors.integration,
 				connectors: account,
@@ -329,8 +335,12 @@ export function connectorAdapter(
 					appIds,
 					readFile: libraryFiles(connectors, actions.kek, accountId, botId),
 				});
-				result = JSON.stringify(data).slice(0, 40_000);
+				result = JSON.stringify(data) ?? "null";
 			}
+			// A long result is cut where the bot can see it was, and kept whole for read_result.
+			result = await connectors.database.account(accountId, (sql) =>
+				shownResult(sql, accountId, botId, action.id, result),
+			);
 			// What the app returned is outside text: the run that reads it is marked.
 			await connectors.database.account(accountId, (sql) => markOutside(sql, accountId, botId, RUN_KEY, "web"));
 			if (action.approvalId)
