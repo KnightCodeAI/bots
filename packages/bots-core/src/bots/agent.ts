@@ -33,6 +33,7 @@ import { asksForComputer, latestUserText, onComputerText, QUICK_WEB_TOOLS } from
 import { shortenOldMessages } from "../memory/context-rules.ts";
 import { askedOwner, guardModelReply, reasoningGuard } from "../threads/model-reply.ts";
 import { scrub } from "../vault/tools.ts";
+import { compactionKey } from "../computers/page-memory.ts";
 import type { BotSettings } from "./settings.ts";
 
 /** The name every bot's extension is installed under: the conversation stores it and resolves it by this name. */
@@ -67,6 +68,8 @@ export interface BotAgent {
 	web?: WebAccess & { entered(): Promise<void> };
 	/** Tools the owner turned off for this bot (update_bot stays on). */
 	disabled?: readonly string[];
+	/** The conversation was compacted since the last request (its browser shows the whole page next). */
+	onCompacted?(): void;
 	/** The owner's saved secret values: masked in every tool result the bot reads and in its own words. */
 	secrets?(): Promise<readonly string[]>;
 }
@@ -187,6 +190,8 @@ function botExtension(agent: BotAgent): Extension {
 	const reasoning = reasoningGuard();
 	/** Read before each request, so a value saved since is masked from the next step on. */
 	let secrets: readonly string[] | undefined;
+	/** The summary the last request opened with: a different one means a compaction since. */
+	let summary: string | undefined;
 	const currentSecrets = async () => (secrets ??= (await agent.secrets?.().catch(() => undefined)) ?? []);
 	let waitingForOwner = false;
 	const asked = { computer: false };
@@ -204,6 +209,9 @@ function botExtension(agent: BotAgent): Extension {
 					secrets = undefined;
 					await currentSecrets();
 					const messages = request.messages as readonly { role: string; content?: unknown }[];
+					const compacted = compactionKey(messages);
+					if (compacted !== undefined && compacted !== summary) agent.onCompacted?.();
+					summary = compacted;
 					waitingForOwner = askedOwner(messages);
 					asked.computer = agent.computer === true && asksForComputer(latestUserText(messages));
 					// Old messages are shortened by rule, so a long thread reaches a paid summary only when even that does not fit.

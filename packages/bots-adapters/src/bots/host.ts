@@ -70,7 +70,7 @@ import { wakeRun } from "../runs/wake.ts";
 import { inboxTools } from "@knightcode/bots-core/mail";
 import { followComputerUse, returnFromComputer } from "./computer-model.ts";
 import { prepareSkill, skillTools, stepLines } from "@knightcode/bots-core/skills";
-import { readSavedSteps, savedStepsText } from "@knightcode/bots-core/computers";
+import { forgetPageOf, readSavedSteps, savedStepsText } from "@knightcode/bots-core/computers";
 import { isQuiet, LiveView, type ViewExtras } from "@knightcode/bots-core/threads";
 import {
 	appendAccountEvent,
@@ -408,6 +408,7 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 			},
 			disabled: settings.disabledTools ?? [],
 			secrets: maskValues(database, config.kek, accountId),
+			onCompacted: () => forgetPageOf(botId),
 			knowledge: botKnowledge(files, accountId, botId),
 			gate: (intent, options) => gate(gateContext(actions, accountId, botId), intent, options),
 			memory: memory.memory,

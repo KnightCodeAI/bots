@@ -26,6 +26,7 @@ import {
 	browserRunTool,
 	clockOf,
 	metaSavedSteps,
+	rememberingComputer,
 	savedStepsTool,
 	StepRecorder,
 } from "@knightcode/bots-core/computers";
@@ -288,7 +289,7 @@ export async function botComputer(
 				createWriteTool(),
 				// The largest definition; bots that edit code load it through tool_search.
 				{ ...createEditTool(), deferred: true as const },
-				...computerTools(access),
+				...computerTools(rememberingComputer(access, botId)),
 				shareFileTool({ read: readFile, save, post }),
 			]
 				// After outside text, a command or typing that could send data off the computer is checked first.
