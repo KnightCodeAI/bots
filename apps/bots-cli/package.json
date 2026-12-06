@@ -5,7 +5,7 @@
 	"description": "Bots from the command line: send work to a bot, list bots, read a chat. Moved out of the KnightCode CLI's `knightcode bots` command",
 	"type": "module",
 	"bin": {
-		"bots-cli": "./src/main.ts"
+		"knightcode-bots": "./src/main.ts"
 	},
 	"scripts": {
 		"start": "node --experimental-strip-types src/main.ts",

@@ -1,7 +1,7 @@
 {
   "name": "knightcode-bots",
   "private": true,
-  "license": "MIT",
+  "license": "UNLICENSED",
   "type": "module",
   "scripts": {
     "check-types": "tsc --noEmit",

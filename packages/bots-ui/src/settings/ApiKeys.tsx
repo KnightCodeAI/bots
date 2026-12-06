@@ -238,7 +238,7 @@ function ShowKeyDialog({ made, onClose }: { made: { key: string; apiKey: ApiKey 
 				</p>
 				<CopyBlock text={made.key} label="API key" />
 				<p className="kb-settings__hint">On a computer with the knightcode command line, sign in with it:</p>
-				<CopyBlock text={`knightcode bots login ${made.key} --url ${location.origin}`} label="Sign-in command" />
+				<CopyBlock text={`knightcode-bots login ${made.key} --url ${location.origin}`} label="Sign-in command" />
 			</div>
 		</Dialog>
 	);
@@ -271,7 +271,7 @@ function UseIt() {
 	const name = bots?.bots[0]?.name ?? "Smoke";
 	const text =
 		way === "cli"
-			? `knightcode bots login kcb_… --url ${origin}\nknightcode bots list\nknightcode bots run "${name}" "Summarise today's unread mail" --wait\nknightcode bots work <id>`
+			? `knightcode-bots login kcb_… --url ${origin}\nknightcode-bots list\nknightcode-bots run "${name}" "Summarise today's unread mail" --wait\nknightcode-bots work <id>`
 			: way === "mcp"
 				? JSON.stringify(
 						{
@@ -294,7 +294,7 @@ function UseIt() {
 				way === "mcp"
 					? "Add this to an agent's MCP settings. It gets list_bots, read_chat, send_work, check_work and list_work."
 					: way === "cli"
-						? "The knightcode command line sends work and waits for the answer. It reads the key from KNIGHTCODE_BOTS_KEY too."
+						? "The knightcode-bots command line sends work and waits for the answer. It reads the key from KNIGHTCODE_BOTS_KEY too."
 						: "Send work with wait (seconds, up to 120) to get the answer in the same request, or read it later at /v1/work/<id>."
 			}
 		>

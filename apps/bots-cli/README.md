@@ -1,11 +1,11 @@
-# Bots CLI
+# knightcode-bots
 
 Bots from the command line, headless: send work to one of your bots and wait for its answer, list bots, read a chat.
-It was the `knightcode bots` command of the KnightCode CLI; that command was removed from KnightCode when Bots moved
-to this repository, and it lives here now.
+It was the `knightcode bots` command of the KnightCode CLI (never released there); it lives here as its own command,
+`knightcode-bots`, the name the app's Settings, API & agents page and the help pages show.
 
     node --experimental-strip-types apps/bots-cli/src/main.ts --help
 
-The key is still saved where the KnightCode CLI kept it (`~/.knightcode/bots.json`), so existing logins keep working.
-The help text still says `knightcode bots`; rename it once the command's own name is chosen.
+The key is saved in `~/.knightcode/bots.json` (or comes from `KNIGHTCODE_BOTS_KEY`, the address from
+`KNIGHTCODE_BOTS_URL`). It is not published yet: the package is private, run from source.
 `reference/knightcode-cli-integration.patch` is how the command was wired into the KnightCode CLI.

@@ -1,5 +1,5 @@
-// `knightcode bots …`: KnightCode Bots from the command line, headless. Sends work to one of your bots and waits for
-// its answer, lists bots, reads a chat. Uses an API key from Settings, API & agents (`knightcode bots login`, or
+// `knightcode-bots …`: KnightCode Bots from the command line, headless. Sends work to one of your bots and waits for
+// its answer, lists bots, reads a chat. Uses an API key from Settings, API & agents (`knightcode-bots login`, or
 // KNIGHTCODE_BOTS_KEY). Approvals stay with you in the app: work that waits on one says so and exits with code 3.
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -10,14 +10,14 @@ const CONFIG_DIR_NAME = ".knightcode";
 export const DEFAULT_BOTS_URL = "https://bots.knightcode.dev";
 
 const HELP = `Usage:
-  knightcode bots login <key> [--url <address>]   Save an API key (Settings, API & agents)
-  knightcode bots logout                          Forget the saved key
-  knightcode bots list [--json]                   Your bots
-  knightcode bots run <bot> <work…> [--wait [seconds]] [--json]
+  knightcode-bots login <key> [--url <address>]   Save an API key (Settings, API & agents)
+  knightcode-bots logout                          Forget the saved key
+  knightcode-bots list [--json]                   Your bots
+  knightcode-bots run <bot> <work…> [--wait [seconds]] [--json]
                                                   Give a bot work; --wait prints its answer (work "-" reads stdin)
-  knightcode bots work [<id>] [--wait [seconds]] [--json]
+  knightcode-bots work [<id>] [--wait [seconds]] [--json]
                                                   One piece of work you sent, or the latest ones
-  knightcode bots chat <bot> [--limit <n>] [--json]
+  knightcode-bots chat <bot> [--limit <n>] [--json]
                                                   The latest messages of a bot's chat
 
 The key also comes from KNIGHTCODE_BOTS_KEY, the address from KNIGHTCODE_BOTS_URL.
@@ -58,7 +58,7 @@ const defaultIo = (): BotsCommandIo => ({
 	},
 });
 
-/** Runs `knightcode bots …` (args after "bots"); the exit code. */
+/** Runs `knightcode-bots …` with its arguments; the exit code. */
 export async function runBotsCommand(args: string[], io: BotsCommandIo = defaultIo()): Promise<number> {
 	try {
 		return await dispatch(args, io);
@@ -66,7 +66,7 @@ export async function runBotsCommand(args: string[], io: BotsCommandIo = default
 		io.err(
 			error instanceof CommandError
 				? error.message
-				: `knightcode bots: ${error instanceof Error ? error.message : String(error)}`,
+				: `knightcode-bots: ${error instanceof Error ? error.message : String(error)}`,
 		);
 		return 1;
 	}
@@ -86,7 +86,7 @@ async function dispatch(args: string[], io: BotsCommandIo): Promise<number> {
 			const key = flags.positional[0];
 			if (!key?.startsWith("kcb_"))
 				throw new CommandError(
-					"Give the key from Settings, API & agents: knightcode bots login kcb_… [--url <address>]",
+					"Give the key from Settings, API & agents: knightcode-bots login kcb_… [--url <address>]",
 				);
 			const url = trimUrl(flags.values.url ?? io.env.KNIGHTCODE_BOTS_URL ?? DEFAULT_BOTS_URL);
 			const { bots } = await call<{ bots: unknown[] }>(io, { url, key }, "GET", "/v1/bots");
@@ -117,7 +117,7 @@ async function dispatch(args: string[], io: BotsCommandIo): Promise<number> {
 		}
 		case "chat": {
 			const bot = flags.positional[0];
-			if (!bot) throw new CommandError("Name the bot: knightcode bots chat <bot>");
+			if (!bot) throw new CommandError("Name the bot: knightcode-bots chat <bot>");
 			const limit = flags.values.limit ?? "20";
 			const { messages } = await call<{ messages: { from: string; text: string; at: number }[] }>(
 				io,
@@ -132,7 +132,7 @@ async function dispatch(args: string[], io: BotsCommandIo): Promise<number> {
 		case "run": {
 			const [bot, ...words] = flags.positional;
 			if (!bot || words.length === 0)
-				throw new CommandError('Name the bot and the work: knightcode bots run <bot> "<work>" [--wait]');
+				throw new CommandError('Name the bot and the work: knightcode-bots run <bot> "<work>" [--wait]');
 			const text = words.length === 1 && words[0] === "-" ? (await io.readStdin()).trim() : words.join(" ");
 			if (!text) throw new CommandError("The work is empty.");
 			const session = signIn(io);
@@ -204,9 +204,9 @@ async function finish(
 	if (json) io.out(JSON.stringify(work, null, 2));
 	else if (work.status === "done") io.out(work.reply || "(The bot finished without words.)");
 	else if (work.status === "waiting")
-		io.err(`Waiting on you: ${work.note ?? "answer in the app"}\nThen: knightcode bots work ${work.id} --wait`);
+		io.err(`Waiting on you: ${work.note ?? "answer in the app"}\nThen: knightcode-bots work ${work.id} --wait`);
 	else if (work.status === "failed") io.err(`Not taken: ${work.note ?? "the bot could not take it"}`);
-	else io.err(`Sent (${work.status}). Read the answer with: knightcode bots work ${work.id} --wait`);
+	else io.err(`Sent (${work.status}). Read the answer with: knightcode-bots work ${work.id} --wait`);
 	return work.status === "done"
 		? 0
 		: work.status === "failed"
@@ -226,7 +226,7 @@ function signIn(io: BotsCommandIo): Session {
 	const key = io.env.KNIGHTCODE_BOTS_KEY?.trim() || saved.key;
 	if (!key)
 		throw new CommandError(
-			"Not signed in. Make a key in KnightCode Bots, Settings, API & agents, then: knightcode bots login kcb_…",
+			"Not signed in. Make a key in KnightCode Bots, Settings, API & agents, then: knightcode-bots login kcb_…",
 		);
 	return { key, url: trimUrl(io.env.KNIGHTCODE_BOTS_URL?.trim() || saved.url || DEFAULT_BOTS_URL) };
 }

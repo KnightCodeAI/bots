@@ -38,7 +38,7 @@ const work = (status: string, extra: Record<string, unknown> = {}) => ({
 	...extra,
 });
 
-describe("knightcode bots", () => {
+describe("knightcode-bots", () => {
 	it("logs in with a key after checking it, and later commands use it", async () => {
 		const t = io(() => ({
 			json: { bots: [{ id: "b1", name: "Smoke", purpose: "Tests", status: "idle", paused: false }] },
@@ -83,7 +83,7 @@ describe("knightcode bots", () => {
 		});
 		expect(await runBotsCommand(["run", "Smoke", "-", "--wait", "30"], t.io)).toBe(3);
 		expect(t.requests[0]!.body).toEqual({ text: "work from stdin", wait: 30 });
-		expect(t.err[0]).toBe("Waiting on you: Email dana@example.com\nThen: knightcode bots work work_1 --wait");
+		expect(t.err[0]).toBe("Waiting on you: Email dana@example.com\nThen: knightcode-bots work work_1 --wait");
 	});
 
 	it("explains a server refusal and a missing key", async () => {
