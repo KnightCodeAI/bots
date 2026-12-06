@@ -1462,3 +1462,6 @@ button.kb-calendar__cell:active {
 	display: flex;
 	margin-top: 2px;
 }
+.kb-routine-intro__loading {
+	margin-top: var(--kb-space-12);
+}

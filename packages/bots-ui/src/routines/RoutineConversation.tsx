@@ -98,7 +98,8 @@ function RoutineIntro({
 }: {
 	bot: Bot;
 	routine: Routine;
-	empty: boolean;
+	/** Whether it has no runs; undefined while that is still being read. */
+	empty: boolean | undefined;
 	onChanged: () => void;
 }) {
 	const store = useStore();
@@ -171,6 +172,13 @@ function RoutineIntro({
 					? `No runs yet. Each run and anything you say about it collects here; your chat with ${bot.name} shows a line for each run.`
 					: `Each run and anything you say about it collects here. ${bot.name} knows which routine you mean.`}
 			</p>
+			{empty === undefined && (
+				<span className="kb-typing kb-routine-intro__loading" role="status" aria-label="Loading its runs">
+					<span />
+					<span />
+					<span />
+				</span>
+			)}
 		</header>
 	);
 }
@@ -188,14 +196,14 @@ export function RoutineSheet({
 }) {
 	const store = useStore();
 	const { routine, color, loaded } = useConversationRoutine(bot.id, routineId);
-	// The runs older than the live window, read once when it opens.
-	const [earlier, setEarlier] = useState<Entry[]>([]);
+	// The runs older than the live window, read once when it opens (undefined until they arrive).
+	const [earlier, setEarlier] = useState<Entry[]>();
 	useEffect(() => {
 		let gone = false;
 		store.api
 			.getHistory({ botId: bot.id, routineId, limit: 200 })
 			.then((page) => !gone && setEarlier(page.entries))
-			.catch(() => undefined);
+			.catch(() => !gone && setEarlier([]));
 		return () => {
 			gone = true;
 		};
@@ -222,7 +230,7 @@ export function RoutineSheet({
 		() =>
 			view && {
 				...view,
-				entries: routineEntries(view.entries, earlier, ref),
+				entries: routineEntries(view.entries, earlier ?? [], ref),
 				running: busyInRoutine(view, ref),
 				hasEarlier: false,
 			},
@@ -250,7 +258,15 @@ export function RoutineSheet({
 					routineId={routine.id}
 					placeholder={`Message ${bot.name} about ${routine.name}`}
 					intro={
-						<RoutineIntro bot={bot} routine={routine} empty={(shown?.entries.length ?? 0) === 0} onChanged={reload} />
+						<RoutineIntro
+							bot={bot}
+							routine={routine}
+							empty={
+								// "No runs yet" only once its history has arrived: a slow first load is not an empty routine.
+								earlier === undefined || !shown ? undefined : shown.entries.length === 0
+							}
+							onChanged={reload}
+						/>
 					}
 				/>
 			)}
