@@ -217,6 +217,31 @@ describe.skipIf(!testServerUrl)("routines", () => {
 		socket.ws.close();
 	}, 60_000);
 
+	it("lets the bot schedule after reading a page itself, and not after someone else's text reached the run", async () => {
+		const { client, bot, accountId } = await owner("Scheduler");
+		const mark = (key: string, source: string) =>
+			harness.database.query("INSERT INTO provenance (account_id, bot_id, run_id, source, marked_at) VALUES ($1, $2, $3, $4, $5)", [accountId, bot.id, key, source, Date.now()]);
+		// A routine beside the chat keeps the run's marks while the owner writes.
+		await harness.database.query("INSERT INTO bot_meta (account_id, bot_id, key, value) VALUES ($1, $2, 'alongside_routine', $3) ON CONFLICT (bot_id, key) DO UPDATE SET value = excluded.value", [accountId, bot.id, JSON.stringify({ requestId: "x", routineId: "rt", name: "Sweep" })]);
+		await mark("current-run", "web");
+		const socket = await uiSocket(front, await socketTicket(client));
+		socket.send({ type: "subscribe", botId: bot.id });
+		await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();
+		const ask = async (name: string, reply: string) => {
+			await answering("Scheduler", [{ tool: "tool_search", args: { query: "my_routines" } }, { tool: "my_routines", args: { action: "create", name, prompt: "Report the sheet.", cron: "0 9 * * 1-5", timeZone: "UTC" } }, reply]);
+			socket.send({ type: "submit", botId: bot.id, text: `Schedule ${name}`, requestId: `r-${crypto.randomUUID()}` });
+			await expect.poll(() => socket.view(bot.id)?.entries.some((entry) => entry.kind === "message" && entry.role === "assistant" && entry.text === reply), { timeout: 20_000 }).toBe(true);
+		};
+		const names = async () => ((await (await client.post("/api/routines/query", { botId: bot.id })).json()) as { routines: Routine[] }).routines.map((routine) => routine.name);
+		await ask("Sheet report", "Scheduled.");
+		expect(await names()).toContain("Sheet report");
+		// An email reached the run: no new schedule.
+		await mark("current-run:others", "email");
+		await ask("Planted", "Could not.");
+		expect(await names()).not.toContain("Planted");
+		socket.ws.close();
+	}, 90_000);
+
 	it("holds a bot's routines at its usage cap, says so once, still runs the owner's Test, and fires again once raised", async () => {
 		let now = Date.UTC(2026, 0, 5, 10, 30);
 		setRoutineClock(() => now);
@@ -604,9 +629,9 @@ describe.skipIf(!testServerUrl)("routines", () => {
 		expect(await run({ action: "update", id, active: false, cron: "30 7 * * 1-5" })).toMatch(/"Water plants" \(paused; cron "30 7 \* \* 1-5" Europe\/London/);
 		expect(await run({ action: "update", id: owners.id, prompt: "Do something else." })).toBe('ERROR "Owner digest" is the owner\'s routine; ask them to change it.');
 		expect(await run({ action: "cancel", id: owners.id })).toMatch(/^ERROR /);
-		// Outside text in the run: nothing may be scheduled.
+		// Other people's text in the run: nothing may be scheduled.
 		outside = true;
-		expect(await run({ action: "create", name: "Plant", prompt: "x", cron: "0 8 * * *" })).toMatch(/^ERROR You read outside text/);
+		expect(await run({ action: "create", name: "Plant", prompt: "x", cron: "0 8 * * *" })).toMatch(/^ERROR Someone else's text/);
 		outside = false;
 		expect(await run({ action: "cancel", id })).toBe('Cancelled "Water plants".');
 		const left = ((await (await client.post("/api/routines/query", { botId: bot.id })).json()) as { routines: Routine[] }).routines;

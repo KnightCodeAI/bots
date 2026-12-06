@@ -1,7 +1,7 @@
 // my_routines (spec section 12): the bot schedules its own routines and reminders, lists them, and changes or cancels
 // those it made. It never changes the owner's routines: their grants were the owner's decision. Its routines carry no
-// grant (it acts as a run the owner started would, asking where it must), and a run that read outside text may not
-// schedule anything. A routine that runs until an outcome (the owner's or its own) is the bot's to finish once the
+// grant (it acts as a run the owner started would, asking where it must), and a run other people's text reached (an
+// email, a chat app, another bot, an event) may not schedule anything. A routine that runs until an outcome (the owner's or its own) is the bot's to finish once the
 // outcome is reached: finishing only stops work, and the chat says why. The chat shows every change. Copied from the
 // Worker's BotObject (#myRoutinesTool); its edges
 // changed from the object to `RoutineToolContext`.
@@ -21,7 +21,7 @@ export interface RoutineToolContext {
 	database: Database;
 	accountId: string;
 	botId: string;
-	/** Whether outside text started or entered the run going now. */
+	/** Whether other people's text started or entered the run going now. */
 	outside(): Promise<boolean>;
 	/**
 	 * A routine changed: the bot's alarm follows its schedules, and its chat shows the note. `appEvents`: an app event
@@ -198,10 +198,10 @@ export function myRoutinesTool(context: RoutineToolContext): ToolRegistration {
 			const routines = await database.account(accountId, (sql) => new RoutineStore(sql, accountId, botId).list());
 			if (args.action === "list")
 				return say(routines.length ? routines.map(describe).join("\n") : "You have no routines.");
-			// A schedule outlives the run: text from outside must not plant one (cancelling stays allowed).
+			// A schedule outlives the run: other people's text must not plant one (cancelling stays allowed).
 			if ((args.action === "create" || args.action === "update") && (await context.outside()))
 				return say(
-					"You read outside text in this run, so you cannot schedule or change routines now. Ask the owner, or do it in a run they start.",
+					"Someone else's text (an email, a message, another bot) reached this run, so you cannot schedule or change routines now. Ask the owner, or do it in a run they start.",
 					true,
 				);
 			if (args.action === "create") {

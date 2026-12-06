@@ -93,7 +93,15 @@ import type { Database, ObjectStorage } from "@knightcode/bots-ports";
 import type pg from "pg";
 import type { BotHarnessOptions, BotRunner, RunningBot } from "../runs/runner.ts";
 import type { InputHooks } from "../runs/wake.ts";
-import { type BotActionsConfig, cardsChanged, gateContext, postFiles, RUN_KEY, viewExtras } from "./actions.ts";
+import {
+	type BotActionsConfig,
+	cardsChanged,
+	gateContext,
+	OTHERS_KEY,
+	postFiles,
+	RUN_KEY,
+	viewExtras,
+} from "./actions.ts";
 import { needsYouChanged, notifyOwner, type PushKeys } from "./inbox.ts";
 import {
 	botRequestAdmitted,
@@ -575,7 +583,10 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 					database,
 					accountId,
 					botId,
-					outside,
+					// Only other people's text (an email, a chat app, another bot, an event) bars planting a schedule; a page or
+					// a sheet the bot read itself on the owner's request does not (the owner's 2026-12-06 decision, as for the
+					// computer).
+					outside: () => database.account(accountId, (sql) => isOutside(sql, botId, OTHERS_KEY)),
 					// Its alarm follows its schedules, and its chat shows the change.
 					changed: async (appEvents) => {
 						await rearmBot(routines, accountId, botId);
