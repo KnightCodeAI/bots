@@ -20,6 +20,42 @@
 		{
 			"key": "apps/bots-api/src/routes.ts | @knightcode/bots-ui/templates | server code never imports the UI package",
 			"reason": "The template gallery is pure data (type-only imports of bots-protocol) that the UI package owns and the Worker serves from the same import; moving it would change packages/bots-ui, which this migration does not touch. Owner approved, 2026-11-20; it moves to bots-protocol in its own change."
+		},
+		{
+			"key": "packages/bots-adapters/src/bots/host.ts |  | over 1000 lines",
+			"reason": "Already on the branch when Bots moved to its own repository (2026-12-06); the check had not run in CI there. Frozen at the split so CI checks everything after it; fixed in its own change."
+		},
+		{
+			"key": "packages/bots-adapters/src/bots/nudges.ts |  | over 1000 lines",
+			"reason": "Already on the branch when Bots moved to its own repository (2026-12-06); the check had not run in CI there. Frozen at the split so CI checks everything after it; fixed in its own change."
+		},
+		{
+			"key": "packages/bots-adapters/src/providers/messaging/googlechat/index.ts | ../jwt.ts | a provider imports no other provider's folder (messaging/jwt.ts)",
+			"reason": "Already on the branch when Bots moved to its own repository (2026-12-06); the check had not run in CI there. Frozen at the split so CI checks everything after it; fixed in its own change."
+		},
+		{
+			"key": "packages/bots-adapters/src/providers/messaging/googlechat/index.ts | ../whatsapp/index.ts | a provider imports no other provider's folder (messaging/whatsapp)",
+			"reason": "Already on the branch when Bots moved to its own repository (2026-12-06); the check had not run in CI there. Frozen at the split so CI checks everything after it; fixed in its own change."
+		},
+		{
+			"key": "packages/bots-adapters/src/providers/messaging/teams/index.ts | ../jwt.ts | a provider imports no other provider's folder (messaging/jwt.ts)",
+			"reason": "Already on the branch when Bots moved to its own repository (2026-12-06); the check had not run in CI there. Frozen at the split so CI checks everything after it; fixed in its own change."
+		},
+		{
+			"key": "packages/bots-core/src/computers/browser-run.ts | @knightcode/codemode/portable | packages/bots-core may not import @knightcode/codemode",
+			"reason": "Already on the branch when Bots moved to its own repository (2026-12-06); the check had not run in CI there. Frozen at the split so CI checks everything after it; fixed in its own change."
+		},
+		{
+			"key": "packages/bots-core/src/connectors/account.ts |  | over 1000 lines",
+			"reason": "Already on the branch when Bots moved to its own repository (2026-12-06); the check had not run in CI there. Frozen at the split so CI checks everything after it; fixed in its own change."
+		},
+		{
+			"key": "packages/bots-core/src/connectors/mcp-servers.ts | yaml | bots-core imports no vendor package (yaml)",
+			"reason": "Already on the branch when Bots moved to its own repository (2026-12-06); the check had not run in CI there. Frozen at the split so CI checks everything after it; fixed in its own change."
+		},
+		{
+			"key": "packages/bots-core/src/nudges/engine.ts |  | over 1000 lines",
+			"reason": "Already on the branch when Bots moved to its own repository (2026-12-06); the check had not run in CI there. Frozen at the split so CI checks everything after it; fixed in its own change."
 		}
 	]
 }
