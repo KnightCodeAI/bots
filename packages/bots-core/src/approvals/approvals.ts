@@ -51,6 +51,56 @@ const WITH_STATE =
 
 const OUTCOMES = { pending: "sending", sent: "done", confirmed: "done", failed: "failed", unknown: "unknown" } as const;
 
+/** Fields shown on a card, at most; and the longest value shown. */
+const DETAILS_MAX = 12;
+const DETAIL_TEXT = 600;
+/** Argument names that never reach a card: secrets, and the file pins the title already names. */
+const HIDDEN_ARG = /password|secret|token|api_?key|credential|^files?$|^__/i;
+
+/** Fields read first (who and what) and last (the long text). */
+const FIRST = /^(to|cc|bcc|recipients?|channel|subject|title|name|summary)$/i;
+const LAST = /^(body|text|content|message|description|html|markdown|notes?)$/i;
+
+/** A field name as a label: "start_time" and "startTime" read "Start time". */
+const labelOf = (key: string) => {
+	const words = key
+		.replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+		.replace(/[_-]+/g, " ")
+		.trim()
+		.toLowerCase();
+	return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+/**
+ * What an action would write, field by field, from its exact payload, so the owner approves what changes rather than a
+ * tool's name: an event's title and time, an email's recipient and words. Edits shown as a before and after, and
+ * spending, have their own view.
+ */
+export function detailsOf(action: ActionIntent): { details?: { label: string; value: string }[] } {
+	if (action.change || action.spend) return {};
+	const args = action.args;
+	if (!args || typeof args !== "object" || Array.isArray(args)) return {};
+	const details: { label: string; value: string }[] = [];
+	// Who and what first, the long text last, whatever order the payload was stored in.
+	const rank = (key: string) => (FIRST.test(key) ? 0 : LAST.test(key) ? 2 : 1);
+	const entries = Object.entries(args as Record<string, unknown>).sort(([a], [b]) => rank(a) - rank(b));
+	for (const [key, value] of entries) {
+		if (details.length >= DETAILS_MAX) break;
+		if (HIDDEN_ARG.test(key) || value === undefined || value === null || value === "") continue;
+		const text =
+			typeof value === "string"
+				? value
+				: typeof value === "number" || typeof value === "boolean"
+					? String(value)
+					: Array.isArray(value) && value.every((item) => ["string", "number", "boolean"].includes(typeof item))
+						? value.join(", ")
+						: JSON.stringify(value);
+		if (!text) continue;
+		details.push({ label: labelOf(key), value: text.length > DETAIL_TEXT ? `${text.slice(0, DETAIL_TEXT)}…` : text });
+	}
+	return details.length > 0 ? { details } : {};
+}
+
 /** An approval as the client sees it, with the action it covers. */
 export type StoredApproval = Approval & { actionId: string; createdAt: number };
 
@@ -68,6 +118,7 @@ const toApproval = (row: Row): StoredApproval => {
 			...(action.target ? { target: action.target } : {}),
 			...(action.spend ? { spend: action.spend } : {}),
 			...(action.change ? { change: action.change } : {}),
+			...detailsOf(action),
 		},
 		expiresAt,
 		state: expiresAt <= Date.now() && row.state === "pending" ? "expired" : row.state,

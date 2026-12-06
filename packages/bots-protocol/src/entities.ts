@@ -988,6 +988,8 @@ export const ApprovalSchema = Type.Object({
 		spend: Opt(
 			Type.Object({ merchant: Type.String(), amount: Type.Number(), currency: Type.String(), item: Type.String() }),
 		),
+		/** What the action would write, field by field ("Subject: Team sync"), read from its exact payload. */
+		details: Opt(Type.Array(Type.Object({ label: Type.String(), value: Type.String() }))),
 	}),
 	expiresAt: Time,
 	state: ApprovalStateSchema,

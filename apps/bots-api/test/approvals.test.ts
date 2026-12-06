@@ -52,6 +52,12 @@ describe.skipIf(!testServerUrl)("approvals", () => {
 		expect(sent).toEqual([]);
 		const [approval] = await approvalsOf(client, bot.id);
 		expect(approval).toMatchObject({ state: "pending", action: { title: "Email dana@example.com: Hi" } });
+		// The card reads what would be sent, field by field.
+		expect(approval!.action.details).toEqual([
+			{ label: "To", value: "dana@example.com" },
+			{ label: "Subject", value: "Hi" },
+			{ label: "Body", value: "hello Dana" },
+		]);
 		// Two devices answer at once, through two processes.
 		const answer = (base: string) =>
 			fetch(`${base}/api/approvals/${approval!.id}`, { method: "POST", headers: { cookie: client.cookie(), origin: base, "content-type": "application/json" }, body: JSON.stringify({ decision: "allow" }) }).then(

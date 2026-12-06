@@ -212,6 +212,15 @@ export function ApprovalCard({
 										<pre className="kb-change__text">{action.change.after}</pre>
 									</div>
 								</div>
+							) : action.details?.length ? (
+								<dl className="kb-approval__fields" data-testid="approval-fields">
+									{action.details.map((field) => (
+										<div key={field.label} className="kb-approval__field">
+											<dt>{field.label}</dt>
+											<dd>{field.value}</dd>
+										</div>
+									))}
+								</dl>
 							) : (
 								detail && (
 									<div className="kb-approval__block">
