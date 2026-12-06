@@ -7,6 +7,7 @@ import {
 	BookOpen,
 	ChevronRight,
 	Copy,
+	Download,
 	Eraser,
 	FileText,
 	Gauge,
@@ -56,6 +57,7 @@ import { useIsPhone } from "./MobileNav.tsx";
 import { signOut } from "./signOut.ts";
 import { useToast } from "../primitives/Toast.tsx";
 import { BOTS, type BotList, useBots, useConversation, useResource, useStore } from "../state/store.ts";
+import { chatMarkdown, exportFileName } from "../chat/export-markdown.ts";
 import { navigate, type Route } from "./routes.ts";
 import { type DropArea, type PinDrag, type PinDragHandlers, usePinDrag } from "./usePinDrag.tsx";
 
@@ -718,6 +720,16 @@ function BotMenu({
 						Pause
 					</MenuItem>
 				))}
+			<MenuItem
+				icon={<Download size={14} />}
+				onSelect={() =>
+					void exportChat(store, bot).catch(() =>
+						toast({ text: `${bot.name}'s chat was not exported`, bot, mood: "drowsy" }),
+					)
+				}
+			>
+				Export as Markdown
+			</MenuItem>
 			{!bot.archived && (
 				<MenuItem icon={<Eraser size={14} />} onSelect={() => navigate(`/bots/${encodeURIComponent(bot.id)}?clear=1`)}>
 					Clear chat…
@@ -751,6 +763,25 @@ function BotMenu({
 			)}
 		</Menu>
 	);
+}
+
+/** Reads the whole chat, page by page, and saves it as a Markdown file. */
+async function exportChat(store: ReturnType<typeof useStore>, bot: Bot): Promise<void> {
+	const entries: Parameters<typeof chatMarkdown>[1][number][] = [];
+	let before: string | undefined;
+	for (let page = 0; page < 40; page++) {
+		const view = await store.api.getHistory({ botId: bot.id, limit: 500, ...(before ? { before } : {}) });
+		entries.unshift(...view.entries);
+		if (!view.hasEarlier || view.entries.length === 0) break;
+		before = view.entries[0]!.id;
+	}
+	const text = chatMarkdown(bot, entries, { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+	const url = URL.createObjectURL(new Blob([text], { type: "text/markdown" }));
+	const link = document.createElement("a");
+	link.download = exportFileName(bot);
+	link.href = url;
+	link.click();
+	URL.revokeObjectURL(url);
 }
 
 function BotRow({ bot, ctx }: { bot: Bot; ctx: ItemContext }) {
