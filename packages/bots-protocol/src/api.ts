@@ -627,6 +627,29 @@ export const ROUTES = [
 		}),
 		FileRefSchema,
 	),
+	// A large file in parts: start with its size, send each part (base64, `partBytes` long but the last), then finish.
+	// A part sent again replaces it, so a failed one is simply sent again.
+	route(
+		"startUpload",
+		"POST",
+		"/api/uploads",
+		Obj({
+			name: Type.String(),
+			mime: Type.String(),
+			kind: FileKindSchema,
+			botId: Opt(Id),
+			size: Type.Integer({ minimum: 1 }),
+		}),
+		Obj({ id: Id, partBytes: Type.Integer(), parts: Type.Integer() }),
+	),
+	route(
+		"uploadPart",
+		"POST",
+		"/api/uploads/:id/part",
+		Obj({ id: Id, index: Type.Integer({ minimum: 0 }), /** Base64 part content. */ data: Type.String() }),
+		Obj({ ok: Type.Boolean() }),
+	),
+	route("finishUpload", "POST", "/api/uploads/:id/finish", Obj({ id: Id }), FileRefSchema),
 	route(
 		"listFiles",
 		"POST",

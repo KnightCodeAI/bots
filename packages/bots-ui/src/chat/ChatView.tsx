@@ -21,6 +21,7 @@ import { Transcript } from "./Transcript.tsx";
 import { PinnedMenu, usePinAction, usePins } from "./PinnedMenu.tsx";
 import { firstTasks } from "./BotIntro.tsx";
 import { AnswerSend } from "./rich/AnswerCard.tsx";
+import { uploadPicked } from "./upload.ts";
 import { ModelPicker, useModels } from "../bot/ModelPicker.tsx";
 
 export interface ChatViewProps {
@@ -276,18 +277,7 @@ export function Thread({
 	const send = async (text: string, draft: Draft) => {
 		if (draft.files.length > 0) onUploading?.(true);
 		const attachments = await Promise.all(
-			draft.files.map(
-				async (file) =>
-					(
-						await store.api.uploadFile({
-							name: file.name,
-							mime: file.type || "application/octet-stream",
-							kind: "attachment",
-							botId,
-							data: await toBase64(file),
-						})
-					).id,
-			),
+			draft.files.map(async (file) => (await uploadPicked(store.api, file, { kind: "attachment", botId })).id),
 		).finally(() => onUploading?.(false));
 		const id = store.socket.submit(target, text, {
 			attachments: attachments.length ? attachments : undefined,
@@ -654,13 +644,6 @@ function useMentions(currentBot: string | undefined): Suggestion[] {
 			list.push({ id: "none", label: "everyone", kind: "Everyone", icon: <AtSign size={14} />, insert: "@everyone" });
 		return list;
 	}, [data, routines, catalog, currentBot]);
-}
-
-async function toBase64(file: File): Promise<string> {
-	const bytes = new Uint8Array(await file.arrayBuffer());
-	let binary = "";
-	for (const byte of bytes) binary += String.fromCharCode(byte);
-	return btoa(binary);
 }
 
 /** Messages sent from this screen that the view has not shown yet; `after` is the last user message when they were sent. */

@@ -103,6 +103,46 @@ describe.skipIf(!testServerUrl)("files", () => {
 		expect((await content.arrayBuffer()).byteLength).toBe(size);
 	}, 60_000);
 
+	it("takes a large file in parts, in any order and with a part sent again, sealed, and keeps none of the parts", async () => {
+		const { client, bot } = await accountWithBot(base, "Parts");
+		const size = 20 * 1024 * 1024 + 5;
+		const bytes = new Uint8Array(size);
+		for (let at = 0; at < size; at++) bytes[at] = (at * 7) % 251;
+		const started = await client.post("/api/uploads", { name: "trace.log", mime: "text/plain", kind: "attachment", botId: bot.id, size });
+		const upload = (await started.json()) as { id: string; partBytes: number; parts: number };
+		expect(upload.parts).toBe(3);
+		const part = (index: number) => base64(bytes.subarray(index * upload.partBytes, (index + 1) * upload.partBytes));
+		const send = (index: number, data = part(index)) => client.post(`/api/uploads/${upload.id}/part`, { index, data });
+		expect((await send(2)).status).toBe(200);
+		expect((await send(0)).status).toBe(200);
+		// Finishing with a part missing is refused and names it.
+		const early = await client.post(`/api/uploads/${upload.id}/finish`, {});
+		expect(early.status).toBe(400);
+		expect(await early.text()).toContain("Parts 1 have not arrived");
+		// A part of the wrong length, or past the end, is refused.
+		expect((await send(1, base64("short"))).status).toBe(400);
+		expect((await send(3)).status).toBe(400);
+		expect((await send(1)).status).toBe(200);
+		expect((await send(1)).status).toBe(200);
+		// The parts are sealed in the bucket.
+		const partKeys = harness.storage.keys().filter((key) => key.includes(`/uploads/${upload.id}/`));
+		expect(partKeys).toHaveLength(4);
+		// Another account cannot touch it.
+		const stranger = await accountWithBot(base, "Prying");
+		expect((await stranger.client.post(`/api/uploads/${upload.id}/finish`, {})).status).toBe(400);
+		const file = (await (await client.post(`/api/uploads/${upload.id}/finish`, {})).json()) as FileRef;
+		expect(file).toMatchObject({ name: "trace.log", size, kind: "attachment", botId: bot.id });
+		const content = new Uint8Array(await (await client.get(`/api/files/${file.id}/content`)).arrayBuffer());
+		expect(content.length).toBe(size);
+		expect(Buffer.from(content).equals(Buffer.from(bytes))).toBe(true);
+		expect(harness.storage.keys().filter((key) => key.includes(`/uploads/${upload.id}/`))).toEqual([]);
+		// Finished once: finishing again is refused.
+		expect((await client.post(`/api/uploads/${upload.id}/finish`, {})).status).toBe(400);
+		// Too large, and a stranger's bot, are refused at the start.
+		expect((await client.post("/api/uploads", { name: "x", mime: "text/plain", kind: "attachment", size: 201 * 1024 * 1024 })).status).toBe(400);
+		expect((await stranger.client.post("/api/uploads", { name: "x", mime: "text/plain", kind: "attachment", botId: bot.id, size: 10 })).status).toBe(404);
+	}, 120_000);
+
 	it("gives the model the attached files and shows them on the owner's message", async () => {
 		const { client, bot } = await accountWithBot(base, "Attachments");
 		const upload = async (name: string, mime: string, kind: string, text: string) =>

@@ -13,6 +13,7 @@ import {
 	checkName,
 	type ConversationView,
 	type Entry,
+	type FileKind,
 	type InboxItem,
 	type LocalModelServer,
 	type ModelRef,
@@ -122,6 +123,10 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 	let counter = 0;
 	/** Pages shared by link: page id to token. */
 	const shared = new Map<string, string>();
+	const uploads = new Map<
+		string,
+		{ meta: { name: string; mime: string; kind: FileKind; botId?: string }; size: number; received: Set<number> }
+	>();
 	const newId = (prefix: string) => `${prefix}-${++counter}`;
 	const now = () => clock.now();
 	/** Each skill's files: path to its content as sent. */
@@ -986,6 +991,26 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 		},
 		uploadFile: ({ data, ...meta }) => {
 			const file = { id: newId("file"), ...meta, size: Math.floor((data.length * 3) / 4), createdAt: now() };
+			state.files.push(file);
+			return file;
+		},
+		startUpload: ({ size, ...meta }) => {
+			const id = newId("up");
+			const partBytes = 8 * 1024 * 1024;
+			uploads.set(id, { meta, size, received: new Set() });
+			return { id, partBytes, parts: Math.max(1, Math.ceil(size / partBytes)) };
+		},
+		uploadPart: ({ id, index }) => {
+			const upload = uploads.get(id);
+			if (!upload) throw new FakeHttpError(400, "upload", "That upload has ended or never started; start it again.");
+			upload.received.add(index);
+			return { ok: true };
+		},
+		finishUpload: ({ id }) => {
+			const upload = uploads.get(id);
+			if (!upload) throw new FakeHttpError(400, "upload", "That upload has ended or never started; start it again.");
+			uploads.delete(id);
+			const file = { id: newId("file"), ...upload.meta, size: upload.size, createdAt: now() };
 			state.files.push(file);
 			return file;
 		},

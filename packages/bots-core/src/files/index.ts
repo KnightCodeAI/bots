@@ -24,4 +24,16 @@ export {
 	SHARE_FILE_MAX,
 	shareFileTool,
 } from "./output-tools.ts";
+export {
+	finishUpload,
+	partCount,
+	partLength,
+	putUploadPart,
+	startUpload,
+	sweepUploads,
+	UPLOAD_MAX,
+	UPLOAD_PART_BYTES,
+	UploadError,
+	type UploadMeta,
+} from "./uploads.ts";
 export { botKnowledge, type Knowledge, knowledgeText, knowledgeTool } from "./knowledge.ts";

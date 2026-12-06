@@ -44,7 +44,19 @@ import { listGroups } from "@knightcode/bots-core/groups";
 import { RoutineStore } from "@knightcode/bots-core/routines";
 import { addHostEntry, COMPUTER_DENIED_NOTE, historyPage, viewOfFrames } from "@knightcode/bots-core/threads";
 import { answerClientApproval, approvalSettings, botApprovals, clientApproval, type GateContext, getApproval, replayRule, updateApprovalSettings } from "@knightcode/bots-core/approvals";
-import { deleteFile, fileRef, type FileStore, fileUrl, listFiles, pinFile, putFile } from "@knightcode/bots-core/files";
+import {
+	deleteFile,
+	fileRef,
+	type FileStore,
+	fileUrl,
+	finishUpload,
+	listFiles,
+	pinFile,
+	putFile,
+	putUploadPart,
+	startUpload,
+	UploadError,
+} from "@knightcode/bots-core/files";
 import { appendAccountEvent, framesSince } from "@knightcode/bots-db";
 import type { Database, Sql } from "@knightcode/bots-ports";
 import { TEMPLATES } from "@knightcode/bots-ui/templates";
@@ -185,6 +197,16 @@ async function botCall<T>(work: () => Promise<T>): Promise<T> {
 		return await work();
 	} catch (error) {
 		if (error instanceof BotError) throw new HttpError(error.status, error.code, error.message);
+		throw error;
+	}
+}
+
+/** Runs an upload step, turning its refusals (too large, a wrong part, an ended upload) into 400s. */
+async function uploadStep<T>(work: () => Promise<T>): Promise<T> {
+	try {
+		return await work();
+	} catch (error) {
+		if (error instanceof UploadError) throw new HttpError(400, "upload", error.message);
 		throw error;
 	}
 }
@@ -496,6 +518,16 @@ export const HANDLERS: Handlers = {
 		if (meta.botId) await botCall(() => inAccount(deps, principal, (sql) => ownedBot(sql, meta.botId!)));
 		return putFile(deps.files, principal.accountId, { name: meta.name, kind: meta.kind ?? "attachment", ...(meta.botId ? { botId: meta.botId } : {}), mime: meta.mime }, bytes);
 	},
+	startUpload: async (deps, principal, meta) => {
+		if (meta.botId) await botCall(() => inAccount(deps, principal, (sql) => ownedBot(sql, meta.botId!)));
+		return uploadStep(() => startUpload(deps.files, principal.accountId, { ...meta, ...(meta.botId ? { botId: meta.botId } : {}) }));
+	},
+	uploadPart: async (deps, principal, { id, index, data }) => {
+		const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
+		await uploadStep(() => putUploadPart(deps.files, principal.accountId, id, index, bytes));
+		return { ok: true };
+	},
+	finishUpload: async (deps, principal, { id }) => uploadStep(() => finishUpload(deps.files, principal.accountId, id)),
 	listFiles: async (deps, principal, filter) => ({ files: await inAccount(deps, principal, (sql) => listFiles(sql, defined(filter))) }),
 	getFile: async (deps, principal, { id }) => {
 		const ref = await inAccount(deps, principal, (sql) => fileRef(sql, id));

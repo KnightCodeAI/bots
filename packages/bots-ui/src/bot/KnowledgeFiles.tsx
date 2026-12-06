@@ -4,6 +4,7 @@ import { FileText, Plus, X } from "../icons/index.ts";
 import { useRef, useState } from "react";
 import { Button } from "../primitives/Button.tsx";
 import { useResource, useStore } from "../state/store.ts";
+import { uploadPicked } from "../chat/upload.ts";
 
 /** The list, an add button, and remove on each file. */
 export function KnowledgeFiles({ bot }: { bot: Bot }) {
@@ -16,14 +17,7 @@ export function KnowledgeFiles({ bot }: { bot: Bot }) {
 		if (!files?.length) return;
 		setBusy(true);
 		try {
-			for (const file of Array.from(files))
-				await store.api.uploadFile({
-					name: file.name,
-					mime: file.type || "application/octet-stream",
-					kind: "knowledge",
-					botId: bot.id,
-					data: await toBase64(file),
-				});
+			for (const file of Array.from(files)) await uploadPicked(store.api, file, { kind: "knowledge", botId: bot.id });
 			store.reload(key);
 		} finally {
 			setBusy(false);
@@ -62,11 +56,4 @@ export function KnowledgeFiles({ bot }: { bot: Bot }) {
 			/>
 		</div>
 	);
-}
-
-async function toBase64(file: File): Promise<string> {
-	const bytes = new Uint8Array(await file.arrayBuffer());
-	let binary = "";
-	for (const byte of bytes) binary += String.fromCharCode(byte);
-	return btoa(binary);
 }
