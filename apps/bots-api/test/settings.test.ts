@@ -123,6 +123,19 @@ describe.skipIf(!testServerUrl)("settings", () => {
 		socket.ws.close();
 	}, 60_000);
 
+	it("offers no Try again when the provider's content filter refused the reply", async () => {
+		const { client, bot } = await accountWithBot(front, "Filtered");
+		await model("/__script", { forBot: { Filtered: [{ error: "400 content_filter: the response was blocked" }] } });
+		const socket = await uiSocket(front, await socketTicket(client));
+		socket.send({ type: "subscribe", botId: bot.id });
+		await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();
+		socket.send({ type: "submit", botId: bot.id, text: "hello", requestId: `r-${crypto.randomUUID()}` });
+		const note = () => socket.view(bot.id)?.entries.findLast((entry) => entry.kind === "event");
+		await expect.poll(() => note()?.text, { timeout: 30_000 }).toContain("content filter");
+		expect(note()).not.toHaveProperty("retry");
+		socket.ws.close();
+	}, 60_000);
+
 	it("stores home routing, Tailscale and 1Password's state", async () => {
 		const { client } = await accountWithBot(front, "Router");
 		expect(await json<HomeRouting>(await client.get("/api/settings/home-routing"))).toEqual({ enabled: false, route: "desktop", failClosed: true, allowedPrivateHosts: [] });

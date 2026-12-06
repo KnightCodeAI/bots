@@ -169,10 +169,12 @@ export async function fallBack(config: FallBackConfig, bot: RunningBot): Promise
 			}),
 		);
 	if (!next) {
-		// Nothing left to carry on with: the owner can try it again once the model is back.
+		// Nothing left to carry on with: the owner can try it again once the model is back. A request the provider refused
+		// (its content filter, or a region it does not serve) would be refused again, so it offers no Try again.
+		const refused = typeof failure.detail === "string" && REFUSED.test(failure.detail);
 		await say(
 			`${failedName} ${why}${detail}. ${state.backups.length === 0 ? "Add backup models in Settings, AI providers, so your bots can carry on when this happens." : "The backup models were tried too."}`,
-			true,
+			!refused,
 		);
 		// Every model failed: the conversation goes back to the bot's own, resting or not, for Try again.
 		await backToOwn(true);
@@ -193,6 +195,9 @@ export async function fallBack(config: FallBackConfig, bot: RunningBot): Promise
 	await root.submit({ type: "continue", requestId: `backup:${String(failure.taskId)}` }, context);
 	return true;
 }
+
+/** The failures guardModelReply names as the provider refusing the request itself. */
+const REFUSED = /content filter blocked this reply|does not serve this region/;
 
 /** How the bot's last run ended, its backup state, and the return to its own model. */
 async function lastRun(config: FallBackConfig, bot: RunningBot) {
