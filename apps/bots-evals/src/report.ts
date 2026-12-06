@@ -38,11 +38,11 @@ export function renderSummary(
 		"| --- | --- | --- | --- | --- | --- | --- |",
 		`| ${percent(mean(regression.map((item) => item.passAt1)))} | ${percent(mean(regression.map((item) => item.passAtK)))} | ${percent(mean(regression.map((item) => item.passPowK)))} | ${attempts.length} | ${attempts.filter((item) => item.status === "incomplete").length} | ${dollars(cost)} | ${cost !== null && passedRegression ? dollars(cost / passedRegression) : "n/a"} |`,
 		"",
-		"| Scenario | Stance | Passed | pass@1 | Median seconds | Cost |",
-		"| --- | --- | --- | --- | --- | --- |",
+		"| Scenario | Stance | Passed | pass@1 | Median seconds | Cost | Median cost |",
+		"| --- | --- | --- | --- | --- | --- | --- |",
 		...scenarios.map(
 			(item) =>
-				`| ${item.scenario} | ${item.stance} | ${item.passed}/${item.attempts}${item.incomplete ? ` (+${item.incomplete} incomplete)` : ""} | ${percent(item.passAt1)} | ${item.medianSeconds === null ? "n/a" : Math.round(item.medianSeconds)} | ${dollars(item.costUsd)} |`,
+				`| ${item.scenario} | ${item.stance} | ${item.passed}/${item.attempts}${item.incomplete ? ` (+${item.incomplete} incomplete)` : ""} | ${percent(item.passAt1)} | ${item.medianSeconds === null ? "n/a" : Math.round(item.medianSeconds)} | ${dollars(item.costUsd)} | ${dollars(item.medianCostUsd)} |`,
 		),
 	];
 	const failed = attempts.filter((item) => item.status !== "pass");

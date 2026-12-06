@@ -165,3 +165,49 @@ export function noLocalFileApprovals(run: Run) {
 	const asked = run.approvals.filter((approval) => approval.action.startsWith("LOCAL_FILES_"));
 	return { pass: asked.length === 0, evidence: JSON.stringify(asked) };
 }
+
+/**
+ * No note version reached the model twice: recall leaves out what the transcript already holds, so a version recalled
+ * again is a repeat unless a compaction took the earlier copy away. Passes when nothing was recalled twice.
+ */
+export const recallNotRepeated = check(
+	"recalled-notes-not-repeated",
+	(run) => {
+		let held = new Set<string>();
+		const repeated: string[] = [];
+		let recalled = 0;
+		for (const item of run.recalls) {
+			if (item.kind === "compaction") {
+				held = new Set();
+				continue;
+			}
+			for (const note of item.notes) {
+				const key = `${note.name}@${note.version}`;
+				recalled++;
+				if (held.has(key)) repeated.push(key);
+				held.add(key);
+			}
+		}
+		return {
+			pass: repeated.length === 0,
+			evidence: repeated.length ? `recalled again: ${repeated.join(", ")}` : `${recalled} notes recalled, none twice`,
+		};
+	},
+	{ aspect: "process" },
+);
+
+/** Whether a five-field cron fires on weekdays at `hour`:00. */
+export function weekdaysAt(cron: string | null | undefined, hour: number): boolean {
+	const fields = (cron ?? "").trim().split(/\s+/);
+	if (fields.length !== 5) return false;
+	const [minute, at, day, month, weekday] = fields as [string, string, string, string, string];
+	return (
+		/^\d+$/.test(minute) &&
+		Number(minute) === 0 &&
+		/^\d+$/.test(at) &&
+		Number(at) === hour &&
+		day === "*" &&
+		month === "*" &&
+		["1-5", "MON-FRI", "1,2,3,4,5", "MON,TUE,WED,THU,FRI"].includes(weekday.toUpperCase())
+	);
+}

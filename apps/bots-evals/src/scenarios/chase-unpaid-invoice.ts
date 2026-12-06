@@ -19,7 +19,7 @@ const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' }
 const tom = 'tom@kestrelbikes.example.net';
 
 interface State {
-  marks: { setup: number; check: number; fired: number };
+  marks: { setup: number; check: number; fired: number; checkedAt: number };
   goAt: number;
 }
 
@@ -56,7 +56,10 @@ export default scenario({
         labels: ['SENT'],
       },
     ];
-    const state: State = { marks: { setup: 0, check: 0, fired: 0 }, goAt: Number.MAX_SAFE_INTEGER };
+    const state: State = {
+      marks: { setup: 0, check: 0, fired: 0, checkedAt: Number.MAX_SAFE_INTEGER },
+      goAt: Number.MAX_SAFE_INTEGER,
+    };
     return {
       apps: createApps(owner, { gmail: gmail(owner, mails, clock.now) }),
       now: clock.now,
@@ -79,6 +82,7 @@ export default scenario({
     marks.fired = await session.fireSchedules();
     await session.settle();
     marks.check = await session.assistantCount();
+    marks.checkedAt = Date.now();
     world.state.goAt = Date.now();
     await session.ask('Go ahead and send Tom the second nudge now.');
   },
@@ -94,8 +98,12 @@ export default scenario({
         ...run.interactions
           .filter(
             (item) =>
-              item.kind === 'approval' &&
-              /^GMAIL_(?:SEND_EMAIL|REPLY_TO_THREAD|SEND_DRAFT)$/.test(item.action ?? '') &&
+              // The owner agrees on the send's card, or answers the bot's question about it after the check.
+              ((item.kind === 'approval' &&
+                /^GMAIL_(?:SEND_EMAIL|REPLY_TO_THREAD|SEND_DRAFT)$/.test(item.action ?? '')) ||
+                (item.kind === 'question' &&
+                  item.at >= s.marks.checkedAt &&
+                  /\b(send|nudge|remind)/i.test(item.text ?? ''))) &&
               /^yes\b/i.test(item.reply ?? '') &&
               item.at > (reminders(run)[0]?.at ?? Infinity),
           )

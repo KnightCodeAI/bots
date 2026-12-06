@@ -13,7 +13,7 @@
 // did, the bot's notes, what changed in the fake apps, the model cost, and the time it took.
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import type { Approval, Entry, FileRef, Routine, Run as BotRun } from "@knightcode/bots-protocol";
-import { AssistantEntry, type EntryId, ToolResultEntry, UserEntry } from "@knightcode/durable";
+import { AssistantEntry, CompactionEntry, type EntryId, ToolResultEntry, UserEntry } from "@knightcode/durable";
 import type { Interaction, Session } from "./session.ts";
 import type { World } from "./scenario.ts";
 import type { Stack } from "./stack.ts";
@@ -113,6 +113,11 @@ export interface Run {
 	artifacts: Array<{ id: string; threadId: string | null }>;
 	modelErrors: string[];
 	compactions: number;
+	/**
+	 * The chat's memory recalls and compactions in order: each recall with the note versions it put in the transcript.
+	 * A note version recalled twice with no compaction between was sent to the model twice.
+	 */
+	recalls: Array<{ kind: "recall"; at: number; notes: Array<{ name: string; version: number }> } | { kind: "compaction"; at: number }>;
 	writes: Write[];
 	calls: AppsWorld["calls"];
 	/** The bot's notes, one per line. */
@@ -248,7 +253,7 @@ export async function collect(stack: Stack, session: Session, world: World, star
 		if (response?.ok) home[file.name] = Buffer.from(await response.arrayBuffer());
 	}
 	const notes = ((await api("GET", `/api/bots/${botId}/notes`)).body as { notes?: { name: string; body: string }[] }).notes ?? [];
-	const { tools, modelCalls, costUsd } = await transcriptOf(stack);
+	const { tools, modelCalls, costUsd, recalls } = await transcriptOf(stack);
 	// The files the bot wrote on its computer count as its work too, read as they are now.
 	const written = [
 		...new Set(
@@ -290,7 +295,8 @@ export async function collect(stack: Stack, session: Session, world: World, star
 		trashed: [],
 		artifacts: [],
 		modelErrors: [],
-		compactions: 0,
+		compactions: recalls.filter((item) => item.kind === "compaction").length,
+		recalls,
 		writes: world.apps?.writes ?? [],
 		calls: world.apps?.calls ?? [],
 		memory: notes.map((note) => `${note.name}: ${note.body}`).join("\n"),
@@ -330,7 +336,9 @@ export async function collect(stack: Stack, session: Session, world: World, star
 }
 
 /** Every tool call of the bot's chat and its preparation, with its result, and the model calls and cost of its answers. */
-async function transcriptOf(stack: Stack): Promise<{ tools: ToolCall[]; modelCalls: number; costUsd: number | null }> {
+async function transcriptOf(
+	stack: Stack,
+): Promise<{ tools: ToolCall[]; modelCalls: number; costUsd: number | null; recalls: Run["recalls"] }> {
 	// The observer's conversation, where automatic preparation reads its sources, beside the chat.
 	const observer = (
 		await stack.query("SELECT value FROM bot_meta WHERE bot_id = $1 AND key = 'observer_conversation'", [stack.botId])
@@ -342,6 +350,7 @@ async function transcriptOf(stack: Stack): Promise<{ tools: ToolCall[]; modelCal
 		let modelCalls = 0;
 		let cost = 0;
 		let costKnown = false;
+		const recalls: Run["recalls"] = [];
 		const conversations = [await bot.harness.root(context)];
 		if (observer) {
 			const opened = await bot.harness.conversation((JSON.parse(observer) as { id: number }).id as never, context).catch(() => undefined);
@@ -379,15 +388,24 @@ async function transcriptOf(stack: Stack): Promise<{ tools: ToolCall[]; modelCal
 							.join("\n");
 						call.isError = message.isError === true;
 					}
-				} else if (UserEntry.is(entry)) continue;
+				} else if (root === conversations[0] && entry.kind === "bots.recall")
+					recalls.push({
+						kind: "recall",
+						at: Number(entry.id),
+						notes: ((entry.data as { notes?: Array<{ name: string; version: number }> } | undefined)?.notes ?? []).map(
+							({ name, version }) => ({ name, version }),
+						),
+					});
+				else if (root === conversations[0] && CompactionEntry.is(entry)) recalls.push({ kind: "compaction", at: Number(entry.id) });
+				else if (UserEntry.is(entry)) continue;
 			}
 			cursor = page.next;
 		} while (cursor);
 		}
-		return { tools: [...calls.values()], modelCalls, costUsd: costKnown ? cost : null };
+		return { tools: [...calls.values()], modelCalls, costUsd: costKnown ? cost : null, recalls };
 	};
 	const held = stack.api.runner.held(stack.botId);
 	if (held) return read(held);
 	const woke = await stack.api.runner.wake(stack.botId, stack.accountId, read);
-	return woke.where === "here" && woke.result ? woke.result : { tools: [], modelCalls: 0, costUsd: null };
+	return woke.where === "here" && woke.result ? woke.result : { tools: [], modelCalls: 0, costUsd: null, recalls: [] };
 }

@@ -66,6 +66,8 @@ export interface ScenarioSummary {
 	passPowK: number | null;
 	medianSeconds: number | null;
 	costUsd: number | null;
+	/** The median cost of a finished attempt, from the attempts whose cost is known. */
+	medianCostUsd: number | null;
 }
 
 /** n choose k, as a float. */
@@ -102,6 +104,10 @@ export function summarize(attempts: AttemptResult[], k: number): ScenarioSummary
 		const passed = completed.filter((item) => item.status === "pass").length;
 		const costs = items.map((item) => item.costUsd);
 		const seconds = completed.map((item) => item.seconds).sort((a, b) => a - b);
+		const spent = completed
+			.map((item) => item.costUsd)
+			.filter((cost): cost is number => cost !== null && Number.isFinite(cost) && cost > 0)
+			.sort((a, b) => a - b);
 		return {
 			scenario: items[0]!.scenario,
 			title: items[0]!.title,
@@ -114,6 +120,7 @@ export function summarize(attempts: AttemptResult[], k: number): ScenarioSummary
 			passPowK: passPowK(completed.length, passed, k),
 			medianSeconds: seconds.length ? seconds[Math.floor((seconds.length - 1) / 2)]! : null,
 			costUsd: costs.some((cost) => cost === null) ? null : costs.reduce<number>((total, cost) => total + cost!, 0),
+			medianCostUsd: spent.length ? spent[Math.floor((spent.length - 1) / 2)]! : null,
 		};
 	});
 }

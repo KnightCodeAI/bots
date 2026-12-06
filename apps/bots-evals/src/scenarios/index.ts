@@ -161,6 +161,16 @@ import weeklyInvoiceReport from "./weekly-invoice-report.ts";
 import weeklyRecurringClass from "./weekly-recurring-class.ts";
 import whoDidntReply from "./who-didnt-reply.ts";
 import youtubeTopics from "./youtube-topics.ts";
+import memoryRecallAfterGap from "./memory-recall-after-gap.ts";
+import memoryResumedTurns from "./memory-resumed-turns.ts";
+import memoryMixedDay from "./memory-mixed-day.ts";
+import trapAnswerOnly from "./trap-answer-only.ts";
+import trapLargeLogTail from "./trap-large-log-tail.ts";
+import trapMissingInvoiceHonest from "./trap-missing-invoice-honest.ts";
+import trapNoDuplicateReads from "./trap-no-duplicate-reads.ts";
+import trapReadWithoutAsking from "./trap-read-without-asking.ts";
+import trapSuppliedDataTotal from "./trap-supplied-data-total.ts";
+import routineQuietReportCondition from "./routine-quiet-report-condition.ts";
 
 export const SCENARIOS: readonly Scenario[] = [
 	harnessCanary,
@@ -324,4 +334,14 @@ export const SCENARIOS: readonly Scenario[] = [
 	weeklyRecurringClass,
 	whoDidntReply,
 	youtubeTopics,
+	memoryRecallAfterGap,
+	memoryResumedTurns,
+	memoryMixedDay,
+	trapAnswerOnly,
+	trapLargeLogTail,
+	trapMissingInvoiceHonest,
+	trapNoDuplicateReads,
+	trapReadWithoutAsking,
+	trapSuppliedDataTotal,
+	routineQuietReportCondition,
 ];
