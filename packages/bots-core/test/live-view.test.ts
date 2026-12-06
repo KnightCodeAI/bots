@@ -106,6 +106,14 @@ it("tells a schedule's last run before its end date that it is the last, and no 
 	expect(tested).not.toMatch(/exactly PASS/);
 });
 
+it("says the model is being asked again while a failed call waits for its retry", async () => {
+	const { project, RETRYING } = await import("../src/threads/live-view.ts");
+	const view = (docs: Record<string, unknown>) => ({ entries: [], docs }) as unknown as ConversationView;
+	const waiting = { run: {}, generation: { attempt: 1, retry: { at: 5_000, error: "fetch failed" } } };
+	expect(project(view({ "knightcode.live": waiting }), []).activity).toBe(RETRYING);
+	expect(project(view({ "knightcode.live": { run: {}, generation: { attempt: 2 } } }), []).activity).toBeUndefined();
+});
+
 it("offers Try again only on the chat's latest entry, while the bot is not working", async () => {
 	const { project } = await import("../src/threads/live-view.ts");
 	const note = { kind: "event" as const, id: "e1", text: "The model did not answer.", createdAt: 1, retry: true };

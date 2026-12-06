@@ -286,7 +286,9 @@ export function project(
 			createdAt: partial.timestamp ?? 0,
 			streaming: true,
 		});
-	const activity = live?.run ? runningActivity(live, all) : undefined;
+	// While a failed model call waits to be asked again (a dropped connection, an overloaded provider), the status line
+	// says so instead of an old status that looks stuck.
+	const activity = live?.run ? (live.generation?.retry ? RETRYING : runningActivity(live, all)) : undefined;
 	return { entries, running: live?.run !== undefined, ...(activity ? { activity } : {}), hasEarlier: earlier };
 }
 
@@ -321,6 +323,9 @@ function quietRoutineCalls(all: readonly EntryRecord[]): Set<string> {
 	}
 	return quiet;
 }
+
+/** The status line while the model is asked again after a failed call. */
+export const RETRYING = "The model didn't answer. Trying again…";
 
 /** How my_routines answers a nothing_new it took. */
 export const QUIET_TAKEN = "Noted: nothing from this run is shown or sent.";
