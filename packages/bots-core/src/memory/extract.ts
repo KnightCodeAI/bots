@@ -42,7 +42,7 @@ export const NOTE_FORMAT =
 	'Reply with a JSON array of notes, one fact each: [{"name": "short-kebab-name", "description": "one line", ' +
 	'"body": "the fact, with absolute dates", "type": "fact|preference|decision|reference", "until": "YYYY-MM-DD, only for a ' +
 	'fact that stops being true on a known day", "quote": "the owner\'s own words it rests on, copied exactly, when it comes ' +
-	'from them"}]. Never save passwords, keys, codes or card numbers. Reply [] when there is nothing.';
+	'from them"}]. Never save passwords, keys, one-time codes or full payment card numbers. Reply [] when there is nothing.';
 
 export async function extractAfterRun(run: {
 	notes: Pick<NotesStore, "indexText" | "write">;
