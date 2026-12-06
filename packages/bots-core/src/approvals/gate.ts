@@ -1,9 +1,7 @@
-// The approval gate (spec sections 13 and 24): one outward action is decided by the owner's Block and Allow lists, the
-// outside mark and a routine's grant, then the bot's approval mode. A refused action stops; one that needs the owner
-// becomes an approval card while the bot carries on; one allowed is recorded, marked approved and delivered. The
-// owner's answer consumes the approval once and delivers. Copied from BotObject's #gate, answerApproval,
-// answerClientApproval and deliverAction; their edges changed from the object's SQLite to the account's Postgres scope
-// and from object state to `GateContext`, which the bot host builds for whichever process holds the bot.
+// The approval gate: one outward action is decided by the owner's Block and Allow lists, the outside mark and a
+// routine's grant, then the bot's approval mode. A refused action stops; one that needs the owner becomes an approval
+// card while the bot carries on; one allowed is recorded, marked approved and delivered. The owner's answer consumes
+// the approval once and delivers. The bot host builds the `GateContext` for whichever process holds the bot.
 import type { Models } from "@knightcode/ai";
 import type { Approval, ApprovalWhy, Grant, ModelRef } from "@knightcode/bots-protocol";
 import type { Database } from "@knightcode/bots-ports";

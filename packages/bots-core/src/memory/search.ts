@@ -1,7 +1,6 @@
-// Note search (spec section 6): keyword matches from FTS5, plus meaning-based scores when the user picked an embedding
-// model, weighted toward recent notes unless a note is evergreen. Without embeddings it is keyword search only. Copied
-// from the Worker's memory/search.ts; the store's reads became async, and keyword scores are Postgres ranks (higher is
-// better), so the best match still scores 1 and the rest their share of it.
+// Note search: keyword matches from FTS5, plus meaning-based scores when the user picked an embedding model, weighted
+// toward recent notes unless a note is evergreen. Without embeddings it is keyword search only. Keyword scores are
+// Postgres ranks (higher is better), so the best match scores 1 and the rest their share of it.
 import type { NotesStore, StoredNote } from "./notes.ts";
 
 /** Turns texts into vectors with the embedding model the user chose; `model` names it, so vectors are kept per model. */

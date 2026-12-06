@@ -1,10 +1,8 @@
-// Spending approvals (spec section 22): every purchase needs a card showing merchant, amount and item, confirmed with
-// the owner's passkey. The passkey's challenge is the approval's digest (UTF-8 bytes), so an assertion made for any
-// other action is refused. Per-bot limits (per purchase and per month) refuse anything above them without a card.
-// Completed purchases are recorded; the wallet the owner linked is the account's. Copied from the Worker's
-// payments/spend-approvals.ts and the user object's payments, setSpendLimits, spendCheck, spendCommit, purchaseCancel
-// and walletCustomer; their edge changed to the account's Postgres scope. The signature check itself needs the WebAuthn
-// library, so it is the caller's (bots-adapters), after `challengeMatches`.
+// Spending approvals: every purchase needs a card showing merchant, amount and item, confirmed with the owner's
+// passkey. The passkey's challenge is the approval's digest (UTF-8 bytes), so an assertion made for any other action is
+// refused. Per-bot limits (per purchase and per month) refuse anything above them without a card. Completed purchases
+// are recorded; the wallet the owner linked is the account's. The signature check itself needs the WebAuthn library, so
+// it is the caller's (bots-adapters), after `challengeMatches`.
 import type { Payments, SpendLimit } from "@knightcode/bots-protocol";
 import type { Sql } from "@knightcode/bots-ports";
 import { base64url, fromBase64url } from "../auth/util.ts";

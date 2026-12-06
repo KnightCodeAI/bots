@@ -1,6 +1,5 @@
-// The handle (spec section 4): chosen once, lowercase letters, digits and hyphens, 3 to 20 characters, unique, never a
-// reserved word. It appears in every bot's email address. Copied from the Worker's auth/handle.ts; its edge changed
-// from D1 to `Database`. Uniqueness spans accounts, so the claim runs in the system scope.
+// The handle: chosen once, lowercase letters, digits and hyphens, 3 to 20 characters, unique, never a reserved word. It
+// appears in every bot's email address. Uniqueness spans accounts, so the claim runs in the system scope.
 import { checkName } from "@knightcode/bots-protocol";
 import type { Database } from "@knightcode/bots-ports";
 

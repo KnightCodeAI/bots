@@ -1,6 +1,6 @@
--- Group chats and bot-to-bot messages (spec section 11), for node-runtime.md phase 3b: D1's `groups` (renamed
--- `bot_groups`), `group_messages` and `group_turns`, and the bot object's `bot_messages_seen` (a delivery seen before is
--- dropped) and `bot_requests` (a request whose result goes back when the receiving bot's run settles).
+-- Group chats and bot-to-bot messages: `bot_groups`, `group_messages` and `group_turns`, and `bot_messages_seen` (a
+-- delivery seen before is dropped) and `bot_requests` (a request whose result goes back when the receiving bot's run
+-- settles).
 
 CREATE TABLE bot_groups (
   id text PRIMARY KEY,

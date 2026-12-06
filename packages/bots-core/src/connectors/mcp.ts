@@ -1,8 +1,7 @@
-// Remote MCP servers in the cloud (spec section 9): Streamable HTTP through the guarded fetch, so the server's address,
-// its redirects and its OAuth endpoints are all checked, and the user's token only reaches the server's own origin. A
-// server still on the older HTTP+SSE transport is reached that way: an address ending in /sse goes straight to it, and
-// any other falls back to it when the Streamable HTTP start is refused as unknown (400, 404 or 405). Copied from the
-// Worker's connectors/mcp.ts.
+// Remote MCP servers in the cloud: Streamable HTTP through the guarded fetch, so the server's address, its redirects
+// and its OAuth endpoints are all checked, and the user's token only reaches the server's own origin. A server still on
+// the older HTTP+SSE transport is reached that way: an address ending in /sse goes straight to it, and any other falls
+// back to it when the Streamable HTTP start is refused as unknown (400, 404 or 405).
 import {
 	type AuthProvider,
 	type CallToolResult,

@@ -1,6 +1,6 @@
-// What the bot did outside its chat, from the record of its actions (spec section 24): each outward write it asked
-// for (an email, an app action, a comment, a purchase, a rule change), when, and how it went. The bot answers "what
-// did you send this week?" or "did that email go?" from this record, not from what it remembers of the chat.
+// What the bot did outside its chat, from the record of its actions: each outward write it asked for (an email, an app
+// action, a comment, a purchase, a rule change), when, and how it went. The bot answers "what did you send this week?"
+// or "did that email go?" from this record, not from what it remembers of the chat.
 import type { Sql } from "@knightcode/bots-ports";
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import { num, obj, opt } from "@knightcode/schema";

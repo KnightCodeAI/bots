@@ -1,8 +1,8 @@
-// Home routing (spec sections 7 and 14): with "Route through my connection" on, the bots' web traffic leaves through
-// the user's own connection: the cloud sends proxy frames over the desktop link and this proxy makes the connections.
-// It reaches public destinations only, checked by what each name resolves to, unless the user authorized a private host
-// (a NAS on the home network, say). With fail-closed set, a dropped link stops the traffic instead of letting it go
-// out from the cloud.
+// Home routing: with "Route through my connection" on, the bots' web traffic leaves through the user's own connection:
+// the cloud sends proxy frames over the desktop link and this proxy makes the connections. It reaches public
+// destinations only, checked by what each name resolves to, unless the user authorized a private host (a NAS on the
+// home network, say). With fail-closed set, a dropped link stops the traffic instead of letting it go out from the
+// cloud.
 import { isIP } from "node:net";
 
 /** Private, loopback, link-local and other non-public addresses, v4 and v6. */

@@ -1,6 +1,5 @@
-// The inbox, the pure parts: the catch-up after time away and the push a notice becomes. From the Worker's
-// inbox.test.ts (its catch-up case), unchanged apart from the imports, and the preview rules of push.test.ts; storing
-// and sending are in apps/bots-api/test/inbox.test.ts.
+// The inbox, the pure parts: the catch-up after time away and the push a notice becomes. Storing and sending are in
+// apps/bots-api/test/inbox.test.ts.
 import { expect, it } from "vitest";
 import { AWAY_MS, catchUp } from "../src/inbox/catch-up.ts";
 import { pushFor } from "../src/inbox/presence.ts";

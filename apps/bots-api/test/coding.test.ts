@@ -1,10 +1,8 @@
-// Coding runs on Node (node-runtime.md section 11.13), against a real Postgres (skipped without
-// BOTS_TEST_DATABASE_URL): a live run's one shared sign-in (refreshed once, never with its refresh token), its reports,
-// the pull request opened as the app with the commits in the bot's name, the bot told how it went, Activity listing it,
-// GitHub's close reaching only the bot's own account's card, a finished run's token opening nothing, a failed run's
-// reason, the owner's Stop, and a run past its two hours stopped by the bot's alarm (its computer let go). From the
-// Worker's coding.test.ts (its last two cases; the first two are in bots-core), with Stop and the two-hour limit added;
-// the bot object's calls became the run's routes, the hook and Activity's routes.
+// Coding runs, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL): a live run's one shared sign-in
+// (refreshed once, never with its refresh token), its reports, the pull request opened as the app with the commits in
+// the bot's name, the bot told how it went, Activity listing it, GitHub's close reaching only the bot's own account's
+// card, a finished run's token opening nothing, a failed run's reason, the owner's Stop, and a run past its two hours
+// stopped by the bot's alarm (its computer let go).
 import { addCard, hostEntries } from "@knightcode/bots-core/threads";
 import { hmacHex } from "@knightcode/bots-core/channels";
 import { acquireComputer, type BotComputersConfig, checkCoding } from "@knightcode/bots-adapters";

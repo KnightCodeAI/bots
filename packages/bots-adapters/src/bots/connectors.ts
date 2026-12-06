@@ -1,11 +1,10 @@
-// A bot's connectors on Node, in whichever process holds the bot or delivers for it: the account's connectors over
-// Postgres, the integration provider and the public-only transport; the bot's app tools (the provider's and the MCP
-// servers') with use_app and the apps section of its prompt; and the adapters that deliver an app tool's call
-// (`<app>.<tool>`) and the owner's yes to `use_app` (`bot.use_app`). Copied from BotObject's app-tool parts
-// (#installTools' composioTools and mcpServerTools, #builtinAdapter's "<app>.<tool>" and "bot.use_app", #appsView). The
-// result of a call the bot waits on reaches it through this process's map, as the object's #composioResults did; an
-// approved call's result reaches it as a note (`tellBot`), as the object's follow-up input did. A change to a bot's
-// apps is a fanout signal: the process holding it builds its tools again, as the object's #installTools did.
+// A bot's connectors, in whichever process holds the bot or delivers for it: the account's connectors over Postgres,
+// the integration provider and the public-only transport; the bot's app tools (the provider's and the MCP servers')
+// with use_app and the apps section of its prompt; and the adapters that deliver an app tool's call (`<app>.<tool>`)
+// and the owner's yes to `use_app` (`bot.use_app`). The result of a call the bot waits on reaches it through this
+// process's map, as the object's #composioResults did; an approved call's result reaches it as a note (`tellBot`), as
+// the object's follow-up input did. A change to a bot's apps is a fanout signal: the process holding it builds its
+// tools again, as the object's #installTools did.
 import type { ToolRegistration } from "@knightcode/durable";
 import type { WriteAdapter } from "@knightcode/bots-core/actions";
 import {

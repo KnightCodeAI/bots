@@ -1,5 +1,4 @@
-// An app event as the bot reads it: readable fields, no encoded parts, HTML as its text. From
-// apps/bots/test/app-triggers.test.ts, the two pure cases, unchanged.
+// An app event as the bot reads it: readable fields, no encoded parts, HTML as its text.
 import { expect, it } from "vitest";
 import { readableEvent } from "../src/routines/index.ts";
 

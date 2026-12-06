@@ -1,7 +1,6 @@
-// The token a coding run on the computer carries: it may fetch the sign-ins of the providers named in it and report
-// the run's progress, for that one run only, until it expires. Signed, stateless; the bot object also checks that the
-// run is still going, so a finished or stopped run's token is useless at once. Copied from the Worker's
-// coding/run-token.ts unchanged.
+// The token a coding run on the computer carries: it may fetch the sign-ins of the providers named in it and report the
+// run's progress, for that one run only, until it expires. Signed, stateless; the bot's host also checks that the run
+// is still going, so a finished or stopped run's token is useless at once.
 import { base64url, fromBase64url, hmac, hmacVerify } from "../auth/util.ts";
 
 export interface RunClaims {

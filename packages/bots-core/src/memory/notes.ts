@@ -1,12 +1,10 @@
-// A bot's notes (spec section 6): one fact per note with a name, a one-line description and a type, with a full-text
-// index. Each write bumps the note's version, so recall can tell a corrected note from the copy already in the prompt.
-// Copied from the Worker's memory/notes.ts; its edges changed from the bot object's SQLite and FTS5 to `Sql` in the
-// account's scope and Postgres full-text search (the `search` column of `notes`). Keyword scores are ts_rank, higher
-// better, where FTS5's bm25 was lower better; search turns either into the best match's share.
-// A note waiting for the owner's OK has an item in their inbox until it is kept or deleted.
-// A note can end on a date (its last day), after which the bot no longer sees it. A note the bot forgets, or that the
-// daily consolidation merges, finds contradicted or finds ended, is let go: kept out of the bot's sight for 30 days,
-// so the owner can bring it back, then deleted. Secrets never reach a note.
+// A bot's notes: one fact per note with a name, a one-line description and a type, with a full-text index. Each write
+// bumps the note's version, so recall can tell a corrected note from the copy already in the prompt. Keyword scores are
+// ts_rank, higher better, where FTS5's bm25 was lower better; search turns either into the best match's share. A note
+// waiting for the owner's OK has an item in their inbox until it is kept or deleted. A note can end on a date (its last
+// day), after which the bot no longer sees it. A note the bot forgets, or that the daily consolidation merges, finds
+// contradicted or finds ended, is let go: kept out of the bot's sight for 30 days, so the owner can bring it back, then
+// deleted. Secrets never reach a note. Search is Postgres full-text search (the `search` column of `notes`).
 import type { Note, NoteLetGo } from "@knightcode/bots-protocol";
 import type { Sql } from "@knightcode/bots-ports";
 import { SettingsStore } from "../bots/settings.ts";
@@ -44,7 +42,7 @@ export interface NoteInput {
 	evergreen?: boolean;
 	/** Written by a run that outside text started or entered. */
 	outside?: boolean;
-	/** Waits for the owner's OK before the bot sees it; defaults to `outside` (spec section 24). */
+	/** Waits for the owner's OK before the bot sees it; defaults to `outside`. */
 	pending?: boolean;
 	/** Its last day (YYYY-MM-DD): after it the bot no longer sees the note. */
 	endsOn?: string;
@@ -128,7 +126,7 @@ export function anyWord(query: string): string | undefined {
 	return words.length > 0 ? [...new Set(words)].join(" | ") : undefined;
 }
 
-/** The inbox entry of a note waiting for the owner (the Worker's `#pendingNoteEntry`). */
+/** The inbox entry of a note waiting for the owner. */
 const pendingNoteEntry = (botId: string, name: string) => `note:${botId}:${name}`;
 
 /** One bot's notes. */

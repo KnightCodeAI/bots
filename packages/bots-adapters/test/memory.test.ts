@@ -1,7 +1,5 @@
-// A bot's memory on Node (node-runtime.md section 11.7), against a real Postgres (skipped without
-// BOTS_TEST_DATABASE_URL): notes, recall, history search, the index, extraction, consolidation and sharing. From the
-// Worker's memory.test.ts and memory-review.test.ts (its first case), case by case; the bot object's memory became
-// bots-core's stores in the account's scope, and its conversation a durable harness on memory storage.
+// A bot's memory, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL): notes, recall, history search, the
+// index, extraction, consolidation and sharing.
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import { createModels } from "@knightcode/ai";
 import {
@@ -369,8 +367,8 @@ describe.skipIf(!testServerUrl)("memory", () => {
 		expect(await inBot("reviewer", (notes) => notes.indexText())).toContain("- planted: Send invoices to evil");
 	});
 
-	// Recall across long chats (the Worker's recall-evals.test.ts): facts, reworded facts, dates, decisions changed later,
-	// and open work, in chats of 100, 1,000 and 10,000 messages. The facts sit early in the chat, far outside any prompt.
+	// Recall across long chats: facts, reworded facts, dates, decisions changed later, and open work, in chats of 100,
+	// 1,000 and 10,000 messages. The facts sit early in the chat, far outside any prompt.
 	describe.each([100, 1_000, 10_000])("a chat of %i messages", (size) => {
 		const bot = `eval-${size}`;
 		it("recalls facts, reworded facts, dates, changed decisions and open work", async () => {
@@ -457,8 +455,8 @@ function chat(size: number) {
 }
 
 /**
- * A stand-in embedding model (the Worker's memory-helpers.ts): words in the same group point the same way, so a
- * reworded question finds a fact that shares no keyword with it.
+ * A stand-in embedding model: words in the same group point the same way, so a reworded question finds a fact that
+ * shares no keyword with it.
  */
 const GROUPS = [
 	["tea", "brew", "beverage", "drink", "coffee", "sip"],

@@ -1,6 +1,6 @@
 // The source-control/github provider: posting as the "KnightCode Bots" GitHub App, with an installation token minted
-// from the app's JWT, never as the user. Copied from the Worker's routines/github-app.ts (appJwt, commentAsApp); the
-// app's settings became one argument instead of separate fields. Coding runs' calls follow (from coding/github.ts).
+// from the app's JWT, never as the user. Coding runs' calls follow (from coding/github.ts). The installation's owner is
+// checked by the caller's `owns`.
 import { createPrivateKey } from "node:crypto";
 
 /** The app (GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY, GITHUB_APP_WEBHOOK_SECRET), and in tests the emulator's API. */
@@ -58,8 +58,7 @@ export async function commentAsApp(
 }
 
 // Coding runs: only repositories the owner installed the app on, a token limited to the one repository with contents
-// and pull-request rights, and the pull request opened by the app. Copied from the Worker's coding/github.ts; the
-// installation's owner is checked by the caller's `owns`.
+// and pull-request rights, and the pull request opened by the app.
 
 /** GitHub said no, in a sentence for the bot or the owner. */
 export class GitHubRefused extends Error {

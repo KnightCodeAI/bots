@@ -1,7 +1,6 @@
-// App tools from the integration provider (Composio): deferred definitions for the bot's selected, connected apps,
-// each call checked again at the moment it runs (the bot still has the app, the app is still connected, the tool is not
-// blocked) and decided by the bot's approval gate. Copied from the Worker's connectors/composio-tools.ts; its edges
-// changed from `env` (the key, the user object, D1) to the account's connectors and the provider port.
+// App tools from the integration provider (Composio): deferred definitions for the bot's selected, connected apps, each
+// call checked again at the moment it runs (the bot still has the app, the app is still connected, the tool is not
+// blocked) and decided by the bot's approval gate.
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import type { IntegrationProvider, IntegrationTool } from "@knightcode/bots-ports";
 import type { ActionIntent } from "../actions/actions.ts";
@@ -107,14 +106,12 @@ export async function appTools(deps: ToolDeps): Promise<ToolRegistration[]> {
 							// The files are fixed before the gate, so the owner approves these bytes and the action sends them.
 							const schema = current.tool.input_parameters;
 							let input = args as Record<string, unknown>;
-							if (hasFileSlots(schema)) {
-								// Without uploads, only a call that actually sends a file is refused: an email without its
-								// optional attachment still goes.
-								if (!deps.readFile || !provider.upload) {
-									if (await givesFiles(schema, input))
-										return text(`${definition.slug} takes a file, which this bot cannot send to apps yet.`, true);
-								} else input = await pinFiles(schema, input, deps.readFile);
-							}
+							// Without uploads, only a call that actually sends a file is refused: an email without its optional
+							// attachment still goes.
+							if (hasFileSlots(schema) && deps.readFile && provider.upload)
+								input = await pinFiles(schema, input, deps.readFile);
+							else if (hasFileSlots(schema) && (await givesFiles(schema, input)))
+								return text(`${definition.slug} takes a file, which this bot cannot send to apps yet.`, true);
 							// Another account than the main one is named on the card, and an Always allow for it covers
 							// only that account.
 							const other = current.account && !current.account.main ? current.account.label : undefined;

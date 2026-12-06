@@ -1,7 +1,6 @@
-// Telegram (spec section 10): one KnightCode Bots Telegram bot for everyone. Its webhook carries the secret token set
-// when the webhook was registered; a chat is linked to a user's bot with a code from Settings, then its messages reach
-// that bot's thread and the bot's replies go back to it. Copied from the Worker's channels/telegram.ts; its edge
-// changed from `env` to `TelegramConfig`.
+// Telegram: one KnightCode Bots Telegram bot for everyone. Its webhook carries the secret token set when the webhook
+// was registered; a chat is linked to a user's bot with a code from Settings, then its messages reach that bot's thread
+// and the bot's replies go back to it.
 import { safeEqual } from "@knightcode/bots-core/auth";
 import {
 	type ChannelDelivery,

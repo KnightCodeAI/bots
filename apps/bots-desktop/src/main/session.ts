@@ -1,6 +1,6 @@
-// The desktop's KnightCode Bots session (spec section 15): the main process holds the long-lived session, encrypted
-// with the OS keychain through Electron's safeStorage, and gives the renderer short-lived, scoped connection tickets over
-// IPC. The renderer talks to bots.knightcode.dev directly with a ticket; nothing goes through the local app server.
+// The desktop's KnightCode Bots session: the main process holds the long-lived session, encrypted with the OS keychain
+// through Electron's safeStorage, and gives the renderer short-lived, scoped connection tickets over IPC. The renderer
+// talks to bots.knightcode.dev directly with a ticket; nothing goes through the local app server.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 

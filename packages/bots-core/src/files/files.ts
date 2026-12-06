@@ -1,9 +1,7 @@
-// The file store (spec section 8): attachments, bots' outputs and knowledge files, each body kept in object storage
-// sealed with the account's data key and the file's id as AAD; the index is the `files` table. Copied from the
-// Worker's user/files.ts and the file methods of UserObject; its edges changed from the object's SQLite and R2 to the
-// account's Postgres scope and the ObjectStorage port. A body is uploaded outside any transaction, then indexed, so a
-// slow upload never holds a database connection; an upload whose index row never lands leaves an object no file
-// names, as the Worker's did, and account deletion removes it with the rest.
+// The file store: attachments, bots' outputs and knowledge files, each body kept in object storage sealed with the
+// account's data key and the file's id as AAD; the index is the `files` table. A body is uploaded outside any
+// transaction, then indexed, so a slow upload never holds a database connection; an upload whose index row never lands
+// leaves an object no file names, and account deletion removes it with the rest.
 import type { FileKind, FileRef } from "@knightcode/bots-protocol";
 import type { Database, ObjectStorage, Sql } from "@knightcode/bots-ports";
 import { openBytes, sealBytes } from "../vault/envelope.ts";

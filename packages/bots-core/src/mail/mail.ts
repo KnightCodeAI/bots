@@ -1,10 +1,8 @@
-// Email (spec section 10): each bot sends from its own address. Replies keep Message-ID, In-Reply-To and References so
-// threads stay together. The domain's reputation is shared, so mail to people who have not written to the user's bots
-// first is capped at 50 recipients a day per user, and a bounce or complaint rate above the threshold pauses that
-// user's outbound mail. Replies to correspondents are not capped. Copied from the Worker's channels/email.ts; its edges
-// changed from D1 to `Sql` and from the send_email binding to the mail port. One change of substance: the object and
-// D1 ran one send's check and record without another send between them; here the account's `mail_health` row is
-// locked for the transaction that checks and records, so two processes cannot both take the 50th place.
+// Email: each bot sends from its own address. Replies keep Message-ID, In-Reply-To and References so threads stay
+// together. The domain's reputation is shared, so mail to people who have not written to the user's bots first is
+// capped at 50 recipients a day per user, and a bounce or complaint rate above the threshold pauses that user's
+// outbound mail. Replies to correspondents are not capped. The account's `mail_health` row is locked for the
+// transaction that checks and records, so two processes cannot both take the 50th place.
 import type { Database, MailSender, Sql } from "@knightcode/bots-ports";
 import { SettingsStore } from "../bots/settings.ts";
 import { accountAddress, namedAddress, taggedAddress } from "./addresses.ts";
@@ -81,7 +79,7 @@ const decodeEntities = (text: string) =>
 			: (ENTITIES[code.toLowerCase()] ?? whole),
 	);
 
-/** Readable text from HTML: no scripts, styles or tags, block breaks kept as newlines (the Worker's tools/web-fetch.ts). */
+/** Readable text from HTML: no scripts, styles or tags, block breaks kept as newlines. */
 export function htmlToText(html: string): string {
 	return decodeEntities(
 		html

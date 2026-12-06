@@ -1,6 +1,5 @@
 // Chart pictures for chat apps that cannot draw a chart block: the PNG drawn with resvg in the bundled font, a reply's
-// charts as pictures or text, and Slack's three-step upload. From the Worker's charts.test.ts; Slack's Web API is a
-// local server instead of a stubbed fetch.
+// charts as pictures or text, and Slack's three-step upload. Slack's Web API is a local server.
 import { createServer, type Server } from "node:http";
 import { afterEach, expect, it } from "vitest";
 import { chartPng, replyWithCharts } from "../src/channels/charts.ts";

@@ -51,7 +51,7 @@ x-bots: &bots
     COMPOSIO_WEBHOOK_SECRET: ${COMPOSIO_WEBHOOK_SECRET:-}
     SANDBOX_ORIGIN: ${SANDBOX_ORIGIN:-}
     PANEL_ANCESTORS: ${PANEL_ANCESTORS:-}
-    # Chat apps and mail (spec section 10).
+    # Chat apps and mail.
     TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
     TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
     SLACK_CLIENT_ID: ${SLACK_CLIENT_ID:-}
@@ -62,7 +62,7 @@ x-bots: &bots
     CLOUDFLARE_ACCOUNT_ID: ${CLOUDFLARE_ACCOUNT_ID:-}
     CLOUDFLARE_EMAIL_API_TOKEN: ${CLOUDFLARE_EMAIL_API_TOKEN:-}
     INBOUND_MAIL_SECRET: ${INBOUND_MAIL_SECRET:-}
-    # Billing and payments (spec sections 16 and 22): Stripe, where payments are offered, and Plaid's bank data.
+    # Billing and payments: Stripe, where payments are offered, and Plaid's bank data.
     STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
     STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
     STRIPE_PLAN_PRICE: ${STRIPE_PLAN_PRICE:-}
@@ -74,7 +74,7 @@ x-bots: &bots
     VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
     VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
     VAPID_SUBJECT: ${VAPID_SUBJECT:-}
-    # The computers (spec section 7): E2B by default, or Docker on the host through the supervisor below.
+    # The computers: E2B by default, or Docker on the host through the supervisor below.
     COMPUTER_PROVIDER: ${COMPUTER_PROVIDER:-}
     E2B_API_KEY: ${E2B_API_KEY:-}
     E2B_TEMPLATE: ${E2B_TEMPLATE:-}
@@ -97,7 +97,7 @@ services:
       timeout: 5s
       retries: 20
 
-  # S3-compatible object storage for files and computer saves (Apache-2.0). One process: master, volume, filer and the
+  # S3-compatible object storage for files and computer saves. One process: master, volume, filer and the
   # S3 gateway; its admin identity comes from the two AWS_* values, and the bucket is created on start.
   storage:
     image: chrislusf/seaweedfs:4.54@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15
@@ -164,8 +164,8 @@ services:
       retries: 6
       start_period: 10s
 
-  # Docker computers (spec section 7): the only service with the Docker socket, so it runs as root and is reached only
-  # on this network, behind its token. It starts each computer from the computer image on a network of its own.
+  # Docker computers: the only service with the Docker socket, so it runs as root and is reached only on this network,
+  # behind its token. It starts each computer from the computer image on a network of its own.
   supervisor:
     <<: *bots
     profiles: [docker-computers]

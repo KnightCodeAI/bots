@@ -1,7 +1,6 @@
--- Files (the files topic) and each account's data key (the vault topic), for node-runtime.md phase 3b. A file's body
--- lives in object storage under files/<account>/<id>, sealed with the account's data key and the file's id as AAD;
--- this table is the index the Worker kept in the user object. The data key is stored wrapped by the key-encryption
--- key (ENCRYPTION_KEY), as the Worker's data_key table held it wrapped by the Secrets Store key.
+-- Files (the files topic) and each account's data key (the vault topic). A file's body lives in object storage under
+-- files/<account>/<id>, sealed with the account's data key and the file's id as AAD; this table is its index. The data
+-- key is stored wrapped by the key-encryption key (ENCRYPTION_KEY).
 
 CREATE TABLE account_keys (
   account_id text PRIMARY KEY REFERENCES accounts (id) ON DELETE CASCADE,

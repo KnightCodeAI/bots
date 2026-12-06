@@ -1,9 +1,7 @@
-// Credits, reservations and the spending limit (spec section 16). Billable work reserves before it starts and settles
-// idempotently, releasing what it did not use, so the spending limit holds within one increment. Every change is
-// journaled (`billing_journal`) in the same transaction as the change itself. Copied from the Worker's user/balance.ts
-// and user/journal.ts; their edge changed from the user object's SQLite (where nothing interleaved) to the account's
-// Postgres scope, where the balance row is locked for each change, so two processes reserving at once cannot both
-// spend the same credit.
+// Credits, reservations and the spending limit. Billable work reserves before it starts and settles idempotently,
+// releasing what it did not use, so the spending limit holds within one increment. Every change is journaled
+// (`billing_journal`) in the same transaction as the change itself. The balance row is locked for each change, so two
+// processes reserving at once cannot both spend the same credit.
 import type { Sql } from "@knightcode/bots-ports";
 
 export type MeteredKind = "computer" | "composio" | "bank";
@@ -11,8 +9,7 @@ export type MeteredKind = "computer" | "composio" | "bank";
 /**
  * Cents of cost per unit (credits are cents of cost; payments convert at cost x 1.1, plans.ts): a computer unit is a
  * 5-minute block of awake time, a Composio unit one call past the plan's allowance, a bank unit one linked account for
- * a month. Dated placeholders until the beta measures real cost (spec section 16: "a dated cost table the beta fills
- * in").
+ * a month. Dated placeholders until the beta measures real cost.
  */
 export const COST_TABLE = { dated: "2026-11-02", computer: 2, composio: 1, bank: 50 } as const;
 

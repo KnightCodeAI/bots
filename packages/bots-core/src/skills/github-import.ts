@@ -1,7 +1,7 @@
-// From GitHub (spec section 18): previews the skills in a repository (every SKILL.md, read over HTTPS through the
-// guarded fetch, no git) before the user adds the ones they pick. A repository without skills is refused. A skill's
-// other files (references, scripts, assets in its folder) are listed in the preview from the same tree listing and
-// fetched only when the user adds it; nothing fetched ever runs here. Copied from the Worker's skills/github-import.ts.
+// From GitHub: previews the skills in a repository (every SKILL.md, read over HTTPS through the guarded fetch, no git)
+// before the user adds the ones they pick. A repository without skills is refused. A skill's other files (references,
+// scripts, assets in its folder) are listed in the preview from the same tree listing and fetched only when the user
+// adds it; nothing fetched ever runs here.
 import type { SkillDraft, SkillFile, SkillFileUpload } from "@knightcode/bots-protocol";
 import { type FetchPolicy, guardedFetch } from "../connectors/guarded-fetch.ts";
 import { SKILL_BYTES_MAX, SKILL_FILE_MAX, SKILL_FILES_MAX, skillFilePath, textOf, toBase64 } from "./files.ts";

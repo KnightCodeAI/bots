@@ -1,7 +1,6 @@
-// Live widgets (spec section 19): a widget reads its source directly (a routine's latest output, a connector read tool,
-// a file) and refreshes on a schedule or when its routine runs. A refresh never calls a model, so it costs the user no
-// tokens: the readers below are plain data reads, and nothing here takes a model. Copied from the Worker's
-// pages/widgets.ts; `refreshRoutineWidgets` is the user object's method of that name, over the account's pages.
+// Live widgets: a widget reads its source directly (a routine's latest output, a connector read tool, a file) and
+// refreshes on a schedule or when its routine runs. A refresh never calls a model, so it costs the user no tokens: the
+// readers below are plain data reads, and nothing here takes a model.
 import type { PageBlock } from "@knightcode/bots-protocol";
 import type { Sql } from "@knightcode/bots-ports";
 import { PageStore } from "./pages.ts";

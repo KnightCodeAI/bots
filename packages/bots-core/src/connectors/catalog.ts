@@ -1,6 +1,6 @@
-// The connector catalog (spec section 9): one list of apps from three sources, the curated official MCP servers first,
-// then indexed plugins, then Composio. An app appears once, from the first source that has it, and the user never
-// sees which source that was; how it connects is the server's business. Copied from the Worker's connectors/catalog.ts.
+// The connector catalog: one list of apps from three sources, the curated official MCP servers first, then indexed
+// plugins, then Composio. An app appears once, from the first source that has it, and the user never sees which source
+// that was; how it connects is the server's business.
 import type { CatalogEntry } from "@knightcode/bots-protocol";
 import APP_SKILLS from "./app-skills.json" with { type: "json" };
 import curated from "./curated.json" with { type: "json" };

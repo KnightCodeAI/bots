@@ -84,5 +84,6 @@ export function safeNext(next: string | null | undefined): string {
 	} catch {
 		return "/";
 	}
-	return url.origin === base ? `${url.pathname}${url.search}${url.hash}` : "/";
+	// Dot segments can leave a path that starts "//" ("/.//evil.example"), which a browser reads as another host.
+	return url.origin === base && !url.pathname.startsWith("//") ? `${url.pathname}${url.search}${url.hash}` : "/";
 }

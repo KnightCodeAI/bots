@@ -1,7 +1,6 @@
-// Maintenance actions (spec section 7): Stop shuts down now (after a save), Update saves then rebuilds on the current
-// image, Recover recreates a broken computer from the last save, Reset returns to the last save and discards unsaved
-// changes. Each is a recorded job that holds off new runs while it works and reports its steps.
-// Copied from the Worker's computer/maintenance.ts unchanged.
+// Maintenance actions: Stop shuts down now (after a save), Update saves then rebuilds on the current image, Recover
+// recreates a broken computer from the last save, Reset returns to the last save and discards unsaved changes. Each is
+// a recorded job that holds off new runs while it works and reports its steps.
 import type { ComputerProvider } from "./provider.ts";
 
 export type MaintenanceKind = "stop" | "update" | "recover" | "reset";

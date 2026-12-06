@@ -1,7 +1,7 @@
-// The computer's bridge, on one container port (spec section 7). Only the user's computer object reaches it, and every
-// request carries the token the container was started with. It runs knightcode-env as each bot's OS user (one frame
-// per WebSocket message), carries each bot's VNC display, drives each bot's Chrome and desktop, exports and imports
-// the workspace, and runs the owner's setup script.
+// The computer's bridge, on one container port. Only the API reaches it, and every request carries the token the
+// container was started with. It runs knightcode-env as each bot's OS user (one frame per WebSocket message), carries
+// each bot's VNC display, drives each bot's Chrome and desktop, exports and imports the workspace, and runs the owner's
+// setup script.
 import { appendFileSync, chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { timingSafeEqual } from "node:crypto";
 import { hostsBlock, netguardConfig } from "../../../../packages/bots-core/src/computers/abuse.ts";
@@ -13,9 +13,9 @@ const PORT = 8080;
 /** Root-only: the token the first request handed over, kept across a restart of the bridge on the same disk. */
 const TOKEN_FILE = "/var/lib/kb/token";
 /** The token every request must carry: from the container's environment, or handed over once (an E2B template's
- * bridge starts before any sandbox exists, and its sandbox takes traffic only from the computer object). */
+ * bridge starts before any sandbox exists, and its sandbox takes traffic only from the API). */
 let TOKEN = process.env.BRIDGE_TOKEN || (existsSync(TOKEN_FILE) ? readFileSync(TOKEN_FILE, "utf8").trim() : "");
-/** Settings the computer object may hand over with the token. */
+/** Settings the API may hand over with the token. */
 const BOOT_ENV = new Set(["KB_LANGUAGE", "KB_PROXY", "TZ"]);
 const MARKER_PREFIX = "PI-ENV ";
 const MAX_FRAME = 16 * 1024 * 1024;

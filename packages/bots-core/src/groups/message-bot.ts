@@ -1,9 +1,8 @@
-// Bot-to-bot messages (spec section 11): message_bot sends a request, question, status or result to another of the
-// same user's bots, asynchronously. Each message has an id (a retried delivery is dropped), messages are capped at 8,000
-// characters, and a chain of bot messages stops after 6 hops, when the bot reports to the user instead. A message
-// from a person starts a new chain. The message wakes the other bot, and its answer to anything but a result goes back
-// automatically unless it sent one or answered PASS.
-// Copied from the Worker's team/message-bot.ts; `hop` may be read asynchronously (Node keeps it in the database).
+// Bot-to-bot messages: message_bot sends a request, question, status or result to another of the same user's bots,
+// asynchronously. Each message has an id (a retried delivery is dropped), messages are capped at 8,000 characters, and
+// a chain of bot messages stops after 6 hops, when the bot reports to the user instead. A message from a person starts
+// a new chain. The message wakes the other bot, and its answer to anything but a result goes back automatically unless
+// it sent one or answered PASS. `hop` may be read asynchronously, since it is kept in the database.
 import { defineTool } from "@knightcode/durable";
 import { arr, lit, obj, opt, str, union } from "@knightcode/schema";
 

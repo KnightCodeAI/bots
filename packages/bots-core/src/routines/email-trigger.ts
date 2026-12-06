@@ -1,7 +1,6 @@
-// Mail to a bot's own address (spec sections 10 and 12), optionally filtered by sender. By default only mail that
-// passes SPF or DKIM fires a routine; the receiving server's Authentication-Results header says which passed. Copied
-// from the Worker's routines/email-trigger.ts; the mail arrives raw from the forwarding Worker, so its headers are
-// read here.
+// Mail to a bot's own address, optionally filtered by sender. By default only mail that passes SPF or DKIM fires a
+// routine; the receiving server's Authentication-Results header says which passed. The mail arrives raw from the
+// email-ingress forwarder, so its headers are read here.
 import type { Trigger } from "@knightcode/bots-protocol";
 import { mailHeaders, mailText } from "../mail/mail.ts";
 import { asOutsideText, type TriggerEvent, type TriggerMatch } from "./triggers.ts";

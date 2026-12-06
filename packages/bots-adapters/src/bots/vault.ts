@@ -1,9 +1,8 @@
-// The bot's vault tools on Node (spec section 21): it lists the owner's credentials by name, asks for one with a
-// protected secret-request card (its value goes straight to the vault), makes a login for a new account, forgets one,
-// and calls an API with one injected server-side. A credentialed write is an action (`vault.call`): approved like any
-// other, then sent by its adapter in whichever process delivers it. What the service answers is outside text, marked
-// on the run that reads it. Copied from the Worker's BotObject (vaultTools' wiring, #builtinAdapter's "vault.call");
-// the result of a call the bot waits on reaches it through this process's map, and an approved one's as a note, as the
+// The bot's vault tools: it lists the owner's credentials by name, asks for one with a protected secret-request card
+// (its value goes straight to the vault), makes a login for a new account, forgets one, and calls an API with one
+// injected server-side. A credentialed write is an action (`vault.call`): approved like any other, then sent by its
+// adapter in whichever process delivers it. What the service answers is outside text, marked on the run that reads it.
+// The result of a call the bot waits on reaches it through this process's map, and an approved one's as a note, as the
 // connectors' do.
 import type { WriteAdapter } from "@knightcode/bots-core/actions";
 import { gateMessage } from "@knightcode/bots-core/actions";

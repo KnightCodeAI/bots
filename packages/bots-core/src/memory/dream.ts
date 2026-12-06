@@ -1,7 +1,6 @@
-// Consolidation, "dream" (spec section 6): a daily pass, once enough has changed, that converts relative dates to
-// absolute ones, merges duplicates, deletes contradicted notes and keeps the index short. Copied from the Worker's
-// memory/dream.ts; its edges changed from the bot object's SQLite to `Sql` (`memory_dream_state`, one row per bot) and
-// the store's reads became async. The helper call runs outside any transaction: `Database` gives each step its own.
+// Consolidation, "dream": a daily pass, once enough has changed, that converts relative dates to absolute ones, merges
+// duplicates, deletes contradicted notes and keeps the index short. The helper call runs outside any transaction:
+// `Database` gives each step its own. Its state is `memory_dream_state`, one row per bot.
 import type { Database, Sql } from "@knightcode/bots-ports";
 import { type NoteInput, NotesStore, type StoredNote } from "./notes.ts";
 import type { Helper } from "./recall.ts";

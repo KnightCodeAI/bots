@@ -1,7 +1,5 @@
-// The routes served so far (node-runtime.md sections 9.6 and 11), each a call into bots-core in the account's
-// row-level-security scope. Copied from the Worker's api/account.ts, api/bots.ts, api/threads.ts and api/work.ts, the
-// handlers of the topics that have landed; every other route answers 501 until its topic lands. A change to a bot is
-// also sent to the account's open apps as an event, as the Worker's `changed` did.
+// The API's routes, each a call into bots-core in the account's row-level-security scope. A change to a bot is also
+// sent to the account's open apps as an event.
 import type { Bot, RouteName, RouteRequest, RouteResponse, SignInState } from "@knightcode/bots-protocol";
 import { onboarding, readAccount, updateAccount, AccountState, listSecurityEvents, recordSecurityEvent } from "@knightcode/bots-core/account";
 import { type BotInboxConfig, resolveInboxItem, setPaused, wakeBot, wakeRun } from "@knightcode/bots-adapters";
@@ -256,7 +254,7 @@ export async function newBot(deps: RouteDependencies, principal: Principal, { te
 				...(model ? { model } : {}),
 				name: fields.name,
 			});
-			// A Chief of Staff (spec section 11) is the template that uses the management tools.
+			// A Chief of Staff is the template that uses the management tools.
 			if (template?.manager) {
 				const store = new SettingsStore(sql, principal.accountId, created.id);
 				await store.write({ ...(await store.read()), manager: true });

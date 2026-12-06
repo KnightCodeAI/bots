@@ -1,8 +1,7 @@
-// A computer's saved workspaces (spec sections 7 and 21): each save generation sealed with the account's data key as
-// 64 KiB segments and a manifest under `computers/<account>/`, a bot's own computer under its own folder and storage
-// id, so its archive never opens as the shared computer's or another bot's. The manifest goes last: a generation
-// without one never finished and is never read. Copied from the Worker's user object (saveWorkspace, openWorkspace,
-// workspacePrefix); its edges changed to `ObjectStorage` and the account's data key read in its scope.
+// A computer's saved workspaces: each save generation sealed with the account's data key as 64 KiB segments and a
+// manifest under `computers/<account>/`, a bot's own computer under its own folder and storage id, so its archive never
+// opens as the shared computer's or another bot's. The manifest goes last: a generation without one never finished and
+// is never read.
 import type { Database, ObjectStorage } from "@knightcode/bots-ports";
 import { type ArchiveManifest, openArchive, sealArchive } from "../vault/archive.ts";
 import { accountDataKey } from "../vault/keys.ts";

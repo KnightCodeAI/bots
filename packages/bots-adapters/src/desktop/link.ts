@@ -1,9 +1,8 @@
-// The desktop link's socket (spec section 14): the desktop app keeps one outbound WebSocket to a bots-api process and
-// authenticates with a "socket" ticket in its first frame. While it is open the process holds the relay's lease
-// `desktop:<account>` and runs the requests any process queues (relay.ts): a command, which the desktop decides on
-// locally (asking before the first command in a session), or a raw connection it makes (a local model server). The
-// session that linked it is checked again every 30 seconds; a revoked one closes the socket. Copied from the Worker's
-// desktop/link.ts; its edges changed from the user object's hibernating sockets to the relay's lease and requests.
+// The desktop link's socket: the desktop app keeps one outbound WebSocket to a bots-api process and authenticates with
+// a "socket" ticket in its first frame. While it is open the process holds the relay's lease `desktop:<account>` and
+// runs the requests any process queues (relay.ts): a command, which the desktop decides on locally (asking before the
+// first command in a session), or a raw connection it makes (a local model server). The session that linked it is
+// checked again every 30 seconds; a revoked one closes the socket.
 import { type DesktopFrame, type ExecResult, OFFLINE } from "@knightcode/bots-core/desktop";
 import { LeaseHeldError, withLease } from "@knightcode/bots-db";
 import { topics } from "@knightcode/bots-db";

@@ -16,8 +16,8 @@ export interface JobPayloads {
 	 */
 	"action-delivery": { botId: string; accountId: string; actionId: string };
 	/**
-	 * The daily index of the official plugin marketplaces (the Worker's cron, 17 4 * * *), run by the worker's
-	 * crontab; its payload is graphile's own (`_cron`), unread.
+	 * The daily index of the official plugin marketplaces (17 4 * * *), run by the worker's crontab; its payload is
+	 * graphile's own (`_cron`), unread.
 	 */
 	"plugin-index": Record<string, unknown>;
 	/**

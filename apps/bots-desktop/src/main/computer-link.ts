@@ -1,8 +1,8 @@
-// "Let bots use this computer" (spec section 14): off by default, confirmed in a native dialog, revocable at any time.
-// The app keeps one outbound WebSocket to the cloud (no inbound ports) carrying knightcode-env frames for the bots'
-// commands and files, egress proxy frames for home routing, and passkey requests. In every approval mode a bot asks
-// before its first command in a session and before it first uses each app; "Allow on this computer" covers the rest
-// until removed. Windows has no filesystem sandbox here: the setting says bots act with the user's full access.
+// "Let bots use this computer": off by default, confirmed in a native dialog, revocable at any time. The app keeps one
+// outbound WebSocket to the cloud (no inbound ports) carrying knightcode-env frames for the bots' commands and files,
+// egress proxy frames for home routing, and passkey requests. In every approval mode a bot asks before its first
+// command in a session and before it first uses each app; "Allow on this computer" covers the rest until removed.
+// Windows has no filesystem sandbox here: the setting says bots act with the user's full access.
 
 import { exec } from "node:child_process";
 import { lookup } from "node:dns/promises";
@@ -160,9 +160,9 @@ export interface LinkSocket {
 }
 
 /**
- * Opens the outbound link to the account's user object: authenticates with a socket ticket in the first frame, then
- * answers each command through the local policy (asking the owner first when it says so). Other frame kinds (files,
- * home routing, passkeys) are not handled here.
+ * Opens the outbound link to the API: authenticates with a socket ticket in the first frame, then answers each command
+ * through the local policy (asking the owner first when it says so). Other frame kinds (files, home routing, passkeys)
+ * are not handled here.
  */
 export async function connectComputerLink(input: {
 	origin: string;

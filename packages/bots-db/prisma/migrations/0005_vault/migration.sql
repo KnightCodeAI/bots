@@ -1,7 +1,7 @@
--- The vault topic and the account's security log, for node-runtime.md phase 3b: vault items (API credentials,
--- logins, command variables) and each reveal of one; model provider credentials; the desktop app's one-time
--- enrollment tokens; provider sign-ins running from the website, as a row any replica reads; and the security log.
--- Every value is sealed with the account's data key (account_keys) before it is stored here.
+-- The vault topic and the account's security log: vault items (API credentials, logins, command variables) and each
+-- reveal of one; model provider credentials; the desktop app's one-time enrollment tokens; provider sign-ins running
+-- from the website, as a row any replica reads; and the security log. Every value is sealed with the account's data key
+-- (account_keys) before it is stored here.
 
 CREATE TABLE vault_items (
   id text PRIMARY KEY,

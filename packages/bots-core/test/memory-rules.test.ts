@@ -1,6 +1,4 @@
-// Memory's pure rules: secrets redacted from history, and old exchanges shortened by rule. From the Worker's
-// model-reply.test.ts ("redacts keys, URL credentials and card numbers", its redaction half) and review-fixes.test.ts
-// (9, its redaction half; 15), unchanged.
+// Memory's pure rules: secrets redacted from history, and old exchanges shortened by rule.
 import { expect, it } from "vitest";
 import { redactSecrets, shortenOldMessages } from "../src/memory/index.ts";
 

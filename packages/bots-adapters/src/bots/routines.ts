@@ -1,10 +1,8 @@
-// A bot's routines on Node (spec sections 12 and 24): firing one (committed as the bot's input with the routine's
-// grant, then woken where this process is), events routed to the routines they reach, schedules and retries fired by
-// the bot's alarm job, and a run's outcome when the bot's work ends (done, or failed and tried again, or paused after
-// three failures). The alarm is one job per bot, `bot-alarm:<id>` (runtime rule 5): the holder stores the harness's
-// wake in `bot_meta`, so any process can arm it again from the database when a routine changes. Copied from the
-// Worker's BotObject (#fireRoutine, routineEvent, #fireDue, #routineOutcome, #admitted, #runGrant, #arm) and
-// routines/triggers.ts (dispatchEvent); their edges changed from the object to Postgres and the runner.
+// A bot's routines: firing one (committed as the bot's input with the routine's grant, then woken where this process
+// is), events routed to the routines they reach, schedules and retries fired by the bot's alarm job, and a run's
+// outcome when the bot's work ends (done, or failed and tried again, or paused after three failures). The alarm is one
+// job per bot, `bot-alarm:<id>` (runtime rule 5): the holder stores the harness's wake in `bot_meta`, so any process
+// can arm it again from the database when a routine changes.
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import { clearOutside } from "@knightcode/bots-core/approvals";
 import { accountAllows, reachedCap } from "@knightcode/bots-core/billing";

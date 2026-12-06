@@ -1,6 +1,5 @@
-// A computer's save generations on Postgres (skipped without BOTS_TEST_DATABASE_URL): from the Worker's
-// save-coordinator.test.ts, case by case, on `computer_saves` and `computer_snapshots` instead of the computer object's
-// SQLite; one case added for what Postgres changes: two processes taking leases at once.
+// A computer's save generations on Postgres (skipped without BOTS_TEST_DATABASE_URL), on `computer_saves` and
+// `computer_snapshots`, including two processes taking leases at once.
 import { scopedDatabase } from "@knightcode/bots-db";
 import { createTestDatabase, type TestDatabase, testServerUrl } from "@knightcode/bots-db/testing";
 import pg from "pg";
@@ -66,7 +65,7 @@ describe.skipIf(!testServerUrl)("save coordinator", () => {
 	it("never publishes a stale save and keeps the previous generation on a crash", async () => {
 		const { coordinator, started, uploads, crashNext, holdUploads } = newCoordinator("computer-a");
 		const lease = (job: string) => coordinator.acquire(job);
-		// Job b's lease is taken while a uploads (on the Worker the order was fixed; here a's check is its own query).
+		// Job b's lease is taken while a uploads (a's check is its own query).
 		const release = holdUploads();
 		const a = coordinator.save(await lease("job-a"));
 		await expect.poll(() => started).toContain(1);

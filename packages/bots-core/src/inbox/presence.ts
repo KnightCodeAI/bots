@@ -1,8 +1,6 @@
-// Presence and held pushes (spec section 15): while the user is active in the desktop or web app, pushes wait; once
-// they are away, everything held goes out as one push. Each bot notifies when it finishes, when it needs input, or
-// never; the body carries only the preview the user allowed. Copied from the Worker's push/presence.ts; its edge
-// changed from the user object's SQLite to `Sql` in the account's scope, `active_until` and `push_preview` becoming
-// account documents.
+// Presence and held pushes: while the user is active in the desktop or web app, pushes wait; once they are away,
+// everything held goes out as one push. Each bot notifies when it finishes, when it needs input, or never; the body
+// carries only the preview the user allowed. `active_until` and `push_preview` are account documents.
 import type { NotificationChoices } from "@knightcode/bots-protocol";
 import type { Sql } from "@knightcode/bots-ports";
 import { readDoc, writeDoc } from "../account/docs.ts";

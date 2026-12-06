@@ -1,7 +1,5 @@
 // The account's client-facing state that no richer store owns, kept as documents: the profile's preferences and the
-// sidebar (sections and per-bot and per-group flags). Copied from the Worker's user/account-state.ts, the parts the
-// first slice reads; reactions, approvals, home routing, Tailscale, shared memory and billing preferences follow with
-// their topics in phase 3b. Its edge changed from the object's SqlStorage to `Sql`, scoped to the account.
+// sidebar (sections and per-bot and per-group flags).
 import type { Account, Section } from "@knightcode/bots-protocol";
 import type { Sql } from "@knightcode/bots-ports";
 import { readDoc, updateDoc } from "./docs.ts";

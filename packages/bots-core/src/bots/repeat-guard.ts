@@ -1,7 +1,6 @@
 // Stops a bot going round in circles: the same tool call with the same arguments that keeps giving the same result is
 // refused after a few rounds, with a message that tells the model to change course. A different call, or the same call
-// with a new result (a page that finally loaded), starts the count again. The count lives for one run. Copied from the
-// Worker's tools/repeat-guard.ts unchanged.
+// with a new result (a page that finally loaded), starts the count again. The count lives for one run.
 import type { ToolRegistration } from "@knightcode/durable";
 
 /** Identical calls with identical results that run before the next one is refused. */

@@ -1,7 +1,6 @@
-// Helpers (spec section 11): short-lived parallel workers a bot starts. Each shows as a card (Running, Completed,
-// Failed). A helper is a child conversation owned by the tool call, with no memory or chat of its own and none of the
-// bot-management or bot-messaging tools; it inherits the parent's provenance (section 24). Copied from the Worker's
-// team/helpers.ts unchanged.
+// Helpers: short-lived parallel workers a bot starts. Each shows as a card (Running, Completed, Failed). A helper is a
+// child conversation owned by the tool call, with no memory or chat of its own and none of the bot-management or
+// bot-messaging tools; it inherits the parent's provenance.
 import { configure, defineTool, type ToolRegistration } from "@knightcode/durable";
 import { obj, opt, str } from "@knightcode/schema";
 import { FLEET_TOOL_NAMES } from "./fleet.ts";

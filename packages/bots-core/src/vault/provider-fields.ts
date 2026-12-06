@@ -1,5 +1,5 @@
-// What a provider needs beside its API key. They are stored with the key and reach the provider as its env values.
-// Copied from the Worker's user/provider-fields.ts; a refusal is a `ProviderError`, which bots-api maps to HTTP.
+// What a provider needs beside its API key. They are stored with the key and reach the provider as its env values. A
+// refusal is a `ProviderError`, which bots-api maps to HTTP.
 import type { ProviderField } from "@knightcode/bots-protocol";
 
 const ACCOUNT: ProviderField = { name: "CLOUDFLARE_ACCOUNT_ID", label: "Account ID" };

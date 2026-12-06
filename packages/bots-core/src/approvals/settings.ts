@@ -1,8 +1,6 @@
-// The owner's approval settings (spec section 13): the mode bots on Default follow, the Always allow, Always ask and
-// Block lists,
-// and the reviewer models Auto-Review asks. Each change is a line in the security log, in the owner's words, and ticks
-// the getting-started step. Copied from UserObject's approvalSettings and updateApprovalSettings and the Worker's
-// user/account-state.ts; its edge changed from the user object to the account's Postgres scope.
+// The owner's approval settings: the mode bots on Default follow, the Always allow, Always ask and Block lists, and the
+// reviewer models Auto-Review asks. Each change is a line in the security log, in the owner's words, and ticks the
+// getting-started step.
 import { type ApprovalSettings, type Rule, ruleText } from "@knightcode/bots-protocol";
 import type { Sql } from "@knightcode/bots-ports";
 import { markOnboarding } from "../account/account.ts";

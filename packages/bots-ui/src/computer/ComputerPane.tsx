@@ -130,9 +130,9 @@ export function ComputerPane({ bot }: { bot: Bot }) {
 	useEffect(() => {
 		if (status === "awake") setWoken(false);
 	}, [status]);
-	// Input goes only through the full view; the pane's small frame always just watches. Watching and control share
-	// one connection: taking control only turns its input on (the Worker passes input while the user holds control),
-	// so it never reconnects, as in the reference.
+	// Input goes only through the full view; the pane's small frame always just watches. Watching and control share one
+	// connection: taking control only turns its input on (the API passes input while the user holds control), so it never
+	// reconnects, as in the reference.
 	const inControl = controlling && full;
 	const { url, error, retry } = useCapability(bot.id, requested);
 	// The one screen's state as its viewer reports it, and the frames it can show in.

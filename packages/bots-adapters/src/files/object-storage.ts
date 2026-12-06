@@ -1,7 +1,6 @@
 // Object storage from settings the composition roots read: S3_BUCKET turns S3 on, with its endpoint, region,
 // credentials, path style and key prefix. Credentials are required rather than taken from the SDK's default chain, so
-// the store never borrows credentials configured for something else. Adapted from the OBJECT_STORAGE_* reading of
-// the S3 provider's model (the handoff names these S3_*).
+// the store never borrows credentials configured for something else.
 import type { ObjectStorage } from "@knightcode/bots-ports";
 import { createS3ObjectStorage } from "../providers/object-storage/s3/index.ts";
 

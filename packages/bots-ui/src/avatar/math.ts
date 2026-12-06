@@ -50,11 +50,6 @@ export function smoothstep01(value: number): number {
 	const t = Math.min(1, Math.max(0, value));
 	return t * t * (3 - 2 * t);
 }
-/** Smoothstep between two edges. */
-export function smoothstep(low: number, high: number, value: number): number {
-	const t = Math.min(1, Math.max(0, (value - low) / (high - low)));
-	return t * t * (3 - 2 * t);
-}
 
 export const EASE_STANDARD: Curve = [0.42, 0, 0.58, 1];
 export const EASE_FACE_MORPH: Curve = [0.4, 0.06, 0.18, 1];

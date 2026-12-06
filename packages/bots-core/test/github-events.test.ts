@@ -1,10 +1,9 @@
-// Copied from apps/bots/test/github-events.test.ts; only the import path changed.
-// The editor's GitHub events are the names the Worker gives GitHub's deliveries: a routine made in the app can fire.
+// The editor's GitHub events are the names the API gives GitHub's deliveries: a routine made in the app can fire.
 import { GITHUB_EVENTS } from "@knightcode/bots-protocol";
 import { expect, it } from "vitest";
 import { eventName } from "../src/routines/index.ts";
 
-it("offers only GitHub events the Worker produces, and every one it produces", () => {
+it("offers only GitHub events the API produces, and every one it produces", () => {
 	const produced = [
 		eventName("pull_request", { action: "opened" }),
 		eventName("pull_request", { action: "synchronize" }),

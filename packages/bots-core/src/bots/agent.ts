@@ -1,14 +1,10 @@
 // The bot's agent: the section that tells the model who it is (its name, purpose and the owner's instructions, as the
 // settings hold them at each request), its knowledge files, its outward actions (through the approval gate), and the
 // hooks around each request: a reply right after a card that waits for the owner may be silent, an empty one is asked
-// again, and reasoning another upstream cannot read is left out. Copied from the "bot" and "knowledge" sections,
-// read_knowledge, send_email, comment_on_github, set_status, the web tools, help, the abilities and today sections, the
-// owner's tool switches (update_bot always on), the repeat guard, the memory sections, the shortening of old messages
-// and the request hooks of the Worker's tools/catalog.ts; other topics' tools (update_bot, routines, memory, the
-// computer) come in through `BotAgent.tools`. Its apps' tools and the apps section come
-// from the connectors (`BotAgent.apps`): as on the Worker, they are part of this one
-// extension, built again and installed under the same name when the bot's apps change, so a bot stored before any app
-// existed gets them too. Deferred tools load through tool search, installed beside this extension.
+// again, and reasoning another upstream cannot read is left out. Its apps' tools and the apps section come from the
+// connectors (`BotAgent.apps`): they are part of this one extension, built again and installed under the same name when
+// the bot's apps change, so a bot stored before any app existed gets them too. Deferred tools load through tool search,
+// installed beside this extension.
 import { createToolSearchExtension } from "@knightcode/durable/tool-search";
 import type { AssistantMessage } from "@knightcode/ai";
 import {

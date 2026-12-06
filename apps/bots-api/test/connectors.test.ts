@@ -1,9 +1,6 @@
-// Connectors on Node, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL), the Composio emulator and the
-// MCP emulator, through the routes and a bot answering through the fake model. Copied from the Worker's
-// test/connectors.test.ts (the account cases), test/mcp-servers.test.ts, test/mcp-app-panels.test.ts and
-// test/composio-tools.test.ts; each case keeps its scenario and assertions, driven through bots-api's routes and the
-// bot's own tools instead of the objects' methods. Two processes stand in for two replicas where it matters: a
-// connection made on one is used by a bot running on the other.
+// Connectors, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL), the Composio emulator and the MCP
+// emulator, through the routes and a bot answering through the fake model. Two processes stand in for two replicas
+// where it matters: a connection made on one is used by a bot running on the other.
 import { createServer, get } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Approval, CatalogEntry } from "@knightcode/bots-protocol";

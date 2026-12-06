@@ -1,9 +1,8 @@
-// Sealed archives (spec sections 13 and 21): a stream, such as a computer's workspace snapshot, cut into 64 KiB
-// segments sealed one by one. Each segment's AAD binds the storage id, the generation, its index and whether it is
-// the last, so a segment moved, altered or taken from another archive or generation does not open. The manifest's
-// tag is itself sealed: it holds a digest of the ordered segment tags, with the segment count and byte total in its
-// AAD, so a missing, extra or reordered segment is refused and a truncated archive cannot pass with a rewritten
-// manifest. Web Crypto only.
+// Sealed archives: a stream, such as a computer's workspace snapshot, cut into 64 KiB segments sealed one by one. Each
+// segment's AAD binds the storage id, the generation, its index and whether it is the last, so a segment moved, altered
+// or taken from another archive or generation does not open. The manifest's tag is itself sealed: it holds a digest of
+// the ordered segment tags, with the segment count and byte total in its AAD, so a missing, extra or reordered segment
+// is refused and a truncated archive cannot pass with a rewritten manifest. Web Crypto only.
 import { base64url } from "../auth/util.ts";
 import { open, openBytes, seal, sealBytes } from "./envelope.ts";
 

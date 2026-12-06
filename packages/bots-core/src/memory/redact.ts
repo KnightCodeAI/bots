@@ -1,16 +1,17 @@
-// Copied from the Worker's memory/redact.ts unchanged apart from this line.
-// Secret redaction (spec section 13): secrets are removed from logs, excerpts and history search. A credential a user
-// once pasted into a chat must not come back through search_history or read_history, nor sit in the search index.
+// Secret redaction: secrets are removed from logs, excerpts and history search. A credential a user once pasted into a
+// chat must not come back through search_history or read_history, nor sit in the search index.
 
+// Each starts on a word boundary, so a key's prefix inside a longer word ("task-…") is not one, but none needs one
+// after it: a key glued to more letters ("ghp_…_old", "AKIA…xyz") is still redacted, its tail with it or left over.
 const PATTERNS: RegExp[] = [
 	/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g,
 	/\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{16,}/g,
-	/\b(?:ghp|gho|ghs|ghu|ghr)_[A-Za-z0-9]{20,}\b/g,
-	/\bgithub_pat_[A-Za-z0-9_]{20,}\b/g,
+	/\b(?:ghp|gho|ghs|ghu|ghr)_[A-Za-z0-9]{20,}/g,
+	/\bgithub_pat_[A-Za-z0-9_]{20,}/g,
 	/\bxox[abposr]-[A-Za-z0-9-]{10,}/g,
-	/\bAKIA[0-9A-Z]{16}\b/g,
-	/\bAIza[0-9A-Za-z_-]{35}\b/g,
-	/\b(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{16,}\b/g,
+	/\bAKIA[0-9A-Z]{16}/g,
+	/\bAIza[0-9A-Za-z_-]{35}/g,
+	/\b(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{16,}/g,
 	/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
 	/\bBearer\s+[A-Za-z0-9._~+/-]{16,}=*/g,
 ];
@@ -25,8 +26,8 @@ const QUERY =
 /** `https://user:password@host`: the user stays, the password goes. */
 const URL_LOGIN = /\b([a-z][a-z0-9+.-]*:\/\/[^\s:/@"']+:)[^\s@/"']+@/gi;
 /** 13 to 19 digits starting 2-6 (the card networks), in one run or printed groups (4-4-4-4, Amex 4-6-5, Diners 4-6-4).
- * Luhn decides, so ids and millisecond timestamps (which start with 1) stay. */
-const CARD = /\b[2-6]\d(?:[ -]?\d){11,17}\b/g;
+ * Luhn decides, so ids and millisecond timestamps (which start with 1) stay. No digit may follow; letters may. */
+const CARD = /\b[2-6]\d(?:[ -]?\d){11,17}(?!\d)/g;
 
 export const REDACTED = "[redacted]";
 

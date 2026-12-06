@@ -1,9 +1,8 @@
-# The user's computer (spec section 7): Ubuntu with the knightcode-env daemon (built here from vendor/knightcode/packages/env/daemon),
+# The user's computer: Ubuntu with the knightcode-env daemon (built here from vendor/knightcode/packages/env/daemon),
 # Xvfb, an XFCE desktop (panel, files, terminal), Chrome, VNC, git, gh, Node, Python with uv, document tools and ffmpeg
-# (the bot's tab videos). The
-# same image is the E2B template and the Docker computer, so it stays single-stage (E2B builds no multi-stage
-# Dockerfiles). The build context is the repository root; Dockerfile.dockerignore keeps
-# it to the files used below, and the daemon's files are copied one by one so its local target/ never ships.
+# (the bot's tab videos). The same image is the E2B template and the Docker computer, so it stays single-stage (E2B
+# builds no multi-stage Dockerfiles). The build context is the repository root; Dockerfile.dockerignore keeps it to the
+# files used below, and the daemon's files are copied one by one so its local target/ never ships.
 FROM ubuntu:24.04@sha256:fe81560990fae86dc4743202b2cb4d3df98d0bcf949173cecef15ce1127ef852
 ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -32,10 +31,10 @@ RUN curl -fsSL https://github.com/astral-sh/uv/releases/download/0.8.22/uv-x86_6
 	&& curl -fsSL -o /tmp/bun.zip https://github.com/oven-sh/bun/releases/download/bun-v1.3.3/bun-linux-x64-baseline.zip \
 	&& unzip -q /tmp/bun.zip -d /tmp && mv /tmp/bun-linux-x64-baseline/bun /usr/local/bin/bun && rm -rf /tmp/bun* \
 	&& bun build /usr/share/novnc/core/rfb.js --outfile /usr/share/novnc/core/rfb-bundle.js --format esm --minify
-# (The screen viewer loads noVNC as that one bundle: one fetch through the Worker instead of dozens of small modules.)
+# (The screen viewer loads noVNC as that one bundle: one fetch through the API instead of dozens of small modules.)
 # Coding runs: Node 24 (Ubuntu's is too old for KnightCode) and KnightCode itself, pinned and checksummed, at the paths
-# the run script looks in first (packages/bots-core/src/runs/run-script.ts keeps the same versions). Not on PATH: only runs use
-# them.
+# the run script looks in first (packages/bots-core/src/runs/run-script.ts keeps the same versions). Not on PATH: only
+# runs use them.
 RUN curl -fsSL -o /tmp/node.tar.xz https://nodejs.org/dist/v24.22.1/node-v24.22.1-linux-x64.tar.xz \
 	&& echo "6c172a9ab6718f7b801fb5a7bd486af2ee5e32758086a04b84fcce2aa77095e6  /tmp/node.tar.xz" | sha256sum -c - \
 	&& mkdir -p /opt/knightcode-cloud/node && tar -xJf /tmp/node.tar.xz -C /opt/knightcode-cloud/node --strip-components=1 \

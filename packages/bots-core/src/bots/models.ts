@@ -1,7 +1,5 @@
-// The models a bot reaches and the account's view of them (spec section 4). Copied from the Worker's dev/model.ts
-// (the development provider "fake", an OpenAI-compatible server for tests, offered only when configured), bot/models.ts
-// and the listing parts of UserObject (providers, models). Its edges changed: `env` became `ModelsConfig`, and the
-// account's credentials come from the vault topic's store instead of the user object.
+// The models a bot reaches and the account's view of them. The development provider "fake", an OpenAI-compatible server
+// for tests, is offered only when configured. The account's credentials come from the vault topic's store.
 import { openAICompletionsApi } from "@knightcode/ai/api/openai-completions.lazy";
 import type { CredentialStore } from "@knightcode/ai";
 import { createProvider, type MutableModels, type Provider } from "@knightcode/ai/models";

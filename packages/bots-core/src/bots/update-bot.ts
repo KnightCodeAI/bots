@@ -1,9 +1,7 @@
 // A bot changing its own settings from chat (update_bot): it reads them with no fields, may narrow its powers (computer
 // access off, approvals to "ask"), and may change its name, purpose, instructions, model and thinking unless outside
 // text is in the run. It may also keep itself off sites, or to fewer sites, in the owner's words ("stay off reddit"),
-// never the other way. Widening a power is the owner's, in the bot's settings. Copied from the Worker's
-// tools/settings-tool.ts (updateBot, updateBotTool, WidensPowers, OutsideText); its edge changed to the async store and
-// the async model check.
+// never the other way. Widening a power is the owner's, in the bot's settings.
 import { defineTool } from "@knightcode/durable";
 import { arr, bool, lit, obj, opt, str, union } from "@knightcode/schema";
 import { siteName } from "@knightcode/bots-protocol";

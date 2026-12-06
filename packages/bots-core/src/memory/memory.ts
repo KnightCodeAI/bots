@@ -1,7 +1,6 @@
-// One bot's recall before an input (spec section 6): the notes relevant to the new message that the prompt does not
-// already hold join the transcript ahead of it, once per request. Copied from the Worker's memory/memory.ts
-// (BotMemory.recall); its edges changed from the bot object to `Database` and the bot's conversation, which the
-// process holding the bot passes in. Meaning-based search waits for an embedding setting, as on the Worker.
+// One bot's recall before an input: the notes relevant to the new message that the prompt does not already hold join
+// the transcript ahead of it, once per request. Meaning-based search waits for an embedding setting. The bot's
+// conversation is passed in by the process holding the bot.
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import type { Database } from "@knightcode/bots-ports";
 import type { Conversation } from "@knightcode/durable";

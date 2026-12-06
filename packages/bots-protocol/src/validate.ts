@@ -1,5 +1,5 @@
-// Checks wire values against TypeBox schemas with @knightcode/schema, which never compiles with eval (the Worker
-// forbids it) and reports a tagged union's error inside the branch the tag selects.
+// Checks wire values against TypeBox schemas with @knightcode/schema, which never compiles with eval and reports a
+// tagged union's error inside the branch the tag selects.
 import { compile, type JsonSchema, type Validator } from "@knightcode/schema";
 import type { Static, TSchema } from "typebox";
 

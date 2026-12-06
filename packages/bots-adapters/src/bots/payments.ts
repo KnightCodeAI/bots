@@ -1,9 +1,7 @@
-// Payments and bank data on Node, in whichever process answers or delivers: a purchase's passkey checked against the
-// account's stored passkey, the approved purchase's credential issued within the bot's limits (and fetched from the
-// provider again when fill_card types it, in whichever process runs the bot), the bank links' monthly
-// renewal as a job, and the billing step of account deletion. Copied from the Worker's BotObject (the payments.purchase adapter) and
-// payments/spend-approvals.ts (verifySpendAssertion); their edges changed to the account's Postgres scope and the
-// worker's jobs.
+// Payments and bank data, in whichever process answers or delivers: a purchase's passkey checked against the account's
+// stored passkey, the approved purchase's credential issued within the bot's limits (and fetched from the provider
+// again when fill_card types it, in whichever process runs the bot), the bank links' monthly renewal as a job, and the
+// billing step of account deletion.
 import type { WriteAdapter } from "@knightcode/bots-core/actions";
 import {
 	approvedPurchase,

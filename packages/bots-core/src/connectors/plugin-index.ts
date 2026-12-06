@@ -1,13 +1,12 @@
-// The plugin source (spec section 9): a scheduled job reads the official plugin marketplaces (the same two the CLI
-// builds in) over HTTPS, without git, and indexes plugins that offer a remote MCP server as connectors and plugins
-// that only add skills as skills. Trust and inventory checks as in the CLI: safe names, no paths leaving the
-// marketplace, HTTPS servers only, bounded sizes and counts. Nothing from a plugin runs in the Worker: hooks, local
-// commands and skill scripts are recorded, never executed (local MCP servers run on the user's computer).
-// A plugin's own files are indexed by path (one listing of the repository per marketplace) and read only when a
-// user connects the plugin: command files and skills become skills they run with "/", agent files helper presets. A
-// skill's other files (references, scripts, assets in its folder) come with it, as data: a bot runs a script only on
-// its own computer, through its tools and the owner's rules. Copied from the Worker's connectors/plugin-indexer.ts; its
-// edge changed from D1 to the global `plugin_catalog` table (written in the system scope by the worker's daily job).
+// The plugin source: a scheduled job reads the official plugin marketplaces (the same two the CLI builds in) over
+// HTTPS, without git, and indexes plugins that offer a remote MCP server as connectors and plugins that only add skills
+// as skills. Trust and inventory checks as in the CLI: safe names, no paths leaving the marketplace, HTTPS servers
+// only, bounded sizes and counts. Nothing from a plugin runs on the server: hooks, local commands and skill scripts are
+// recorded, never executed (local MCP servers run on the user's computer). A plugin's own files are indexed by path
+// (one listing of the repository per marketplace) and read only when a user connects the plugin: command files and
+// skills become skills they run with "/", agent files helper presets. A skill's other files (references, scripts,
+// assets in its folder) come with it, as data: a bot runs a script only on its own computer, through its tools and the
+// owner's rules. The index is the global `plugin_catalog` table, written in the system scope by the worker's daily job.
 import type { CatalogEntry, SkillFile, SkillFileUpload } from "@knightcode/bots-protocol";
 import type { Database, Sql } from "@knightcode/bots-ports";
 import { SKILL_FILE_MAX } from "../skills/files.ts";
@@ -88,7 +87,7 @@ export interface IndexedPlugin {
 	servers: { name: string; url: string }[];
 	/** The plugin's command, agent and skill files (the catalog table's "skills" column). */
 	skills: PluginPart[];
-	/** Parts recorded but never run in the Worker. */
+	/** Parts recorded but never run on the server. */
 	inert: string[];
 }
 

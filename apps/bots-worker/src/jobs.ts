@@ -30,7 +30,7 @@ import { isDeleted } from "@knightcode/bots-core/auth";
 import { type FinanceConfig, renewBankLinks } from "@knightcode/bots-core/payments";
 import { jobKeys } from "@knightcode/bots-ports";
 
-/** The recurring jobs (graphile's crontab): the plugin index at the Worker's cron time. */
+/** The recurring jobs (graphile's crontab): the daily plugin index. */
 export const CRONTAB = "17 4 * * * plugin-index";
 
 /** What the handlers report to, so `/healthz` and tests can see that jobs ran. */

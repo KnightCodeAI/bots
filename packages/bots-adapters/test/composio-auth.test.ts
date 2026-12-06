@@ -1,5 +1,4 @@
-// Composio OAuth uses a real auth-config id and the hosted link endpoint, not a toolkit slug as a config id. Copied from the
-// Worker's test/composio-auth.test.ts.
+// Composio OAuth uses a real auth-config id and the hosted link endpoint, not a toolkit slug as a config id.
 import { expect, it } from "vitest";
 import { ComposioClient } from "../src/providers/integration/composio/index.ts";
 

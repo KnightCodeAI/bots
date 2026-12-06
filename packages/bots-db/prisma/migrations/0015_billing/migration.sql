@@ -1,7 +1,6 @@
--- Billing and payments (node-runtime.md section 11.12). The Worker's UserObject tables (balance, reservations, grants,
--- usage, spend_limits, purchases, bank_links) and D1's billing_journal, each row with its account. The journal is
--- written in the same transaction as the change it records (the Worker's outbox existed only to copy it to D1).
--- Passkeys are here because a purchase is confirmed with one; registering them arrives with the account topic.
+-- Billing and payments: balances, reservations, grants, usage, spend limits, purchases, bank links and the billing
+-- journal, each row with its account. The journal is written in the same transaction as the change it records. Passkeys
+-- are here because a purchase is confirmed with one.
 
 -- One row per account: its credits (cents of cost), what it spent this month, and its monthly spending limit.
 CREATE TABLE balances (

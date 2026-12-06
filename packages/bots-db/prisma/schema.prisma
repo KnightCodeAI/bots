@@ -1,5 +1,5 @@
-// The schema of KnightCode Bots' Postgres database. Tables arrive topic by topic in phase 3; phase 1 has the lease
-// primitive's table only. Changes are made as SQL migrations in prisma/migrations, never with `db push`.
+// The schema of KnightCode Bots' Postgres database. Changes are made as SQL migrations in prisma/migrations, never with
+// `db push`.
 
 generator client {
   provider = "prisma-client"

@@ -1,9 +1,9 @@
-// Opening a web address after outside text (spec section 24). Reading a page changes nothing, so the only risk is the
-// address itself: text a page or an email planted can ask the bot to open a link that carries the owner's private data
-// to whoever runs that site. Once outside text is in the run, an address on a site the owner's own words do not name is
-// put to the reviewer model in one narrow question (could this address hand private data to that site?); a site they
-// named, a run without outside text, or an address already passed in this run opens as before. When the reviewer says
-// ask, or cannot answer, the address is not opened and the bot is told to ask the owner.
+// Opening a web address after outside text. Reading a page changes nothing, so the only risk is the address itself:
+// text a page or an email planted can ask the bot to open a link that carries the owner's private data to whoever runs
+// that site. Once outside text is in the run, an address on a site the owner's own words do not name is put to the
+// reviewer model in one narrow question (could this address hand private data to that site?); a site they named, a run
+// without outside text, or an address already passed in this run opens as before. When the reviewer says ask, or cannot
+// answer, the address is not opened and the bot is told to ask the owner.
 import type { Models } from "@knightcode/ai";
 import type { ModelRef } from "@knightcode/bots-protocol";
 import type { OwnerWords } from "../bots/bots.ts";

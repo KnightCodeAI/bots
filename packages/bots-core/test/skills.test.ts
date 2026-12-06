@@ -1,6 +1,6 @@
 // A skill's files and where they come from, the pure parts: paths inside the skill's folder, text or bytes, a GitHub
-// repository's skills read from its tree, and a plugin skill's files. From the Worker's skill-files.test.ts (its first,
-// fourth and fifth cases), unchanged apart from the imports; storing them is in apps/bots-api/test/skills.test.ts.
+// repository's skills read from its tree, and a plugin skill's files. Storing them is in
+// apps/bots-api/test/skills.test.ts.
 import { expect, it } from "vitest";
 import { fetchPluginSkillFiles, partsOf } from "../src/connectors/plugin-index.ts";
 import { skillFolderFiles } from "../src/skills/github-import.ts";

@@ -1,6 +1,5 @@
 // The phone keyboard on the screen page: what the phone's keyboard does to its text field becomes key presses for the
-// computer, and the page carries the button, the field and that logic. From the Worker's screen-keyboard.test.ts,
-// unchanged apart from the imports.
+// computer, and the page carries the button, the field and that logic.
 import { expect, it } from "vitest";
 import { keyChanges, screenPage } from "../src/computers/screen-page.ts";
 

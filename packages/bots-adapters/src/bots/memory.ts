@@ -1,8 +1,6 @@
-// A bot's memory on Node (spec section 6), in the process that holds the bot: its memory tools and the prompt sections
-// for shared memory and its own notes, recall just before the owner's message is submitted, and after a run what it
-// learned (unless it saved notes itself) and the daily consolidation. The helper model is the bot's own, as on the
-// Worker until settings carry a memory model. Copied from the Worker's BotObject (#helper, the recall in submit,
-// #afterRun's #learnFromRun) and tools/catalog.ts (the memory tools and sections).
+// A bot's memory, in the process that holds the bot: its memory tools and the prompt sections for shared memory and its
+// own notes, recall just before the owner's message is submitted, and after a run what it learned (unless it saved
+// notes itself) and the daily consolidation. The helper model is the bot's own.
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import { readDoc } from "@knightcode/bots-core/account";
 import { accountBotIds, accountModels, botModel, type ModelsConfig } from "@knightcode/bots-core/bots";

@@ -1,7 +1,5 @@
 // Billing and payments, the pure parts: what a payment credits, Stripe's events as billing changes, what a lapsed plan
-// still allows, one run's usage per model, and a passkey assertion's challenge. From the Worker's billing.test.ts (the
-// formulas and event parsing of its top-up and plan-dates cases, the plan rules of its lapse case, its usage case) and
-// payments.test.ts (the challenge half of "refuses a passkey assertion made for a different approval").
+// still allows, one run's usage per model, and a passkey assertion's challenge.
 import { expect, it } from "vitest";
 import { base64url } from "../src/auth/util.ts";
 import { computerHoursCredits, creditsForPayment, PLAN, planAllows } from "../src/billing/plans.ts";

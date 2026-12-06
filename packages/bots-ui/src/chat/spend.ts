@@ -1,5 +1,5 @@
-// Spending approvals (spec section 21): a purchase is approved once, never for good, and only with the person's
-// passkey. The assertion signs the approval's digest, so it confirms this exact purchase and nothing else.
+// Spending approvals: a purchase is approved once, never for good, and only with the person's passkey. The assertion
+// signs the approval's digest, so it confirms this exact purchase and nothing else.
 import type { Approval } from "@knightcode/bots-protocol";
 
 export type ApprovalDecision = "allow" | "always" | "deny";

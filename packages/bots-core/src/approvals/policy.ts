@@ -1,10 +1,9 @@
-// Whether an action runs, asks or is refused (spec section 13). Block refuses in every mode. Always ask asks in every
-// mode, whatever Always allow or a routine's grant says. A run outside text started or entered acts only within its
-// routine's grant and asks otherwise, in every mode. Allow runs. Then the mode: Never ask runs; Ask asks before any
-// change; Auto asks the user's reviewer model, and asks the user when it errors or is unsure.
-// The reviewer sees the owner's own words (their latest message, a few before it from the same stretch of chat, and
-// the bot's message a short reply answered), the bot's role, and the action with secrets left out; it answers in JSON
-// with a reason, and anything else asks.
+// Whether an action runs, asks or is refused. Block refuses in every mode. Always ask asks in every mode, whatever
+// Always allow or a routine's grant says. A run outside text started or entered acts only within its routine's grant
+// and asks otherwise, in every mode. Allow runs. Then the mode: Never ask runs; Ask asks before any change; Auto asks
+// the user's reviewer model, and asks the user when it errors or is unsure. The reviewer sees the owner's own words
+// (their latest message, a few before it from the same stretch of chat, and the bot's message a short reply answered),
+// the bot's role, and the action with secrets left out; it answers in JSON with a reason, and anything else asks.
 import type { Models } from "@knightcode/ai";
 import {
 	type ApprovalMode,

@@ -1,6 +1,5 @@
-// The channels' routes (spec section 10): Settings' chat apps (links, codes, Slack's install and DMs, each for all the
-// account's bots) and its mail address. Copied from the Worker's api/settings.ts (getChannels to deleteChannelLink);
-// their edges changed from the user object and D1 to bots-core's channels in the account's scope.
+// The channels' routes: Settings' chat apps (links, codes, Slack's install and DMs, each for all the account's bots)
+// and its mail address.
 import { BotError, ownedBot } from "@knightcode/bots-core/bots";
 import {
 	CHAT_APP_HOW,

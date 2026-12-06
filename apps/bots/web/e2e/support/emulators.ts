@@ -26,7 +26,7 @@ async function start(): Running {
 	return out;
 }
 
-/** The miniflare bindings that point the Worker at the emulators, plus the test OAuth clients. */
+/** The environment that points the API at the emulators, plus the test OAuth clients. */
 export async function emulatorBindings(): Promise<Record<string, string>> {
 	registry[RUNNING] ??= start();
 	const running = await registry[RUNNING];

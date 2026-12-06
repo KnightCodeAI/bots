@@ -1,6 +1,6 @@
-// run_on_my_computer (spec section 14): a shell command on the owner's own computer through the KnightCode desktop
-// app, which asks the owner before the first command of a session. Copied from the Worker's BotObject
-// (#myComputerTool); the command goes through the relay to whichever process holds the desktop's socket.
+// run_on_my_computer: a shell command on the owner's own computer through the KnightCode desktop app, which asks the
+// owner before the first command of a session. The command goes through the relay to whichever process holds the
+// desktop's socket.
 import { redactSecrets } from "@knightcode/bots-core/memory";
 import type { ExecResult } from "@knightcode/bots-core/desktop";
 import { defineTool, type ToolRegistration } from "@knightcode/durable";

@@ -1,5 +1,5 @@
 // An emulated Telegram Bot API: sendMessage and sendPhoto are recorded, and GET /test/sent and /test/photos list what
-// was sent (per test, filter by chat id). Updates are posted by the tests to the Worker's webhook, as Telegram would.
+// was sent (per test, filter by chat id). Updates are posted by the tests to the API's webhook, as Telegram would.
 import { createServer, type IncomingMessage } from "node:http";
 
 export const TELEGRAM_TEST_TOKEN = "123456:test-token";

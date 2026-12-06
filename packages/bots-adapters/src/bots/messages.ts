@@ -1,12 +1,9 @@
-// Messages between the owner's bots (spec section 11): message_bot sends a request, question, status or result to
-// another of the owner's bots, which wakes and takes it as outside text in its own run; a delivery seen before is
-// dropped, a bot of another account refuses it, and a chain stops after six hops. The answer to anything but a result
-// goes back as a result when the receiving bot's run settles, unless it sent one itself or answered PASS; its answer to
-// a result is for the owner. Both chats show a "Messaged"/"Message from" row, and
-// the sidebar says so. Files go with a message from the sender's computer, into the owner's Library for the receiving
-// bot, and onto its computer in ~/from-bots/<sender>/. Copied from the Worker's BotObject (#sendBotMessage,
-// receiveBotMessage, #receiveFiles, #noteBotMessage, #returnResults); their edges changed to the account's Postgres
-// scope, the runner's inputs and the host's hooks.
+// Messages between the owner's bots: message_bot sends a request, question, status or result to another of the owner's
+// bots, which wakes and takes it as outside text in its own run; a delivery seen before is dropped, a bot of another
+// account refuses it, and a chain stops after six hops. The answer to anything but a result goes back as a result when
+// the receiving bot's run settles, unless it sent one itself or answered PASS; its answer to a result is for the owner.
+// Both chats show a "Messaged"/"Message from" row, and the sidebar says so. Files go with a message from the sender's
+// computer, into the owner's Library for the receiving bot, and onto its computer in ~/from-bots/<sender>/.
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import { capName, capResets, reachedCap } from "@knightcode/bots-core/billing";
 import { noteCap } from "./caps.ts";
@@ -142,9 +139,9 @@ export async function sendBotMessage(
 }
 
 /**
- * A message from another of the owner's bots: outside text (section 13), dropped when its id was seen before, refused
- * for a bot that is not the account's. It wakes the bot; the answer to anything but a result goes back when this bot's
- * run settles, so two bots can talk without either having to message the other again.
+ * A message from another of the owner's bots: outside text, dropped when its id was seen before, refused for a bot that
+ * is not the account's. It wakes the bot; the answer to anything but a result goes back when this bot's run settles, so
+ * two bots can talk without either having to message the other again.
  */
 export async function receiveBotMessage(
 	config: BotMessagesConfig,

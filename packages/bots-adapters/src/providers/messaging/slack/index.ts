@@ -1,8 +1,7 @@
-// Slack (spec section 10): one distributed Slack app. "Add to Slack" installs it in a workspace through Slack's OAuth
-// (the state names the account and is signed, so a callback can only finish an install the same account started);
-// "Link DMs" routes the user's direct messages with the app to one bot. The app's bot token for a workspace is kept
-// with the account's credentials as "slack:<team>". Copied from the Worker's channels/slack.ts (the sender, uploads,
-// names) and channels/slack-install.ts; their edges changed from `env` and the user object to `SlackConfig`.
+// Slack: one distributed Slack app. "Add to Slack" installs it in a workspace through Slack's OAuth (the state names
+// the account and is signed, so a callback can only finish an install the same account started); "Link DMs" routes the
+// user's direct messages with the app to one bot. The app's bot token for a workspace is kept with the account's
+// credentials as "slack:<team>".
 import { hmac, hmacVerify, randomToken } from "@knightcode/bots-core/auth";
 import type {
 	ChannelDelivery,

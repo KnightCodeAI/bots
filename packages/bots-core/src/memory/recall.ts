@@ -1,8 +1,7 @@
-// Copied from the Worker's memory/recall.ts unchanged apart from this line.
-// Recall (spec section 6): before each turn, up to 5 notes relevant to the new message join the transcript as a recall
-// entry. A note is skipped only while its current version is in the active context, so one that compaction dropped, or
-// that was corrected since, is eligible again. The helper model call is skipped when every candidate fits anyway or
-// there is no candidate, since it costs the user tokens every turn.
+// Recall: before each turn, up to 5 notes relevant to the new message join the transcript as a recall entry. A note is
+// skipped only while its current version is in the active context, so one that compaction dropped, or that was
+// corrected since, is eligible again. The helper model call is skipped when every candidate fits anyway or there is no
+// candidate, since it costs the user tokens every turn.
 import type { Models } from "@knightcode/ai";
 import type { ModelRef } from "@knightcode/bots-protocol";
 import type { ContextView } from "@knightcode/durable";

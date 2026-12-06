@@ -1,7 +1,6 @@
-// Stripe webhooks (spec section 16): the signature is checked before anything is read; each event becomes an
-// idempotent billing change on the account (applyBilling). Credits are keyed by the payment or invoice, so a replayed
-// event never adds them twice; refunds reduce the balance once per refund. Copied from the Worker's
-// billing/webhooks.ts; only its imports changed.
+// Stripe webhooks: the signature is checked before anything is read; each event becomes an idempotent billing change on
+// the account (applyBilling). Credits are keyed by the payment or invoice, so a replayed event never adds them twice;
+// refunds reduce the balance once per refund.
 import { hmacHex, sameSignature } from "../channels/slack-events.ts";
 import { computerHoursCredits, creditsForPayment, PLAN, type PlanStatus } from "./plans.ts";
 
@@ -25,8 +24,11 @@ export async function verifyStripeSignature(
 export type BillingChange =
 	/** `receipt` (cents) for a payment the owner made: what they paid and the processor's fee. */
 	| { type: "grant"; cents: number; key: string; receipt?: { amount: number; fee: number } }
-	/** A charge's refunds so far (Stripe reports the cumulative amount); only what is new comes off. */
-	| { type: "refund"; chargeId: string; refundedTotal: number }
+	/**
+	 * A charge's refunds so far (Stripe reports the cumulative amount); only what is new comes off. `amount` (the charge,
+	 * cents) and `credited` (what it bought) take a refund back at that payment's own rate, so never more than it gave.
+	 */
+	| { type: "refund"; chargeId: string; refundedTotal: number; amount?: number; credited?: number }
 	/** `at` is the event's time: an older event never overrides a newer plan state. */
 	| { type: "plan"; status: PlanStatus; at: number; dates?: PlanDates }
 	| { type: "customer"; id: string }
@@ -118,11 +120,23 @@ export async function billingChanges(
 			};
 		case "invoice.payment_failed":
 			return { accountId, changes: [{ type: "plan", status: "lapsed", at }] };
-		case "charge.refunded":
+		case "charge.refunded": {
+			const amount = Number(object.amount);
+			const intent = typeof object.payment_intent === "string" ? object.payment_intent : undefined;
+			// What the payment credited, as its checkout did: after the actual fee, at cost x 1.1.
+			const credited = amount > 0 ? creditsForPayment(amount, intent ? await deps.fee(intent) : 0) : undefined;
 			return {
 				accountId,
-				changes: [{ type: "refund", chargeId: object.id, refundedTotal: Number(object.amount_refunded) || 0 }],
+				changes: [
+					{
+						type: "refund",
+						chargeId: object.id,
+						refundedTotal: Number(object.amount_refunded) || 0,
+						...(credited !== undefined ? { amount, credited } : {}),
+					},
+				],
 			};
+		}
 		default:
 			return undefined;
 	}

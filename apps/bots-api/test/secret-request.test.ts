@@ -1,8 +1,7 @@
-// The bot's vault tools on Node (node-runtime.md section 11.9), against a real Postgres (skipped without
-// BOTS_TEST_DATABASE_URL) and the fake model server: a bot asks for a credential with a protected card, hears the answer
-// (never the value), and a value given for one task is deleted when the task ends; a credentialed write waits for the
-// owner, then goes to the credential's own origin with the value injected, and the bot hears the answer with the value
-// scrubbed. From the Worker's secret-request.test.ts, and the write path of call_with_secret.
+// The bot's vault tools, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL) and the fake model server: a
+// bot asks for a credential with a protected card, hears the answer (never the value), and a value given for one task
+// is deleted when the task ends; a credentialed write waits for the owner, then goes to the credential's own origin
+// with the value injected, and the bot hears the answer with the value scrubbed.
 import { createServer, type Server } from "node:http";
 import { testServerUrl } from "@knightcode/bots-db/testing";
 import type { Approval, InboxItem, VaultItem } from "@knightcode/bots-protocol";

@@ -1,8 +1,7 @@
-// The skills library (spec section 18): skills the user writes or adds are every bot's; a skill a bot saves is that
-// bot's alone until the user shares it with all bots; an app's skills arrive with the app. Each skill may come with
-// files (an Agent Skills folder). Copied from the Worker's skills/library.ts and the storage half of skills/files.ts;
-// their edges changed from the user object's SQLite to `Sql` in the account's scope, file bodies as bytea (sent and read
-// as base64, since `Sql` carries no bytes). Run a change that must be whole (a skill with its files) in one transaction.
+// The skills library: skills the user writes or adds are every bot's; a skill a bot saves is that bot's alone until the
+// user shares it with all bots; an app's skills arrive with the app. Each skill may come with files (an Agent Skills
+// folder). Run a change that must be whole (a skill with its files) in one transaction. File bodies are bytea, sent and
+// read as base64, since `Sql` carries no bytes.
 import { readDoc, updateDoc } from "../account/docs.ts";
 import type { Skill, SkillFile, SkillFileUpload, SkillRevision, SkillScope } from "@knightcode/bots-protocol";
 import type { Sql } from "@knightcode/bots-ports";

@@ -1,8 +1,8 @@
-// Recipes (spec section 5): the portable bot JSON other bot apps read and write. Import shows a plan the user ticks:
-// from the user's own export everything starts ticked; from someone else, memory and routines start unticked and
-// nothing is ever offered to shared memory (another person's facts are not the user's). Routines arrive paused and
-// carry no triggers; plugins are matched to connectors by id. Export writes the bot's profile, notes, skills and
-// routines' prompts; parseRecipe reads it back unchanged. Copied from the Worker's recipes/recipes.ts unchanged.
+// Recipes: the portable bot JSON other bot apps read and write. Import shows a plan the user ticks: from the user's own
+// export everything starts ticked; from someone else, memory and routines start unticked and nothing is ever offered to
+// shared memory (another person's facts are not the user's). Routines arrive paused and carry no triggers; plugins are
+// matched to connectors by id. Export writes the bot's profile, notes, skills and routines' prompts; parseRecipe reads
+// it back unchanged.
 import { parseRecipe, type Recipe } from "@knightcode/bots-protocol";
 
 export interface PlanItem<T> {

@@ -1,10 +1,10 @@
-// Which of an account's bots a message in one of its shared chats is for (spec section 10). A chat app or the
-// account's mail address is linked once per account, not once per bot, so each message is routed: a chat the owner
-// pinned goes to its bot; a message that names a bot ("@Ada", "Ada, ...") goes to it; anything else is read by the
-// router model against what each bot is for, the apps it can use, and who the owner was talking to. The router never
-// decides by guessing: an answer that does not parse, names no bot of the account, is unsure, fails or takes too long
-// stays with the bot of a conversation still going on, else lands on the account's main bot, and says why in the
-// log. The model call is injected, so the decision is a plain function the tests drive without a network.
+// Which of an account's bots a message in one of its shared chats is for. A chat app or the account's mail address is
+// linked once per account, not once per bot, so each message is routed: a chat the owner pinned goes to its bot; a
+// message that names a bot ("@Ada", "Ada, ...") goes to it; anything else is read by the router model against what each
+// bot is for, the apps it can use, and who the owner was talking to. The router never decides by guessing: an answer
+// that does not parse, names no bot of the account, is unsure, fails or takes too long stays with the bot of a
+// conversation still going on, else lands on the account's main bot, and says why in the log. The model call is
+// injected, so the decision is a plain function the tests drive without a network.
 import type { ModelRef } from "@knightcode/bots-protocol";
 import type { Database, Sql } from "@knightcode/bots-ports";
 import { AccountState } from "../account/state.ts";

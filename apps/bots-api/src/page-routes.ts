@@ -1,7 +1,6 @@
-// The pages routes (spec section 19): the account's pages, their versions, pins and share links, a page's buttons, and
-// the Markdown export into the file store. Copied from the Worker's api/work.ts (listPages to exportPage) and the user
-// object's page methods; their edges changed to bots-core's page store in the account's scope. Every change tells the
-// account's clients which version of the page is now current (version 0: deleted).
+// The pages routes: the account's pages, their versions, pins and share links, a page's buttons, and the Markdown
+// export into the file store. Every change tells the account's clients which version of the page is now current
+// (version 0: deleted).
 import type { Principal } from "@knightcode/bots-core/auth";
 import { getApproval, gate } from "@knightcode/bots-core/approvals";
 import { putFile } from "@knightcode/bots-core/files";
@@ -96,7 +95,7 @@ export const PAGE_HANDLERS: Handlers = {
 			const { rows } = await deps.database.account(principal.accountId, (sql) =>
 				sql.query<{ bot_id: string }>("SELECT bot_id FROM routines WHERE id = $1", [routineId]),
 			);
-			// Only a routine of the page's own bot, as the Worker's bot object ran it.
+			// Only a routine of the page's own bot.
 			if (rows[0]?.bot_id !== page.ownerBotId) throw notFound(`routine ${routineId}`);
 			const run = await ROUTINE_HANDLERS.testRoutine!(deps, principal, { id: routineId });
 			return { runId: run.id };
@@ -116,7 +115,7 @@ export const PAGE_HANDLERS: Handlers = {
 		await inPages(deps, principal, (pages) => pages.setShare(id, access));
 		return shareOf(deps, principal, id);
 	},
-	/** Both formats export Markdown, as on the Worker (a PDF renderer is owed). */
+	/** Both formats export Markdown. */
 	exportPage: async (deps, principal, { id }) => {
 		const page = await pageOf(deps, principal, id);
 		const file = await putFile(deps.files, principal.accountId, { name: `${page.title}.md`, kind: "bot-output", botId: page.ownerBotId, mime: "text/markdown" }, pageMarkdown(page));

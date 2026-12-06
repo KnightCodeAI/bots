@@ -1,6 +1,5 @@
 // HTTP/1.1 over a raw connection the desktop app makes (local models): the request as bytes, and a reader for the
 // answer that copes with it arriving in any pieces, with a length, in chunks, or ending when the connection closes.
-// Copied from the Worker's desktop/http-tunnel.ts unchanged.
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();

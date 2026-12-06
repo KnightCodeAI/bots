@@ -1,10 +1,8 @@
-// GitHub through the "KnightCode Bots" GitHub App (spec section 12): signed webhook events for pull requests, reviews,
-// comments, issues and CI, filtered by repository, event, branch and (optionally) the GitHub users who acted. An
-// installation is bound to the account whose GitHub sign-in installed it; its events reach only that account's
-// routines. Copied from the Worker's routines/github-app.ts (eventName, describe, recordInstallation, the adapter's
-// verify and matches); its edges changed from `env` and D1 to arguments and `Sql`. Posting as the app is the
-// source-control provider's (bots-adapters). A pull request a coding run opened, merged or closed, names the bot whose
-// card says so (`codingPull`).
+// GitHub through the "KnightCode Bots" GitHub App: signed webhook events for pull requests, reviews, comments, issues
+// and CI, filtered by repository, event, branch and (optionally) the GitHub users who acted. An installation is bound
+// to the account whose GitHub sign-in installed it; its events reach only that account's routines. Posting as the app
+// is the source-control provider's (bots-adapters). A pull request a coding run opened, merged or closed, names the bot
+// whose card says so (`codingPull`).
 import type { Trigger } from "@knightcode/bots-protocol";
 import type { Sql } from "@knightcode/bots-ports";
 import { hmacHex, sameSignature } from "../channels/slack-events.ts";
@@ -54,7 +52,7 @@ function describe(name: string, payload: Payload): { title: string; text: string
 	const repo = payload.repository?.full_name as string;
 	const pr = payload.pull_request ?? (payload.issue?.pull_request ? payload.issue : undefined);
 	const issue = payload.issue;
-	const user = (payload.sender?.login as string | undefined) ?? undefined;
+	const user = payload.sender?.login as string | undefined;
 	const branch = (payload.pull_request?.base?.ref ?? payload.check_suite?.head_branch) as string | undefined;
 	const number = pr?.number ?? issue?.number;
 	const title = `${name} ${number ? `#${number} ` : ""}in ${repo}`;

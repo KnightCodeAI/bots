@@ -2,7 +2,6 @@
 // and KnightCode when they are missing, clones the repository with a token limited to it, runs KnightCode headless with
 // the cloud sign-in extension, commits as the bot, pushes the branch, and reports back. Every input arrives in the
 // environment; nothing secret is written into the repository, and the access token file is removed at the end.
-// Copied from the Worker's coding/run-script.ts unchanged.
 
 /** Pinned so every run is the same program; moved deliberately. */
 export const CLI_VERSION = "0.23.10";

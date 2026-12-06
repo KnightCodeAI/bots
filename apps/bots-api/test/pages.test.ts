@@ -1,8 +1,6 @@
-// Pages on Node (node-runtime.md section 11.8), against a real Postgres (skipped without BOTS_TEST_DATABASE_URL): the
-// store's versions and who may edit, the Library's pin, delete and share link (and the shared page's address), the
-// bot's save_page and read_page, a widget refreshed by its routine's run, a button's app action, and the Markdown
-// export. From the Worker's pages.test.ts (its second and last cases), the page half of api.test.ts "pins and deletes a
-// page, and pins a file" and tools.test.ts's save_page; the user object's calls became the routes and the page store.
+// Pages, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL): the store's versions and who may edit, the
+// Library's pin, delete and share link (and the shared page's address), the bot's save_page and read_page, a widget
+// refreshed by its routine's run, a button's app action, and the Markdown export.
 import { ComposioClient } from "@knightcode/bots-adapters/providers/integration/composio";
 import { PageStore } from "@knightcode/bots-core/pages";
 import { hostEntries } from "@knightcode/bots-core/threads";

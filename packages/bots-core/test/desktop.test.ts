@@ -1,6 +1,5 @@
 // The desktop link's pure parts: the HTTP reader for a raw connection the desktop app makes (answers arrive in any
-// pieces), the request it writes, and Tailscale's single-use key and join script. From the Worker's http-tunnel.test.ts
-// and desktop-link.test.ts (its Tailscale case).
+// pieces), the request it writes, and Tailscale's single-use key and join script.
 import { expect, it } from "vitest";
 import { BOT_TAG, ephemeralKey, HttpResponseReader, joinScript, requestBytes } from "../src/desktop/index.ts";
 

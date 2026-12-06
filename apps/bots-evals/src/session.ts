@@ -1,13 +1,3 @@
-// Copyright 2026 n8n GmbH
-// Modifications copyright 2026 KnightCode contributors
-//
-// Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
-// the License. You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
-// an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
-// specific language governing permissions and limitations under the License.
-
 // The simulated owner: it sends a message, then waits for
 // the bot to settle, answering what the bot asks on the way: an approval card from the script's `approve`, a question
 // card from its scripted answers or else the persona model, and, once the bot stops, a follow-up only when the persona
@@ -269,7 +259,7 @@ export async function openSession(
 		const read = async (route: string) => {
 			const response = await client.request("GET", route);
 			if (response.status >= 400) throw new Error(`${route} failed (${response.status}).`);
-			return response.body as any;
+			return response.body;
 		};
 		const account = async () => {
 			const { name, timeZone, defaultModel, helperModels, keptOutApps, usageCaps } = await read("/api/account");

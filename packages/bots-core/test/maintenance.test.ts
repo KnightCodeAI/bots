@@ -1,6 +1,5 @@
 // Update on a sleeping computer: a machine that kept its memory asleep holds everything since its last save, so it is
-// woken and saved before it is rebuilt. Rebuilding it unsaved once took a week of files with it. From the Worker's
-// maintenance.test.ts, unchanged apart from the imports.
+// woken and saved before it is rebuilt. Rebuilding it unsaved once took a week of files with it.
 import { expect, it } from "vitest";
 import { runMaintenance } from "../src/computers/maintenance.ts";
 import type { ComputerProvider } from "../src/computers/provider.ts";

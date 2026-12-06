@@ -1,6 +1,6 @@
-// How each bot's Chrome starts (spec section 7). One persistent profile per bot, never shared; one fingerprint per
-// profile (a fixed window, language and time zone, matched to the exit address when one is set); WebRTC only through
-// the proxy; QUIC off when proxied, so every connection takes the proxy; the debugging port on loopback only.
+// How each bot's Chrome starts. One persistent profile per bot, never shared; one fingerprint per profile (a fixed
+// window, language and time zone, matched to the exit address when one is set); WebRTC only through the proxy; QUIC off
+// when proxied, so every connection takes the proxy; the debugging port on loopback only.
 
 export interface ChromeOptions {
 	profileDir: string;

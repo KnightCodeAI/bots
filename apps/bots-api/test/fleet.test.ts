@@ -1,10 +1,7 @@
-// Helpers and the management tools on Node (node-runtime.md section 11.11), against a real Postgres (skipped without
-// BOTS_TEST_DATABASE_URL): a helper's answer and its card, the management tools offered in the owner's runs and taken
-// away in an email-started one, a managed bot's instructions and model changed only with the owner's approval,
-// archiving only the bots a manager manages, the owner's apps told of what a manager made, and no push for a run
-// another bot started. From the Worker's helpers-card.test.ts, team.test.ts (its fleet cases), work-tools.test.ts
-// ("lets a manager archive") and push.test.ts (its fourth case); the bot objects' calls became the routes, the socket,
-// the email hook and the tools as the bot's extension holds them.
+// Helpers and the management tools, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL): a helper's answer
+// and its card, the management tools offered in the owner's runs and taken away in an email-started one, a managed
+// bot's instructions and model changed only with the owner's approval, archiving only the bots a manager manages, the
+// owner's apps told of what a manager made, and no push for a run another bot started.
 import {
 	type BotActionsConfig,
 	type BotInboxConfig,
@@ -27,7 +24,7 @@ import { accountWithBot, type ApiHarness, type Browser, openApiHarness, postMail
 import { type PushSubscriber, pushSubscriber } from "./support/push-subscriber.ts";
 
 const MAIL_SECRET = "test-inbound-mail-secret";
-/** The Worker test's VAPID keys (test values only). */
+/** VAPID keys for tests only. */
 const VAPID = {
 	publicKey: "BLtNfT_HbYjlAJeSSN1IjVrICQmZ2Znziz4jjHPJpULIhKlS0_2uTcl_iSQdIerJOcTmWH4658kCIXfzeNvIiWI",
 	privateKey: "e_yON4PMcfC5CstZ_Aye7dvjIitnKezFUJ0amJbNK-o",
@@ -121,7 +118,7 @@ describe.skipIf(!testServerUrl)("fleet", () => {
 			return held ? offeredToolNames(held) : [];
 		};
 		await expect.poll(offered, { timeout: 20_000 }).toEqual(expect.arrayContaining([...FLEET_TOOL_NAMES]));
-		// The owner's run answered (as the Worker's test waited for its answer) before the email arrives.
+		// The owner's run answered before the email arrives.
 		await expect.poll(() => socket.messages(chief.id).at(-1), { timeout: 20_000 }).toBe("assistant: ok");
 		// Someone the account's bots wrote to: only a known sender's mail starts a run.
 		await harness.database.query("INSERT INTO mail_sends (account_id, recipient, day, is_new, at) VALUES ($1, $2, '2026-01-01', true, 0)", [accountId, "someone@example.com"]);

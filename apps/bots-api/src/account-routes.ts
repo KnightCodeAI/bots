@@ -1,7 +1,5 @@
-// The account's passkeys and search (spec sections 15 and 21): registering a passkey (the ceremony's options, then the
-// browser's answer, named by the owner), removing one, and searching the account's bots, their chats, pages and skills.
-// Copied from the Worker's api/account.ts (beginPasskey, addPasskey, deletePasskey, search) and the bot and user
-// objects' searchThread and searchAccount; their edges changed to the account's Postgres scope and the bots' stored views.
+// The account's passkeys and search: registering a passkey (the ceremony's options, then the browser's answer, named by
+// the owner), removing one, and searching the account's bots, their chats, pages and skills.
 import { beginPasskey, finishPasskey } from "@knightcode/bots-adapters";
 import { SettingsStore } from "@knightcode/bots-core/bots";
 import { PageStore } from "@knightcode/bots-core/pages";

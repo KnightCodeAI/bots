@@ -1,10 +1,8 @@
-// The management tools' work on Node (spec section 11): any bot lists the owner's bots and groups, creates bots
-// it then manages, makes and changes groups, orders the sidebar, edits a managed bot's profile, schedules routines for
-// it and archives it; replacing its instructions or changing its model always goes to the owner as an approval, and is
-// applied when allowed. The tools are offered only in runs the owner started that outside text has not touched, and
-// refuse when outside text entered the run since. Copied from the Worker's BotObject (#fleet, #fleetAdapter,
-// #offerFleet, offeredToolNames, claimManaged, managerUpdate, createManagedRoutine); their edges changed from object
-// stubs and D1 to the account's Postgres scope, the account's events and the bot's queued inputs.
+// The management tools' work: any bot lists the owner's bots and groups, creates bots it then manages, makes and
+// changes groups, orders the sidebar, edits a managed bot's profile, schedules routines for it and archives it;
+// replacing its instructions or changing its model always goes to the owner as an approval, and is applied when
+// allowed. The tools are offered only in runs the owner started that outside text has not touched, and refuse when
+// outside text entered the run since.
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import type { WriteAdapter } from "@knightcode/bots-core/actions";
 import { gate, isOutside } from "@knightcode/bots-core/approvals";
@@ -103,7 +101,7 @@ export function fleetDeps(config: BotActionsConfig, accountId: string, botId: st
 			const created = await inAccount(async (sql) => {
 				if (await nameTaken(sql, input.name))
 					throw new Error(`The owner already has a bot called ${input.name.trim()}; choose another name.`);
-				// On the manager's model, as the Worker's claimManaged made it.
+				// On the manager's model.
 				const model = await botModel(sql, botId);
 				return createBot(
 					sql,
@@ -133,7 +131,7 @@ export function fleetDeps(config: BotActionsConfig, accountId: string, botId: st
 			const members = [...new Set(input.members.map((ref) => resolve(ref)!))];
 			if (members.length < MIN_MEMBERS) throw new Error("A group has 2 to 10 bots.");
 			const leadId = input.lead ? resolve(input.lead)! : members[0]!;
-			// The Worker stored `rules` but nothing read them; a group here has none (decision 70).
+			// A group has no rules.
 			const group = await inAccount(async (sql) => {
 				const existing = input.groupId ? await groupOf(sql, accountId, input.groupId) : undefined;
 				if (input.groupId && !existing) throw new Error(`No group ${input.groupId}.`);

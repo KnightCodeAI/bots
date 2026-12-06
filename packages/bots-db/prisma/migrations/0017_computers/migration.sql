@@ -1,6 +1,6 @@
--- Computers (node-runtime.md section 11.14): the Worker's ComputerObject tables, each row with its account and the
--- computer's name (the account's shared computer is named by the account id, a bot's own by the account and the bot;
--- bots-core's computers/identity.ts). `leases` became `computer_holds`: `leases` is bots-db's lease primitive.
+-- Computers, each row with its account and the computer's name (the account's shared computer is named by the account
+-- id, a bot's own by the account and the bot; bots-core's computers/identity.ts). A computer's holds are
+-- `computer_holds`; `leases` is bots-db's lease primitive.
 
 -- The computer's own values: its state, why it stopped, its block of time, its provider's handle, its setup script.
 CREATE TABLE computer_meta (

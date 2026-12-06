@@ -1,8 +1,8 @@
-// Linking a chat to an account (spec section 10): the user gets a code in Settings and sends it to the KnightCode Bots
-// Telegram bot (or mentions the Slack app with it) within ten minutes. Codes are single-use and stored hashed. Slack
-// DMs are linked from Settings ("Link DMs"). A link makes the chat the account's: each message goes to the bot it is
-// for (router.ts), unless the owner pinned the chat to one bot. Issuing runs in the account's scope; consuming and
-// routing run in the system scope, since a webhook does not know the account until the row says.
+// Linking a chat to an account: the user gets a code in Settings and sends it to the KnightCode Bots Telegram bot (or
+// mentions the Slack app with it) within ten minutes. Codes are single-use and stored hashed. Slack DMs are linked from
+// Settings ("Link DMs"). A link makes the chat the account's: each message goes to the bot it is for (router.ts),
+// unless the owner pinned the chat to one bot. Issuing runs in the account's scope; consuming and routing run in the
+// system scope, since a webhook does not know the account until the row says.
 import type { Sql } from "@knightcode/bots-ports";
 import { sha256 } from "../auth/util.ts";
 import type { ChannelId, StoredLink } from "./contract.ts";

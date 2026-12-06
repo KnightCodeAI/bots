@@ -1,9 +1,8 @@
--- Teaching a task by showing it (spec section 18): the owner's demonstration on the bot's control screen, recorded step
--- by step (the input event, a screenshot and the page's element snapshot) until the owner stops it and the bot drafts
--- a skill. One session at a time per bot; the recording is deleted once its draft is saved or discarded. Protected
--- input is never stored. The Worker's per-bot teach_sessions and teach_steps tables, each row with its account.
--- `typing` is text the owner has typed since the last step, which the screen (in any process) keeps here so stopping
--- records it as the last step.
+-- Teaching a task by showing it: the owner's demonstration on the bot's control screen, recorded step by step (the
+-- input event, a screenshot and the page's element snapshot) until the owner stops it and the bot drafts a skill. One
+-- session at a time per bot; the recording is deleted once its draft is saved or discarded. Protected input is never
+-- stored. Each row carries its account. `typing` is text the owner has typed since the last step, which the screen (in
+-- any process) keeps here so stopping records it as the last step.
 CREATE TABLE teach_sessions (
   id text PRIMARY KEY,
   account_id text NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,

@@ -1,9 +1,7 @@
-// Billing on Node (node-runtime.md section 11.12), against a real Postgres (skipped without BOTS_TEST_DATABASE_URL) and
-// the Stripe emulator: Stripe's webhook (a forged signature, a replay), top-ups with their receipt and refunds, the
-// trial's limits, the plan's dates, a lapsed plan stopping routines, usage per bot, routine and model (and a real run's
-// usage on the usage page), and refunds and old events applied once. From the Worker's billing.test.ts (its first
-// seven cases; the last two are the Stripe provider's, in bots-adapters); the user object's calls became bots-core's
-// billing in the account's scope, the webhook route and the billing routes.
+// Billing, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL) and the Stripe emulator: Stripe's webhook
+// (a forged signature, a replay), top-ups with their receipt and refunds, the trial's limits, the plan's dates, a
+// lapsed plan stopping routines, usage per bot, routine and model (and a real run's usage on the usage page), and
+// refunds and old events applied once.
 import { applyBilling, balance, billingChanges, billingView, computerHoursCredits, PLAN, plan, recordUsage, reserveFor, type StripeEvent, usageSummary } from "@knightcode/bots-core/billing";
 import { hmacHex } from "@knightcode/bots-core/channels";
 import { linkBank } from "@knightcode/bots-core/payments";
@@ -95,10 +93,17 @@ describe.skipIf(!testServerUrl)("billing", () => {
 		const billing = (await (await client.get("/api/billing")).json()) as Billing;
 		expect(billing.receipts).toEqual([{ id: "topup:pi_5", at: expect.any(Number), amount: 5, fee: 0.45, credited: 4.13 }]);
 		expect(billing.credits).toBe(4.13);
-		// A refund comes off once.
-		await apply(account, event("charge.refunded", { id: "ch_5", amount_refunded: 500, metadata: { account } }));
-		await apply(account, event("charge.refunded", { id: "ch_5", amount_refunded: 500, metadata: { account } }));
-		expect(await credits(account)).toBe(413 - Math.floor(500 / 1.1));
+		// A refund comes off once, and takes back what the payment credited: half of it for half the charge, then the rest.
+		const refund = async (total: number) => {
+			const refunded = event("charge.refunded", { id: "ch_5", amount: 500, amount_refunded: total, payment_intent: "pi_5", metadata: { account } });
+			const refundChanges = await billingChanges(refunded, { fee: async (intent) => (intent === "pi_5" ? 45 : 0) });
+			await inAccount(account, (sql) => applyBilling(sql, account, refundChanges!.changes));
+		};
+		await refund(250);
+		expect(await credits(account)).toBe(413 - Math.floor((413 * 250) / 500));
+		await refund(500);
+		await refund(500);
+		expect(await credits(account)).toBe(0);
 		// Checkout against the Stripe emulator; the route refuses less than $5 as the protocol does.
 		const billingApi = new StripeBilling({ secretKey: STRIPE_KEY, apiUrl: stripe.url, topUpProduct });
 		await expect(billingApi.checkoutTopUp({ accountId: account, amountCents: 400, returnUrl: "https://bots.knightcode.dev/billing" })).rejects.toThrow(TopUpTooSmall);

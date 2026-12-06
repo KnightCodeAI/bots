@@ -1,6 +1,6 @@
--- The desktop app's sign-in (spec section 14): a signed-in browser hands the app a one-time code for the state the app
--- chose, which the app trades for a session within five minutes. Only the code's hash is stored. The trade runs in the
--- system scope, before the app has any session.
+-- The desktop app's sign-in: a signed-in browser hands the app a one-time code for the state the app chose, which the
+-- app trades for a session within five minutes. Only the code's hash is stored. The trade runs in the system scope,
+-- before the app has any session.
 CREATE TABLE desktop_codes (
   code_hash text PRIMARY KEY,
   account_id text NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,

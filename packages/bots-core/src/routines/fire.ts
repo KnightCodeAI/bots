@@ -1,7 +1,6 @@
-// How a routine fires (spec sections 12 and 24): which event a routine takes, what its run is told, the request id that
-// makes firing the same deadline or event twice one input, and how runs appear in Activity. Copied from the Worker's
-// BotObject (routineEvent, #fireRoutine's input, #clientRunsFor) and its constants; the state it keeps (other bots'
-// posts held for the next person's message) moved from the object's meta to `bot_meta`.
+// How a routine fires: which event a routine takes, what its run is told, the request id that makes firing the same
+// deadline or event twice one input, and how runs appear in Activity. Other bots' posts held for the next person's
+// message are kept in `bot_meta`.
 import { isReminder, type Routine, type Run, type RunStatus, type Trigger } from "@knightcode/bots-protocol";
 import type { Sql } from "@knightcode/bots-ports";
 import { digestOf } from "../approvals/approvals.ts";
@@ -24,7 +23,7 @@ export const HELD_BOT_POSTS = 20;
 /** A failed run is tried again after these pauses; one more failure pauses the routine. */
 export const ROUTINE_RETRY_MS = [60_000, 5 * 60_000];
 export const ROUTINE_MAX_FAILURES = ROUTINE_RETRY_MS.length + 1;
-/** Runs one routine may start in a minute; more are dropped (the Worker's ACCOUNT_LIMITS.triggersPerMinute). */
+/** Runs one routine may start in a minute; more are dropped. */
 export const TRIGGERS_PER_MINUTE = 30;
 
 /** One firing: when, its title in run history, what started it, how late it is, and the event it carries. */

@@ -1,6 +1,5 @@
--- Skills (spec section 18), for node-runtime.md phase 3b: the account's skills library (the user object's `skills`)
--- and each skill's files (`skill_files`, the body as bytea instead of a SQLite BLOB). A bot's own skill names its bot;
--- an app's skill its app. Files go with their skill.
+-- Skills: the account's skills library (`skills`) and each skill's files (`skill_files`, the body as bytea). A bot's
+-- own skill names its bot; an app's skill its app. Files go with their skill.
 
 CREATE TABLE skills (
   id text PRIMARY KEY,

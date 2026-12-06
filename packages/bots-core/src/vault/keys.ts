@@ -1,7 +1,6 @@
-// The key-encryption key and each account's data key (spec section 21). The KEK is ENCRYPTION_KEY, 32 bytes base64,
-// read by the composition root (the Worker read it from Secrets Store, or TEST_KEK in tests). Each account's data key
-// is created on first use and stored wrapped by the KEK in `account_keys`; the first stored key wins, so two processes
-// creating one at once agree. Copied from the Worker's env.ts getKek and UserObject #key.
+// The key-encryption key and each account's data key. The KEK is ENCRYPTION_KEY, 32 bytes base64, read by the
+// composition root. Each account's data key is created on first use and stored wrapped by the KEK in `account_keys`;
+// the first stored key wins, so two processes creating one at once agree.
 import type { Sql } from "@knightcode/bots-ports";
 import { createDataKey, unwrapDataKey } from "./envelope.ts";
 

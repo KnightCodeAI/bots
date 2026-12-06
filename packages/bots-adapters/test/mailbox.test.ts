@@ -37,7 +37,7 @@ describe.skipIf(!testServerUrl)("mailbox", () => {
 			inboxTools({ database: db, accountId: ACCOUNT, botId }, sleep as never).map((tool) => [tool.name, tool]),
 		);
 	const call = async (botId: string, name: string, args: Record<string, unknown>, sleep?: () => Promise<unknown>) => {
-		const result = (await (tools(botId, sleep)[name] as any).execute(args, {} as never)) as {
+		const result = (await tools(botId, sleep)[name]!.execute(args as never, {} as never, undefined as never)) as {
 			output: { text: string }[];
 			isError?: boolean;
 		};

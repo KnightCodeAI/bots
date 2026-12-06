@@ -1,8 +1,6 @@
-// The provider layer (spec section 7): everything the computer needs from whatever runs the machine (E2B, or Docker on
-// the host). Copied from the Worker's computer/provider.ts; three changes: what the computer object asked with
-// `instanceof E2BComputerProvider` (a machine that pauses with its memory, and waking it, the screen's modules) are
-// members here, a screen's VNC stream is a small channel rather than a Workers socket, and screen URLs are issued by
-// the computers' screens, not the provider. The in-memory fake is bots-adapters' (testing).
+// The provider layer: everything the computer needs from whatever runs the machine (E2B, or Docker on the host). The
+// in-memory fake is bots-adapters' (testing). A screen's VNC stream is a small channel, and screen URLs are issued by
+// the computers' screens, not the provider.
 import type { Transport } from "@knightcode/env";
 import type { BrowserRequest, BrowserResult, DesktopRequest, DesktopResult } from "./browser-tools.ts";
 

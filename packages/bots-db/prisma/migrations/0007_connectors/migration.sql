@@ -1,10 +1,9 @@
--- Connectors (spec section 9), for node-runtime.md phase 3b. `integration_accounts` lists the connections the
--- integration provider (Composio) holds for an account, newest last per app, so a disconnect or the account's
--- deletion can revoke every one of them there; `seq` orders them as the Worker's D1 rowid did. `plugin_catalog` is the
--- global index of the official plugin marketplaces, written by the worker's daily job and read by every account;
--- `global_docs` holds the provider's app list, one stored copy every process reads (the Worker kept it per object).
--- Everything else a connection has (its status, permissions, usage note, an MCP server's address and tools) is in the
--- account's documents; secrets are sealed in `provider_credentials` as `app:<id>`.
+-- Connectors. `integration_accounts` lists the connections the integration provider (Composio) holds for an account,
+-- newest last per app, so a disconnect or the account's deletion can revoke every one of them there; `seq` orders them.
+-- `plugin_catalog` is the global index of the official plugin marketplaces, written by the worker's daily job and read
+-- by every account; `global_docs` holds the provider's app list, one stored copy every process reads. Everything else a
+-- connection has (its status, permissions, usage note, an MCP server's address and tools) is in the account's
+-- documents; secrets are sealed in `provider_credentials` as `app:<id>`.
 
 CREATE TABLE integration_accounts (
   connected_account_id text PRIMARY KEY,

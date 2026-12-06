@@ -1,7 +1,7 @@
-// The integration provider (spec section 9): the long-tail source of the connector catalog. Its apps become catalog
-// entries, a connection is started on the provider's hosted sign-in page (or with the owner's API key) and the
-// provider keeps the credential, and a bot's tool calls pass through it with the owner's connected account. Composio
-// is the one provider (bots-adapters/src/providers/integration/composio); tests run its emulator.
+// The integration provider: the long-tail source of the connector catalog. Its apps become catalog entries, a
+// connection is started on the provider's hosted sign-in page (or with the owner's API key) and the provider keeps the
+// credential, and a bot's tool calls pass through it with the owner's connected account. Composio is the one provider
+// (bots-adapters/src/providers/integration/composio); tests run its emulator.
 import type { CatalogEntry } from "@knightcode/bots-protocol";
 
 /** One tool of an app, as the provider describes it. */

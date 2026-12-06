@@ -1,7 +1,6 @@
-// The account's security log: sign-ins, credentials added, used and removed, apps and servers connected, approval
-// rules changed, sign-ins handed to coding runs, data exported. One line each, never a secret's value; the newest
-// 2,000 are kept. The owner reads it under Activity. Copied from the Worker's user/audit.ts; its edge changed from the
-// user object's SQLite to the account's Postgres scope.
+// The account's security log: sign-ins, credentials added, used and removed, apps and servers connected, approval rules
+// changed, sign-ins handed to coding runs, data exported. One line each, never a secret's value; the newest 2,000 are
+// kept. The owner reads it under Activity.
 import type { SecurityEvent } from "@knightcode/bots-protocol";
 import type { Sql } from "@knightcode/bots-ports";
 

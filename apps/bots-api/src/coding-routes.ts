@@ -1,8 +1,5 @@
-// The coding runs' routes (spec section 12): Settings > Coding (the model coding runs use, the signed-in providers, the
-// GitHub App's installations) and the owner's Stop; the two routes a run on the computer calls are app.ts's
-// (`mountCodingRuns`). Copied from the Worker's api/settings.ts (getCodingSettings, setCodingModel) and the user
-// object's codingSettings; their edges changed to bots-core's runs, the account's credential store and the GitHub
-// provider.
+// The coding runs' routes: Settings > Coding (the model coding runs use, the signed-in providers, the GitHub App's
+// installations) and the owner's Stop; the two routes a run on the computer calls are app.ts's (`mountCodingRuns`).
 import { type BotCodingConfig, stopCodingRun } from "@knightcode/bots-adapters";
 import { appUrl, installationDetails, userInstallations } from "@knightcode/bots-adapters/providers/source-control/github";
 import type { Principal } from "@knightcode/bots-core/auth";

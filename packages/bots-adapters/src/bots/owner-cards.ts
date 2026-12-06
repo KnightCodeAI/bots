@@ -1,9 +1,7 @@
-// Cards that wait for the owner, from any process (spec section 20): ask_owner and request_takeover's edges (the chat
-// shows the card, the owner's devices and waiting chat apps hear of it, a takeover keeps the computer awake) and the
-// owner's answer from either socket (or a typed reply to an open question), which clears the inbox item, lets the
-// computer go and tells the bot. Copied from the Worker's BotObject (#cardTools, #waitForOwner, #holdForTakeover,
-// #releaseTakeover, answerOwnerCard); the hold renewed on the object's alarm became one hold that lasts as long as the
-// request does.
+// Cards that wait for the owner, from any process: ask_owner and request_takeover's edges (the chat shows the card, the
+// owner's devices and waiting chat apps hear of it, a takeover keeps the computer awake) and the owner's answer from
+// either socket (or a typed reply to an open question), which clears the inbox item, lets the computer go and tells the
+// bot. A takeover's hold lasts as long as the request does.
 import { meta, setMeta } from "@knightcode/bots-core/bots";
 import { answeredCard, answerNote, ownerCardTools } from "@knightcode/bots-core/inbox";
 import { cardAnswerNote, hostEntries, patchCard } from "@knightcode/bots-core/threads";

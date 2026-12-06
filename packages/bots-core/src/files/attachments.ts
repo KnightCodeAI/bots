@@ -1,8 +1,7 @@
-// The owner's message with the files they attached (spec section 8): their own uploads only, images as image blocks
-// when the model takes images, small text files inline. Anything else (a PDF, a Word, PowerPoint or Excel file, a large
-// text) is copied onto the bot's computer when it has one, so it opens it with its own tools; otherwise it is named so
-// the bot can say what it cannot open.
-// Copied from the Worker's BotObject #withAttachedFiles; its edges changed from the user object to the file store.
+// The owner's message with the files they attached: their own uploads only, images as image blocks when the model takes
+// images, small text files inline. Anything else (a PDF, a Word, PowerPoint or Excel file, a large text) is copied onto
+// the bot's computer when it has one, so it opens it with its own tools; otherwise it is named so the bot can say what
+// it cannot open.
 import type { UserInput } from "@knightcode/durable";
 import { type AttachedFile, withAttachments } from "../threads/reply-context.ts";
 import { type FileStore, getFile } from "./files.ts";

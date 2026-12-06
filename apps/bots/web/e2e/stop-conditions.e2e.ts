@@ -1,5 +1,5 @@
-// apps/bots/web/e2e/stop-conditions.e2e.ts: the spec's Stop condition, one test per item, against the real Worker
-// (wrangler dev), the emulated services and the fake model server. BOTS_BACKEND=real only.
+// apps/bots/web/e2e/stop-conditions.e2e.ts: the spec's Stop condition, one test per item, against the real Worker (the
+// API and the worker), the emulated services and the fake model server. BOTS_BACKEND=real only.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer as createHttpServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -158,7 +158,7 @@ test("They create a PR-review bot, install the GitHub App, and a new PR receives
 			grant: { actions: ["github.comment"], targets: ["ada-test/widgets"], limits: {} },
 			active: true,
 		});
-		// The app is installed on ada-test's account: GitHub tells the Worker who installed it.
+		// The app is installed on ada-test's account: GitHub tells the API who installed it.
 		const user = (await (await context.request.get(`${github}/users/ada-test`)).json()) as { id: number };
 		expect((await postGitHub(context.request, "installation", { action: "created", installation: { id: 7701 }, sender: { id: user.id, login: "ada-test" } })).ok()).toBe(true);
 		await script(context.request, {
@@ -364,7 +364,7 @@ test("A Chief of Staff bot creates a bot and edits its instructions only after a
 		[chief.name]: [
 			{ tool: "tool_search", args: { query: "create_bot replace_instructions" } },
 			{ tool: "create_bot", args: { name: scribeName, purpose: "Takes meeting notes", instructions: "Take notes." } },
-			// The approval card ends the turn (decision 2026-11-23): no words follow it in this run.
+			// The approval card ends the turn: no words follow it in this run.
 			{ tool: "replace_instructions", args: { botId: "{{last.id}}", instructions: "Take notes as short bullet points.", readVersion: 1 } },
 		],
 	});
@@ -451,7 +451,7 @@ test.describe("a bot with a long past", () => {
 	});
 });
 
-test("Killing the Worker mid-run resumes the run, and no email or comment is sent twice", async ({ context, page }) => {
+test("Killing the API mid-run resumes the run, and no email or comment is sent twice", async ({ context, page }) => {
 	test.setTimeout(240_000);
 	const api = apiOf(context.request);
 	const tag = Date.now().toString(36).slice(-4);
@@ -465,7 +465,7 @@ test("Killing the Worker mid-run resumes the run, and no email or comment is sen
 	await page.goto(`/bots/${bot.id}`);
 	await page.getByRole("textbox", { name: "Message" }).fill("Tell the team the release is out");
 	await page.getByRole("textbox", { name: "Message" }).press("Enter");
-	// The mail went, and the reply after it is streaming: kill the Worker now.
+	// The mail went, and the reply after it is streaming: kill the API now.
 	await until(async () => sentMail().some((mail) => mail.to.includes(recipient)), "the email");
 	await until(async () => (await modelRequests(context.request)).some((request) => request.bot === bot.name && request.tool !== undefined && request.end === undefined), "the reply streaming");
 	killWorker();

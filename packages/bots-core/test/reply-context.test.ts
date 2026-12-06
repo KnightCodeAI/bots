@@ -1,5 +1,4 @@
-// What a bot's chat row says it is doing, and the reply and quote carried in a message: from the Worker's
-// reply-context.test.ts and running-activity.test.ts, unchanged apart from the imports.
+// What a bot's chat row says it is doing, and the reply and quote carried in a message.
 import { AssistantEntry, type EntryRecord, type LiveState, UserEntry } from "@knightcode/durable";
 import { describe, expect, it } from "vitest";
 import { runningActivity } from "../src/threads/live-view.ts";

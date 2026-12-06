@@ -1,6 +1,4 @@
-// The account as the client sees it, and its getting-started checklist and catch-up. Copied from the Worker's
-// UserObject (account, updateAccount, onboarding, markOnboarding, catchUpNow, touch); the plan and the inbox
-// arrive with billing and the inbox topics in phase 3b, so a new account reads as on no plan with nothing waiting.
+// The account as the client sees it, and its getting-started checklist and catch-up.
 import { type Account, KEPT_OUT_MAX, keptOutAppName, type Onboarding } from "@knightcode/bots-protocol";
 import type { Sql } from "@knightcode/bots-ports";
 import { capLimits } from "../billing/caps.ts";

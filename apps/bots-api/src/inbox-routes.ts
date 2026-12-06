@@ -1,7 +1,4 @@
-// The inbox routes (spec sections 15 and 20): the inbox and tasks, the catch-up after time away and Web Push
-// subscriptions. Copied from the Worker's api/work.ts (listInbox to updateTask), api/account.ts (getCatchUp) and
-// worker.ts (the push routes); their edges changed to
-// bots-core's inbox in the account's scope and the inbox's edges (needs-you events, the owner's pushes).
+// The inbox routes: the inbox and tasks, the catch-up after time away and Web Push subscriptions.
 import type { Principal } from "@knightcode/bots-core/auth";
 import { touch } from "@knightcode/bots-core/account";
 import { addSubscription, AWAY_MS, Inbox, type PushSubscription, removeSubscription } from "@knightcode/bots-core/inbox";

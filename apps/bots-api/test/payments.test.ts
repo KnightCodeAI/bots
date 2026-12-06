@@ -1,13 +1,10 @@
-// Payments and bank data on Node (node-runtime.md section 11.12), against a real Postgres (skipped without
-// BOTS_TEST_DATABASE_URL), the Stripe emulator and the Plaid emulator: a purchase's passkey (another approval's, an
-// unknown key, a replay), the bot's limits refusing before any card, a purchase confirmed with the owner's passkey
-// drawing on the wallet they linked, identical purchases with their own challenges and limits holding across
-// approvals waiting together, buy and bank_accounts offered only where payments and bank data are, Stripe's wallet
-// link, bank links refused without balance and listed once linked, their monthly fee, and deletion removing them.
-// From the Worker's payments.test.ts, with its card-number case: the card is fetched from the provider by the id the
-// approving process stored, here in another process than the one that issued it, and only the bridge sees it;
-// the bot objects' calls became the routes, the bot's tools and bots-core's payments, and the stubbed passkey verifier
-// a real passkey (support/passkey.ts) checked by the server.
+// Payments and bank data, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL), the Stripe emulator and the
+// Plaid emulator: a purchase's passkey (another approval's, an unknown key, a replay), the bot's limits refusing before
+// any card, a purchase confirmed with the owner's passkey drawing on the wallet they linked, identical purchases with
+// their own challenges and limits holding across approvals waiting together, buy and bank_accounts offered only where
+// payments and bank data are, Stripe's wallet link, bank links refused without balance and listed once linked, their
+// monthly fee, and deletion removing them. The card is fetched from the provider by the id the approving process
+// stored, here in another process than the one that issued it, and only the bridge sees it.
 import {
 	acquireComputer,
 	type BotActionsConfig,

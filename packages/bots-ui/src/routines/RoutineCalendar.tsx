@@ -49,14 +49,6 @@ import { useBots, useResource, useStore } from "../state/store.ts";
 import { runDuration } from "./RunHistory.tsx";
 import { triggerWords } from "./schedule-words.ts";
 
-/** Midnight on the Monday of the week `time` falls in, in this device's time zone. */
-export function weekStart(time: number): number {
-	const day = new Date(time);
-	day.setHours(0, 0, 0, 0);
-	day.setDate(day.getDate() - ((day.getDay() + 6) % 7));
-	return day.getTime();
-}
-
 /** Midnight on the first of the month `time` falls in, in this device's time zone. */
 export function monthStart(time: number): number {
 	const day = new Date(time);

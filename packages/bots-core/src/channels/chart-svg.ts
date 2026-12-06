@@ -1,6 +1,5 @@
-// Copied from the Worker's charts/chart-svg.ts unchanged: chat apps and mail get a chart as a picture of this SVG.
-// A bot's chart for chat apps that cannot draw one (Telegram, Slack, email). In the web app a ```chart block of JSON
-// is drawn by the client; here the same declarative spec becomes an SVG picture (drawn like the client's, on a light
+// A bot's chart for chat apps that cannot draw one (Telegram, Slack, email). In the web app a ```chart block of JSON is
+// drawn by the client; here the same declarative spec becomes an SVG picture (drawn like the client's, on a light
 // card), or plain text when it cannot be drawn. Never code: only numbers and escaped text from the spec reach the SVG.
 import type { ChartSpec } from "@knightcode/bots-protocol";
 

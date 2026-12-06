@@ -1,7 +1,6 @@
-// Input provenance (spec sections 13 and 24): whether outside text (email, webhooks, other people's channel messages,
-// web pages, other bots) started or entered a run. The mark is stored, and passes to every run that continues the work:
-// steers, helpers, bot messages, retries and continuation runs. Copied from the Worker's bot/provenance.ts; its edge
-// changed from the bot object's SQLite to the account's Postgres scope, with the bot named on each row.
+// Input provenance: whether outside text (email, webhooks, other people's channel messages, web pages, other bots)
+// started or entered a run. The mark is stored, and passes to every run that continues the work: steers, helpers, bot
+// messages, retries and continuation runs. Each row names its bot.
 import type { Sql } from "@knightcode/bots-ports";
 
 export type OutsideSource = "email" | "webhook" | "channel" | "web" | "bot";

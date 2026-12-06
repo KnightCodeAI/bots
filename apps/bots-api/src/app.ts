@@ -96,7 +96,7 @@ import { type Handler, HANDLERS, HttpError, type RouteDependencies } from "./rou
 export interface AppDependencies {
 	pool: Pick<pg.Pool, "query">;
 	expectedMigrations: readonly string[];
-	/** The routes' dependencies; without them only health is served (phase 1's tests). */
+	/** The routes' dependencies; without them only health is served. */
 	routes?: RouteDependencies & {
 		oauth: OAuthConfig;
 		/** The site's own origin (APP_ORIGIN): a proxy or tunnel changes the request's, not this. */
@@ -176,7 +176,7 @@ export function createApp(dependencies: AppDependencies): Hono {
 	// The sandbox origin serves app panels and nothing else: no API, no session, no app, no health.
 	if (routes) app.use("*", async (c, next) => (isSandboxRequest(new URL(c.req.url), routes.connectorRoutes.sandboxOrigin) ? servePanel(c, routes) : next()));
 	app.get("/healthz", (c) => c.json({ ok: true }));
-	// The Worker answered /health; kept so existing checks keep working.
+	// /health stays for checks that still call it.
 	app.get("/health", (c) => c.json({ ok: true }));
 	app.get("/readyz", async (c) => {
 		const ready = await readiness(dependencies);
@@ -198,7 +198,7 @@ export function createApp(dependencies: AppDependencies): Hono {
 			c.res.headers.set("access-control-allow-origin", origin);
 			c.res.headers.set("vary", "origin");
 		});
-		// Cookie-authenticated state changes must come from this site (spec section 15).
+		// Cookie-authenticated state changes must come from this site.
 		app.use("/api/*", async (c, next) => (crossOrigin(c, routes.appOrigin) ? c.json({ error: "forbidden_origin" }, 403) : next()));
 		app.use("/auth/*", async (c, next) => (crossOrigin(c, routes.appOrigin) ? c.json({ error: "forbidden_origin" }, 403) : next()));
 		mountAuth(app, routes);
@@ -309,7 +309,7 @@ function mountAuth(app: Hono, routes: Routes): void {
 		const { email } = (await c.req.json().catch(() => ({}))) as { email?: unknown };
 		if (typeof email !== "string") return c.json({ error: "bad_request" }, 400);
 		try {
-			// Without mail set up no code can be sent, as the Worker without its binding.
+			// Without mail set up no code can be sent.
 			await sendEmailCode(routes.database, routes.sessionSecret, routes.sendMail, email, routes.oauth.signups);
 		} catch (error) {
 			if (error instanceof TooManyCodes) return c.json({ error: "too_many_codes" }, 429);
@@ -389,9 +389,8 @@ function mountAuth(app: Hono, routes: Routes): void {
 }
 
 /**
- * The webhooks (the Worker's /hooks/telegram, /hooks/slack and /hooks/w branches, and its email handler as /hooks/email
- * from the forwarding Worker, and the routine event sources /hooks/github and /hooks/composio). Each is checked before
- * anything is read.
+ * The webhooks (/hooks/telegram, /hooks/slack, /hooks/w, /hooks/email from the forwarding Worker, and the routine event
+ * sources /hooks/github and /hooks/composio). Each is checked before anything is read.
  */
 function mountHooks(app: Hono, routes: Routes): void {
 	const { channels } = routes;
@@ -602,8 +601,8 @@ ${error.stack ?? ""}` : String(error) }, 500);
 const ICON_TYPES = /^image\/(png|x-icon|vnd\.microsoft\.icon|gif|jpeg|webp)$/;
 
 /**
- * A site's favicon (signed-in only, so this is no open proxy). Public addresses only, small raster images only; anything
- * else is a 404 and the link shows without an icon. Copied from the Worker's worker.ts (siteIcon).
+ * A site's favicon (signed-in only, so this is no open proxy). Public addresses only, small raster images only;
+ * anything else is a 404 and the link shows without an icon.
  */
 async function siteIcon(c: Context, routes: Routes, host: string): Promise<Response> {
 	if (!(await readSession(routes.database, credentials(c)))) return c.json({ error: "unauthorized" }, 401);
@@ -630,10 +629,10 @@ async function siteIcon(c: Context, routes: Routes, host: string): Promise<Respo
 }
 
 /**
- * Deletes an account (spec section 15): a tombstone first, so recovery jobs cannot recreate it; its bots stopped; then
- * its connections revoked (the integration provider, bank links, Stripe) and its computers destroyed, while their
- * credentials exist; then its stored objects; then its rows. A failure stops before anything is lost, and running the
- * deletion again finishes it.
+ * Deletes an account: a tombstone first, so recovery jobs cannot recreate it; its bots stopped; then its connections
+ * revoked (the integration provider, bank links, Stripe) and its computers destroyed, while their credentials exist;
+ * then its stored objects; then its rows. A failure stops before anything is lost, and running the deletion again
+ * finishes it.
  */
 async function deleteEverything(routes: Routes, accountId: string) {
 	await routes.database.system("delete: tombstone", (sql) => markDeleted(sql, accountId));
@@ -676,7 +675,7 @@ async function serverSignedIn(c: Context, routes: Routes): Promise<Response> {
 	const code = c.req.query("code");
 	if (!state || !code) return back(undefined, c.req.query("error_description") ?? c.req.query("error") ?? "The sign-in was cancelled.");
 	try {
-		return back(await routes.connectorRoutes.connectors(principal.accountId).finishServerSignIn(state, code, c.req.query("iss") ?? undefined));
+		return back(await routes.connectorRoutes.connectors(principal.accountId).finishServerSignIn(state, code, c.req.query("iss")));
 	} catch (error) {
 		return back(undefined, (error instanceof Error ? error.message : String(error)).slice(0, 200));
 	}
@@ -685,8 +684,7 @@ async function serverSignedIn(c: Context, routes: Routes): Promise<Response> {
 /** A file of the signed-in account, served after the session check. */
 /**
  * A page shared by link, for anyone holding it. The response is itself sandboxed (scripts only, an opaque origin), so
- * the page's code cannot reach this site's cookies or API even when opened directly. Copied from the Worker's
- * worker.ts (sharedPage).
+ * the page's code cannot reach this site's cookies or API even when opened directly.
  */
 async function sharedPageResponse(c: Context, routes: Routes): Promise<Response> {
 	const shared = await routes.database.system("shared page: read by token", (sql) => sharedPage(sql, c.req.param("token") ?? ""));

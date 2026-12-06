@@ -1,9 +1,9 @@
-// Browser and desktop tools for bots (spec section 7): a page snapshot with element references, acting on a reference,
-// navigation, and desktop screenshots and input as the fallback. Logins are filled from the vault on the server: the
-// model names a vault item, never sees its value, and the filled fields are masked in screenshots and snapshots.
-// Identical consecutive screenshots are not sent again. browser_page (loaded through tool_search) holds the rest of
-// the browser: tabs, waiting for a page, reading more of one, a page or element screenshot, JavaScript in the page,
-// file uploads and the downloads folder.
+// Browser and desktop tools for bots: a page snapshot with element references, acting on a reference, navigation, and
+// desktop screenshots and input as the fallback. Logins are filled from the vault on the server: the model names a
+// vault item, never sees its value, and the filled fields are masked in screenshots and snapshots. Identical
+// consecutive screenshots are not sent again. browser_page (loaded through tool_search) holds the rest of the browser:
+// tabs, waiting for a page, reading more of one, a page or element screenshot, JavaScript in the page, file uploads and
+// the downloads folder.
 import { defineTool } from "@knightcode/durable";
 import { arr, lit, num, obj, opt, str, union } from "@knightcode/schema";
 import { siteOf } from "../memory/notes.ts";
@@ -145,7 +145,7 @@ export type DesktopResult = { image?: { data: string; mimeType: string }; unchan
 /** Why the computer cannot be used now: `asked` when a card waits for the owner's answer, which ends the turn. */
 export type ComputerRefusal = { text: string; asked: boolean };
 
-/** How a bot's tools reach its computer (the bot object, through the computer object). */
+/** How a bot's tools reach its computer. */
 export interface ComputerAccess {
 	browser(request: BrowserRequest): Promise<BrowserResult>;
 	desktop(request: DesktopRequest): Promise<DesktopResult>;

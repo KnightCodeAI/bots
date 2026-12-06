@@ -1,5 +1,4 @@
-// Copied from the Worker's memory/import.ts unchanged apart from this line.
-// Import (spec section 6): a prompt the user pastes into another assistant, and the answer turned into notes.
+// Import: a prompt the user pastes into another assistant, and the answer turned into notes.
 import { NOTE_FORMAT, parseNotes } from "./extract.ts";
 import type { NotesStore } from "./notes.ts";
 import type { Helper } from "./recall.ts";

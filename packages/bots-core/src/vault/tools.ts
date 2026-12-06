@@ -1,7 +1,7 @@
-// Vault tools for bots (spec section 21): request_secret asks the owner for a credential in a protected card;
-// call_with_secret makes a request to the credential's own origin with the value injected server-side (Bearer, a named
-// header, or Basic), and scrubs the value from the response in plain and common encoded forms; forget_secret removes one.
-// The model never sees a value.
+// Vault tools for bots: request_secret asks the owner for a credential in a protected card; call_with_secret makes a
+// request to the credential's own origin with the value injected server-side (Bearer, a named header, or Basic), and
+// scrubs the value from the response in plain and common encoded forms; forget_secret removes one. The model never sees
+// a value.
 import type { VaultItem } from "@knightcode/bots-protocol";
 import { defineTool } from "@knightcode/durable";
 import { obj, opt, str, union, lit } from "@knightcode/schema";
@@ -57,7 +57,7 @@ export interface VaultAccess {
 	request(input: { name: string; origin: string; kind: VaultItem["kind"] | "code" }): Promise<void>;
 	/** Development only: local origins reachable over plain HTTP (the browser tests' fake services). */
 	localOrigins?: string[];
-	/** The network credentialed calls go over (on Node, the public-only transport); the global fetch when unset. */
+	/** The network credentialed calls go over (the public-only transport); the global fetch when unset. */
 	transport?: FetchPolicy["fetch"];
 }
 

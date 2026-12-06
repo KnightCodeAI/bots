@@ -1,7 +1,7 @@
-// The finish check on Node, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL) and the fake model server:
-// a bot that stops with the owner's task half done is sent on by the check (a line in the chat says why, the note to
-// the bot stays hidden), at most twice per request; a finished task, a routine's run and a bot whose owner turned the
-// check off are left as they ended.
+// The finish check, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL) and the fake model server: a bot
+// that stops with the owner's task half done is sent on by the check (a line in the chat says why, the note to the bot
+// stays hidden), at most twice per request; a finished task, a routine's run and a bot whose owner turned the check off
+// are left as they ended.
 import { testServerUrl } from "@knightcode/bots-db/testing";
 import type { Bot } from "@knightcode/bots-protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

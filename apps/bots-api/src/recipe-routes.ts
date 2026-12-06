@@ -1,9 +1,6 @@
-// Recipes and exports (spec sections 5 and 15): a bot as a recipe (its profile, notes, own skills with their files and
-// routines' prompts), a recipe imported into a new bot with the parts the owner ticked, a bot duplicated, an earlier
-// version of its instructions restored, and the whole account exported into the file store. Copied from the Worker's
-// api/bots.ts (duplicateBot, restoreInstructions, exportBot), api/settings.ts (importRecipe), account/export.ts and the
-// bot and user objects' exportData, importRecipeParts and #ownSkillsForExport; their edges changed to the account's
-// Postgres scope and the bot's stored view.
+// Recipes and exports: a bot as a recipe (its profile, notes, own skills with their files and routines' prompts), a
+// recipe imported into a new bot with the parts the owner ticked, a bot duplicated, an earlier version of its
+// instructions restored, and the whole account exported into the file store.
 import type { Principal } from "@knightcode/bots-core/auth";
 import {
 	botEntity,

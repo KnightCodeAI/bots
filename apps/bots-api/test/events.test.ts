@@ -1,7 +1,5 @@
-// Routine event sources on Node (node-runtime.md section 11.6), against a real Postgres (skipped without
-// BOTS_TEST_DATABASE_URL), through two processes, with the Composio emulator. From the Worker's routines.test.ts (the
-// GitHub and Slack cases) and app-triggers.test.ts, case by case; its object calls became the routes, the hooks and
-// the worker's app-triggers job. Carried over: the inbox items of Composio's notices (inbox topic).
+// Routine event sources, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL), through two processes, with
+// the Composio emulator. Carried over: the inbox items of Composio's notices (inbox topic).
 import { ComposioClient } from "@knightcode/bots-adapters/providers/integration/composio";
 import { createServer, type Server } from "node:http";
 import { hmacHex } from "@knightcode/bots-core/channels";

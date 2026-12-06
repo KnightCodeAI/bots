@@ -1,8 +1,5 @@
 // The account's model and network settings: backup models, home routing, Tailscale, and 1Password (whose agent sign-in
-// is not built until its integration is settled, as on the Worker). Copied from the Worker's api/settings.ts and the
-// user object and account state (backupModels, homeRouting, updateHomeRouting, tailscale, joinTailscale,
-// leaveTailscale, localModels to removeLocalServer); their edges changed to account documents, the account's credential
-// store, and the desktop relay for local model servers.
+// is not built yet).
 import {
 	backupModels,
 	computerModel,

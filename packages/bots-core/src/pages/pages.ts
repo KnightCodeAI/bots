@@ -1,9 +1,8 @@
-// Pages (spec section 19): documents and live dashboards bots build. A bot writes a page as HTML with its data (an
-// `html` block), which the client runs in a sandboxed frame with no network; older pages are structured blocks the UI
-// renders with its own components. A bot edits only pages it created; the user edits any page. Every change is a new
-// version. Buttons and a page's own actions run a routine or a connector action as a user-started run.
-// Copied from the Worker's pages/pages.ts; the store's edge changed from the user object's SQLite to `Sql` in the
-// account's scope, and a page's share link (D1's `shared_pages`) moved in beside it.
+// Pages: documents and live dashboards bots build. A bot writes a page as HTML with its data (an `html` block), which
+// the client runs in a sandboxed frame with no network; older pages are structured blocks the UI renders with its own
+// components. A bot edits only pages it created; the user edits any page. Every change is a new version. Buttons and a
+// page's own actions run a routine or a connector action as a user-started run. A page's share link is stored beside
+// it.
 import {
 	type Page,
 	type PageBlock,

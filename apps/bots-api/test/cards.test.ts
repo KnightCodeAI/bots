@@ -1,7 +1,6 @@
-// Cards that wait for the owner on Node (node-runtime.md section 11.17), against a real Postgres (skipped without
-// BOTS_TEST_DATABASE_URL) and the fake model server: a bot asks (ask_owner, request_takeover), the owner answers from
-// the socket of either process or by typing a reply, and the bot goes on. From the Worker's cards.test.ts, case by case;
-// its object calls became socket frames and the inbox route. The takeover's computer hold is in computers.test.ts.
+// Cards that wait for the owner, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL) and the fake model
+// server: a bot asks (ask_owner, request_takeover), the owner answers from the socket of either process or by typing a
+// reply, and the bot goes on. The takeover's computer hold is in computers.test.ts.
 import { testServerUrl } from "@knightcode/bots-db/testing";
 import type { InboxItem } from "@knightcode/bots-protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

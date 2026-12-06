@@ -1,8 +1,7 @@
-// A computer's stored state (spec sections 7 and 16): its values (state, why it stopped, the block of time it holds,
-// when it woke, its provider's handle) and its holds (a bot run, the owner in control, a screen in view), which keep it
-// awake; with none it sleeps after ten minutes, and after two hours awake only a run or control keeps it up. Copied
-// from the Worker's ComputerObject (#get, #set, #leases, status, the hold and alarm arithmetic); its edge changed from
-// the object's SQLite to `computer_meta` and `computer_holds` rows in the account's scope, named by the computer.
+// A computer's stored state: its values (state, why it stopped, the block of time it holds, when it woke, its
+// provider's handle) and its holds (a bot run, the owner in control, a screen in view), which keep it awake; with none
+// it sleeps after ten minutes, and after two hours awake only a run or control keeps it up. The state is
+// `computer_meta` and `computer_holds` rows in the account's scope, named by the computer.
 import type { Sql } from "@knightcode/bots-ports";
 
 export const IDLE_MS = 10 * 60_000;

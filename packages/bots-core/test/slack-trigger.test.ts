@@ -1,4 +1,3 @@
-// Copied from apps/bots/test/slack-trigger.test.ts; the adapter's `matches` is `slackMatches` here.
 // A Slack trigger's channel as the owner types it ("#deploys", "deploys", or an id) matches the event's channel.
 import { expect, it } from "vitest";
 import { slackDescribe, slackMatches, type TriggerEvent } from "../src/routines/index.ts";

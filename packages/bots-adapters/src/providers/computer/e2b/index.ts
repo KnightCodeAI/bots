@@ -1,16 +1,15 @@
-// The computer/e2b provider (spec section 7, the default): one sandbox per computer, from the knightcode-computer
-// template (apps/bots/computer/e2b), with the bridge already running in it. Sleeping pauses the sandbox with its
-// memory, so a woken computer has every window, tab and process exactly as it was, in about a second. The sandbox only
-// takes traffic carrying its traffic token, and the bridge only requests carrying the computer's token, which the first
-// request after start hands it (the template's bridge starts before any sandbox exists, without one). Copied from the
-// Worker's computer/e2b.ts; its edges changed: the sandbox handle is stored by the caller (async, cached here for one
-// step), and the bridge's WebSocket is `ws`'s, which can send the tokens as headers.
+// The computer/e2b provider: one sandbox per computer, from the knightcode-computer template (apps/bots/computer/e2b),
+// with the bridge already running in it. Sleeping pauses the sandbox with its memory, so a woken computer has every
+// window, tab and process exactly as it was, in about a second. The sandbox only takes traffic carrying its traffic
+// token, and the bridge only requests carrying the computer's token, which the first request after start hands it (the
+// template's bridge starts before any sandbox exists, without one). The sandbox handle is stored by the caller (async,
+// cached here for one step), and the bridge's WebSocket is `ws`'s, which can send the tokens as headers.
 import { WebSocket } from "ws";
 import { BRIDGE_PORT, type BridgeSocket, BridgedComputerProvider } from "../../../computers/bridged.ts";
 import type { SnapshotHandle } from "@knightcode/bots-core/computers";
 
 /**
- * E2B pauses a sandbox at a fixed deadline, which work inside it does not move. The computer object's alarm moves it at
+ * E2B pauses a sandbox at a fixed deadline, which work inside it does not move. The computer's alarm job moves it at
  * least every five minutes while the computer is awake, so this is only the backstop for a computer the object lost
  * track of: it stops paying within ten minutes.
  */
@@ -21,7 +20,7 @@ const READY_TIMEOUT_MS = 60_000;
 /** How long a reconnect that found the sandbox running stands for the next ones. */
 const RECHECK_MS = 30_000;
 
-/** The sandbox this computer is, as the computer object stores it. */
+/** The sandbox this computer is, as the caller stores it. */
 export interface E2BHandle {
 	sandboxId: string;
 	domain?: string;

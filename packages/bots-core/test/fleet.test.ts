@@ -1,8 +1,5 @@
 // Helpers and the management tools, the pure parts: a long list of bots in pages, a helper's preset, the tools a helper
-// never gets, and the profile tool pointing to the instructions tool. From the Worker's team.test.ts ("pages a long
-// list of bots", the helper half of "offers the management tools", "points from the profile tool") and
-// plugin-parts.test.ts's helper preset case; the bot object's tool list became the tools as the bot's extension holds
-// them.
+// never gets, and the profile tool pointing to the instructions tool.
 import type { ToolRegistration } from "@knightcode/durable";
 import { expect, it } from "vitest";
 import { messageBotTool } from "../src/groups/message-bot.ts";

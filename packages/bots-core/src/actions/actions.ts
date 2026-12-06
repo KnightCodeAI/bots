@@ -1,8 +1,7 @@
-// Action records (spec section 24): every outward write is committed as a record before it is sent, with a stable id,
-// the intent, the approval that covers it and its delivery state. The state moves to `unknown` before each send, so a
-// crash or an error mid-send leaves the outcome unknown, and an action whose adapter can neither dedupe nor check is
-// never sent twice. Copied from the Worker's bot/actions.ts. There the bot object serialized deliveries of one action;
-// here any process may deliver it, so a delivery first claims the action (a conditional UPDATE only one wins, which
+// Action records: every outward write is committed as a record before it is sent, with a stable id, the intent, the
+// approval that covers it and its delivery state. The state moves to `unknown` before each send, so a crash or an error
+// mid-send leaves the outcome unknown, and an action whose adapter can neither dedupe nor check is never sent twice.
+// Any process may deliver an action, so a delivery first claims the action (a conditional UPDATE only one wins, which
 // sets `sending_until`) and every other delivery leaves a claimed action alone until the claim settles or lapses.
 import type { Database, Sql } from "@knightcode/bots-ports";
 

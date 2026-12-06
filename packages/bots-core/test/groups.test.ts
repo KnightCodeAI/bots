@@ -1,5 +1,4 @@
-// Group chats, the pure parts: who a message addresses, and a member handing the next step to another. From the
-// Worker's group-handoff.test.ts, unchanged apart from the imports, and the addressing half of team.test.ts's group case.
+// Group chats, the pure parts: who a message addresses, and a member handing the next step to another.
 import { expect, it } from "vitest";
 import { addressees, handoffTarget, splitHandoff } from "../src/groups/turns.ts";
 

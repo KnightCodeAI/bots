@@ -1,5 +1,5 @@
 // Provider marks, one colour (currentColor) on a 24 x 24 grid. Path data from LobeHub's icon set,
-// @lobehub/icons-static-svg 1.102.0 (MIT, Copyright (c) LobeHub). Regenerate rather than edit by hand.
+// @lobehub/icons-static-svg 1.102.0. Regenerate rather than edit by hand.
 
 export interface LogoPath {
 	d: string;

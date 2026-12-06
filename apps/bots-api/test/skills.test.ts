@@ -1,8 +1,5 @@
-// Skills on Node (node-runtime.md section 11.7b), against a real Postgres (skipped without BOTS_TEST_DATABASE_URL): the
-// library and its files through the routes, the bot's own skills through its tools, and a plugin's skills and helper
-// presets on connect. From the Worker's skill-files.test.ts (its second, third and last cases), skill-tools.test.ts,
-// skills.test.ts (its first and last cases) and plugin-parts.test.ts (the connect case); the user object's calls
-// became the routes and the account's library, the bot object's tools the bot's skill tools.
+// Skills, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL): the library and its files through the
+// routes, the bot's own skills through its tools, and a plugin's skills and helper presets on connect.
 import type { ComputerRefusal } from "@knightcode/bots-core/computers";
 import { partsOf } from "@knightcode/bots-core/connectors";
 import { skillTools } from "@knightcode/bots-core/skills";

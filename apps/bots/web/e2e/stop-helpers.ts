@@ -117,7 +117,7 @@ export async function installSlack(page: Page): Promise<void> {
 	await consent.close();
 }
 
-/** A Telegram update to the Worker's webhook, with the secret Telegram sends. */
+/** A Telegram update to the API's webhook, with the secret Telegram sends. */
 export function postTelegram(request: APIRequestContext, chatId: number, text: string) {
 	const id = Math.floor(Math.random() * 1e9);
 	return request.post(`${WEB}/hooks/telegram`, {
@@ -126,7 +126,7 @@ export function postTelegram(request: APIRequestContext, chatId: number, text: s
 	});
 }
 
-/** What the Worker sent to a Telegram chat. */
+/** What the API sent to a Telegram chat. */
 export async function telegramSent(request: APIRequestContext, chatId: number): Promise<string[]> {
 	const base = process.env.E2E_TELEGRAM_URL!.replace(/\/bot[^/]*$/, "");
 	const all = (await (await request.get(`${base}/test/sent`)).json()) as { chat_id: string | number; text: string }[];

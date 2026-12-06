@@ -1,9 +1,9 @@
-// The desktop relay (node-runtime.md section 7.3): the owner's desktop app holds one socket to one bots-api process,
-// and a run on any process reaches it through Postgres. The holder of the socket holds the lease `desktop:<account>`;
-// a request is a row plus a signal on `desktop:<account>`; the holder takes it once (the row's state moves to `taken`
-// under the holder's fence), runs it on the socket and streams the answer back on `desktop-reply:<request>` in chunks
-// under the NOTIFY payload limit. A request whose holder dies is failed and never run again: a command may already
-// have run on the owner's PC, and a model request may already be billed.
+// The desktop relay: the owner's desktop app holds one socket to one bots-api process, and a run on any process reaches
+// it through Postgres. The holder of the socket holds the lease `desktop:<account>`; a request is a row plus a signal
+// on `desktop:<account>`; the holder takes it once (the row's state moves to `taken` under the holder's fence), runs it
+// on the socket and streams the answer back on `desktop-reply:<request>` in chunks under the NOTIFY payload limit. A
+// request whose holder dies is failed and never run again: a command may already have run on the owner's PC, and a
+// model request may already be billed.
 import { randomUUID } from "node:crypto";
 import {
 	assertLeaseHeld,

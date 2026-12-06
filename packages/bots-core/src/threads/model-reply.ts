@@ -1,5 +1,4 @@
 // What the bot's replies are checked for before the harness classifies them, and the words a card-raising tool returns.
-// Copied from the Worker's bot/model-reply.ts unchanged.
 import type { AssistantMessage } from "@knightcode/ai";
 
 /**

@@ -1,12 +1,9 @@
-// The computers on Node (spec sections 7 and 16): one per account, shared by its bots, and one per bot the owner gave a
-// computer of its own. A computer starts lazily when a bot needs it, holds a hold per bot run, owner control and screen
-// in view, and sleeps after ten minutes with none of them; after two hours awake only a bot run or the owner in control
-// keeps it up. It reserves computer time in 5-minute blocks; a block it cannot reserve stops it, and chat keeps
-// working. Every save goes through the save coordinator, sealed with the account's data key. Copied from the Worker's
-// ComputerObject (acquire, heartbeat, release, budgetChanged, #ensureRunning, #start, #sleep, #save, #upload, alarm,
-// #keepAlive, openTransport, browser, fillLogin, fillCard, desktop, clientState, setControl); the object's single
-// thread became the lease `computer:<name>` (a start, a sleep and the alarm's work, each under it, in any process) and
-// its alarm the `computer-alarm` job. Screens, takeover and maintenance arrive with 14c.
+// The computers: one per account, shared by its bots, and one per bot the owner gave a computer of its own. A computer
+// starts lazily when a bot needs it, holds a hold per bot run, owner control and screen in view, and sleeps after ten
+// minutes with none of them; after two hours awake only a bot run or the owner in control keeps it up. It reserves
+// computer time in 5-minute blocks; a block it cannot reserve stops it, and chat keeps working. Every save goes through
+// the save coordinator, sealed with the account's data key. A computer's work (a start, a sleep, the alarm's work) runs
+// under the lease `computer:<name>`, in any process, and its alarm is the `computer-alarm` job.
 import {
 	addHold,
 	BLOCK_MS,
@@ -171,7 +168,7 @@ export async function releaseHold(config: BotComputersConfig, computer: string, 
 
 /**
  * The owner changed the spending limit: a running computer stops now when the next block of time could not be had,
- * instead of at the end of the block it holds (spec section 16: at the limit the computer stops).
+ * instead of at the end of the block it holds.
  */
 export async function budgetChanged(config: BotComputersConfig, computer: string): Promise<void> {
 	const { accountId } = parseComputerName(computer);
@@ -349,7 +346,7 @@ const READS_ONLY: ReadonlySet<BrowserRequest["action"]> = new Set([
 
 /**
  * Fills one card field of an approved purchase into the bot's checkout page: masked like a login, and the value never
- * comes back. Copied from the Worker's ComputerObject.fillCard.
+ * comes back.
  */
 export async function computerFillCard(
 	config: BotComputersConfig,

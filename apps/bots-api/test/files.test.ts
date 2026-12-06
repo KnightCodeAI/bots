@@ -1,10 +1,9 @@
-// Files end to end on Node (node-runtime.md section 11): the Worker's file tests, driven through bots-api's routes and
-// the bot's run over a real Postgres (skipped without BOTS_TEST_DATABASE_URL), with the shared in-memory bucket.
-// From user.test.ts: a file is stored sealed and knowledge files list per bot. From api.test.ts: the Library pins a
-// file, its download keeps a curly quote in its name, and a file larger than a Worker RPC value is stored and served.
-// From attachments.test.ts: attached files reach the model (text inline, the rest named) and show on the owner's
-// message, and another kind of file is never read in. From deletion.test.ts: deleting the account leaves no object.
-// Plus the knowledge files a bot reads with read_knowledge, and another account seeing none of it.
+// Files end to end, driven through bots-api's routes and the bot's run over a real Postgres (skipped without
+// BOTS_TEST_DATABASE_URL), with the shared in-memory bucket. A file is stored sealed and knowledge files list per bot;
+// the Library pins a file, its download keeps a curly quote in its name, and a large file is stored and served;
+// attached files reach the model (text inline, the rest named) and show on the owner's message, and another kind of
+// file is never read in; deleting the account leaves no object. Also the knowledge files a bot reads with
+// read_knowledge, and another account seeing none of it.
 import { testServerUrl } from "@knightcode/bots-db/testing";
 import { scopedDatabase } from "@knightcode/bots-db";
 import { accountDataKey, importKek, open, seal } from "@knightcode/bots-core/vault";

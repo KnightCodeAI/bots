@@ -1,7 +1,5 @@
-// The memory routes (spec section 6): a bot's notes (kept, waiting for the owner, or past the index and found only by
-// search), keeping and forgetting them, sharing them with every bot of the account, and the bot's open work. Copied
-// from the Worker's api/threads.ts (listNotes to deleteOpenWork) and the BotObject and account methods behind them;
-// their edges changed to bots-core's memory in the account's scope.
+// The memory routes: a bot's notes (kept, waiting for the owner, or past the index and found only by search), keeping
+// and forgetting them, sharing them with every bot of the account, and the bot's open work.
 import { SHARED_MEMORY, emptyShared, type SharedMemory } from "@knightcode/bots-adapters";
 import { readDoc, updateDoc } from "@knightcode/bots-core/account";
 import type { Principal } from "@knightcode/bots-core/auth";

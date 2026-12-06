@@ -1,9 +1,9 @@
-// The computer supervisor (spec section 7, self-hosting): the one process with the Docker socket. It runs each computer
-// as its own container from the computer image (apps/bots/computer), on a network of its own so computers never reach
-// each other or the server's services, with CPU, memory and process limits and no raw sockets. bots-api and
-// bots-worker never touch Docker: they ask the supervisor, behind its token, to start, check and remove a computer, and
-// reach the computer's bridge through it (HTTP and the env WebSocket). The bridge keeps its own token check, and the
-// image keeps its own egress rules (netguard: no mail ports, no private ranges, no mining pools).
+// The computer supervisor: the one process with the Docker socket. It runs each computer as its own container from the
+// computer image (apps/bots/computer), on a network of its own so computers never reach each other or the server's
+// services, with CPU, memory and process limits and no raw sockets. bots-api and bots-worker never touch Docker: they
+// ask the supervisor, behind its token, to start, check and remove a computer, and reach the computer's bridge through
+// it (HTTP and the env WebSocket). The bridge keeps its own token check, and the image keeps its own egress rules
+// (netguard: no mail ports, no private ranges, no mining pools).
 import { createHash, timingSafeEqual } from "node:crypto";
 import http from "node:http";
 import net from "node:net";

@@ -1,6 +1,5 @@
 // A bot's conversation as the client sees it, read back from its stored deliveries (bot_frames): the newest full view
-// with the ops after it applied. Any process can answer the history route this way, whichever one runs the bot. The
-// paging is the Worker's BotObject.history, unchanged.
+// with the ops after it applied. Any process can answer the history route this way, whichever one runs the bot.
 import { applyImmutable, type Op } from "@knightcode/chord/delta";
 import type { ConversationView } from "@knightcode/bots-protocol";
 

@@ -102,7 +102,6 @@ describe.skipIf(!testServerUrl)("socket endpoints", () => {
 		await expect.poll(() => hub.topics()).toEqual([]);
 	});
 
-	// From the Worker's socket-close.test.ts: a tab that drops its connection closes with 1006, sent by nobody.
 	it("lets a dropped socket go: its subscription is released and the next socket is served", async () => {
 		const open = async () => {
 			const ws = new WebSocket(`${base}/api/socket`);

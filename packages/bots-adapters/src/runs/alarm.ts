@@ -1,6 +1,6 @@
 // A bot's alarm as one job: the earliest of its harness's sleep, a recovery heartbeat while it works, and its other
-// deadlines (routines arrive in phase 3). Replaced on every change, so one job per bot, earliest wins; removed when
-// nothing is due. The worker's handler wakes the bot, which resumes due work and re-arms.
+// deadlines (routines). Replaced on every change, so one job per bot, earliest wins; removed when nothing is due. The
+// worker's handler wakes the bot, which resumes due work and re-arms.
 import type { Wake } from "@knightcode/durable";
 import { jobKeys } from "@knightcode/bots-ports";
 import type { JobAdder } from "../providers/jobs/graphile/index.ts";

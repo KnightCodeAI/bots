@@ -1,4 +1,3 @@
-// Copied from the Worker's channels/format.ts unchanged.
 // A bot's Markdown reply, as chat apps show it: split into messages without cutting a code block, a link or a word,
 // then turned into Telegram's HTML or Slack's mrkdwn, so bold, code and links arrive as such instead of as asterisks.
 

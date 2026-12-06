@@ -1,8 +1,8 @@
-// Skills proposed from a bot's own work, on Node: at the end of each run of a bot whose owner turned "Suggest skills" on,
-// its tool steps are counted and logged (bot_meta); once REVIEW_STEPS have gathered since the last review and no
-// proposal is waiting, one call on the bot's own model reviews the chat and steps since then against its skills, and a
-// proposal is posted as a skill card with why. The review claims the steps in one transaction, so two processes ending
-// runs at once never review the same work twice.
+// Skills proposed from a bot's own work: at the end of each run of a bot whose owner turned "Suggest skills" on, its
+// tool steps are counted and logged (bot_meta); once REVIEW_STEPS have gathered since the last review and no proposal
+// is waiting, one call on the bot's own model reviews the chat and steps since then against its skills, and a proposal
+// is posted as a skill card with why. The review claims the steps in one transaction, so two processes ending runs at
+// once never review the same work twice.
 import { meta, SettingsStore, setMeta } from "@knightcode/bots-core/bots";
 import {
 	parseReview,

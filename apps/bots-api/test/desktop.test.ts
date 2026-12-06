@@ -1,10 +1,9 @@
-// The owner's desktop app on Node (node-runtime.md section 11.17), against a real Postgres (skipped without
-// BOTS_TEST_DATABASE_URL): the app's sign-in (a one-time code traded for a session), its link (a ticket for another
-// account refused, commands run from another process through the relay, declined, and the computer offline once the
-// app closes or its session is revoked), and local model servers (found, saved with a key added on the way, a bot
-// answering on one, offline said plainly, removed, and the desktop's allow-list). The desktop app is a socket that plays
-// its part: it answers each command, and each connection asked of it as an OpenAI-compatible server would. From the
-// Worker's desktop-link.test.ts (its command and revoked-session cases) and local-models.test.ts.
+// The owner's desktop app, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL): the app's sign-in (a
+// one-time code traded for a session), its link (a ticket for another account refused, commands run from another
+// process through the relay, declined, and the computer offline once the app closes or its session is revoked), and
+// local model servers (found, saved with a key added on the way, a bot answering on one, offline said plainly, removed,
+// and the desktop's allow-list). The desktop app is a socket that plays its part: it answers each command, and each
+// connection asked of it as an OpenAI-compatible server would.
 import {
 	createDesktopRelay,
 	desktopExec,

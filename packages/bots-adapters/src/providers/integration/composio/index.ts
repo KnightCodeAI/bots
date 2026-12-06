@@ -1,8 +1,7 @@
-// The integration/composio provider: Composio, the long-tail source of the connector catalog (spec section 9). Its
-// toolkits become catalog entries, a connection is started on Composio's hosted auth page, and tool calls pass through
-// it with the user's connected account. Tokens stay with Composio, which the connect screen says in one line. Copied
-// from the Worker's connectors/composio.ts; it now implements the IntegrationProvider port. The v3 REST shapes used
-// here are confirmed against Composio's API before launch (a human task); tests run against the Composio emulator.
+// The integration/composio provider: Composio, the long-tail source of the connector catalog. Its toolkits become
+// catalog entries, a connection is started on Composio's hosted auth page, and tool calls pass through it with the
+// user's connected account. Tokens stay with Composio, which the connect screen says in one line. The v3 REST shapes
+// used here are confirmed against Composio's API before launch (a human task); tests run against the Composio emulator.
 import { createHash } from "node:crypto";
 import type { CatalogCategory, CatalogEntry } from "@knightcode/bots-protocol";
 import { DEFAULT_PERMISSIONS } from "@knightcode/bots-core/connectors";

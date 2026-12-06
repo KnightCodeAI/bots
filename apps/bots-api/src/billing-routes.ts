@@ -1,8 +1,5 @@
-// The billing, payments and finance routes (spec sections 16 and 22): the billing screen, Stripe Checkout for the plan
-// and top-ups, cancelling, the spending limit and auto top-up, usage, the wallet and each bot's spending limits, and
-// bank links. Copied from the Worker's api/settings.ts and api/work.ts (listUsage) and the user object's billing and
-// payments methods; their edges changed to bots-core's billing and payments in the account's scope and the Stripe and
-// Plaid providers.
+// The billing, payments and finance routes: the billing screen, Stripe Checkout for the plan and top-ups, cancelling,
+// the spending limit and auto top-up, usage, the wallet and each bot's spending limits, and bank links.
 import type { Principal } from "@knightcode/bots-core/auth";
 import {
 	accountAllows,

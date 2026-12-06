@@ -1,6 +1,5 @@
-// A ref the page has outgrown: the bridge refuses it without acting and hands back the page as it is now, and the
-// tool shows the bot both. The DevTools session here is a stand-in that answers as Chrome does. From the Worker's
-// stale-refs.test.ts, unchanged apart from the imports.
+// A ref the page has outgrown: the bridge refuses it without acting and hands back the page as it is now, and the tool
+// shows the bot both. The DevTools session here is a stand-in that answers as Chrome does.
 import { browserOutput, outputText } from "@knightcode/bots-core/computers";
 import { expect, it } from "vitest";
 import { pageAction, type Send, STALE_REF } from "../../../apps/bots/computer/bridge/page.ts";

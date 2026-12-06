@@ -1,7 +1,5 @@
-// Web Push (spec section 15): VAPID-signed (RFC 8292) and encrypted with aes128gcm (RFC 8291), all with Web Crypto.
-// The push service sees only the encrypted payload; a subscription the service reports gone (404, 410) is dropped.
-// Copied from the Worker's push/web-push.ts; only its byte types changed (Node's Web Crypto takes
-// `Uint8Array<ArrayBuffer>`, and names the ECDH parameter `EcdhKeyDeriveParams`).
+// Web Push: VAPID-signed (RFC 8292) and encrypted with aes128gcm (RFC 8291), all with Web Crypto. The push service sees
+// only the encrypted payload; a subscription the service reports gone (404, 410) is dropped.
 import { base64url, fromBase64url } from "../auth/util.ts";
 
 export interface PushSubscription {

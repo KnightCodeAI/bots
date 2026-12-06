@@ -1,9 +1,7 @@
-// The account's plan and billing view (spec section 16): the plan status Stripe's events set (never overridden by an
-// older event), its dates, the Stripe customer, receipts, the auto top-up setting and the account's country (which
-// decides where payments and bank data are offered); reservations that a lapsed plan or the trial refuse; and the
-// view the billing screen shows. Copied from the Worker's user object (plan, planAllows, applyBilling, reserve,
-// billing, cancelAtPeriodEnd, setAutoTopUp, stripeCustomer, country) and account-state (autoTopUp, receipts); the
-// user_meta rows became one account document, `billing`, changed under its row's lock.
+// The account's plan and billing view: the plan status Stripe's events set (never overridden by an older event), its
+// dates, the Stripe customer, receipts, the auto top-up setting and the account's country (which decides where payments
+// and bank data are offered); reservations that a lapsed plan or the trial refuse; and the view the billing screen
+// shows. The billing state is one account document, `billing`, changed under its row's lock.
 import type { Billing } from "@knightcode/bots-protocol";
 import type { Sql } from "@knightcode/bots-ports";
 import { readDoc, updateDoc, writeDoc } from "../account/docs.ts";
@@ -137,7 +135,14 @@ export async function applyBilling(sql: Sql, accountId: string, changes: readonl
 				},
 			);
 			if (change.refundedTotal <= applied) continue;
-			const cents = Math.floor(change.refundedTotal / 1.1) - Math.floor(applied / 1.1);
+			// The share of what the payment credited that `total` refunds; at most all of it. Without the charge's amount
+			// (an event from before it was read), cost x 1.1 as a payment buys.
+			const { amount, credited } = change;
+			const takenBack = (total: number) =>
+				amount && credited !== undefined
+					? Math.floor((credited * Math.min(total, amount)) / amount)
+					: Math.floor(total / 1.1);
+			const cents = takenBack(change.refundedTotal) - takenBack(applied);
 			if (cents > 0) await revokeCredits(sql, accountId, cents, `refund:${change.chargeId}:${change.refundedTotal}`);
 		}
 	}

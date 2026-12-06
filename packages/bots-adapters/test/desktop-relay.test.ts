@@ -1,6 +1,6 @@
-// The desktop relay across processes, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL). The
-// "holder" process holds the desktop link (its lease and the socket); the "runner" process, which never sees the
-// socket, asks through Postgres. Required by node-runtime.md section 7.3.
+// The desktop relay across processes, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL). The "holder"
+// process holds the desktop link (its lease and the socket); the "runner" process, which never sees the socket, asks
+// through Postgres.
 import { openFanout, type Fanout, withLease } from "@knightcode/bots-db";
 import { createTestDatabase, type TestDatabase, testServerUrl } from "@knightcode/bots-db/testing";
 import pg from "pg";

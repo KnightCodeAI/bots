@@ -1,7 +1,7 @@
-// Small account documents kept as JSON, for state no richer store owns: the profile, the sidebar's sections and
-// per-bot flags, onboarding and the like. Each document is read whole and written whole; none grows without bound.
-// Copied from the Worker's user/docs.ts. One change of substance: the object was single-threaded between awaits, so
-// read-change-write could not interleave; here `updateDoc` locks the document's row for the transaction it runs in.
+// Small account documents kept as JSON, for state no richer store owns: the profile, the sidebar's sections and per-bot
+// flags, onboarding and the like. Each document is read whole and written whole; none grows without bound. One change
+// of substance: the object was single-threaded between awaits, so read-change-write could not interleave; here
+// `updateDoc` locks the document's row for the transaction it runs in.
 import type { Sql } from "@knightcode/bots-ports";
 
 export async function readDoc<T>(sql: Sql, accountId: string, key: string, fallback: () => T): Promise<T> {

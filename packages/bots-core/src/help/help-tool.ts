@@ -1,5 +1,4 @@
-// The help skill (spec section 5): answers questions about KnightCode Bots itself from the bundled help documents
-// (help-docs.ts). Copied from the Worker's tools/help-skill.ts unchanged.
+// The help skill: answers questions about KnightCode Bots itself from the bundled help documents (help-docs.ts).
 import { defineTool } from "@knightcode/durable";
 import { obj, opt, str } from "@knightcode/schema";
 

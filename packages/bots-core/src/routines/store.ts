@@ -1,9 +1,8 @@
-// Routines (spec section 12): a prompt on a bot plus triggers, any of which fires it, with a standing grant for what it
-// may do when outside text starts it (section 24). Kept with their run history; their routing keys are indexed in
-// `routine_triggers` so inbound events find them. Schedules are run by the bot's alarm; missed firings become one
-// catch-up run that is told it is late. One-off reminders are schedules that fire once. A routine can end: on a date
-// (no run starts after it, and it turns itself off) or when the bot reaches the outcome it runs until. Copied from the Worker's
-// routines/routines.ts; its edges changed from the bot object's SQLite and D1 to `Sql` in the account's scope.
+// Routines: a prompt on a bot plus triggers, any of which fires it, with a standing grant for what it may do when
+// outside text starts it. Kept with their run history; their routing keys are indexed in `routine_triggers` so inbound
+// events find them. Schedules are run by the bot's alarm; missed firings become one catch-up run that is told it is
+// late. One-off reminders are schedules that fire once. A routine can end: on a date (no run starts after it, and it
+// turns itself off) or when the bot reaches the outcome it runs until.
 import {
 	freeRoutineColor,
 	isReminder,

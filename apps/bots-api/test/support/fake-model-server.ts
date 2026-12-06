@@ -1,30 +1,24 @@
-// Copied from apps/bots/test/fake-model-server.ts (phase 8 deletes the original); one addition: the bots' memory
-// helper (notes after a run, the daily tidy, recall's pick) answers from its own scripts, `memoryFor`, and "[]" when
-// none matches, so the call a bot makes after each run never takes a reply a test scripted for its chat.
 // An OpenAI-compatible chat-completions server with scripted replies, for running the real Worker in the browser tests
 // without billing a provider. Replies stream as server-sent events; words stream WORD_MS apart.
 //
-// POST /__script scripts what comes next:
-//   { forBot: { [botName]: Reply[] } }  the next replies of one bot, known by the "You are <name>" line of its prompt
-//   { replies: Reply[] }                 the next replies of any request
-//   { byBot: { [botName]: string } }     what a bot answers whenever nothing else is scripted
-//   { forText: { [text]: string } }      the answer, once, to the request whose latest user message holds <text>
-//   { passInGroups: string[] }           bots that pass on their group turns
-//   { finishFor: { [text]: string } }   the finish check's answer, once, for the run whose request holds <text>;
-//                                        unscripted it answers done. Its requests are listed at GET /__finish, not
-//                                        /__requests.
-//   { memoryFor: { [text]: string } }   the notes-after-a-run helper's answer for the run whose transcript has <text>,
-//                                        once (another bot's late helper call never takes it)
-//   { routeFor: { [text]: string } }    the router's pick (a bot's name, confident) for the message holding <text>,
-//                                        once; unscripted it answers that it is unsure. Its requests are listed at
-//                                        GET /__routes, not /__requests.
-// A Reply is text, { tool, args, say? } for a tool call (with words said before it), or { calls: [{ tool, args }, ...] } for calls side by side, or { error, status } for a refused request, or { text, delayMs } for a slow answer (delayMs on a tool reply slows the call); an argument "{{last.<field>}}" takes that field of the previous tool
-// result (JSON). With nothing scripted the server answers "You said: <message>" (its first 300 characters: a
-// compaction request carries a whole transcript).
-// GET /__echo answers with the request's own headers (a service that reflects what it was sent).
-// GET /__seen?text=<t> counts the requests whose body held <t>.
-// GET /__requests lists what each request asked (bot, last user text, the last few messages, tool result, tools offered)
-// and when it ran, for tests to check.
+// POST /__script scripts what comes next: { forBot: { [botName]: Reply[] } } the next replies of one bot, known by the
+// "You are <name>" line of its prompt { replies: Reply[] } the next replies of any request { byBot: { [botName]: string
+// } } what a bot answers whenever nothing else is scripted { forText: { [text]: string } } the answer, once, to the
+// request whose latest user message holds <text> { passInGroups: string[] } bots that pass on their group turns {
+// finishFor: { [text]: string } } the finish check's answer, once, for the run whose request holds <text>; unscripted
+// it answers done. Its requests are listed at GET /__finish, not /__requests. { memoryFor: { [text]: string } } the
+// notes-after-a-run helper's answer for the run whose transcript has <text>, once (another bot's late helper call never
+// takes it) { routeFor: { [text]: string } } the router's pick (a bot's name, confident) for the message holding
+// <text>, once; unscripted it answers that it is unsure. Its requests are listed at GET /__routes, not /__requests. A
+// Reply is text, { tool, args, say? } for a tool call (with words said before it), or { calls: [{ tool, args }, ...] }
+// for calls side by side, or { error, status } for a refused request, or { text, delayMs } for a slow answer (delayMs
+// on a tool reply slows the call); an argument "{{last.<field>}}" takes that field of the previous tool result (JSON).
+// With nothing scripted the server answers "You said: <message>" (its first 300 characters: a compaction request
+// carries a whole transcript). GET /__echo answers with the request's own headers (a service that reflects what it was
+// sent). GET /__seen?text=<t> counts the requests whose body held <t>. GET /__requests lists what each request asked
+// (bot, last user text, the last few messages, tool result, tools offered) and when it ran, for tests to check. The
+// bots' memory helper (notes after a run, the daily tidy, recall's pick) answers from its own scripts, `memoryFor`, and
+// "[]" when none matches, so the call a bot makes after each run never takes a reply a test scripted for its chat.
 import { createServer, type IncomingMessage, type Server } from "node:http";
 
 export const FAKE_MODELS = ["fake-model", "fake-fast"];

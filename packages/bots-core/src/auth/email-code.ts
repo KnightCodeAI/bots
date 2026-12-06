@@ -1,8 +1,8 @@
-// Sign-in with a one-time email code (spec section 4): six digits, good for ten minutes. Only a keyed hash of the code
-// is stored; a new request replaces the old code. At most one code a minute and five an hour per address, and five
-// wrong tries per hour whatever the number of codes: each try is counted atomically before it is compared. Copied from
-// the Worker's auth/email-code.ts; its edges changed from D1 to `Database` and from the send_email binding to `send`
-// (the mail port lands in phase 3b; until then sending a code is refused, as the Worker without its binding does).
+// Sign-in with a one-time email code: six digits, good for ten minutes. Only a keyed hash of the code is stored; a new
+// request replaces the old code. At most one code a minute and five an hour per address, and five wrong tries per
+// window whatever the number of codes: each try is counted atomically before it is compared. A window is the hour from
+// a code sent after the last window ended, not any sliding hour: five tries at its end and five at the start of the
+// next can come minutes apart, ten in all, which at one in a million each changes nothing.
 import type { Database } from "@knightcode/bots-ports";
 import { accountForIdentity, maySignIn, type Signups, SignupsClosed } from "./accounts.ts";
 import { hmac } from "./util.ts";

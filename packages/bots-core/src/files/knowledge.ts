@@ -1,6 +1,5 @@
-// A bot's knowledge files (spec section 8): the owner's uploads of kind "knowledge" for that bot, named in the prompt
-// and read by name with read_knowledge. Copied from the Worker's tools/catalog.ts (the "knowledge" section and
-// knowledgeTool) and BotObject's knowledge dependency; its edges changed from the user object to the file store.
+// A bot's knowledge files: the owner's uploads of kind "knowledge" for that bot, named in the prompt and read by name
+// with read_knowledge.
 import type { FileRef } from "@knightcode/bots-protocol";
 import { defineTool } from "@knightcode/durable";
 import { obj, str } from "@knightcode/schema";

@@ -1,6 +1,5 @@
-// Web sessions (spec section 15): an HttpOnly, Secure, SameSite=Lax cookie holding a random token. Only the token's
-// SHA-256 is stored, and revoking a session ends it at once. Copied from the Worker's auth/session.ts; its edges
-// changed from D1 to `Database` and from `Request` to the cookie and header values the API passes in.
+// Web sessions: an HttpOnly, Secure, SameSite=Lax cookie holding a random token. Only the token's SHA-256 is stored,
+// and revoking a session ends it at once.
 import type { SignedInDevice } from "@knightcode/bots-protocol";
 import type { Database, Sql } from "@knightcode/bots-ports";
 import { accountById } from "./accounts.ts";

@@ -1,12 +1,10 @@
-// Coding runs on Node, in whichever process a run's report or the owner's Stop reaches: whether a run can start (the
-// coding model's sign-in, the GitHub App's installation), the run's reports (running, nothing to change, failed, or
-// pushed: then the bot opens the pull request through the app), its end (the card, and a note that tells the bot how
-// it went, as outside text), and GitHub saying the pull request was merged or closed. Copied from the Worker's
-// BotObject (#codingProblem, codingRunLive, codingStatus, stopCodingRun, #finishCoding, codingPullRequestClosed) and
-// routines/github-app.ts (closeCodingCard); their edges changed to the account's Postgres scope, the runner's inputs
-// and the cards' signal. A run starts on the bot's computer (#startCoding: the card, a hold that lasts as long as a run
-// may, then the script, detached), Stop ends its process group (#killCoding), and the bot's alarm job stops a run past
-// its two hours (#checkCoding); the hold the Worker renewed on its alarm lasts the run's limit and goes when it ends.
+// Coding runs, in whichever process a run's report or the owner's Stop reaches: whether a run can start (the coding
+// model's sign-in, the GitHub App's installation), the run's reports (running, nothing to change, failed, or pushed:
+// then the bot opens the pull request through the app), its end (the card, and a note that tells the bot how it went,
+// as outside text), and GitHub saying the pull request was merged or closed. A run starts on the bot's computer
+// (#startCoding: the card, a hold that lasts as long as a run may, then the script, detached), Stop ends its process
+// group (#killCoding), and the bot's alarm job stops a run past its two hours (#checkCoding); the hold lasts the run's
+// limit and goes when it ends.
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import type { Gate, WriteAdapter } from "@knightcode/bots-core/actions";
 import { markOutside } from "@knightcode/bots-core/approvals";

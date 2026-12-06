@@ -1,4 +1,4 @@
-// Billing (spec section 16): credits and reservations, the plan from Stripe's events, usage, and the billing screen.
+// Billing: credits and reservations, the plan from Stripe's events, usage, and the billing screen.
 export {
 	type Balance,
 	balance,

@@ -1,8 +1,7 @@
 // A bot's own settings change (update_bot) and its Undo, in any process: the change is applied in the account's scope,
 // then what follows it: a new model or thinking level reaches the conversation from its next request, a power turned
-// off takes its tools at once, a new name brings its mail address (the old one keeps delivering), and a change from chat
-// shows as one card with Undo. Copied from the Worker's BotObject (#settingsRules, #changedFromChat, undoSettings,
-// #settingsChanged); their edges changed to the account's Postgres scope, the bot's queued input and the fanout.
+// off takes its tools at once, a new name brings its mail address (the old one keeps delivering), and a change from
+// chat shows as one card with Undo.
 import { getSupportedThinkingLevels } from "@knightcode/ai/models";
 import { isOutside } from "@knightcode/bots-core/approvals";
 import {

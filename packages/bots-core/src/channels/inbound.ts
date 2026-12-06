@@ -1,7 +1,5 @@
-// Messages arriving from chat apps and mail (spec section 10). A chat is linked once per account; each message goes
-// to the bot it is for (router.ts), or to the bot the owner pinned the chat to. Copied from the Worker's worker.ts (the
-// /hooks/telegram and /hooks/slack branches, slackChannelPost, receiveEmail); its edges changed from D1 and the
-// objects to `Database` and the `ChannelRouting` callbacks.
+// Messages arriving from chat apps and mail. A chat is linked once per account; each message goes to the bot it is for
+// (router.ts), or to the bot the owner pinned the chat to.
 import type { Database } from "@knightcode/bots-ports";
 import { markOnboarding } from "../account/account.ts";
 import { mailOwner } from "../mail/addresses.ts";
@@ -219,7 +217,7 @@ export async function receiveMail(
 	const earlier = owner.botId ?? routedBefore;
 	if (messageId && earlier && (await database.account(accountId, (sql) => mailKept(sql, earlier, messageId))))
 		return true;
-	// As the Worker's email handler: at most 2 MB of mail read, 200,000 characters of it kept.
+	// At most 2 MB of mail read, 200,000 characters of it kept.
 	const attachments = mailAttachments(mail.raw);
 	// Small text files are part of what the mail says, as a text file the owner attaches in the chat is.
 	const text = (mailText(mail.raw.slice(0, 2_000_000)) + inlineTexts(attachments)).slice(0, 200_000);

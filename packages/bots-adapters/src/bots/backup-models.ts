@@ -1,9 +1,6 @@
-// Backup models (spec section 5): when a bot's model does not answer (or is not available), the run carries on with the
-// account's next backup model, at its own thinking level, and the chat says so; with none left it says what failed and
-// where to add backups. A run that ended some other way returns a conversation still on a backup to the bot's own
-// model. Copied from the Worker's BotObject (#fallBack) and user object (backupModels, setBackupModels), with
-// bot/failure-text.ts; their edges changed to the account document `backup-models`, the bot's meta and the harness of
-// the process holding the bot.
+// Backup models: when a bot's model does not answer (or is not available), the run carries on with the account's next
+// backup model, at its own thinking level, and the chat says so; with none left it says what failed and where to add
+// backups. A run that ended some other way returns a conversation still on a backup to the bot's own model.
 import { readDoc, writeDoc } from "@knightcode/bots-core/account";
 import {
 	accountModels,

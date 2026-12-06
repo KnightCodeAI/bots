@@ -1,7 +1,6 @@
-// start_coding_task (spec section 12): KnightCode makes a change in a GitHub repository on the bot's computer and the
-// bot opens a pull request. Pushing a branch and opening a pull request are outward writes, so the owner's approval
-// rules decide. Copied from the Worker's BotObject (#codingTool); what it needs from the bot (why a run cannot start,
-// the gate, what a run that started said) comes in as deps.
+// start_coding_task: KnightCode makes a change in a GitHub repository on the bot's computer and the bot opens a pull
+// request. Pushing a branch and opening a pull request are outward writes, so the owner's approval rules decide. What
+// it needs from the bot (why a run cannot start, the gate, what a run that started said) comes in as deps.
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import { obj, opt, str } from "@knightcode/schema";
 import { END_TURN, type Gate, gateMessage } from "../actions/action-tools.ts";

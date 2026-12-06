@@ -1,6 +1,6 @@
-// Meetings on Node: the meeting-bot service (Recall.ai) a bot's approved `meeting.join` sends into a call, its status
-// webhook, which keeps the transcript and wakes the bot to write the notes when the call ends, and transcription of
-// recordings with the owner's own AI keys.
+// Meetings: the meeting-bot service (Recall.ai) a bot's approved `meeting.join` sends into a call, its status webhook,
+// which keeps the transcript and wakes the bot to write the notes when the call ends, and transcription of recordings
+// with the owner's own AI keys.
 import type { WriteAdapter } from "@knightcode/bots-core/actions";
 import { SettingsStore } from "@knightcode/bots-core/bots";
 import { type FileStore, putFile } from "@knightcode/bots-core/files";
@@ -15,7 +15,7 @@ import type { Database } from "@knightcode/bots-ports";
 import { markFromOthers } from "../bots/actions.ts";
 import { recall, type RecallConfig } from "../providers/meetings/recall/index.ts";
 
-export { canTranscribe, transcribeFile, type TranscribeConfig } from "./transcribe.ts";
+export { transcribeFile, type TranscribeConfig } from "./transcribe.ts";
 
 export type MeetingService = ReturnType<typeof recall>;
 

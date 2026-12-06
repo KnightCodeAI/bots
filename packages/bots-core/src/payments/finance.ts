@@ -1,11 +1,9 @@
-// Bank data (spec section 22): a read-only Finance connector over a bank-data provider (Plaid) that lists the owner's
-// linked bank, card, loan and brokerage accounts with balances. Bots use it before opening a bank's website. Each
-// linked account costs a monthly fee: the month's fee for every account a link returns is reserved when it is made
-// (too little balance removes it again at the provider), and again each month; a month that cannot be paid is removed
-// after seven days. Copied from the Worker's finance/plaid.ts (linkBank) and the user object's finance, linkBank,
-// renewBankLinks, bankAccounts, unlinkBank and revokeBanks. One change: a link's access token is sealed with the
-// account's data key on its own `bank_links` row, where the Worker kept it among the model providers' credentials.
-// Every step that waits on the provider runs outside a transaction.
+// Bank data: a read-only Finance connector over a bank-data provider (Plaid) that lists the owner's linked bank, card,
+// loan and brokerage accounts with balances. Bots use it before opening a bank's website. Each linked account costs a
+// monthly fee: the month's fee for every account a link returns is reserved when it is made (too little balance removes
+// it again at the provider), and again each month; a month that cannot be paid is removed after seven days. A link's
+// access token is sealed with the account's data key on its own `bank_links` row. Every step that waits on the provider
+// runs outside a transaction.
 import type { Finance } from "@knightcode/bots-protocol";
 import type { Database } from "@knightcode/bots-ports";
 import { accountAllows, billingState, reserveFor } from "../billing/billing.ts";

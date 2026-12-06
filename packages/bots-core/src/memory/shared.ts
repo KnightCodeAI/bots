@@ -1,10 +1,9 @@
-// Copied from the Worker's memory/shared.ts; the store's reads became async.
-// Shared memory (spec section 6): facts every bot of the user reads, kept in the user object. "Share with all my bots"
-// copies selected notes there; a privacy check keeps notes that look private where they were and says how many, and a
-// note written by an outside-marked run needs the user's approval first (spec section 24).
+// Shared memory: facts every bot of the user reads, kept for the account. "Share with all my bots" copies selected
+// notes there; a privacy check keeps notes that look private where they were and says how many, and a note written by
+// an outside-marked run needs the user's approval first.
 import type { NotesStore, StoredNote } from "./notes.ts";
 
-/** The user object's shared notes. */
+/** The account's shared notes. */
 export interface SharedNotes {
 	put(note: { name: string; description: string; body: string; type: StoredNote["type"] }): Promise<void>;
 }

@@ -1,8 +1,6 @@
-// Bots and the sidebar: a protocol Bot is the bot's own settings and status, the account's sidebar flags (pin,
-// archive, section, unread, needs-you). Copied from the Worker's api/bots.ts (createBot,
-// botEntity, the handlers' logic) and BotObject (claim, create, entity, fromClient, register, instructionVersions);
-// their edges changed from object stubs and D1 to `Sql` in the account's transaction. A bot another bot manages
-// (claimManaged, managerUpdate, createManagedRoutine's check) is the Worker's BotObject's too.
+// Bots and the sidebar: a protocol Bot is the bot's own settings and status, the account's sidebar flags (pin, archive,
+// section, unread, needs-you). A bot another bot manages is checked here too (claimManaged, managerUpdate,
+// createManagedRoutine's check).
 import {
 	answerCardsAsText,
 	type Bot,

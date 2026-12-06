@@ -122,7 +122,7 @@ describe.skipIf(!testServerUrl)("jobs", () => {
 		}
 	}, 60_000);
 
-	// The Worker's user object renewed bank links from its alarm; here the bank-renewal job does, and arms itself again.
+	// The bank-renewal job renews bank links, and arms itself again.
 	it("renews a due bank link through the bank-renewal job: an unpaid month is marked, the owner told, and the job armed again", async () => {
 		const owner = new pg.Client({ connectionString: database.ownerUrl });
 		await owner.connect();
@@ -161,9 +161,8 @@ describe.skipIf(!testServerUrl)("jobs", () => {
 		}
 	}, 60_000);
 
-	// The Worker's daily cron (17 4 * * *) is graphile's crontab here; the job indexes the marketplaces into the global
-	// plugin_catalog, which every account reads. From the Worker's plugin-parts.test.ts "the scheduled index asks GitHub
-	// for the listing with a User-Agent (it refuses requests without one) and stores the parts".
+	// The daily cron (17 4 * * *) is graphile's crontab; the job indexes the marketplaces into the global plugin_catalog,
+	// which every account reads.
 	it("indexes the plugin marketplaces on the daily crontab, asking GitHub with a User-Agent", async () => {
 		expect(parseCrontab(CRONTAB).map((item) => item.task)).toEqual(["plugin-index"]);
 		const pool = new pg.Pool({ connectionString: database.runtimeUrl, max: 2 });

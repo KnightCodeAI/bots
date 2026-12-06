@@ -1,11 +1,9 @@
-// What a bot's harness runs with on Node, in whichever process holds the bot: its agent (the bot's extension and the
-// account's models, its actions through the approval gate), its live view written to `bot_frames` for every process's
-// sockets (the transcript with its cards, shown again when any process signals the cards changed), and its status and
-// newest reply recorded for the account's bot list, each change sent as an account event; its apps' tools, part of
-// the bot's extension, which is built again under the same name when any process signals that its apps changed; and
-// its answers to chat apps and mail, sent when its work ends. The Worker's BotObject did this in the object
-// (#startLive, #arm, #recordActivity, #installTools, #deliverReplies); here the holder does it, so a bot behaves the
-// same on any process.
+// What a bot's harness runs with, in whichever process holds the bot: its agent (the bot's extension and the account's
+// models, its actions through the approval gate), its live view written to `bot_frames` for every process's sockets
+// (the transcript with its cards, shown again when any process signals the cards changed), and its status and newest
+// reply recorded for the account's bot list, each change sent as an account event; its apps' tools, part of the bot's
+// extension, which is built again under the same name when any process signals that its apps changed; and its answers
+// to chat apps and mail, sent when its work ends. The holder does all of it, so a bot behaves the same on any process.
 import type { AssistantMessage } from "@knightcode/ai";
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import { encodeFrame, previewLine, type ServerFrame } from "@knightcode/bots-protocol";
@@ -359,31 +357,28 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 		const country = await database.account(accountId, async (sql) => (await billingState(sql, accountId)).country);
 		const payments = config.payments;
 		const bank = payments?.bank;
-		const money = [
-			...(payments && paymentsAvailable(payments.stripe.paymentsCountries, country)
-				? [
-						buyTool({
-							spendCheck: (amount) => database.account(accountId, (sql) => checkLimits(sql, botId, amount)),
-							gate: (intent, options) => gate(gateContext(actions, accountId, botId), intent, options),
-						}),
-						...(settings.computerAccess && config.computers
-							? [
-									fillCardTool({
-										credential: (approvalId) => purchaseCredential(payments, database, accountId, botId, approvalId),
-										fill: async (ref, value, label) => {
-											const computer = await computerOf(botId, accountId);
-											if (!computer) return { error: "This bot has no computer." };
-											return computer.fillCard(ref, value, label);
-										},
-									}),
-								]
-							: []),
-					]
-				: []),
-			...(bank && financeAvailable(country)
-				? [bankAccountsTool(() => bankAccounts({ database, kek: config.kek, bank }, accountId))]
-				: []),
-		];
+		const money: ToolRegistration[] = [];
+		if (payments && paymentsAvailable(payments.stripe.paymentsCountries, country)) {
+			money.push(
+				buyTool({
+					spendCheck: (amount) => database.account(accountId, (sql) => checkLimits(sql, botId, amount)),
+					gate: (intent, options) => gate(gateContext(actions, accountId, botId), intent, options),
+				}),
+			);
+			if (settings.computerAccess && config.computers)
+				money.push(
+					fillCardTool({
+						credential: (approvalId) => purchaseCredential(payments, database, accountId, botId, approvalId),
+						fill: async (ref, value, label) => {
+							const computer = await computerOf(botId, accountId);
+							if (!computer) return { error: "This bot has no computer." };
+							return computer.fillCard(ref, value, label);
+						},
+					}),
+				);
+		}
+		if (bank && financeAvailable(country))
+			money.push(bankAccountsTool(() => bankAccounts({ database, kek: config.kek, bank }, accountId)));
 		// The bot's own tools, which a helper gets less the excluded ones (start_helper reads them when called).
 		let ownTools: readonly ToolRegistration[] = [];
 		const helper = {

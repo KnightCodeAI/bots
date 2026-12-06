@@ -1,6 +1,5 @@
-// The bot's memory tools (spec section 6): save_note, site_note, forget_note and open_work. A note written while
-// outside text is in play waits for the owner to keep it. Copied from the Worker's tools/catalog.ts (memoryTools); its edges changed
-// from the bot object's stores to `Database` in the account's scope.
+// The bot's memory tools: save_note, site_note, forget_note and open_work. A note written while outside text is in play
+// waits for the owner to keep it.
 import type { Database } from "@knightcode/bots-ports";
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import { lit, num, obj, opt, str, union } from "@knightcode/schema";

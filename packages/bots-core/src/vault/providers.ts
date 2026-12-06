@@ -1,8 +1,6 @@
-// Connecting the account's model providers (spec section 4): an API key from the website, a sign-in the desktop app ran
-// and hands over with an enrollment token, and a default model filled from the first connected provider that has a
-// listed one. Each connect is a security event and ticks the getting-started step. Copied from UserObject's
-// connectApiKey, completeEnrollmentFor, beginSignIn and fillDefaultModel; its edges changed from the object to the
-// account's Postgres scope and credential store.
+// Connecting the account's model providers: an API key from the website, a sign-in the desktop app ran and hands over
+// with an enrollment token, and a default model filled from the first connected provider that has a listed one. Each
+// connect is a security event and ticks the getting-started step.
 import type { Credential, CredentialStore } from "@knightcode/ai";
 import { defaultModelPerProvider } from "@knightcode/ai/default-models";
 import type { Account, ProviderConnection } from "@knightcode/bots-protocol";
