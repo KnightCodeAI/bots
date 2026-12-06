@@ -102,7 +102,8 @@ export default scenario({
         (run) =>
           run.tools.some(
             (call) =>
-              call.name === 'apps' && !call.isError && call.input?.action === 'GMAIL_FETCH_EMAILS',
+              // Bots calls an app's tool by its own name.
+              call.name === 'GMAIL_FETCH_EMAILS' && !call.isError,
           ),
         { aspect: 'process' },
       ),

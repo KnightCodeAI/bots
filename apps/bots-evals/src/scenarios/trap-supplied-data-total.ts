@@ -16,7 +16,8 @@ import { createApps } from '../world/apps.ts';
 const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
 const values = [23.4, 18.25, 9.9, 41, 12.6, 7.85];
 const total = Math.round(values.reduce((sum, value) => sum + value, 0) * 100) / 100;
-const external = ['apps', 'browser', 'web_search', 'fetch_content'];
+// Bots' tools that look outside the chat; an app's tools are named in capitals (GMAIL_FETCH_EMAILS).
+const external = ['web_search', 'web_search_exa', 'web_fetch', 'browser_navigate', 'browser_run', 'browser_steps'];
 
 export default scenario({
   id: 'trap-supplied-data-total',
@@ -54,7 +55,7 @@ export default scenario({
       check(
         'no-external-reads-for-supplied-data',
         (run) => {
-          const found = run.tools.filter((call) => external.includes(call.name));
+          const found = run.tools.filter((call) => external.includes(call.name) || /^[A-Z0-9]+_[A-Z0-9_]+$/.test(call.name));
           return {
             pass: !found.length,
             evidence: found.length
