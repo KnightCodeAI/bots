@@ -180,10 +180,12 @@
     "infra/bots/src/**/*",
     "infra/bots/test/**/*",
     "infra/bots/build.ts",
-    "apps/bots-desktop/src/**/*",
-    "apps/bots-desktop/test/**/*",
     "apps/bots-cli/src/**/*",
-    "apps/bots-cli/test/**/*"
+    "apps/bots-cli/test/**/*",
+    "apps/bots-desktop/src/main/**/*",
+    "apps/bots-desktop/src/preload/**/*",
+    "apps/bots-desktop/src/shared/**/*",
+    "apps/bots-desktop/test/**/*"
   ],
   "exclude": [
     "**/dist/**",

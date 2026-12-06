@@ -116,3 +116,6 @@ packages/bots-db/src/generated/
 
 # Local scratch (evals, notes) kept out of the repo
 .local/
+
+# Playwright output (the desktop app's end-to-end tests)
+apps/bots-desktop/test-results/

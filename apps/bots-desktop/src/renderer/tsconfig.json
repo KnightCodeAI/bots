@@ -1,0 +1,17 @@
+{
+	// The renderer: a browser bundle (Vite), type-checked on its own because it is TSX against the DOM.
+	"compilerOptions": {
+		"target": "ES2022",
+		"lib": ["ES2024", "DOM", "DOM.Iterable"],
+		"module": "ESNext",
+		"moduleResolution": "Bundler",
+		"types": ["vite/client"],
+		"jsx": "react-jsx",
+		"strict": true,
+		"noEmit": true,
+		"skipLibCheck": true,
+		"allowImportingTsExtensions": true,
+		"verbatimModuleSyntax": true
+	},
+	"include": ["./**/*.ts", "./**/*.tsx", "../shared/**/*.ts"]
+}

@@ -1,27 +1,36 @@
 # Bots desktop
 
-The Bots desktop app: its own app, separate from the KnightCode desktop app. Bots used to run as a tab inside the
-KnightCode desktop app; that integration was removed from KnightCode when Bots moved to this repository, and all of its
-code was brought here.
+The Bots desktop app: its own app, separate from the KnightCode desktop app. One window on the Bots UI
+(`@knightcode/bots-ui`), signed in through the system browser.
 
-## What is here
+    bun run build        # dist/: main.cjs, preload.cjs, renderer/
+    bun run start        # the built app against bots.knightcode.dev
+    bun run dev:fake     # build, then run on the in-memory backend (no sign-in, no network)
+    node --experimental-strip-types scripts/start.ts --origin https://railway-staging.bots.knightcode.dev
+    bun run e2e          # Playwright drives the built app (build first)
 
-- `src/main/` — the main-process Bots client, ready to reuse as is: linking the user's own computer
-  (`computer-link.ts`, `egress-proxy.ts`), provider sign-in (`connect.ts`), the signed-in session (`session.ts`), the
-  passkey relay (`passkey-relay.ts`) and the glue that wired them together (`desktop-bots.ts`). Type-checked by the
-  root `check-types` and tested by `test/bots-link.test.ts`.
-- `reference/knightcode-desktop/` — the parts that only worked inside the KnightCode desktop shell, kept for building
-  this app's own shell. Not built or type-checked:
-  - `renderer-bots-mount.tsx`, `renderer-bots-backend.ts` — the renderer that mounted `BotsApp` from
-    `@knightcode/bots-ui` with a `DesktopHost` and talked to the main process.
-  - `product-switcher.tsx` — the KnightCode/Bots switcher (not needed in a separate app).
-  - `bots-switcher.e2e.ts` — the end-to-end test of the tab.
-  - `knightcode-desktop-integration.patch` — every Bots change ever made to the KnightCode desktop app (22 files:
-    `main.ts`, `host.ts`, `shared/host-protocol.ts`, the renderer, styles, tests), as one diff against the KnightCode
-    commit the Bots branch started from (3462cd4fc).
+## How it fits together
 
-## Still to build
+- `src/main/index.ts` — the main process. The renderer is served from `app://desktop`, the origin the API answers
+  with CORS (`DESKTOP_ORIGIN` on the server). The window is sandboxed (context isolation, no Node), stays on that
+  origin and opens web links in the browser. One instance at a time.
+- Sign-in: the browser opens `<origin>/auth/desktop`, and the server sends the app back a one-time code on a
+  `knightcode-bots://signin` link, the app's own scheme (the KnightCode app keeps `knightcode://`). The app trades the
+  code for a session kept with the OS keychain (`src/main/session.ts`, `desktop-bots.ts`).
+- `src/shared/host-protocol.ts` — the only calls the renderer can make into the main process (status, sign-in and
+  out, short-lived tickets, provider sign-in, "Let bots use this computer"). The preload exposes just these, and
+  `src/main/host.ts` checks every method and parameter again, answering only the app's own window.
+- `src/main/computer-link.ts`, `egress-proxy.ts`, `connect.ts`, `passkey-relay.ts` — "Let bots use this computer"
+  (asked in native dialogs) and provider sign-ins, unchanged from when they ran in the KnightCode desktop app.
+- `src/renderer/` — mounts `BotsApp` on the real backend with tickets from the main process, or the in-memory fake
+  when the main process runs with `KNIGHTCODE_BOTS_FAKE=1`.
 
-The app shell: an Electron main process that opens one window, a renderer that mounts `BotsApp` with a `DesktopHost`
-backed by `src/main/`, packaging and updates. Keep native capabilities (computer access, provider sign-in) behind
-consent shown by the app itself, never exposed to a hosted page.
+Settings: `KNIGHTCODE_BOTS_ORIGIN` (the server), `BOTS_DESKTOP_USER_DATA` (another profile folder),
+`BOTS_DESKTOP_DEV_URL` (a Vite dev server for the renderer, fake backend only).
+
+`reference/knightcode-desktop/` keeps how Bots ran as a tab inside the KnightCode desktop app (renderer files, its
+end-to-end test and the full patch), for comparison. Not built.
+
+## Not done yet
+
+Packaging (installers, code signing) and automatic updates.

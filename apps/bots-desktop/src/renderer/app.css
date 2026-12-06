@@ -1,0 +1,24 @@
+/* The desktop window's own screens; everything else comes from @knightcode/bots-ui. */
+.desktop-signin {
+	display: flex;
+	height: 100%;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: var(--kb-space-12);
+	padding: var(--kb-space-24);
+	text-align: center;
+}
+
+.desktop-signin h1 {
+	margin: 0;
+	font-size: var(--kb-font-size-xl);
+	font-weight: 600;
+}
+
+.desktop-signin p {
+	margin: 0;
+	max-width: 24rem;
+	font-size: var(--kb-font-size-sm);
+	color: var(--kb-color-text-secondary);
+}
