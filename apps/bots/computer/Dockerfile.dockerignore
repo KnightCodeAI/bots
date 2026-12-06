@@ -1,8 +1,8 @@
 # The build context is the repository root; send only what the Dockerfile copies.
 *
-!packages/env/package.json
-!packages/env/daemon
-packages/env/daemon/target
+!vendor/knightcode/packages/env/package.json
+!vendor/knightcode/packages/env/daemon
+vendor/knightcode/packages/env/daemon/target
 !packages/bots-core/src/computers/abuse.ts
 !packages/bots-core/src/computers/screen-assets.ts
 !apps/bots/computer/bridge

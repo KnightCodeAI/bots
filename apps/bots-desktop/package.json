@@ -1,0 +1,14 @@
+{
+	"name": "@knightcode/bots-desktop",
+	"version": "0.1.0",
+	"private": true,
+	"description": "The Bots desktop app, its own app apart from the KnightCode desktop app. Holds the main-process Bots client today; the app shell is still to be built",
+	"type": "module",
+	"scripts": {
+		"test": "vitest --run"
+	},
+	"dependencies": {
+		"@knightcode/ai": "workspace:*",
+		"@knightcode/bots-protocol": "workspace:*"
+	}
+}

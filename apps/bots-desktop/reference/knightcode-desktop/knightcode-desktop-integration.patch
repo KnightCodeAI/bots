@@ -1,0 +1,2229 @@
+diff --git a/apps/desktop/package.json b/apps/desktop/package.json
+index 81dd2ca478..2d9460a68b 100644
+--- a/apps/desktop/package.json
++++ b/apps/desktop/package.json
+@@ -28,7 +28,10 @@
+ 		"@electron-forge/plugin-fuses": "8.0.1",
+ 		"@electron-forge/plugin-vite": "8.0.1",
+ 		"@electron/fuses": "2.1.3",
++		"@knightcode/ai": "workspace:*",
+ 		"@knightcode/app-server-protocol": "workspace:*",
++		"@knightcode/bots-protocol": "workspace:*",
++		"@knightcode/bots-ui": "workspace:*",
+ 		"@knightcode/remote": "workspace:*",
+ 		"@playwright/test": "1.64.1",
+ 		"@tailwindcss/postcss": "4.3.3",
+diff --git a/apps/desktop/src/main.ts b/apps/desktop/src/main.ts
+index 077d59662a..eae36c508d 100644
+--- a/apps/desktop/src/main.ts
++++ b/apps/desktop/src/main.ts
+@@ -3,6 +3,7 @@
+  * one MessagePort each, and the host methods a sandboxed renderer cannot run itself.
+  */
+ 
++import { BOTS_ORIGIN, DesktopBots, isBotsSignInLink } from "./main/bots/desktop-bots.ts";
+ import { createRequire } from "node:module";
+ import { join } from "node:path";
+ import { pathToFileURL } from "node:url";
+@@ -10,6 +11,7 @@ import type { Message } from "@knightcode/app-server-protocol";
+ import {
+ 	app,
+ 	BrowserWindow,
++	clipboard,
+ 	dialog,
+ 	MessageChannelMain,
+ 	type MessagePortMain,
+@@ -17,6 +19,7 @@ import {
+ 	nativeTheme,
+ 	net,
+ 	protocol,
++	safeStorage,
+ 	session,
+ 	shell,
+ } from "electron";
+@@ -42,7 +45,9 @@ const ORIGIN = DEV_URL ? new URL(DEV_URL).origin : "app://desktop";
+ const RENDERER_DIR = join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}`);
+ const CSP =
+ 	"default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://avatars.githubusercontent.com; " +
+-	"font-src 'self'; connect-src 'self'; frame-src kc-mcp-app:; worker-src 'self' blob:";
++	// KnightCode Bots: its API and sockets, and its screen viewer, at the bots origin; its app panels at the sandbox
++	// origin beside it (`https://sandbox-<bots host>`, as the Worker serves them).
++	`font-src 'self'; connect-src 'self' ${BOTS_ORIGIN} ${BOTS_ORIGIN.replace(/^http/, "ws")}; frame-src kc-mcp-app: ${BOTS_ORIGIN} https://sandbox-${new URL(BOTS_ORIGIN).host}; worker-src 'self' blob:`;
+ 
+ protocol.registerSchemesAsPrivileged([
+ 	{ scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true } },
+@@ -104,6 +109,46 @@ const router = new Router({
+ });
+ 
+ const state = new StateFile(app.getPath("userData"));
++/** KnightCode Bots' session, kept with the OS keychain; the browser's sign-in link comes back through openLink. */
++const bots = new DesktopBots({
++	dir: app.getPath("userData"),
++	keychain: safeStorage,
++	openExternal: (url) => shell.openExternal(url),
++	// A device code the user types into the provider's page.
++	showCode: (code) => {
++		clipboard.writeText(code);
++		void dialog.showMessageBox({
++			message: `Enter this code in your browser: ${code}`,
++			detail: "It is on your clipboard.",
++		});
++	},
++});
++/** "Let bots use this computer": native questions, commands in the user's own shell from their home folder. */
++const computerLink = bots.computerLink({
++	home: app.getPath("home"),
++	confirm: async (message) =>
++		(
++			await dialog.showMessageBox({
++				type: "warning",
++				buttons: ["Let bots use this computer", "Cancel"],
++				defaultId: 1,
++				cancelId: 1,
++				message: "Let bots use this computer?",
++				detail: message,
++			})
++		).response === 0,
++	ask: async ({ botId, command }) => {
++		const { response } = await dialog.showMessageBox({
++			type: "question",
++			buttons: ["Allow", "Allow on this computer", "Deny"],
++			defaultId: 2,
++			cancelId: 2,
++			message: "A bot wants to run a command on this computer",
++			detail: `${botId}:\n\n${command}`,
++		});
++		return response === 0 ? "allow" : response === 1 ? "allow-on-this-computer" : "deny";
++	},
++});
+ // An app's frame may sit only in this app's own windows.
+ const mcpApps = new McpApps(ORIGIN);
+ let server: ServerConnection;
+@@ -156,6 +201,8 @@ function connectPort(id: number, open: OpenWindow): void {
+ 				role: () => roleOf(id),
+ 				updates,
+ 				installUpdate,
++				bots,
++				computerLink,
+ 			}).then((response) => port1.postMessage(response));
+ 			return;
+ 		}
+@@ -173,6 +220,7 @@ function connectPort(id: number, open: OpenWindow): void {
+  * window holds) in the window used last; a new window when none is open.
+  */
+ function openLink(url: string): void {
++	if (isBotsSignInLink(url)) return void bots.complete(url);
+ 	const encoded = /^knightcode:\/\/thread\/([^/?#]+)/.exec(url)?.[1];
+ 	let threadId: string | undefined;
+ 	try {
+@@ -365,6 +413,8 @@ async function start(): Promise<void> {
+ 		),
+ 	);
+ 	buildMenu();
++	// Bots reach this computer again only if the user had turned that on.
++	void computerLink.start().catch((error: unknown) => console.error("bots computer link", error));
+ 	const env = await loginShellEnv();
+ 	// Editors launch with the user's own PATH, as the server's tools run with it.
+ 	openIn = openInService(env);
+diff --git a/apps/desktop/src/main/bots/computer-link.ts b/apps/desktop/src/main/bots/computer-link.ts
+new file mode 100644
+index 0000000000..d2782da63a
+--- /dev/null
++++ b/apps/desktop/src/main/bots/computer-link.ts
+@@ -0,0 +1,302 @@
++// "Let bots use this computer" (spec section 14): off by default, confirmed in a native dialog, revocable at any time.
++// The app keeps one outbound WebSocket to the cloud (no inbound ports) carrying knightcode-env frames for the bots'
++// commands and files, egress proxy frames for home routing, and passkey requests. In every approval mode a bot asks
++// before its first command in a session and before it first uses each app; "Allow on this computer" covers the rest
++// until removed. Windows has no filesystem sandbox here: the setting says bots act with the user's full access.
++
++import { exec } from "node:child_process";
++import { lookup } from "node:dns/promises";
++import { connect as connectTcp, isIP, type Socket } from "node:net";
++import { type EgressPolicy, egressAllowed } from "./egress-proxy.ts";
++
++export const ACCESS_WARNING =
++	"Bots will run commands and read and write files on this computer with your full access. There is no sandbox. You can turn this off at any time.";
++
++/** The local decision for one command or app use. */
++export class LocalComputerPolicy {
++	#sessionsAllowed = new Set<string>();
++	#appsAllowed = new Set<string>();
++	#everywhere = false;
++
++	/** "ask" the first time in a session and for each new app; "run" once allowed. */
++	decide(input: { botId: string; session: string; app?: string }): "ask" | "run" {
++		if (this.#everywhere) return "run";
++		if (!this.#sessionsAllowed.has(`${input.botId}:${input.session}`)) return "ask";
++		if (input.app && !this.#appsAllowed.has(`${input.botId}:${input.app}`)) return "ask";
++		return "run";
++	}
++
++	/** The user's answer: allow this session (and app), or "Allow on this computer" for everything until removed. */
++	allow(input: { botId: string; session: string; app?: string; onThisComputer?: boolean }): void {
++		if (input.onThisComputer) this.#everywhere = true;
++		this.#sessionsAllowed.add(`${input.botId}:${input.session}`);
++		if (input.app) this.#appsAllowed.add(`${input.botId}:${input.app}`);
++	}
++
++	/** Removes "Allow on this computer" and every allowance. */
++	reset(): void {
++		this.#everywhere = false;
++		this.#sessionsAllowed.clear();
++		this.#appsAllowed.clear();
++	}
++}
++
++export type ExecAnswer = "allow" | "allow-on-this-computer" | "deny";
++
++/**
++ * Answers one command frame from the cloud: asks the owner when the policy says so (native dialog), then runs it.
++ * Every command is reported back, so the bot's activity records it.
++ */
++export async function handleExec(
++	frame: { id: string; botId: string; session: string; command: string },
++	policy: LocalComputerPolicy,
++	deps: {
++		ask(input: { botId: string; command: string }): Promise<ExecAnswer>;
++		run(command: string): Promise<{ output: string; exitCode: number }>;
++	},
++): Promise<LinkFrame> {
++	if (policy.decide(frame) === "ask") {
++		const answer = await deps.ask(frame);
++		if (answer === "deny") return { kind: "exec-result", id: frame.id, refused: true };
++		policy.allow({ ...frame, onThisComputer: answer === "allow-on-this-computer" });
++	}
++	try {
++		return { kind: "exec-result", id: frame.id, ...(await deps.run(frame.command)) };
++	} catch (error) {
++		return { kind: "exec-result", id: frame.id, error: error instanceof Error ? error.message : String(error) };
++	}
++}
++
++/** One frame on the link, in either direction. */
++export type LinkFrame =
++	| { kind: "auth"; ticket: string }
++	| { kind: "exec"; id: string; botId: string; session: string; command: string }
++	| { kind: "exec-result"; id: string; output?: string; exitCode?: number; refused?: boolean; error?: string }
++	| { kind: "env"; session: string; data: string }
++	| { kind: "env-close"; session: string }
++	| { kind: "proxy-open"; id: string; host: string; port: number }
++	| { kind: "proxy-data"; id: string; data: string }
++	| { kind: "proxy-close"; id: string; reason?: string }
++	| { kind: "passkey"; id: string; options: unknown }
++	| { kind: "passkey-result"; id: string; result?: unknown; error?: string };
++
++export interface LinkSettings {
++	enabled: boolean;
++}
++
++export interface LinkDeps {
++	settings: { read(): LinkSettings; write(settings: LinkSettings): void };
++	/** The native confirmation; true when the user confirms. */
++	confirm(message: string): Promise<boolean>;
++	/**
++	 * Opens the outbound socket with a fresh ticket; closing it is how access is revoked. `dropped` is called when the
++	 * socket ends any other way (the network, a restart of the service).
++	 */
++	open(dropped: () => void): Promise<{ close(): void }>;
++	/** How long after a drop to connect again; ten seconds unless set. */
++	retryMs?: number;
++}
++
++/** The setting and the socket that goes with it. */
++export class ComputerLink {
++	readonly #deps: LinkDeps;
++	#socket: { close(): void } | undefined;
++
++	constructor(deps: LinkDeps) {
++		this.#deps = deps;
++	}
++
++	get enabled(): boolean {
++		return this.#deps.settings.read().enabled === true;
++	}
++
++	/** Turns access on after the native confirmation; false when the user declines. */
++	async enable(): Promise<boolean> {
++		if (!(await this.#deps.confirm(ACCESS_WARNING))) return false;
++		this.#deps.settings.write({ enabled: true });
++		await this.#open();
++		return true;
++	}
++
++	async #open(): Promise<void> {
++		const socket = await this.#deps.open(() => {
++			if (this.#socket !== socket) return;
++			this.#socket = undefined;
++			this.#again();
++		});
++		this.#socket = socket;
++	}
++
++	/**
++	 * A link that dropped comes back by itself while access is on: without this the computer stayed offline to its
++	 * bots until the app was restarted.
++	 */
++	#again(): void {
++		// ponytail: a fixed wait, no backoff. One small request every ten seconds while the service is away.
++		setTimeout(() => {
++			if (this.enabled && !this.#socket) this.#open().catch(() => this.#again());
++		}, this.#deps.retryMs ?? 10_000).unref?.();
++	}
++
++	/** Turns access off locally at once: the socket closes, so the cloud sees the computer offline. */
++	disable(): void {
++		this.#deps.settings.write({ enabled: false });
++		this.#socket?.close();
++		this.#socket = undefined;
++	}
++
++	/** At app start: reconnects only when the user had turned access on. */
++	async start(): Promise<void> {
++		if (this.enabled && !this.#socket) await this.#open();
++	}
++}
++
++/** The socket the link needs: the platform WebSocket's shape. */
++export interface LinkSocket {
++	send(data: string): void;
++	close(): void;
++	addEventListener(type: "open" | "close", listener: () => void): void;
++	addEventListener(type: "message", listener: (event: { data: unknown }) => void): void;
++}
++
++/**
++ * Opens the outbound link to the account's user object: authenticates with a socket ticket in the first frame, then
++ * answers each command through the local policy (asking the owner first when it says so). Other frame kinds (files,
++ * home routing, passkeys) are not handled here.
++ */
++export async function connectComputerLink(input: {
++	origin: string;
++	accountId: string;
++	ticket(): Promise<string>;
++	policy: LocalComputerPolicy;
++	ask(input: { botId: string; command: string }): Promise<ExecAnswer>;
++	run(command: string): Promise<{ output: string; exitCode: number }>;
++	socket?: (url: string) => LinkSocket;
++	/** Home routing: connections the cloud asks this computer to make, public destinations only unless authorized. */
++	egress?: { policy(): Promise<EgressPolicy>; localAddress?: string };
++	/** The socket ended without `close()` being called here. */
++	dropped?: () => void;
++}): Promise<{ close(): void }> {
++	const url = `${input.origin.replace(/^http/, "ws")}/api/desktop/${encodeURIComponent(input.accountId)}/link`;
++	// The ticket first: a socket opened before its listener is attached would never send the auth frame.
++	const ticket = await input.ticket();
++	const socket = (input.socket ?? ((target) => new WebSocket(target) as unknown as LinkSocket))(url);
++	socket.addEventListener("open", () => socket.send(JSON.stringify({ kind: "auth", ticket } satisfies LinkFrame)));
++	socket.addEventListener("message", (event) => {
++		let frame: LinkFrame;
++		try {
++			frame = JSON.parse(String(event.data)) as LinkFrame;
++		} catch {
++			return;
++		}
++		if (frame.kind === "proxy-open") {
++			// Bytes may arrive while the destination is still being checked: they wait here.
++			opening.set(frame.id, []);
++			return void openTunnel(frame.id, frame.host, frame.port);
++		}
++		if (frame.kind === "proxy-data") {
++			const bytes = Buffer.from(frame.data, "base64");
++			const open = tunnels.get(frame.id);
++			if (open) open.write(bytes);
++			else opening.get(frame.id)?.push(bytes);
++			return;
++		}
++		if (frame.kind === "proxy-close") {
++			opening.delete(frame.id);
++			tunnels.get(frame.id)?.destroy();
++			tunnels.delete(frame.id);
++			return;
++		}
++		if (frame.kind !== "exec") return;
++		void handleExec(frame, input.policy, input).then((result) => socket.send(JSON.stringify(result)));
++	});
++	const tunnels = new Map<string, Socket>();
++	const opening = new Map<string, Buffer[]>();
++	const send = (frame: LinkFrame) => socket.send(JSON.stringify(frame));
++	/** One connection for home routing, to the addresses the name resolved to (so a second lookup cannot redirect it). */
++	async function openTunnel(id: string, host: string, port: number): Promise<void> {
++		const refuse = (reason: string) => {
++			opening.delete(id);
++			send({ kind: "proxy-close", id, reason });
++		};
++		if (!input.egress) return refuse("home routing is off on this computer");
++		const addresses = isIP(host)
++			? [host]
++			: (await lookup(host, { all: true }).catch(() => [])).map((entry) => entry.address);
++		if (!egressAllowed(host, port, addresses, await input.egress.policy()))
++			return refuse("refused: not a public address");
++		const waiting = opening.get(id);
++		// Closed by the cloud while it was being checked.
++		if (!waiting) return;
++		opening.delete(id);
++		const connection = connectTcp({
++			host,
++			port,
++			// The addresses checked above and no others, each tried in turn: "localhost" often lists ::1 first while a
++			// model server listens on 127.0.0.1 only. A second lookup could hand back an address that was never checked.
++			...(addresses.length
++				? {
++						autoSelectFamily: true,
++						lookup: (
++							_name: string,
++							_options: unknown,
++							done: (error: null, found: { address: string; family: number }[]) => void,
++						) =>
++							done(
++								null,
++								addresses.map((address) => ({ address, family: isIP(address) })),
++							),
++					}
++				: {}),
++			...(input.egress.localAddress ? { localAddress: input.egress.localAddress } : {}),
++		});
++		tunnels.set(id, connection);
++		for (const bytes of waiting) connection.write(bytes);
++		const finish = (reason: string) => {
++			if (tunnels.delete(id)) send({ kind: "proxy-close", id, reason });
++		};
++		connection.on("data", (chunk: Buffer) => send({ kind: "proxy-data", id, data: chunk.toString("base64") }));
++		connection.on("end", () => finish("end"));
++		connection.on("close", () => finish("end"));
++		connection.on("error", (error) => finish(error.message));
++	}
++	let closing = false;
++	const end = () => {
++		for (const connection of tunnels.values()) connection.destroy();
++		tunnels.clear();
++	};
++	socket.addEventListener("close", () => {
++		if (closing) return;
++		end();
++		input.dropped?.();
++	});
++	return {
++		close: () => {
++			closing = true;
++			end();
++			socket.close();
++		},
++	};
++}
++
++/** Runs one command in the user's own shell, from their home folder; output is stdout then stderr. */
++export function runInShell(
++	command: string,
++	options: { cwd: string; timeoutMs?: number },
++): Promise<{ output: string; exitCode: number }> {
++	return new Promise((resolve) => {
++		exec(
++			command,
++			{ cwd: options.cwd, timeout: options.timeoutMs ?? 10 * 60_000, maxBuffer: 4 * 1024 * 1024, windowsHide: true },
++			(error, stdout, stderr) => {
++				const code =
++					error && typeof (error as { code?: unknown }).code === "number"
++						? (error as { code: number }).code
++						: error
++							? 1
++							: 0;
++				resolve({ output: `${stdout}${stderr}`, exitCode: code });
++			},
++		);
++	});
++}
+diff --git a/apps/desktop/src/main/bots/connect.ts b/apps/desktop/src/main/bots/connect.ts
+new file mode 100644
+index 0000000000..522427712d
+--- /dev/null
++++ b/apps/desktop/src/main/bots/connect.ts
+@@ -0,0 +1,89 @@
++// "Connect to KnightCode Bots" (spec section 4): for each provider the user picks, run that provider's own sign-in
++// again into an in-memory credential sink, upload the result against a one-time enrollment the cloud issued for that
++// account and provider, and drop the sink. The desktop's local credential store is never read for tokens and never
++// written: only API keys are copied as they are. A provider that fails midway leaves the others connected.
++import type { AuthInteraction, Credential, CredentialStore } from "@knightcode/ai";
++import { InMemoryCredentialStore } from "@knightcode/ai/auth/credential-store";
++
++export type ProviderKind = "oauth" | "api_key";
++
++const SIGN_IN_TIMEOUT_MS = 5 * 60_000;
++
++export interface ConnectDeps {
++	/** A provider login that writes only to `sink` (the app passes `builtinModels({ credentials: sink }).login`). */
++	login(sink: CredentialStore, providerId: string): Promise<Credential>;
++	/** A one-time enrollment from the cloud for this provider (ten minutes, one use). */
++	enroll(providerId: string): Promise<{ token: string }>;
++	/** Hands the credential to the cloud against the enrollment. */
++	upload(token: string, credential: Credential): Promise<void>;
++	/** The locally saved API key for a provider, if any: API keys are copied as they are. */
++	localApiKey(providerId: string): Promise<string | undefined>;
++}
++
++export type ConnectResult = { provider: string; status: "connected" | "failed"; error?: string };
++
++/**
++ * A provider sign-in with no dialog of its own: everything happens in the browser. Each flow lists its browser method
++ * first, and a pasted-code fallback just waits behind the browser's callback until the flow ends.
++ */
++export function browserInteraction(input: {
++	open(url: string): void;
++	/** Shows a device code the user types into the provider's page. */
++	showCode(code: string): void;
++	signal?: AbortSignal;
++}): AuthInteraction {
++	const signal = input.signal ?? AbortSignal.timeout(SIGN_IN_TIMEOUT_MS);
++	return {
++		signal,
++		notify(event) {
++			if (event.type === "auth_url") input.open(event.url);
++			if (event.type === "device_code") {
++				input.showCode(event.userCode);
++				input.open(event.verificationUri);
++			}
++		},
++		prompt(prompt) {
++			if (prompt.type === "select") return Promise.resolve(prompt.options[0]?.id ?? "");
++			// ponytail: blank is GitHub Copilot's github.com; a GitHub Enterprise domain would need a real prompt.
++			if (prompt.type === "text") return Promise.resolve("");
++			if (prompt.type === "secret") return Promise.reject(new Error(`"${prompt.message}" cannot be answered here`));
++			return new Promise((_, reject) => {
++				for (const source of [prompt.signal, signal]) {
++					source?.addEventListener("abort", () => reject(source.reason), { once: true });
++				}
++			});
++		},
++	};
++}
++
++/** Connects each provider in turn; one failing does not stop the others. */
++export async function connectProviders(
++	providers: { id: string; kind: ProviderKind }[],
++	deps: ConnectDeps,
++): Promise<ConnectResult[]> {
++	const results: ConnectResult[] = [];
++	for (const provider of providers) {
++		try {
++			let credential: Credential;
++			if (provider.kind === "api_key") {
++				const key = await deps.localApiKey(provider.id);
++				if (!key) throw new Error("no API key saved on this computer");
++				credential = { type: "api_key", key } as Credential;
++			} else {
++				// A fresh login into a sink nobody else sees; dropped when this block ends.
++				const sink = new InMemoryCredentialStore();
++				credential = await deps.login(sink, provider.id);
++			}
++			const { token } = await deps.enroll(provider.id);
++			await deps.upload(token, credential);
++			results.push({ provider: provider.id, status: "connected" });
++		} catch (error) {
++			results.push({
++				provider: provider.id,
++				status: "failed",
++				error: error instanceof Error ? error.message : String(error),
++			});
++		}
++	}
++	return results;
++}
+diff --git a/apps/desktop/src/main/bots/desktop-bots.ts b/apps/desktop/src/main/bots/desktop-bots.ts
+new file mode 100644
+index 0000000000..ebc823f069
+--- /dev/null
++++ b/apps/desktop/src/main/bots/desktop-bots.ts
+@@ -0,0 +1,197 @@
++// KnightCode Bots in the desktop app (spec section 15): signing in once through the system browser, keeping the
++// session in the OS keychain, and handing the renderer short-lived tickets. The browser, once signed in, sends the app
++// a one-time code by its knightcode://bots-signin link; the app trades it for a desktop session of its own.
++import { randomBytes } from "node:crypto";
++import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
++import { join } from "node:path";
++import { createApiClient } from "@knightcode/bots-protocol";
++import {
++	ComputerLink,
++	connectComputerLink,
++	type ExecAnswer,
++	LocalComputerPolicy,
++	runInShell,
++} from "./computer-link.ts";
++import { browserInteraction, connectProviders } from "./connect.ts";
++import { BotsSession, type Keychain } from "./session.ts";
++
++export const BOTS_ORIGIN = process.env.KNIGHTCODE_BOTS_ORIGIN ?? "https://bots.knightcode.dev";
++const SIGN_IN_TIMEOUT_MS = 10 * 60_000;
++
++export interface BotsStatus {
++	signedIn: boolean;
++	accountId?: string;
++	origin: string;
++}
++
++export class DesktopBots {
++	readonly #session: BotsSession;
++	readonly #accountFile: string;
++	readonly #dir: string;
++	readonly #openExternal: (url: string) => Promise<void>;
++	readonly #showCode: (code: string) => void;
++	readonly #fetch: typeof fetch;
++	#pending: { state: string; resolve: (status: BotsStatus) => void; reject: (error: Error) => void } | undefined;
++
++	constructor(input: {
++		dir: string;
++		keychain: Keychain;
++		openExternal: (url: string) => Promise<void>;
++		showCode: (code: string) => void;
++		fetch?: typeof fetch;
++	}) {
++		this.#fetch = input.fetch ?? fetch;
++		this.#session = new BotsSession({
++			path: join(input.dir, "bots-session"),
++			keychain: input.keychain,
++			origin: BOTS_ORIGIN,
++			fetch: this.#fetch,
++		});
++		this.#accountFile = join(input.dir, "bots-account");
++		this.#dir = input.dir;
++		this.#openExternal = input.openExternal;
++		this.#showCode = input.showCode;
++	}
++
++	status(): BotsStatus {
++		// Development: the renderer's in-memory fake instead of the real service.
++		if (process.env.KNIGHTCODE_BOTS_FAKE === "1") return { signedIn: true, origin: "fake" };
++		const accountId =
++			this.#session.signedIn && existsSync(this.#accountFile) ? readFileSync(this.#accountFile, "utf8") : undefined;
++		return { signedIn: accountId !== undefined, ...(accountId ? { accountId } : {}), origin: BOTS_ORIGIN };
++	}
++
++	/** Opens the sign-in in the browser; resolves when its link comes back (or rejects after ten minutes). */
++	signIn(): Promise<BotsStatus> {
++		this.#pending?.reject(new Error("a newer sign-in started"));
++		const state = randomBytes(24).toString("base64url");
++		const done = new Promise<BotsStatus>((resolve, reject) => {
++			this.#pending = { state, resolve, reject };
++			setTimeout(() => {
++				if (this.#pending?.state !== state) return;
++				this.#pending = undefined;
++				reject(new Error("the sign-in was not finished"));
++			}, SIGN_IN_TIMEOUT_MS).unref?.();
++		});
++		void this.#openExternal(`${BOTS_ORIGIN}/auth/desktop?state=${state}`);
++		return done;
++	}
++
++	/** The browser's link back (knightcode://bots-signin?code=…&state=…): trades the code for a session. */
++	async complete(link: string): Promise<void> {
++		const url = new URL(link);
++		const code = url.searchParams.get("code");
++		const state = url.searchParams.get("state");
++		const pending = this.#pending;
++		// Only the sign-in this app started: another page cannot sign the app in to someone else's account.
++		if (!pending || !code || state !== pending.state) return;
++		this.#pending = undefined;
++		try {
++			const response = await this.#fetch(`${BOTS_ORIGIN}/auth/desktop/exchange`, {
++				method: "POST",
++				headers: { "content-type": "application/json" },
++				body: JSON.stringify({ code, state }),
++			});
++			if (!response.ok) throw new Error(`KnightCode Bots answered ${response.status}`);
++			const { token, accountId } = (await response.json()) as { token: string; accountId: string };
++			this.#session.save(token);
++			writeFileSync(this.#accountFile, accountId, { mode: 0o600 });
++			pending.resolve(this.status());
++		} catch (error) {
++			pending.reject(error instanceof Error ? error : new Error(String(error)));
++		}
++	}
++
++	/** Connects `provider` to the cloud with a sign-in of its own (spec section 4), in the browser. */
++	async connectProvider(provider: string): Promise<void> {
++		const { builtinModels } = await import("@knightcode/ai/providers/all");
++		const api = createApiClient(
++			async (input, init) =>
++				this.#fetch(input, {
++					...init,
++					headers: {
++						...Object.fromEntries(new Headers(init?.headers)),
++						authorization: `Ticket ${(await this.ticket("api")).ticket}`,
++					},
++				}),
++			BOTS_ORIGIN,
++		);
++		const [result] = await connectProviders([{ id: provider, kind: "oauth" }], {
++			login: (sink, id) =>
++				builtinModels({ credentials: sink }).login(
++					id,
++					"oauth",
++					browserInteraction({ open: (url) => void this.#openExternal(url), showCode: this.#showCode }),
++				),
++			enroll: (id) => api.beginEnrollment({ provider: id }),
++			upload: async (token, credential) => void (await api.completeEnrollment({ provider, token, credential })),
++			localApiKey: async () => undefined,
++		});
++		if (result?.status !== "connected") throw new Error(result?.error ?? "The sign-in did not finish.");
++	}
++
++	ticket(scope: "socket" | "screen" | "api") {
++		return this.#session.ticket(scope);
++	}
++
++	/**
++	 * "Let bots use this computer" (spec section 14): off until the user confirms the native warning; the link opens
++	 * while it is on and the app is signed in. Commands run in the user's shell from `home`, asking first per session.
++	 */
++	computerLink(deps: {
++		confirm(message: string): Promise<boolean>;
++		ask(input: { botId: string; command: string }): Promise<ExecAnswer>;
++		home: string;
++	}): ComputerLink {
++		const file = join(this.#dir, "bots-computer.json");
++		const policy = new LocalComputerPolicy();
++		this.#computer = new ComputerLink({
++			settings: {
++				read: () =>
++					existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { enabled: boolean }) : { enabled: false },
++				write: (settings) => {
++					writeFileSync(file, JSON.stringify(settings), { mode: 0o600 });
++					if (!settings.enabled) policy.reset();
++				},
++			},
++			confirm: deps.confirm,
++			open: async (dropped) => {
++				const { accountId } = this.status();
++				if (!accountId) throw new Error("Sign in to KnightCode Bots first.");
++				return connectComputerLink({
++					origin: BOTS_ORIGIN,
++					accountId,
++					ticket: async () => (await this.ticket("socket")).ticket,
++					policy,
++					ask: deps.ask,
++					run: (command) => runInShell(command, { cwd: deps.home }),
++					dropped,
++					// Hosts the owner allowed to be private, from their home-routing settings (none by default).
++					egress: {
++						policy: async () => {
++							const response = await this.#fetch(`${BOTS_ORIGIN}/api/settings/home-routing`, {
++								headers: { authorization: `Ticket ${(await this.ticket("api")).ticket}` },
++							});
++							if (!response.ok) return { authorizedHosts: [] };
++							return {
++								authorizedHosts:
++									((await response.json()) as { allowedPrivateHosts?: string[] }).allowedPrivateHosts ?? [],
++							};
++						},
++					},
++				});
++			},
++		});
++		return this.#computer;
++	}
++	#computer: ComputerLink | undefined;
++
++	signOut(): void {
++		// Signed out, bots can no longer reach this computer.
++		if (this.#computer?.enabled) this.#computer.disable();
++		this.#session.signOut();
++		rmSync(this.#accountFile, { force: true });
++	}
++}
++
++export const isBotsSignInLink = (url: string) => url.startsWith("knightcode://bots-signin");
+diff --git a/apps/desktop/src/main/bots/egress-proxy.ts b/apps/desktop/src/main/bots/egress-proxy.ts
+new file mode 100644
+index 0000000000..8af3b8463c
+--- /dev/null
++++ b/apps/desktop/src/main/bots/egress-proxy.ts
+@@ -0,0 +1,57 @@
++// Home routing (spec sections 7 and 14): with "Route through my connection" on, the bots' web traffic leaves through
++// the user's own connection: the cloud sends proxy frames over the desktop link and this proxy makes the connections.
++// It reaches public destinations only, checked by what each name resolves to, unless the user authorized a private host
++// (a NAS on the home network, say). With fail-closed set, a dropped link stops the traffic instead of letting it go
++// out from the cloud.
++import { isIP } from "node:net";
++
++/** Private, loopback, link-local and other non-public addresses, v4 and v6. */
++export function isPrivateAddress(address: string): boolean {
++	const v4 = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(address.replace(/^::ffff:/i, ""));
++	if (v4) {
++		const [a, b] = [Number(v4[1]), Number(v4[2])];
++		return (
++			a === 0 ||
++			a === 10 ||
++			a === 127 ||
++			(a === 169 && b === 254) ||
++			(a === 172 && b >= 16 && b <= 31) ||
++			(a === 192 && b === 168) ||
++			(a === 100 && b >= 64 && b <= 127) ||
++			a >= 224
++		);
++	}
++	const v6 = address.toLowerCase();
++	return v6 === "::1" || v6 === "::" || /^f[cd]/.test(v6) || /^fe[89ab]/.test(v6);
++}
++
++export interface EgressPolicy {
++	/** host or host:port the user allowed to be private ("none by default"). */
++	authorizedHosts: string[];
++}
++
++/** Whether a connection to `host` (resolving to `addresses`) may go out. */
++export function egressAllowed(host: string, port: number, addresses: string[], policy: EgressPolicy): boolean {
++	const name = host.toLowerCase();
++	if (
++		policy.authorizedHosts.some(
++			(allowed) => allowed.toLowerCase() === name || allowed.toLowerCase() === `${name}:${port}`,
++		)
++	)
++		return true;
++	if (name === "localhost" || name.endsWith(".localhost") || name.endsWith(".local") || name.endsWith(".internal"))
++		return false;
++	const all = isIP(name) ? [name] : addresses;
++	return all.length > 0 && all.every((address) => !isPrivateAddress(address));
++}
++
++/** Where the cloud sends a bot's traffic: through the user's connection, straight out, or nowhere. */
++export function routeFor(input: {
++	homeRouting: boolean;
++	linkUp: boolean;
++	failClosed: boolean;
++}): "home" | "direct" | "blocked" {
++	if (!input.homeRouting) return "direct";
++	if (input.linkUp) return "home";
++	return input.failClosed ? "blocked" : "direct";
++}
+diff --git a/apps/desktop/src/main/bots/passkey-relay.ts b/apps/desktop/src/main/bots/passkey-relay.ts
+new file mode 100644
+index 0000000000..6ff513a855
+--- /dev/null
++++ b/apps/desktop/src/main/bots/passkey-relay.ts
+@@ -0,0 +1,36 @@
++// Passkeys from the desktop (spec section 21): a spending approval or sign-in needs the user's passkey, which lives with
++// the operating system. On Windows the app relays the WebAuthn request to the system (Windows Hello) and returns the
++// assertion over the link. On macOS this needs Apple's associated-domains entitlement for bots.knightcode.dev, so it
++// stays off until the signed build carries it; elsewhere the browser handles passkeys.
++
++export type RelayResult =
++	{ ok: true; assertion: unknown } | { ok: false; reason: "unavailable" | "cancelled" | "failed" };
++
++export interface PasskeyRelay {
++	available: boolean;
++	authenticate(options: unknown): Promise<RelayResult>;
++}
++
++export function createPasskeyRelay(
++	platform: NodeJS.Platform,
++	deps: { authenticate(options: unknown): Promise<unknown>; macEntitlement?: boolean },
++): PasskeyRelay {
++	const available = platform === "win32" || (platform === "darwin" && deps.macEntitlement === true);
++	return {
++		available,
++		async authenticate(options) {
++			if (!available) return { ok: false, reason: "unavailable" };
++			try {
++				return { ok: true, assertion: await deps.authenticate(options) };
++			} catch (error) {
++				return {
++					ok: false,
++					reason:
++						error instanceof Error && /cancel|abort|NotAllowed/i.test(`${error.name} ${error.message}`)
++							? "cancelled"
++							: "failed",
++				};
++			}
++		},
++	};
++}
+diff --git a/apps/desktop/src/main/bots/session.ts b/apps/desktop/src/main/bots/session.ts
+new file mode 100644
+index 0000000000..266b20722d
+--- /dev/null
++++ b/apps/desktop/src/main/bots/session.ts
+@@ -0,0 +1,67 @@
++// The desktop's KnightCode Bots session (spec section 15): the main process holds the long-lived session, encrypted
++// with the OS keychain through Electron's safeStorage, and gives the renderer short-lived, scoped connection tickets over
++// IPC. The renderer talks to bots.knightcode.dev directly with a ticket; nothing goes through the local app server.
++import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
++import { dirname } from "node:path";
++
++export interface Keychain {
++	isEncryptionAvailable(): boolean;
++	encryptString(text: string): Buffer;
++	decryptString(data: Buffer): string;
++}
++
++export class BotsSession {
++	readonly #path: string;
++	readonly #keychain: Keychain;
++	readonly #origin: string;
++	readonly #fetch: typeof fetch;
++
++	constructor(input: { path: string; keychain: Keychain; origin?: string; fetch?: typeof fetch }) {
++		this.#path = input.path;
++		this.#keychain = input.keychain;
++		this.#origin = input.origin ?? "https://bots.knightcode.dev";
++		this.#fetch = input.fetch ?? fetch;
++	}
++
++	/** Keeps the session token, encrypted; refused when the OS keychain is unavailable (never stored in the clear). */
++	save(token: string): void {
++		if (!this.#keychain.isEncryptionAvailable())
++			throw new Error("The system keychain is not available, so the session is not kept.");
++		mkdirSync(dirname(this.#path), { recursive: true });
++		writeFileSync(this.#path, this.#keychain.encryptString(token), { mode: 0o600 });
++	}
++
++	#token(): string | undefined {
++		if (!existsSync(this.#path)) return undefined;
++		try {
++			return this.#keychain.decryptString(readFileSync(this.#path));
++		} catch {
++			return undefined;
++		}
++	}
++
++	get signedIn(): boolean {
++		return this.#token() !== undefined;
++	}
++
++	signOut(): void {
++		rmSync(this.#path, { force: true });
++	}
++
++	/** A short-lived ticket for the renderer or the computer link (the ticket IPC handler calls this). */
++	async ticket(scope: "socket" | "screen" | "api"): Promise<{ ticket: string; expiresAt: number }> {
++		const token = this.#token();
++		if (!token) throw new Error("Not signed in to KnightCode Bots.");
++		const response = await this.#fetch(`${this.#origin}/api/tickets`, {
++			method: "POST",
++			headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
++			body: JSON.stringify({ scope }),
++		});
++		if (response.status === 401) {
++			this.signOut();
++			throw new Error("The KnightCode Bots session ended; sign in again.");
++		}
++		if (!response.ok) throw new Error(`KnightCode Bots answered ${response.status}`);
++		return (await response.json()) as { ticket: string; expiresAt: number };
++	}
++}
+diff --git a/apps/desktop/src/main/host.ts b/apps/desktop/src/main/host.ts
+index 6edd8c14a4..1b0888165a 100644
+--- a/apps/desktop/src/main/host.ts
++++ b/apps/desktop/src/main/host.ts
+@@ -1,5 +1,7 @@
+ /** Host methods: what a sandboxed renderer cannot do itself (desktop-shell.md section 4.4). */
+ 
++import type { ComputerLink } from "./bots/computer-link.ts";
++import type { DesktopBots } from "./bots/desktop-bots.ts";
+ import { randomUUID } from "node:crypto";
+ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+ import { dirname, isAbsolute, join } from "node:path";
+@@ -130,6 +132,10 @@ export interface HostDeps {
+ 	updates: Updates;
+ 	/** host/update/install: asks over running threads, then quits the way the quit question does. */
+ 	installUpdate: (window: BrowserWindow) => Promise<void>;
++	/** KnightCode Bots' session and tickets. */
++	bots: DesktopBots;
++	/** "Let bots use this computer". */
++	computerLink: ComputerLink;
+ }
+ 
+ export async function handleHost(request: HostRequest, window: BrowserWindow, deps: HostDeps): Promise<HostResponse> {
+@@ -154,9 +160,43 @@ async function run(
+ 	method: HostMethod,
+ 	params: Record<string, unknown>,
+ 	window: BrowserWindow,
+-	{ state, server, openIn, terminals, mcpApps, windowId, openWindow, zoom, role, updates, installUpdate }: HostDeps,
++	{
++		state,
++		server,
++		openIn,
++		terminals,
++		mcpApps,
++		windowId,
++		openWindow,
++		zoom,
++		role,
++		updates,
++		installUpdate,
++		bots,
++		computerLink,
++	}: HostDeps,
+ ): Promise<unknown> {
+ 	switch (method) {
++		case "host/bots/status":
++			return bots.status();
++		case "host/bots/signIn":
++			return bots.signIn();
++		case "host/bots/signOut":
++			bots.signOut();
++			return {};
++		case "host/bots/connectProvider":
++			await bots.connectProvider(params.provider as string);
++			return {};
++		case "host/bots/computer":
++			return { enabled: computerLink.enabled };
++		case "host/bots/setComputer":
++			if (params.enabled !== true) {
++				computerLink.disable();
++				return { enabled: false };
++			}
++			return { enabled: computerLink.enabled || (await computerLink.enable()) };
++		case "host/bots/ticket":
++			return bots.ticket(params.scope as "socket" | "screen" | "api");
+ 		case "host/mcpApp/serve":
+ 			return mcpApps.serve(params.html as string, params.csp as DeclaredCsp | undefined, windowId);
+ 		case "host/mcpApp/release":
+diff --git a/apps/desktop/src/renderer/app.tsx b/apps/desktop/src/renderer/app.tsx
+index 87ddebc151..9ec5838cdb 100644
+--- a/apps/desktop/src/renderer/app.tsx
++++ b/apps/desktop/src/renderer/app.tsx
+@@ -1,6 +1,7 @@
+ import { CircleAlert, CircleCheck, Info, Minus, Plus, X } from "./components/icons.tsx";
+ import { Button, IconButton } from "./components/button.tsx";
+-import { Component, type ReactNode, useEffect, useRef, useState } from "react";
++import { Component, lazy, type ReactNode, Suspense, useEffect, useRef, useState } from "react";
++import { ProductSwitcher } from "./components/product-switcher.tsx";
+ import { customTokens, fontFaces } from "./appearance.ts";
+ import { client } from "./client.ts";
+ import { Home } from "./components/home.tsx";
+@@ -27,6 +28,7 @@ import {
+ 	openNextNeedingAttention,
+ 	openRecent,
+ 	openSlot,
++	setProduct,
+ 	showNew,
+ 	useStore,
+ } from "./store.ts";
+@@ -266,10 +268,14 @@ function useMouseHistory(): void {
+ 	}, []);
+ }
+ 
++/** KnightCode Bots, loaded the first time the window switches to it. */
++const BotsMount = lazy(() => import("./bots/mount.tsx"));
++
+ export function App() {
+ 	const view = useStore((s) => s.view);
+ 	const sidebarOpen = useStore((s) => s.sidebarOpen);
+ 	const paletteOpen = useStore((s) => s.paletteOpen);
++	const product = useStore((s) => s.desktop?.product ?? "coding");
+ 	// Before anything below reads a binding (keys.ts): the user's rebound shortcuts.
+ 	const keybindings = useStore(selectPreferences).keybindings;
+ 	setBindingOverrides(keybindings);
+@@ -280,30 +286,35 @@ export function App() {
+ 	useEffect(() => client.onHostEvent((event) => event.event === "key" && runBinding(event.binding)), []);
+ 	useTheme();
+ 	useMouseHistory();
+-	useBinding("desktop.thread.new", () => showNew());
+-	useBinding("desktop.project.open", () => void addProject());
+-	useBinding("desktop.sidebar.toggle", () => setSidebarOpen(!sidebarOpen));
+-	useBinding("desktop.palette", () => setPaletteOpen(!paletteOpen));
+-	useBinding("desktop.settings", () => navigate({ kind: "settings", page: "general" }));
+-	useBinding("desktop.shortcuts", () => navigate({ kind: "settings", page: "shortcuts" }));
+-	useBinding("desktop.nav.back", (event) => navigateHistory(event, -1));
+-	useBinding("desktop.nav.forward", (event) => navigateHistory(event, 1));
++	// The coding app's own shortcuts act only while it is showing; KnightCode Bots has its own (Ctrl/Cmd+K search).
++	const coding = product === "coding";
++	useBinding("desktop.thread.new", () => showNew(), coding);
++	useBinding("desktop.project.open", () => void addProject(), coding);
++	useBinding("desktop.sidebar.toggle", () => setSidebarOpen(!sidebarOpen), coding);
++	useBinding("desktop.palette", () => setPaletteOpen(!paletteOpen), coding);
++	useBinding("desktop.settings", () => navigate({ kind: "settings", page: "general" }), coding);
++	useBinding("desktop.shortcuts", () => navigate({ kind: "settings", page: "shortcuts" }), coding);
++	useBinding("desktop.nav.back", (event) => navigateHistory(event, -1), coding);
++	useBinding("desktop.nav.forward", (event) => navigateHistory(event, 1), coding);
+ 	useBinding("desktop.view.zoomIn", () => runAppCommand("zoomIn"));
+ 	useBinding("desktop.view.zoomOut", () => runAppCommand("zoomOut"));
+ 	useBinding("desktop.view.zoomReset", () => runAppCommand("resetZoom"));
+ 	useBinding("desktop.view.fullScreen", () => runAppCommand("toggleFullScreen"));
+ 	useBinding("desktop.app.quit", () => runAppCommand("quit"));
+ 	useBinding("desktop.window.close", () => runAppCommand("close"));
+-	useBinding("desktop.thread.clearUnread", () => clearUnread());
++	useBinding("desktop.thread.clearUnread", () => clearUnread(), coding);
+ 	useAutoArchive();
+ 	// Codex's thread navigation: sidebar slots, recent slots, the next or previous sidebar item, the next waiting.
+-	useBindings([
+-		...GO_TO_THREAD.map((binding, slot) => ({ binding, run: () => openSlot(slot) })),
+-		...GO_TO_RECENT.map((binding, slot) => ({ binding, run: () => openRecent(slot) })),
+-		{ binding: "desktop.thread.next", run: () => openNextInSidebar(1) },
+-		{ binding: "desktop.thread.previous", run: () => openNextInSidebar(-1) },
+-		{ binding: "desktop.thread.nextAttention", run: () => openNextNeedingAttention() },
+-	]);
++	useBindings(
++		[
++			...GO_TO_THREAD.map((binding, slot) => ({ binding, run: () => openSlot(slot) })),
++			...GO_TO_RECENT.map((binding, slot) => ({ binding, run: () => openRecent(slot) })),
++			{ binding: "desktop.thread.next", run: () => openNextInSidebar(1) },
++			{ binding: "desktop.thread.previous", run: () => openNextInSidebar(-1) },
++			{ binding: "desktop.thread.nextAttention", run: () => openNextNeedingAttention() },
++		],
++		coding,
++	);
+ 	return (
+ 		<div className="kc-app flex h-full flex-col bg-shell">
+ 			<TitleBar />
+@@ -314,23 +325,33 @@ export function App() {
+ 				{/* Sidebar and content sit in one card beside the rail: 12px corners at the left and top right, 4px at
+ 				    the bottom right, the sidebar's own panel and a hairline between it and the content (Codex's). */}
+ 				<div className="kc-app-card flex min-w-0 flex-1 overflow-hidden rounded-tl-[12px] rounded-tr-[12px] rounded-br-[4px] rounded-bl-[12px]">
+-					{/* Stays mounted so it can slide shut (styles.css, .kc-sidebar-slot); inert while closed. */}
+-					<div className="kc-sidebar-slot flex shrink-0" data-open={sidebarOpen || undefined} inert={!sidebarOpen}>
+-						{view.kind === "settings" ? <SettingsNav page={view.page} /> : <Sidebar />}
+-					</div>
+-					<main className={`flex min-w-0 flex-1 bg-surface ${sidebarOpen ? "border-l border-line" : ""}`}>
+-						<ViewBoundary
+-							key={view.kind === "thread" ? view.id : view.kind === "settings" ? `settings:${view.page}` : view.kind}
+-						>
+-							{view.kind === "thread" ? (
+-								<ThreadView key={view.id} id={view.id} />
+-							) : view.kind === "settings" ? (
+-								<Settings page={view.page} />
+-							) : (
+-								<Home key={view.cwd ?? ""} cwd={view.cwd} />
+-							)}
+-						</ViewBoundary>
+-					</main>
++					{product === "bots" ? (
++						<Suspense fallback={null}>
++							<BotsMount switcher={<ProductSwitcher product="bots" onChange={setProduct} compact />} />
++						</Suspense>
++					) : (
++						<>
++							{/* Stays mounted so it can slide shut (styles.css, .kc-sidebar-slot); inert while closed. */}
++							<div className="kc-sidebar-slot flex shrink-0" data-open={sidebarOpen || undefined} inert={!sidebarOpen}>
++								{view.kind === "settings" ? <SettingsNav page={view.page} /> : <Sidebar />}
++							</div>
++							<main className={`flex min-w-0 flex-1 bg-surface ${sidebarOpen ? "border-l border-line" : ""}`}>
++								<ViewBoundary
++									key={
++										view.kind === "thread" ? view.id : view.kind === "settings" ? `settings:${view.page}` : view.kind
++									}
++								>
++									{view.kind === "thread" ? (
++										<ThreadView key={view.id} id={view.id} />
++									) : view.kind === "settings" ? (
++										<Settings page={view.page} />
++									) : (
++										<Home key={view.cwd ?? ""} cwd={view.cwd} />
++									)}
++								</ViewBoundary>
++							</main>
++						</>
++					)}
+ 				</div>
+ 			</div>
+ 			{paletteOpen ? <Palette /> : null}
+diff --git a/apps/desktop/src/renderer/bots/backend.ts b/apps/desktop/src/renderer/bots/backend.ts
+new file mode 100644
+index 0000000000..be4faff7ad
+--- /dev/null
++++ b/apps/desktop/src/renderer/bots/backend.ts
+@@ -0,0 +1,121 @@
++// KnightCode Bots' backend in the desktop app: the real API and socket at bots.knightcode.dev once the app is signed in.
++// The main process keeps the session; the renderer only ever holds short-lived tickets, one for API calls and one for
++// each socket's first frame. The in-memory fake stays for development (KNIGHTCODE_BOTS_FAKE=1 in the main process).
++import {
++	type ApiClient,
++	createApiClient,
++	createFakeBackend,
++	defaultSeed,
++	realtimeClock,
++	type WebSocketLike,
++} from "@knightcode/bots-protocol";
++import { TEMPLATES } from "@knightcode/bots-ui/templates";
++import { useEffect, useState } from "react";
++import { client } from "../client.ts";
++
++export interface BotsBackend {
++	api: ApiClient;
++	connect: () => WebSocketLike;
++}
++
++export type BotsState = { kind: "loading" } | { kind: "signed-out" } | { kind: "ready"; backend: BotsBackend };
++
++function fakeBackend(): BotsBackend {
++	const seed = defaultSeed();
++	if (seed.templates.length === 0) seed.templates = TEMPLATES;
++	const fake = createFakeBackend(seed, { clock: realtimeClock() });
++	return { api: createApiClient(fake.fetch, "https://bots.knightcode.dev"), connect: () => fake.connect() };
++}
++
++/** The real backend at `origin` for `accountId`: every API call carries a fresh-enough "api" ticket. */
++function realBackend(origin: string, accountId: string): BotsBackend {
++	let ticket: { ticket: string; expiresAt: number } | undefined;
++	const apiTicket = async () => {
++		if (!ticket || ticket.expiresAt - Date.now() < 10_000)
++			ticket = await client.host("host/bots/ticket", { scope: "api" });
++		return ticket.ticket;
++	};
++	const send: typeof fetch = async (input, init) => {
++		const headers = new Headers(init?.headers);
++		headers.set("authorization", `Ticket ${await apiTicket()}`);
++		return fetch(input, { ...init, headers });
++	};
++	const sockets = origin.replace(/^http/, "ws");
++	return {
++		api: createApiClient(send, origin),
++		// The socket's first frame carries a socket ticket, which the UI asks the API for.
++		connect: () =>
++			new WebSocket(`${sockets}/api/socket?account=${encodeURIComponent(accountId)}`) as unknown as WebSocketLike,
++	};
++}
++
++let current: Promise<BotsState> | undefined;
++const listeners = new Set<(state: BotsState) => void>();
++
++async function load(): Promise<BotsState> {
++	const status = await client.host("host/bots/status", {});
++	if (status.origin === "fake") return { kind: "ready", backend: fakeBackend() };
++	if (!status.signedIn || !status.accountId) return { kind: "signed-out" };
++	return { kind: "ready", backend: realBackend(status.origin, status.accountId) };
++}
++
++/** Loads (once) the backend's state; `reload` reads it again, after signing in or out. */
++export function botsState(reload = false): Promise<BotsState> {
++	if (reload || !current) {
++		current = load().catch((): BotsState => ({ kind: "signed-out" }));
++		void current.then((state) => {
++			for (const listener of listeners) listener(state);
++		});
++	}
++	return current;
++}
++
++export function useBotsState(): BotsState {
++	const [state, setState] = useState<BotsState>({ kind: "loading" });
++	useEffect(() => {
++		let live = true;
++		void botsState().then((loaded) => live && setState(loaded));
++		const listener = (next: BotsState) => live && setState(next);
++		listeners.add(listener);
++		return () => {
++			live = false;
++			listeners.delete(listener);
++		};
++	}, []);
++	return state;
++}
++
++export async function signInToBots(): Promise<void> {
++	await client.host("host/bots/signIn", {});
++	await botsState(true);
++}
++
++// ponytail: polls; the account socket's bot events could push needs-you changes instead.
++const POLL_MS = 15_000;
++
++/** How many bots and groups need the user now (none while signed out). */
++export function useNeedsYou(): number {
++	const state = useBotsState();
++	const [count, setCount] = useState(0);
++	useEffect(() => {
++		if (state.kind !== "ready") return setCount(0);
++		let live = true;
++		const refresh = () =>
++			void state.backend.api
++				.listBots({})
++				.then(({ bots, groups }) => {
++					if (live)
++						setCount(
++							[...bots, ...groups].filter((item) => item.needsYou && !("archived" in item && item.archived)).length,
++						);
++				})
++				.catch(() => {});
++		refresh();
++		const timer = setInterval(refresh, POLL_MS);
++		return () => {
++			live = false;
++			clearInterval(timer);
++		};
++	}, [state]);
++	return count;
++}
+diff --git a/apps/desktop/src/renderer/bots/mount.tsx b/apps/desktop/src/renderer/bots/mount.tsx
+new file mode 100644
+index 0000000000..a81ff04b20
+--- /dev/null
++++ b/apps/desktop/src/renderer/bots/mount.tsx
+@@ -0,0 +1,70 @@
++// KnightCode Bots in the desktop window: the shared UI (packages/bots-ui) on the bots backend, with the product
++// switcher at the start of its sidebar. Loaded the first time the user switches, so the coding app starts as before.
++// Signed out, it offers the browser sign-in instead.
++import "@knightcode/bots-ui/components.css";
++import { BotsApp, Button, type DesktopHost } from "@knightcode/bots-ui";
++import { type ReactNode, useState } from "react";
++import { client } from "../client.ts";
++import { signInToBots, useBotsState } from "./backend.ts";
++
++/** "Let bots use this computer", kept and enforced in the main process, and provider sign-ins run from there. */
++const desktop: DesktopHost = {
++	connectProvider: async (provider) => void (await client.host("host/bots/connectProvider", { provider })),
++	computerAccess: {
++		enabled: async () => (await client.host("host/bots/computer", {})).enabled,
++		set: async (enabled) => (await client.host("host/bots/setComputer", { enabled })).enabled,
++	},
++};
++
++export default function BotsMount({ switcher }: { switcher: ReactNode }) {
++	const state = useBotsState();
++	const [waiting, setWaiting] = useState(false);
++	const [error, setError] = useState<string>();
++	if (state.kind === "ready")
++		// Fills the card beside the rail, as the coding app's sidebar and content do.
++		return (
++			<div className="min-w-0 flex-1">
++				<BotsApp
++					api={state.backend.api}
++					connect={state.backend.connect}
++					platform="desktop"
++					sidebarHeader={switcher}
++					desktop={desktop}
++				/>
++			</div>
++		);
++	const signIn = async () => {
++		setWaiting(true);
++		setError(undefined);
++		try {
++			await signInToBots();
++		} catch (cause) {
++			setError(cause instanceof Error ? cause.message : "The sign-in did not finish.");
++		} finally {
++			setWaiting(false);
++		}
++	};
++	return (
++		<div className="flex min-w-0 flex-1 flex-col">
++			<div className="p-2">{switcher}</div>
++			<div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
++				{state.kind === "loading" ? null : (
++					<>
++						<h2 className="text-lg font-semibold">Sign in to KnightCode Bots</h2>
++						<p className="max-w-sm text-sm opacity-70">
++							Your browser opens to sign in; the app signs in once you have.
++						</p>
++						<Button variant="primary" disabled={waiting} onClick={() => void signIn()}>
++							{waiting ? "Waiting for the browser…" : "Sign in"}
++						</Button>
++						{error && (
++							<p className="text-sm" role="alert">
++								{error}
++							</p>
++						)}
++					</>
++				)}
++			</div>
++		</div>
++	);
++}
+diff --git a/apps/desktop/src/renderer/components/product-switcher.tsx b/apps/desktop/src/renderer/components/product-switcher.tsx
+new file mode 100644
+index 0000000000..ca842830ef
+--- /dev/null
++++ b/apps/desktop/src/renderer/components/product-switcher.tsx
+@@ -0,0 +1,55 @@
++// The sidebar's product name, "KnightCode ▾": it switches the window between the coding app and KnightCode Bots. In
++// the coding app it carries a badge while a bot needs the user; in Bots the sidebar's rows show that themselves.
++import type { Product } from "../../shared/host-protocol.ts";
++import { ChevronDown } from "./icons.tsx";
++import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "./menu.tsx";
++
++const NAMES: Record<Product, string> = { coding: "KnightCode", bots: "KnightCode Bots" };
++
++export function ProductSwitcher({
++	product,
++	onChange,
++	needsYou,
++	compact,
++}: {
++	product: Product;
++	onChange: (product: Product) => void;
++	/** Bots and groups that need the user, badged when not 0. */
++	needsYou?: number;
++	/** 16px rather than 18px: the bots sidebar's header also holds its Search and New Bot buttons. */
++	compact?: boolean;
++}) {
++	return (
++		<Menu>
++			<MenuTrigger>
++				<button
++					type="button"
++					className="no-drag -ms-1.5 flex h-8 min-w-0 items-center gap-1 rounded-lg px-1.5 text-nav outline-none hover:bg-ghost-hover focus-visible:bg-ghost-hover data-[state=open]:bg-ghost-hover"
++				>
++					<span className={`truncate leading-6 font-semibold ${compact ? "text-[16px]" : "text-[18px]"}`}>
++						{NAMES[product]}
++					</span>
++					<ChevronDown size={14} className="shrink-0 text-tertiary" aria-hidden />
++					{needsYou ? (
++						<span
++							role="img"
++							aria-label={`${needsYou} ${needsYou === 1 ? "needs" : "need"} you`}
++							className="ms-0.5 inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-accent px-1 text-[11px] leading-4 font-semibold text-on-accent"
++						>
++							{needsYou}
++						</span>
++					) : null}
++				</button>
++			</MenuTrigger>
++			<MenuContent minWidth={200}>
++				<MenuRadioGroup value={product} onValueChange={(value) => onChange(value as Product)}>
++					{(Object.keys(NAMES) as Product[]).map((id) => (
++						<MenuRadioItem key={id} value={id}>
++							{NAMES[id]}
++						</MenuRadioItem>
++					))}
++				</MenuRadioGroup>
++			</MenuContent>
++		</Menu>
++	);
++}
+diff --git a/apps/desktop/src/renderer/components/sidebar.tsx b/apps/desktop/src/renderer/components/sidebar.tsx
+index d1f2799d0a..ac64cd9904 100644
+--- a/apps/desktop/src/renderer/components/sidebar.tsx
++++ b/apps/desktop/src/renderer/components/sidebar.tsx
+@@ -25,6 +25,7 @@ import {
+ 	removeProject,
+ 	selectProjects,
+ 	selectUnread,
++	setProduct,
+ 	setSidebarOpen,
+ 	setSidebarOption,
+ 	setSidebarWidth,
+@@ -66,6 +67,8 @@ import {
+ 	MenuTrigger,
+ } from "./menu.tsx";
+ import { NavRow } from "./nav-row.tsx";
++import { ProductSwitcher } from "./product-switcher.tsx";
++import { useNeedsYou } from "../bots/backend.ts";
+ import { HoverCard } from "./popover.tsx";
+ import { Tooltip } from "./tooltip.tsx";
+ import { DeleteThreadDialog, RenameThreadDialog, type ThreadActionItem, threadActions } from "./thread-actions.tsx";
+@@ -513,6 +516,7 @@ export function SidebarFrame({ label, children }: { label: string; children: Rea
+ 
+ export function Sidebar() {
+ 	const threads = useStore((s) => s.threads);
++	const needsYou = useNeedsYou();
+ 	const projects = useStore(selectProjects);
+ 	const pins = useStore((s) => s.desktop?.pinnedThreads ?? NO_PINS);
+ 	const folded = useStore((s) => s.desktop?.sidebar.collapsedSections ?? NO_SECTIONS);
+@@ -565,7 +569,7 @@ export function Sidebar() {
+ 	return (
+ 		<SidebarFrame label="Threads">
+ 			<div className="flex h-[52px] shrink-0 items-center justify-between ps-4 pe-3">
+-				<span className="text-[18px] leading-6 font-semibold text-nav">KnightCode</span>
++				<ProductSwitcher product="coding" onChange={setProduct} needsYou={needsYou} />
+ 				<IconButton
+ 					label="Search threads"
+ 					aria-pressed={searching}
+diff --git a/apps/desktop/src/renderer/store.ts b/apps/desktop/src/renderer/store.ts
+index a30fef5774..aa0b8fcfa8 100644
+--- a/apps/desktop/src/renderer/store.ts
++++ b/apps/desktop/src/renderer/store.ts
+@@ -33,6 +33,7 @@ import {
+ 	DEFAULT_PREFERENCES,
+ 	type DesktopState,
+ 	type Preferences,
++	type Product,
+ 	SIDEBAR_WIDTH,
+ 	type TerminalInfo,
+ 	type UpdateState,
+@@ -289,8 +290,9 @@ export const openNextNeedingAttention = () =>
+ 
+ const sameView = (a: View, b: View) => JSON.stringify(a) === JSON.stringify(b);
+ 
+-/** Show a view and record it for back/forward. */
++/** Show a view and record it for back/forward. Every view is KnightCode's, so it leaves Bots (Home, Settings from the rail). */
+ export function navigate(view: View): void {
++	if (state.desktop?.product === "bots") setProduct("coding");
+ 	set((s) => {
+ 		if (sameView(s.view, view)) return s;
+ 		const stack = [...s.history.stack.slice(0, s.history.index + 1), view].slice(-50);
+@@ -312,6 +314,11 @@ export function setSidebarOpen(open: boolean): void {
+ 	updateDesktop((d) => ({ ...d, sidebar: { ...d.sidebar, collapsed: !open } }));
+ }
+ 
++/** Switch the window between KnightCode and KnightCode Bots; remembered across launches (desktop state, `product`). */
++export function setProduct(product: Product): void {
++	updateDesktop((d) => ({ ...d, product }));
++}
++
+ /** A width the sidebar takes: whole pixels, within its minimum and maximum. */
+ export const clampSidebarWidth = (width: number) =>
+ 	Math.round(Math.min(SIDEBAR_WIDTH.max, Math.max(SIDEBAR_WIDTH.min, width)));
+diff --git a/apps/desktop/src/renderer/styles.css b/apps/desktop/src/renderer/styles.css
+index f3b582a878..99edd71b2e 100644
+--- a/apps/desktop/src/renderer/styles.css
++++ b/apps/desktop/src/renderer/styles.css
+@@ -2300,3 +2300,15 @@ body {
+ 	outline-offset: 2px;
+ 	border-radius: 9999px;
+ }
++
++/* Host content inside KnightCode Bots (the product switcher in its sidebar header) keeps the desktop's own text, as
++   the bots UI sets its own font on the app around it. */
++.kb-host {
++	color: var(--kc-text);
++	font-family: var(--kc-font-ui);
++	font-size: var(--kc-size-ui);
++	font-feature-settings: normal;
++	line-height: 1.5;
++	letter-spacing: normal;
++	user-select: none;
++}
+diff --git a/apps/desktop/src/shared/host-protocol.ts b/apps/desktop/src/shared/host-protocol.ts
+index 39329343a8..466bc155b0 100644
+--- a/apps/desktop/src/shared/host-protocol.ts
++++ b/apps/desktop/src/shared/host-protocol.ts
+@@ -94,7 +94,10 @@ export const DesktopState = Obj({
+ 	}),
+ 	// Optional so a file written before preferences existed still loads.
+ 	preferences: Type.Optional(Preferences),
++	/** The product the window shows (the sidebar's switcher): KnightCode, the default, or KnightCode Bots. */
++	product: Type.Optional(Type.Union([Type.Literal("coding"), Type.Literal("bots")])),
+ });
++export type Product = NonNullable<DesktopState["product"]>;
+ export type DesktopState = Static<typeof DesktopState>;
+ 
+ /**
+@@ -181,6 +184,11 @@ const TerminalInfo = Obj({
+ 	exitCode: Type.Optional(Type.Integer()),
+ });
+ export type TerminalInfo = Static<typeof TerminalInfo>;
++export const BotsStatus = Obj({
++	signedIn: Type.Boolean(),
++	accountId: Type.Optional(Type.String()),
++	origin: Type.String(),
++});
+ 
+ /** Where updating stands, for Settings › About and the title bar (desktop-shell.md section 15). */
+ export const UpdateState = Type.Union([
+@@ -212,6 +220,22 @@ export const HostMethods = {
+ 	"host/shell/showInFolder": { params: Obj({ path: Type.String() }), result: Obj({}) },
+ 	/** Open a file in the system's default app ("Open in editor"); program and script files are refused. */
+ 	"host/shell/openPath": { params: Obj({ path: Type.String() }), result: Obj({}) },
++	/** KnightCode Bots: whether the app is signed in (the session stays in the main process), and to which account. */
++	"host/bots/status": { params: Obj({}), result: BotsStatus },
++	/** Signs in through the system browser; resolves once the browser hands the app back its one-time code. */
++	"host/bots/signIn": { params: Obj({}), result: BotsStatus },
++	"host/bots/signOut": { params: Obj({}), result: Obj({}) },
++	/** Runs a provider's own sign-in in the browser for the cloud; the local credentials are not touched. */
++	"host/bots/connectProvider": { params: Obj({ provider: Type.String() }), result: Obj({}) },
++	/** A short-lived ticket: "api" for API calls, "socket" for the realtime socket's first frame, "screen" for screens. */
++	"host/bots/ticket": {
++		params: Obj({ scope: Type.Union([Type.Literal("socket"), Type.Literal("screen"), Type.Literal("api")]) }),
++		result: Obj({ ticket: Type.String(), expiresAt: Type.Number() }),
++	},
++	/** "Let bots use this computer": whether it is on. */
++	"host/bots/computer": { params: Obj({}), result: Obj({ enabled: Type.Boolean() }) },
++	/** Turns it on (after the native warning, which the user may decline) or off at once. */
++	"host/bots/setComputer": { params: Obj({ enabled: Type.Boolean() }), result: Obj({ enabled: Type.Boolean() }) },
+ 	/** The rail's profile: the GitHub account of the KnightCode Remote sign-in the CLI shares. */
+ 	"host/profile/read": { params: Obj({}), result: Profile },
+ 	/** GitHub's device flow in the browser; resolves once the sign-in is approved. */
+diff --git a/apps/desktop/test/e2e/app.e2e.ts b/apps/desktop/test/e2e/app.e2e.ts
+index 16c22162c2..8acdfa1200 100644
+--- a/apps/desktop/test/e2e/app.e2e.ts
++++ b/apps/desktop/test/e2e/app.e2e.ts
+@@ -5,93 +5,13 @@
+  */
+ 
+ import { execFileSync } from "node:child_process";
+-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
++import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+ import { createServer, type Server } from "node:http";
+-import { tmpdir } from "node:os";
+-import { join, resolve } from "node:path";
+-import { _electron as electron, type ElectronApplication, expect, type Page, test } from "@playwright/test";
++import { join } from "node:path";
++import { expect, test } from "@playwright/test";
++import { launch, send, useLaunchedApps } from "./launch.ts";
+ 
+-const DESKTOP = resolve(__dirname, "../..");
+-const FAUX_SERVER = resolve(DESKTOP, "../../packages/cli/test/fixtures/faux-app-server.ts");
+-const COUNTER = resolve(DESKTOP, "../../packages/cli/examples/mcp-app/server.mjs");
+-
+-test.beforeAll(() => {
+-	if (!existsSync(join(DESKTOP, ".vite/renderer/main_window/index.html")))
+-		throw new Error("No production build in apps/desktop/.vite: run `bun run package` first.");
+-});
+-
+-interface Launched {
+-	app: ElectronApplication;
+-	page: Page;
+-	project: string;
+-	agentDir: string;
+-}
+-
+-const roots: string[] = [];
+-const apps: ElectronApplication[] = [];
+-
+-test.afterEach(async () => {
+-	for (const app of apps.splice(0)) await app.close().catch(() => {});
+-	for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true, maxRetries: 5 });
+-});
+-
+-/** The app on a new thread in a fixture project, opened by a `knightcode://new?cwd=` link as the system would. */
+-async function launch(
+-	options: { counter?: boolean; projectSettings?: boolean; offline?: boolean } = {},
+-): Promise<Launched> {
+-	// Its long form: a Windows runner's temp dir is an 8.3 name (RUNNER~1), and git gives a repository's root long.
+-	const root = realpathSync.native(mkdtempSync(join(tmpdir(), "kc-e2e-")));
+-	roots.push(root);
+-	const project = join(root, "project");
+-	const agentDir = join(root, "agent");
+-	mkdirSync(project);
+-	mkdirSync(agentDir);
+-	writeFileSync(join(project, "README.md"), "# e2e fixture\n");
+-	// Its own settings, which load only once the project is trusted.
+-	if (options.projectSettings) {
+-		mkdirSync(join(project, ".knightcode"));
+-		writeFileSync(join(project, ".knightcode", "settings.json"), "{}\n");
+-	}
+-	// The model a user would have picked: the new-thread composer offers the settings' default.
+-	writeFileSync(
+-		join(agentDir, "settings.json"),
+-		JSON.stringify({ defaultProvider: "faux-e2e", defaultModel: "faux-e2e" }),
+-	);
+-	if (options.counter)
+-		writeFileSync(
+-			join(agentDir, "mcp.json"),
+-			JSON.stringify({ mcpServers: { counter: { command: process.execPath, args: [COUNTER] } } }),
+-		);
+-	const app = await electron.launch({
+-		args: [
+-			DESKTOP,
+-			`--user-data-dir=${join(root, "userdata")}`,
+-			`knightcode://new?cwd=${encodeURIComponent(project)}`,
+-			// node_modules' chrome-sandbox has no setuid bit on a CI runner.
+-			...(process.platform === "linux" ? ["--no-sandbox"] : []),
+-		],
+-		env: {
+-			...process.env,
+-			KNIGHTCODE_CODING_AGENT_DIR: agentDir,
+-			// Plugins also read Claude Code's and Grok Build's folders; keep the developer's own out.
+-			CLAUDE_CONFIG_DIR: join(root, "claude"),
+-			GROK_HOME: join(root, "grok"),
+-			...(options.offline ? { KNIGHTCODE_OFFLINE: "1" } : {}),
+-			// Split on whitespace (src/main/server.ts): the checkout's path has no spaces in CI.
+-			KNIGHTCODE_DESKTOP_SERVER: `bun ${FAUX_SERVER}`,
+-		},
+-	});
+-	apps.push(app);
+-	const page = await app.firstWindow();
+-	await expect(page.getByText("Faux E2E")).toBeVisible();
+-	return { app, page, project, agentDir };
+-}
+-
+-async function send(page: Page, text: string): Promise<void> {
+-	const box = page.getByRole("textbox", { name: "Message" });
+-	await box.fill(text);
+-	await box.press("Enter");
+-}
++useLaunchedApps();
+ 
+ test("a prompt gets the model's reply, and a bash call runs once approved", async () => {
+ 	const { page } = await launch();
+diff --git a/apps/desktop/test/e2e/bots-switcher.e2e.ts b/apps/desktop/test/e2e/bots-switcher.e2e.ts
+new file mode 100644
+index 0000000000..63e4cc77f0
+--- /dev/null
++++ b/apps/desktop/test/e2e/bots-switcher.e2e.ts
+@@ -0,0 +1,53 @@
++/**
++ * The product switcher (KnightCode Bots design, section 15): the sidebar's product name switches the window between
++ * the coding app and KnightCode Bots, which runs on the in-memory fake backend until the real one lands.
++ */
++
++import { readFileSync } from "node:fs";
++import { join } from "node:path";
++import { expect, test } from "@playwright/test";
++import { launch, send, useLaunchedApps } from "./launch.ts";
++
++useLaunchedApps();
++
++test("the sidebar's product name switches to KnightCode Bots and back", async () => {
++	const { page, userData } = await launch();
++	await send(page, "say hello");
++	await expect(page.getByText("Hello from the faux model.")).toBeVisible();
++	const coding = page.getByRole("complementary", { name: "Threads" });
++	await expect(coding.getByText("say hello")).toBeVisible();
++
++	// "KnightCode ▾", with a badge while a bot needs the user (the fake's Inbox bot does); in Bots the rows show it.
++	const switcher = coding.getByRole("button", { name: /^KnightCode/ });
++	await expect(switcher.getByText("KnightCode", { exact: true })).toBeVisible();
++	await expect(switcher.getByRole("img", { name: /needs? you$/ })).toBeVisible();
++
++	await switcher.click();
++	await page.getByRole("menuitemradio", { name: "KnightCode Bots" }).click();
++	const bots = page.getByRole("navigation", { name: "Bots" });
++	await expect(bots.getByRole("link", { name: "Reviewer, Main Bot" })).toBeVisible();
++	await expect(coding).toBeHidden();
++	// The whole name fits beside the bots sidebar's buttons.
++	const name = bots.getByRole("button", { name: /^KnightCode Bots/ }).getByText("KnightCode Bots", { exact: true });
++	expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
++	// The coding app's shortcuts stand down: Ctrl/Cmd+K opens only the bots search.
++	await page.keyboard.press(process.platform === "darwin" ? "Meta+K" : "Control+K");
++	await expect(page.getByRole("combobox", { name: "Search" })).toBeVisible();
++	await expect(page.getByLabel("Search threads and commands")).toHaveCount(0);
++	await page.keyboard.press("Escape");
++	// Remembered across launches, in desktop state.
++	await expect
++		.poll(() => {
++			try {
++				return JSON.parse(readFileSync(join(userData, "desktop-state.json"), "utf8")).product;
++			} catch {
++				return undefined; // Not written yet.
++			}
++		})
++		.toBe("bots");
++
++	await bots.getByRole("button", { name: /^KnightCode Bots/ }).click();
++	await page.getByRole("menuitemradio", { name: "KnightCode", exact: true }).click();
++	await expect(coding.getByText("say hello")).toBeVisible();
++	await expect(bots).toBeHidden();
++});
+diff --git a/apps/desktop/test/e2e/launch.ts b/apps/desktop/test/e2e/launch.ts
+new file mode 100644
+index 0000000000..515a2d39fd
+--- /dev/null
++++ b/apps/desktop/test/e2e/launch.ts
+@@ -0,0 +1,98 @@
++/**
++ * Launching the desktop app for an end-to-end test: the production Vite build in Electron, with a scratch user-data
++ * and agent dir (never the owner's real profile), against an app server whose model is the faux provider
++ * (packages/cli/test/fixtures/faux-app-server.ts). No credentials, no network. Each test file calls
++ * `useLaunchedApps()` so launched apps close and their folders go after every test.
++ */
++
++import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
++import { tmpdir } from "node:os";
++import { join, resolve } from "node:path";
++import { _electron as electron, type ElectronApplication, expect, type Page, test } from "@playwright/test";
++
++export const DESKTOP = resolve(__dirname, "../..");
++const FAUX_SERVER = resolve(DESKTOP, "../../packages/cli/test/fixtures/faux-app-server.ts");
++const COUNTER = resolve(DESKTOP, "../../packages/cli/examples/mcp-app/server.mjs");
++
++export interface Launched {
++	app: ElectronApplication;
++	page: Page;
++	project: string;
++	agentDir: string;
++	/** The scratch Electron profile (desktop-state.json lives here). */
++	userData: string;
++}
++
++const roots: string[] = [];
++const apps: ElectronApplication[] = [];
++
++/** Registers the build check and the cleanup in the calling test file. */
++export function useLaunchedApps(): void {
++	test.beforeAll(() => {
++		if (!existsSync(join(DESKTOP, ".vite/renderer/main_window/index.html")))
++			throw new Error("No production build in apps/desktop/.vite: run `bun run package` first.");
++	});
++	test.afterEach(async () => {
++		for (const app of apps.splice(0)) await app.close().catch(() => {});
++		for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true, maxRetries: 5 });
++	});
++}
++
++/** The app on a new thread in a fixture project, opened by a `knightcode://new?cwd=` link as the system would. */
++export async function launch(
++	options: { counter?: boolean; projectSettings?: boolean; offline?: boolean } = {},
++): Promise<Launched> {
++	// Its long form: a Windows runner's temp dir is an 8.3 name (RUNNER~1), and git gives a repository's root long.
++	const root = realpathSync.native(mkdtempSync(join(tmpdir(), "kc-e2e-")));
++	roots.push(root);
++	const project = join(root, "project");
++	const agentDir = join(root, "agent");
++	const userData = join(root, "userdata");
++	mkdirSync(project);
++	mkdirSync(agentDir);
++	writeFileSync(join(project, "README.md"), "# e2e fixture\n");
++	// Its own settings, which load only once the project is trusted.
++	if (options.projectSettings) {
++		mkdirSync(join(project, ".knightcode"));
++		writeFileSync(join(project, ".knightcode", "settings.json"), "{}\n");
++	}
++	// The model a user would have picked: the new-thread composer offers the settings' default.
++	writeFileSync(
++		join(agentDir, "settings.json"),
++		JSON.stringify({ defaultProvider: "faux-e2e", defaultModel: "faux-e2e" }),
++	);
++	if (options.counter)
++		writeFileSync(
++			join(agentDir, "mcp.json"),
++			JSON.stringify({ mcpServers: { counter: { command: process.execPath, args: [COUNTER] } } }),
++		);
++	const app = await electron.launch({
++		args: [
++			DESKTOP,
++			`--user-data-dir=${userData}`,
++			`knightcode://new?cwd=${encodeURIComponent(project)}`,
++			// node_modules' chrome-sandbox has no setuid bit on a CI runner.
++			...(process.platform === "linux" ? ["--no-sandbox"] : []),
++		],
++		env: {
++			...process.env,
++			KNIGHTCODE_CODING_AGENT_DIR: agentDir,
++			// Plugins also read Claude Code's and Grok Build's folders; keep the developer's own out.
++			CLAUDE_CONFIG_DIR: join(root, "claude"),
++			GROK_HOME: join(root, "grok"),
++			...(options.offline ? { KNIGHTCODE_OFFLINE: "1" } : {}),
++			// Split on whitespace (src/main/server.ts): the checkout's path has no spaces in CI.
++			KNIGHTCODE_DESKTOP_SERVER: `bun ${FAUX_SERVER}`,
++		},
++	});
++	apps.push(app);
++	const page = await app.firstWindow();
++	await expect(page.getByText("Faux E2E")).toBeVisible();
++	return { app, page, project, agentDir, userData };
++}
++
++export async function send(page: Page, text: string): Promise<void> {
++	const box = page.getByRole("textbox", { name: "Message" });
++	await box.fill(text);
++	await box.press("Enter");
++}
+diff --git a/apps/desktop/test/main/bots-link.test.ts b/apps/desktop/test/main/bots-link.test.ts
+new file mode 100644
+index 0000000000..440fe77aff
+--- /dev/null
++++ b/apps/desktop/test/main/bots-link.test.ts
+@@ -0,0 +1,395 @@
++import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
++import { type AddressInfo, createServer } from "node:net";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { afterEach, expect, test, vi } from "vitest";
++
++// A name whose first address has nothing listening, as "localhost" is on a computer that lists ::1 first while the
++// model server listens on 127.0.0.1 only. Every other name resolves as usual.
++vi.mock("node:dns/promises", async (real) => {
++	const actual = await real<typeof import("node:dns/promises")>();
++	return {
++		...actual,
++		lookup: (async (host: string, options: object) =>
++			host === "two-addresses.test"
++				? [
++						{ address: "::1", family: 6 },
++						{ address: "127.0.0.1", family: 4 },
++					]
++				: actual.lookup(host, options as never)) as typeof actual.lookup,
++	};
++});
++import {
++	ComputerLink,
++	connectComputerLink,
++	handleExec,
++	type LinkSocket,
++	LocalComputerPolicy,
++	runInShell,
++} from "../../src/main/bots/computer-link.ts";
++import { browserInteraction, connectProviders } from "../../src/main/bots/connect.ts";
++import { egressAllowed, routeFor } from "../../src/main/bots/egress-proxy.ts";
++import { createPasskeyRelay } from "../../src/main/bots/passkey-relay.ts";
++import { BotsSession } from "../../src/main/bots/session.ts";
++
++let dir: string | undefined;
++afterEach(() => {
++	if (dir) rmSync(dir, { recursive: true, force: true });
++	dir = undefined;
++});
++
++test("connecting providers to the cloud leaves the local credential store byte-identical", async () => {
++	dir = mkdtempSync(join(tmpdir(), "kc-bots-link-"));
++	const local = join(dir, "auth.json");
++	writeFileSync(
++		local,
++		JSON.stringify({
++			anthropic: { type: "oauth", access: "local-access", refresh: "local-refresh", expires: 1 },
++			openai: { type: "api_key", key: "sk-local" },
++		}),
++	);
++	const before = readFileSync(local);
++	const uploads: { token: string; credential: unknown }[] = [];
++	const results = await connectProviders(
++		[
++			{ id: "anthropic", kind: "oauth" },
++			{ id: "openai", kind: "api_key" },
++			{ id: "github-copilot", kind: "oauth" },
++			{ id: "xai-broken", kind: "oauth" },
++		],
++		{
++			login: async (sink, providerId) => {
++				if (providerId === "xai-broken") throw new Error("cancelled in the browser");
++				const credential = { type: "oauth", access: "cloud-access", refresh: "cloud-refresh", expires: 2 } as never;
++				await sink.modify(providerId, async () => credential);
++				return credential;
++			},
++			enroll: async (providerId) => ({ token: `enroll-${providerId}` }),
++			upload: async (token, credential) => void uploads.push({ token, credential }),
++			localApiKey: async (providerId) =>
++				(JSON.parse(readFileSync(local, "utf8")) as Record<string, { key?: string }>)[providerId]?.key,
++		},
++	);
++	expect(readFileSync(local).equals(before)).toBe(true);
++	expect(results).toEqual([
++		{ provider: "anthropic", status: "connected" },
++		{ provider: "openai", status: "connected" },
++		{ provider: "github-copilot", status: "connected" },
++		{ provider: "xai-broken", status: "failed", error: "cancelled in the browser" },
++	]);
++	// The cloud got fresh sign-in tokens, never the local ones; the API key went as it is.
++	expect(JSON.stringify(uploads)).not.toContain("local-access");
++	expect(uploads.map((upload) => upload.token)).toEqual(["enroll-anthropic", "enroll-openai", "enroll-github-copilot"]);
++});
++
++test("a cloud sign-in runs in the browser with nothing to answer in the app", async () => {
++	const opened: string[] = [];
++	const codes: string[] = [];
++	const controller = new AbortController();
++	const interaction = browserInteraction({
++		open: (url) => opened.push(url),
++		showCode: (code) => codes.push(code),
++		signal: controller.signal,
++	});
++	interaction.notify({ type: "auth_url", url: "https://example.com/authorize" });
++	interaction.notify({ type: "device_code", userCode: "ABCD-1234", verificationUri: "https://example.com/device" });
++	expect(opened).toEqual(["https://example.com/authorize", "https://example.com/device"]);
++	expect(codes).toEqual(["ABCD-1234"]);
++	const options = [
++		{ id: "browser", label: "Browser" },
++		{ id: "device", label: "Device code" },
++	];
++	await expect(interaction.prompt({ type: "select", message: "How?", options })).resolves.toBe("browser");
++	await expect(interaction.prompt({ type: "text", message: "Enterprise domain" })).resolves.toBe("");
++	await expect(interaction.prompt({ type: "secret", message: "Key" })).rejects.toThrow(/cannot be answered/);
++	// A pasted-code fallback waits behind the browser callback until the flow ends.
++	const pasted = interaction.prompt({ type: "manual_code", message: "Paste the code" });
++	controller.abort(new Error("timed out"));
++	await expect(pasted).rejects.toThrow("timed out");
++});
++
++test("the egress proxy reaches public hosts only, unless a private host is authorized", () => {
++	const policy = { authorizedHosts: [] };
++	expect(egressAllowed("127.0.0.1", 80, [], policy)).toBe(false);
++	expect(egressAllowed("192.168.1.10", 80, [], policy)).toBe(false);
++	expect(egressAllowed("169.254.169.254", 80, [], policy)).toBe(false);
++	expect(egressAllowed("rebind.example", 443, ["93.184.216.34", "10.0.0.5"], policy)).toBe(false);
++	expect(egressAllowed("localhost", 443, ["93.184.216.34"], policy)).toBe(false);
++	expect(egressAllowed("example.com", 443, ["93.184.216.34"], policy)).toBe(true);
++	expect(egressAllowed("nas.home", 5000, ["192.168.1.10"], { authorizedHosts: ["nas.home:5000"] })).toBe(true);
++});
++
++test("with fail-closed set, a dropped link stops traffic instead of falling back", () => {
++	expect(routeFor({ homeRouting: true, linkUp: true, failClosed: true })).toBe("home");
++	expect(routeFor({ homeRouting: true, linkUp: false, failClosed: true })).toBe("blocked");
++	expect(routeFor({ homeRouting: true, linkUp: false, failClosed: false })).toBe("direct");
++	expect(routeFor({ homeRouting: false, linkUp: false, failClosed: true })).toBe("direct");
++});
++
++test("a command asks once per session, then runs under Allow on this computer", async () => {
++	const policy = new LocalComputerPolicy();
++	const asked: string[] = [];
++	const ran: string[] = [];
++	let answer: "allow" | "allow-on-this-computer" | "deny" = "deny";
++	const deps = {
++		ask: async ({ command }: { command: string }) => (asked.push(command), answer),
++		run: async (command: string) => (ran.push(command), { output: "ok", exitCode: 0 }),
++	};
++	const exec = (id: string, session: string, command: string) =>
++		handleExec({ id, botId: "b", session, command }, policy, deps);
++	expect(await exec("1", "s1", "rm -rf ~")).toEqual({ kind: "exec-result", id: "1", refused: true });
++	answer = "allow-on-this-computer";
++	expect(await exec("2", "s1", "ls")).toEqual({ kind: "exec-result", id: "2", output: "ok", exitCode: 0 });
++	expect(await exec("3", "s2", "pwd")).toMatchObject({ output: "ok" });
++	expect(asked).toEqual(["rm -rf ~", "ls"]);
++	expect(ran).toEqual(["ls", "pwd"]);
++	policy.reset();
++	await exec("4", "s3", "whoami");
++	expect(asked).toHaveLength(3);
++});
++
++test("computer access is off by default, needs the native confirmation, and closes the socket when revoked", async () => {
++	let settings = { enabled: false };
++	let confirm = false;
++	const sockets: { closed: boolean }[] = [];
++	const link = new ComputerLink({
++		settings: { read: () => settings, write: (next) => void (settings = next) },
++		confirm: async (message) => (expect(message).toMatch(/full access/), confirm),
++		open: async () => {
++			const socket = { closed: false, close: () => void (socket.closed = true) };
++			sockets.push(socket);
++			return socket;
++		},
++	});
++	await link.start();
++	expect(sockets).toHaveLength(0);
++	expect(await link.enable()).toBe(false);
++	expect(link.enabled).toBe(false);
++	confirm = true;
++	expect(await link.enable()).toBe(true);
++	link.disable();
++	expect(link.enabled).toBe(false);
++	expect(sockets[0]!.closed).toBe(true);
++});
++
++test("a link that drops connects again by itself while access is on, and not after it is revoked", async () => {
++	let settings = { enabled: true };
++	const drops: (() => void)[] = [];
++	let failNext = false;
++	const link = new ComputerLink({
++		settings: { read: () => settings, write: (next) => void (settings = next) },
++		confirm: async () => true,
++		retryMs: 5,
++		open: async (dropped) => {
++			if (failNext) {
++				failNext = false;
++				throw new Error("offline");
++			}
++			drops.push(dropped);
++			return { close: () => {} };
++		},
++	});
++	const settle = () => new Promise((resolve) => setTimeout(resolve, 40));
++	await link.start();
++	expect(drops).toHaveLength(1);
++	// The service restarts: the socket ends without the app closing it.
++	drops[0]!();
++	await settle();
++	expect(drops).toHaveLength(2);
++	// An attempt that cannot connect is tried again.
++	failNext = true;
++	drops[1]!();
++	await settle();
++	expect(drops).toHaveLength(3);
++	// A late close of a socket already replaced changes nothing.
++	drops[0]!();
++	await settle();
++	expect(drops).toHaveLength(3);
++	// Revoked: the drop is final.
++	link.disable();
++	drops[2]!();
++	await settle();
++	expect(drops).toHaveLength(3);
++});
++
++test("the session is kept only through the keychain, and passkeys relay on Windows only", async () => {
++	const root = mkdtempSync(join(tmpdir(), "kc-bots-session-"));
++	dir = root;
++	const keychain = (available: boolean) => ({
++		isEncryptionAvailable: () => available,
++		encryptString: (text: string) => Buffer.from([...Buffer.from(text)].map((byte) => byte ^ 0x5a)),
++		decryptString: (data: Buffer) => Buffer.from([...data].map((byte) => byte ^ 0x5a)).toString(),
++	});
++	expect(() => new BotsSession({ path: join(root, "no", "session"), keychain: keychain(false) }).save("tok")).toThrow(
++		/keychain/,
++	);
++	const session = new BotsSession({
++		path: join(root, "session"),
++		keychain: keychain(true),
++		fetch: (async (_url: string, init: RequestInit) =>
++			Response.json({ ticket: `t-for-${new Headers(init.headers).get("authorization")}`, expiresAt: 1 })) as never,
++	});
++	session.save("session-token");
++	expect(readFileSync(join(root, "session")).toString()).not.toContain("session-token");
++	expect(await session.ticket("socket")).toEqual({ ticket: "t-for-Bearer session-token", expiresAt: 1 });
++	expect(createPasskeyRelay("win32", { authenticate: async () => "assertion" }).available).toBe(true);
++	expect(await createPasskeyRelay("darwin", { authenticate: async () => "assertion" }).authenticate({})).toEqual({
++		ok: false,
++		reason: "unavailable",
++	});
++});
++
++test("signs in to KnightCode Bots through the browser, keeping the session encrypted and handing out tickets", async () => {
++	const { DesktopBots } = await import("../../src/main/bots/desktop-bots.ts");
++	const root = mkdtempSync(join(tmpdir(), "kc-bots-desktop-"));
++	dir = root;
++	const opened: string[] = [];
++	const calls: { url: string; authorization: string | null; body: string }[] = [];
++	const fakeFetch = (async (url: string, init: RequestInit) => {
++		calls.push({ url, authorization: new Headers(init.headers).get("authorization"), body: String(init.body ?? "") });
++		if (url.endsWith("/auth/desktop/exchange")) return Response.json({ token: "desktop-session", accountId: "acc-1" });
++		return Response.json({ ticket: "api-ticket", expiresAt: 1 });
++	}) as never;
++	const keychain = {
++		isEncryptionAvailable: () => true,
++		encryptString: (text: string) => Buffer.from([...Buffer.from(text)].map((byte) => byte ^ 0x2a)),
++		decryptString: (data: Buffer) => Buffer.from([...data].map((byte) => byte ^ 0x2a)).toString(),
++	};
++	const bots = new DesktopBots({
++		dir: root,
++		keychain,
++		openExternal: async (url) => void opened.push(url),
++		showCode: () => undefined,
++		fetch: fakeFetch,
++	});
++	expect(bots.status().signedIn).toBe(false);
++	const signedIn = bots.signIn();
++	const state = new URL(opened[0]!).searchParams.get("state")!;
++	expect(opened[0]).toMatch(/\/auth\/desktop\?state=/);
++	// A link for another sign-in is ignored.
++	await bots.complete("knightcode://bots-signin?code=stolen&state=not-ours");
++	expect(calls).toEqual([]);
++	await bots.complete(`knightcode://bots-signin?code=good&state=${state}`);
++	expect(await signedIn).toMatchObject({ signedIn: true, accountId: "acc-1" });
++	expect(readFileSync(join(root, "bots-session")).toString()).not.toContain("desktop-session");
++	expect(await bots.ticket("api")).toEqual({ ticket: "api-ticket", expiresAt: 1 });
++	expect(calls.at(-1)).toMatchObject({
++		authorization: "Bearer desktop-session",
++		body: JSON.stringify({ scope: "api" }),
++	});
++	bots.signOut();
++	expect(bots.status().signedIn).toBe(false);
++});
++
++test("the computer link signs in with a socket ticket, asks once per session, then runs commands in the shell", async () => {
++	const sent: unknown[] = [];
++	const listeners: Record<string, ((event: { data: unknown }) => void)[]> = {};
++	let opened = "";
++	const socket: LinkSocket = {
++		send: (data) => void sent.push(JSON.parse(data)),
++		close: () => {},
++		addEventListener: (type: string, listener: (event: { data: unknown }) => void) =>
++			void (listeners[type] ??= []).push(listener),
++	};
++	const asked: string[] = [];
++	await connectComputerLink({
++		origin: "https://bots.example",
++		accountId: "acct 1",
++		// A slow ticket, and a socket that opens at once: the auth frame must still go out.
++		ticket: () => new Promise((resolve) => setTimeout(() => resolve("tk-1"), 30)),
++		policy: new LocalComputerPolicy(),
++		ask: async ({ command }) => (asked.push(command), "allow"),
++		run: (command) => runInShell(command, { cwd: tmpdir() }),
++		socket: (url) => {
++			opened = url;
++			queueMicrotask(() => {
++				for (const listener of listeners.open ?? []) listener({ data: undefined });
++			});
++			return socket;
++		},
++	});
++	expect(opened).toBe("wss://bots.example/api/desktop/acct%201/link");
++	await new Promise((resolve) => setTimeout(resolve, 0));
++	expect(sent).toEqual([{ kind: "auth", ticket: "tk-1" }]);
++	const exec = async (id: string, command: string) => {
++		for (const listener of listeners.message ?? [])
++			listener({ data: JSON.stringify({ kind: "exec", id, botId: "b1", session: "s1", command }) });
++		const deadline = Date.now() + 10_000;
++		while (!sent.some((frame) => (frame as { id?: string }).id === id) && Date.now() < deadline)
++			await new Promise((resolve) => setTimeout(resolve, 20));
++		return sent.find((frame) => (frame as { id?: string }).id === id) as { output: string; exitCode: number };
++	};
++	expect(await exec("x1", "echo first")).toMatchObject({
++		kind: "exec-result",
++		exitCode: 0,
++		output: expect.stringContaining("first"),
++	});
++	expect(await exec("x2", "echo second")).toMatchObject({ exitCode: 0, output: expect.stringContaining("second") });
++	// One question for the session.
++	expect(asked).toEqual(["echo first"]);
++});
++
++test("home routing: the link makes a connection only to an allowed destination and carries its bytes both ways", async () => {
++	const server = createServer((connection) => connection.on("data", (chunk) => connection.end(`echo:${chunk}`)));
++	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
++	const { port } = server.address() as AddressInfo;
++	const sent: { kind: string; id?: string; data?: string; reason?: string }[] = [];
++	const listeners: Record<string, ((event: { data: unknown }) => void)[]> = {};
++	let authorized: string[] = [];
++	const link = await connectComputerLink({
++		origin: "https://bots.example",
++		accountId: "a1",
++		ticket: async () => "tk",
++		policy: new LocalComputerPolicy(),
++		ask: async () => "deny",
++		run: async () => ({ output: "", exitCode: 0 }),
++		socket: () => ({
++			send: (data) => void sent.push(JSON.parse(data)),
++			close: () => {},
++			addEventListener: (type: string, listener: (event: { data: unknown }) => void) =>
++				void (listeners[type] ??= []).push(listener),
++		}),
++		egress: { policy: async () => ({ authorizedHosts: authorized }) },
++	});
++	const frame = (value: unknown) => {
++		for (const listener of listeners.message ?? []) listener({ data: JSON.stringify(value) });
++	};
++	const waitFor = async (check: () => boolean) => {
++		const deadline = Date.now() + 5_000;
++		while (!check() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 10));
++	};
++	try {
++		// A private address the owner did not allow: refused.
++		frame({ kind: "proxy-open", id: "t1", host: "127.0.0.1", port });
++		await waitFor(() => sent.some((entry) => entry.id === "t1"));
++		expect(sent.find((entry) => entry.id === "t1")).toMatchObject({
++			kind: "proxy-close",
++			reason: expect.stringContaining("refused"),
++		});
++		// Allowed by the owner: the bytes go through, and the answer comes back.
++		authorized = [`127.0.0.1:${port}`];
++		frame({ kind: "proxy-open", id: "t2", host: "127.0.0.1", port });
++		frame({ kind: "proxy-data", id: "t2", data: Buffer.from("hi").toString("base64") });
++		await waitFor(() => sent.some((entry) => entry.id === "t2" && entry.kind === "proxy-close"));
++		const back = sent
++			.filter((entry) => entry.id === "t2" && entry.kind === "proxy-data")
++			.map((entry) => Buffer.from(entry.data!, "base64").toString())
++			.join("");
++		expect(back).toBe("echo:hi");
++		expect(sent.find((entry) => entry.id === "t2" && entry.kind === "proxy-close")?.reason).toBe("end");
++		// A name with two addresses, the first refusing: the next one checked is tried, and nothing is looked up again.
++		authorized = [`two-addresses.test:${port}`];
++		frame({ kind: "proxy-open", id: "t3", host: "two-addresses.test", port });
++		frame({ kind: "proxy-data", id: "t3", data: Buffer.from("again").toString("base64") });
++		await waitFor(() => sent.some((entry) => entry.id === "t3" && entry.kind === "proxy-close"));
++		expect(
++			sent
++				.filter((entry) => entry.id === "t3" && entry.kind === "proxy-data")
++				.map((entry) => Buffer.from(entry.data!, "base64").toString())
++				.join(""),
++		).toBe("echo:again");
++	} finally {
++		link.close();
++		server.close();
++	}
++});
+diff --git a/apps/desktop/test/renderer/store.test.ts b/apps/desktop/test/renderer/store.test.ts
+index 7e1631619b..a5794dfd18 100644
+--- a/apps/desktop/test/renderer/store.test.ts
++++ b/apps/desktop/test/renderer/store.test.ts
+@@ -52,7 +52,15 @@ const fake = vi.hoisted(() => {
+ vi.mock("../../src/renderer/client.ts", () => ({ client: fake.client, RequestError: class extends Error {} }));
+ 
+ import type { UiSnapshot } from "@knightcode/app-server-protocol";
+-import { deleteThread, getState, openThread, refreshThreads, startThread } from "../../src/renderer/store.ts";
++import {
++	deleteThread,
++	getState,
++	navigate,
++	openThread,
++	refreshThreads,
++	setProduct,
++	startThread,
++} from "../../src/renderer/store.ts";
+ 
+ const resumed = () => fake.requests.filter((r) => r.method === "thread/resume").map((r) => r.params);
+ 
+@@ -314,3 +322,15 @@ test("an opened thread lists its background commands, each update replaces the l
+ 		fake.results["thread/resume"] = saved;
+ 	}
+ });
++
++test("Settings or Home from the rail while Bots is showing switches back to KnightCode", async () => {
++	await vi.waitFor(() => expect(getState().desktop).toBeDefined());
++	setProduct("bots");
++	expect(getState().desktop?.product).toBe("bots");
++	navigate({ kind: "settings", page: "general" });
++	expect(getState().desktop?.product).toBe("coding");
++	expect(getState().view).toEqual({ kind: "settings", page: "general" });
++	setProduct("bots");
++	navigate({ kind: "settings", page: "general" });
++	expect(getState().desktop?.product).toBe("coding");
++});

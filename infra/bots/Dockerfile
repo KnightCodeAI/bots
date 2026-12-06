@@ -16,7 +16,7 @@ RUN bun install --frozen-lockfile --ignore-scripts
 # The model catalog's data is generated, not committed (CI does the same after its install); it fetches the providers'
 # model lists. The generator swaps the data folder by renaming it, which an image layer's overlay filesystem refuses
 # for a folder from an earlier layer, so the folder is first made again in this one.
-RUN cd packages/ai/src/providers && cp -r data data.tmp && rm -rf data && mv data.tmp data && cd /repo \
+RUN cd vendor/knightcode/packages/ai/src/providers && cp -r data data.tmp && rm -rf data && mv data.tmp data && cd /repo \
 	&& bun run hydrate:model-data
 RUN bun run --filter '@knightcode/bots-db' generate
 RUN node infra/bots/build.ts

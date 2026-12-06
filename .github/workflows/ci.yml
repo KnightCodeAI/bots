@@ -1,0 +1,149 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  # The engine (vendor/knightcode) is the public KnightCode repository at a pinned commit. Bots never runs on engine
+  # code that exists only here: the pin must be on public main. The allowed branch below is the engine work Bots
+  # needs that is still in review in the public repository; drop it once that branch has merged into main.
+  engine-pin:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the engine pin
+        run: bash scripts/check-engine-pin.sh --allow-branch feat/durable-postgres-storage
+
+  build-check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.3.3
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # The provider catalog is generated from the live catalog sources rather than
+      # committed, so nothing type-checks, tests or builds until it is hydrated.
+      - name: Hydrate model data
+        run: bun run hydrate:model-data
+
+      # The database client is generated, not committed; check-types reads it. Prisma's install scripts are
+      # not trusted, so its schema engine is not downloaded here: generate needs none.
+      - name: Generate the database client
+        run: bun run generate:db
+
+      - name: Check the server layering
+        run: bun run check:boundaries
+
+      - name: Check formatting
+        run: bun run format:check
+
+      - name: Check types
+        run: bun run check-types
+
+      - name: Check the web app's types
+        working-directory: apps/bots/web
+        run: bun run typecheck
+
+      - name: Check the UI package's types
+        working-directory: packages/bots-ui
+        run: bun run typecheck
+
+      # The same bundles the server image runs (infra/bots/Dockerfile).
+      - name: Build the server bundles
+        run: node infra/bots/build.ts
+
+      - name: Build the web app
+        working-directory: apps/bots/web
+        run: bun run build
+
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: bots_owner
+          POSTGRES_PASSWORD: bots_owner
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U bots_owner"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      # S3-compatible storage for the object-storage conformance cases (packages/bots-adapters).
+      storage:
+        image: chrislusf/seaweedfs:4.54@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15
+        env:
+          AWS_ACCESS_KEY_ID: bots_test
+          AWS_SECRET_ACCESS_KEY: bots_test_secret
+        ports:
+          - 8333:8333
+        options: >-
+          --health-cmd "wget -q -O /dev/null http://127.0.0.1:8333/healthz"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.3.3
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Hydrate model data
+        run: bun run hydrate:model-data
+
+      # The computer tests talk to the env package's Rust daemon over a pipe.
+      - name: Build the env daemon
+        run: bun run --filter '@knightcode/env' build:daemon
+
+      - name: Generate the database client
+        run: bun run generate:db
+
+      # Every Bots workspace's suite, one after another (scripts/test-workspaces.ts). The engine packages are tested
+      # in the public repository.
+      - name: Test
+        env:
+          # The server suites (packages/bots-db, apps/bots-api, apps/bots-worker) create a database each here.
+          BOTS_TEST_DATABASE_URL: postgres://bots_owner:bots_owner@127.0.0.1:5432/postgres
+          # The S3 object store's conformance cases; the bucket is created on the first upload.
+          BOTS_TEST_S3_URL: http://bots_test:bots_test_secret@127.0.0.1:8333/bots-test
+        run: bun run test

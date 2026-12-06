@@ -1,0 +1,194 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": [
+      "ES2024",
+      "DOM"
+    ],
+    "noEmit": true,
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "paths": {
+      "@knightcode/telemetry": [
+        "./vendor/knightcode/packages/telemetry/src/index.ts"
+      ],
+      "@knightcode/telemetry/render": [
+        "./vendor/knightcode/packages/telemetry/src/render.ts"
+      ],
+      "@knightcode/telemetry/testing": [
+        "./vendor/knightcode/packages/telemetry/src/testing/index.ts"
+      ],
+      "@knightcode/ai": [
+        "./vendor/knightcode/packages/ai/src/index.ts"
+      ],
+      "@knightcode/ai/oauth": [
+        "./vendor/knightcode/packages/ai/src/oauth.ts"
+      ],
+      "@knightcode/ai/*": [
+        "./vendor/knightcode/packages/ai/src/*.ts",
+        "./vendor/knightcode/packages/ai/src/providers/*.ts"
+      ],
+      "@knightcode/codemode": [
+        "./vendor/knightcode/packages/codemode/src/index.ts"
+      ],
+      "@knightcode/codemode/declarations": [
+        "./vendor/knightcode/packages/codemode/src/declarations.ts"
+      ],
+      "@knightcode/codemode/source": [
+        "./vendor/knightcode/packages/codemode/src/source.ts"
+      ],
+      "@knightcode/codemode/portable": [
+        "./vendor/knightcode/packages/codemode/src/portable.ts"
+      ],
+      "@knightcode/codemode/cloudflare": [
+        "./vendor/knightcode/packages/codemode/src/cloudflare.ts"
+      ],
+      "@knightcode/codemode/worker": [
+        "./vendor/knightcode/packages/codemode/src/runtime/worker.ts"
+      ],
+      "@knightcode/mcp": [
+        "./vendor/knightcode/packages/mcp/src/index.ts"
+      ],
+      "@knightcode/mcp/oauth": [
+        "./vendor/knightcode/packages/mcp/src/oauth/index.ts"
+      ],
+      "@knightcode/mcp/testing": [
+        "./vendor/knightcode/packages/mcp/src/testing/index.ts"
+      ],
+      "@knightcode/durable": [
+        "./vendor/knightcode/packages/durable/src/index.ts"
+      ],
+      "@knightcode/env": [
+        "./vendor/knightcode/packages/env/src/index.ts"
+      ],
+      "@knightcode/durable/testing": [
+        "./vendor/knightcode/packages/durable/src/testing/index.ts"
+      ],
+      "@knightcode/durable/*": [
+        "./vendor/knightcode/packages/durable/src/*.ts",
+        "./vendor/knightcode/packages/durable/src/*/index.ts",
+        "./vendor/knightcode/packages/durable/src/*"
+      ],
+      "@knightcode/chord": [
+        "./vendor/knightcode/packages/chord/src/index.ts"
+      ],
+      "@knightcode/chord/context": [
+        "./vendor/knightcode/packages/chord/src/context/index.ts"
+      ],
+      "@knightcode/chord/delta": [
+        "./vendor/knightcode/packages/chord/src/delta/index.ts"
+      ],
+      "@knightcode/chord/next": [
+        "./vendor/knightcode/packages/chord/src/next/index.ts"
+      ],
+      "@knightcode/chord/next/plugins": [
+        "./vendor/knightcode/packages/chord/src/next-node/plugins/index.ts"
+      ],
+      "@knightcode/chord/next/plugins/runtime": [
+        "./vendor/knightcode/packages/chord/src/next-node/plugins/runtime.ts"
+      ],
+      "@test/contracts/*": [
+        "./vendor/knightcode/packages/chord/test/next-node/fixtures/plugins/contracts/*.ts"
+      ],
+      "@example/contracts/*": [
+        "./vendor/knightcode/packages/chord/test/next/examples/35-plugins/plugins/contracts/*.ts"
+      ],
+      "@example/weather/*": [
+        "./vendor/knightcode/packages/chord/test/next/examples/36-plugin-failures/plugins/weather/*.ts"
+      ],
+      "@example/prices/*": [
+        "./vendor/knightcode/packages/chord/test/next/examples/36-plugin-failures/plugins/prices/*.ts"
+      ],
+      "@example/shapes/*": [
+        "./vendor/knightcode/packages/chord/test/next/examples/37-plugin-imports/plugins/shapes/*.ts"
+      ],
+      "@example/shared/*": [
+        "./vendor/knightcode/packages/chord/test/next/examples/38-watch-and-rollout/plugins/contracts/*.ts"
+      ],
+      "@knightcode/chord/next/http": [
+        "./vendor/knightcode/packages/chord/src/next-node/http/index.ts"
+      ],
+      "@knightcode/chord/next/workers": [
+        "./vendor/knightcode/packages/chord/src/next-node/workers/index.ts"
+      ],
+      "@knightcode/chord/output": [
+        "./vendor/knightcode/packages/chord/src/output.ts"
+      ],
+      "@knightcode/chord/telemetry-sqlite": [
+        "./vendor/knightcode/packages/chord/src/telemetry-sqlite/index.ts"
+      ],
+      "@knightcode/chord/sqlite": [
+        "./vendor/knightcode/packages/chord/src/sqlite/index.ts"
+      ],
+      "@knightcode/chord/sqlite/node": [
+        "./vendor/knightcode/packages/chord/src/sqlite/node.ts"
+      ],
+      "@knightcode/chord/sqlite/cloudflare": [
+        "./vendor/knightcode/packages/chord/src/sqlite/cloudflare.ts"
+      ],
+      "@knightcode/chord/*": [
+        "./vendor/knightcode/packages/chord/src/*.ts",
+        "./vendor/knightcode/packages/chord/src/*"
+      ],
+      "@knightcode/schema": [
+        "./vendor/knightcode/packages/schema/src/index.ts"
+      ],
+      "@knightcode/schema/formats": [
+        "./vendor/knightcode/packages/schema/src/formats/index.ts"
+      ],
+      "@knightcode/bots-protocol": [
+        "./packages/bots-protocol/src/index.ts"
+      ],
+      "@knightcode/bots-adapters": [
+        "./packages/bots-adapters/src/index.ts"
+      ],
+      "@knightcode/bots-adapters/providers/*": [
+        "./packages/bots-adapters/src/providers/*/index.ts"
+      ],
+      "@knightcode/bots-core": [
+        "./packages/bots-core/src/index.ts"
+      ],
+      "@knightcode/bots-core/*": [
+        "./packages/bots-core/src/*/index.ts"
+      ],
+      "@knightcode/bots-core/node/*": [
+        "./packages/bots-core/src/node/*.ts"
+      ],
+      "@knightcode/bots-db": [
+        "./packages/bots-db/src/index.ts"
+      ],
+      "@knightcode/bots-db/testing": [
+        "./packages/bots-db/src/testing/postgres.ts"
+      ],
+      "@knightcode/bots-ports": [
+        "./packages/bots-ports/src/index.ts"
+      ],
+      "typebox": [
+        "./node_modules/typebox"
+      ]
+    }
+  },
+  "include": [
+    "packages/*/src/**/*",
+    "packages/*/test/**/*",
+    "apps/bots-api/src/**/*",
+    "apps/bots-api/test/**/*",
+    "apps/bots-worker/src/**/*",
+    "apps/bots-worker/test/**/*",
+    "apps/bots-evals/src/**/*",
+    "apps/bots-evals/test/**/*",
+    "infra/bots/src/**/*",
+    "infra/bots/test/**/*",
+    "infra/bots/build.ts",
+    "apps/bots-desktop/src/**/*",
+    "apps/bots-desktop/test/**/*",
+    "apps/bots-cli/src/**/*",
+    "apps/bots-cli/test/**/*"
+  ],
+  "exclude": [
+    "**/dist/**",
+    "**/node_modules/**",
+    "packages/bots-ui/**",
+    "vendor/**/test/**"
+  ]
+}

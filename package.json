@@ -1,0 +1,60 @@
+{
+  "name": "knightcode-bots",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "check-types": "tsc --noEmit",
+    "check:engine-pin": "bash scripts/check-engine-pin.sh",
+    "check:boundaries": "node --test scripts/checks/bots-import-boundaries.test.mjs",
+    "format": "prettier --write \"**/*.{ts,tsx}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx}\"",
+    "test": "bun scripts/test-workspaces.ts",
+    "hydrate:model-data": "bun run --filter '@knightcode/ai' hydrate-model-data",
+    "generate:db": "bun run --filter '@knightcode/bots-db' generate",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.19",
+    "@vitest/coverage-v8": "4.1.12",
+    "esbuild": "0.28.2",
+    "husky": "9.1.7",
+    "prettier": "^3.8.3",
+    "typescript": "7.0.2",
+    "vitest": "4.1.12"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "bun@1.3.3",
+  "workspaces": [
+    "apps/*",
+    "apps/bots/web",
+    "packages/*",
+    "infra/bots",
+    "vendor/knightcode/packages/ai",
+    "vendor/knightcode/packages/chord",
+    "vendor/knightcode/packages/codemode",
+    "vendor/knightcode/packages/durable",
+    "vendor/knightcode/packages/env",
+    "vendor/knightcode/packages/mcp",
+    "vendor/knightcode/packages/schema",
+    "vendor/knightcode/packages/telemetry"
+  ],
+  "dependencies": {
+    "dotenv": "^17.4.2"
+  },
+  "overrides": {
+    "hono": "4.13.13",
+    "ip-address": "10.7.4",
+    "fast-uri": "3.1.9",
+    "proxy-addr": "2.0.8",
+    "source-map-js": "1.2.2",
+    "postcss-selector-parser": "7.1.6",
+    "@modelcontextprotocol/sdk": "1.32.1",
+    "sharp": "0.35.5",
+    "undici": "8.12.3",
+    "body-parser": "2.4.0",
+    "zod": "4.6.7"
+  }
+}

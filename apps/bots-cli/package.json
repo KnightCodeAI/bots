@@ -1,0 +1,14 @@
+{
+	"name": "@knightcode/bots-cli",
+	"version": "0.1.0",
+	"private": true,
+	"description": "Bots from the command line: send work to a bot, list bots, read a chat. Moved out of the KnightCode CLI's `knightcode bots` command",
+	"type": "module",
+	"bin": {
+		"bots-cli": "./src/main.ts"
+	},
+	"scripts": {
+		"start": "node --experimental-strip-types src/main.ts",
+		"test": "vitest --run"
+	}
+}

@@ -1,0 +1,5 @@
+[submodule "vendor/knightcode"]
+	path = vendor/knightcode
+	url = https://github.com/KnightCodeAI/knightcode.git
+	ignore = dirty
+	branch = main

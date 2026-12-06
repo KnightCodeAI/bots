@@ -1,4 +1,4 @@
-# The user's computer (spec section 7): Ubuntu with the knightcode-env daemon (built here from packages/env/daemon),
+# The user's computer (spec section 7): Ubuntu with the knightcode-env daemon (built here from vendor/knightcode/packages/env/daemon),
 # Xvfb, an XFCE desktop (panel, files, terminal), Chrome, VNC, git, gh, Node, Python with uv, document tools and ffmpeg
 # (the bot's tab videos). The
 # same image is the E2B template and the Docker computer, so it stays single-stage (E2B builds no multi-stage
@@ -43,9 +43,9 @@ RUN curl -fsSL -o /tmp/node.tar.xz https://nodejs.org/dist/v24.22.1/node-v24.22.
 	&& PATH=/opt/knightcode-cloud/node/bin:$PATH npm install -g --prefix /opt/knightcode-cloud/cli-0.23.10 --no-fund --no-audit @knightcodeai/cli@0.23.10
 
 # knightcode-env and the connect() guard, built with the daemon's pinned toolchain, which is then removed.
-COPY packages/env/package.json /src/env/package.json
-COPY packages/env/daemon/Cargo.toml packages/env/daemon/Cargo.lock packages/env/daemon/build.rs packages/env/daemon/rust-toolchain.toml /src/env/daemon/
-COPY packages/env/daemon/src /src/env/daemon/src
+COPY vendor/knightcode/packages/env/package.json /src/env/package.json
+COPY vendor/knightcode/packages/env/daemon/Cargo.toml vendor/knightcode/packages/env/daemon/Cargo.lock vendor/knightcode/packages/env/daemon/build.rs vendor/knightcode/packages/env/daemon/rust-toolchain.toml /src/env/daemon/
+COPY vendor/knightcode/packages/env/daemon/src /src/env/daemon/src
 COPY apps/bots/computer/netguard/netguard.c /src/netguard.c
 RUN export RUSTUP_HOME=/tmp/rustup CARGO_HOME=/tmp/cargo CARGO_BUILD_JOBS=4 \
 	&& curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none --no-modify-path \
