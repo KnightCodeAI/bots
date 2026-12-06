@@ -112,7 +112,9 @@ outside your own changes will stomp on other sessions' work. Follow these rules:
 
 Railway runs `infra/bots/Dockerfile` (`railway up` for `api`, then `worker`; see `infra/bots/railway/README.md`).
 The build context is the repository root including `vendor/knightcode`, so initialize the submodule before
-`railway up` or `docker build`.
+`railway up` or `docker build`. Plain `railway up` uploads the working tree, other sessions' uncommitted edits
+included, and `git archive` alone leaves `vendor/knightcode` empty: deploy a clean export made with
+`infra/bots/railway/export.sh <dir>`, then `railway up <dir> --path-as-root --service api` (then `worker`).
 
 ## User Override
 
