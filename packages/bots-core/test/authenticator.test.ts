@@ -43,3 +43,20 @@ it("reads passwords, names and broken links as no key", () => {
 	])
 		expect(authenticatorKey(value, "authenticator"), value).toBeUndefined();
 });
+
+it("knows an authenticator field by the names people give one", async () => {
+	const { AUTHENTICATOR_FIELD } = await import("../src/vault/authenticator.ts");
+	for (const name of [
+		"twofa",
+		"2faCode",
+		"totp_secret",
+		"mfa-key",
+		"twoFactorKey",
+		"One-time code",
+		"Authenticator",
+		"2FA",
+	])
+		expect(AUTHENTICATOR_FIELD.test(name), name).toBe(true);
+	for (const name of ["password", "username", "otpauthUrl", "photo", "softwareKey", "email"])
+		expect(AUTHENTICATOR_FIELD.test(name), name).toBe(false);
+});

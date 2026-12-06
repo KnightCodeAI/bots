@@ -39,8 +39,21 @@ function base32(text: string): Uint8Array | undefined {
 
 const ALGORITHMS = { SHA1: "SHA-1", SHA256: "SHA-256", SHA512: "SHA-512" } as const;
 
-/** A login field whose name says it holds the site's authenticator key ("authenticator", "2FA", "one-time code"). */
-export const AUTHENTICATOR_FIELD = /authenticator|one[- ]?time|\b(?:otp|totp|2fa|mfa)\b|two[- ]?(?:factor|step)/i;
+const AUTHENTICATOR_WORDS = /authenticator|one ?time|\b(?:otp|totp|2fa|mfa|twofa|tfa)\b|two ?(?:factor|step)/i;
+
+/**
+ * A login field whose name says it holds the site's authenticator key ("authenticator", "2FA", "one-time code"). The
+ * name's words are read the way people write field names: "twofa", "2faCode", "totp_secret" and "mfa-key" all count.
+ */
+export const AUTHENTICATOR_FIELD = {
+	test: (name: string): boolean =>
+		AUTHENTICATOR_WORDS.test(
+			name
+				.replace(/([a-z])([A-Z0-9])/g, "$1 $2")
+				.replace(/([0-9])([a-zA-Z]{3,})/g, "$1 $2")
+				.replace(/[_\-.]+/g, " "),
+		),
+};
 
 /**
  * A login field's value read as an authenticator key, or undefined when it is anything else (a password, a name). An

@@ -91,7 +91,7 @@ const CHALLENGE_WORDS =
 
 /** Boxes for a one-time code a site sends or an authenticator app gives. */
 const CODE_FIELDS =
-	'input[autocomplete="one-time-code"],input[name*="otp" i],input[id*="otp" i],input[name*="totp" i],input[name*="2fa" i]';
+	'input[autocomplete="one-time-code"],input[name*="otp" i],input[id*="otp" i],input[name*="totp" i],input[name*="2fa" i],input[id*="2fa" i],input[name*="twofa" i],input[id*="twofa" i],input[name*="mfa" i],input[id*="mfa" i]';
 
 /** What the bot is told when a page shows a security check (undefined when it shows none). */
 export function challengeOf(title: string, text: string, frames: readonly string[]): string | undefined {
