@@ -123,6 +123,21 @@ describe.skipIf(!testServerUrl)("settings", () => {
 		socket.ws.close();
 	}, 60_000);
 
+	it("says on the status line that the model is asked again while a failed call waits", async () => {
+		const { client, bot } = await accountWithBot(front, "Waiter");
+		await model("/__script", { forBot: { Waiter: [{ error: "503 Service Unavailable: overloaded" }, "Back now."] } });
+		const socket = await uiSocket(front, await socketTicket(client));
+		socket.send({ type: "subscribe", botId: bot.id });
+		await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();
+		socket.send({ type: "submit", botId: bot.id, text: "are you there", requestId: `r-${crypto.randomUUID()}` });
+		const seen: (string | undefined)[] = [];
+		await expect
+			.poll(() => (seen.push(socket.view(bot.id)?.activity), socket.messages(bot.id)), { timeout: 60_000, interval: 100 })
+			.toContain("assistant: Back now.");
+		expect(seen).toContain("The model didn't answer. Trying again…");
+		socket.ws.close();
+	}, 90_000);
+
 	it("masks the owner's saved secret values in the bot's reply", async () => {
 		const { client, bot } = await accountWithBot(front, "Quoter");
 		expect((await client.post("/api/vault", { kind: "env", name: "T_DEPLOY", value: "deploy-key-98765" })).status).toBe(200);
