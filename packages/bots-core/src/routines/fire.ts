@@ -177,9 +177,9 @@ export async function routineInput(
 	const check = routine.lastCheck;
 	const recurring = routine.triggers.some((trigger) => trigger.kind !== "schedule" || Boolean(trigger.cron));
 	const checked = check
-		? `\n\n${ROUTINE_NOTE}last check, ${new Date(check.at).toISOString().slice(0, 16).replace("T", " ")} UTC: ${check.value}${check.summary ? ` (${check.summary})` : ""}${check.source ? `, from ${check.source}` : ""}. Compare with it. When this run checks it again, save the new value with my_routines, action record, id ${routine.id}.)`
+		? `\n\n${ROUTINE_NOTE}saved its last check, ${new Date(check.at).toISOString().slice(0, 16).replace("T", " ")} UTC: ${check.value}${check.summary ? ` (${check.summary})` : ""}${check.source ? `, from ${check.source}` : ""}. Compare with it. When this run checks it again, save the new value with my_routines, action record, id ${routine.id}.)`
 		: recurring
-			? `\n\n${ROUTINE_NOTE}when this run checks a value that a later run should compare with (a price, a count, a status), save it with my_routines, action record, id ${routine.id}.)`
+			? `\n\n${ROUTINE_NOTE}saves what it checks: when this run checks a value that a later run should compare with (a price, a count, a status), save it with my_routines, action record, id ${routine.id}.)`
 			: "";
 	// A schedule whose end date comes before its next firing ends with this run (the store turns it off): the run says
 	// so, so "every day until Friday" closes with a last report rather than silence.
@@ -190,7 +190,7 @@ export async function routineInput(
 		routine.triggers.length > 0 &&
 		routine.triggers.every((trigger) => trigger.kind === "schedule") &&
 		nextRunBefore(routine.triggers, routine.nextRunAt ?? run.firedAt, routine.endsAt) === undefined
-			? `\n\n${ROUTINE_NOTE}last run: its end date comes before the next one, so it turns itself off after this run. Say so at the end of your report.)`
+			? `\n\n${ROUTINE_NOTE}is on its last run: its end date comes before the next one, so it turns itself off after this run. Say so at the end of your report.)`
 			: "";
 	// A scheduled or triggered run has nobody watching it (a Test run has the owner): it works on without questions and
 	// ends with a report that stands on its own.
