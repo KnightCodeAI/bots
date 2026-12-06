@@ -28,8 +28,8 @@ The Bots desktop app: its own app, separate from the KnightCode desktop app. One
 Settings: `KNIGHTCODE_BOTS_ORIGIN` (the server), `BOTS_DESKTOP_USER_DATA` (another profile folder),
 `BOTS_DESKTOP_DEV_URL` (a Vite dev server for the renderer, fake backend only).
 
-`reference/knightcode-desktop/` keeps how Bots ran as a tab inside the KnightCode desktop app (renderer files, its
-end-to-end test and the full patch), for comparison. Not built.
+How Bots ran as a tab inside the KnightCode desktop app (its renderer files, end-to-end test and full patch) is in
+this repository's history: `git log --diff-filter=D -- apps/bots-desktop/reference` finds the commit that removed it.
 
 ## Not done yet
 

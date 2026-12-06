@@ -8,4 +8,4 @@ It was the `knightcode bots` command of the KnightCode CLI (never released there
 
 The key is saved in `~/.knightcode/bots.json` (or comes from `KNIGHTCODE_BOTS_KEY`, the address from
 `KNIGHTCODE_BOTS_URL`). It is not published yet: the package is private, run from source.
-`reference/knightcode-cli-integration.patch` is how the command was wired into the KnightCode CLI.
+How the command was wired into the KnightCode CLI is in the history: `git log --diff-filter=D -- apps/bots-cli/reference`.
