@@ -100,7 +100,7 @@ export function SkillsLibrary({ onClose }: { onClose: () => void }) {
 								detail={[
 									skill.ownerOnly ? "Only when you name it" : "",
 									skill.files?.length ? (skill.files.length === 1 ? "1 file" : `${skill.files.length} files`) : "",
-									usedText(skill.usedAt),
+									usedText(skill.usedAt, skill.uses),
 									skill.description,
 								]
 									.filter(Boolean)
@@ -149,12 +149,21 @@ export function SkillsLibrary({ onClose }: { onClose: () => void }) {
 	);
 }
 
-/** When a bot last used the skill, in a few words: "Used today", "Used 3 days ago", "Not used yet". */
-export function usedText(usedAt: number | undefined, now = Date.now()): string {
+/**
+ * How often and when bots used the skill, in a few words: "Used 12 times, last today", "Used today", "Used 3 days ago",
+ * "Not used yet".
+ */
+export function usedText(usedAt: number | undefined, uses?: number, now = Date.now()): string {
 	if (!usedAt) return "Not used yet";
 	const days = Math.floor((now - usedAt) / 86_400_000);
-	if (days < 1) return "Used today";
-	if (days === 1) return "Used yesterday";
-	if (days < 30) return `Used ${days} days ago`;
-	return `Last used ${new Date(usedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
+	const when =
+		days < 1
+			? "today"
+			: days === 1
+				? "yesterday"
+				: days < 30
+					? `${days} days ago`
+					: new Date(usedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+	if (uses && uses > 1) return `Used ${uses} times, last ${when}`;
+	return days < 30 ? `Used ${when}` : `Last used ${when}`;
 }

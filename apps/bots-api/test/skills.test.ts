@@ -289,6 +289,8 @@ describe.skipIf(!testServerUrl)("skills", () => {
 		await new Promise((resolve) => setTimeout(resolve, 20));
 		await run("read_skill", { name: "Expenses" });
 		expect(await used()).toBe(first);
+		// Every read counts as a use.
+		expect((await skillsOf(client)).find((skill) => skill.name === "Expenses")?.uses).toBe(2);
 	}, 60_000);
 
 	it("saves, updates and deletes only the bot's own skills, and lists what it really has", async () => {

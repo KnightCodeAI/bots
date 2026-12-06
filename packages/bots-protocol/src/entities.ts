@@ -812,6 +812,8 @@ export const SkillSchema = Type.Object({
 	updatedAt: Time,
 	/** When a bot last read it (noted at most once a day); absent when no bot has yet. */
 	usedAt: Opt(Time),
+	/** How many times bots have read it; absent before the first. */
+	uses: Opt(Type.Number()),
 });
 export type Skill = Static<typeof SkillSchema>;
 

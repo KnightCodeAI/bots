@@ -67,9 +67,14 @@ const toSkill = (row: Row, files: SkillFile[] = []): Skill => ({
 
 /** The account document holding when each skill was last read. */
 const SKILL_USE = "skill-use";
+/** The account document counting each skill's reads. */
+const SKILL_USES = "skill-uses";
 const USE_EVERY_MS = 24 * 60 * 60 * 1000;
-const withUse = (skill: Skill, used: Record<string, number>): Skill =>
-	used[skill.id] ? { ...skill, usedAt: used[skill.id]! } : skill;
+const withUse = (skill: Skill, used: Record<string, number>, uses: Record<string, number>): Skill => ({
+	...skill,
+	...(used[skill.id] ? { usedAt: used[skill.id]! } : {}),
+	...(uses[skill.id] ? { uses: uses[skill.id]! } : {}),
+});
 
 const refuse = <T>(work: () => T): T => {
 	try {
@@ -181,7 +186,7 @@ export class SkillLibrary {
 
 	async get(id: string): Promise<Skill | undefined> {
 		const { rows } = await this.#sql.query<Row>("SELECT * FROM skills WHERE id = $1", [id]);
-		return rows[0] && withUse(toSkill(rows[0], await listFiles(this.#sql, id)), await this.#used());
+		return rows[0] && withUse(toSkill(rows[0], await listFiles(this.#sql, id)), await this.#used(), await this.#uses());
 	}
 
 	/** When each skill was last read, by id. */
@@ -189,8 +194,25 @@ export class SkillLibrary {
 		return readDoc(this.#sql, this.#accountId, SKILL_USE, () => ({}) as Record<string, number>);
 	}
 
-	/** Notes that a bot read the skill now; a skill read earlier today is left as it was (one write a day at most). */
+	/** How many times each skill was read, by id. */
+	#uses(): Promise<Record<string, number>> {
+		return readDoc(this.#sql, this.#accountId, SKILL_USES, () => ({}) as Record<string, number>);
+	}
+
+	/**
+	 * Notes that a bot read the skill now: one more use, and when (the time is written at most once a day, so the
+	 * library can say "used today" without a write on every read).
+	 */
 	async markUsed(id: string, now = Date.now()): Promise<void> {
+		await updateDoc(
+			this.#sql,
+			this.#accountId,
+			SKILL_USES,
+			() => ({}) as Record<string, number>,
+			(uses) => {
+				uses[id] = (uses[id] ?? 0) + 1;
+			},
+		);
 		if (now - ((await this.#used())[id] ?? 0) < USE_EVERY_MS) return;
 		await updateDoc(
 			this.#sql,
@@ -217,8 +239,9 @@ export class SkillLibrary {
 		const { rows } = await this.#sql.query<Row>("SELECT * FROM skills ORDER BY name");
 		const q = filter.q?.normalize("NFC").toLowerCase();
 		const used = await this.#used();
+		const uses = await this.#uses();
 		return rows
-			.map((row) => withUse(toSkill(row, files.get(row.id)), used))
+			.map((row) => withUse(toSkill(row, files.get(row.id)), used, uses))
 			.filter(
 				(skill) =>
 					(!filter.scope || skill.scope === filter.scope) &&
