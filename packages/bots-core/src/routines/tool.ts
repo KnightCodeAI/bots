@@ -54,7 +54,9 @@ function describe(routine: Routine): string {
 				? trigger.cron
 					? `cron "${trigger.cron}" ${trigger.timeZone}`
 					: `once at ${new Date(trigger.at ?? 0).toISOString()}`
-				: trigger.kind,
+				: "words" in trigger && trigger.words?.length
+					? `${trigger.kind} mentioning ${trigger.words.map((word) => `"${word}"`).join(" or ")}`
+					: trigger.kind,
 		)
 		.join(", ");
 	const next = routine.nextRunAt ? `; next ${new Date(routine.nextRunAt).toISOString()}` : "";

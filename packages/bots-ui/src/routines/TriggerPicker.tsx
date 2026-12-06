@@ -99,6 +99,38 @@ export function TriggerCard({
 				</button>
 			</div>
 			<TriggerFields trigger={trigger} onChange={onChange} routineId={routineId} {...(onSaved ? { onSaved } : {})} />
+			{WORD_KINDS.has(trigger.kind) ? <WordsField trigger={trigger} onChange={onChange} /> : null}
+		</div>
+	);
+}
+
+/** The event triggers that can wait for words. */
+const WORD_KINDS = new Set<Trigger["kind"]>(["github", "slack", "email", "composio", "webhook"]);
+
+/**
+ * "Only when it mentions": words one of which the event must hold before the routine starts. Kept as typed text so a
+ * trailing comma survives while the owner types the next word.
+ */
+function WordsField({ trigger, onChange }: { trigger: Trigger; onChange: (t: Trigger) => void }) {
+	const saved = "words" in trigger ? (trigger.words ?? []) : [];
+	const [text, setText] = useState(saved.join(", "));
+	useEffect(() => {
+		setText((current) => ((splitList(current) ?? []).join("|") === saved.join("|") ? current : saved.join(", ")));
+	}, [saved.join("|")]);
+	return (
+		<div className="kb-trigger__fields">
+			<Input
+				aria-label="Only when it mentions"
+				placeholder="Only when it mentions any of these words (optional, comma separated)"
+				value={text}
+				onChange={(e) => {
+					setText(e.target.value);
+					onChange({ ...trigger, words: splitList(e.target.value) } as Trigger);
+				}}
+			/>
+			{saved.length > 0 && (
+				<span className="kb-settings__hint">Starts only when the event mentions one of these words, in any case.</span>
+			)}
 		</div>
 	);
 }

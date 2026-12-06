@@ -527,6 +527,12 @@ export const GrantSchema = Type.Object({
 });
 export type Grant = Static<typeof GrantSchema>;
 
+/**
+ * An event trigger's words: when set, an event starts the routine only when its title or text holds one of them (any
+ * case). An event without one starts nothing and uses no model.
+ */
+const TriggerWords = Opt(Type.Array(Type.String({ minLength: 1, maxLength: 100 }), { maxItems: 20 }));
+
 export const TriggerSchema = Type.Union([
 	/** A cron expression, or one firing at `at` (a reminder). */
 	Type.Object({ kind: Type.Literal("schedule"), cron: Opt(Type.String()), at: Opt(Time), timeZone: Type.String() }),
@@ -536,6 +542,7 @@ export const TriggerSchema = Type.Union([
 		events: Type.Array(Type.String()),
 		branch: Opt(Type.String()),
 		users: Opt(Type.Array(Type.String())),
+		words: TriggerWords,
 	}),
 	Type.Object({
 		kind: Type.Literal("slack"),
@@ -549,9 +556,15 @@ export const TriggerSchema = Type.Union([
 		 * or each one acted on. The app's own posts never fire anything.
 		 */
 		bots: Opt(Lit(["ignore", "include", "act"] as const)),
+		words: TriggerWords,
 	}),
-	Type.Object({ kind: Type.Literal("email"), from: Opt(Type.String()), allowUnauthenticated: Opt(Type.Boolean()) }),
-	Type.Object({ kind: Type.Literal("composio"), appId: Id, event: Type.String() }),
+	Type.Object({
+		kind: Type.Literal("email"),
+		from: Opt(Type.String()),
+		allowUnauthenticated: Opt(Type.Boolean()),
+		words: TriggerWords,
+	}),
+	Type.Object({ kind: Type.Literal("composio"), appId: Id, event: Type.String(), words: TriggerWords }),
 	/**
 	 * The secret URL exists only in `mintWebhook`'s response, never in a stored routine. `eventType`: only requests of
 	 * that type fire it (the body's `type`, or the sender's event header); `filters`: only requests whose body has each
@@ -571,6 +584,7 @@ export const TriggerSchema = Type.Union([
 					{ maxItems: 20 },
 				),
 			),
+			words: TriggerWords,
 		},
 		{ additionalProperties: false },
 	),

@@ -300,6 +300,20 @@ describe.skipIf(!testServerUrl)("routines", () => {
 		expect(await runsOf(client, routine.id)).toHaveLength(2);
 	}, 60_000);
 
+	it("fires an email routine with words only on mail that mentions one of them, any case", async () => {
+		const { client, bot, address } = await owner("Invoices");
+		const routine = await create(client, bot.id, { name: "Invoices", prompt: "File it.", triggers: [{ kind: "email", words: ["invoice"] }], grant: reviewGrant });
+		expect(routine.triggers).toEqual([{ kind: "email", words: ["invoice"] }]);
+		await mailTo(address, "Lunch on Friday?");
+		expect(await runsOf(client, routine.id)).toHaveLength(0);
+		await mailTo(address, "Your INVOICE for May");
+		expect(await runsOf(client, routine.id)).toHaveLength(1);
+		// Too many words, or an empty one, is refused.
+		const tooMany = await client.patch(`/api/routines/${routine.id}`, { triggers: [{ kind: "email", words: Array.from({ length: 21 }, (_, i) => `w${i}`) }] });
+		expect(tooMany.status).toBe(400);
+		expect((await client.patch(`/api/routines/${routine.id}`, { triggers: [{ kind: "email", words: [""] }] })).status).toBe(400);
+	}, 60_000);
+
 	it("fires an email routine at the account's address, and at it tagged with the bot's name as it is now", async () => {
 		const { client, bot, handle } = await owner("Named");
 		const routine = await create(client, bot.id, { name: "Inbox", prompt: "Read it.", triggers: [{ kind: "email" }], grant: reviewGrant });

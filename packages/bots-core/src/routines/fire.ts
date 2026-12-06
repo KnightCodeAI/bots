@@ -47,12 +47,28 @@ const MATCHERS: { [K in Trigger["kind"]]?: TriggerMatch<K> } = {
 	composio: appEventMatches,
 };
 
-/** Whether an active trigger of `routine` takes `event`. */
+/** Whether an active trigger of `routine` takes `event`, its words included. */
 export function routineMatches(routine: Routine, event: TriggerEvent): boolean {
 	return routine.triggers.some((trigger) => {
 		const match = MATCHERS[trigger.kind] as TriggerMatch<typeof trigger.kind> | undefined;
-		return trigger.kind === event.kind && match !== undefined && match(trigger as never, event);
+		return (
+			trigger.kind === event.kind && match !== undefined && match(trigger as never, event) && mentions(trigger, event)
+		);
 	});
+}
+
+/** Whether the event holds one of the trigger's words (any case); true for a trigger without words. */
+export function mentions(trigger: Routine["triggers"][number], event: Pick<TriggerEvent, "title" | "text">): boolean {
+	const words =
+		"words" in trigger ? (trigger.words ?? []).map((word) => word.trim().toLowerCase()).filter(Boolean) : [];
+	if (words.length === 0) return true;
+	// The outside-text fence lines are ours, not the event's: a word like "data" must not match them.
+	const body = event.text
+		.split("\n")
+		.filter((line) => !/^~~~( outside text from .*)?$/.test(line))
+		.join("\n");
+	const text = `${event.title}\n${body}`.toLowerCase();
+	return words.some((word) => text.includes(word));
 }
 
 /** Who started a run an event fired. */
