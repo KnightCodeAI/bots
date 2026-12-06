@@ -6,6 +6,7 @@
 import type { UserInput } from "@knightcode/durable";
 import { type AttachedFile, withAttachments } from "../threads/reply-context.ts";
 import { type FileStore, getFile } from "./files.ts";
+import { isTextFile } from "./read-file.ts";
 
 /** A text file the owner attaches goes to the model inline up to this size; larger ones are only named. */
 const ATTACHED_TEXT_MAX = 100_000;
@@ -40,7 +41,7 @@ export async function withAttachedFiles(
 		if (ref.mime.startsWith("image/")) {
 			if (seesImages) images.push({ type: "image", data: toBase64(body), mimeType: ref.mime });
 			else texts.push({ name: ref.name, text: "(An image: the model this bot runs on cannot see images.)" });
-		} else if (/^text\/|json|csv|xml|yaml|markdown/.test(ref.mime) && body.length <= ATTACHED_TEXT_MAX) {
+		} else if (isTextFile(ref.mime) && body.length <= ATTACHED_TEXT_MAX) {
 			texts.push({ name: ref.name, text: new TextDecoder().decode(body) });
 		} else unread.push({ id: ref.id, name: ref.name, mime: ref.mime, size: ref.size });
 	}
@@ -52,7 +53,9 @@ export async function withAttachedFiles(
 			name: file.name,
 			text: path
 				? `(${file.mime}, ${file.size} bytes: on your computer at ${path}. Open it with your tools, such as bash.)`
-				: `(${file.mime}, ${file.size} bytes: its contents cannot be read here.)`,
+				: isTextFile(file.mime)
+					? `(${file.mime}, ${file.size} bytes, too long to show here: read it with read_file, file ${file.id}, using tail for its last lines, grep for the lines with a word, or offset to page through it. Load read_file with tool_search first.)`
+					: `(${file.mime}, ${file.size} bytes: its contents cannot be read here.)`,
 		});
 	}
 	const withFiles = withAttachments(text, files, texts);

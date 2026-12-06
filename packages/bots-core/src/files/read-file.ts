@@ -1,0 +1,85 @@
+// read_file: the bot reads a text file the owner attached (or one of its own) in parts, without a computer: its last
+// lines, the lines that match a word, or a page from an offset. A text file too large to go to the model inline was
+// only named before, so a bot without a computer could not look at an attached log at all.
+import { defineTool, type ToolRegistration } from "@knightcode/durable";
+import { num, obj, opt, str } from "@knightcode/schema";
+
+/** Characters one read returns at most. */
+export const READ_FILE_SHOWN = 40_000;
+const TAIL_MAX = 2_000;
+const MATCHES_MAX = 400;
+
+/** A file the bot may read: the owner's attachment or one of its own. */
+export interface ReadableFile {
+	name: string;
+	mime: string;
+	bytes: Uint8Array;
+}
+
+/** Whether a file's type is text the bot can read as it is. */
+export const isTextFile = (mime: string) => /^text\/|json|csv|xml|yaml|markdown|x-log|javascript|typescript/.test(mime);
+
+/** One read of `file`: the tail, the matching lines, or a page from `offset`, each within READ_FILE_SHOWN. */
+export function readPart(file: ReadableFile, ask: { tail?: number; grep?: string; offset?: number }): string {
+	const text = new TextDecoder().decode(file.bytes);
+	const cut = (part: string) => (part.length > READ_FILE_SHOWN ? `${part.slice(0, READ_FILE_SHOWN)}\n…(cut)` : part);
+	if (ask.grep?.trim()) {
+		const word = ask.grep.trim().toLowerCase();
+		const matches: string[] = [];
+		const lines = text.replace(/\n$/, "").split("\n");
+		for (const [index, line] of lines.entries())
+			if (line.toLowerCase().includes(word)) {
+				matches.push(`${index + 1}: ${line}`);
+				if (matches.length >= MATCHES_MAX) break;
+			}
+		if (matches.length === 0) return `No line of ${file.name} (${lines.length} lines) contains "${ask.grep.trim()}".`;
+		const more = matches.length >= MATCHES_MAX ? `\n…(the first ${MATCHES_MAX} matching lines; narrow the word)` : "";
+		return cut(`${matches.length} matching lines of ${file.name} (line: text):\n${matches.join("\n")}${more}`);
+	}
+	if (ask.tail !== undefined) {
+		const lines = text.replace(/\n$/, "").split("\n");
+		const count = Math.min(TAIL_MAX, Math.max(1, Math.floor(ask.tail)));
+		return cut(
+			`The last ${Math.min(count, lines.length)} of ${lines.length} lines of ${file.name}:\n${lines.slice(-count).join("\n")}`,
+		);
+	}
+	const start = Math.max(0, Math.floor(ask.offset ?? 0));
+	if (start >= text.length) return `${file.name} has ${text.length} characters; offset ${start} is past its end.`;
+	const end = Math.min(text.length, start + READ_FILE_SHOWN);
+	const next =
+		end < text.length ? `\n…(characters ${start} to ${end} of ${text.length}; read on from offset ${end})` : "";
+	return `${text.slice(start, end)}${next}`;
+}
+
+/** read_file over the files `read` gives the bot. */
+export function readFileTool(read: (id: string) => Promise<ReadableFile | undefined>): ToolRegistration {
+	return defineTool({
+		name: "read_file",
+		description:
+			"Read a text file the owner attached (or one of yours) by its file id: tail for its last lines, grep for the lines holding a word, or offset to page through it. Read only the part you need.",
+		deferred: true,
+		parameters: obj({
+			file: str({ description: "The file id from the attachment" }),
+			tail: opt(num({ description: "The last this many lines" })),
+			grep: opt(str({ description: "Only lines containing this text (any case)" })),
+			offset: opt(num({ description: "Characters to skip, to read on" })),
+		}),
+		execute: async ({ file, tail, grep, offset }) => {
+			const say = (text: string, isError = false) => ({
+				output: [{ type: "text" as const, text }],
+				...(isError ? { isError: true } : {}),
+			});
+			const found = await read(file.trim());
+			if (!found) return say("No file with that id that you may read.", true);
+			if (!isTextFile(found.mime))
+				return say(`${found.name} is ${found.mime}, not text; it cannot be read here.`, true);
+			return say(
+				readPart(found, {
+					...(tail !== undefined ? { tail } : {}),
+					...(grep ? { grep } : {}),
+					...(offset !== undefined ? { offset } : {}),
+				}),
+			);
+		},
+	}) as ToolRegistration;
+}

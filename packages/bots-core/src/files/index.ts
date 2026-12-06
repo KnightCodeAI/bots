@@ -1,6 +1,7 @@
 // The files topic: the file store (sealed bodies in object storage, the index in Postgres), the files the owner
 // attaches to a message, a bot's knowledge files, and the tools whose results are files (images, shared files).
 export { withAttachedFiles } from "./attachments.ts";
+export { isTextFile, READ_FILE_SHOWN, type ReadableFile, readFileTool, readPart } from "./read-file.ts";
 export {
 	accountPrefixes,
 	deleteAccountObjects,

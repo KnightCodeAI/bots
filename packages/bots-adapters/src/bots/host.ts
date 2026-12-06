@@ -37,7 +37,14 @@ import type { DesktopRelay } from "../desktop/relay.ts";
 import { myComputerTool } from "./my-computer.ts";
 import { myScreenTools } from "./my-screen.ts";
 import { readAccount } from "@knightcode/bots-core/account";
-import { availableImageModels, botKnowledge, botOutput, getFile, imageTool } from "@knightcode/bots-core/files";
+import {
+	availableImageModels,
+	botKnowledge,
+	botOutput,
+	getFile,
+	imageTool,
+	readFileTool,
+} from "@knightcode/bots-core/files";
 import { accountCredentials, scrub, vaultDelete, vaultMaskValues } from "@knightcode/bots-core/vault";
 import {
 	approvalSettings,
@@ -425,6 +432,13 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 			tools: [
 				// What the bot did outside its chat and how each went, from the record of its actions.
 				actionsTool((since) => database.account(accountId, (sql) => recentActions(sql, botId, since))),
+				// A text file the owner attached, or one of its own, read in parts (another bot's files are not its to read).
+				readFileTool(async (id) => {
+					const found = await getFile(files, accountId, id).catch(() => undefined);
+					if (!found || !(found.ref.botId === botId || (found.ref.kind === "attachment" && !found.ref.botId)))
+						return undefined;
+					return { name: found.ref.name, mime: found.ref.mime, bytes: found.body };
+				}),
 				// The owner's rules, read and changed from chat; a change always shows them before and after.
 				rulesTool({
 					gate: (intent, options) => gate(gateContext(actions, accountId, botId), intent, options),
