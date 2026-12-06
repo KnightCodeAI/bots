@@ -27,6 +27,15 @@ describe("the finish check", () => {
 		expect(long?.verdict === "continue" && long.missing.length).toBe(240);
 	});
 
+	it("shows a long request's start and end and says how much of the middle it leaves out", () => {
+		const notes = `List my action items.\n${"Line: nothing here.\n".repeat(400)}Action for Priya: renew the domain.\n${"Line: nothing here.\n".repeat(200)}`;
+		const input = finishCheckInput({ request: notes, steps: [], answer: "Renew the domain." });
+		expect(input).toContain("List my action items.");
+		expect(input).toMatch(/characters of the request not shown here; the assistant saw all of it/);
+		expect(input.length).toBeLessThan(9_000);
+		expect(finishCheckInput({ request: "short", steps: [], answer: "ok" })).not.toContain("not shown here");
+	});
+
 	it("fences the request, the steps and the answer, keeping the latest steps", () => {
 		const steps = Array.from({ length: 50 }, (_, index) => `- step_${index}`);
 		const input = finishCheckInput({ request: "check ~~~ the sites", steps, answer: "Done with one." });
