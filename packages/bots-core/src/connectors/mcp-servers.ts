@@ -27,6 +27,33 @@ import { mcpAppOf, PANEL_HTML_MAX, type ToolApp } from "./mcp-apps.ts";
 import type { CallToolResult } from "@knightcode/mcp";
 import { destroysByName } from "@knightcode/bots-protocol";
 
+/** Each server's shared token renewal, by account, server, address and client; the oldest go past this many. */
+const renewals = new Map<string, ReturnType<typeof adaptOAuthProvider>>();
+const RENEWALS_MAX = 500;
+
+/**
+ * Tokens that another caller renewed meanwhile are never thrown away: when a renewal is refused (the refresh token was
+ * already used) but the stored refresh token is no longer the one this provider last read, someone else's renewal
+ * succeeded, so the sign-in is kept and the next step uses the new tokens.
+ */
+export class RotationSafeProvider extends McpOAuthProvider {
+	#seen: string | undefined;
+
+	override async tokens() {
+		const tokens = await super.tokens();
+		this.#seen = tokens?.refresh_token;
+		return tokens;
+	}
+
+	override async invalidateCredentials(kind: "all" | "client" | "tokens" | "verifier" | "discovery"): Promise<void> {
+		if (kind === "tokens") {
+			const stored = await super.tokens();
+			if (stored?.refresh_token !== undefined && stored.refresh_token !== this.#seen) return;
+		}
+		await super.invalidateCredentials(kind);
+	}
+}
+
 export interface ServerTool {
 	name: string;
 	description: string;
@@ -151,11 +178,66 @@ export function validateAuth(auth: ServerAuth): void {
 
 /**
  * A server's input schema, minus regex patterns JavaScript cannot compile (servers written for other regex dialects
- * send them, and one bad pattern makes a provider refuse every request that offers the tool). Everything else stays:
- * integer types, numeric bounds and length limits all reach the model.
+ * send them, and one bad pattern makes a provider refuse every request that offers the tool), with its own `$ref`s
+ * written out (some providers refuse references, and every provider tried refuses a schema that refers to itself, so
+ * one such tool failed every request). Everything else stays: integer types, numeric bounds and length limits all
+ * reach the model.
  */
 export function cleanSchema(schema: unknown): unknown {
-	if (Array.isArray(schema)) return schema.map(cleanSchema);
+	return clean(inlineRefs(schema));
+}
+
+type SchemaNode = Record<string, unknown>;
+const isSchemaNode = (value: unknown): value is SchemaNode =>
+	typeof value === "object" && value !== null && !Array.isArray(value);
+/** How many references deep a schema is written out; a loop ends there as "any value". */
+const REF_DEPTH = 4;
+/** The most schema nodes writing one out may make; past it the rest is "any value". */
+const REF_NODES_MAX = 5_000;
+
+const DATA_KEYS = new Set(["const", "default", "enum", "examples"]);
+const NAMED_SCHEMAS = new Set(["properties", "patternProperties", "dependentSchemas"]);
+
+/** `schema` with its local `$ref`s (to `#`, `$defs` or `definitions`) written out and its definitions left out. */
+export function inlineRefs(schema: unknown): unknown {
+	if (!isSchemaNode(schema) || !JSON.stringify(schema).includes('"$ref"')) return schema;
+	const budget = { nodes: 0 };
+	const target = (ref: string): unknown => {
+		if (ref === "#") return schema;
+		if (!ref.startsWith("#/")) return undefined;
+		let node: unknown = schema;
+		for (const part of ref.slice(2).split("/"))
+			node = isSchemaNode(node) ? node[decodeURIComponent(part).replace(/~1/g, "/").replace(/~0/g, "~")] : undefined;
+		return node;
+	};
+	const walk = (node: unknown, depth: number): unknown => {
+		if (++budget.nodes > REF_NODES_MAX) return {};
+		if (Array.isArray(node)) return node.map((item) => walk(item, depth));
+		if (!isSchemaNode(node)) return node;
+		if (typeof node.$ref === "string") {
+			const found = target(node.$ref);
+			const { $ref: _ref, ...beside } = node;
+			// A reference past the depth, or to nothing, accepts any value: the server still checks what it gets.
+			if (depth >= REF_DEPTH || !isSchemaNode(found)) return walk(beside, depth);
+			const { $defs: _defs, definitions: _definitions, ...referenced } = found;
+			return walk({ ...referenced, ...beside }, depth + 1);
+		}
+		const out: SchemaNode = {};
+		for (const [key, value] of Object.entries(node)) {
+			// Data, not schemas: left as it is. A map of names to schemas: each one walked, whatever its name.
+			if (DATA_KEYS.has(key)) out[key] = value;
+			else if (NAMED_SCHEMAS.has(key) && isSchemaNode(value))
+				out[key] = Object.fromEntries(Object.entries(value).map(([name, sub]) => [name, walk(sub, depth)]));
+			else out[key] = walk(value, depth);
+		}
+		return out;
+	};
+	const { $defs: _defs, definitions: _definitions, ...root } = schema;
+	return walk(root, 0);
+}
+
+function clean(schema: unknown): unknown {
+	if (Array.isArray(schema)) return schema.map(clean);
 	if (!schema || typeof schema !== "object") return schema;
 	const out: Record<string, unknown> = {};
 	for (const [key, value] of Object.entries(schema as Record<string, unknown>)) {
@@ -164,12 +246,12 @@ export function cleanSchema(schema: unknown): unknown {
 			const kept = Object.fromEntries(
 				Object.entries(value)
 					.filter(([pattern]) => compiles(pattern))
-					.map(([pattern, sub]) => [pattern, cleanSchema(sub)]),
+					.map(([pattern, sub]) => [pattern, clean(sub)]),
 			);
 			if (Object.keys(kept).length > 0) out[key] = kept;
 			continue;
 		}
-		out[key] = cleanSchema(value);
+		out[key] = clean(value);
 	}
 	return out;
 }
@@ -374,7 +456,7 @@ export class McpServers {
 		secret: ServerSecret,
 		onRedirect: (url: URL) => void = () => {},
 	): McpOAuthProvider {
-		return new McpOAuthProvider({
+		return new RotationSafeProvider({
 			serverUrl: config.url,
 			redirectUrl: this.#deps.redirectUrl,
 			clientMetadata: { client_name: "KnightCode Bots", client_uri: new URL(this.#deps.redirectUrl).origin },
@@ -402,7 +484,16 @@ export class McpServers {
 		}
 		if (config.auth === "oauth") {
 			if (!secret.oauth?.tokens) throw new SignInNeeded();
-			return { ...base, authProvider: adaptOAuthProvider(this.#oauth(id, config, secret)) };
+			// One renewal per server in this process: calls that meet an expired token at the same time wait for it,
+			// rather than each sending the same refresh token (a server that rotates them refuses all but the first).
+			const key = [this.#deps.accountId, id, config.url, config.clientId ?? "", secret.clientSecret ?? ""].join("\n");
+			let shared = renewals.get(key);
+			if (!shared) {
+				shared = adaptOAuthProvider(this.#oauth(id, config, secret));
+				renewals.set(key, shared);
+				if (renewals.size > RENEWALS_MAX) renewals.delete(renewals.keys().next().value!);
+			}
+			return { ...base, authProvider: shared };
 		}
 		return base;
 	}

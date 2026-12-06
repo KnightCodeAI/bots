@@ -48,17 +48,58 @@ export async function connectMcp(connection: McpConnection, policy: FetchPolicy)
 		await sse.connect(new SseTransport(common));
 		return sse;
 	};
-	if (isSseAddress(connection.url)) return overSse();
-	const http = client();
+	if (isSseAddress(connection.url)) return overSse().catch((error: unknown) => onceMore(error, overSse));
+	const overHttp = async () => {
+		const http = client();
+		try {
+			// Bots call tools and read the answers; a standing server stream would hold the object open.
+			await http.connect(new StreamableHttpTransport({ ...common, openGetStream: false }));
+			return http;
+		} catch (error) {
+			await http.close().catch(() => undefined);
+			throw error;
+		}
+	};
 	try {
-		// Bots call tools and read the answers; a standing server stream would hold the object open.
-		await http.connect(new StreamableHttpTransport({ ...common, openGetStream: false }));
-		return http;
+		return await overHttp().catch((error: unknown) => onceMore(error, overHttp));
 	} catch (error) {
-		await http.close().catch(() => undefined);
 		if (!refusesStreamableHttp(error)) throw error;
 		return overSse();
 	}
+}
+
+/** Error codes of a connection that never opened: nothing reached the server, so asking again sends nothing twice. */
+const NOT_CONNECTED = new Set([
+	"ECONNREFUSED",
+	"EHOSTUNREACH",
+	"ENETUNREACH",
+	"EAI_AGAIN",
+	"UND_ERR_CONNECT_TIMEOUT",
+	"ECONNABORTED",
+	// Bun's names for the same.
+	"ConnectionRefused",
+	"FailedToOpenSocket",
+]);
+
+/** Whether `error` (or what caused it) says the connection never opened. */
+export function neverConnected(error: unknown): boolean {
+	for (let at = error, depth = 0; at && depth < 5; depth++) {
+		const code = (at as { code?: unknown }).code;
+		if (typeof code === "string" && NOT_CONNECTED.has(code)) return true;
+		at = (at as { cause?: unknown }).cause;
+	}
+	return false;
+}
+
+/**
+ * One more try after a connection that never opened (a network that drops some new connections, a server mid-restart):
+ * the check and the bot's call would otherwise say the server cannot be reached while it works. Anything else, such as
+ * a reset after the request went out, an HTTP status or a timeout, is thrown as it is.
+ */
+async function onceMore<T>(error: unknown, again: () => Promise<T>): Promise<T> {
+	if (!neverConnected(error)) throw error;
+	await new Promise((resolve) => setTimeout(resolve, 300));
+	return again();
 }
 
 /** The server's tools, connecting and closing around the call. */
