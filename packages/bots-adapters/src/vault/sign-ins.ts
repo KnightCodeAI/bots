@@ -1,8 +1,7 @@
-// Provider sign-ins from the website across bots-api replicas (node-runtime.md 4.1). The login runs in the process the
-// page's begin reached, kept alive there while the page polls; its state is a row in `sign_in_attempts` any replica
-// reads. An answer (the code the person pasted back) or a cancel that lands on another replica is stored on the row
-// and signalled on sign-in:<account>:<provider>; the process running the login takes it from there. With one replica
-// this behaves exactly as the Worker's user object did.
+// Provider sign-ins from the website across bots-api replicas. The login runs in the process the page's begin reached,
+// kept alive there while the page polls; its state is a row in `sign_in_attempts` any replica reads. An answer (the
+// code the person pasted back) or a cancel that lands on another replica is stored on the row and signalled on
+// sign-in:<account>:<provider>; the process running the login takes it from there.
 import type { SignInState } from "@knightcode/bots-protocol";
 import { SignIns } from "@knightcode/bots-core/vault";
 import { type Fanout, inAccount, publish, topics } from "@knightcode/bots-db";

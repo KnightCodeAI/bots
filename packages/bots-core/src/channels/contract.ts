@@ -1,7 +1,6 @@
-// The channel contract (spec section 10): link an outside chat to a user's bot, receive its messages into the bot's
-// thread, send replies. Copied from the Worker's channels/contract.ts; its edge changed: a sender is built with what it
-// needs (the provider's token, the account's credentials) instead of taking the Worker's `env` on each call, and
-// verifying a webhook is each provider's own function.
+// The channel contract: link an outside chat to a user's bot, receive its messages into the bot's thread, send replies.
+// A sender is built with what it needs (the provider's token, the account's credentials), and verifying a webhook is
+// each provider's own function.
 
 /** "api": work sent through an API key; its chat is the task, and the answer is kept on it. */
 export type ChannelId =

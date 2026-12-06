@@ -1,11 +1,10 @@
-// Envelope encryption and sealed archives, copied from the Worker's test/crypto.test.ts; the key comes from
-// ENCRYPTION_KEY's import (32 zero bytes, the Worker's TEST_KEK) instead of the pool's binding.
+// Envelope encryption and sealed archives. The key is ENCRYPTION_KEY's import of 32 zero bytes.
 import { expect, it } from "vitest";
 import { openArchive, sealArchive } from "../src/vault/archive.ts";
 import { createDataKey, open, seal, unwrapDataKey } from "../src/vault/envelope.ts";
 import { importKek } from "../src/vault/keys.ts";
 
-// From the Worker's worker.test.ts; refusing a key of the wrong length is ENCRYPTION_KEY's check at start.
+// Refusing a key of the wrong length is ENCRYPTION_KEY's check at start.
 it("imports the test key-encryption key, and refuses one of the wrong length", async () => {
 	expect((await testKek()).algorithm.name).toBe("AES-KW");
 	await expect(importKek(btoa("short"))).rejects.toThrow("ENCRYPTION_KEY must be 32 bytes");

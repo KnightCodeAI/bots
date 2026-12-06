@@ -1,6 +1,5 @@
-// Webhooks (spec section 12): each routine can mint a URL with a secret, so Linear, Sentry, PagerDuty, Stripe and any
-// service with outgoing webhooks can fire it. Only the secret's hash is stored; the URL is shown once, when minted.
-// Copied from the Worker's routines/webhook.ts; its edge changed from D1 to `Sql`.
+// Webhooks: each routine can mint a URL with a secret, so Linear, Sentry, PagerDuty, Stripe and any service with
+// outgoing webhooks can fire it. Only the secret's hash is stored; the URL is shown once, when minted.
 import type { Trigger } from "@knightcode/bots-protocol";
 import type { Sql } from "@knightcode/bots-ports";
 import { randomToken, sha256 } from "../auth/util.ts";

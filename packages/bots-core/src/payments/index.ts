@@ -1,5 +1,5 @@
-// Payments and bank data (spec section 22): purchases confirmed with a passkey within each bot's limits, the wallet the
-// owner links, and read-only bank accounts with their monthly fee.
+// Payments and bank data: purchases confirmed with a passkey within each bot's limits, the wallet the owner links, and
+// read-only bank accounts with their monthly fee.
 export {
 	BANK_FEE_PERIOD_MS,
 	BANK_GRACE_MS,

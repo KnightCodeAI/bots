@@ -1,9 +1,7 @@
-// A chat's message to a bot and the answer that goes back (spec section 10). The message is the owner's words from
-// their own chat, or outside text from anyone else, with the notes a room adds; the chat waits in `channel_replies`
-// for the run its message started (or, when that run stopped for a card, for the run the owner's answer starts).
-// Copied from the Worker's BotObject (channelMessage, #waitingChats, #deliverReplies' bookkeeping, #replyAfterCard);
-// its edge changed from the object's SQLite to `Sql` in the account's scope. The rows are keyed by the input's request
-// id; the submission it became is written by the process that admitted it.
+// A chat's message to a bot and the answer that goes back. The message is the owner's words from their own chat, or
+// outside text from anyone else, with the notes a room adds; the chat waits in `channel_replies` for the run its
+// message started (or, when that run stopped for a card, for the run the owner's answer starts). The rows are keyed by
+// the input's request id; the submission it became is written by the process that admitted it.
 import type { AssistantMessage } from "@knightcode/ai";
 import type { Sql } from "@knightcode/bots-ports";
 import { isQuiet, LISTEN_NOTE, ROOM_RULES_NOTE } from "../threads/live-view.ts";

@@ -1,5 +1,5 @@
-// The channels topic (spec section 10): chats in Telegram and Slack and mail linked to a user's bot, their messages
-// routed to it, and its answers sent back, with charts as pictures.
+// The channels topic: chats in Telegram and Slack and mail linked to a user's bot, their messages routed to it, and its
+// answers sent back, with charts as pictures.
 export { chartSvg, chartText, chartTitle, drawable, extractCharts } from "./chart-svg.ts";
 export {
 	approvalReply,

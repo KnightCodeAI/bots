@@ -1,4 +1,3 @@
-// From the Worker's tools.test.ts: the help tool answers product questions from the bundled help documents.
 import { expect, it } from "vitest";
 import { HELP_DOCS } from "../src/help/help-docs.ts";
 import { helpTool } from "../src/help/help-tool.ts";

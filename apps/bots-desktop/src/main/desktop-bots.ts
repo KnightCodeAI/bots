@@ -1,7 +1,7 @@
-// The Bots desktop app's session (spec section 15): signing in once through the system browser, keeping the session
-// in the OS keychain, and handing the renderer short-lived tickets. The browser, once signed in, sends the app a
-// one-time code by a knightcode-bots://signin link (the Bots app's own scheme, apart from the KnightCode app's
-// knightcode://); the app trades it for a desktop session of its own.
+// The Bots desktop app's session: signing in once through the system browser, keeping the session in the OS keychain,
+// and handing the renderer short-lived tickets. The browser, once signed in, sends the app a one-time code by a
+// knightcode-bots://signin link (the Bots app's own scheme, apart from the KnightCode app's knightcode://); the app
+// trades it for a desktop session of its own.
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -103,7 +103,7 @@ export class DesktopBots {
 		}
 	}
 
-	/** Connects `provider` to the cloud with a sign-in of its own (spec section 4), in the browser. */
+	/** Connects `provider` to the cloud with a sign-in of its own, in the browser. */
 	async connectProvider(provider: string): Promise<void> {
 		const { builtinModels } = await import("@knightcode/ai/providers/all");
 		const api = createApiClient(
@@ -136,8 +136,8 @@ export class DesktopBots {
 	}
 
 	/**
-	 * "Let bots use this computer" (spec section 14): off until the user confirms the native warning; the link opens
-	 * while it is on and the app is signed in. Commands run in the user's shell from `home`, asking first per session.
+	 * "Let bots use this computer": off until the user confirms the native warning; the link opens while it is on and the
+	 * app is signed in. Commands run in the user's shell from `home`, asking first per session.
 	 */
 	computerLink(deps: {
 		confirm(message: string): Promise<boolean>;

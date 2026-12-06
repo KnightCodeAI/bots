@@ -1,6 +1,5 @@
-// Connection tickets (spec section 15): short-lived, signed and scoped. The desktop app's main process trades its
-// session for one, and a WebSocket presents one in its first frame. Stateless: the signature and expiry are the check.
-// Copied from the Worker's auth/tickets.ts; its edge changed from `env` to the secret and the database passed in.
+// Connection tickets: short-lived, signed and scoped. The desktop app's main process trades its session for one, and a
+// WebSocket presents one in its first frame. Stateless: the signature and expiry are the check.
 import type { Database } from "@knightcode/bots-ports";
 import { type Principal, sessionLive } from "./session.ts";
 import { base64url, fromBase64url, hmac, hmacVerify, randomToken } from "./util.ts";

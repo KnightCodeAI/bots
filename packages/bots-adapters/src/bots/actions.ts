@@ -1,8 +1,7 @@
-// A bot's outward actions on Node, in whichever process holds the bot or answers for it: the gate's context (outside
-// mark, Auto-Review's models, the adapters that deliver), the cards its view shows beside the transcript (host entries
-// and approvals), and the signal that tells the process holding the bot its cards changed. The Worker's BotObject did
-// this in the object (#gate, #builtinAdapter, #viewExtras, #refreshView); here every process builds the same context
-// from Postgres, so an approval answered on one process is delivered there and shown by the holder.
+// A bot's outward actions, in whichever process holds the bot or answers for it: the gate's context (outside mark,
+// Auto-Review's models, the adapters that deliver), the cards its view shows beside the transcript (host entries and
+// approvals), and the signal that tells the process holding the bot its cards changed. Every process builds the same
+// context from Postgres, so an approval answered on one process is delivered there and shown by the holder.
 import type { Approval } from "@knightcode/bots-protocol";
 import type { WriteAdapter } from "@knightcode/bots-core/actions";
 import {
@@ -41,7 +40,7 @@ import { codingRunAdapter, type CodingStartConfig } from "./coding.ts";
 import { type BotMeetingsConfig, meetingJoinAdapter } from "../meetings/index.ts";
 import { addInboxItem, notifyOwner, type PushKeys } from "./inbox.ts";
 
-/** The provenance key of the run going now (the Worker's RUN_KEY). */
+/** The provenance key of the run going now. */
 export const RUN_KEY = "current-run";
 
 /**
@@ -101,7 +100,7 @@ export const DELIVERY_BACKUP_MS = 2 * 60_000;
 
 /**
  * Built-in adapters whose provider has not landed yet: the action is definitely not sent and will not be as things
- * stand, so it settles as failed and the bot tells the owner, as the Worker did without its mail binding or GitHub App.
+ * stand, so it settles as failed and the bot tells the owner.
  */
 const NOT_SET_UP: Record<string, string> = {
 	"email.send": "email sending is not set up",

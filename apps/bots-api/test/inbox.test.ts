@@ -1,8 +1,6 @@
-// The inbox and pushes on Node (node-runtime.md section 11.9), against a real Postgres (skipped without
-// BOTS_TEST_DATABASE_URL): an approval's item and the bot's needs-you, an
-// expired approval, a note waiting for the owner, tasks and the catch-up through the routes, and pushes held while the
-// owner is active. From the Worker's inbox.test.ts (its first three cases and the last) and push.test.ts (its first
-// three cases); the user object's calls became the routes, the inbox store and the inbox's edges.
+// The inbox and pushes, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL): an approval's item and the
+// bot's needs-you, an expired approval, a note waiting for the owner, tasks and the catch-up through the routes, and
+// pushes held while the owner is active.
 import type { ActionRecord, WriteAdapter } from "@knightcode/bots-core/actions";
 import { type BotInboxConfig, flushPushes, notifyOwner, ownerPresence } from "@knightcode/bots-adapters";
 import { base64url, fromBase64url } from "@knightcode/bots-core/auth";
@@ -17,7 +15,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, type Browser, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";
 import { type PushSubscriber, pushSubscriber } from "./support/push-subscriber.ts";
 
-/** The Worker test's VAPID keys (test values only). */
+/** VAPID keys for tests only. */
 const VAPID = {
 	publicKey: "BLtNfT_HbYjlAJeSSN1IjVrICQmZ2Znziz4jjHPJpULIhKlS0_2uTcl_iSQdIerJOcTmWH4658kCIXfzeNvIiWI",
 	privateKey: "e_yON4PMcfC5CstZ_Aye7dvjIitnKezFUJ0amJbNK-o",

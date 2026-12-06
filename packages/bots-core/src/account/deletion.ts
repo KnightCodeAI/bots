@@ -1,9 +1,8 @@
-// Account deletion (spec section 15), the part the topics that have landed hold data for: a tombstone first, so
-// recovery and jobs cannot recreate the account; then each bot's stored work (its durable storage, frames, inputs),
-// the stored file bodies (the caller removes them before the rows, see files/deleteAccountObjects) and every account
-// row. Copied from the Worker's account/deletion.ts. The integration provider's connections are revoked first
-// (`revokeIntegrations`), while their credentials still exist, and so are bank links and Stripe customers (bots-adapters'
-// `revokeBilling`); the computer arrives with its topic, removed before any row goes.
+// Account deletion: a tombstone first, so recovery and jobs cannot recreate the account; then each bot's stored work
+// (its durable storage, frames, inputs), the stored file bodies (the caller removes them before the rows, see
+// files/deleteAccountObjects) and every account row. The integration provider's connections are revoked first
+// (`revokeIntegrations`), while their credentials still exist, and so are bank links and Stripe customers
+// (bots-adapters' `revokeBilling`); the computers are removed before any row goes.
 import type { Database, IntegrationProvider, Sql } from "@knightcode/bots-ports";
 
 export interface DeletionReport {

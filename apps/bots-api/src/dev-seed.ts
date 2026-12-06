@@ -1,7 +1,6 @@
 // `/__dev/seed` (development and the browser tests only): loads a seed world, the one the in-memory fake starts from,
-// into the signed-in account, so the real-backend browser suite runs on the same bots, chats and settings. Copied from
-// the Worker's dev/seed.ts with the user and bot objects' importSeed; their edges changed from D1 and the objects'
-// SQLite to the account's Postgres rows, and the bot's own conversation is written through the process that holds it.
+// into the signed-in account, so the real-backend browser suite runs on the same bots, chats and settings. The bot's
+// own conversation is written through the process that holds it.
 import { AccountState, type Sidebar, writeDoc } from "@knightcode/bots-core/account";
 import { recordAction } from "@knightcode/bots-core/actions";
 import { APPROVAL_TTL_MS, createApproval } from "@knightcode/bots-core/approvals";
@@ -111,7 +110,7 @@ export async function importSeed(config: DevSeedConfig, accountId: string, seed:
 				const settings = new SettingsStore(sql, accountId, manager);
 				await settings.write({ ...(await settings.read()), manager: true });
 			}
-			// As the Worker did: a bot the seed does not have is simply not updated.
+			// A bot the seed does not have is simply not updated.
 			for (const id of managed)
 				await sql.query("UPDATE bots SET managed_by = $1 WHERE id = $2 AND account_id = $3", [manager, id, accountId]);
 		}

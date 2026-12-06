@@ -1,7 +1,6 @@
-// Abuse rules for the computer (spec section 7): outbound mail (port 25) and mining pools are blocked, and new
-// connections are rate limited per process. The image enforces them with a connect() guard loaded into every process
-// (computer/netguard) and a hosts-file block, both written from these values when the bridge starts.
-// Copied from the Worker's computer/abuse.ts unchanged.
+// Abuse rules for the computer: outbound mail (port 25) and mining pools are blocked, and new connections are rate
+// limited per process. The image enforces them with a connect() guard loaded into every process (computer/netguard) and
+// a hosts-file block, both written from these values when the bridge starts.
 
 /** Ports no process may connect to: SMTP, and the usual mining pool (stratum) ports. */
 export const BLOCKED_PORTS = [25, 3333, 4444, 5555, 7777, 14444, 14433, 45700] as const;

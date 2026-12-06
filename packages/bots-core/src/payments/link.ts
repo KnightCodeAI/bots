@@ -1,11 +1,10 @@
-// Agent payments (spec section 22) through a payments provider (Stripe's Link wallet for agents). The owner links their
-// wallet once; for each approved purchase the bot gets a shared payment token where the merchant accepts one (it never
-// exposes a card number, so it is preferred), else a single-use card limited to the approved merchant and amount.
-// KnightCode never stores card numbers: a purchase keeps the provider's id for its credential, and the credential is
-// fetched from the provider by that id when the bot uses it, in whichever process runs the bot. Payments are offered
-// only in the countries the deployment lists (PAYMENTS_COUNTRIES). Copied from the Worker's payments/link.ts, the
-// provider-free part; the providers (Stripe, test mode) are in bots-adapters. The Worker kept the credential in the bot
-// object's memory; on Node the approval and the bot's step may run in different processes.
+// Agent payments through a payments provider (Stripe's Link wallet for agents). The owner links their wallet once; for
+// each approved purchase the bot gets a shared payment token where the merchant accepts one (it never exposes a card
+// number, so it is preferred), else a single-use card limited to the approved merchant and amount. KnightCode never
+// stores card numbers: a purchase keeps the provider's id for its credential, and the credential is fetched from the
+// provider by that id when the bot uses it, in whichever process runs the bot. Payments are offered only in the
+// countries the deployment lists (PAYMENTS_COUNTRIES). The approval and the bot's step may run in different processes.
+// The providers (Stripe, test mode) are in bots-adapters.
 
 export interface Purchase {
 	merchant: string;

@@ -1,5 +1,4 @@
 // A link preview's text: HTML entities in a page's title or description, read as the characters they stand for.
-// Copied from the Worker's api/threads.ts (decodeEntities) unchanged.
 
 const NAMED_ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 

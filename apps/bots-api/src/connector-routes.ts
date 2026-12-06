@@ -1,7 +1,5 @@
-// The connectors' routes (spec section 9): the catalog, connecting and disconnecting apps, the account's own MCP
-// servers, and a chat's MCP App panels (their link on the sandbox origin, and a panel's tool call through the bot's
-// approval gate). Copied from the Worker's api/workspace.ts (listCatalog to removeCustomServer, listHelperPresets) and
-// BotObject's panelUrl and appAction; their edges changed from the objects to the account's connectors.
+// The connectors' routes: the catalog, connecting and disconnecting apps, the account's own MCP servers, and a chat's
+// MCP App panels (their link on the sandbox origin, and a panel's tool call through the bot's approval gate).
 import type { Approval, Bot } from "@knightcode/bots-protocol";
 import { gate, getApproval } from "@knightcode/bots-core/approvals";
 import { accountBotIds, botEntity, ownedBot, updateBot } from "@knightcode/bots-core/bots";

@@ -1,6 +1,5 @@
-// Pages, the pure parts: blocks are checked and free of markup, and live widgets refresh by reading data. From the
-// Worker's pages.test.ts (its first and third cases); the third's model-call counter is gone with the model factory it
-// counted (widgets.ts imports no model). Storing pages is in apps/bots-api/test/pages.test.ts.
+// Pages, the pure parts: blocks are checked and free of markup, and live widgets refresh by reading data. Storing pages
+// is in apps/bots-api/test/pages.test.ts.
 import type { PageBlock } from "@knightcode/bots-protocol";
 import { expect, it } from "vitest";
 import { PageRefused, validateBlocks } from "../src/pages/pages.ts";

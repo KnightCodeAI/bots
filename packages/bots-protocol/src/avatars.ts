@@ -1,4 +1,4 @@
-// The avatar shapes a bot can wear, shared by recipes, the UI renderer and the Worker.
+// The avatar shapes a bot can wear, shared by recipes, the UI renderer and the API.
 import { type Static, Type } from "typebox";
 
 /** The 25 named avatar shapes, in display order. */

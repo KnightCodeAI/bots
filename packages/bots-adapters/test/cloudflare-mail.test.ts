@@ -1,6 +1,5 @@
 // The email/cloudflare provider against a local stand-in for Cloudflare Email Service's REST API: what a mail with a
-// chart attached is sent as (the Worker's charts.test.ts checked the binding's attachment; the REST API takes it as
-// base64), and a refusal thrown, since the mail may not have gone.
+// chart attached is sent as (base64), and a refusal thrown, since the mail may not have gone.
 import { createServer, type Server } from "node:http";
 import { afterEach, expect, it } from "vitest";
 import { cloudflareMail } from "../src/providers/email/cloudflare/index.ts";

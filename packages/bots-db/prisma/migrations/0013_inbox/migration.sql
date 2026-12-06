@@ -1,5 +1,4 @@
--- The inbox (spec section 20) and pushes (section 15), for node-runtime.md phase 3b: the user object's `inbox` and
--- `tasks` (renamed `inbox_items` and `inbox_tasks`), the bot object's suggestions, and Web Push subscriptions with the
+-- The inbox and pushes: `inbox_items` and `inbox_tasks`, the bots' suggestions, and Web Push subscriptions with the
 -- pushes held while the owner is active. When the owner was last active and whether previews are allowed are account
 -- documents.
 

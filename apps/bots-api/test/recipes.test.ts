@@ -1,8 +1,6 @@
-// Recipes and exports on Node (node-runtime.md section 11.17), against a real Postgres (skipped without
-// BOTS_TEST_DATABASE_URL): a bot exported as a recipe and imported again with the ticked parts, duplicated under a free
-// name, an earlier version of its instructions restored, the template gallery, and the whole account exported into the
-// file store. From the Worker's recipes.test.ts (its gallery case) and api.test.ts (its duplicate case), with export,
-// import and restore driven through their routes.
+// Recipes and exports, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL): a bot exported as a recipe and
+// imported again with the ticked parts, duplicated under a free name, an earlier version of its instructions restored,
+// the template gallery, and the whole account exported into the file store.
 import { NotesStore } from "@knightcode/bots-core/memory";
 import { scopedDatabase } from "@knightcode/bots-db";
 import { testServerUrl } from "@knightcode/bots-db/testing";

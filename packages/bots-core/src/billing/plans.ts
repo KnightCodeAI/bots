@@ -1,6 +1,5 @@
-// The plan, the trial and top-ups (spec section 16). Credits are cents of cost: a payment converts at cost x 1.1 after
-// the actual payment fee, so a $5 top-up never loses money. Placeholders the beta fixes: included computer hours.
-// Copied from the Worker's billing/plans.ts; only its import changed.
+// The plan, the trial and top-ups. Credits are cents of cost: a payment converts at cost x 1.1 after the actual payment
+// fee, so a $5 top-up never loses money. Placeholders the beta fixes: included computer hours.
 import { unitCost } from "./balance.ts";
 
 export const PLAN = {

@@ -1,8 +1,7 @@
-// The stuck guard (spec section 16): a run that sits still, with no answer from the model for a while (a hung tool, a
-// page that never loads), is reported in the chat at 15 minutes and stopped at 45, so it does not hold the computer and
-// the bot for hours. The holder stores when the model last answered (`progress_at`); the bot's alarm job, which fires
-// every minute while the bot works, looks at it from any process and stops the run with a queued stop input. Copied
-// from the Worker's BotObject (#progressed, #checkStuck).
+// The stuck guard: a run that sits still, with no answer from the model for a while (a hung tool, a page that never
+// loads), is reported in the chat at 15 minutes and stopped at 45, so it does not hold the computer and the bot for
+// hours. The holder stores when the model last answered (`progress_at`); the bot's alarm job, which fires every minute
+// while the bot works, looks at it from any process and stops the run with a queued stop input.
 import { meta, SettingsStore, setMeta } from "@knightcode/bots-core/bots";
 import { addHostEntry } from "@knightcode/bots-core/threads";
 import { publish, topics } from "@knightcode/bots-db";

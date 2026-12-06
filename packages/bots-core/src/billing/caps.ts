@@ -40,8 +40,10 @@ export function capLimits(limits: CapLimits | undefined): CapLimits {
 	const out: CapLimits = {};
 	for (const { field, unit } of FIELDS) {
 		const value = limits?.[field];
-		if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) continue;
-		out[field] = unit === "tokens" ? Math.round(value) : Math.round(value * 100) / 100;
+		if (typeof value !== "number") continue;
+		const rounded = unit === "tokens" ? Math.round(value) : Math.round(value * 100) / 100;
+		// Checked after rounding: $0.004 rounds to 0 (no cap) and 1e307 dollars to Infinity.
+		if (Number.isFinite(rounded) && rounded > 0) out[field] = rounded;
 	}
 	return out;
 }

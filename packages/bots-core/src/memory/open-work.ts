@@ -1,6 +1,5 @@
-// Open work (spec section 6): a short list of things the bot started and has not finished. The bot and the user can
-// add, complete or remove items; the open ones are shown to the bot with its memory. Copied from the Worker's
-// memory/open-work.ts; its edge changed from the bot object's SQLite to `Sql` in the account's scope.
+// Open work: a short list of things the bot started and has not finished. The bot and the user can add, complete or
+// remove items; the open ones are shown to the bot with its memory.
 import type { OpenWorkItem } from "@knightcode/bots-protocol";
 import type { Sql } from "@knightcode/bots-ports";
 

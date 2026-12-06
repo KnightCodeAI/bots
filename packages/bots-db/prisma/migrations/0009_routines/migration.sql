@@ -1,10 +1,9 @@
--- Routines and triggers (spec section 12), for node-runtime.md phase 3b. `routines` and `routine_runs` were the bot
--- object's tables; `routine_retries` holds a failed run waiting to be tried again; `run_inputs` the routine grant an
--- admitted input carries (the bot object's table, keyed by the input's request id here, with the submission filled
--- in by whichever process admits it). `routine_triggers` routes inbound events (by kind and key) to routines before
--- the account is known, so routing reads run in the system scope; a webhook's row holds its secret's hash.
--- `source_control_installations` binds a GitHub App installation to the account whose sign-in installed it (D1's
--- `github_installations`, vendor name out of the table name).
+-- Routines and triggers: `routines` and `routine_runs`; `routine_retries` holds a failed run waiting to be tried again;
+-- `run_inputs` the routine grant an admitted input carries (keyed by the input's request id, with the submission filled
+-- in by whichever process admits it). `routine_triggers` routes inbound events (by kind and key) to routines before the
+-- account is known, so routing reads run in the system scope; a webhook's row holds its secret's hash.
+-- `source_control_installations` binds a GitHub App installation to the account whose sign-in installed it (vendor name
+-- out of the table name).
 
 CREATE TABLE routines (
   id text PRIMARY KEY,

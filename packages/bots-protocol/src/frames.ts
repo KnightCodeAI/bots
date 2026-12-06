@@ -1,4 +1,4 @@
-// Realtime frames between a client and the Worker over one WebSocket, plus the socket shape both ends use.
+// Realtime frames between a client and the API over one WebSocket, plus the socket shape both ends use.
 import { assertValidOp, type Op } from "@knightcode/chord/delta";
 import { type Static, type TProperties, Type } from "typebox";
 import {

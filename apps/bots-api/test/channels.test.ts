@@ -1,7 +1,6 @@
-// Channels end to end on Node (node-runtime.md section 11.5), against a real Postgres (skipped without
-// BOTS_TEST_DATABASE_URL), with the Telegram emulator, a signed Slack event sender and a recording mail sender. From
-// the Worker's channels.test.ts, case by case; its object and D1 calls became the routes, the hooks and the stored
-// rows, and two processes share the work: a hook lands on one, the bot may run on the other.
+// Channels end to end, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL), with the Telegram emulator, a
+// signed Slack event sender and a recording mail sender. Two processes share the work: a hook lands on one, the bot may
+// run on the other.
 import type { OutgoingMail } from "@knightcode/bots-ports";
 import { hmacHex } from "@knightcode/bots-core/channels";
 import { emailSender, NEW_RECIPIENTS_PER_DAY, sendMail } from "@knightcode/bots-core/mail";
@@ -413,7 +412,6 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		expect((await harness.database.query("SELECT address FROM mail_correspondents WHERE account_id = $1", [accountId])).rows).toEqual([{ address: "jo@example.com" }]);
 	}, 60_000);
 
-	// From the Worker's charts.test.ts.
 	it("attaches a chart to an email reply", async () => {
 		const { accountId, bot, handle } = await owner("Charts");
 		const pool = new pg.Pool({ connectionString: harness.database.runtimeUrl, max: 2 });

@@ -1,10 +1,10 @@
-// A bot's live view for its sockets (spec section 6): durable's conversation view projected into the protocol's
-// ConversationView, numbered by version. Durable's view is a sliding window; a ConversationTranscript merges every
-// window into the whole transcript this instance has seen, so messages never drop out of a client's view while it
-// watches (older ones are paged through the history route, flagged by hasEarlier), with the ops between versions kept so a client that drops resumes with what
-// it missed: no gap and no repeated text. Versions start at the instance's start time, so a version a client holds
-// from an earlier instance is never mistaken for one of this instance's; that client gets a full view instead.
-// Copied from the Worker's bot/socket.ts unchanged; on Node the bot's holder stores each delivery (bot_frames).
+// A bot's live view for its sockets: durable's conversation view projected into the protocol's ConversationView,
+// numbered by version. Durable's view is a sliding window; a ConversationTranscript merges every window into the whole
+// transcript this instance has seen, so messages never drop out of a client's view while it watches (older ones are
+// paged through the history route, flagged by hasEarlier), with the ops between versions kept so a client that drops
+// resumes with what it missed: no gap and no repeated text. Versions start at the instance's start time, so a version a
+// client holds from an earlier instance is never mistaken for one of this instance's; that client gets a full view
+// instead. The bot's holder stores each delivery (bot_frames).
 import type { Context } from "@knightcode/chord";
 import type { Op } from "@knightcode/chord/delta";
 import { diffRevisions } from "@knightcode/chord/delta";

@@ -1,9 +1,7 @@
-// Group chats and messages between bots on Node (node-runtime.md section 11.10), against a real Postgres (skipped
-// without BOTS_TEST_DATABASE_URL): the group's turns (a pass, a cancelled turn's late answer, a member given only what
-// came after its own last message), a group chat run end to end over the socket, and bot messages (the hop limit, a
-// duplicate, another account's bot, the rows and the exchange, a request's result going back). From the Worker's
-// team.test.ts (its first four cases and "only what came after"); the bot objects' calls became the routes, the
-// socket, the turns store and the bots' message edges.
+// Group chats and messages between bots, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL): the group's
+// turns (a pass, a cancelled turn's late answer, a member given only what came after its own last message), a group
+// chat run end to end over the socket, and bot messages (the hop limit, a duplicate, another account's bot, the rows
+// and the exchange, a request's result going back).
 import { type BotMessagesConfig, receiveBotMessage, sendBotMessage } from "@knightcode/bots-adapters";
 import { type BotMessage, GroupTurns, messageBotTool, type TurnAnswer } from "@knightcode/bots-core/groups";
 import { hostEntries } from "@knightcode/bots-core/threads";
@@ -95,7 +93,6 @@ describe.skipIf(!testServerUrl)("groups", () => {
 		expect(seen).toEqual([["first question"], ["second question"]]);
 	}, 60_000);
 
-	// From the Worker's group-preview.test.ts; a group's latest message as its preview is the next case's.
 	it("lists a group with no messages without a preview", async () => {
 		const { client, bots } = await team(["Quill", "Rook"]);
 		const group = await groupOf(client, "Quiet", bots.map((bot) => bot.id));

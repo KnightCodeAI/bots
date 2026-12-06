@@ -1,8 +1,7 @@
 // Local models: OpenAI-compatible servers on the owner's own computer (Ollama, LM Studio, llama.cpp, vLLM), each
-// offered as a provider. The cloud cannot reach a home computer, so every request goes through the given fetch (down the
-// desktop app's link); the server's key, if it has one, is added there and never comes here. Which models a server
-// offers is the owner's choice in Settings, never this code's. Copied from the Worker's bot/local-models.ts; its edge
-// changed: the fetch is given, not the user object's.
+// offered as a provider. The cloud cannot reach a home computer, so every request goes through the given fetch (down
+// the desktop app's link); the server's key, if it has one, is added there and never comes here. Which models a server
+// offers is the owner's choice in Settings, never this code's.
 import { openAICompletionsApi } from "@knightcode/ai/api/openai-completions.lazy";
 import { createProvider, type MutableModels, type Provider } from "@knightcode/ai/models";
 import type { ProviderStreams } from "@knightcode/ai";

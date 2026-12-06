@@ -1,8 +1,6 @@
-// The vault (spec section 21): API credentials, website logins and command variables. Values are sealed with the
-// account's data key and the item's id as AAD; the API returns metadata only. Reading a value back is for server-side
-// tool code (injecting a credential, filling a login), never for a client route. Each change and each use is a line
-// in the security log. Copied from the Worker's user/vault.ts and UserObject's vault methods; its edges changed from
-// the user object's SQLite to the account's Postgres scope.
+// The vault: API credentials, website logins and command variables. Values are sealed with the account's data key and
+// the item's id as AAD; the API returns metadata only. Reading a value back is for server-side tool code (injecting a
+// credential, filling a login), never for a client route. Each change and each use is a line in the security log.
 import type { VaultItem } from "@knightcode/bots-protocol";
 import type { Sql } from "@knightcode/bots-ports";
 import { recordSecurityEvent } from "../account/audit.ts";
@@ -174,8 +172,8 @@ export async function vaultReveal(
 }
 
 /**
- * The command variables, exported into the bot's own shell (design section 21): server-side only. Each reveal is
- * recorded; the security log is not written per command, or every `ls` would add a line. Runs in the account's scope.
+ * The command variables, exported into the bot's own shell: server-side only. Each reveal is recorded; the security log
+ * is not written per command, or every `ls` would add a line. Runs in the account's scope.
  */
 export async function vaultEnvironment(sql: Sql, kek: CryptoKey, accountId: string): Promise<Record<string, string>> {
 	const env: Record<string, string> = {};

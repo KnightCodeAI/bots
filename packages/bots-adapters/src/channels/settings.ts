@@ -1,12 +1,13 @@
 // Channel settings from the variables the composition roots read (bots-api and bots-worker share them), and the
 // channels they open. TELEGRAM_BOT_TOKEN with TELEGRAM_WEBHOOK_SECRET turns Telegram on; SLACK_CLIENT_ID,
-// SLACK_CLIENT_SECRET and SLACK_SIGNING_SECRET the Slack app; MAIL_PROVIDER=cloudflare (the default; the only one
-// built so far) with CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_EMAIL_API_TOKEN outbound mail; INBOUND_MAIL_SECRET the forwarding Worker's deliveries to /hooks/email.
-// MAIL_DOMAIN names the bots' mail domain (node-runtime.md 7.1). DISCORD_BOT_TOKEN turns Discord on; WHATSAPP_ACCESS_TOKEN,
-// WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_APP_SECRET and WHATSAPP_VERIFY_TOKEN WhatsApp; TEAMS_APP_ID and TEAMS_APP_PASSWORD
-// (TEAMS_TENANT_ID for a single-tenant app) Microsoft Teams; GOOGLE_CHAT_AUDIENCE (the project number) and
-// GOOGLE_CHAT_SERVICE_ACCOUNT (the key file's JSON) Google Chat. iMessage is each owner's own server, set in Settings. TELEGRAM_API_URL, SLACK_API_URL, SLACK_OAUTH_URL and
-// CLOUDFLARE_EMAIL_API_URL point at emulators in tests and development. A channel not set up answers "not set up".
+// SLACK_CLIENT_SECRET and SLACK_SIGNING_SECRET the Slack app; MAIL_PROVIDER=cloudflare (the default and only one) with
+// CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_EMAIL_API_TOKEN outbound mail; INBOUND_MAIL_SECRET the forwarding Worker's
+// deliveries to /hooks/email. MAIL_DOMAIN names the bots' mail domain. DISCORD_BOT_TOKEN turns Discord on;
+// WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_APP_SECRET and WHATSAPP_VERIFY_TOKEN WhatsApp; TEAMS_APP_ID
+// and TEAMS_APP_PASSWORD (TEAMS_TENANT_ID for a single-tenant app) Microsoft Teams; GOOGLE_CHAT_AUDIENCE (the project
+// number) and GOOGLE_CHAT_SERVICE_ACCOUNT (the key file's JSON) Google Chat. iMessage is each owner's own server, set
+// in Settings. TELEGRAM_API_URL, SLACK_API_URL, SLACK_OAUTH_URL and CLOUDFLARE_EMAIL_API_URL point at emulators in
+// tests and development. A channel not set up answers "not set up".
 import {
 	type ChannelId,
 	type ChannelSender,

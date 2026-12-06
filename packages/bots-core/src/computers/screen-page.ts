@@ -1,5 +1,4 @@
 // The capability URL's noVNC viewer and readable startup failures. Modules stay behind the same capability.
-// Copied from the Worker's computer/screen-page.ts unchanged.
 import type { ScreenMode } from "./screens.ts";
 
 /**
@@ -98,9 +97,9 @@ try {
 	// While the keyboard is up, pressing the screen (to pick where to type) must not take focus and close it.
 	keys.addEventListener("focus", () => { keyboard.setAttribute("aria-pressed", "true"); rfb.focusOnClick = false; });
 	keys.addEventListener("blur", () => { keyboard.setAttribute("aria-pressed", "false"); rfb.focusOnClick = true; });
-	// Taking or handing back control turns input on or off in place, never reconnecting; the Worker passes a view
-	// screen's input only while the user holds control, whatever this page sends. The Keyboard button is for devices
-	// whose pointer is a finger, while they hold control.
+	// Taking or handing back control turns input on or off in place, never reconnecting; the API passes a view screen's
+	// input only while the user holds control, whatever this page sends. The Keyboard button is for devices whose pointer
+	// is a finger, while they hold control.
 	const setInput = (on) => {
 		rfb.viewOnly = !on;
 		keyboard.hidden = !on || !matchMedia("(pointer: coarse)").matches;

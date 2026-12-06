@@ -1,8 +1,6 @@
-// The skills routes (spec section 18): the account's skills library and each skill's files, and skills added from a
-// GitHub repository, and teaching a bot a skill by showing it. Copied from the Worker's api/workspace.ts (listSkills to
-// addGitHubSkills, the teaching routes) and the user object's
-// skill methods; their edges changed to bots-core's skills library in the account's scope. A refusal the owner can act
-// on (a bad file, too many files) answers 400 with its sentence.
+// The skills routes: the account's skills library and each skill's files, and skills added from a GitHub repository,
+// and teaching a bot a skill by showing it. A refusal the owner can act on (a bad file, too many files) answers 400
+// with its sentence.
 import type { Principal } from "@knightcode/bots-core/auth";
 import { BotError, ownedBot } from "@knightcode/bots-core/bots";
 import { fetchGitHubSkills, importFromGitHub, NoSkills, previewDrafts, SkillError, SkillLibrary, Teaching, textOf, toBase64 } from "@knightcode/bots-core/skills";

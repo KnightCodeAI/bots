@@ -1,13 +1,9 @@
-// Computers on Node (node-runtime.md section 11.14), against a real Postgres (skipped without BOTS_TEST_DATABASE_URL)
-// and the in-memory fake provider: idle sleep and 5-minute blocks, tabs and sign-ins restored from the save, a run's
-// hold, the spending limit (and chat still working), one bot's shell kept out of another's Chrome profile, a lowered
-// limit stopping a running computer, two bots waking it together, an open command channel, the provider's own deadline,
-// two hours awake, a takeover request keeping it awake, and the computer.use card once outside text is in the run.
-// From the Worker's computer.test.ts (its lifecycle, isolation, budget, review 3.16/3.17, keep-alive, the bot-run
-// two-hour case and the four computer.use cases) and takeover-hold.test.ts;
-// the computer object's calls became bots-adapters' computers over the account's Postgres scope and the
-// `computer-alarm` job's work, run here on a test clock. The screens' cases (and the two-hour cases a screen holds)
-// arrive with 14c, the image's own (Chrome's flags, the guard's config) with 14b.
+// Computers, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL) and the in-memory fake provider: idle
+// sleep and 5-minute blocks, tabs and sign-ins restored from the save, a run's hold, the spending limit (and chat still
+// working), one bot's shell kept out of another's Chrome profile, a lowered limit stopping a running computer, two bots
+// waking it together, an open command channel, the provider's own deadline, two hours awake, a takeover request keeping
+// it awake, and the computer.use card once outside text is in the run. The screens' cases are in
+// computer-screens.test.ts, the image's own (Chrome's flags, the guard's config) in infra/bots/test.
 import {
 	acquireComputer,
 	type BotComputersConfig,

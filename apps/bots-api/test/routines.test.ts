@@ -1,7 +1,5 @@
-// Routines end to end on Node (node-runtime.md section 11.6), against a real Postgres (skipped without
-// BOTS_TEST_DATABASE_URL), through two processes. From the Worker's routines.test.ts, routine-retries.test.ts and
-// my-routines.test.ts, case by case; its object calls became the routes, the hooks, the alarm's `fireDue` (what the
-// worker's bot-alarm job runs) and the bot's my_routines tool. The GitHub and Slack cases move with the event sources.
+// Routines end to end, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL), through two processes. The
+// GitHub and Slack cases move with the event sources.
 import type { ActionRecord, WriteAdapter } from "@knightcode/bots-core/actions";
 import { fireDue, type BotRoutinesConfig } from "@knightcode/bots-adapters";
 import { myRoutinesTool, routineInput, setRoutineClock } from "@knightcode/bots-core/routines";

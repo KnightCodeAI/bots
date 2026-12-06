@@ -1,6 +1,5 @@
-// The finance/plaid provider: Plaid's API for read-only bank data (spec section 22): link tokens, exchanging a public
-// token, removing an item, and the accounts with balances. Copied from the Worker's finance/plaid.ts (PlaidClient); it
-// imports no other provider.
+// The finance/plaid provider: Plaid's API for read-only bank data: link tokens, exchanging a public token, removing an
+// item, and the accounts with balances.
 import type { BankAccount, BankData } from "@knightcode/bots-core/payments";
 
 /** Plaid's settings (PLAID_*), or undefined when bank data is not set up. */

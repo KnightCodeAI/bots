@@ -1,7 +1,6 @@
-// Cards that wait for the owner (spec section 20): ask_owner, a question with choices to tap, and request_takeover, a
-// request to take control of the bot's computer screen. Each card and its inbox item are written in one transaction;
-// the owner's answer, from the chat or the inbox, becomes a note the bot goes on with. Copied from the Worker's
-// BotObject (#askOwner, #cardTools, answerOwnerCard's card half); its edges changed to `Database` in the account's scope.
+// Cards that wait for the owner: ask_owner, a question with choices to tap, and request_takeover, a request to take
+// control of the bot's computer screen. Each card and its inbox item are written in one transaction; the owner's
+// answer, from the chat or the inbox, becomes a note the bot goes on with.
 import type { Card } from "@knightcode/bots-protocol";
 import type { Database } from "@knightcode/bots-ports";
 import { defineTool, type ToolRegistration } from "@knightcode/durable";

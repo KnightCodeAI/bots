@@ -1,8 +1,6 @@
-// Memory end to end on Node (node-runtime.md section 11.7), against a real Postgres (skipped without
-// BOTS_TEST_DATABASE_URL), through two processes and the fake model server: recall reaching the model before the owner's
-// message, what a run teaches saved after it, shared memory in another bot's prompt, and the memory routes. From the
-// Worker's shared-memory.test.ts and memory-review.test.ts (its second case), with the recall and learning paths that
-// ran inside the bot object now exercised across processes.
+// Memory end to end, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL), through two processes and the
+// fake model server: recall reaching the model before the owner's message, what a run teaches saved after it, shared
+// memory in another bot's prompt, and the memory routes.
 import { memoryTools, NotesStore, sharedText } from "@knightcode/bots-core/memory";
 import { scopedDatabase } from "@knightcode/bots-db";
 import { testServerUrl } from "@knightcode/bots-db/testing";

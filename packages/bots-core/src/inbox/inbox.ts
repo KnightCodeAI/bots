@@ -1,8 +1,7 @@
-// The inbox (spec section 20): one list across all of the user's bots of everything waiting on them (approvals,
-// questions, takeover requests, results marked for review, failed runs, suggestions) plus tasks. Items link to their
-// place in the chat and can be pinned, marked done or marked read. Answering a card in chat clears its item. Copied
-// from the Worker's inbox/inbox.ts; its edge changed from the user object's SQLite to `Sql` in the account's scope
-// (`inbox_items`, `inbox_tasks`), and a task's title and due date are changed here as the user object did.
+// The inbox: one list across all of the user's bots of everything waiting on them (approvals, questions, takeover
+// requests, results marked for review, failed runs, suggestions) plus tasks. Items link to their place in the chat and
+// can be pinned, marked done or marked read. Answering a card in chat clears its item. Items and tasks are
+// `inbox_items` and `inbox_tasks` rows in the account's scope.
 import type { InboxItem, InboxKind, Task } from "@knightcode/bots-protocol";
 import type { Sql } from "@knightcode/bots-ports";
 import { APPROVAL_TTL_MS } from "../approvals/approvals.ts";

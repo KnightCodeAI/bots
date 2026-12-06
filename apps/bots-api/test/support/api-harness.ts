@@ -25,7 +25,7 @@ import { FAKE_MODELS, type Reply, startFakeModelServer } from "./fake-model-serv
 
 export const GITHUB = { clientId: "kb-node-github", clientSecret: "kb-node-github-secret" };
 const SECRET = "slice-session-secret";
-/** The key-encryption key of the tests: 32 zero bytes, as the Worker's tests used. */
+/** The key-encryption key of the tests: 32 zero bytes. */
 const TEST_ENCRYPTION_KEY = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
 
 export type FakeModels = Awaited<ReturnType<typeof startFakeModelServer>>;

@@ -1,5 +1,4 @@
-// Schedules: five-field cron in the routine's time zone, on the wall clock across daylight-saving changes. From the
-// Worker's routines.test.ts and my-routines.test.ts, unchanged.
+// Schedules: five-field cron in the routine's time zone, on the wall clock across daylight-saving changes.
 import { expect, it } from "vitest";
 import { nextFire } from "../src/routines/index.ts";
 

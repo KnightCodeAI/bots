@@ -31,7 +31,6 @@ export function takeShareFromLocation(): string | undefined {
 	return shared;
 }
 
-export const pendingShare = () => shared;
 export function clearShare(): void {
 	shared = undefined;
 }

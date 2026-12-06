@@ -1,5 +1,5 @@
 // netguard: loaded into every process through /etc/ld.so.preload, it checks each connect() against the computer's
-// abuse rules (apps/bots/src/computer/abuse.ts, written to /etc/netguard.conf by the bridge at start):
+// abuse rules (packages/bots-core/src/computers/abuse.ts, written to /etc/netguard.conf by the bridge at start):
 //   - blocked ports (SMTP and mining pool ports) are refused for everyone;
 //   - a loopback port listed in /etc/netguard-ports (a bot's Chrome debugging or VNC port) only accepts its own bot
 //     user and root, so one bot cannot drive or watch another bot's browser;

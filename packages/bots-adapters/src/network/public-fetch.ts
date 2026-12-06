@@ -1,18 +1,7 @@
-// Copyright 2026 Elie Steinbock and contributors
-// Modifications copyright 2026 KnightCode contributors
-//
-// Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
-// the License. You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
-// an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
-// specific language governing permissions and limitations under the License.
-
-// The transport behind every connector request on Node (node-runtime.md decision 20): an undici Agent whose lookup
-// checks each address the connection itself resolves, so a name that answered with a public address when the guarded
-// fetch checked it cannot answer with a private one when the socket opens (DNS rebinding). The name stays in the URL,
-// so TLS and SNI see the real host. Hosts the owner allowed to be private (a development emulator) skip the check, as
-// in the guarded fetch.
+// The transport behind every connector request: an undici Agent whose lookup checks each address the connection itself
+// resolves, so a name that answered with a public address when the guarded fetch checked it cannot answer with a
+// private one when the socket opens (DNS rebinding). The name stays in the URL, so TLS and SNI see the real host. Hosts
+// the owner allowed to be private (a development emulator) skip the check, as in the guarded fetch.
 import { lookup as dnsLookup } from "node:dns";
 import type { LookupFunction } from "node:net";
 import { isPublicHost } from "@knightcode/bots-core/connectors";

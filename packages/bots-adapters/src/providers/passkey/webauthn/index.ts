@@ -1,6 +1,6 @@
-// The passkey/webauthn provider: WebAuthn's ceremonies with @simplewebauthn/server (as the Worker's auth/passkeys.ts and
-// payments/spend-approvals.ts did): options for registering a passkey and for signing in, and checks of the browser's
-// answers against them. Storing challenges and passkeys is the caller's. It imports no other provider.
+// The passkey/webauthn provider: WebAuthn's ceremonies with @simplewebauthn/server: options for registering a passkey
+// and for signing in, and checks of the browser's answers against them. Storing challenges and passkeys is the
+// caller's. It imports no other provider.
 import {
 	generateAuthenticationOptions,
 	generateRegistrationOptions,

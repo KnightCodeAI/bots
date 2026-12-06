@@ -1,7 +1,6 @@
-// The computer's routes (spec section 7): its state as the client shows it, the owner taking a bot's screen or handing
-// it back, the setup script run on every fresh start, and a value typed into the bot's focused field that the bot never
-// reads. Copied from the Worker's api/workspace.ts (computerFor and the computer's handlers); their edges changed to
-// bots-adapters' computers and screens. The screen's page, modules and socket are raw routes (app.ts, sockets/).
+// The computer's routes: its state as the client shows it, the owner taking a bot's screen or handing it back, the
+// setup script run on every fresh start, and a value typed into the bot's focused field that the bot never reads. The
+// screen's page, modules and socket are raw routes (app.ts, sockets/).
 import {
 	type BotComputersConfig,
 	computerClientState,

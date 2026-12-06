@@ -1,8 +1,7 @@
-// Teach a task by showing it (spec section 18): the owner demonstrates a result on the bot's control screen while the
-// bot watches. Each step is recorded as the input event, a screenshot and the page's element snapshot. Protected input
-// (passwords) is never recorded: such events are dropped before anything is stored. Stopping drafts a skill with the
-// bot's model; the recording is deleted once that draft is saved or discarded. Copied from the Worker's skills/teach.ts
-// and the draft half of save-as-skill.ts; its edge changed from the object's SQLite to `Sql` in the account's scope.
+// Teach a task by showing it: the owner demonstrates a result on the bot's control screen while the bot watches. Each
+// step is recorded as the input event, a screenshot and the page's element snapshot. Protected input (passwords) is
+// never recorded: such events are dropped before anything is stored. Stopping drafts a skill with the bot's model; the
+// recording is deleted once that draft is saved or discarded.
 import type { Sql } from "@knightcode/bots-ports";
 import type { SkillDraft } from "@knightcode/bots-protocol";
 import type { Helper } from "../memory/recall.ts";

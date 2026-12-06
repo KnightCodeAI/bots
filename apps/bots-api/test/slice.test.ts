@@ -1,15 +1,15 @@
-// The first working slice end to end against a real Postgres (skipped without BOTS_TEST_DATABASE_URL), the way the web
-// app drives it: sign in with GitHub through the emulator, choose a handle, pick the fake model server's model,
-// create a bot, chat over the UI socket and watch the reply stream, steer a run with a second message, Stop one, find
-// the thread again in the history route, and a killed process's run resumed by another. Two bots-api processes run
-// over one database, as two copies of the image would; the browser's part is plain fetch and a ws client.
+// The core flow end to end against a real Postgres (skipped without BOTS_TEST_DATABASE_URL), the way the web app drives
+// it: sign in with GitHub through the emulator, choose a handle, pick the fake model server's model, create a bot, chat
+// over the UI socket and watch the reply stream, steer a run with a second message, Stop one, find the thread again in
+// the history route, and a killed process's run resumed by another. Two bots-api processes run over one database, as
+// two copies of the image would; the browser's part is plain fetch and a ws client.
 import type { ConversationView } from "@knightcode/bots-protocol";
 import { testServerUrl } from "@knightcode/bots-db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type ApiHarness, browser, openApiHarness, signInWithGitHub, uiSocket } from "./support/api-harness.ts";
 import { startFakeModelServer } from "./support/fake-model-server.ts";
 
-describe.skipIf(!testServerUrl)("the first working slice", () => {
+describe.skipIf(!testServerUrl)("the core flow", () => {
 	let harness: ApiHarness;
 	const startProcess: ApiHarness["start"] = (options) => harness.start(options);
 	const script: ApiHarness["script"] = (replies, url, reset) => harness.script(replies, url, reset);
@@ -154,7 +154,7 @@ describe.skipIf(!testServerUrl)("the first working slice", () => {
 			)
 			.toBe("assistant: Answered after the restart.");
 		// The run resumed from its last stored step and answered once. What the model had streamed before the crash stays
-		// as an aborted answer when a partial was committed (durable spec, section 5.5), never as a finished one.
+		// as an aborted answer when a partial was committed, never as a finished one.
 		const lines = socket.messages(bot.id);
 		expect(lines[0]).toBe("user: Please answer");
 		expect(lines.at(-1)).toBe("assistant: Answered after the restart.");

@@ -1,4 +1,4 @@
-// The reference decision cases (216, kept verbatim in reference-cases.json from an Apache-2.0 suite) mapped onto Bots.
+// The reference decision cases (216, kept verbatim in reference-cases.json) mapped onto Bots.
 // A case Bots decides the same way runs against Bots' check: a typed reply to an approval goes to the direct-chat
 // reader, the owner-permission cases for an app action (Gmail,
 // Calendar, a connected MCP server) become Auto-Review cases, with the owner messages as the owner's words, the assistant

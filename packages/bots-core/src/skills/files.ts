@@ -1,10 +1,9 @@
 // A skill's files (Agent Skills folders): references the bot reads when it needs them, scripts it runs on its computer,
-// assets it copies. Paths are relative to the skill's folder; nothing here ever runs a file. Copied from the Worker's
-// skills/files.ts: its limits and path, text and upload helpers, which the connectors topic uses for a plugin's skill
-// files. Where the files are kept (the user object's skill_files table there) arrives with the skills topic.
+// assets it copies. Paths are relative to the skill's folder; nothing here ever runs a file. The skills library
+// (library.ts) keeps them.
 import type { SkillFileUpload } from "@knightcode/bots-protocol";
 
-/** One file: well under a Durable Object SQLite value's 2 MB. */
+/** One file. */
 export const SKILL_FILE_MAX = 1024 * 1024;
 export const SKILL_FILES_MAX = 100;
 /** All of one skill's files together. */

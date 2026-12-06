@@ -1,9 +1,8 @@
-// search_history and read_history (spec section 6): old messages stay reachable after they leave the prompt. Results
-// are bounded excerpts with stable references ("<botId>:<entryId>"), newest first so later corrections come before what
-// they corrected. Every read checks that the reference is this bot's own message: a model-supplied id is not
-// authorization. Secrets in old messages are redacted before indexing and in every excerpt. Copied from the Worker's
-// memory/history-tools.ts; its edges changed from the bot object's SQLite and FTS5 to `Database` in the account's scope
-// and Postgres full-text search (`history_search`).
+// search_history and read_history: old messages stay reachable after they leave the prompt. Results are bounded
+// excerpts with stable references ("<botId>:<entryId>"), newest first so later corrections come before what they
+// corrected. Every read checks that the reference is this bot's own message: a model-supplied id is not authorization.
+// Secrets in old messages are redacted before indexing and in every excerpt. Search is Postgres full-text search
+// (`history_search`).
 import type { Conversation, EntryId, EntryRecord } from "@knightcode/durable";
 import { AssistantEntry, defineTool, UserEntry } from "@knightcode/durable";
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
@@ -51,7 +50,7 @@ function messageText(entry: EntryRecord): { role: "user" | "assistant"; text: st
 						.map((block) => block.text)
 						.join("")
 				: "";
-	// Secrets never reach the index or an excerpt (spec section 13).
+	// Secrets never reach the index or an excerpt.
 	return {
 		role: fromUser ? "user" : "assistant",
 		text: redactSecrets(text),

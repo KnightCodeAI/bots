@@ -11,7 +11,7 @@ const REFERENCE_TITLE = /matches the reference/;
 export default defineConfig({
 	testDir: "e2e",
 	testMatch: "**/*.e2e.ts",
-	// The real backend shares one wrangler dev, and every test seeds the same bot ids: one at a time there.
+	// The real backend is one API and worker, and every test seeds the same bot ids: one at a time there.
 	fullyParallel: !REAL,
 	// No retries: a test that passes only on a second try is a failure to fix, not a pass. The real Worker keeps its
 	// objects in local SQLite, so a busy disk stalls it for seconds at a time: waits are sized for that, not for the fake.

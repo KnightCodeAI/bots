@@ -1,7 +1,7 @@
-// The runtime end to end against a real Postgres (skipped without BOTS_TEST_DATABASE_URL). Two "processes" are two
-// bot runners, each with its own pool and fanout, over one database and one faux model, as two copies of the same
-// image would be. They prove the phase 2 rules: one runner per bot, a process that dies mid-step leaves the run to
-// another that resumes it, and an outward action interrupted mid-send is not sent again.
+// The runtime end to end against a real Postgres (skipped without BOTS_TEST_DATABASE_URL). Two "processes" are two bot
+// runners, each with its own pool and fanout, over one database and one faux model, as two copies of the same image
+// would be. They prove the runtime's rules: one runner per bot, a process that dies mid-step leaves the run to another
+// that resumes it, and an outward action interrupted mid-send is not sent again.
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import {
 	type AssistantMessage,
@@ -171,7 +171,7 @@ describe.skipIf(!testServerUrl)("bot runtime", () => {
 			.toBe(0);
 		release();
 		// The steer queued behind the answer the model was writing, so it is placed at the run's final boundary and starts
-		// the next generation (durable spec section 6): the model is asked again with both messages.
+		// the next generation: the model is asked again with both messages.
 		await expect.poll(() => asks.length, { timeout: 10_000 }).toBe(2);
 		const outcome = await running.runner.wake("steered", ACCOUNT, async (bot) => {
 			await bot.harness.waitForIdle(context);

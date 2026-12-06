@@ -1,6 +1,6 @@
-// The mail port (spec section 10): one outgoing message, sent from the account's address under a bot's name (a bot's
-// own older address), or the site's sign-in address.
-// Cloudflare Email Service's REST API is the default provider; the tests use a recording fake.
+// The mail port: one outgoing message, sent from the account's address under a bot's name (a bot's own older address),
+// or the site's sign-in address. Cloudflare Email Service's REST API is the default provider; the tests use a recording
+// fake.
 
 /** A message to send. `headers` carries threading (Message-ID, In-Reply-To, References). */
 export interface OutgoingMail {

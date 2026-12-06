@@ -1,9 +1,8 @@
-// Group chats (spec section 11): 2 to 10 bots and the user share one conversation; each bot keeps its own memory and
-// computer. The group asks each relevant bot for a turn, giving it only the messages since its last turn, the other
-// members and a deadline; a bot replies or passes. When the turn budget is spent, bots are told to wrap up. A result for
-// a cancelled or superseded turn is rejected by its turn id, so a late answer never lands out of place. Copied from the
-// Worker's team/groups.ts; its edge changed from D1 to `Database` in the account's scope, each step its own short
-// transaction (a member's answer is a model call, which never holds a pooled connection).
+// Group chats: 2 to 10 bots and the user share one conversation; each bot keeps its own memory and computer. The group
+// asks each relevant bot for a turn, giving it only the messages since its last turn, the other members and a deadline;
+// a bot replies or passes. When the turn budget is spent, bots are told to wrap up. A result for a cancelled or
+// superseded turn is rejected by its turn id, so a late answer never lands out of place. Each step is its own short
+// transaction: a member's answer is a model call, which never holds a pooled connection.
 import type { Database, Sql } from "@knightcode/bots-ports";
 
 export type TurnOutcome = "sent" | "pass" | "skipped" | "timeout" | "cancelled" | "error";

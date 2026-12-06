@@ -1,10 +1,8 @@
-// Coding runs' settings and sign-ins (spec section 12): the model coding runs use (chosen in Settings > Coding, else
-// each bot's own), which providers the account signed in to with a subscription, and a run's sign-in: the stored
-// credential with at least ten minutes left, refreshed here first when it has less, and without its refresh token,
-// which never leaves the server. Refreshing runs under the credential store's lock, so any number of runs (and the bots
-// themselves) share one sign-in with one refresh. Copied from the Worker's user object (codingSignIn, codingCredential,
-// codingModel, the signed-in part of codingSettings, setCodingModel); its edges changed to the account's documents and
-// its credential store.
+// Coding runs' settings and sign-ins: the model coding runs use (chosen in Settings > Coding, else each bot's own),
+// which providers the account signed in to with a subscription, and a run's sign-in: the stored credential with at
+// least ten minutes left, refreshed here first when it has less, and without its refresh token, which never leaves the
+// server. Refreshing runs under the credential store's lock, so any number of runs (and the bots themselves) share one
+// sign-in with one refresh.
 import type { CredentialStore } from "@knightcode/ai";
 import { refreshStoredOAuthCredential } from "@knightcode/ai/auth/resolve";
 import { builtinProviders } from "@knightcode/ai/providers/all";

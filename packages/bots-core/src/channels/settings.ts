@@ -1,9 +1,6 @@
-// Chat apps in Settings (spec section 10): the account's linked chats (each shared by all its bots, or pinned to one),
-// their modes and room rules, the codes that link a Telegram chat or a Slack channel, the owner's Slack DMs, and the
-// account's mail address. Copied from the
-// Worker's UserObject (channels, telegramCode, slackChannelCode, linkSlackDms, updateChannelLink, setChannelTitle,
-// channelRules, deleteChannelLink); its edges changed from D1 and the object's documents to `Sql` in the account's
-// scope. A linked group's name and rules stay in the account's "channel-links" document.
+// Chat apps in Settings: the account's linked chats (each shared by all its bots, or pinned to one), their modes and
+// room rules, the codes that link a Telegram chat or a Slack channel, the owner's Slack DMs, and the account's mail
+// address. A linked group's name and rules stay in the account's "channel-links" document.
 import type { Channels, ChannelLink as ProtocolChannelLink } from "@knightcode/bots-protocol";
 import type { Sql } from "@knightcode/bots-ports";
 import { markOnboarding } from "../account/account.ts";

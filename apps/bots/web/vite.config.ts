@@ -1,4 +1,4 @@
-// The KnightCode Bots web app. It builds to web/dist, which the Worker serves as static assets.
+// The KnightCode Bots web app. It builds to web/dist, which the API serves as static assets.
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -96,8 +96,8 @@ export default defineConfig({
 	server: {
 		port: 5190,
 		strictPort: true,
-		// Against the real Worker (BOTS_API_URL, the browser tests' wrangler dev): its paths go to it, sockets included.
-		// Shared pages are "^/p/" (a pattern), so the app's own /pages stays here.
+		// Against the real API (BOTS_API_URL, as the browser tests run it): its paths go to it, sockets included. Shared
+		// pages are "^/p/" (a pattern), so the app's own /pages stays here.
 		...(process.env.BOTS_API_URL
 			? { proxy: Object.fromEntries(["/api", "/auth", "/hooks", "/feeds", "/__dev", "/v1", "^/p/", "^/t/"].map((path) => [path, { target: process.env.BOTS_API_URL, ws: true }])) }
 			: {}),

@@ -10,7 +10,7 @@ CREATE TABLE leases (
 GRANT USAGE, SELECT ON SEQUENCE leases_fence_seq TO bots_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE leases TO bots_app;
 
--- The agent harness's storage (@knightcode/durable storage/postgres, schema version 1, copied verbatim; the test
+-- The agent harness's storage (@knightcode/durable storage/postgres, schema version 1, verbatim; the test
 -- durable-schema.test.ts holds the copy equal to the package's). One storage per bot, keyed `bot:<id>`.
 CREATE TABLE durable_metadata ( storage_key text PRIMARY KEY, next_id text NOT NULL, next_seq bigint NOT NULL );
 CREATE TABLE durable_record_ids ( storage_key text NOT NULL, id bigint NOT NULL, record_type text NOT NULL CHECK (record_type IN ('conversation', 'entry', 'task', 'submission', 'document')), PRIMARY KEY (storage_key, id) );
@@ -79,8 +79,8 @@ ALTER TABLE bot_frames ENABLE ROW LEVEL SECURITY;
 CREATE POLICY bot_frames_account ON bot_frames USING (account_id = app_account_id()) WITH CHECK (account_id = app_account_id());
 CREATE POLICY bot_frames_system ON bot_frames USING (app_system()) WITH CHECK (app_system());
 
--- Requests to the owner's desktop app, relayed to the process holding its socket (node-runtime.md section 7.3).
--- A request is answered once, in chunks over NOTIFY; the row records that it was taken, so it is never sent twice.
+-- Requests to the owner's desktop app, relayed to the process holding its socket. A request is answered once, in chunks
+-- over NOTIFY; the row records that it was taken, so it is never sent twice.
 CREATE TABLE desktop_requests (
   id text PRIMARY KEY,
   account_id text NOT NULL,

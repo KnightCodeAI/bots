@@ -1,9 +1,8 @@
-// Model provider credentials (spec section 4) as a CredentialStore for @knightcode/ai, sealed like vault values.
-// OAuth refresh tokens rotate, so two refreshes at once would log the owner out: `modify` runs inside a transaction
-// holding an advisory lock on the account and provider, re-reading the credential there, so any number of callers in
-// any number of processes cause one refresh. The harness refreshes inside `modify` and re-checks expiry there; callers
-// in one process also queue in memory first, so a wait never holds a pooled connection. Copied from the Worker's
-// user/credentials.ts, whose per-provider chain did this inside the one user object.
+// Model provider credentials as a CredentialStore for @knightcode/ai, sealed like vault values. OAuth refresh tokens
+// rotate, so two refreshes at once would log the owner out: `modify` runs inside a transaction holding an advisory lock
+// on the account and provider, re-reading the credential there, so any number of callers in any number of processes
+// cause one refresh. The harness refreshes inside `modify` and re-checks expiry there; callers in one process also
+// queue in memory first, so a wait never holds a pooled connection.
 import type { Credential, CredentialInfo, CredentialStore } from "@knightcode/ai";
 import type { Database, Sql } from "@knightcode/bots-ports";
 import { recordSecurityEvent } from "../account/audit.ts";

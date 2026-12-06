@@ -1,7 +1,6 @@
-// Which machine a computer runs on (spec section 7): E2B by default (COMPUTER_PROVIDER=e2b), or Docker on the host
-// through the computer supervisor (docker). Each computer's bridge token and E2B sandbox are its own stored values, and it starts with the owner's
-// time zone, so its clock and apps show their time. Copied from the Worker's ComputerObject constructor (the provider
-// choice, #bridgeToken, #bootEnv, the sandbox's load and save).
+// Which machine a computer runs on: E2B by default (COMPUTER_PROVIDER=e2b), or Docker on the host through the computer
+// supervisor (docker). Each computer's bridge token and E2B sandbox are its own stored values, and it starts with the
+// owner's time zone, so its clock and apps show their time.
 import { readAccount } from "@knightcode/bots-core/account";
 import { randomToken } from "@knightcode/bots-core/auth";
 import {

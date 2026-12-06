@@ -1,5 +1,4 @@
-// Recipes: what import offers ticked, and export read back unchanged. From the Worker's recipes.test.ts (its template
-// gallery case is the API's listTemplates, in bots-api's recipes.test.ts).
+// Recipes: what import offers ticked, and export read back unchanged.
 import { parseRecipe, type Recipe } from "@knightcode/bots-protocol";
 import { expect, it } from "vitest";
 import { exportRecipe, importRecipe } from "../src/bots/index.ts";

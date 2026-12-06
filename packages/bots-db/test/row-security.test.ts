@@ -124,9 +124,9 @@ describe.skipIf(!testServerUrl)("row-level security", () => {
 		}
 	});
 
-	// node-runtime.md, required tests: every table with account_id keeps one account's rows from another. Checked on
-	// the migrated schema, so a table a later migration adds without its policies fails here. The tombstones are the
-	// one exception: the account they name is gone, so only the system scope reads them (migration 0003).
+	// Every table with account_id keeps one account's rows from another. Checked on the migrated schema, so a table a
+	// later migration adds without its policies fails here. The tombstones are the one exception: the account they name
+	// is gone, so only the system scope reads them (migration 0003).
 	it("binds every table with an account_id to the transaction's account", async () => {
 		const { rows } = await runtime.query<{ table_name: string; rls: boolean; policy: string | null }>(`
 			SELECT c.table_name, t.relrowsecurity AS rls,

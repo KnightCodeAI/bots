@@ -1,16 +1,6 @@
-// Copyright 2026 Elie Steinbock and contributors
-// Modifications copyright 2026 KnightCode contributors
-//
-// Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with
-// the License. You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
-//
-// Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on
-// an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the
-// specific language governing permissions and limitations under the License.
-
-// Leases: work that one process at a time may do (a bot's run, a computer's start) holds a lease on its key. The
-// lease is a row with an expiry and a fence; it is renewed while the work runs and released when it settles, and a
-// holder that dies leaves it to lapse. This replaces the single instance a Durable Object gave its id.
+// Leases: work that one process at a time may do (a bot's run, a computer's start) holds a lease on its key. The lease
+// is a row with an expiry and a fence; it is renewed while the work runs and released when it settles, and a holder
+// that dies leaves it to lapse.
 import type pg from "pg";
 
 /** What the lease statements run on: a pool for `withLease`, a transaction's own client for `assertLeaseHeld`. */

@@ -1,5 +1,5 @@
-// The computer image's own rules (spec section 7), the same on every provider: how each bot's Chrome starts, and the
-// egress guard and hosts block the image installs. Copied from the Worker's computer.test.ts (its Chrome flags case).
+// The computer image's own rules, the same on every provider: how each bot's Chrome starts, and the egress guard and
+// hosts block the image installs.
 import { hostsBlock, netguardConfig } from "@knightcode/bots-core/computers";
 import { expect, it } from "vitest";
 import { chromeFlags } from "../../../apps/bots/computer/desktop/chrome-flags.ts";

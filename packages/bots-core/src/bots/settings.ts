@@ -1,6 +1,5 @@
-// A bot's settings, with every earlier version kept for Undo. Copied from the Worker's tools/settings-tool.ts
-// (SettingsStore and BotSettings); its edge changed from the object's own SQLite to `bot_settings` and
-// `bot_settings_history` rows keyed by bot. The update_bot tool that also lives there arrives with the bot's tools.
+// A bot's settings, with every earlier version kept for Undo. The update_bot tool that also lives there arrives with
+// the bot's tools. Settings are `bot_settings` and `bot_settings_history` rows keyed by bot.
 import type { Sql } from "@knightcode/bots-ports";
 
 export interface BotSettings {

@@ -1,7 +1,6 @@
-// The connectors' pure parts, copied from the Worker's test/connectors.test.ts (the guarded fetch's hops, the merged
-// catalog, the plugin index's trust checks, permissions and the panel policy) and test/plugin-parts.test.ts (where a
-// plugin's parts sit, one listing per marketplace). The cases that need an account (connect, disconnect, revoke) are
-// in apps/bots-api/test/connectors.test.ts.
+// The connectors' pure parts: the guarded fetch's hops, the merged catalog, the plugin index's trust checks,
+// permissions, the panel policy, and where a plugin's parts sit (one listing per marketplace). The cases that need an
+// account (connect, disconnect, revoke) are in apps/bots-api/test/connectors.test.ts.
 import type { CatalogEntry } from "@knightcode/bots-protocol";
 import { afterEach, expect, it } from "vitest";
 import { type CatalogSource, curatedEntries, mergeCatalog } from "../src/connectors/catalog.ts";

@@ -1,7 +1,6 @@
-// Events from apps connected through the integration provider (spec section 12), such as "new email" in the user's own
-// Gmail. Composio posts them to our webhook signed with the project's webhook secret (Standard Webhooks); the connected
-// account says whose they are, and the account registered the event there in the first place (`syncAppTriggers`).
-// Copied from the Worker's routines/composio-events.ts; its edges changed from `env` and D1 to arguments and `Sql`.
+// Events from apps connected through the integration provider, such as "new email" in the user's own Gmail. Composio
+// posts them to our webhook signed with the project's webhook secret (Standard Webhooks); the connected account says
+// whose they are, and the account registered the event there in the first place (`syncAppTriggers`).
 import type { Trigger } from "@knightcode/bots-protocol";
 import type { Sql } from "@knightcode/bots-ports";
 import { hmacHex, sameSignature } from "../channels/slack-events.ts";

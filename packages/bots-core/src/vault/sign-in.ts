@@ -1,7 +1,7 @@
 // Provider sign-ins that run from the website. A login stays alive in the process that started it while the page polls
 // it, and writes straight to the account's credentials, so no token ever passes through a browser or another computer.
-// Only flows that need no local callback server work here: a device code, or a code the user pastes back. Copied from
-// the Worker's user/sign-in.ts; `onChange` (new) hears every state, so bots-api can keep it where any replica reads it.
+// Only flows that need no local callback server work here: a device code, or a code the user pastes back. `onChange`
+// hears every state, so bots-api can keep it where any replica reads it.
 import type { AuthInteraction, AuthPrompt } from "@knightcode/ai";
 import type { SignInState } from "@knightcode/bots-protocol";
 

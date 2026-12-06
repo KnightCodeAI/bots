@@ -3,59 +3,59 @@
 	"entries": [
 		{
 			"key": "packages/bots-protocol/src/api.ts |  | over 1000 lines",
-			"reason": "The route table (181 routes) predates the Node work; the protocol is not changed in this migration, so it is split later in its own change."
+			"reason": "The route table (181 routes) in one file; splitting it is its own change."
 		},
 		{
 			"key": "packages/bots-protocol/src/entities.ts |  | over 1000 lines",
-			"reason": "The entity schemas predate the Node work; the protocol is not changed in this migration, so they are split later in their own change."
+			"reason": "The entity schemas in one file; splitting them is its own change."
 		},
 		{
 			"key": "packages/bots-protocol/src/fake/index.ts |  | over 1000 lines",
-			"reason": "The in-memory fake backend the UI tests use predates the Node work; it is split later in its own change."
+			"reason": "The in-memory fake backend the UI tests use, in one file; splitting it is its own change."
 		},
 		{
 			"key": "packages/bots-protocol/src/fake/seed.ts |  | over 1000 lines",
-			"reason": "The fake backend seed predates the Node work; it is split later in its own change."
+			"reason": "The fake backend's seed data, in one file; splitting it is its own change."
 		},
 		{
 			"key": "apps/bots-api/src/routes.ts | @knightcode/bots-ui/templates | server code never imports the UI package",
-			"reason": "The template gallery is pure data (type-only imports of bots-protocol) that the UI package owns and the Worker serves from the same import; moving it would change packages/bots-ui, which this migration does not touch. Owner approved, 2026-11-20; it moves to bots-protocol in its own change."
+			"reason": "The template gallery is pure data (type-only imports of bots-protocol) that the UI package owns and the API serves from the same import; it belongs in bots-protocol."
 		},
 		{
 			"key": "packages/bots-adapters/src/bots/host.ts |  | over 1000 lines",
-			"reason": "Already on the branch when Bots moved to its own repository (2026-12-06); the check had not run in CI there. Frozen at the split so CI checks everything after it; fixed in its own change."
+			"reason": "Predates the rule; frozen so the check holds everything newer. Fixed in its own change."
 		},
 		{
 			"key": "packages/bots-adapters/src/bots/nudges.ts |  | over 1000 lines",
-			"reason": "Already on the branch when Bots moved to its own repository (2026-12-06); the check had not run in CI there. Frozen at the split so CI checks everything after it; fixed in its own change."
+			"reason": "Predates the rule; frozen so the check holds everything newer. Fixed in its own change."
 		},
 		{
 			"key": "packages/bots-adapters/src/providers/messaging/googlechat/index.ts | ../jwt.ts | a provider imports no other provider's folder (messaging/jwt.ts)",
-			"reason": "Already on the branch when Bots moved to its own repository (2026-12-06); the check had not run in CI there. Frozen at the split so CI checks everything after it; fixed in its own change."
+			"reason": "Predates the rule; frozen so the check holds everything newer. Fixed in its own change."
 		},
 		{
 			"key": "packages/bots-adapters/src/providers/messaging/googlechat/index.ts | ../whatsapp/index.ts | a provider imports no other provider's folder (messaging/whatsapp)",
-			"reason": "Already on the branch when Bots moved to its own repository (2026-12-06); the check had not run in CI there. Frozen at the split so CI checks everything after it; fixed in its own change."
+			"reason": "Predates the rule; frozen so the check holds everything newer. Fixed in its own change."
 		},
 		{
 			"key": "packages/bots-adapters/src/providers/messaging/teams/index.ts | ../jwt.ts | a provider imports no other provider's folder (messaging/jwt.ts)",
-			"reason": "Already on the branch when Bots moved to its own repository (2026-12-06); the check had not run in CI there. Frozen at the split so CI checks everything after it; fixed in its own change."
+			"reason": "Predates the rule; frozen so the check holds everything newer. Fixed in its own change."
 		},
 		{
 			"key": "packages/bots-core/src/computers/browser-run.ts | @knightcode/codemode/portable | packages/bots-core may not import @knightcode/codemode",
-			"reason": "Already on the branch when Bots moved to its own repository (2026-12-06); the check had not run in CI there. Frozen at the split so CI checks everything after it; fixed in its own change."
+			"reason": "Predates the rule; frozen so the check holds everything newer. Fixed in its own change."
 		},
 		{
 			"key": "packages/bots-core/src/connectors/account.ts |  | over 1000 lines",
-			"reason": "Already on the branch when Bots moved to its own repository (2026-12-06); the check had not run in CI there. Frozen at the split so CI checks everything after it; fixed in its own change."
+			"reason": "Predates the rule; frozen so the check holds everything newer. Fixed in its own change."
 		},
 		{
 			"key": "packages/bots-core/src/connectors/mcp-servers.ts | yaml | bots-core imports no vendor package (yaml)",
-			"reason": "Already on the branch when Bots moved to its own repository (2026-12-06); the check had not run in CI there. Frozen at the split so CI checks everything after it; fixed in its own change."
+			"reason": "Predates the rule; frozen so the check holds everything newer. Fixed in its own change."
 		},
 		{
 			"key": "packages/bots-core/src/nudges/engine.ts |  | over 1000 lines",
-			"reason": "Already on the branch when Bots moved to its own repository (2026-12-06); the check had not run in CI there. Frozen at the split so CI checks everything after it; fixed in its own change."
+			"reason": "Predates the rule; frozen so the check holds everything newer. Fixed in its own change."
 		}
 	]
 }

@@ -1,4 +1,3 @@
-// Copied from the Worker's bot/reply-context.ts unchanged.
 // A reply or a quote travels in the user's message itself, as tags ahead of the text: the model reads what the person
 // answered, and the transcript strips the tags again to show the pill, so nothing else has to store it.
 const REPLY = /^<reply-to id="([^"]*)">([\s\S]*?)<\/reply-to>\n?/;

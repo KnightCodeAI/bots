@@ -1,4 +1,3 @@
-// Copied from apps/bots/test/channel-format.test.ts unchanged apart from this line (phase 8 deletes the original).
 // Replies in chat apps: split in order without cutting a code block, link or word, with formatting each app shows.
 import { expect, it } from "vitest";
 import { splitMarkdown, toSlackMrkdwn, toTelegramHtml } from "../src/channels/format.ts";

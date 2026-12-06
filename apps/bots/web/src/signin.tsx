@@ -1,5 +1,5 @@
-// Signing in to the web app (spec section 4): GitHub, Google or a one-time email code, and choosing the handle a new
-// account's bots' addresses use. Passkeys sign in from the same screen once one is added in Settings.
+// Signing in to the web app: GitHub, Google or a one-time email code, and choosing the handle a new account's bots'
+// addresses use. Passkeys sign in from the same screen once one is added in Settings.
 import { type ApiClient, ApiError } from "@knightcode/bots-protocol";
 import { Button, currentHref, Input, viewParam } from "@knightcode/bots-ui";
 import { type FormEvent, useState } from "react";

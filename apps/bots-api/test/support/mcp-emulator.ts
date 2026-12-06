@@ -1,7 +1,6 @@
-// Tests only. Copied from the Worker's test/emulators/mcp-server.ts.
-// A small remote MCP server for tests (Streamable HTTP, JSON responses), standing in for an app's official server.
-// It needs a bearer token, as hosted servers do, and offers two issue tools. At /apps it also offers tools with a
-// panel (MCP Apps): one the model and the panel may call, one for the panel only, one for the model only.
+// Tests only. A small remote MCP server for tests (Streamable HTTP, JSON responses), standing in for an app's official
+// server. It needs a bearer token, as hosted servers do, and offers two issue tools. At /apps it also offers tools with
+// a panel (MCP Apps): one the model and the panel may call, one for the panel only, one for the model only.
 import { createServer, type IncomingMessage, type Server } from "node:http";
 
 export const MCP_TEST_TOKEN = "mcp-test-token";

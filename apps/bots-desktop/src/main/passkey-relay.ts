@@ -1,7 +1,7 @@
-// Passkeys from the desktop (spec section 21): a spending approval or sign-in needs the user's passkey, which lives with
-// the operating system. On Windows the app relays the WebAuthn request to the system (Windows Hello) and returns the
-// assertion over the link. On macOS this needs Apple's associated-domains entitlement for bots.knightcode.dev, so it
-// stays off until the signed build carries it; elsewhere the browser handles passkeys.
+// Passkeys from the desktop: a spending approval or sign-in needs the user's passkey, which lives with the operating
+// system. On Windows the app relays the WebAuthn request to the system (Windows Hello) and returns the assertion over
+// the link. On macOS this needs Apple's associated-domains entitlement for bots.knightcode.dev, so it stays off until
+// the signed build carries it; elsewhere the browser handles passkeys.
 
 export type RelayResult =
 	{ ok: true; assertion: unknown } | { ok: false; reason: "unavailable" | "cancelled" | "failed" };

@@ -1,13 +1,10 @@
-// The account's connectors (spec section 9): the catalog an account sees (curated servers, indexed plugins, the
-// integration provider's apps, its own servers) with its connections; connecting an app (the provider's sign-in page,
-// an API key, or a server's own sign-in), disconnecting it with its connections revoked at the provider, and the MCP
-// servers a bot reaches through the account. Copied from the Worker's UserObject (catalog, connectApp, disconnectApp,
-// updateConnection, addCustomServer, removeCustomServer, mcpTools, mcpPermission, mcpPanelMayCall, mcpCall and their
-// helpers). Its edges changed: the object's documents became the account's documents in Postgres, D1's
-// composio_accounts became `integration_accounts`, and the object's in-memory caches of the provider's catalog became
-// one stored copy (`integration-catalog`, refreshed after ten minutes) that every process reads. Also an app's skills
-// and a plugin's own skills and helper presets on connect (the skills library), and the provider's registrations of
-// the app events routines listen for (`syncAppTriggers`).
+// The account's connectors: the catalog an account sees (curated servers, indexed plugins, the integration provider's
+// apps, its own servers) with its connections; connecting an app (the provider's sign-in page, an API key, or a
+// server's own sign-in), disconnecting it with its connections revoked at the provider, and the MCP servers a bot
+// reaches through the account. Also an app's skills and a plugin's own skills and helper presets on connect (the skills
+// library), and the provider's registrations of the app events routines listen for (`syncAppTriggers`). Connections are
+// `integration_accounts` rows, and the provider's catalog is one stored copy (`integration-catalog`, refreshed after
+// ten minutes) that every process reads.
 import type { CatalogEntry, ServerAuth, SecurityEvent, SkillFileUpload } from "@knightcode/bots-protocol";
 import type { CredentialStore } from "@knightcode/ai";
 import type { Database, IntegrationProvider, ObjectStorage, Sql } from "@knightcode/bots-ports";
@@ -56,13 +53,13 @@ export interface ConnectorsConfig {
 	/** Makes each connector request hop; see FetchPolicy.fetch. */
 	transport?: FetchPolicy["fetch"];
 	/**
-	 * Revokes the provider did not answer are tried again later (the Worker's revoke-pending flag and alarm): the worker
-	 * runs `revokeLeftovers` for the account until it goes through.
+	 * Revokes the provider did not answer are tried again later: the worker runs `revokeLeftovers` for the account until
+	 * it goes through.
 	 */
 	retryRevokes?(accountId: string): Promise<void>;
 	/**
-	 * App events the provider did not register or remove are tried again later (the Worker's app-triggers-pending flag
-	 * and alarm): the worker runs `syncAppTriggers` for the account until it goes through.
+	 * App events the provider did not register or remove are tried again later: the worker runs `syncAppTriggers` for the
+	 * account until it goes through.
 	 */
 	retryAppTriggers?(accountId: string): Promise<void>;
 	/** An app's sign-in completed (learning the owner's writing style when Gmail connects). Must not throw. */
@@ -170,9 +167,9 @@ export class AccountConnectors {
 		filter: { q?: string; category?: CatalogEntry["category"]; ids?: readonly string[] } = {},
 	): Promise<CatalogEntry[]> {
 		const custom = await this.#scope((sql) => readDoc(sql, this.#accountId, CUSTOM, () => [] as CatalogEntry[]));
-		// One entry per app: a server added by hand never duplicates an app a source already offers. Apps without skills
-		// of their own get the ones KnightCode writes for the most used apps (spec section 9). A bot asking for its few
-		// apps gets only those: the whole catalog is over a thousand entries.
+		// One entry per app: a server added by hand never duplicates an app a source already offers. Apps without skills of
+		// their own get the ones KnightCode writes for the most used apps. A bot asking for its few apps gets only those:
+		// the whole catalog is over a thousand entries.
 		const only = filter.ids && new Set(filter.ids.map(appKey));
 		const sources = (await this.#sources()).map((source) =>
 			only ? { ...source, entries: source.entries.filter((entry) => only.has(appKey(entry.id))) } : source,
@@ -308,7 +305,7 @@ export class AccountConnectors {
 			return connected;
 		}
 		// A provider-backed app: the user signs in on the provider's page, or gives the app's API key when it runs no
-		// sign-in for it. Either way the provider holds the credential (spec section 9), so the key is not kept here.
+		// sign-in for it. Either way the provider holds the credential, so the key is not kept here.
 		let authorizeUrl: string | undefined;
 		const provider = source === "composio" ? this.#config.integration : undefined;
 		if (options.apiKey && !provider)
@@ -886,7 +883,7 @@ export class AccountConnectors {
 		return { id: found.id, label: found.label, main: found.main };
 	}
 
-	// ─── An app's skills and a plugin's parts (spec section 18) ─────────────────
+	// ─── An app's skills and a plugin's parts ─────────────────
 
 	/** Roles a bot can give a helper: each a name, when to use it, and the instructions the helper follows. */
 	helperPresets(): Promise<HelperPreset[]> {
@@ -975,7 +972,7 @@ export class AccountConnectors {
 		return true;
 	}
 
-	// ─── App events (spec section 12) ─────────────────────────────────────────
+	// ─── App events ─────────────────────────────────────────
 
 	/**
 	 * The events a provider app can start a routine on, kept for a day per app; none for other sources, which have no
@@ -1200,5 +1197,5 @@ async function writeGlobal<T>(sql: Sql, key: string, value: T): Promise<void> {
 	);
 }
 
-/** How long a revoke the provider did not answer waits before the next try (the Worker's REVOKE_RETRY_MS). */
+/** How long a revoke the provider did not answer waits before the next try. */
 export const REVOKE_RETRY_MS = 10 * 60_000;

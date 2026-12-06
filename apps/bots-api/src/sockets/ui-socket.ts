@@ -1,10 +1,9 @@
-// The UI's one realtime socket (`/api/socket`, spec section 15): the client's first frame is a ticket, then it
-// subscribes to threads by bot. Account events (a bot changed, started or finished work, replied) go to every signed-in
-// client; each subscribed bot's frames come from its stored deliveries (bot_frames), read when the fanout signals the
-// bot, so the socket may be on any process while the bot runs on another. Submits, stops and answers go to the
-// handler, which wakes the bot's run. A group chat is sent whole on each change (its `group:<id>` signal), and the
-// owner's message in it starts the group's run. Copied in behaviour from the Worker's user/hub.ts, which kept one
-// upstream socket per bot object instead.
+// The UI's one realtime socket: the client's first frame is a ticket, then it subscribes to threads by bot. Account
+// events (a bot changed, started or finished work, replied) go to every signed-in client; each subscribed bot's frames
+// come from its stored deliveries (bot_frames), read when the fanout signals the bot, so the socket may be on any
+// process while the bot runs on another. Submits, stops and answers go to the handler, which wakes the bot's run. A
+// group chat is sent whole on each change (its `group:<id>` signal), and the owner's message in it starts the group's
+// run.
 import { type ClientFrame, type ConversationView, decodeFrame, encodeFrame, ProtocolError, type ServerEvent, type ServerFrame } from "@knightcode/bots-protocol";
 import { accountEventsSince, framesSince, latestAccountEvent, topics } from "@knightcode/bots-db";
 import type pg from "pg";

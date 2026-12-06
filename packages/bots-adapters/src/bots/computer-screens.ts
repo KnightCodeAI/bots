@@ -1,12 +1,10 @@
-// A bot's screen in the owner's browser (spec section 7): a short-lived, revocable capability URL that serves the noVNC
-// viewer, its modules, and a WebSocket proxied to the bot's VNC display. The screen holds the computer while its page is
-// in view (the page reports it); a view grant's input is dropped unless the owner holds control. Revoking, sleeping,
-// Stop and a control change reach every open screen through the fanout topic `computer:<name>`, in whichever process
-// serves it. Copied from the Worker's ComputerObject (#issueScreen, checkScreen, revokeScreens, #screenPage,
-// #screenSocket and the screen modules); its edges changed: a grant's nonce is a `computer_screens` row, holds are the
-// computers' (bots-adapters' computers.ts), and a visible screen renews its own hold (the Worker's alarm did; on Node
-// the alarm runs in another process). While the bot is being taught, the owner's input is recorded as teaching
-// steps (teaching.ts).
+// A bot's screen in the owner's browser: a short-lived, revocable capability URL that serves the noVNC viewer, its
+// modules, and a WebSocket proxied to the bot's VNC display. The screen holds the computer while its page is in view
+// (the page reports it); a view grant's input is dropped unless the owner holds control. Revoking, sleeping, Stop and a
+// control change reach every open screen through the fanout topic `computer:<name>`, in whichever process serves it.
+// While the bot is being taught, the owner's input is recorded as teaching steps (teaching.ts). A grant's nonce is a
+// `computer_screens` row, holds are the computers' (computers.ts), and a visible screen renews its own hold, since the
+// alarm runs in another process.
 import {
 	botUserFor,
 	type CapabilityUrl,

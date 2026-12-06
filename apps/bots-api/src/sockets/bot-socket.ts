@@ -1,7 +1,7 @@
-// A bot's live socket (`/api/bots/<id>/socket`) on Node: the client's first frame is a ticket, then it subscribes with
-// the version it holds. Frames come from the bot's stored deliveries, read when the fanout signals the bot's topic, so
-// the socket may be on any process while the bot runs on another. Submits, stops and answers go to the handlers
-// (phase 3a wires them to the bot's run). The frame shapes are the protocol's (packages/bots-protocol/src/frames.ts).
+// A bot's live socket (`/api/bots/<id>/socket`): the client's first frame is a ticket, then it subscribes with the
+// version it holds. Frames come from the bot's stored deliveries, read when the fanout signals the bot's topic, so the
+// socket may be on any process while the bot runs on another. Submits, stops and answers go to the handlers, which wake
+// the bot's run. The frame shapes are the protocol's (packages/bots-protocol/src/frames.ts).
 import { type ClientFrame, decodeFrame, encodeFrame, ProtocolError, type ServerFrame } from "@knightcode/bots-protocol";
 import { framesSince, topics } from "@knightcode/bots-db";
 import type pg from "pg";

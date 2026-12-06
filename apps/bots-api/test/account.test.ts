@@ -1,8 +1,7 @@
-// The rest of the account on Node (node-runtime.md section 11.17), against a real Postgres (skipped without
-// BOTS_TEST_DATABASE_URL): a passkey registered to the account and used to sign in (its challenge spent once, its
-// counter moving on), removed again; search across bots, chats, pages and skills; and deleting the account from its
-// route, confirmed with the handle, which also destroys its computers. The ceremonies run with a software passkey
-// (support/passkey.ts) checked by the real WebAuthn library.
+// The rest of the account, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL): a passkey registered to
+// the account and used to sign in (its challenge spent once, its counter moving on), removed again; search across bots,
+// chats, pages and skills; and deleting the account from its route, confirmed with the handle, which also destroys its
+// computers. The ceremonies run with a software passkey (support/passkey.ts) checked by the real WebAuthn library.
 import { FakeComputerProvider } from "@knightcode/bots-adapters/testing";
 import { testServerUrl } from "@knightcode/bots-db/testing";
 import type { SearchHit } from "@knightcode/bots-protocol";

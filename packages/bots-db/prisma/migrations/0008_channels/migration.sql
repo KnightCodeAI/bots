@@ -1,11 +1,10 @@
--- Channels and mail (spec section 10), for node-runtime.md phase 3b. A linked chat routes to one bot of one account;
--- `link_codes` are the codes Settings shows, stored hashed; `slack_teams` names the workspaces an account installed
--- the Slack app in and the owner's own Slack user there. `bot_addresses` routes mail to a bot (never reassigned while
--- the account lives; `seq` orders a bot's addresses as the Worker's rowid did). The mail tables cap mail to people who
--- never wrote first and pause sending after bounces (the Worker's email_* tables). `channel_replies` is the bot
--- object's table of chats waiting on a run's answer, keyed by the input's request id: the submission it became is
--- filled in by whichever process admits it.
--- Webhooks and inbound mail find the account by these rows, so routing reads run in the system scope.
+-- Channels and mail. A linked chat routes to one bot of one account; `link_codes` are the codes Settings shows, stored
+-- hashed; `slack_teams` names the workspaces an account installed the Slack app in and the owner's own Slack user
+-- there. `bot_addresses` routes mail to a bot (never reassigned while the account lives; `seq` orders a bot's
+-- addresses). The mail tables cap mail to people who never wrote first and pause sending after bounces.
+-- `channel_replies` holds the chats waiting on a run's answer, keyed by the input's request id: the submission it
+-- became is filled in by whichever process admits it. Webhooks and inbound mail find the account by these rows, so
+-- routing reads run in the system scope.
 
 CREATE TABLE channel_links (
   channel text NOT NULL,

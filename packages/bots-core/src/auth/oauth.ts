@@ -1,7 +1,6 @@
-// Sign-in with GitHub or Google (spec sections 4 and 21). The state is random, kept server-side for ten minutes,
-// bound to the browser by a cookie and used once, so no one can finish a sign-in started in another browser (login
-// CSRF). Copied from the Worker's auth/oauth.ts; its edges changed: D1 to `Database`, `env` to `OAuthConfig`, and the
-// Response it built to a plain redirect the API turns into one. Tests point the endpoints at the emulators.
+// Sign-in with GitHub or Google. The state is random, kept server-side for ten minutes, bound to the browser by a
+// cookie and used once, so no one can finish a sign-in started in another browser (login CSRF). Tests point the
+// endpoints at the emulators.
 import type { Database } from "@knightcode/bots-ports";
 import {
 	type AccountRef,

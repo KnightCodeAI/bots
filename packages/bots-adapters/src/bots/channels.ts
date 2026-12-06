@@ -1,8 +1,6 @@
-// A bot's chats on Node (spec section 10): a message from a linked chat or mail goes to the bot's run (committed,
-// then woken where this process is, as the owner's own messages are), and the run's answer goes back to the chat it
-// came from once the run ends, on whichever process held the bot. A chat that cannot show a card is told where to
-// answer it. Copied from the Worker's BotObject (channelMessage, #deliverReplies, #waitForOwner's chat half,
-// #replyAfterCard, emailWriteAdapter); its edges changed from the object to `channel_replies` and the runner hooks.
+// A bot's chats: a message from a linked chat or mail goes to the bot's run (committed, then woken where this process
+// is, as the owner's own messages are), and the run's answer goes back to the chat it came from once the run ends, on
+// whichever process held the bot. A chat that cannot show a card is told where to answer it.
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import type { WriteAdapter } from "@knightcode/bots-core/actions";
 import { apiTaskStarted } from "@knightcode/bots-core/api";

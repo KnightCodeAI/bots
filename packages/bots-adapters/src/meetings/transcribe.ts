@@ -22,13 +22,6 @@ export interface TranscribeConfig {
 	apiUrl?: string;
 }
 
-/** Whether the owner has a provider that can transcribe. */
-export async function canTranscribe(config: TranscribeConfig, accountId: string): Promise<boolean> {
-	const store = config.credentials(accountId);
-	for (const provider of ["openai", "groq", "openrouter"]) if (await keyOf(store, provider)) return true;
-	return false;
-}
-
 const keyOf = async (store: CredentialStore, provider: string) => {
 	const credential = (await store.read(provider).catch(() => undefined)) as { type?: string; key?: string } | undefined;
 	return credential?.type === "api_key" && credential.key ? credential.key : undefined;

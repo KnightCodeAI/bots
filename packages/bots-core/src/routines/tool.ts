@@ -1,10 +1,9 @@
-// my_routines (spec section 12): the bot schedules its own routines and reminders, lists them, and changes or cancels
-// those it made. It never changes the owner's routines: their grants were the owner's decision. Its routines carry no
-// grant (it acts as a run the owner started would, asking where it must), and a run other people's text reached (an
-// email, a chat app, another bot, an event) may not schedule anything. A routine that runs until an outcome (the owner's or its own) is the bot's to finish once the
-// outcome is reached: finishing only stops work, and the chat says why. The chat shows every change. Copied from the
-// Worker's BotObject (#myRoutinesTool); its edges
-// changed from the object to `RoutineToolContext`.
+// my_routines: the bot schedules its own routines and reminders, lists them, and changes or cancels those it made. It
+// never changes the owner's routines: their grants were the owner's decision. Its routines carry no grant (it acts as a
+// run the owner started would, asking where it must), and a run other people's text reached (an email, a chat app,
+// another bot, an event) may not schedule anything. A routine that runs until an outcome (the owner's or its own) is
+// the bot's to finish once the outcome is reached: finishing only stops work, and the chat says why. The chat shows
+// every change.
 import { isReminder, type Routine, type Trigger } from "@knightcode/bots-protocol";
 import type { Database, Sql } from "@knightcode/bots-ports";
 import { defineTool, type ToolRegistration } from "@knightcode/durable";

@@ -1,5 +1,4 @@
-// Sign-in, sessions and connection tickets: email codes, GitHub and Google, the handle. Passkeys and the desktop code
-// exchange arrive in phase 3b.
+// Sign-in, sessions and connection tickets: email codes, GitHub and Google, the handle.
 export {
 	type AccountRef,
 	accountById,

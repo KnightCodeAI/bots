@@ -1,6 +1,5 @@
-// Passkeys (spec section 21): registering one to a signed-in account, and signing in with one. Each ceremony's
-// challenge is stored for five minutes and spent once. Copied from the Worker's auth/passkeys.ts; its edges changed to
-// the system scope over Postgres and the webauthn provider.
+// Passkeys: registering one to a signed-in account, and signing in with one. Each ceremony's challenge is stored for
+// five minutes and spent once.
 import { base64url, fromBase64url } from "@knightcode/bots-core/auth";
 import type { Database } from "@knightcode/bots-ports";
 import {

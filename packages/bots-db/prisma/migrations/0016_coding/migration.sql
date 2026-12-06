@@ -1,5 +1,5 @@
--- Coding runs (node-runtime.md section 11.13): the Worker's per-bot coding_runs table, each row with its account and
--- bot. A run is live from start until it opens a pull request, finds nothing to change, fails or is stopped.
+-- Coding runs, each row with its account and bot. A run is live from start until it opens a pull request, finds nothing
+-- to change, fails or is stopped.
 CREATE TABLE coding_runs (
   id text PRIMARY KEY,
   account_id text NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,

@@ -1,6 +1,5 @@
 // The bot's own tools and prompt pieces: the owner's date, the repeat guard, web text, a quiet reply, and update_bot's
-// rules. From the Worker's today.test.ts, repeat-guard.test.ts and web-fetch.test.ts (the search case runs against a
-// given fetch instead of a replaced global one).
+// rules.
 import type { ToolRegistration } from "@knightcode/durable";
 import { expect, it } from "vitest";
 import {

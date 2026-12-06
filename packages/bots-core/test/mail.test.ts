@@ -1,5 +1,5 @@
-// The mail topic's pure parts, from apps/bots/test/channels.test.ts: what a mail says, read as text, and the
-// account's addresses (the database half is in apps/bots-api/test/channels.test.ts).
+// The mail topic's pure parts: what a mail says, read as text, and the account's addresses (the database half is in
+// apps/bots-api/test/channels.test.ts).
 import { expect, it } from "vitest";
 import { accountAddress, mailAttachments, mailText, taggedAddress, threadHeaders } from "../src/mail/index.ts";
 

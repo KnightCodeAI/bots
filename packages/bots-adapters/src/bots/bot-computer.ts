@@ -1,9 +1,7 @@
-// A bot's use of its computer on Node, in the process holding the bot: the hold it keeps for its run (renewed on every
-// use, released when its work ends), the shell and file tools running on the computer as the bot's own OS user, its
-// browser and desktop tools, and the guard that, once outside text is in the run, keeps the computer for the run's
-// grant or the owner's yes (one `computer.use` card, however many calls ask at once). Copied from the Worker's
-// BotObject (#holdComputer, #releaseComputer, #computerEnvFor, #computerAccess, #computerAllowed, #askForComputer, the
-// computer.use adapter) and tools/catalog.ts (the computer's tools and guardComputerTool).
+// A bot's use of its computer, in the process holding the bot: the hold it keeps for its run (renewed on every use,
+// released when its work ends), the shell and file tools running on the computer as the bot's own OS user, its browser
+// and desktop tools, and the guard that, once outside text is in the run, keeps the computer for the run's grant or the
+// owner's yes (one `computer.use` card, however many calls ask at once).
 import {
 	APPROVAL_TTL_MS,
 	botApprovals,

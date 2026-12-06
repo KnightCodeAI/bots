@@ -1,8 +1,6 @@
-// Tools whose results are files for the owner (spec section 5): generate_image, offered only when one of the account's
-// own providers has an image model (with several, the bot asks which), and share_file, files from the bot's computer.
-// Each file is saved to the owner's files as the bot's output and shown in the chat as the bot's message. Copied from
-// the Worker's tools/image-tool.ts and BotObject's #shareFileTool; their edges (saving, posting, reading the computer)
-// are given.
+// Tools whose results are files for the owner: generate_image, offered only when one of the account's own providers has
+// an image model (with several, the bot asks which), and share_file, files from the bot's computer. Each file is saved
+// to the owner's files as the bot's output and shown in the chat as the bot's message.
 import type { ImageApi, ImageModel as AnyImageModel, Models } from "@knightcode/ai";
 import type { FileRef } from "@knightcode/bots-protocol";
 import { defineTool, type ToolRegistration } from "@knightcode/durable";

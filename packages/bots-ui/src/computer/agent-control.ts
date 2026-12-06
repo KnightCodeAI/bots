@@ -9,9 +9,6 @@ export type ControlMode = "agent" | "asking" | "user" | "watching";
 
 /** A step this recent, in a run still going, keeps the bot in control: it may be reading or thinking between steps. */
 export const AGENT_STEP_MS = 90_000;
-/** The look's change from one mode to the next, as the reference times it. */
-export const CONTROL_TRANSITION_MS = 700;
-export const CONTROL_EASE = "cubic-bezier(0.34, 0.69, 0.1, 1)";
 
 export interface ControlInput {
 	/** The bot's run is going. */

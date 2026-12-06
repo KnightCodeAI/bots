@@ -1,5 +1,4 @@
--- Accounts and sign-in (the account and auth topics) and the bots table, for the first working slice (node-runtime.md
--- section 9.6). Times are epoch milliseconds (bigint), as the code that moves here keeps them.
+-- Accounts and sign-in (the account and auth topics) and the bots table. Times are epoch milliseconds (bigint).
 --
 -- Row-level security: tables of one account compare account_id with app_account_id(). Sign-in reads identities,
 -- sessions, OAuth states and email codes before any account is known, so those run in the audited system scope.
@@ -75,8 +74,8 @@ CREATE TABLE bots (
 );
 CREATE INDEX bots_by_account ON bots (account_id, sort_order, created_at);
 
--- A bot's own key/value state (the Worker's bot_meta: owner, model, created_at, last_activity, last_preview...) and
--- its settings with their history (tools/settings-tool.ts), one row of settings per bot.
+-- A bot's own key/value state (owner, model, created_at, last_activity, last_preview...) and its settings with their
+-- history (tools/settings-tool.ts), one row of settings per bot.
 CREATE TABLE bot_meta (
   account_id text NOT NULL,
   bot_id text NOT NULL REFERENCES bots (id) ON DELETE CASCADE,
@@ -98,8 +97,7 @@ CREATE TABLE bot_settings_history (
   PRIMARY KEY (bot_id, version)
 );
 
--- The account's JSON documents (the Worker's UserObject docs and user_meta: profile, sidebar flags, sections,
--- onboarding, last activity...).
+-- The account's JSON documents (profile, sidebar flags, sections, onboarding, last activity...).
 CREATE TABLE account_docs (
   account_id text NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
   key text NOT NULL,

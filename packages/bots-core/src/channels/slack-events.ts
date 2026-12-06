@@ -1,7 +1,5 @@
-// Reading Slack's event deliveries: the request's signature, the owner's direct messages with the app, and posts in
-// the public channels it is in. Copied from the Worker's channels/slack.ts (slackDirectMessages, slackChannelMessages)
-// and routines/slack-events.ts (verifySlack, with hmacHex and sameSignature from routines/triggers.ts); the routines
-// topic reads its Slack events with the same check.
+// Reading Slack's event deliveries: the request's signature, the owner's direct messages with the app, and posts in the
+// public channels it is in. The routines topic reads its Slack events with the same check.
 import type { InboundMessage } from "./contract.ts";
 
 const WINDOW_SECONDS = 5 * 60;

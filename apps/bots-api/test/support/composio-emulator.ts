@@ -1,5 +1,5 @@
-// Tests only. Copied from the Worker's test/emulators/composio.ts.
-// An emulated Composio (v3 REST, the parts src/connectors/composio.ts uses), so tests never reach the real service.
+// Tests only. An emulated Composio (v3 REST, the parts src/connectors/composio.ts uses), so tests never reach the real
+// service.
 import { createServer, type IncomingMessage } from "node:http";
 
 export const COMPOSIO_TEST_KEY = "composio-test-key";

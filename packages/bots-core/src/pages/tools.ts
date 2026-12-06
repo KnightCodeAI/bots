@@ -1,7 +1,6 @@
-// The bot's page tools (spec section 19): save_page writes one of its pages as HTML with its data and shows it as a card
-// in the chat; read_page reads one back before a change, or lists the bot's pages. Copied from the Worker's BotObject
-// (#libraryTools, its first two tools); their edges changed to `Database` in the account's scope, and the page's card
-// written in the same transaction as the page.
+// The bot's page tools: save_page writes one of its pages as HTML with its data and shows it as a card in the chat;
+// read_page reads one back before a change, or lists the bot's pages. The page's card is written in the same
+// transaction as the page.
 import type { Page } from "@knightcode/bots-protocol";
 import type { Database, Sql } from "@knightcode/bots-ports";
 import { defineTool, type ToolRegistration } from "@knightcode/durable";

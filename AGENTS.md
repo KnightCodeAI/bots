@@ -14,7 +14,7 @@ Bun workspaces. Source runs directly under Node or Bun; there is no build step f
 | --- | --- |
 | `apps/bots/web` | The web app (Vite + React), mounting `BotsApp` from `packages/bots-ui` |
 | `apps/bots/computer` | The user's computer image (Ubuntu, the env daemon, the bridge) |
-| `apps/bots/docs` | Specs and plans |
+| `apps/bots/docs` | The help pages and the invariants record |
 | `apps/bots-api` | The API server (Node) |
 | `apps/bots-worker` | The background worker (Node) |
 | `apps/bots-evals` | Evals for the bots' decisions and replies |

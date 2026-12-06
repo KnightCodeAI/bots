@@ -1,7 +1,7 @@
-// Holds the KnightCode Bots server packages to their layering (apps/bots/docs/plans/node-runtime.md, section 7.2, and
-// the layout it follows). Walks every tracked source file of those packages, reads its imports, and fails on any that
-// crosses a boundary. Old violations that predate a rule are frozen in bots-import-boundaries.allowlist.json with a
-// reason; anything new fails. Run: node --test scripts/checks/bots-import-boundaries.test.mjs
+// Holds the KnightCode Bots server packages to their layering. Walks every tracked source file of those packages, reads
+// its imports, and fails on any that crosses a boundary. Old violations that predate a rule are frozen in
+// bots-import-boundaries.allowlist.json with a reason; anything new fails. Run: node --test
+// scripts/checks/bots-import-boundaries.test.mjs
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";

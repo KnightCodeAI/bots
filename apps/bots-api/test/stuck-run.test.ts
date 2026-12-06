@@ -1,7 +1,6 @@
-// The stuck guard on Node (node-runtime.md section 11.17), against a real Postgres (skipped without
-// BOTS_TEST_DATABASE_URL) and the fake model server: a run whose model does not answer is reported once at 15 quiet
-// minutes and stopped at 45. The bot alarm job's check is called here on a moved clock, from outside the process that
-// holds the bot. From the Worker's stuck-run.test.ts.
+// The stuck guard, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL) and the fake model server: a run
+// whose model does not answer is reported once at 15 quiet minutes and stopped at 45. The bot alarm job's check is
+// called here on a moved clock, from outside the process that holds the bot.
 import { checkStuck, STUCK_REMIND_MS, STUCK_STOP_MS } from "@knightcode/bots-adapters";
 import { scopedDatabase } from "@knightcode/bots-db";
 import { testServerUrl } from "@knightcode/bots-db/testing";

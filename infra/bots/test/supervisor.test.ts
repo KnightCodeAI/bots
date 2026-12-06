@@ -1,6 +1,6 @@
 // The computer supervisor with the Docker provider in front of it: a fake Docker engine (the Engine API calls the
 // supervisor makes) and a fake bridge (its health check and the env WebSocket) stand in for Docker and the computer.
-// The real image is checked by starting a computer in the compose stack (node-runtime.md, 11.14).
+// The real image is checked by starting a computer in the compose stack.
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { DockerComputerProvider } from "@knightcode/bots-adapters/providers/computer/docker";

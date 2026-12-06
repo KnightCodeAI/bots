@@ -1,8 +1,8 @@
--- Approvals and actions (spec section 24) and the host's entries in a bot's thread (cards), for node-runtime.md phase
--- 3b. Every outward write is an `actions` row before it is sent; an approval holds the digest of the exact action and is
--- consumed once under a row lock, so two devices answering together, in any processes, allow it once. A delivery
--- claims the action (state `unknown`, `sending_until` set) with a conditional UPDATE before it sends: no other delivery
--- touches it until the send settles or the claim lapses, and an outcome lost mid-send is never sent again blindly.
+-- Approvals and actions and the host's entries in a bot's thread (cards). Every outward write is an `actions` row
+-- before it is sent; an approval holds the digest of the exact action and is consumed once under a row lock, so two
+-- devices answering together, in any processes, allow it once. A delivery claims the action (state `unknown`,
+-- `sending_until` set) with a conditional UPDATE before it sends: no other delivery touches it until the send settles
+-- or the claim lapses, and an outcome lost mid-send is never sent again blindly.
 
 CREATE TABLE actions (
   id text PRIMARY KEY,
@@ -44,7 +44,7 @@ CREATE TABLE host_entries (
 );
 CREATE INDEX host_entries_by_bot ON host_entries (bot_id, created_at, id);
 
--- Whether outside text started or entered a run (spec sections 13 and 24); the first mark's source stays.
+-- Whether outside text started or entered a run; the first mark's source stays.
 CREATE TABLE provenance (
   account_id text NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
   bot_id text NOT NULL REFERENCES bots (id) ON DELETE CASCADE,

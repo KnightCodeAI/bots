@@ -1,8 +1,7 @@
-// Copied from the Worker's memory/context-rules.ts unchanged apart from this line.
-// Context assembled by rules (spec section 6): before each request, recent exchanges go in full and older ones are
-// shortened, with no model call, so a long thread reaches a paid summary only when even this does not fit. Only text
-// is shortened: every message, tool call and tool result stays, so call/result pairing and the cached prefix's
-// structure are kept. What was cut stays reachable with read_history.
+// Context assembled by rules: before each request, recent exchanges go in full and older ones are shortened, with no
+// model call, so a long thread reaches a paid summary only when even this does not fit. Only text is shortened: every
+// message, tool call and tool result stays, so call/result pairing and the cached prefix's structure are kept. What was
+// cut stays reachable with read_history.
 import type { Message } from "@knightcode/ai";
 
 /** The newest messages always go in full. */

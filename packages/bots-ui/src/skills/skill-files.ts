@@ -1,8 +1,7 @@
 // A skill's files on this device: where an added file goes, how a file is shown, and reading files and zips into the
-// uploads the Worker takes. The Worker checks every path and limit again; these checks only say so sooner.
+// uploads the API takes. The API checks every path and limit again; these checks only say so sooner.
 import type { SkillFile, SkillFileUpload } from "@knightcode/bots-protocol";
 
-/** As the Worker's limits (apps/bots/src/skills/files.ts). */
 export const SKILL_FILE_MAX = 1024 * 1024;
 export const SKILL_FILES_MAX = 100;
 export const SKILL_BYTES_MAX = 10 * 1024 * 1024;
@@ -53,8 +52,8 @@ export const imageType = (path: string) => {
 };
 
 /**
- * Why `path` cannot be a file of the skill, or undefined when it can: the same rules the Worker keeps (relative, no
- * "." or "..", no SKILL.md), said in words for the field.
+ * Why `path` cannot be a file of the skill, or undefined when it can: the same rules the API keeps (relative, no "." or
+ * "..", no SKILL.md), said in words for the field.
  */
 export function pathProblem(path: string): string | undefined {
 	const clean = path.trim();
@@ -87,7 +86,7 @@ export function toBase64(bytes: Uint8Array): string {
 
 export const fromBase64 = (text: string) => Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
 
-/** One file as the Worker takes it: text as is, anything else base64. */
+/** One file as the API takes it: text as is, anything else base64. */
 export function toUpload(path: string, bytes: Uint8Array): SkillFileUpload {
 	const text = decodeText(bytes);
 	return text === undefined ? { path, content: toBase64(bytes), encoding: "base64" } : { path, content: text };

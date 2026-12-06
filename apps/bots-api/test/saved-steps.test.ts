@@ -1,7 +1,7 @@
-// Saved steps on Node, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL), the fake model and the fake
-// computer's steps site (whose refs are new on every visit): a bot does a browser task, saves its steps (the chat says
-// so, a typed password is never kept), and in a later run replays them in one call, each element found again by name;
-// the owner lists and forgets them through the API.
+// Saved steps, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL), the fake model and the fake computer's
+// steps site (whose refs are new on every visit): a bot does a browser task, saves its steps (the chat says so, a typed
+// password is never kept), and in a later run replays them in one call, each element found again by name; the owner
+// lists and forgets them through the API.
 import { FakeComputerProvider } from "@knightcode/bots-adapters/testing";
 import { grantCredits } from "@knightcode/bots-core/billing";
 import { scopedDatabase } from "@knightcode/bots-db";

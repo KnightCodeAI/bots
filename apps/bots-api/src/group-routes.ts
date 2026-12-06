@@ -1,6 +1,5 @@
-// The group routes (spec section 11): the account's group chats (members, lead, turn budget, sidebar flags) and their
-// threads, and the exchange behind a bot's "Messaged"/"Message from" row. Copied from the Worker's api/groups.ts and
-// the bot object's `exchange`; their edges changed to bots-core's groups in the account's scope.
+// The group routes: the account's group chats (members, lead, turn budget, sidebar flags) and their threads, and the
+// exchange behind a bot's "Messaged"/"Message from" row.
 import type { Principal } from "@knightcode/bots-core/auth";
 import { AccountState } from "@knightcode/bots-core/account";
 import { ownedBot } from "@knightcode/bots-core/bots";

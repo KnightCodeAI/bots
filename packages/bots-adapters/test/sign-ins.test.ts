@@ -1,6 +1,6 @@
-// Website sign-ins across replicas (node-runtime.md 4.1), against a real Postgres (skipped without
-// BOTS_TEST_DATABASE_URL). Two "processes" each have their own pool and fanout over one database: the login runs in
-// the one the page's begin reached, and the page's later poll, pasted code and cancel may land on either.
+// Website sign-ins across replicas, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL). Two "processes"
+// each have their own pool and fanout over one database: the login runs in the one the page's begin reached, and the
+// page's later poll, pasted code and cancel may land on either.
 import type { AuthInteraction } from "@knightcode/ai";
 import { openFanout, type Fanout } from "@knightcode/bots-db";
 import { createTestDatabase, type TestDatabase, testServerUrl } from "@knightcode/bots-db/testing";

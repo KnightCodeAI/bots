@@ -1,8 +1,7 @@
-// Entries the host writes into a bot's thread beside the model's transcript (spec section 6): cards (an approval, a
-// question, a takeover request, a settings change another bot made, a skill draft, a secret request, a suggestion, a
-// helper's progress), "Messaged <bot>" rows, and events. The live view merges them with the transcript by time; a card
-// that changes (answered, undone, saved) changes in place. Copied from the Worker's bot/host-entries.ts; its edge
-// changed from the bot object's SQLite (written through durable's queue) to the account's Postgres scope.
+// Entries the host writes into a bot's thread beside the model's transcript: cards (an approval, a question, a takeover
+// request, a settings change another bot made, a skill draft, a secret request, a suggestion, a helper's progress),
+// "Messaged <bot>" rows, and events. The live view merges them with the transcript by time; a card that changes
+// (answered, undone, saved) changes in place.
 import type { Card, Entry } from "@knightcode/bots-protocol";
 import type { Sql } from "@knightcode/bots-ports";
 

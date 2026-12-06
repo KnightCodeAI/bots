@@ -1,6 +1,6 @@
-// Mail addresses (spec section 10): an account has one address, its handle at the mail domain (MAIL_DOMAIN,
-// node-runtime.md 7.1), and its bots share it. Each bot sends from it under its own name, and the account's address
-// tagged with a bot ("raghav+ada@domain") always reaches that bot: replies to its mail go there.
+// Mail addresses: an account has one address, its handle at the mail domain, and its bots share it. Each bot sends from
+// it under its own name, and the account's address tagged with a bot ("raghav+ada@domain") always reaches that bot:
+// replies to its mail go there.
 import type { Sql } from "@knightcode/bots-ports";
 
 /** The domain until the owner sets MAIL_DOMAIN. */

@@ -1,7 +1,5 @@
-// The routines' routes (spec section 12): a bot's routines and their runs in Activity, a test run, a webhook's URL,
-// and the cost of a watch. Copied from the Worker's api/work.ts (listRoutines to stopRun) and the BotObject methods
-// behind them; their edges changed from the bot object to bots-core's routines in the account's scope and the
-// routines' firing on Node. Each change re-indexes the routine's events and re-arms its bot's alarm.
+// The routines' routes: a bot's routines and their runs in Activity, a test run, a webhook's URL, and the cost of a
+// watch. Each change re-indexes the routine's events and re-arms its bot's alarm.
 import { type BotRoutinesConfig, dispatchEvent, fireRoutine, rearmBot, routinesChanged, stopCodingRun, wakeRun } from "@knightcode/bots-adapters";
 import { codingClientRuns, codingRun } from "@knightcode/bots-core/runs";
 import { accountAllows } from "@knightcode/bots-core/billing";
@@ -71,7 +69,7 @@ async function changed(deps: RouteDependencies, principal: Principal, botId: str
 	if (appEvents) void deps.connectorRoutes.connectors(principal.accountId).syncAppTriggers();
 }
 
-/** Hours of computer a day a file or command watch may cost (the Worker's watch.ts; a check keeps it up 10 minutes). */
+/** Hours of computer a day a file or command watch may cost (a check keeps it up 10 minutes). */
 const computerHoursPerDay = (everyMinutes: number) => Math.round(((24 * 60) / Math.max(everyMinutes, 60)) * (10 / 60) * 10) / 10;
 
 export const ROUTINE_HANDLERS: Handlers = {

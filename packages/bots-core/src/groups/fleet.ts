@@ -1,10 +1,9 @@
-// The management tools (spec section 11), every bot's: list the user's bots and groups, create
-// a bot, create and edit groups, organize the sidebar, edit a managed bot's profile, replace its instructions (passing
-// the version read), set its model, and schedule a routine for it. A bot manages only bots it created or the user
-// assigned to it. Replacing instructions or changing a model always asks the owner, with the full change, in every
-// mode. The tools are offered only in runs the user started (the holder narrows the conversation's tools otherwise).
-// They cannot delete bots, read or change credentials, or touch other bots. Copied from the Worker's team/fleet.ts;
-// only its imports changed.
+// The management tools, every bot's: list the user's bots and groups, create a bot, create and edit groups, organize
+// the sidebar, edit a managed bot's profile, replace its instructions (passing the version read), set its model, and
+// schedule a routine for it. A bot manages only bots it created or the user assigned to it. Replacing instructions or
+// changing a model always asks the owner, with the full change, in every mode. The tools are offered only in runs the
+// user started (the holder narrows the conversation's tools otherwise). They cannot delete bots, read or change
+// credentials, or touch other bots.
 import { defineTool } from "@knightcode/durable";
 import { arr, bool, num, obj, opt, str } from "@knightcode/schema";
 import { type GateResult, gateResult } from "../actions/action-tools.ts";

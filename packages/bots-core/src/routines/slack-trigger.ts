@@ -1,7 +1,6 @@
-// Slack events (spec section 12), through the same Slack app as the channel: a mention, a message containing a
-// keyword, an emoji reaction (optionally only the user's own) or any message, in a chosen channel or any the app is in.
-// Copied from the Worker's routines/slack-events.ts; the request's signature is checked once by the hook
-// (`verifySlack`), which hands the body to the channels and to this.
+// Slack events, through the same Slack app as the channel: a mention, a message containing a keyword, an emoji reaction
+// (optionally only the user's own) or any message, in a chosen channel or any the app is in. The request's signature is
+// checked once by the hook (`verifySlack`), which hands the body to the channels and to this.
 import type { Trigger } from "@knightcode/bots-protocol";
 import { asOutsideText, type TriggerEvent, type TriggerMatch } from "./triggers.ts";
 

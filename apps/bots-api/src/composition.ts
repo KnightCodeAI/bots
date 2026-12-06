@@ -58,9 +58,9 @@ export interface ApiComposition {
 	kek: CryptoKey;
 	/** Adapters that deliver outward actions, by tool, in place of the built-in ones (tests). */
 	adapters?: ReadonlyMap<string, WriteAdapter>;
-	/** Connectors (spec section 9): the integration provider, the hosts that may be private, the panels' origin. */
+	/** Connectors: the integration provider, the hosts that may be private, the panels' origin. */
 	connectors: ConnectorSettings;
-	/** Chat apps and mail (spec section 10): Telegram, Slack, the mail provider and domain, the inbound mail secret. */
+	/** Chat apps and mail: Telegram, Slack, the mail provider and domain, the inbound mail secret. */
 	channels: ChannelSettings;
 	/** Routine events: the GitHub App and the integration provider's event secret. */
 	events: EventSettings;

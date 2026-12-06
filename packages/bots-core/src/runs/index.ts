@@ -1,5 +1,4 @@
-// The runs topic (spec section 12): coding runs, their settings and sign-ins, and the script and token a run on the
-// computer carries.
+// The runs topic: coding runs, their settings and sign-ins, and the script and token a run on the computer carries.
 export {
 	type CodingModel,
 	codingCredential,

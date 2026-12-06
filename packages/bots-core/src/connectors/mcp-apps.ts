@@ -1,8 +1,8 @@
-// MCP App panels (spec section 9): an app's interactive UI resource is served from a separate sandbox origin, never
-// from the app's own, under a strict content security policy: no network access of its own, no framing except by
-// KnightCode Bots, and only inline or HTTPS scripts and styles. The panel talks to the app over postMessage, which the
-// client checks against this origin. Copied from the Worker's connectors/mcp-apps.ts; the sandbox origin may be set
-// (SANDBOX_ORIGIN) where the app's host has no sibling domain, as in local development.
+// MCP App panels: an app's interactive UI resource is served from a separate sandbox origin, never from the app's own,
+// under a strict content security policy: no network access of its own, no framing except by KnightCode Bots, and only
+// inline or HTTPS scripts and styles. The panel talks to the app over postMessage, which the client checks against this
+// origin. The sandbox origin may be set (SANDBOX_ORIGIN) where the app's host has no sibling domain, as in local
+// development.
 import { base64url, fromBase64url, hmac, hmacVerify } from "../auth/util.ts";
 
 /** A panel's HTML is stored once per distinct body, up to this size. */

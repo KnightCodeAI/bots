@@ -1,8 +1,7 @@
 // A bot's coding runs: which card shows each, the hold that keeps the computer awake for it, and where it got to. A run
 // is live from start until it opens a pull request, finds nothing to change, fails or is stopped; a finished run never
-// moves again, in any process (the move is one conditional update). Activity lists them as the bot's long work.
-// Copied from the Worker's coding/runs.ts, the repository parsing of coding/github.ts and the BotObject's
-// #codingClientRuns; their edge changed from the bot's own SQLite to `coding_runs` rows in the account's scope.
+// moves again, in any process (the move is one conditional update). Activity lists them as the bot's long work. Runs
+// are `coding_runs` rows in the account's scope.
 import type { Run } from "@knightcode/bots-protocol";
 import type { Sql } from "@knightcode/bots-ports";
 import { hostEntry } from "../threads/host-entries.ts";

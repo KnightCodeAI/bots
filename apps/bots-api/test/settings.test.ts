@@ -1,8 +1,7 @@
-// The account's model and network settings on Node (node-runtime.md section 11.17), against a real Postgres (skipped
-// without BOTS_TEST_DATABASE_URL) and the fake model server: backup models (only the account's own, each once) and a run
-// that carries on with the backup when the bot's model fails, or says what failed when there is none; home routing,
-// Tailscale and 1Password's settings. From the Worker's backup-models.test.ts (its first two cases; the thinking-level
-// case's rule is the first case's), with the run driven through the fake model server, which now refuses on request.
+// The account's model and network settings, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL) and the
+// fake model server: backup models (only the account's own, each once) and a run that carries on with the backup when
+// the bot's model fails, or says what failed when there is none; home routing, Tailscale and 1Password's settings. The
+// run is driven through the fake model server, which refuses on request.
 import { testServerUrl } from "@knightcode/bots-db/testing";
 import type { Bot, HomeRouting, Tailscale } from "@knightcode/bots-protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

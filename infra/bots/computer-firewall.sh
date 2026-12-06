@@ -1,9 +1,9 @@
 #!/bin/sh
-# The host firewall for Docker computers (spec section 7). Each computer's network has a host interface named kcb-*
-# (the supervisor names it). New connections from a computer to private, shared and link-local addresses, to this
-# host, and to mail ports are dropped, so a program that goes around the image's own guard (a static binary, say) is
-# still held. Its own network (the supervisor, behind its token) and the internet stay reachable; mining pools are
-# refused by name in the image's guard.
+# The host firewall for Docker computers. Each computer's network has a host interface named kcb-* (the supervisor names
+# it). New connections from a computer to private, shared and link-local addresses, to this host, and to mail ports are
+# dropped, so a program that goes around the image's own guard (a static binary, say) is still held. Its own network
+# (the supervisor, behind its token) and the internet stay reachable; mining pools are refused by name in the image's
+# guard.
 #
 # Run as root after Docker starts: install.sh does it. Rerunning replaces the rules. The rules do not survive a reboot
 # by themselves: run it again from a boot unit, or save them with the distribution's iptables persistence.

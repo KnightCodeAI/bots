@@ -1,8 +1,8 @@
-// The owner's writing style, learned from their sent email when Gmail connects (spec section 6). Their recent sent mail
-// is read once, without quoted replies, forwards, signatures or automated mail, and a model writes one paragraph about
-// style only (tone, length, greetings and sign-offs, languages, formatting), never facts, names, addresses or quotes.
-// It is kept as a shared note every bot reads, labelled as learned from sent email, so drafts sound like the owner. A
-// style note the owner wrote themselves is never replaced.
+// The owner's writing style, learned from their sent email when Gmail connects. Their recent sent mail is read once,
+// without quoted replies, forwards, signatures or automated mail, and a model writes one paragraph about style only
+// (tone, length, greetings and sign-offs, languages, formatting), never facts, names, addresses or quotes. It is kept
+// as a shared note every bot reads, labelled as learned from sent email, so drafts sound like the owner. A style note
+// the owner wrote themselves is never replaced.
 import { redactSecrets } from "./redact.ts";
 import type { Helper } from "./recall.ts";
 

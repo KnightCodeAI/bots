@@ -1,7 +1,7 @@
 #!/bin/bash
 # One bot's desktop, run as that bot's OS user: an Xvfb display, an XFCE desktop like a person's (a panel with the
 # applications menu, Chrome, files, a terminal, open windows and a clock), and a VNC server bound to loopback (the
-# bridge carries it to the Worker's screen proxy). Usage: session.sh <display number> <vnc port>
+# bridge carries it to the API's screen proxy). Usage: session.sh <display number> <vnc port>
 # The display takes only clients holding its cookie, which lives in the bot's own home (mode 600): another bot's user
 # cannot open it through the shared X11 socket.
 set -euo pipefail

@@ -1,5 +1,5 @@
-// Standing grants (spec section 24): what a routine may do when outside text starts or enters its run. Only the owner
-// sets one; outside text never creates or widens it. Copied from the Worker's bot/grants.ts unchanged.
+// Standing grants: what a routine may do when outside text starts or enters its run. Only the owner sets one; outside
+// text never creates or widens it.
 import type { Grant } from "@knightcode/bots-protocol";
 import type { ActionIntent } from "../actions/actions.ts";
 

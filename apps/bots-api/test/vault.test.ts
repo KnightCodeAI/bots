@@ -1,10 +1,5 @@
-// The vault on Node (node-runtime.md section 11), against a real Postgres (skipped without BOTS_TEST_DATABASE_URL),
-// through bots-api's routes and bots-core's vault functions in the account's scope. Copied from the Worker's tests:
-// user.test.ts (a vault value never comes back through the API; a shared OAuth credential refreshes once for two
-// concurrent callers), vault-depth.test.ts (a login's field names listed without opening it, the vault's limits, the
-// shell's command variables only), security-log.test.ts (credentials and provider keys in words, without values) and
-// api.test.ts (provider keys, the settings a provider needs, enrollments, website sign-ins, the default model filled
-// from the newest provider, sign-ins marked on models). New: another account sees none of it, and a website sign-in
+// The vault, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL), through bots-api's routes and
+// bots-core's vault functions in the account's scope. New: another account sees none of it, and a website sign-in
 // answered and read through a second bots-api process.
 import type { AuthInteraction } from "@knightcode/ai";
 import { defaultModelPerProvider } from "@knightcode/ai/default-models";

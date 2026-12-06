@@ -1,6 +1,6 @@
 // The E2B provider against an in-memory E2B. A sandbox's deadline is fixed when it is set: work inside the sandbox does
-// not move it, and a sandbox that reaches it pauses. From the Worker's e2b-computer.test.ts, case by case; the handle is
-// stored by the caller, so a rebuild meanwhile comes from another process's provider over the same store.
+// not move it, and a sandbox that reaches it pauses. The handle is stored by the caller, so a rebuild meanwhile comes
+// from another process's provider over the same store.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { type E2BHandle, E2BComputerProvider } from "../src/providers/computer/e2b/index.ts";
 
@@ -14,7 +14,7 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-it("a sandbox nobody refreshes pauses within ten minutes, so a lost computer object stops paying soon", async () => {
+it("a sandbox nobody refreshes pauses within ten minutes, so a lost computer stops paying soon", async () => {
 	const e2b = e2bRuntime();
 	await e2b.provider.provision("account");
 	await vi.advanceTimersByTimeAsync(10 * MINUTE + 1_000);

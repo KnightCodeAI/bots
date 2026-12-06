@@ -1,6 +1,6 @@
-// The memory the bot always sees (spec section 6): the notes index, one line per note and never its content, then the
-// open work. It renders as the last prompt section, after the stable instructions, so changing memory leaves the
-// provider's cached prefix intact. Copied from the Worker's memory/index-file.ts; the store's reads became async.
+// The memory the bot always sees: the notes index, one line per note and never its content, then the open work. It
+// renders as the last prompt section, after the stable instructions, so changing memory leaves the provider's cached
+// prefix intact.
 import type { NotesStore } from "./notes.ts";
 import type { OpenWork } from "./open-work.ts";
 

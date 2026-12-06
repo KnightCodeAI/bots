@@ -1,6 +1,6 @@
 // Tools from the MCP servers KnightCode reaches itself (the shipped servers and the owner's own): deferred definitions
-// behind tool_search, each call decided by the app's permissions and the bot's approval gate, like every other app tool.
-// Copied from the Worker's connectors/mcp-tools.ts.
+// behind tool_search, each call decided by the app's permissions and the bot's approval gate, like every other app
+// tool.
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import type { ActionIntent } from "../actions/actions.ts";
 import { DESTRUCTIVE_REASON } from "./permissions.ts";

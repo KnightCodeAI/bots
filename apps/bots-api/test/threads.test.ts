@@ -1,9 +1,8 @@
-// The owner's actions on a thread on Node (node-runtime.md section 11.17), against a real Postgres (skipped without
-// BOTS_TEST_DATABASE_URL) and the fake model server: reactions in a bot's chat and in a group, clearing the chat (cards
-// and their inbox items close, nothing older shows, the next answer stands alone), a skill draft saved or discarded, a
-// requested secret added (sealed in the vault, never shown to the bot) or declined, the bot's own settings change
-// undone from its card, and link previews and site icons. From the Worker's clear-chat.test.ts and link-preview.test.ts,
-// and the bot object's answerCard cases.
+// The owner's actions on a thread, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL) and the fake model
+// server: reactions in a bot's chat and in a group, clearing the chat (cards and their inbox items close, nothing older
+// shows, the next answer stands alone), a skill draft saved or discarded, a requested secret added (sealed in the
+// vault, never shown to the bot) or declined, the bot's own settings change undone from its card, and link previews and
+// site icons.
 import { addCard, decodeEntities, hostEntries } from "@knightcode/bots-core/threads";
 import { vaultList } from "@knightcode/bots-core/vault";
 import { scopedDatabase } from "@knightcode/bots-db";

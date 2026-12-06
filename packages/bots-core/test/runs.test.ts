@@ -1,6 +1,5 @@
 // Coding runs, the pure parts: repositories, branch names and titles as GitHub and people write them, the rules and
-// script a run carries, and the run token (one run, refused when changed or expired). From the Worker's
-// coding.test.ts (its first two cases), unchanged apart from the imports.
+// script a run carries, and the run token (one run, refused when changed or expired).
 import { expect, it } from "vitest";
 import { parseRepo } from "../src/runs/coding-runs.ts";
 import { branchFor, CLOUD_AUTH_EXTENSION, RUN_SCRIPT, runRules, titleFor } from "../src/runs/run-script.ts";

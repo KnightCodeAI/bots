@@ -1,8 +1,6 @@
-// The inbox's edges (spec sections 15 and 20): an item added or cleared tells the account's clients whether its bot now
-// waits on the owner; a bot finishing or needing input pushes to the owner's devices, held while they are active and
-// sent as one push once they are away (`push-flush:<account>`, due when their activity runs out). Copied from the
-// user object's inbox and notification methods (inboxAdd to badgeCount); their edges changed to the account's
-// Postgres scope, the account events and the worker's job.
+// The inbox's edges: an item added or cleared tells the account's clients whether its bot now waits on the owner; a bot
+// finishing or needing input pushes to the owner's devices, held while they are active and sent as one push once they
+// are away (`push-flush:<account>`, due when their activity runs out).
 import { AccountState } from "@knightcode/bots-core/account";
 import { SettingsStore } from "@knightcode/bots-core/bots";
 import {

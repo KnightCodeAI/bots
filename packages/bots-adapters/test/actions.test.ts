@@ -1,9 +1,5 @@
-// Actions and approvals on Node (node-runtime.md section 11), against a real Postgres (skipped without
-// BOTS_TEST_DATABASE_URL). Copied from the Worker's test/actions.test.ts, case by case, with the bot object's SQLite
-// replaced by the account's Postgres scope and two answers or deliveries coming from two processes' pools, as two
-// copies of the image would make them; and review-fixes.test.ts "3: overlapping deliveries of a reconcilable action
-// send it once" and "5: an approved action that failed to send is delivered again" (by the backup delivery job
-// instead of the object's alarm).
+// Actions and approvals, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL). Answers and deliveries come
+// from two processes' pools, as two copies of the image would make them.
 import {
 	type ActionIntent,
 	getAction,

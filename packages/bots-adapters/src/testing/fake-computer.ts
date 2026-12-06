@@ -1,7 +1,7 @@
-// Tests only. A computer provider that keeps the computer's state in memory and models what the image guarantees: one OS
-// user per bot, homes readable only by their owner, a group-writable shared folder. Its transports are simple shells
-// over that model (`read`/`write` commands), enough to test the computer's life and isolation rules. Copied from the
-// Worker's computer/provider.ts (FakeComputerProvider); its VNC server is a channel, and screen URLs are the screens'.
+// Tests only. A computer provider that keeps the computer's state in memory and models what the image guarantees: one
+// OS user per bot, homes readable only by their owner, a group-writable shared folder. Its transports are simple shells
+// over that model (`read`/`write` commands), enough to test the computer's life and isolation rules. Its VNC server is
+// a channel, and screen URLs are the screens'.
 import type { Transport } from "@knightcode/env";
 import {
 	type BrowserRequest,

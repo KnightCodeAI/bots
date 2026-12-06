@@ -2,8 +2,7 @@
 // behind the token the computer issued. It runs knightcode-env as each bot's OS user, drives each bot's Chrome and
 // desktop, exports and imports the workspace, and runs the setup script. A provider only says how the machine starts,
 // sleeps and stops, how to reach that port, and how to open a WebSocket to it (with the headers the machine needs).
-// Copied from the Worker's computer/bridged.ts; its edge changed from Workers' `fetch` upgrade to a socket the provider
-// opens, screen URLs are issued by the computers' screens, and VNC is a channel over the bridge's socket.
+// Screen URLs are issued by the computers' screens, and VNC is a channel over the bridge's socket.
 import { type Transport, webSocketTransport } from "@knightcode/env";
 import type {
 	BrowserRequest,

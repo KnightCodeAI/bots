@@ -1,7 +1,7 @@
 // The WebSocket endpoints of bots-api on the node HTTP server: an upgrade to a path that names a socket is handed to
 // `ws` and served; any other upgrade is refused. The UI's socket (`/api/socket`), a bot's own socket
-// (`/api/bots/<id>/socket`) and a computer screen (`/api/computer/screen/<token>`, binary VNC frames) are served here;
-// the desktop link joins with the desktop sign-in in phase 3b.
+// (`/api/bots/<id>/socket`) a computer screen (`/api/computer/screen/<token>`, binary VNC frames) and the desktop app's
+// link (`/api/desktop/<account>/link`) are served here.
 import type { IncomingMessage, Server } from "node:http";
 import type { Duplex } from "node:stream";
 import { type DesktopLinkDeps, desktopLink, type Screens } from "@knightcode/bots-adapters";

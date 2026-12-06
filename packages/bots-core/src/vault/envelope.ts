@@ -1,6 +1,6 @@
-// Envelope encryption (spec section 21): each record has its own AES-256-GCM data key, stored wrapped by the
-// key-encryption key (AES-KW). Every seal uses a fresh random 96-bit IV and binds the record's id as additional
-// authenticated data, so a sealed value moved to another record does not open. Web Crypto only.
+// Envelope encryption: each record has its own AES-256-GCM data key, stored wrapped by the key-encryption key (AES-KW).
+// Every seal uses a fresh random 96-bit IV and binds the record's id as additional authenticated data, so a sealed
+// value moved to another record does not open. Web Crypto only.
 import { base64url, fromBase64url } from "../auth/util.ts";
 
 const VERSION = "v1";

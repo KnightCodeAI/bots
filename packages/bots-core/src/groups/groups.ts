@@ -1,7 +1,6 @@
-// Group chats as the client sees them (spec section 11): the group (members, lead, turn budget) with its sidebar flags,
-// and its thread from the group's messages (the user's, each bot's under its own name, the group's own notes) and the
-// turns a bot passed on or let time out, in time order. Copied from the Worker's api/groups.ts (its queries) and
-// team/group-view.ts; their edges changed from D1 to `Sql` in the account's scope.
+// Group chats as the client sees them: the group (members, lead, turn budget) with its sidebar flags, and its thread
+// from the group's messages (the user's, each bot's under its own name, the group's own notes) and the turns a bot
+// passed on or let time out, in time order.
 import type { ConversationView, Entry, Group } from "@knightcode/bots-protocol";
 import type { Sql } from "@knightcode/bots-ports";
 import { AccountState, type GroupFlags } from "../account/state.ts";

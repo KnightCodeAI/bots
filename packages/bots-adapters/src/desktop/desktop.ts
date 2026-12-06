@@ -1,6 +1,6 @@
-// The owner's own computer from any process (spec section 14): whether the desktop app is linked, a command run on it,
-// and an HTTP request over a connection it makes (a local model server). Each goes through the relay to the process
-// holding the desktop's socket. Copied from the Worker's user object (desktopOnline, desktopExec, #tunnelFetch).
+// The owner's own computer from any process: whether the desktop app is linked, a command run on it, and an HTTP
+// request over a connection it makes (a local model server). Each goes through the relay to the process holding the
+// desktop's socket.
 import {
 	type ExecResult,
 	HttpResponseReader,

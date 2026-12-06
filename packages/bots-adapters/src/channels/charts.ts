@@ -1,6 +1,5 @@
-// Chart pictures: the chart's SVG drawn to a PNG with resvg (its WebAssembly build), in the app's own font. Copied from
-// the Worker's charts/render.ts; its edge changed from the Worker's bundled wasm and font imports to the same files
-// read from the installed packages once per process.
+// Chart pictures: the chart's SVG drawn to a PNG with resvg (its WebAssembly build), in the app's own font. The wasm
+// and font files are read from the installed packages once per process.
 import { answerCardsAsText } from "@knightcode/bots-protocol";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";

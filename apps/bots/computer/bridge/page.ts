@@ -1,10 +1,10 @@
-// What one browser request does on a page, over an open DevTools session: snapshots with element references
-// (backend node ids), acting on a reference, navigation, and fills whose fields are masked so screenshots never
-// show them. Snapshots never include field values. Nothing here needs Bun, so the Worker tests can drive it.
-// Beyond the first page: reading more of a long page or one part of it, the frames inside a page, a step's result as
-// what changed on the page, waiting for text or an address, a picture of the page or one element, JavaScript in the
-// page (never on a page holding a filled login), file uploads, downloads, a security check named as one, and a site's
-// own sign-in prompt (HTTP sign-in) filled from the vault. Tabs and recovering a stuck page are in browser.ts.
+// What one browser request does on a page, over an open DevTools session: snapshots with element references (backend
+// node ids), acting on a reference, navigation, and fills whose fields are masked so screenshots never show them.
+// Snapshots never include field values. Nothing here needs Bun, so Node tests can drive it. Beyond the first page:
+// reading more of a long page or one part of it, the frames inside a page, a step's result as what changed on the page,
+// waiting for text or an address, a picture of the page or one element, JavaScript in the page (never on a page holding
+// a filled login), file uploads, downloads, a security check named as one, and a site's own sign-in prompt (HTTP
+// sign-in) filled from the vault. Tabs and recovering a stuck page are in browser.ts.
 import { readdirSync, statSync } from "node:fs";
 
 /** What one step does to a ref. */

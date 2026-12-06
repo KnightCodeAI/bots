@@ -1,6 +1,5 @@
-// Screen capabilities (spec section 7): a bot's screen is reached through a short-lived, revocable URL the Worker
-// issues. View and control are separate capabilities; a view connection's input never reaches the computer.
-// Copied from the Worker's computer/screens.ts unchanged.
+// Screen capabilities: a bot's screen is reached through a short-lived, revocable URL the API issues. View and control
+// are separate capabilities; a view connection's input never reaches the computer.
 import { base64url, fromBase64url, hmac, hmacVerify, randomToken } from "../auth/util.ts";
 
 export type ScreenMode = "view" | "control";
@@ -9,7 +8,7 @@ export interface ScreenGrant {
 	accountId: string;
 	botId: string;
 	mode: ScreenMode;
-	/** The computer object's name, when it is a bot's own computer; absent for the account's shared one. */
+	/** The computer's name, when it is a bot's own computer; absent for the account's shared one. */
 	computer?: string;
 	expiresAt: number;
 	nonce: string;
@@ -31,7 +30,7 @@ export async function issueScreenToken(
 	return { token: `${payload}.${await hmac(secret, `screen:${payload}`)}`, grant: full };
 }
 
-/** The grant a token carries, if genuine and unexpired. Revocation is the computer object's check. */
+/** The grant a token carries, if genuine and unexpired. Revocation is the computers' check. */
 export async function verifyScreenToken(
 	secret: string,
 	token: string,
@@ -151,9 +150,9 @@ type RecordedEvent =
 const KEY_NAMES: Record<number, string> = { 0xff0d: "Enter", 0xff09: "Tab", 0xff1b: "Escape" };
 
 /**
- * The owner's input on a control screen, read from the viewer's RFB stream as teaching steps (spec section 18): a
- * click when a button goes down, typed text gathered until the next click or named key, and Enter, Tab and Escape.
- * Passwords never pass here: they go through Protected input.
+ * The owner's input on a control screen, read from the viewer's RFB stream as teaching steps: a click when a button
+ * goes down, typed text gathered until the next click or named key, and Enter, Tab and Escape. Passwords never pass
+ * here: they go through Protected input.
  */
 export class InputRecorder {
 	#buffer = new Uint8Array(0);

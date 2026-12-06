@@ -1,8 +1,5 @@
-// Computer screens, takeover and maintenance on Node (node-runtime.md section 11.16), against a real Postgres (skipped
-// without BOTS_TEST_DATABASE_URL) and the in-memory fake provider, whose VNC server completes the handshake. From the
-// Worker's computer.test.ts: the screen URL, viewer page, module and filter cases, the maintenance cases (review 3.19,
-// the watchdog, a job's step, a rerun after its save, Update) and the cases a screen holds (in and out of view, the
-// owner in control, Stop, two hours awake). The computer object's calls became bots-adapters' computers and screens on
+// Computer screens, takeover and maintenance, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL) and the
+// in-memory fake provider, whose VNC server completes the handshake. It drives bots-adapters' computers and screens on
 // a test clock; a screen's socket is driven through its session (the browser's side is a recording client), and one
 // case opens the page and socket through the server. A screen in view renews its hold every five real minutes; on the
 // test clock its visibility reports renew it.

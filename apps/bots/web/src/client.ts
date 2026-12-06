@@ -1,4 +1,4 @@
-// Builds the API client and socket the UI talks to: the Worker, or the in-memory fake when VITE_FAKE is set.
+// Builds the API client and socket the UI talks to: the API, or the in-memory fake when VITE_FAKE is set.
 import {
 	type ApiClient,
 	createApiClient,
@@ -17,9 +17,9 @@ export interface Client {
 }
 
 /**
- * The Worker's API on this origin (the session cookie signs requests in) and its one realtime socket, which the UI
- * authenticates with a ticket in its first frame. With VITE_FAKE=1, the in-memory fake, seeded with the reference seed
- * when the URL asks for `?seed=reference`.
+ * The API on this origin (the session cookie signs requests in) and its one realtime socket, which the UI authenticates
+ * with a ticket in its first frame. With VITE_FAKE=1, the in-memory fake, seeded with the reference seed when the URL
+ * asks for `?seed=reference`.
  */
 export async function createClient(): Promise<Client> {
 	if (import.meta.env.VITE_FAKE !== "1")

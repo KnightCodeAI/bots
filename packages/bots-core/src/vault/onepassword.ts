@@ -1,7 +1,7 @@
-// 1Password (spec section 21): when a bot needs a login, the owner approves on their own device and 1Password fills
-// it, so neither the bot nor KnightCode stores the password. The integration route (1Password's agent sign-in for
-// personal accounts, or a service account scoped to one vault for business ones) is confirmed with 1Password before it
-// is built (a human task); until then the real route stays behind ONEPASSWORD_AGENT_SIGNIN and the fake backs tests.
+// 1Password: when a bot needs a login, the owner approves on their own device and 1Password fills it, so neither the
+// bot nor KnightCode stores the password. The integration route (1Password's agent sign-in for personal accounts, or a
+// service account scoped to one vault for business ones) is confirmed with 1Password before it is built (a human task);
+// until then the real route stays behind ONEPASSWORD_AGENT_SIGNIN and the fake backs tests.
 
 export type FillStatus = "approved" | "denied" | "pending" | "unavailable";
 

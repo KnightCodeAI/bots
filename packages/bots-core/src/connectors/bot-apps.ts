@@ -1,7 +1,6 @@
-// What a bot knows of the owner's apps (spec section 9): the apps it uses (their tools load with tool_search), the
-// owner's other connected apps it could ask for with use_app, and the line that keeps a request to act "through my
-// Gmail" from being done another way. Copied from the Worker's tools/catalog.ts (appsText) and BotObject (#appsView,
-// #useAppTool); their edges changed from the user object to the account's connectors.
+// What a bot knows of the owner's apps: the apps it uses (their tools load with tool_search), the owner's other
+// connected apps it could ask for with use_app, and the line that keeps a request to act "through my Gmail" from being
+// done another way.
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import { lit, obj, opt, str, union } from "@knightcode/schema";
 import { type Gate, gateResult } from "../actions/action-tools.ts";
@@ -66,9 +65,9 @@ export interface CatalogApp {
 }
 
 /**
- * Asks the owner, with a card, to turn on one of their connected apps for this bot (spec section 9: "asks first").
- * For an app they have not connected, the bot offers it instead: a Connect card in the chat when the name is the app's,
- * or the catalog's closest apps to choose from.
+ * Asks the owner, with a card, to turn on one of their connected apps for this bot. For an app they have not connected,
+ * the bot offers it instead: a Connect card in the chat when the name is the app's, or the catalog's closest apps to
+ * choose from.
  */
 export function useAppTool(deps: {
 	view(): Promise<AppsView>;

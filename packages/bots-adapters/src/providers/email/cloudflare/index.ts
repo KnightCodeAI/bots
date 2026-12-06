@@ -1,6 +1,6 @@
-// The email/cloudflare provider: the mail port over Cloudflare Email Service's REST API (node-runtime.md 4.6), with an
-// API token that may send for the account (CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_EMAIL_API_TOKEN). The from domain
-// must be onboarded to Email Sending. The REST API's names differ from the Workers binding's: `content` is base64.
+// The email/cloudflare provider: the mail port over Cloudflare Email Service's REST API, with an API token that may
+// send for the account (CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_EMAIL_API_TOKEN). The from domain must be onboarded to Email
+// Sending. An attachment's `content` is base64.
 import type { MailSender, OutgoingMail } from "@knightcode/bots-ports";
 
 export interface CloudflareMailConfig {

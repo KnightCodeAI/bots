@@ -1,5 +1,5 @@
 // The bot's alarm: the earliest of the recovery heartbeat while it works, the harness's sleep, and its routines'
-// deadlines. From the Worker's scheduler.test.ts, case by case (`nextAlarm` takes the deadlines as one list).
+// deadlines.
 import { expect, it } from "vitest";
 import { nextAlarm } from "../src/runs/alarm.ts";
 

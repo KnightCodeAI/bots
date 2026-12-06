@@ -1,7 +1,7 @@
 // What a client's frame for a bot does, from either socket: a message (with its reply context and the files the owner
 // attached) goes to the bot's run, steering it while it works; Stop ends the run; an answer to a question or takeover
 // card goes to the bot as a note. Each is committed first and the bot woken where this process is, or told on its work
-// topic (`wakeRun`). Copied from the Worker's BotObject.submit, stop and answerOwnerCard.
+// topic (`wakeRun`).
 import {
 	answerOpenQuestions,
 	answerOwnerCard,

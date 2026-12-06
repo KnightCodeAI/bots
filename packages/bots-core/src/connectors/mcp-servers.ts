@@ -1,10 +1,9 @@
-// MCP servers KnightCode reaches directly (spec section 9): the curated official servers and the ones a user adds.
-// Each has an address and a sign-in: none, a bearer token, a named header, or OAuth (discovery, client registration,
-// PKCE, refresh). Secrets and OAuth tokens are sealed in the account's credential store and never leave this object;
-// every request goes through the guarded fetch. A check connects, lists the tools and records the server's health.
-// Copied from the Worker's connectors/mcp-servers.ts. Its edges changed: the object's documents became the account's
-// documents in Postgres (read in the account's scope, as any process may serve the account), and every request goes
-// through the guarded fetch with the transport the host gives it (Node pins each connection to a checked address).
+// MCP servers KnightCode reaches directly: the curated official servers and the ones a user adds. Each has an address
+// and a sign-in: none, a bearer token, a named header, or OAuth (discovery, client registration, PKCE, refresh).
+// Secrets and OAuth tokens are sealed in the account's credential store and never leave this object; every request goes
+// through the guarded fetch. A check connects, lists the tools and records the server's health. Servers are read in the
+// account's scope, as any process may serve the account, and every request goes through the guarded fetch with the
+// transport the host gives it (Node pins each connection to a checked address).
 import type { Credential, CredentialStore } from "@knightcode/ai";
 import type { ServerAuth, ServerHealth } from "@knightcode/bots-protocol";
 import { McpAuthRequiredError } from "@knightcode/mcp";

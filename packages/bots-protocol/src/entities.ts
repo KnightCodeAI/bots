@@ -1,4 +1,4 @@
-// The records every KnightCode Bots client and the Worker exchange, as TypeBox schemas.
+// The records every KnightCode Bots client and the API exchange, as TypeBox schemas.
 import { type Static, type TSchema, Type } from "typebox";
 import { AvatarSchema } from "./avatars.ts";
 import { RoutineColorSchema } from "./routine-colors.ts";
@@ -136,7 +136,7 @@ export function keptOutAppName(input: string): string | undefined {
 /** A handle, or the bot part of a bot's email address: lowercase letters, digits and hyphens, 3 to 20 characters. */
 export const NAME_PATTERN = /^[a-z0-9-]{3,20}$/;
 
-/** Names no handle or bot address may take (spec section 10). */
+/** Names no handle or bot address may take. */
 export const RESERVED_NAMES: ReadonlySet<string> = new Set([
 	"abuse",
 	"admin",
@@ -519,7 +519,7 @@ export type OpenWorkItem = Static<typeof OpenWorkItemSchema>;
 
 // ─── Routines, triggers and grants ──────────────────────────────────────────
 
-/** What a routine may do when outside text starts its run (spec section 24). */
+/** What a routine may do when outside text starts its run. */
 export const GrantSchema = Type.Object({
 	actions: Type.Array(Type.String()),
 	targets: Type.Array(Type.String()),
@@ -989,7 +989,7 @@ export const ApprovalWhySchema = Type.Object({
 });
 export type ApprovalWhy = Static<typeof ApprovalWhySchema>;
 
-/** A pending decision on one exact action, consumed once (spec section 24). */
+/** A pending decision on one exact action, consumed once. */
 export const ApprovalSchema = Type.Object({
 	id: Id,
 	botId: Id,
@@ -1592,7 +1592,7 @@ export type SearchHit = Static<typeof SearchHitSchema>;
 export const isReminder = (triggers: readonly Trigger[]): boolean =>
 	triggers.length > 0 && triggers.every((t) => t.kind === "schedule" && !t.cron && t.at !== undefined);
 
-/** The GitHub events a routine can listen for: the Worker's event names, with the label the editor shows. */
+/** The GitHub events a routine can listen for: the API's event names, with the label the editor shows. */
 export const GITHUB_EVENTS: readonly (readonly [string, string])[] = [
 	["pr.opened", "PR opened"],
 	["pr.pushed", "PR pushed"],

@@ -1,8 +1,6 @@
 // What the owner does to a bot's thread besides writing in it: reacting to a message, clearing the chat, answering a
 // card (a skill draft saved or discarded, a requested secret added or declined, the bot's settings change undone), and
-// a link's preview. Copied from the Worker's api/threads.ts and the bot object's react, clearConversation, answerCard
-// and saveSkillDraft; their edges changed to the account's Postgres scope, the bot's queued input (a clear reaches the
-// process holding the bot) and the fanout.
+// a link's preview. A clear reaches the process holding the bot through its queued input.
 import { publicOnlyFetch, queueInput, releaseTakeover, resolveInboxItem, undoOwnSettings } from "@knightcode/bots-adapters";
 import type { Principal } from "@knightcode/bots-core/auth";
 import { botEntity, meta, ownedBot, setMeta } from "@knightcode/bots-core/bots";

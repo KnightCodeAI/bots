@@ -1,6 +1,5 @@
-// The desktop link's frames (spec section 14): the desktop app keeps one outbound WebSocket and authenticates with a
-// "socket" ticket in its first frame; bots send commands and raw connections down it, and the app answers. Copied from
-// the Worker's desktop/link.ts (DesktopFrame, ExecResult, OFFLINE) and user object (LOCAL_OFFLINE).
+// The desktop link's frames: the desktop app keeps one outbound WebSocket and authenticates with a "socket" ticket in
+// its first frame; bots send commands and raw connections down it, and the app answers.
 
 export const OFFLINE =
 	"The owner's computer is offline: the KnightCode desktop app is closed, the computer is asleep, or the owner has not let bots use it.";

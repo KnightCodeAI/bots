@@ -1,6 +1,6 @@
-// The vault tools a bot uses, copied from the Worker's test/vault-tools.test.ts (and vault-depth.test.ts's loginField
-// case): credentialed calls never leak the value in any encoding, never reach another origin or plain HTTP, 1Password
-// fills only after the owner approves, and a login's named fields are read in every form it was stored in.
+// The vault tools a bot uses: credentialed calls never leak the value in any encoding, never reach another origin or
+// plain HTTP, 1Password fills only after the owner approves, and a login's named fields are read in every form it was
+// stored in.
 import type { VaultItem } from "@knightcode/bots-protocol";
 import { afterEach, expect, it } from "vitest";
 import { loginField } from "../src/computers/browser-tools.ts";

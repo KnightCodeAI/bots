@@ -41,7 +41,7 @@ export interface FakeBackend {
 	readonly seed: FakeSeed;
 	readonly state: FakeSeed;
 	readonly clock: FakeClock;
-	/** Serves every route in `ROUTES`, like the Worker. */
+	/** Serves every route in `ROUTES`, like the API. */
 	fetch: typeof globalThis.fetch;
 	connect(): WebSocketLike;
 	/** How many times an approved action ran. */
@@ -111,7 +111,7 @@ const GITHUB_FILES: Record<string, string> = {
 /** Builds a fake backend from a seed (the default world when omitted). */
 export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clock?: FakeClock } = {}): FakeBackend {
 	const state: FakeSeed = structuredClone(seed);
-	// A seeded bot that manages others is a Chief of Staff, as the Worker's dev seed marks it.
+	// A seeded bot that manages others is a Chief of Staff, as the API's dev seed marks it.
 	for (const managerId of Object.keys(state.managed)) {
 		const manager = state.bots.find((b) => b.id === managerId);
 		if (manager) manager.manager = true;
@@ -141,7 +141,7 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 		file.encoding === "base64"
 			? Math.floor((file.content.length * 3) / 4) - (file.content.match(/=+$/)?.[0].length ?? 0)
 			: new TextEncoder().encode(file.content).length;
-	/** Adds `files` to the skill's own and lists them on it, as the Worker does. */
+	/** Adds `files` to the skill's own and lists them on it, as the API does. */
 	const withFiles = (
 		skill: Skill,
 		files: { path: string; content: string; encoding?: "utf8" | "base64" }[] = [],

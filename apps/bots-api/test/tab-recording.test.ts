@@ -1,7 +1,7 @@
-// A video of the bot's tab on Node, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL), the fake model and
-// the fake computer: the bot starts it (the bot says so to the owner's views), stops it and the video is posted in the
-// chat as its own message; a run that ends while it records posts it too; and the owner's Stop ends one from the app.
-// Also the owner pointing at a spot on the bot's screen: the element there on its page, or why there is none.
+// A video of the bot's tab, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL), the fake model and the
+// fake computer: the bot starts it (the bot says so to the owner's views), stops it and the video is posted in the chat
+// as its own message; a run that ends while it records posts it too; and the owner's Stop ends one from the app. Also
+// the owner pointing at a spot on the bot's screen: the element there on its page, or why there is none.
 import { FakeComputerProvider } from "@knightcode/bots-adapters/testing";
 import { grantCredits } from "@knightcode/bots-core/billing";
 import { scopedDatabase } from "@knightcode/bots-db";

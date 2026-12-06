@@ -1,10 +1,9 @@
--- Memory (spec section 6), for node-runtime.md phase 3b. A bot's notes, with Postgres full-text search in place of the
--- bot object's FTS5 table (a generated tsvector with a GIN index, the 'simple' configuration so words match as typed,
--- as FTS5's default tokenizer did); one version counter per bot (`notes_state`), so a deleted and rewritten note never
--- reuses a version still in a prompt; embeddings kept as JSON text (no pgvector in this work). `open_work` is the
+-- Memory. A bot's notes, with Postgres full-text search (a generated tsvector with a GIN index, the 'simple'
+-- configuration so words match as typed); one version counter per bot (`notes_state`), so a deleted and rewritten note
+-- never reuses a version still in a prompt; embeddings kept as JSON text (no pgvector in this work). `open_work` is the
 -- bot's task list; `memory_dream_state` the daily consolidation's clock; `history_search` the keyword index over the
 -- bot's old messages (FTS5's history_fts), filled lazily up to `history_search_state.indexed`. Shared memory is an
--- account document ("shared-memory"), as on the Worker.
+-- account document ("shared-memory").
 
 CREATE TABLE notes (
   account_id text NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,

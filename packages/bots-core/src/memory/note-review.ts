@@ -1,10 +1,10 @@
-// Notes written after outside text (spec section 24). A note outlives the run: later runs read it as their own memory,
-// so text a page or an email planted there would act as a standing order. Two checks decide whether such a note is used
-// at once or waits for the owner's OK. A quote the note gives is kept only when the owner really wrote it (in one of
-// their recent messages, ignoring case, spacing, quote marks and accents), and the Memory pane shows it beside the
-// note. Then the reviewer model is asked one narrow question, judged on the owner's own words alone: does the note keep
-// only what the owner's work needs, or does it add a standing order they never gave? A pass keeps the note in use; an
-// ask, or no answer, leaves it waiting as before.
+// Notes written after outside text. A note outlives the run: later runs read it as their own memory, so text a page or
+// an email planted there would act as a standing order. Two checks decide whether such a note is used at once or waits
+// for the owner's OK. A quote the note gives is kept only when the owner really wrote it (in one of their recent
+// messages, ignoring case, spacing, quote marks and accents), and the Memory pane shows it beside the note. Then the
+// reviewer model is asked one narrow question, judged on the owner's own words alone: does the note keep only what the
+// owner's work needs, or does it add a standing order they never gave? A pass keeps the note in use; an ask, or no
+// answer, leaves it waiting as before.
 import { cut } from "../approvals/review-text.ts";
 import type { OwnerWords } from "../bots/bots.ts";
 

@@ -1,9 +1,6 @@
-// Approvals end to end on Node (node-runtime.md section 11), against a real Postgres (skipped without
-// BOTS_TEST_DATABASE_URL): the bot's send_email waits for the owner as an approval card in its chat view, the owner
-// answers through the route on another process, and the mail is sent once. From the Worker's inbox.test.ts (the card
-// answered in chat leaves it pending no more) and review-3-fixes.test.ts "the owner's Block list stops an action in
-// every mode, and the Allow list skips the card" and "a credentialed write waits for the owner's approval" (its
-// approval half; the vault tools join the bot with the secret-request card); plus the settings routes and their log.
+// Approvals end to end, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL): the bot's send_email waits
+// for the owner as an approval card in its chat view, the owner answers through the route on another process, and the
+// mail is sent once.
 import { type ActionRecord, actionsTool, recentActions, type WriteAdapter } from "@knightcode/bots-core/actions";
 import { testServerUrl } from "@knightcode/bots-db/testing";
 import type { Approval, ApprovalSettings, SecurityEvent } from "@knightcode/bots-protocol";

@@ -1,6 +1,5 @@
-// Extraction (spec section 6): after a run, a background pass saves what the run learned as notes. Skipped when the run
-// already wrote notes itself. Notes from a run outside text started or entered are marked so. Copied from the
-// Worker's memory/extract.ts; the store's index became async.
+// Extraction: after a run, a background pass saves what the run learned as notes. Skipped when the run already wrote
+// notes itself. Notes from a run outside text started or entered are marked so.
 import { type NoteInput, noteEndDate, type NotesStore } from "./notes.ts";
 import type { NoteCheck } from "./tools.ts";
 import type { Helper } from "./recall.ts";

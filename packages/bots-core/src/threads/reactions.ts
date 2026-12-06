@@ -1,5 +1,4 @@
-// The owner's reactions to messages: one emoji toggles their own reaction on or off. Copied from the Worker's
-// BotObject.react and account state's react.
+// The owner's reactions to messages: one emoji toggles their own reaction on or off.
 
 /** Reactions by entry id, as the view shows them. */
 export type Reactions = Record<string, { emoji: string; count: number; mine: boolean }[]>;

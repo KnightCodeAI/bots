@@ -1,12 +1,10 @@
-// The payment-wallet/stripe provider: Stripe for the plan and top-ups (spec section 16) and for agent payments through
-// its Link wallet (spec section 22). The plan is a subscription with a 3-day trial and a card required at sign-up; a
-// top-up is a one-time payment of at least $5. Both carry the account in their metadata, which the webhooks read. The
-// actual fee comes from the payment's balance transaction. The plan's price and the top-up product are created once
-// in Stripe (STRIPE_PLAN_PRICE, STRIPE_TOPUP_PRODUCT); a top-up makes a one-time price for its amount. The wallet link
-// runs against Stripe's API; shared payment tokens and single-use cards need Stripe's agent payments access (a human
-// task), so until it is granted no credential is issued at all, rather than something that only looks like one.
-// Copied from the Worker's billing/stripe.ts and payments/link.ts (StripeLinkProvider, TestModePayments); it imports no
-// other provider.
+// The payment-wallet/stripe provider: Stripe for the plan and top-ups and for agent payments through its Link wallet.
+// The plan is a subscription with a 3-day trial and a card required at sign-up; a top-up is a one-time payment of at
+// least $5. Both carry the account in their metadata, which the webhooks read. The actual fee comes from the payment's
+// balance transaction. The plan's price and the top-up product are created once in Stripe (STRIPE_PLAN_PRICE,
+// STRIPE_TOPUP_PRODUCT); a top-up makes a one-time price for its amount. The wallet link runs against Stripe's API;
+// shared payment tokens and single-use cards need Stripe's agent payments access (a human task), so until it is granted
+// no credential is issued at all, rather than something that only looks like one.
 import { MIN_TOP_UP_CENTS, PLAN } from "@knightcode/bots-core/billing";
 import {
 	CardsUnavailable,

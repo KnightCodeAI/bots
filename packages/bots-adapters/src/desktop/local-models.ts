@@ -1,9 +1,7 @@
-// The account's local model servers (spec section 5): the list in Settings, finding a server's models, and the
-// account's models with them included, every request sent through the owner's desktop app with the server's key added
-// here. While a server's models are being looked up (before it is saved), its address is on the desktop's allow-list
-// for that lookup only. Copied from the Worker's user object (localModels, saveLocalServer, removeLocalServer,
-// findLocalModels, localModelFetch, #localHosts, #probing); their edges changed to account documents (the lookups in
-// progress are one too, since the desktop may read its allow-list from another process) and the relay.
+// The account's local model servers: the list in Settings, finding a server's models, and the account's models with
+// them included, every request sent through the owner's desktop app with the server's key added here. While a server's
+// models are being looked up (before it is saved), its address is on the desktop's allow-list for that lookup only.
+// Lookups in progress are an account document too, since the desktop may read its allow-list from another process.
 import { readDoc, updateDoc, writeDoc } from "@knightcode/bots-core/account";
 import { accountModels, localProviderId, type ModelsConfig, withLocalModels } from "@knightcode/bots-core/bots";
 import { accountCredentials } from "@knightcode/bots-core/vault";
@@ -286,10 +284,9 @@ export async function homeRouting(database: Database, accountId: string): Promis
 }
 
 /**
- * A page loaded through the owner's own connection when home routing goes through the desktop app (spec section 7): an
- * HTTP/1.1 GET over a connection the desktop makes. Undefined means "go direct" (routing off, or the link is down and
- * the owner chose to fall back to the cloud); with fail-closed and no link, the traffic stops. Copied from the
- * Worker's user object (homeFetch).
+ * A page loaded through the owner's own connection when home routing goes through the desktop app: an HTTP/1.1 GET over
+ * a connection the desktop makes. Undefined means "go direct" (routing off, or the link is down and the owner chose to
+ * fall back to the cloud); with fail-closed and no link, the traffic stops.
  */
 export async function homeFetch(
 	config: LocalModelsConfig,

@@ -1,6 +1,6 @@
--- Pages (spec section 19), for node-runtime.md phase 3b: the account's pages (the user object's `pages`), every
--- version of each (`page_versions`), and the links pages are shared by (D1's `shared_pages`, read by token before an
--- account is known: the system scope). A page's blocks are JSON; versions and links go with their page.
+-- Pages: the account's pages (`pages`), every version of each (`page_versions`), and the links pages are shared by
+-- (`shared_pages`, read by token before an account is known: the system scope). A page's blocks are JSON; versions and
+-- links go with their page.
 
 CREATE TABLE pages (
   id text PRIMARY KEY,

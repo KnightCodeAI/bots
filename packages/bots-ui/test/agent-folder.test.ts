@@ -276,6 +276,6 @@ it("brings a skill's files with it, never its hidden or secret ones", async () =
 		"1 skill comes with its files (references, scripts, assets). A bot runs a script only on its computer.",
 	);
 	expect(JSON.stringify(found.recipe)).not.toMatch(/not-read/);
-	// The recipe still parses as the Worker reads it.
+	// The recipe still parses as the API reads it.
 	expect(parseRecipe(found.recipe).skills[0]!.files).toHaveLength(2);
 });

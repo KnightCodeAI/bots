@@ -1,6 +1,5 @@
-// The usage page's data (spec section 16): runs, tokens and model cost per bot, per routine and per model, from the
-// providers' usage reports, even when the owner pays the provider directly. Copied from the Worker's billing/usage.ts
-// and the user object's usageRows; their edge changed from SQLite to the account's Postgres scope.
+// The usage page's data: runs, tokens and model cost per bot, per routine and per model, from the providers' usage
+// reports, even when the owner pays the provider directly.
 import type { UsageRow } from "@knightcode/bots-protocol";
 import type { Sql } from "@knightcode/bots-ports";
 

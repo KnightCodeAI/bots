@@ -1,8 +1,7 @@
-// Durable approvals (spec section 24): a pending approval holds an immutable SHA-256 digest of the exact action, the
-// policy version and an expiry, and is consumed once, right before dispatch. A changed action, an expired approval or a
-// revoked permission invalidates it. Copied from the Worker's bot/approvals.ts. There consumption was one synchronous
-// read-and-update in the object's SQLite; here the row is locked (`FOR UPDATE`) in the consuming transaction, so two
-// devices answering together, in any processes, get "ok" once.
+// Durable approvals: a pending approval holds an immutable SHA-256 digest of the exact action, the policy version and
+// an expiry, and is consumed once, right before dispatch. A changed action, an expired approval or a revoked permission
+// invalidates it. There consumption was one synchronous read-and-update in the object's SQLite; here the row is locked
+// (`FOR UPDATE`) in the consuming transaction, so two devices answering together, in any processes, get "ok" once.
 import type { Approval, ApprovalWhy } from "@knightcode/bots-protocol";
 import type { Sql } from "@knightcode/bots-ports";
 import type { ActionIntent } from "../actions/actions.ts";

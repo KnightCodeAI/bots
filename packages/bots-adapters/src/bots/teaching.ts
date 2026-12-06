@@ -1,8 +1,7 @@
-// Teaching a skill by showing it, from any process (spec section 18): the owner's input on the bot's control screen is
-// recorded into the bot's open session, each step with a screenshot and the page; stopping drafts the skill on the
-// bot's own model and posts it in the chat as a card to save or discard. Copied from the Worker's BotObject
-// (startTeaching, stopTeaching, discardTeaching) and ComputerObject (#recordStep, stopRecording); the recorder's
-// unfinished typing is kept in the session's row, since the screen and the stop may be in different processes.
+// Teaching a skill by showing it, from any process: the owner's input on the bot's control screen is recorded into the
+// bot's open session, each step with a screenshot and the page; stopping drafts the skill on the bot's own model and
+// posts it in the chat as a card to save or discard. The recorder's unfinished typing is kept in the session's row,
+// since the screen and the stop may be in different processes.
 import { draftFromDemonstration, type TeachEvent, Teaching } from "@knightcode/bots-core/skills";
 import { addCard } from "@knightcode/bots-core/threads";
 import { parseComputerName } from "@knightcode/bots-core/computers";

@@ -1,7 +1,6 @@
-// Outward actions as tools (spec sections 13 and 24): each one is recorded, then decided by the approval policy (mode,
-// allow and block lists, the outside mark and the routine's grant). A refused action stops; one that needs the owner
-// becomes an approval card while the bot carries on; one allowed is delivered through its adapter. Copied from the
-// Worker's bot/action-tools.ts; `Gate` takes the options the Worker's #gate took.
+// Outward actions as tools: each one is recorded, then decided by the approval policy (mode, allow and block lists, the
+// outside mark and the routine's grant). A refused action stops; one that needs the owner becomes an approval card
+// while the bot carries on; one allowed is delivered through its adapter.
 import { defineTool } from "@knightcode/durable";
 import { num, obj, opt, str } from "@knightcode/schema";
 import type { ActionIntent, ActionState } from "./actions.ts";
@@ -60,7 +59,7 @@ export function gateResult(result: GateResult) {
 	return { ...text(message.text, message.isError), ...(result.decision === "ask" ? { control: END_TURN } : {}) };
 }
 
-/** A comment on a pull request or issue, posted as the GitHub App (spec section 12); deferred until a bot needs it. */
+/** A comment on a pull request or issue, posted as the GitHub App; deferred until a bot needs it. */
 export function githubCommentTool(gate: Gate) {
 	return defineTool({
 		name: "comment_on_github",

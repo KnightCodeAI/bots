@@ -1,5 +1,4 @@
-// The pages topic (spec section 19): the account's pages and their versions, share links, live widgets, and the bot's
-// page tools.
+// The pages topic: the account's pages and their versions, share links, live widgets, and the bot's page tools.
 export {
 	type Editor,
 	htmlText,

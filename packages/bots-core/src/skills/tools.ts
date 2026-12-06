@@ -1,8 +1,6 @@
-// The bot's skill tools (spec section 18): read_skill reads a skill and its files, save_skill and delete_skill keep the
-// bot's own skills (the owner's, shared and app skills are read-only from chat), and list_abilities says what the bot
-// really has, so it never claims a skill, routine or app it lacks. Copied from the Worker's tools/catalog.ts
-// (read_skill with its copy onto the computer, the skills section) and BotObject (#skillTools); their edges changed to
-// `Database` in the account's scope.
+// The bot's skill tools: read_skill reads a skill and its files, save_skill and delete_skill keep the bot's own skills
+// (the owner's, shared and app skills are read-only from chat), and list_abilities says what the bot really has, so it
+// never claims a skill, routine or app it lacks.
 import { isReminder, type Skill } from "@knightcode/bots-protocol";
 import type { ExecutionEnv } from "@knightcode/durable/env";
 import type { Database } from "@knightcode/bots-ports";

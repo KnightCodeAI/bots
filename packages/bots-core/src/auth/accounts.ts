@@ -1,6 +1,4 @@
-// Accounts and the identities that sign into them. One workspace per account in the MVP (spec section 15: data is
-// keyed by account and workspace so teams can come later without moving it). Copied from the Worker's
-// auth/accounts.ts; its edge changed from D1 to `Sql`.
+// Accounts and the identities that sign into them. One workspace per account in the MVP.
 import type { Sql } from "@knightcode/bots-ports";
 
 export interface AccountRef {

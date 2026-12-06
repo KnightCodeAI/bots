@@ -1,7 +1,7 @@
-// "Connect to KnightCode Bots" (spec section 4): for each provider the user picks, run that provider's own sign-in
-// again into an in-memory credential sink, upload the result against a one-time enrollment the cloud issued for that
-// account and provider, and drop the sink. The desktop's local credential store is never read for tokens and never
-// written: only API keys are copied as they are. A provider that fails midway leaves the others connected.
+// "Connect to KnightCode Bots": for each provider the user picks, run that provider's own sign-in again into an
+// in-memory credential sink, upload the result against a one-time enrollment the cloud issued for that account and
+// provider, and drop the sink. The desktop's local credential store is never read for tokens and never written: only
+// API keys are copied as they are. A provider that fails midway leaves the others connected.
 import type { AuthInteraction, Credential, CredentialStore } from "@knightcode/ai";
 import { InMemoryCredentialStore } from "@knightcode/ai/auth/credential-store";
 

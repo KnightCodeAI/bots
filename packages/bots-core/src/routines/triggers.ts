@@ -1,8 +1,7 @@
-// One trigger contract for every source (spec section 12): a source turns a genuine inbound request into an event with
-// a routing key and outside text, and its `matches` says whether a routine's trigger takes it. Adding a source later is
-// a new source, not a new mechanism. Event text is outside text (section 13). Copied from the Worker's
-// routines/triggers.ts and routines.ts (routeKeys, indexRoutine); their edges changed from D1 to `Sql`, and checking a
-// request moved to each source's own function (the hooks in bots-api call them).
+// One trigger contract for every source: a source turns a genuine inbound request into an event with a routing key and
+// outside text, and its `matches` says whether a routine's trigger takes it. Adding a source later is a new source, not
+// a new mechanism. Event text is outside text. Checking a request is each source's own function; the hooks in bots-api
+// call them.
 import type { Routine, Trigger } from "@knightcode/bots-protocol";
 import type { Sql } from "@knightcode/bots-ports";
 

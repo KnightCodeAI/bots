@@ -1,10 +1,8 @@
-// Group chats on Node (spec section 11): the owner's message starts the group's run, which asks the members for turns
-// one at a time (those addressed, or with Auto answer the member a model picks for a message naming no one, then
-// whoever a member hands the next step to, within the turn budget); each turn is
-// one answer from the member's own model and instructions, or a pass. One run per group at a time, under the lease
-// `group:<id>`; a message sent while one runs is not taken, as on the Worker. Every change signals `group:<id>`, so open
-// chats on any process read the thread again. Copied from the Worker's user/hub.ts (#groupFrame) and BotObject
-// (groupTurn); their edges changed to the account's Postgres scope, the lease and the fanout.
+// Group chats: the owner's message starts the group's run, which asks the members for turns one at a time (those
+// addressed, or with Auto answer the member a model picks for a message naming no one, then whoever a member hands the
+// next step to, within the turn budget); each turn is one answer from the member's own model and instructions, or a
+// pass. One run per group at a time, under the lease `group:<id>`; a message sent while one runs is not taken. Every
+// change signals `group:<id>`, so open chats on any process read the thread again.
 import { accountModels, botModel, isPaused, type ModelsConfig, SettingsStore } from "@knightcode/bots-core/bots";
 import {
 	addressees,

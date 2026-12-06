@@ -1,6 +1,5 @@
-// "Connect to KnightCode Bots" (spec section 4): the desktop app runs a fresh sign-in per provider and hands the cloud
-// the result with a one-time enrollment token: good for ten minutes, for one provider, used once. Copied from the
-// Worker's user/enrollment.ts; its edge changed from the user object's SQLite to the account's Postgres scope.
+// "Connect to KnightCode Bots": the desktop app runs a fresh sign-in per provider and hands the cloud the result with a
+// one-time enrollment token: good for ten minutes, for one provider, used once.
 import type { Sql } from "@knightcode/bots-ports";
 import { randomToken, sha256 } from "../auth/util.ts";
 

@@ -1,8 +1,7 @@
-// The bot's payment and bank tools (spec section 22): buy asks to buy something, refused above the bot's limits with no
-// card and no approval, else a spending card the owner confirms with their passkey; bank_accounts lists the owner's
-// linked accounts, read-only. Offered only where payments and bank data are. Copied from the Worker's BotObject
-// (#paymentTools' buy and fill_card, #financeTools); fill_card types the card into the checkout page on the bot's
-// computer, fetched from the payments provider at that moment.
+// The bot's payment and bank tools: buy asks to buy something, refused above the bot's limits with no card and no
+// approval, else a spending card the owner confirms with their passkey; bank_accounts lists the owner's linked
+// accounts, read-only. Offered only where payments and bank data are. fill_card types the card into the checkout page
+// on the bot's computer, fetched from the payments provider at that moment.
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import { bool, lit, num, obj, opt, str, union } from "@knightcode/schema";
 import { END_TURN, type Gate, gateMessage } from "../actions/action-tools.ts";

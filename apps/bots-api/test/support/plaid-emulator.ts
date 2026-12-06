@@ -1,5 +1,5 @@
 // An emulated Plaid (the endpoints the finance/plaid provider uses): link tokens, public token exchange, removing an
-// item and accounts. Copied from apps/bots/test/emulators/plaid.ts unchanged (phase 8 deletes the original).
+// item and accounts.
 import { createServer, type IncomingMessage } from "node:http";
 
 export const PLAID_TEST = { clientId: "plaid-test-client", secret: "plaid-test-secret" };

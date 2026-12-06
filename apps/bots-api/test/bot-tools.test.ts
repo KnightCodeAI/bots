@@ -1,7 +1,6 @@
-// The bot's own tools on Node (node-runtime.md section 11.17), against a real Postgres (skipped without
-// BOTS_TEST_DATABASE_URL) and the fake model server: a reply lists the tools its run called (set_status), update_bot
-// renames the bot and refuses widening its powers, and the owner's tool switches reach the settings screen and the
-// model. From the Worker's show-tools.test.ts, with update_bot and the switches driven through a run.
+// The bot's own tools, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL) and the fake model server: a
+// reply lists the tools its run called (set_status), update_bot renames the bot and refuses widening its powers, and
+// the owner's tool switches reach the settings screen and the model.
 import { testServerUrl } from "@knightcode/bots-db/testing";
 import type { Bot } from "@knightcode/bots-protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -39,7 +38,6 @@ describe.skipIf(!testServerUrl)("bot tools", () => {
 	const replies = (socket: Awaited<ReturnType<typeof run>>, botId: string) =>
 		(socket.view(botId)?.entries ?? []).flatMap((entry) => (entry.kind === "message" && entry.role === "assistant" ? [entry] : []));
 
-	// From the Worker's tools.test.ts: what the model is sent with every request stays within the tool budget.
 	it("keeps the tools sent with every request within budget, with the computer's tools by default and without them once it is off", async () => {
 		const TOOL_BUDGET_BYTES = 9.5 * 1024;
 		const { client, bot } = await accountWithBot(front, "Budgeter");

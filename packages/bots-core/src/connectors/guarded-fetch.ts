@@ -1,10 +1,9 @@
-// Fetch for connectors (spec section 9): MCP servers, OAuth discovery and token endpoints are chosen by users and by
-// third parties, so every hop is checked before it is made, redirects included. A host must resolve only to public
-// addresses unless the user allowed it (a private service reached through their home connection). Credentials
-// (Authorization, cookies, API key headers) go only to the origin they were issued for: a redirect to another origin
-// drops them. Copied from the Worker's connectors/guarded-fetch.ts. On Workers the egress never reached private
-// networks, which closed the gap between this check and the connection (DNS rebinding). On Node the policy's `fetch`
-// closes it: bots-adapters' public-only transport checks every address the connection itself resolves.
+// Fetch for connectors: MCP servers, OAuth discovery and token endpoints are chosen by users and by third parties, so
+// every hop is checked before it is made, redirects included. A host must resolve only to public addresses unless the
+// user allowed it (a private service reached through their home connection). Credentials (Authorization, cookies, API
+// key headers) go only to the origin they were issued for: a redirect to another origin drops them. The policy's
+// `fetch` closes the gap between this check and the connection (DNS rebinding): bots-adapters' public-only transport
+// checks every address the connection itself resolves.
 
 /** Hosts a bot may not reach: loopback, private and link-local ranges, and local names. */
 export function isPublicHost(hostname: string): boolean {

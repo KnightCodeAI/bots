@@ -1,7 +1,6 @@
-// The public-only transport (node-runtime.md decision 20): the guarded fetch checks a name before the request, and this
-// transport checks it again as the connection opens, so a name that answers with a private address the second time
-// (DNS rebinding) is refused before any byte is sent. Hosts the owner allowed (the development MCP emulator) are
-// reached as they are. Covers the carry-over of decision 12.
+// The public-only transport: the guarded fetch checks a name before the request, and this transport checks it again as
+// the connection opens, so a name that answers with a private address the second time (DNS rebinding) is refused before
+// any byte is sent. Hosts the owner allowed (the development MCP emulator) are reached as they are.
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { guardedFetch } from "@knightcode/bots-core/connectors";

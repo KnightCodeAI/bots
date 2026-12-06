@@ -1,4 +1,4 @@
-// The portable bot recipe (spec section 5): the JSON other bot apps read and write, at most 25 MB.
+// The portable bot recipe: the JSON other bot apps read and write, at most 25 MB.
 import { type Static, Type } from "typebox";
 import { Value } from "typebox/value";
 import { ProtocolError, parse } from "./validate.ts";

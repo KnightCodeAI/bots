@@ -1,6 +1,6 @@
-// "Let bots use this computer" (spec section 14), in the desktop app only: off by default, turned on after the app's
-// native warning, off again at once. Bots ask on this computer before their first command in a session. Below it, on
-// every device, the apps bots' steps on the owner's screen stop in front of: the built-in kinds, then the owner's list.
+// "Let bots use this computer", in the desktop app only: off by default, turned on after the app's native warning, off
+// again at once. Bots ask on this computer before their first command in a session. Below it, on every device, the apps
+// bots' steps on the owner's screen stop in front of: the built-in kinds, then the owner's list.
 import { KEPT_OUT_MAX, keptOutAppName } from "@knightcode/bots-protocol";
 import { useEffect, useState } from "react";
 import { X } from "../icons/index.ts";

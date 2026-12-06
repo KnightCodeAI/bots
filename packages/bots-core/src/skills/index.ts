@@ -1,5 +1,5 @@
-// The skills topic (spec section 18): the account's skills library with each skill's files, the bot's own skills and
-// what it can do, skills imported from GitHub, and teaching a skill by showing it.
+// The skills topic: the account's skills library with each skill's files, the bot's own skills and what it can do,
+// skills imported from GitHub, and teaching a skill by showing it.
 export {
 	SKILL_BYTES_MAX,
 	SKILL_FILE_MAX,

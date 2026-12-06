@@ -30,7 +30,7 @@ it("groups files by their folder and says what each looks like", () => {
 	expect([12, 2048, 3 * 1024 * 1024].map(sizeText)).toEqual(["12 B", "2 KB", "3.0 MB"]);
 });
 
-it("refuses paths that leave the skill's folder or take SKILL.md, as the Worker does", () => {
+it("refuses paths that leave the skill's folder or take SKILL.md, as the API does", () => {
 	expect(pathProblem("references/notes.md")).toBeUndefined();
 	for (const bad of ["", "/etc/x", "C:/x", "a\\b", "../x", "a/./b", "a//b", "SKILL.md", "x".repeat(201)])
 		expect(pathProblem(bad), bad).toBeDefined();

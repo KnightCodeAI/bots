@@ -1,5 +1,4 @@
-// The bundled help documents the help tool answers from. Copied from the Worker's apps/bots/docs/help/*.md, which its
-// tools/help-docs.ts imported as text modules; they are strings here so every runtime and bundler reads them.
+// The bundled help documents the help tool answers from. They are strings so every runtime and bundler reads them.
 import type { HelpDocs } from "./help-tool.ts";
 
 export const HELP_DOCS: HelpDocs = {

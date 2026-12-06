@@ -1,10 +1,9 @@
-// The save coordinator (spec section 7): one per computer, owning every save. Each save holds a lease with a fencing
-// generation; a newer lease fences every older one, so a stale job can never publish. Saves are immutable, numbered
-// generations, and a save that fails or is fenced leaves the previous completed one as the truth. On wake the
-// snapshot is the fast path only when its generation matches the newest completed save. Copied from the Worker's
-// computer/save-coordinator.ts; its edge changed from the computer object's SQLite to `computer_saves` and
-// `computer_snapshots` rows, each step one short transaction (an upload is never held inside one) with the saves locked
-// while a lease is taken, so two processes never share a generation.
+// The save coordinator: one per computer, owning every save. Each save holds a lease with a fencing generation; a newer
+// lease fences every older one, so a stale job can never publish. Saves are immutable, numbered generations, and a save
+// that fails or is fenced leaves the previous completed one as the truth. On wake the snapshot is the fast path only
+// when its generation matches the newest completed save. Saves are `computer_saves` and `computer_snapshots` rows, each
+// step one short transaction (an upload is never held inside one), with the saves locked while a lease is taken, so two
+// processes never share a generation.
 import type { Database, Sql } from "@knightcode/bots-ports";
 import type { SnapshotHandle } from "./provider.ts";
 

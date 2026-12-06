@@ -1,8 +1,8 @@
-// Web search and fetch (spec section 5). Fetch goes through the guarded fetch (public addresses only, by what each hop
-// resolves to; at most 5 redirects) and returns bounded readable text. Search asks Exa's search service, keyless unless
-// the operator sets a key (DuckDuckGo's page answered datacenter addresses with its bot check). Copied from the
-// Worker's tools/web-fetch.ts; its edges changed: the transport is given (bots-adapters' public-only fetch, which checks
-// the address the connection itself resolves), and search moved to Exa.
+// Web search and fetch. Fetch goes through the guarded fetch (public addresses only, by what each hop resolves to; at
+// most 5 redirects) and returns bounded readable text. Search asks Exa's search service, keyless unless the operator
+// sets a key (DuckDuckGo's page answered datacenter addresses with its bot check). The transport is given
+// (bots-adapters' public-only fetch, which checks the address the connection itself resolves), and search goes through
+// Exa.
 import { defineTool } from "@knightcode/durable";
 import { obj, str } from "@knightcode/schema";
 import { type FetchPolicy, guardedFetch } from "../connectors/guarded-fetch.ts";
@@ -275,8 +275,8 @@ const failure = (error: unknown) => ({
 });
 
 /**
- * `entered` runs when web text reaches the run: from then on the run carries the outside mark (spec section 24).
- * `computer`: the bot has a computer, whose browser can search when web search is blocked (asked of the owner first).
+ * `entered` runs when web text reaches the run: from then on the run carries the outside mark. `computer`: the bot has
+ * a computer, whose browser can search when web search is blocked (asked of the owner first).
  */
 export const webTools = (entered: () => Promise<void> = async () => {}, computer = false, access: WebAccess = {}) => {
 	const outside = async <T>(result: T) => {
