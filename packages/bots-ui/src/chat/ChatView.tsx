@@ -23,6 +23,7 @@ import { firstTasks } from "./BotIntro.tsx";
 import { AnswerSend } from "./rich/AnswerCard.tsx";
 import { uploadPicked } from "./upload.ts";
 import { clipToBase64 } from "./voice/recorder.ts";
+import { speak } from "./voice/speaker.ts";
 import { ModelPicker, useModels } from "../bot/ModelPicker.tsx";
 import { answeringInRoutine, chatOnly, repliesAfter, runOfLastAnswer } from "../routines/conversation.ts";
 import { openRoutineConversation, RoutineHeader, RoutineSheet } from "../routines/RoutineConversation.tsx";
@@ -322,6 +323,16 @@ export function Thread({
 		reply: (entry) => setContext({ replyTo: { id: entry.id, text: previewLine(entry.text, 300) }, nonce: Date.now() }),
 		quote: (text) => setContext({ quote: text.slice(0, 500), nonce: Date.now() }),
 		draft: (text) => setContext({ text, nonce: Date.now() }),
+		readAloud: (entry) =>
+			void speak(entry.id, async () => (await store.api.speakText({ text: entry.text })).audio).then(
+				(read) => read || toast({ text: "Nothing in it to read aloud" }),
+				(error: unknown) =>
+					toast({
+						text: "Couldn’t read it aloud",
+						detail: error instanceof Error ? error.message : undefined,
+						tone: "warning",
+					}),
+			),
 		...("botId" in target ? { retry: (entryId: string) => store.socket.retry(target, entryId) } : {}),
 		...(pin
 			? {
