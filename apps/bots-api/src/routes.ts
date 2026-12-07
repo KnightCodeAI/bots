@@ -225,6 +225,8 @@ const providerAccess = (deps: RouteDependencies, principal: Principal): Provider
 	models: deps.models,
 	credentials: deps.credentials(principal.accountId),
 	accountId: principal.accountId,
+	// A pasted key is tried before it is kept, except where the fake model server stands in for every provider.
+	checkKey: !deps.models.devModel,
 });
 
 const TICKET_TTL_MS = 60_000;
