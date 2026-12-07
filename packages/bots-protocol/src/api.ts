@@ -50,6 +50,7 @@ import {
 	ProviderConnectionSchema,
 	RoutineChainSchema,
 	RoutineSchema,
+	RoutineWatchSchema,
 	ServerAuthSchema,
 	CodingSettingsSchema,
 	LocalModelsSchema,
@@ -152,6 +153,8 @@ const RoutineFields = {
 	until: Opt(Type.Union([Type.String({ maxLength: 500 }), Type.Null()])),
 	/** Its links to other routines and bots; null clears them. */
 	chain: Opt(Type.Union([RoutineChainSchema, Type.Null()])),
+	/** What it watches; null stops watching. */
+	watch: Opt(Type.Union([RoutineWatchSchema, Type.Null()])),
 };
 const SkillFields = {
 	name: Type.String({ minLength: 1 }),

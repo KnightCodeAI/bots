@@ -13,7 +13,7 @@ import { emailMatches } from "./email-trigger.ts";
 import { githubMatches } from "./github.ts";
 import { slackDescribe, slackMatches } from "./slack-trigger.ts";
 import { nextRunBefore, type RoutineRun } from "./store.ts";
-import type { TriggerEvent, TriggerMatch } from "./triggers.ts";
+import { asOutsideText, type TriggerEvent, type TriggerMatch } from "./triggers.ts";
 import { webhookMatches } from "./webhook.ts";
 
 /** A scheduled run later than this says so. */
@@ -37,6 +37,8 @@ export interface RoutineRunSpec {
 	test?: boolean;
 	/** Started by another routine's finished run (an `after` link): its name, and how far down the chain this run is. */
 	after?: { name: string; hops: number };
+	/** Its watch saw a change: what changed (web text, fenced as outside text), its row's title, and where it was read. */
+	watched?: { title: string; change: string; url: string };
 }
 
 /** Each event source's trigger check, by kind. */
@@ -200,10 +202,14 @@ export async function routineInput(
 	const unattended = run.test
 		? ""
 		: `\n\n${ROUTINE_NOTE}runs with nobody watching: do not stop to ask. Where something is unclear, make the most reasonable choice, say what you assumed, and keep going; the owner's approval rules still ask them on a card where their settings say so. If a part cannot be done, finish the rest and say what you left out and why. End with a report that stands on its own: the result, then anything you could not confirm, then what you changed, with links. Before you finish, read your last paragraph: if it promises work you have not done, do it now. When the run finds nothing the owner needs to hear (an event that changes nothing, a check that finds everything as before, or a check whose prompt says when to report, such as "if it drops under $100, tell me", and that condition does not hold) and changed nothing, call my_routines with action nothing_new (find it with tool_search), or reply with exactly PASS: nothing is shown or sent. When the task cannot be done at all, call my_routines with action failed and the reason, then give your report.)`;
+	// What its watch saw change: the page's words as outside text, then what to do when the change does not matter.
+	const watched = run.watched
+		? `\n\nThis run's watch saw a change:\n${asOutsideText(run.watched.url, run.watched.change)}\nIf the change does not matter for these instructions, say so in one short line.`
+		: "";
 	return {
 		requestId: `routine:${routine.id}:${digest}${attempt ? `:retry${attempt}` : ""}`,
 		// "Running now": a reminder's text ("Remind me to…") otherwise reads as a request to schedule it again.
-		content: `Routine "${routine.name}" is running now: ${routine.prompt}${late}${run.event ? `\n\n${run.event.text}` : ""}${reads ? `\n\n${reads}` : ""}${name}${tell}${report}${until}${checked}${last}${unattended}`,
+		content: `Routine "${routine.name}" is running now: ${routine.prompt}${late}${run.event ? `\n\n${run.event.text}` : ""}${watched}${reads ? `\n\n${reads}` : ""}${name}${tell}${report}${until}${checked}${last}${unattended}`,
 		ownerRequest: `Routine "${routine.name}": ${routine.prompt}`.slice(0, 4000),
 		entry: { kind: ROUTINE_RUN_ENTRY, data: routineRunData(routine, run) },
 	};
@@ -218,6 +224,7 @@ export function routineRunData(
 	const event = run.event;
 	if (run.test) return { ...shown, source: "test", title: "Test run" };
 	if (run.after) return { ...shown, source: "schedule", title: `Ran after "${run.after.name}"` };
+	if (run.watched) return { ...shown, source: "schedule", title: run.watched.title };
 	if (!event)
 		return isReminder(routine.triggers)
 			? { ...shown, source: "reminder", title: "Reminder" }

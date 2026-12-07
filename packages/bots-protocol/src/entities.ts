@@ -608,6 +608,15 @@ export const RoutineChainSchema = Type.Object({
 });
 export type RoutineChain = Static<typeof RoutineChainSchema>;
 
+/** Something a routine watches before it wakes the bot: a public page (or one part of it), a feed, or a price. */
+export const RoutineWatchSchema = Type.Object({
+	kind: Lit(["page", "feed", "price"] as const),
+	url: Type.String({ maxLength: 2048 }),
+	/** One part of the page: #id, .class, tag, tag#id or tag.class. */
+	selector: Opt(Type.String({ maxLength: 200 })),
+});
+export type RoutineWatch = Static<typeof RoutineWatchSchema>;
+
 export const RoutineSchema = Type.Object({
 	id: Id,
 	botId: Id,
@@ -648,6 +657,8 @@ export const RoutineSchema = Type.Object({
 	),
 	/** Its links to other routines and bots. */
 	chain: Opt(RoutineChainSchema),
+	/** A scheduled run wakes the bot only when this changed since the last check. */
+	watch: Opt(RoutineWatchSchema),
 });
 export type Routine = Static<typeof RoutineSchema>;
 

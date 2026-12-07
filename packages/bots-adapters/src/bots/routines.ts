@@ -20,6 +20,7 @@ import {
 	latestReports,
 	nextRunBefore,
 	outsideSourceOf,
+	readingOf,
 	ROUTINE_MAX_FAILURES,
 	ROUTINE_RETRY_MS,
 	routineDeadline,
@@ -35,17 +36,20 @@ import {
 	type TriggerEvent,
 	withoutBodyValues,
 	TRIGGERS_PER_MINUTE,
+	type WatchReading,
+	watchStep,
 	wokenBy,
 } from "@knightcode/bots-core/routines";
 import { Inbox } from "@knightcode/bots-core/inbox";
 import { liveCodingRuns, RUN_LIMIT_MS } from "@knightcode/bots-core/runs";
 import { addHostEntry, routineRunShown, withoutRoomNotes } from "@knightcode/bots-core/threads";
-import type { Grant, Routine } from "@knightcode/bots-protocol";
+import type { Grant, Routine, RoutineWatch } from "@knightcode/bots-protocol";
 import type { Database, Sql } from "@knightcode/bots-ports";
 import { type Harness, LiveDoc, type Wake } from "@knightcode/durable";
 import { appendAccountEvent } from "@knightcode/bots-db";
 import type pg from "pg";
 import type { JobAdder } from "../providers/jobs/graphile/index.ts";
+import { publicOnlyFetch } from "../network/public-fetch.ts";
 import { armBotAlarm } from "../runs/alarm.ts";
 import type { BotRunner, RunningBot } from "../runs/runner.ts";
 import { type BotInput, queueInput, wakeBot } from "../runs/wake.ts";
@@ -66,6 +70,49 @@ export interface BotRoutinesConfig {
 	appEventsChanged?(accountId: string): Promise<void>;
 	/** Web Push: a routine paused after its failures pushes to the owner's devices. */
 	push?: PushKeys;
+	/** Reads a watched page (tests: a local stand-in); by default a public page, as the web tools reach one. */
+	readPage?(url: string): Promise<string>;
+}
+
+/** The most of a watched page read, and how long a read may take. */
+const WATCH_MAX_BYTES = 2 * 1024 * 1024;
+const WATCH_TIMEOUT_MS = 15_000;
+
+/** A public page's text for a watch: only public addresses, at most 2 MB, within 15 seconds. */
+async function readPublicPage(url: string): Promise<string> {
+	const target = new URL(url);
+	if (target.protocol !== "https:" && target.protocol !== "http:") throw new Error("only web addresses can be watched");
+	const response = await publicOnlyFetch()(target, {
+		redirect: "follow",
+		signal: AbortSignal.timeout(WATCH_TIMEOUT_MS),
+		headers: {
+			"user-agent": "KnightCodeBots-Watch/1.0",
+			accept: "text/html,application/xhtml+xml,application/xml,*/*",
+		},
+	});
+	if (!response.ok) throw new Error(`the site answered ${response.status}`);
+	const reader = response.body?.getReader();
+	if (!reader) return "";
+	const chunks: Uint8Array[] = [];
+	let size = 0;
+	while (size < WATCH_MAX_BYTES) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		chunks.push(value);
+		size += value.byteLength;
+	}
+	await reader.cancel().catch(() => undefined);
+	return new TextDecoder().decode(Buffer.concat(chunks).subarray(0, WATCH_MAX_BYTES));
+}
+
+/** One watch's reading: the page read and read for what it watches, or why that failed. */
+async function readWatch(config: BotRoutinesConfig, watch: RoutineWatch): Promise<WatchReading | { error: string }> {
+	try {
+		return readingOf(watch, await (config.readPage ?? readPublicPage)(watch.url));
+	} catch (error) {
+		const message = error instanceof Error ? error.message : String(error);
+		return { error: /abort|timeout/i.test(message) ? "it took too long to answer" : message };
+	}
 }
 
 /** The routine a bot's newest routine input belongs to, with its submission once admitted. */
@@ -150,6 +197,7 @@ async function fireIn(
 	// Due while the chat works: it runs on time beside the chat, unless the owner asked it to wait or one already does.
 	if (busy && routine.whenBusy !== "wait" && !(await alongsideRunning(sql, botId))) {
 		if (run.event) await markFromOthers(sql, accountId, botId, outsideSourceOf(run.event));
+		if (run.watched) await markFromOthers(sql, accountId, botId, "web");
 		await queueAlongside(sql, accountId, botId, {
 			requestId: input.requestId,
 			routineId: routine.id,
@@ -167,6 +215,8 @@ async function fireIn(
 		await setMeta(sql, accountId, botId, HANDOVER, JSON.stringify({ requestId: input.requestId, name: routine.name }));
 	}
 	if (run.event) await markFromOthers(sql, accountId, botId, outsideSourceOf(run.event));
+	// A watched page's words entered the run: web text, as any page the bot reads.
+	if (run.watched) await markFromOthers(sql, accountId, botId, "web");
 	await setMeta(sql, accountId, botId, "owner_request", input.ownerRequest);
 	// Which input is this routine's, so its outcome (done, or failed and retried) is known when the work ends.
 	await setMeta(
@@ -341,6 +391,15 @@ export async function routineEvent(
  */
 export async function fireDue(config: BotRoutinesConfig, accountId: string, botId: string): Promise<void> {
 	const now = routineNow();
+	// Watched pages are read first, outside the transaction, so no lock waits on the network.
+	const readings = new Map<string, WatchReading | { error: string }>();
+	const { rows: watched } = await config.database.account(accountId, (sql) =>
+		sql.query<{ id: string; watch: RoutineWatch }>(
+			"SELECT id, watch FROM routines WHERE bot_id = $1 AND active AND watch IS NOT NULL AND next_at IS NOT NULL AND next_at <= $2",
+			[botId, now],
+		),
+	);
+	for (const row of watched) readings.set(row.id, await readWatch(config, row.watch));
 	const fired = await config.database.account(accountId, async (sql) => {
 		const store = new RoutineStore(sql, accountId, botId);
 		let count = 0;
@@ -389,12 +448,31 @@ export async function fireDue(config: BotRoutinesConfig, accountId: string, botI
 		);
 		for (const row of due) {
 			const routine = (await store.get(row.id))!;
-			const run = {
+			const run: RoutineRunSpec = {
 				firedAt: now,
 				title: `Scheduled run of ${routine.name}`,
-				startedBy: "routine" as const,
+				startedBy: "routine",
 				lateMs: now - (routine.nextRunAt ?? now),
 			};
+			// A watching routine wakes the bot only when what it watches changed; otherwise its time just passes.
+			if (routine.watch) {
+				const reading = readings.get(routine.id) ?? (await readWatch(config, routine.watch));
+				const step = watchStep(routine.watch, await store.watchState(routine.id), reading);
+				await store.setWatchState(routine.id, step.state);
+				if (step.kind !== "run") {
+					await store.skipRun(routine);
+					// A check that keeps failing is never taken for "nothing new": the owner hears of it, once a streak.
+					if (step.kind === "failed" && step.tell)
+						await addHostEntry(sql, accountId, botId, {
+							kind: "event",
+							id: `event-${crypto.randomUUID()}`,
+							text: `Routine "${routine.name}": ${step.tell} It keeps checking at its times.`,
+							createdAt: Date.now(),
+						});
+					continue;
+				}
+				run.watched = { title: step.title, change: step.change, url: routine.watch.url };
+			}
 			if (await fireIn(sql, accountId, routine, run, 0)) count++;
 		}
 		return count;

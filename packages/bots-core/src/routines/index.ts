@@ -28,6 +28,14 @@ export {
 	wokenBy,
 } from "./chain.ts";
 export {
+	readingOf,
+	type WatchReading,
+	type WatchState,
+	type WatchStep,
+	watchStep,
+	WATCH_STUCK_AFTER,
+} from "./watch.ts";
+export {
 	accountRoutines,
 	END_DATE_PASSED,
 	latestReports,

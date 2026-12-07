@@ -1,3 +1,5 @@
+// Laid out after dusk bot (https://github.com/DuskBotAI/duskbot), src/components/bot-panel/AdvancedTab.tsx, used with
+// its maintainer's permission; see THIRD-PARTY-NOTICES.md. Copyright 2026 dusk bot.
 // The bot panel's Advanced tab: what the bot made (its library), then its settings as short grouped rows. A row with a
 // switch or a choice changes in place; a row with an arrow opens that setting's page inside the panel, with a way back.
 import type { Bot, Notify } from "@knightcode/bots-protocol";

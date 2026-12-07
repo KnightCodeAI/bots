@@ -39,7 +39,7 @@ export const TRIGGER_KINDS: { kind: Kind; label: string; icon: ReactNode; start:
 	{ kind: "webhook", label: "Webhook", icon: <Webhook size={14} />, start: () => ({ kind: "webhook" }) },
 	{
 		kind: "watch",
-		label: "Watch for changes",
+		label: "Watch an app, file or command",
 		icon: <Eye size={14} />,
 		start: () => ({ kind: "watch", target: "connector", source: "", everyMinutes: 60, postNoChanges: false }),
 	},

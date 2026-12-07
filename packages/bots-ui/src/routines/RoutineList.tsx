@@ -1,10 +1,12 @@
-// A bot's routines at the top of its details: each opens its conversation over the chat (Edit is there); New routine
-// adds one, also when there are none.
+// A bot's routines at the top of its details, one short row each: its name, when it runs, and a switch in the bot's
+// colour. A row opens the routine's conversation over the chat (Edit is there); New routine adds one.
 import { type Bot, isReminder, type Routine } from "@knightcode/bots-protocol";
 import { CalendarClock, Plus } from "../icons/index.ts";
+import { Toggle } from "../primitives/Toggle.tsx";
+import { useToast } from "../primitives/Toast.tsx";
 import { navigate } from "../shell/routes.ts";
-import { useResource } from "../state/store.ts";
-import { RoutineMark } from "../chat/RoutineRun.tsx";
+import { useResource, useStore } from "../state/store.ts";
+import { triggerWords } from "./schedule-words.ts";
 import { openRoutineConversation } from "./RoutineConversation.tsx";
 import { PHONE_QUERY } from "../shell/MobileNav.tsx";
 
@@ -52,29 +54,83 @@ export function RoutineList({ bot }: { bot: Bot }) {
 	return (
 		<section className="kb-group">
 			{head}
-			<ul className="kb-group__list">
+			<ul className="kb-group__list" data-bot-color={bot.avatar.color}>
 				{routines.map((routine) => (
-					<li key={routine.id}>
-						<button
-							type="button"
-							className="kb-group__row kb-group__row--button"
-							aria-label={`Open the ${routine.name} conversation`}
-							onClick={() =>
-								// On a phone the pane covers the chat: it closes, so the conversation shows.
-								matchMedia(PHONE_QUERY).matches
-									? navigate(`/bots/${encodeURIComponent(bot.id)}?routine=${encodeURIComponent(routine.id)}`)
-									: openRoutineConversation(routine.id)
-							}
-						>
-							<span className="kb-routine-row__name">
-								<RoutineMark routine={routine} size={14} />
-								{routine.name}
-							</span>
-							<span className="kb-group__value">{routineState(routine)}</span>
-						</button>
-					</li>
+					<RoutineRow key={routine.id} bot={bot} routine={routine} />
 				))}
 			</ul>
 		</section>
+	);
+}
+
+/** When it runs, in plain words: its schedule, the event it waits for, or the routine it follows; and what it watches. */
+export function whenLine(routine: Routine, names?: ReadonlyMap<string, string>): string {
+	const schedule = routine.triggers.find((trigger) => trigger.kind === "schedule");
+	const first = schedule ?? routine.triggers[0];
+	const after = routine.chain?.after?.[0];
+	const base = first
+		? triggerWords(first)
+		: after
+			? `After “${names?.get(after) ?? "another routine"}”`
+			: "When you run it";
+	if (!routine.watch) return base;
+	const host = (() => {
+		try {
+			return new URL(routine.watch.url).hostname;
+		} catch {
+			return routine.watch.url;
+		}
+	})();
+	const what =
+		routine.watch.kind === "price"
+			? `the price on ${host}`
+			: routine.watch.kind === "feed"
+				? `new posts on ${host}`
+				: host;
+	return `${base}, if ${what} changed`;
+}
+
+/** One routine: its name and when it runs (or why it is off), and its switch in the bot's colour. */
+function RoutineRow({ bot, routine }: { bot: Bot; routine: Routine }) {
+	const store = useStore();
+	const toast = useToast();
+	const state = routineState(routine);
+	const hint = routine.active ? whenLine(routine) : state;
+	return (
+		<li className="kb-routine-row">
+			<button
+				type="button"
+				className="kb-routine-row__open"
+				aria-label={`Open the ${routine.name} conversation, ${hint}`}
+				onClick={() =>
+					// On a phone the pane covers the chat: it closes, so the conversation shows.
+					matchMedia(PHONE_QUERY).matches
+						? navigate(`/bots/${encodeURIComponent(bot.id)}?routine=${encodeURIComponent(routine.id)}`)
+						: openRoutineConversation(routine.id)
+				}
+			>
+				<span className="kb-routine-row__name">{routine.name}</span>
+				<span className="kb-routine-row__when">{hint}</span>
+			</button>
+			<Toggle
+				label={routine.active ? `Pause ${routine.name}` : `Turn on ${routine.name}`}
+				checked={routine.active}
+				onCheckedChange={(active) =>
+					void store.api.updateRoutine({ id: routine.id, active }).then(
+						() => {
+							store.reload(`routines:${bot.id}`);
+							store.reload("routines:all");
+							store.reloadAll("routine-calendar:");
+						},
+						(error: unknown) =>
+							toast({
+								text: `Couldn't ${active ? "turn on" : "pause"} ${routine.name}`,
+								detail: error instanceof Error ? error.message : undefined,
+								tone: "warning",
+							}),
+					)
+				}
+			/>
+		</li>
 	);
 }

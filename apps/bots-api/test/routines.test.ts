@@ -718,6 +718,48 @@ describe.skipIf(!testServerUrl)("routines", () => {
 		expect(await estimate(watch("connector", 5))).toBe(0);
 	});
 
+	it("watches a price: the first read is the baseline, the same price wakes nothing, a change runs once and says what changed", async () => {
+		let now = Date.UTC(2026, 0, 5, 8, 50);
+		setRoutineClock(() => now);
+		const { client, bot, accountId } = await owner("Watcher");
+		let page = `<html><body><h1>Kettle</h1><span class="price">₹1,299</span></body></html>`;
+		let reads = 0;
+		const watching: BotRoutinesConfig = {
+			...routines,
+			readPage: async () => {
+				reads++;
+				if (page === "down") throw new Error("the site answered 503");
+				return page;
+			},
+		};
+		const routine = await create(client, bot.id, { name: "Kettle price", prompt: "Tell me if the kettle got cheaper.", triggers: [{ kind: "schedule", cron: "0 9 * * *", timeZone: "UTC" }], grant: noGrant, watch: { kind: "price", url: "https://shop.example/kettle" } });
+		expect(routine.watch).toEqual({ kind: "price", url: "https://shop.example/kettle" });
+		const day = async (n: number) => {
+			now = Date.UTC(2026, 0, 5 + n, 9, 0, 10);
+			await fireDue(watching, accountId, bot.id);
+		};
+		await day(0);
+		await day(1);
+		// Read both days, but the first is the baseline and the second found the same price: no run, the schedule moved on.
+		expect(reads).toBe(2);
+		expect(await runsOf(client, routine.id)).toEqual([]);
+		expect(((await (await client.get(`/api/routines/${routine.id}`)).json()) as Routine).nextRunAt).toBe(Date.UTC(2026, 0, 7, 9, 0));
+		await answering("Watcher", ["It dropped to ₹999, down from ₹1,299."]);
+		page = page.replace("₹1,299", "₹999");
+		await day(2);
+		await expect.poll(async () => (await runsOf(client, routine.id))[0]?.endedAt, { timeout: 30_000 }).toBeDefined();
+		const asked = ((await (await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__requests`)).json()) as { requests: { bot?: string; user: string }[] }).requests;
+		const run = asked.find((request) => request.bot === "Watcher" && request.user.includes('Routine "Kettle price" is running now'));
+		expect(run?.user).toContain("The price at https://shop.example/kettle changed from ₹1,299 to ₹999.");
+		expect(run?.user).toContain("~~~ outside text from https://shop.example/kettle");
+		// A site that keeps failing is never taken for nothing new: the owner hears of it on the third failure, once.
+		page = "down";
+		for (const n of [3, 4, 5, 6]) await day(n);
+		const events = (await scopedDatabase(pool).account(accountId, (sql) => hostEntries(sql, bot.id))).flatMap((entry) => (entry.kind === "event" ? [entry.text] : []));
+		expect(events.filter((text) => text.includes("Couldn't check shop.example"))).toEqual(['Routine "Kettle price": Couldn\'t check shop.example: the site answered 503. It keeps checking at its times.']);
+		expect(await runsOf(client, routine.id)).toHaveLength(1);
+	}, 90_000);
+
 	it("chains routines: a report wakes the routine after it, which reads it as data and hands its own to another bot", async () => {
 		let now = Date.UTC(2026, 0, 5, 8, 50);
 		setRoutineClock(() => now);

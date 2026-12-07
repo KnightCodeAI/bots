@@ -11,10 +11,12 @@ import {
 	type Routine,
 	type RoutineChain,
 	type RoutineColor,
+	type RoutineWatch,
 	type Trigger,
 } from "@knightcode/bots-protocol";
 import type { Sql } from "@knightcode/bots-ports";
 import type { ChainRead, ChainRoutine } from "./chain.ts";
+import type { WatchState } from "./watch.ts";
 import { nextFire } from "./schedule.ts";
 
 let clock: () => number = () => Date.now();
@@ -42,6 +44,8 @@ export interface RoutineInput {
 	whenBusy?: "alongside" | "wait";
 	/** Its links to other routines and bots; null clears them. */
 	chain?: RoutineChain | null;
+	/** What it watches before a scheduled run wakes the bot; null stops watching. */
+	watch?: RoutineWatch | null;
 }
 
 export interface RoutineRun {
@@ -89,6 +93,7 @@ type Row = {
 	last_check: NonNullable<Routine["lastCheck"]> | null;
 	color: RoutineColor | null;
 	chain: RoutineChain | null;
+	watch: RoutineWatch | null;
 };
 
 const toRoutine = (row: Row): Routine => ({
@@ -112,6 +117,7 @@ const toRoutine = (row: Row): Routine => ({
 	...(row.ended ? { ended: row.ended } : {}),
 	...(row.last_check ? { lastCheck: row.last_check } : {}),
 	...(row.chain ? { chain: row.chain } : {}),
+	...(row.watch ? { watch: row.watch } : {}),
 });
 
 /** The next firing, unless it falls after the routine's end. */
@@ -220,7 +226,7 @@ export class RoutineStore {
 				).rows.map((row) => row.color ?? undefined),
 			);
 		await this.#sql.query(
-			"INSERT INTO routines (id, account_id, bot_id, name, prompt, triggers, grant_json, active, model, next_at, created_at, updated_at, made_by_bot, ends_at, until_text, tell_only, when_busy, color, chain) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11, $12, $13, $14, $15, $16, $17, $18)",
+			"INSERT INTO routines (id, account_id, bot_id, name, prompt, triggers, grant_json, active, model, next_at, created_at, updated_at, made_by_bot, ends_at, until_text, tell_only, when_busy, color, chain, watch) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11, $12, $13, $14, $15, $16, $17, $18, $19)",
 			[
 				id,
 				this.#accountId,
@@ -240,6 +246,7 @@ export class RoutineStore {
 				input.whenBusy === "wait" ? "wait" : null,
 				color,
 				input.chain ? JSON.stringify(input.chain) : null,
+				input.watch ? JSON.stringify(input.watch) : null,
 			],
 		);
 		return (await this.get(id))!;
@@ -264,7 +271,7 @@ export class RoutineStore {
 				? null
 				: (current.ended ?? null);
 		await this.#sql.query(
-			"UPDATE routines SET name = $1, prompt = $2, triggers = $3, grant_json = $4, active = $5, model = $6, next_at = $7, updated_at = $8, ends_at = $10, until_text = $11, tell_only = $12, ended = $13, when_busy = $14, color = $15, chain = $16 WHERE id = $9",
+			"UPDATE routines SET name = $1, prompt = $2, triggers = $3, grant_json = $4, active = $5, model = $6, next_at = $7, updated_at = $8, ends_at = $10, until_text = $11, tell_only = $12, ended = $13, when_busy = $14, color = $15, chain = $16, watch = $17, watch_state = CASE WHEN $17::jsonb IS DISTINCT FROM watch THEN NULL ELSE watch_state END WHERE id = $9",
 			[
 				next.name,
 				next.prompt,
@@ -288,6 +295,13 @@ export class RoutineStore {
 						: null
 					: current.chain
 						? JSON.stringify(current.chain)
+						: null,
+				"watch" in patch
+					? patch.watch
+						? JSON.stringify(patch.watch)
+						: null
+					: current.watch
+						? JSON.stringify(current.watch)
 						: null,
 			],
 		);
@@ -391,6 +405,33 @@ export class RoutineStore {
 			"UPDATE routine_runs SET ended_at = $1, stopped = $2, quiet = $4 WHERE id = (SELECT id FROM routine_runs WHERE routine_id = $3 AND ended_at IS NULL ORDER BY fired_at DESC LIMIT 1)",
 			[at, stopped, routineId, quiet],
 		);
+	}
+
+	/** What the routine's watch read at its last check. */
+	async watchState(id: string): Promise<WatchState | undefined> {
+		const { rows } = await this.#sql.query<{ watch_state: WatchState | null }>(
+			"SELECT watch_state FROM routines WHERE id = $1 AND bot_id = $2",
+			[id, this.#botId],
+		);
+		return rows[0]?.watch_state ?? undefined;
+	}
+
+	/** Keeps what the watch read, for the next check to compare with. */
+	async setWatchState(id: string, state: WatchState): Promise<void> {
+		await this.#sql.query("UPDATE routines SET watch_state = $1 WHERE id = $2 AND bot_id = $3", [
+			JSON.stringify(state),
+			id,
+			this.#botId,
+		]);
+	}
+
+	/** Moves a scheduled routine past now without a run: its watch found nothing new, or could not read. */
+	async skipRun(routine: Routine): Promise<void> {
+		await this.#sql.query("UPDATE routines SET next_at = $1 WHERE id = $2 AND bot_id = $3", [
+			nextRunBefore(routine.triggers, routineNow(), routine.endsAt) ?? null,
+			routine.id,
+			this.#botId,
+		]);
 	}
 
 	/** Keeps what the routine's newest ended run reported, for the routines chained to it; returns that run. */
