@@ -207,10 +207,11 @@ export async function startComposio(): Promise<{ url: string; close(): Promise<v
 				return json(200, { data: { messages: body.arguments.thread_id === "t-204" ? [received] : [] }, successful: true, error: null });
 			if (tool[1] === "GMAIL_FETCH_EMAILS" && !String(body.arguments.query ?? "").includes("in:sent"))
 				return json(200, { data: { messages: [received] }, successful: true, error: null });
-			// The owner's sent mail: one written by them with a quoted reply, and a newsletter.
+			// The owner's sent mail: one written by them with a quoted reply, and a newsletter. It names the account, so a test
+			// can script the style reply for one account's request alone.
 			if (tool[1] === "GMAIL_FETCH_EMAILS")
 				return json(200, { data: { messages: [
-					{ sender: "owner@acme.com", to: "bob@acme.com", messageText: "Hi Bob,\n\nAll set for Friday.\n\nCheers\n\nOn Mon, Bob wrote:\n> Are we on?", labelIds: ["SENT"] },
+					{ sender: "owner@acme.com", to: "bob@acme.com", messageText: `Hi Bob,\n\nAll set for Friday (${body.user_id}).\n\nCheers\n\nOn Mon, Bob wrote:\n> Are we on?`, labelIds: ["SENT"] },
 					{ sender: "owner@acme.com", to: "list@news.example", messageText: "Weekly digest", labelIds: ["SENT", "CATEGORY_UPDATES"] },
 				] }, successful: true, error: null });
 			if (tool[1] === "GMAIL_GET_PROFILE") return json(200, { data: { response_data: { emailAddress: "owner@example.com", messagesTotal: 12, threadsTotal: 8 } }, successful: true, error: null });
