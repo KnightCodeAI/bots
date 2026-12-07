@@ -106,7 +106,12 @@ export function Transcript({
 			<div className="kb-transcript__inner">
 				{intro}
 				{view && rows.length === 0 && !intro && (
-					<EmptyThread bot={botId ? bots.get(botId) : undefined} name={botName} onPick={actions.draft} />
+					<EmptyThread
+						bot={botId ? bots.get(botId) : undefined}
+						name={botName}
+						onPick={actions.draft}
+						onSetup={actions.setup}
+					/>
 				)}
 				{rows.map((row) =>
 					row.kind === "day" ? (
@@ -149,12 +154,14 @@ function EmptyThread({
 	bot,
 	name,
 	onPick,
+	onSetup,
 }: {
 	bot: Bot | undefined;
 	name: string | undefined;
 	onPick: ((text: string) => void) | undefined;
+	onSetup: ((text?: string) => void) | undefined;
 }) {
-	if (bot) return <BotIntro bot={bot} {...(onPick ? { onPick } : {})} />;
+	if (bot) return <BotIntro bot={bot} {...(onPick ? { onPick } : {})} {...(onSetup ? { onSetup } : {})} />;
 	return (
 		<div className="kb-transcript__empty" data-ref="transcript-empty">
 			<p className="kb-transcript__empty-title">{name ? `Start a chat with ${name}` : "Start the conversation"}</p>

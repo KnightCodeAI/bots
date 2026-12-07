@@ -27,6 +27,8 @@ export type ChatActions = CardActions &
 		retry?: (entryId: string) => void;
 		/** Puts text in the message box to edit and send. */
 		draft?: (text: string) => void;
+		/** Answers a new bot's first question: sends a pick's words, or (none) makes the next message the answer. */
+		setup?: (text?: string) => void;
 		/** Opens a routine's conversation (from a run's row in the chat), at the run `entryId`. */
 		openRoutine?: (routineId: string, entryId?: string) => void;
 		/** How many messages were written in the run's routine conversation after the run `entryId`. */

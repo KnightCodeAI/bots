@@ -102,7 +102,7 @@ export class ThreadSocket {
 	submit(
 		target: ThreadTarget,
 		text: string,
-		extra: { attachments?: string[]; replyTo?: string; quote?: string; routineId?: string } = {},
+		extra: { attachments?: string[]; replyTo?: string; quote?: string; routineId?: string; setup?: boolean } = {},
 	): string {
 		const requestId = crypto.randomUUID();
 		this.send({ type: "submit", ...target, text, requestId, ...extra });

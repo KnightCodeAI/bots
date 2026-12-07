@@ -3819,3 +3819,52 @@ a.kb-acard__item:active,
 	background-color: var(--kb-bubble-user-magenta);
 	color: var(--kb-bubble-user-text);
 }
+
+/* A new bot's first question: the question card's look, with a close button beside its title. */
+.kb-setup-card {
+	margin-top: var(--kb-space-8);
+	margin-left: calc(32px + var(--kb-space-10));
+}
+.kb-setup-card__head {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--kb-space-8);
+	padding: 14px var(--kb-space-12) var(--kb-space-4) var(--kb-space-16);
+}
+.kb-setup-card__head .kb-msg-card__question {
+	flex: 1;
+	min-width: 0;
+	font-weight: var(--kb-font-weight-semibold);
+}
+.kb-setup-card__close {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 24px;
+	border: 0;
+	border-radius: var(--kb-radius-full, 999px);
+	background: none;
+	color: var(--kb-color-text-secondary);
+	cursor: pointer;
+}
+@media (hover: hover) {
+	.kb-setup-card__close:hover {
+		background-color: var(--kb-color-fill);
+		color: var(--kb-color-text);
+	}
+	.kb-setup-card .kb-answer:not(:disabled):hover {
+		background-color: var(--kb-color-fill);
+	}
+}
+.kb-setup-card .kb-answer:disabled {
+	cursor: default;
+}
+.kb-setup-card .kb-answer:disabled:not([aria-pressed="true"]) {
+	color: var(--kb-color-text-secondary);
+}
+.kb-intro__bot--more {
+	margin-top: var(--kb-space-8);
+	margin-left: calc(32px + var(--kb-space-10));
+}

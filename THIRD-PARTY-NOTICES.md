@@ -20,6 +20,7 @@ its code in KnightCode Bots, with credit. Parts adapted from it:
 | `packages/bots-ui/src/routines/WhenPicker.tsx` | `src/components/routines/RoutineForm.tsx`, `src/lib/routine-when.ts` |
 | `packages/bots-ui/src/routines/RoutineEditor.tsx` (the short form) | `src/components/routines/RoutineForm.tsx` |
 | `packages/bots-ui/src/shell/PaneAdvanced.tsx` (layout) | `src/components/bot-panel/AdvancedTab.tsx` |
+| `packages/bots-ui/src/chat/BotIntro.tsx` (the first question) | `src/components/SetupOffer.tsx`, `server/initial-greeting.ts` |
 | `packages/bots-ui/src/chat/voice/recorder.ts` | `src/lib/fish-speech.ts` |
 | `packages/bots-ui/src/chat/voice/VoiceStrip.tsx` | `src/components/ComposerVoiceStrip.tsx` |
 | `packages/bots-ui/src/chat/voice/VoiceCallBar.tsx` (layout) | `src/components/VoiceCallBar.tsx` |

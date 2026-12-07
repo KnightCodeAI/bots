@@ -50,6 +50,8 @@ export const ClientFrameSchema = Type.Union([
 		quote: Type.Optional(Type.String()),
 		/** Written in this routine's conversation. */
 		routineId: Type.Optional(Id),
+		/** An answer to a new bot's "What should I help you with first?": the bot sets itself up for it. */
+		setup: Type.Optional(Type.Boolean()),
 	}),
 	threaded("stop", {}),
 	/** Tries a failed run again, from the note that says it failed (`entryId`). */

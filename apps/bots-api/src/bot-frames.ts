@@ -70,10 +70,18 @@ export async function botFrame(
 		const lastRun = routine
 			? shown?.entries.findLast((entry): entry is RoutineRunEntry => entry.kind === "routine-run" && entry.routineId === routine.id && entry.messages.length > 0)
 			: undefined;
+		// An answer to a new bot's first question sets it up, while it has no purpose or instructions of its own yet.
+		const setup =
+			frame.setup === true &&
+			(await work.database.account(accountId, async (sql) => {
+				const settings = await new SettingsStore(sql, accountId, botId).read();
+				return !settings.purpose.trim() && !settings.instructions.trim();
+			}));
 		await ownerSpoke(work.database, accountId, botId, frame.text, replied?.kind === "message" ? replied.text : undefined);
 		// A typed reply answers a question still open (one without choices can only be answered so).
 		await answerOpenQuestions(work.cards, accountId, botId, frame.text);
 		const typed = withReplyContext(frame.text, {
+			...(setup ? { setup: true } : {}),
 			...(frame.replyTo ? { replyTo: frame.replyTo } : {}),
 			...(frame.quote !== undefined ? { quote: frame.quote } : {}),
 			...(replied?.kind === "message" ? { replyText: replied.text } : {}),

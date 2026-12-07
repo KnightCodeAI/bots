@@ -19,7 +19,7 @@ import { confirmSpend } from "./spend.ts";
 import type { ChatActions } from "./Message.tsx";
 import { Transcript } from "./Transcript.tsx";
 import { PinnedMenu, usePinAction, usePins } from "./PinnedMenu.tsx";
-import { firstTasks } from "./BotIntro.tsx";
+import { blankBot, firstTasks } from "./BotIntro.tsx";
 import { AnswerSend } from "./rich/AnswerCard.tsx";
 import { uploadPicked } from "./upload.ts";
 import { clipToBase64 } from "./voice/recorder.ts";
@@ -221,6 +221,9 @@ export function Thread({
 		text?: string;
 		nonce: number;
 	}>();
+	// After Something else on a new bot's first question, the next message is the answer it sets itself up for.
+	const [setupNext, setSetupNext] = useState(false);
+	useEffect(() => setSetupNext(false), [botId]);
 	const entry = useViewParam("entry");
 	// Pins are a bot chat's own; a group chat has none.
 	const pinIds = new Set(usePins(botId && "botId" in target ? botId : undefined).map((pin) => pin.entryId));
@@ -327,6 +330,22 @@ export function Thread({
 		reply: (entry) => setContext({ replyTo: { id: entry.id, text: previewLine(entry.text, 300) }, nonce: Date.now() }),
 		quote: (text) => setContext({ quote: text.slice(0, 500), nonce: Date.now() }),
 		draft: (text) => setContext({ text, nonce: Date.now() }),
+		...("botId" in target && !routineId
+			? {
+					setup: (text?: string) => {
+						if (text === undefined) {
+							// The message box takes focus for the answer.
+							setSetupNext(true);
+							return setContext({ nonce: Date.now() });
+						}
+						const id = store.socket.submit(target, text, { setup: true });
+						setPending((p) => ({
+							after: p ? p.after : sent.at(-1)?.id,
+							rows: [...(p?.rows ?? []), { id, text, at: Date.now() }],
+						}));
+					},
+				}
+			: {}),
 		readAloud: (entry) =>
 			void speak(
 				entry.id,
@@ -362,7 +381,9 @@ export function Thread({
 			replyTo: draft.replyTo?.id,
 			quote: draft.quote,
 			...(routineId ? { routineId } : {}),
+			...(setupNext && text ? { setup: true } : {}),
 		});
+		if (text) setSetupNext(false);
 		// The server writes the message only after recalling memory (seconds); it shows here until then.
 		if (text)
 			setPending((p) => ({
@@ -472,7 +493,11 @@ export function Thread({
 					/>
 				) : (
 					<Composer
-						placeholder={placeholder ?? `Message ${name}`}
+						placeholder={
+							setupNext && chatBot
+								? `Tell ${chatBot.name} what you'd like help with`
+								: (placeholder ?? `Message ${name}`)
+						}
 						running={view?.running ?? false}
 						onSend={(text, draft) => void send(text, draft)}
 						onStop={() => store.socket.stop(target)}
@@ -489,7 +514,13 @@ export function Thread({
 						}
 						onTeach={botId ? () => navigate(`/bots/${encodeURIComponent(botId)}/computer?teach=1`) : undefined}
 						suggestions={
-							"botId" in target && botId && !routineId && view && view.entries.length === 0 && bots.get(botId)
+							"botId" in target &&
+							botId &&
+							!routineId &&
+							view &&
+							view.entries.length === 0 &&
+							bots.get(botId) &&
+							!blankBot(bots.get(botId)!)
 								? firstTasks(bots.get(botId)!)
 								: undefined
 						}

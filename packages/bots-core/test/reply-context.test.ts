@@ -35,6 +35,14 @@ describe("reply context", () => {
 		expect(splitReplyContext(sent)).toEqual({ text: "Sounds good", replyTo: "e7", quote: "ship </quote> it" });
 	});
 
+	it("asks a new bot to set itself up for the owner's first answer, and the chat shows only the answer", () => {
+		const sent = withReplyContext("Research and digging into topics", { setup: true });
+		expect(sent).toMatch(
+			/^<setup>The owner answered your first question.*update_bot.*my_routines.*<\/setup>\n\nResearch/s,
+		);
+		expect(splitReplyContext(sent)).toEqual({ text: "Research and digging into topics" });
+	});
+
 	it("names what a running tool is doing", () => {
 		expect(activityOf({ name: "web_search", arguments: { query: "rust release" } })).toBe("Digging around");
 		expect(activityOf({ name: "web_fetch", arguments: { url: "https://www.rust-lang.org/a" } })).toBe(
