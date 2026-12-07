@@ -15,6 +15,7 @@ its code in KnightCode Bots, with credit. Parts adapted from it:
 | `packages/bots-core/src/voice/speech-text.ts` | `server/tts/speech-text.ts` |
 | `packages/bots-core/src/routines/chain.ts` | `server/routine-chain.ts` |
 | `packages/bots-core/src/bots/argument-repair.ts` | `server/tool-argument-repair.ts` |
+| `packages/bots-core/src/threads/repeat-bubbles.ts` | `server/repeat-bubbles.ts` |
 | `packages/bots-ui/src/chat/voice/recorder.ts` | `src/lib/fish-speech.ts` |
 | `packages/bots-ui/src/chat/voice/VoiceStrip.tsx` | `src/components/ComposerVoiceStrip.tsx` |
 | `packages/bots-ui/src/chat/voice/VoiceCallBar.tsx` (layout) | `src/components/VoiceCallBar.tsx` |

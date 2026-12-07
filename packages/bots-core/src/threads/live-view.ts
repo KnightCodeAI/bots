@@ -10,6 +10,7 @@ import type { Op } from "@knightcode/chord/delta";
 import { diffRevisions } from "@knightcode/chord/delta";
 import type { ConversationView as ProtocolView, Entry, RoutineRunEntry } from "@knightcode/bots-protocol";
 import { activityOf, splitAttachments, splitReplyContext, statusOf, type ToolCall } from "./reply-context.ts";
+import { withoutRepeatedLines } from "./repeat-bubbles.ts";
 import { isRoutineRunText, ROUTINE_RUN_ENTRY, type RoutineRunData, routineRunShown } from "./routine-runs.ts";
 import {
 	AssistantEntry,
@@ -281,6 +282,9 @@ export function project(
 		if (kept.length !== entries.length) earlier = false;
 		entries.splice(0, entries.length, ...kept);
 	}
+	// A line the bot said again, word for word, shows once.
+	const shown = withoutRepeatedLines(entries);
+	if (shown.length !== entries.length) entries.splice(0, entries.length, ...shown);
 	const live = view.docs["knightcode.live"] as LiveState | undefined;
 	if (run && live?.run !== undefined) run.status = "running";
 	// Try again is offered only on the chat's latest entry, and not while the bot works.
