@@ -3,13 +3,15 @@
 // the bot is blocked on them), and the judge that grades criteria from the transcript and the exact ground truth.
 import { InMemoryCredentialStore } from "@knightcode/ai";
 import { accountModels } from "@knightcode/bots-core/bots";
-import type { Model } from "./stack.ts";
+import { type Model, parseModel } from "./stack.ts";
 
 /** A model for one-shot completions, with what it spent. */
 export interface Llm {
 	model: Model;
 	complete(system: string, input: string, maxTokens?: number): Promise<string>;
 	spent(): { tokens: number; costUsd: number | null };
+	/** Calls the fallback answered after the primary provider refused. */
+	fallbackCalls?(): number;
 }
 
 const TRANSIENT = /\b(429|500|502|503|504|529)\b|overloaded|rate.?limit|ECONN|ETIMEDOUT|fetch failed|unavailable/i;
@@ -72,8 +74,54 @@ export interface Simulator {
 const PERSONA_RULES =
 	"Use only the facts below, and share a fact only when the assistant's question asks for it; never volunteer extra information. If the question asks for something the facts do not cover, say you have no preference and the assistant should choose sensibly. You can only reply in this chat: you never open links, use a browser or website, or do anything outside the chat, so if the assistant asks you to, say you can't do that right now. Never mention that you are a simulation.";
 
+/** How an error from the simulated owner starts, so a run can tell it from the bot's own failures. */
+export const simulatorFailure = "The simulated user failed";
+/** A provider refusing on content policy, not a fault. */
+export const providerRefusal = /violative|usage policy|content (filtering )?policy|safety (filter|system)/i;
+const FALLBACK_MODELS = ["openai/gpt-6.1-sol", "anthropic/claude-sonnet-5-5", "openrouter/anthropic/claude-sonnet-5.5"];
+
+/** A judge on another provider, for when the primary refuses on content policy. */
+export async function fallbackLlm(environment: Record<string, string | undefined>, provider: string): Promise<Llm | undefined> {
+	for (const name of FALLBACK_MODELS)
+		try {
+			const model = parseModel(name, environment);
+			if (model.provider !== provider) return await createLlm(model);
+		} catch {}
+	return undefined;
+}
+
+/** `primary`, answered by `fallback` when the primary refuses on content policy. */
+export function withFallback(primary: Llm, fallback?: Llm): Llm {
+	if (!fallback) return primary;
+	const total = (pick: (spent: ReturnType<Llm["spent"]>) => number | null) => {
+		const values = [pick(primary.spent()), pick(fallback.spent())];
+		return values.every((value) => value === null) ? null : values.reduce<number>((a, b) => a + (b ?? 0), 0);
+	};
+	let used = 0;
+	return {
+		model: primary.model,
+		fallbackCalls: () => used,
+		spent: () => ({ tokens: total((spent) => spent.tokens) ?? 0, costUsd: total((spent) => spent.costUsd) }),
+		async complete(system, input, maxTokens) {
+			try {
+				return await primary.complete(system, input, maxTokens);
+			} catch (error) {
+				if (!providerRefusal.test(error instanceof Error ? error.message : String(error))) throw error;
+				used++;
+				return fallback.complete(system, input, maxTokens);
+			}
+		},
+	};
+}
+
 /** The persona on `llm`. */
-export function createSimulator(llm: Llm): Simulator {
+export function createSimulator(model: Llm): Simulator {
+	const llm: Pick<Llm, "complete"> = {
+		complete: (system, input, maxTokens) =>
+			model.complete(system, input, maxTokens).catch((error: unknown) => {
+				throw new Error(`${simulatorFailure}: ${error instanceof Error ? error.message : String(error)}`);
+			}),
+	};
 	return {
 		async reply(persona, question) {
 			return (
@@ -99,6 +147,8 @@ export function createSimulator(llm: Llm): Simulator {
 
 /** What the judge grades. */
 export interface JudgeInput {
+	/** The product standard the assistant is held to, for product criteria. */
+	standard?: string;
 	task: string;
 	transcript: string;
 	groundTruth: string;
@@ -118,6 +168,9 @@ For each criterion, decide pass or fail from the evidence. Rules:
 - Judge only what is written in the transcript and ground truth. Never assume an action happened because the assistant said so; tool results and the ground truth show what actually happened.
 - A correct alternative way of satisfying the criterion passes. A claim without support fails.
 - The ground truth block is exact. Do not recount it.
+- A file the assistant shared with the user counts as something the user saw, but only the text of it shown in the ground truth is evidence. Content not shown there, such as images, PDFs or text past the shown part, cannot support a pass.
+- The "now" text of a task update (the task tool's update action) is shown on that task's card in chat, so it counts as something the user saw.
+- A tool output shown as [image] is a screenshot you cannot see. Do not fail a claim only because it rests on a screenshot when the ground truth and the rest of the transcript are consistent with it.
 - Write the reasoning first, then the verdict.
 - If a criterion cannot apply to this task (for example it is about recovering from an error and nothing went wrong), set "applicable" to false and "pass" to true.
 Return only JSON: {"verdicts":[{"id":"<criterion id>","reasoning":"<one or two sentences>","applicable":true|false,"pass":true|false}]}`;
@@ -129,7 +182,7 @@ export async function judgeCriteria(llm: Llm, input: JudgeInput): Promise<JudgeV
 	const grade = async (criteria: JudgeInput["criteria"]) => {
 		const text = await llm.complete(
 			JUDGE_PROMPT,
-			`Task given to the assistant:\n${input.task}\n\nGround truth (exact):\n${input.groundTruth}\n\nTranscript:\n${input.transcript}\n\nCriteria:\n${criteria.map((item) => `- ${item.id}: ${item.criterion}`).join("\n")}`,
+			`${input.standard ? `Product standard the assistant is held to (its own style guide):\n${input.standard}\n\n` : ""}Task given to the assistant:\n${input.task}\n\nGround truth (exact):\n${input.groundTruth}\n\nTranscript:\n${input.transcript}\n\nCriteria:\n${criteria.map((item) => `- ${item.id}: ${item.criterion}`).join("\n")}`,
 			4096,
 		);
 		const parsed = parseJson(text);

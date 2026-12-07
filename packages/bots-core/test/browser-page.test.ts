@@ -7,6 +7,8 @@ import {
 	type BrowserRequest,
 	type BrowserResult,
 	browserOutput,
+	type DesktopRequest,
+	DRAG_POINTS_MAX,
 	computerTools,
 	WAIT_MAX_MS,
 } from "../src/computers/browser-tools.ts";
@@ -220,5 +222,35 @@ describe("the computer check", () => {
 		expect(kept.said(await kept.call("browser_page", { action: "stop_recording" }))).toBe(
 			"The recording (5:00) is saved at /home/u/Videos/t.mp4; it stopped by itself after 5 minutes. Share it with share_file.",
 		);
+	});
+});
+
+describe("computer_act", () => {
+	it("drags through the points it is given, at most fifty, and needs two of them", async () => {
+		const requests: DesktopRequest[] = [];
+		const tools = computerTools({
+			browser: async () => ({}),
+			desktop: async (request) => {
+				requests.push(request);
+				return {};
+			},
+			fillLogin: async () => ({}),
+			showScreen: async () => "",
+		});
+		const act = async (args: Record<string, unknown>) =>
+			(await tools
+				.find((tool) => tool.name === "computer_act")!
+				.execute(args as never, undefined as never, undefined as never)) as { isError?: boolean };
+		const path = [
+			{ x: 10, y: 20 },
+			{ x: 120, y: 24 },
+			{ x: 200, y: 20 },
+		];
+		expect((await act({ action: "drag", points: path })).isError).toBeUndefined();
+		expect((await act({ action: "drag", points: [{ x: 1, y: 1 }] })).isError).toBe(true);
+		expect((await act({ action: "drag" })).isError).toBe(true);
+		await act({ action: "drag", points: Array.from({ length: 80 }, (_, x) => ({ x, y: 0 })) });
+		expect(requests).toEqual([{ action: "drag", points: path }, expect.objectContaining({ action: "drag" })]);
+		expect((requests[1] as { points: unknown[] }).points).toHaveLength(DRAG_POINTS_MAX);
 	});
 });

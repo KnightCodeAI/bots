@@ -129,7 +129,11 @@ export type DesktopRequest =
 	| { action: "click" | "double_click" | "move"; x: number; y: number }
 	| { action: "type"; text: string }
 	| { action: "key"; keys: string[] }
-	| { action: "scroll"; x: number; y: number; dy: number };
+	| { action: "scroll"; x: number; y: number; dy: number }
+	| { action: "drag"; points: Array<{ x: number; y: number }> };
+
+/** Pointer moves between two drag points, so a page sees the motion a hand makes, not one jump. */
+const DRAG_STEPS = 8;
 
 /** Screenshots and input on the bot's display, as the bot's user. */
 export async function desktopAction(user: string, request: DesktopRequest) {
@@ -159,5 +163,31 @@ export async function desktopAction(user: string, request: DesktopRequest) {
 			await xdotool("mousemove", String(Math.round(request.x)), String(Math.round(request.y)));
 			await xdotool("click", "--repeat", String(Math.min(20, Math.abs(Math.round(request.dy)))), request.dy < 0 ? "4" : "5");
 			return {};
+		case "drag": {
+			const [first, ...rest] = request.points;
+			if (!first || rest.length === 0) return { error: "A drag needs at least two points." };
+			const move = (x: number, y: number) => xdotool("mousemove", String(Math.round(x)), String(Math.round(y)));
+			// A page sees the pointer arrive and the button go down as separate events, as a hand makes them. The window
+			// under the start is activated first: an inactive window loses the start of a drag to the activation.
+			await move(first.x, first.y);
+			const under = /WINDOW=(\d+)/.exec((await xdotool("getmouselocation", "--shell")).stdout)?.[1];
+			if (under) await xdotool("windowactivate", "--sync", under);
+			await Bun.sleep(500);
+			await xdotool("mousedown", "1");
+			await Bun.sleep(100);
+			try {
+				let from = first;
+				for (const point of rest) {
+					for (let step = 1; step <= DRAG_STEPS; step++) {
+						await move(from.x + ((point.x - from.x) * step) / DRAG_STEPS, from.y + ((point.y - from.y) * step) / DRAG_STEPS);
+						await Bun.sleep(15);
+					}
+					from = point;
+				}
+			} finally {
+				await xdotool("mouseup", "1");
+			}
+			return {};
+		}
 	}
 }

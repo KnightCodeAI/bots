@@ -234,6 +234,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		devVaultOrigins: composition.devVaultOrigins,
 		coding,
 		...(composition.searchKey ? { searchKey: composition.searchKey } : {}),
+		...(composition.web ? { web: composition.web } : {}),
 	});
 	const files = { database, storage: composition.storage, kek: composition.kek };
 	const credentials = (accountId: string) => accountCredentials(database, composition.kek, accountId);

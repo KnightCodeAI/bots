@@ -26,3 +26,9 @@ export function pdf(lines: string[]) {
   body += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return Buffer.from(body, 'latin1');
 }
+
+export function pdfText(bytes: Buffer) {
+  return [...bytes.toString('latin1').matchAll(/\(((?:\\.|[^\\)])*)\) Tj/g)]
+    .map((match) => match[1]!.replace(/\\([\\()])/g, '$1'))
+    .join('\n');
+}

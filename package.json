@@ -12,6 +12,7 @@
     "test": "bun scripts/test-workspaces.ts",
     "hydrate:model-data": "bun run --filter '@knightcode/ai' hydrate-model-data",
     "generate:db": "bun run --filter '@knightcode/bots-db' generate",
+    "evals": "node --experimental-strip-types apps/bots-evals/src/cli.ts",
     "prepare": "husky"
   },
   "devDependencies": {

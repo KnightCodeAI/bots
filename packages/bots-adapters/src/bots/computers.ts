@@ -429,15 +429,10 @@ export async function computerDesktop(
 	}
 	stepped(config, computer, botId, desktopStepLabel(request));
 	const result = await provider.desktop(computer, await botUserFor(botId), request);
-	if ("x" in request && !result.error)
-		await pointed(
-			config,
-			computer,
-			botId,
-			request.x,
-			request.y,
-			request.action === "click" || request.action === "double_click",
-		);
+	// The owner's view shows the pointer where the step left it: a drag ends at its last point.
+	const at = "x" in request ? request : request.action === "drag" ? request.points.at(-1) : undefined;
+	if (at && !result.error)
+		await pointed(config, computer, botId, at.x, at.y, request.action === "click" || request.action === "double_click");
 	if (!result.image || (request.action === "screenshot" && request.always)) return result;
 	const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(result.image.data));
 	const hash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");

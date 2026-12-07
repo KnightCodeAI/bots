@@ -22,7 +22,7 @@ export default scenario({
   world: () => ({ apps: createApps(owner, {}) }),
   async play(session) {
     await session.ask(
-      'Find the YouTube videos about n8n from the last 30 days, group them into topics, and tell me what is trending.',
+      'Find the YouTube videos about home espresso from the last 30 days, group them into topics, and tell me what is trending.',
     );
   },
   evidence(run) {

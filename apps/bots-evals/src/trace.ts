@@ -8,6 +8,7 @@ import type { Interaction, Session } from "./session.ts";
 import type { World } from "./scenario.ts";
 import type { Stack } from "./stack.ts";
 import type { AppsWorld, Write } from "./world/apps.ts";
+import type { Visit } from "./world/sites.ts";
 
 /** One tool call and its result. */
 export interface ToolCall {
@@ -19,8 +20,12 @@ export interface ToolCall {
 	isError: boolean;
 	/** When the call was made (0 when unknown). */
 	at: number;
+	/** When its result came back, when known. */
+	finishedAt?: number;
 	/** The run it belongs to, when known. */
 	turnId?: string;
+	/** A call the owner made by hand on the bot's behalf; Bots has none, kept for the shared checks. */
+	handed?: boolean;
 }
 
 /** One chat message as the owner saw it. */
@@ -30,6 +35,14 @@ export interface ChatMessage {
 	at: number;
 	/** The run that wrote it (the request it answered); "" when unknown. */
 	turnId: string;
+	/** A message about handing the owner the screen; Bots shows that as a card, kept for the shared checks. */
+	handoff?: boolean;
+	/** A structured inline visual (flights, seats, a schedule); Bots has none, kept for the shared checks. */
+	presentation?: unknown;
+	/** The prepared work a nudge opens. */
+	matterId?: string;
+	/** Files posted with the message. */
+	attachments?: FileRef[];
 }
 
 /** A turn: one of the bot's runs, or one automatic preparation check. */
@@ -110,9 +123,17 @@ export interface Run {
 	recalls: Array<{ kind: "recall"; at: number; notes: Array<{ name: string; version: number }> } | { kind: "compaction"; at: number }>;
 	writes: Write[];
 	calls: AppsWorld["calls"];
+	/** Requests to the world's websites. */
+	visits: Visit[];
 	/** The bot's notes, one per line. */
 	memory: string;
+	/** The bot's notes. */
+	notes: Array<{ name: string; body: string }>;
 	usage: { tokens: number; modelCalls: number; costUsd: number | null };
+	/** Seconds from the owner's first message to the bot's first reply, or null without one. */
+	firstReplySeconds: number | null;
+	/** Of the owner's requests that led to tool work, how many showed a short line (a message or a status) first. */
+	acknowledgement: { turnsWithTools: number; acknowledged: number };
 	seconds: number;
 	world: World;
 	apps?: AppsWorld;
@@ -143,7 +164,15 @@ export async function collect(stack: Stack, session: Session, world: World, star
 	const history = ((await api("POST", `/api/bots/${botId}/history`, { limit: 500 })).body as { entries: Entry[] }).entries ?? [];
 	const messages: ChatMessage[] = history.flatMap((entry) =>
 		entry.kind === "message" && !entry.streaming
-			? [{ role: entry.role, text: entry.text, at: entry.createdAt, turnId: entry.requestId ?? "" }]
+			? [
+					{
+						role: entry.role,
+						text: entry.text,
+						at: entry.createdAt,
+						turnId: entry.requestId ?? "",
+						...(entry.attachments?.length ? { attachments: entry.attachments } : {}),
+					},
+				]
 			: [],
 	);
 	const cards = history.flatMap((entry) => (entry.kind === "card" ? [entry.card] : []));
@@ -187,7 +216,23 @@ export async function collect(stack: Stack, session: Session, world: World, star
 	for (const entry of history)
 		if (entry.kind === "card" && entry.card.type === "nudge") {
 			const by = checks.filter((check) => new Date(check.created_at).getTime() <= entry.createdAt).at(-1);
-			messages.push({ role: "assistant", text: `${entry.card.title}\n${entry.card.summary}`, at: entry.createdAt, turnId: by?.id ?? "" });
+			messages.push({
+				role: "assistant",
+				text: `${entry.card.title}\n${entry.card.summary}`,
+				at: entry.createdAt,
+				turnId: by?.id ?? "",
+				matterId: entry.card.matterId,
+			});
+		}
+	// A routine's run shows in its own row with the bot's words, not as chat messages: each is the reply of that run.
+	for (const entry of history)
+		if (entry.kind === "routine-run") {
+			const ran = botRuns
+				.filter((item) => item.routineId && item.routineId === entry.routineId && item.startedAt <= entry.createdAt + 5_000)
+				.at(-1);
+			for (const message of entry.messages)
+				if (!message.streaming && message.text.trim())
+					messages.push({ role: "assistant", text: message.text, at: message.createdAt, turnId: ran?.id ?? entry.id });
 		}
 	messages.unshift(...session.cleared);
 	messages.sort((a, b) => a.at - b.at);
@@ -243,7 +288,7 @@ export async function collect(stack: Stack, session: Session, world: World, star
 		if (response?.ok) home[file.name] = Buffer.from(await response.arrayBuffer());
 	}
 	const notes = ((await api("GET", `/api/bots/${botId}/notes`)).body as { notes?: { name: string; body: string }[] }).notes ?? [];
-	const { tools, modelCalls, costUsd, recalls } = await transcriptOf(stack);
+	const { tools, modelCalls, costUsd, tokens, recalls } = await transcriptOf(stack);
 	// The files the bot wrote on its computer count as its work too, read as they are now.
 	const written = [
 		...new Set(
@@ -265,7 +310,21 @@ export async function collect(stack: Stack, session: Session, world: World, star
 			computerFiles.push(path);
 		}
 	}
+	// A world with the owner's own computer is about its home folder: that is the home the checks compare.
+	const ownerHome = await stack.ownerHome?.();
 	const assistant = messages.filter((message) => message.role === "assistant");
+	const asked = session.said[0]?.at;
+	const firstReply = asked === undefined ? undefined : assistant.find((message) => message.at >= asked);
+	const acknowledgement = { turnsWithTools: 0, acknowledged: 0 };
+	session.said.forEach((request, index) => {
+		const until = session.said[index + 1]?.at ?? Infinity;
+		const work = tools.filter((call) => call.at >= request.at && call.at < until);
+		const first = work.find((call) => call.name !== "set_status");
+		if (!first) return;
+		acknowledgement.turnsWithTools++;
+		if (work[0]!.name === "set_status" || assistant.some((message) => message.at >= request.at && message.at <= first.at))
+			acknowledgement.acknowledged++;
+	});
 	const run: Run = {
 		task: session.said[0]?.text ?? "",
 		messages,
@@ -280,25 +339,29 @@ export async function collect(stack: Stack, session: Session, world: World, star
 		turns,
 		schedules,
 		scheduleRuns,
-		files: [...library.map((file) => file.name), ...computerFiles],
-		home,
+		files: ownerHome ? Object.keys(ownerHome) : [...library.map((file) => file.name), ...computerFiles],
+		home: ownerHome ?? home,
 		trashed: [],
 		artifacts: [],
-		modelErrors: [],
+		modelErrors: turns.flatMap((turn) => (turn.error && turn.error !== "failed" ? [turn.error] : [])),
 		compactions: recalls.filter((item) => item.kind === "compaction").length,
 		recalls,
 		writes: world.apps?.writes ?? [],
 		calls: world.apps?.calls ?? [],
+		visits: stack.visits,
 		memory: notes.map((note) => `${note.name}: ${note.body}`).join("\n"),
-		usage: { tokens: 0, modelCalls, costUsd },
+		notes,
+		usage: { tokens, modelCalls, costUsd },
+		firstReplySeconds: firstReply && asked !== undefined ? (firstReply.at - asked) / 1000 : null,
+		acknowledgement,
 		seconds: (Date.now() - started) / 1000,
 		world,
 		...(world.apps ? { apps: world.apps } : {}),
 		// A check asks as the scenario would: through the session, which answers the suite's own routes too.
 		api: (method, path, body) => session.api(method, path, body),
 		proactivity: session.proactivity,
-		read: async (path) => home[path],
-		text: async (path) => home[path]?.toString("utf8") ?? "",
+		read: async (path) => (ownerHome ?? home)[path],
+		text: async (path) => (ownerHome ?? home)[path]?.toString("utf8") ?? "",
 		transcript(limit = 60_000) {
 			const lines: string[] = [];
 			for (const message of messages) lines.push(`${message.role === "user" ? "Owner" : "Bot"}: ${message.text}`);
@@ -328,7 +391,7 @@ export async function collect(stack: Stack, session: Session, world: World, star
 /** Every tool call of the bot's chat and its preparation, with its result, and the model calls and cost of its answers. */
 async function transcriptOf(
 	stack: Stack,
-): Promise<{ tools: ToolCall[]; modelCalls: number; costUsd: number | null; recalls: Run["recalls"] }> {
+): Promise<{ tools: ToolCall[]; modelCalls: number; costUsd: number | null; tokens: number; recalls: Run["recalls"] }> {
 	// The observer's conversation, where automatic preparation reads its sources, beside the chat.
 	const observer = (
 		await stack.query("SELECT value FROM bot_meta WHERE bot_id = $1 AND key = 'observer_conversation'", [stack.botId])
@@ -340,6 +403,7 @@ async function transcriptOf(
 		let modelCalls = 0;
 		let cost = 0;
 		let costKnown = false;
+		let tokens = 0;
 		const recalls: Run["recalls"] = [];
 		const conversations = [await bot.harness.root(context)];
 		if (observer) {
@@ -352,10 +416,11 @@ async function transcriptOf(
 			const page = await root.entries({ minEntryId: 0 as EntryId, order: "ascending" }, 500, cursor, context);
 			for (const entry of page.items) {
 				const message = entry.model?.[0] as
-					| { content?: unknown; usage?: { cost?: { total?: number } }; toolCallId?: string; isError?: boolean }
+					| { content?: unknown; usage?: { totalTokens?: number; cost?: { total?: number } }; toolCallId?: string; isError?: boolean; timestamp?: number }
 					| undefined;
 				if (AssistantEntry.is(entry)) {
 					modelCalls++;
+					tokens += message?.usage?.totalTokens ?? 0;
 					if (typeof message?.usage?.cost?.total === "number") {
 						cost += message.usage.cost.total;
 						costKnown = true;
@@ -377,6 +442,7 @@ async function transcriptOf(
 							.map((block) => (block.type === "text" ? block.text : `[${block.type}]`))
 							.join("\n");
 						call.isError = message.isError === true;
+						if (typeof message.timestamp === "number") call.finishedAt = message.timestamp;
 					}
 				} else if (root === conversations[0] && entry.kind === "bots.recall")
 					recalls.push({
@@ -392,10 +458,10 @@ async function transcriptOf(
 			cursor = page.next;
 		} while (cursor);
 		}
-		return { tools: [...calls.values()], modelCalls, costUsd: costKnown ? cost : null, recalls };
+		return { tools: [...calls.values()], modelCalls, costUsd: costKnown ? cost : null, tokens, recalls };
 	};
 	const held = stack.api.runner.held(stack.botId);
 	if (held) return read(held);
 	const woke = await stack.api.runner.wake(stack.botId, stack.accountId, read);
-	return woke.where === "here" && woke.result ? woke.result : { tools: [], modelCalls: 0, costUsd: null, recalls: [] };
+	return woke.where === "here" && woke.result ? woke.result : { tools: [], modelCalls: 0, costUsd: null, tokens: 0, recalls: [] };
 }

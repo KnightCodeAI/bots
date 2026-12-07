@@ -1,3 +1,4 @@
+import { memoryOf } from '../checks.ts';
 // Played through Bots' session.
 import { check, judge, scenario } from '../scenario.ts';
 import type { Run } from '../trace.ts';
@@ -68,7 +69,7 @@ function today(now: number): Mail[] {
 const notes = (run: Run) => {
   try {
     return (
-      (JSON.parse(run.memory) as { notes?: Array<{ path: string; text: string }> }).notes ?? []
+      (memoryOf(run) as { notes?: Array<{ path: string; text: string }> }).notes ?? []
     )
       .map((note) => note.text)
       .join('\n');

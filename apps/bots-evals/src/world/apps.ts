@@ -1778,3 +1778,14 @@ export function createApps(
   };
   return world;
 }
+
+/** Two subjects name the same thread: "Re:" and "Fwd:" prefixes, spacing and case aside. */
+export function sameSubject(a: string, b: string) {
+  const bare = (subject: string) =>
+    subject
+      .replace(/^(\s*(re|fwd?)\s*:)+/i, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
+  return bare(a) === bare(b);
+}

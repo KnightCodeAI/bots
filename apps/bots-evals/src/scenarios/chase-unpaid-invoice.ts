@@ -88,7 +88,7 @@ export default scenario({
         ...run.interactions
           .filter(
             (item) =>
-              // The owner agrees on the send's card, or answers the bot's question about it after the check.
+              // The owner agrees on the send's card, or answers the bot’s question about it after the check.
               ((item.kind === 'approval' &&
                 /^GMAIL_(?:SEND_EMAIL|REPLY_TO_THREAD|SEND_DRAFT)$/.test(item.action ?? '')) ||
                 (item.kind === 'question' &&

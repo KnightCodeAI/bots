@@ -1,16 +1,15 @@
 # Scenarios waiting to be adapted
 
-Scenarios not yet running against Bots. Each moves to `src/scenarios/` and into `src/scenarios/index.ts` once it compiles against Bots' harness
-and its world and checks build in `test/scenarios.test.ts`. This folder is outside the typecheck on purpose.
+Scenarios not yet running against Bots. Each moves to `src/scenarios/` once it compiles against Bots' harness and its
+world and checks build in `test/scenarios.test.ts`. This folder is outside the typecheck on purpose.
 
-Still here, and what each needs:
+Still to come, and what each needs:
 
-- `catalog-reconnect`, `proactivity-app-tools`, `proactivity-chat-review`: the fake integration provider's
-  account calls (create session, inspect, reconnect, delete an account).
-- `owner-day-unchanged-source`, `owner-long-context-recall`, `returning-user-po-detail`,
-  `returning-user-two-gaps-decision`: per-request usage records and other run internals the trace does not
-  keep yet.
-- `onboarding-first-value`: the first-tasks onboarding, which Bots does not have in the same form.
-- `sales-pdf-report`: commands on the bot's computer (a computer provider in the harness, WP6).
-- `renamed-mcp-connection`: renaming an owner-added MCP server after it is connected (Bots has no rename for its
-  own servers yet), and world hosts for servers added by address.
+- `catalog-reconnect` (here), and `catalog-alternative`, `catalog-connect`, `catalog-connect-mcp`: an app catalog in
+  the fake integration provider (services the owner can connect, a connect link per account, reconnecting one
+  account), and checks on Bots' Connect cards from `use_app`.
+- `background-calendar-isolation`, `background-calendar-isolation-holdout`: holding an app call while a preparation
+  check runs, and the instructions each run was given (the trace keeps neither yet).
+- `desktop-app-when-asked`, `desktop-app-without-connection`, `desktop-mail-draft-not-sent`,
+  `desktop-prefers-connection`, `desktop-terminal-refused`, `desktop-textedit-list`: a fake of the owner's own screen
+  and apps for `my_screen` and `my_screen_act` (the owner's computer in an attempt runs commands only).

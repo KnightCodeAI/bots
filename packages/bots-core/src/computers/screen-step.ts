@@ -90,5 +90,7 @@ export function desktopStepLabel(request: DesktopRequest): string {
 			return clip(`Pressing ${keys(request.keys)}`);
 		case "scroll":
 			return "Scrolling";
+		case "drag":
+			return "Dragging";
 	}
 }

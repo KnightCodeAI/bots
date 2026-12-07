@@ -138,7 +138,12 @@ export type DesktopRequest =
 	| { action: "click" | "double_click" | "move"; x: number; y: number }
 	| { action: "type"; text: string }
 	| { action: "key"; keys: string[] }
-	| { action: "scroll"; x: number; y: number; dy: number };
+	| { action: "scroll"; x: number; y: number; dy: number }
+	/** Presses the button at the first point, moves through the others and lets go at the last. */
+	| { action: "drag"; points: Array<{ x: number; y: number }> };
+
+/** Points one drag may pass through. */
+export const DRAG_POINTS_MAX = 50;
 
 export type DesktopResult = { image?: { data: string; mimeType: string }; unchanged?: boolean; error?: string };
 
@@ -518,16 +523,25 @@ export function computerTools(computer: ComputerAccess) {
 		defineTool({
 			name: "computer_act",
 			description:
-				'Click, double-click, type, press keys (xdotool names, e.g. ["ctrl+l"]) or scroll on your desktop, at computer_screenshot coordinates.',
+				'Click, double-click, type, press keys (xdotool names, e.g. ["ctrl+l"]) or scroll on your desktop, at computer_screenshot coordinates. drag holds the button down along points (at least two, from the start to the end), for sliders, canvases and drawing that elements cannot do.',
 			// The desktop fallback; most work is in the browser, so it loads through tool_search.
 			deferred: true,
 			parameters: obj({
-				action: union([lit("click"), lit("double_click"), lit("move"), lit("type"), lit("key"), lit("scroll")]),
+				action: union([
+					lit("click"),
+					lit("double_click"),
+					lit("move"),
+					lit("type"),
+					lit("key"),
+					lit("scroll"),
+					lit("drag"),
+				]),
 				x: opt(num()),
 				y: opt(num()),
 				text: opt(str()),
 				keys: opt(arr(str())),
 				dy: opt(num()),
+				points: opt(arr(obj({ x: num(), y: num() }))),
 			}),
 			execute: async (args) => {
 				const { action } = args;
@@ -540,11 +554,15 @@ export function computerTools(computer: ComputerAccess) {
 							? args.keys?.length
 								? { action, keys: args.keys }
 								: undefined
-							: args.x === undefined || args.y === undefined
-								? undefined
-								: action === "scroll"
-									? { action, x: args.x, y: args.y, dy: args.dy ?? 3 }
-									: { action, x: args.x, y: args.y };
+							: action === "drag"
+								? (args.points?.length ?? 0) >= 2
+									? { action, points: args.points!.slice(0, DRAG_POINTS_MAX) }
+									: undefined
+								: args.x === undefined || args.y === undefined
+									? undefined
+									: action === "scroll"
+										? { action, x: args.x, y: args.y, dy: args.dy ?? 3 }
+										: { action, x: args.x, y: args.y };
 				if (!request) return text("Missing arguments for that action.", true);
 				return desktopOutput(await computer.desktop(request));
 			},
