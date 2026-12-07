@@ -75,6 +75,9 @@ export interface ApiHarness {
 export async function openApiHarness(): Promise<ApiHarness> {
 	const created = await createTestDatabase();
 	const owner = new pg.Pool({ connectionString: created.ownerUrl, max: 2 });
+	// The pool's end resolves before its connections have closed, so the forced drop can terminate one still closing;
+	// the pool reports that as an error, which is expected here.
+	owner.on("error", () => undefined);
 	const database: ApiHarness["database"] = {
 		...created,
 		query: (text, values) => owner.query(text, values),

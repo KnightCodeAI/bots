@@ -153,16 +153,17 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 	it("learns the owner's writing style from their sent mail when Gmail connects, and never replaces their own style note", async () => {
 		const memory = async (client: Browser) => ((await (await client.get("/api/memory")).json()) as { notes: { name: string; description: string; body: string }[] }).notes;
 		const style = "Brief and warm; greets by first name and signs off with Cheers.";
-		const connect = async (client: Browser) => {
-			// Answers only the style request (its input is {"emails": [...]}): another model call made meanwhile, such as the
-			// new bot's own first run, must not take the style reply.
-			await fetch(models("/__script"), { method: "POST", body: JSON.stringify({ reset: true, forText: { '{"emails":[': JSON.stringify({ style }) } }) });
+		const connect = async ({ client, accountId }: { client: Browser; accountId: string }) => {
+			// Answers only this account's style request (its sent mail names the account): another model call made meanwhile,
+			// such as the new bot's first run or the late style request of an earlier test's account, must not take the reply.
+			await fetch(models("/__script"), { method: "POST", body: JSON.stringify({ reset: true, forText: { [`Friday (${accountId})`]: JSON.stringify({ style }) } }) });
 			const started = (await (await client.post("/api/connections/gmail", { skills: false })).json()) as { authorizeUrl: string };
 			await allow(started.authorizeUrl);
 			expect((await entryOf(client, "gmail"))?.connection?.status).toBe("connected");
 		};
-		const { client } = await accountWithBot(front, "Styler");
-		await connect(client);
+		const styler = await accountWithBot(front, "Styler");
+		const { client } = styler;
+		await connect(styler);
 		await expect
 			.poll(async () => (await memory(client)).find((note) => note.name === "writing-style"), { timeout: 20_000 })
 			.toMatchObject({ description: "Learned from your sent email", body: `Writing style: ${style}` });
@@ -178,7 +179,7 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		await pool.end();
 		await owner.client.post(`/api/bots/${owner.bot.id}/notes/share`, { names: ["writing-style"] });
 		expect((await memory(owner.client)).find((note) => note.name === "writing-style")?.body).toBe("Always formal.");
-		await connect(owner.client);
+		await connect(owner);
 		await new Promise((resolve) => setTimeout(resolve, 2_000));
 		expect((await memory(owner.client)).find((note) => note.name === "writing-style")).toMatchObject({ description: "How I write", body: "Always formal." });
 	}, 60_000);
