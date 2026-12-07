@@ -44,8 +44,8 @@ export interface InboundAttachment {
 	size?: number;
 	/** A voice note recorded in the chat app, to be heard, rather than an audio file sent along. */
 	voice?: boolean;
-	/** Its bytes, from the chat app. */
-	load(): Promise<Uint8Array>;
+	/** Its bytes, from the chat app, fetched for the account the message reached (whose install of the app may hold the key). */
+	load(accountId: string): Promise<Uint8Array>;
 }
 
 export interface ChannelLink {

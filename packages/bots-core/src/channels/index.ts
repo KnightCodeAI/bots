@@ -89,4 +89,11 @@ export {
 	setChannelTitle,
 	updateChannelLink,
 } from "./settings.ts";
-export { hmacHex, sameSignature, slackChannelMessages, slackDirectMessages, verifySlack } from "./slack-events.ts";
+export {
+	hmacHex,
+	sameSignature,
+	slackChannelMessages,
+	type SlackDownload,
+	slackDirectMessages,
+	verifySlack,
+} from "./slack-events.ts";

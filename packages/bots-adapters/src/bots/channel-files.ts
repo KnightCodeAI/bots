@@ -43,7 +43,7 @@ export async function receiveChannelFiles(
 			received.heard.push(`(${what} was not kept: files go up to 20 MB.)`);
 			continue;
 		}
-		const bytes = await attachment.load().catch(() => undefined);
+		const bytes = await attachment.load(link.accountId).catch(() => undefined);
 		if (!bytes?.byteLength || bytes.byteLength > CHANNEL_FILE_MAX) {
 			received.heard.push(
 				bytes?.byteLength

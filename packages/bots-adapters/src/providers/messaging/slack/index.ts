@@ -97,6 +97,20 @@ export function slack(config: SlackConfig) {
 
 	return {
 		sender,
+		/** A file someone shared with the app, fetched with the app's token for the workspace it was shared in. */
+		async download(accountId: string, team: string, url: string): Promise<Uint8Array> {
+			// Only Slack's own file host gets the workspace's token.
+			if (!/^https:\/\/files\.slack\.com\//.test(url) && !(config.apiUrl && url.startsWith(config.apiUrl)))
+				throw new Error("not a Slack file");
+			const token = await config.token(accountId, team);
+			if (!token) throw new Error("the Slack app is not installed for this workspace");
+			const response = await fetch(url, {
+				headers: { authorization: `Bearer ${token}` },
+				signal: AbortSignal.timeout(60_000),
+			});
+			if (!response.ok) throw new Error(`Slack answered ${response.status}`);
+			return new Uint8Array(await response.arrayBuffer());
+		},
 		/** A channel's name for Settings; undefined when the app may not read it (installed before channels:read). */
 		async channelName(accountId: string, externalChat: string): Promise<string | undefined> {
 			const [team, channel] = externalChat.split(":");

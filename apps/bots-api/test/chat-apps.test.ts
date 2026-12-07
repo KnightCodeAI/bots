@@ -96,6 +96,30 @@ describe.skipIf(!testServerUrl)("chat apps", () => {
 		expect(apps.sent.findLast((one) => one.app === "whatsapp")?.body).toMatchObject({ messaging_product: "whatsapp", context: { message_id: "w2" } });
 	}, 60_000);
 
+	it("WhatsApp and Discord: a picture with its caption and a voice note reach the bot as attachments of the message", async () => {
+		const { client, accountId, bot } = await accountWithBot(front, "Filer");
+		await answering("Filer", ["got it", "got the voice note", "got the file"]);
+		const deliver = async (message: Record<string, unknown>) => {
+			const body = JSON.stringify({ entry: [{ changes: [{ value: { messages: [{ from: "15559876543", ...message }] } }] }] });
+			return fetch(`${front}/hooks/whatsapp`, { method: "POST", headers: { "content-type": "application/json", "x-hub-signature-256": `sha256=${await hmacHex("wa-secret", body)}` }, body });
+		};
+		await deliver({ id: "f1", type: "text", text: { body: await code(client, "whatsapp") } });
+		expect((await deliver({ id: "f2", type: "image", image: { id: "media-1", mime_type: "image/jpeg", caption: "is this the right receipt?" } })).status).toBe(200);
+		await expect.poll(async () => (await userMessages("Filer")).at(-1) ?? "", { timeout: 20_000 }).toContain("is this the right receipt?");
+		expect((await userMessages("Filer")).at(-1)).toMatch(/<attachments>.*WhatsApp image\.jpeg/);
+		// A voice note with no words to hear it by (no key): still kept, and the bot is told why it has no words.
+		await deliver({ id: "f3", type: "audio", audio: { id: "media-2", mime_type: "audio/ogg; codecs=opus", voice: true } });
+		await expect.poll(async () => (await userMessages("Filer")).at(-1) ?? "", { timeout: 20_000 }).toMatch(/voice note, library file \S+, that could not be transcribed/);
+		// Discord: a file in the owner's DM.
+		await expect.poll(() => apps.gatewayConnections(), { timeout: 15_000 }).toBe(1);
+		apps.discordMessage({ id: "fd1", channel_id: "c-dm-files", author: { id: "u-filer" }, content: await code(client, "discord") });
+		await expect.poll(() => sentTo("discord", "c-dm-files"), { timeout: 15_000 }).toEqual([expect.stringMatching(/^Linked/)]);
+		apps.discordMessage({ id: "fd2", channel_id: "c-dm-files", author: { id: "u-filer" }, content: "", attachments: [{ filename: "notes.txt", url: `${apps.url}/discord-files/notes.txt`, size: 30, content_type: "text/plain" }] });
+		await expect.poll(async () => (await userMessages("Filer")).at(-1) ?? "", { timeout: 20_000 }).toContain("bytes of /discord-files/notes.txt");
+		const kept = await harness.database.query<{ name: string }>("SELECT name FROM files WHERE account_id = $1 AND bot_id = $2 AND kind = 'attachment' ORDER BY created_at", [accountId, bot.id]);
+		expect(kept.rows.map((row) => row.name)).toEqual(["WhatsApp image.jpeg", "Voice note.ogg", "notes.txt"]);
+	}, 90_000);
+
 	it("Teams: checks the Bot Framework's signature and service address, links a personal chat, and replies in markdown", async () => {
 		const { client, bot } = await accountWithBot(front, "Teamy");
 		await answering("Teamy", ["Here is **the plan**."]);

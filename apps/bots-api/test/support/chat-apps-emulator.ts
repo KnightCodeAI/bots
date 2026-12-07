@@ -67,6 +67,14 @@ export async function startChatApps() {
 			sent.push({ app: "discord", to: discordPost[1]!, text: message.content ?? "", body: message });
 			return json(response, 200, { id: `dmsg-${sent.length}` });
 		}
+		// Files a message carries: a WhatsApp media id gives its address, both read with the access token; Discord's
+		// attachments are plain addresses.
+		const media = /^\/graph\/(media-[^/]+)$/.exec(path);
+		if (media) return request.headers.authorization === "Bearer wa-token" ? json(response, 200, { url: `${origin}/graph-files/${media[1]}` }) : json(response, 401, {});
+		if (path.startsWith("/graph-files/") || path.startsWith("/discord-files/")) {
+			if (path.startsWith("/graph-files/") && request.headers.authorization !== "Bearer wa-token") return json(response, 401, {});
+			return void response.writeHead(200, { "content-type": "application/octet-stream" }).end(Buffer.from(`bytes of ${path}`));
+		}
 		// WhatsApp Cloud API.
 		const wa = /^\/graph\/([^/]+)\/messages$/.exec(path);
 		if (wa) {
