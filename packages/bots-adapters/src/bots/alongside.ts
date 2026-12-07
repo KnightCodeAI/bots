@@ -232,7 +232,7 @@ async function settle(config: AlongsideConfig, bot: RunningBot, running: Running
 		// Nothing new (said with my_routines, or a PASS answer): nothing goes into the chat but the line that it ended.
 		if (ok && ((verdict && "quiet" in verdict) || isQuiet(text))) text = "";
 		if (ok) {
-			await store.markEnded(running.routineId, false);
+			await store.markEnded(running.routineId, false, Date.now(), !text);
 			await sql.query("DELETE FROM routine_retries WHERE routine_id = $1", [running.routineId]);
 			// It said its task could not be done: the run shows so, and its report still goes in the chat.
 			if (verdict && "failed" in verdict) await store.markFailed(running.routineId, verdict.failed);

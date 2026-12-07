@@ -195,8 +195,16 @@ export function myRoutinesTool(context: RoutineToolContext): ToolRegistration {
 				return say(`${QUIET_TAKEN} End now: reply with exactly PASS.`);
 			}
 			const routines = await database.account(accountId, (sql) => new RoutineStore(sql, accountId, botId).list());
-			if (args.action === "list")
-				return say(routines.length ? routines.map(describe).join("\n") : "You have no routines.");
+			if (args.action === "list") {
+				// Each with how its latest runs went, so a quiet routine is told from one that stopped working.
+				const lines = await database.account(accountId, async (sql) => {
+					const store = new RoutineStore(sql, accountId, botId);
+					const described: string[] = [];
+					for (const routine of routines) described.push(`${describe(routine)}\n  (${await store.health(routine.id)})`);
+					return described;
+				});
+				return say(lines.length ? lines.join("\n") : "You have no routines.");
+			}
 			// A schedule outlives the run: other people's text must not plant one (cancelling stays allowed).
 			if ((args.action === "create" || args.action === "update") && (await context.outside()))
 				return say(

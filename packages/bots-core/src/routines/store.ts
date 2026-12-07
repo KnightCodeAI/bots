@@ -55,6 +55,8 @@ export interface RoutineRun {
 	endedAt?: number;
 	/** The owner stopped it. */
 	stopped?: boolean;
+	/** It found nothing the owner needed to hear. */
+	quiet?: boolean;
 }
 
 type Row = {
@@ -364,12 +366,33 @@ export class RoutineStore {
 		);
 	}
 
-	/** Marks the routine's newest unfinished run as ended now, stopped by the owner or not. */
-	async markEnded(routineId: string, stopped: boolean, at = Date.now()): Promise<void> {
+	/** Marks the routine's newest unfinished run as ended now, stopped by the owner or not, quiet or not. */
+	async markEnded(routineId: string, stopped: boolean, at = Date.now(), quiet = false): Promise<void> {
 		await this.#sql.query(
-			"UPDATE routine_runs SET ended_at = $1, stopped = $2 WHERE id = (SELECT id FROM routine_runs WHERE routine_id = $3 AND ended_at IS NULL ORDER BY fired_at DESC LIMIT 1)",
-			[at, stopped, routineId],
+			"UPDATE routine_runs SET ended_at = $1, stopped = $2, quiet = $4 WHERE id = (SELECT id FROM routine_runs WHERE routine_id = $3 AND ended_at IS NULL ORDER BY fired_at DESC LIMIT 1)",
+			[at, stopped, routineId, quiet],
 		);
+	}
+
+	/**
+	 * How the routine's latest runs went, newest first, for the bot to tell a quiet routine from a broken one: each ok,
+	 * quiet, failed (with why), stopped, or running, and when it last had something to say.
+	 */
+	async health(routineId: string, count = 5): Promise<string> {
+		const runs = (await this.runs(routineId)).slice(0, count);
+		if (!runs.length) return "no runs yet";
+		const word = (run: RoutineRun) =>
+			run.endedAt === undefined
+				? "running"
+				: run.failed
+					? `failed${run.failReason ? ` (${run.failReason.slice(0, 80)})` : ""}`
+					: run.stopped
+						? "stopped"
+						: run.quiet
+							? "quiet"
+							: "ok";
+		const said = runs.find((run) => run.endedAt !== undefined && !run.failed && !run.stopped && !run.quiet);
+		return `last runs: ${runs.map(word).join(", ")}${said ? `; last report ${new Date(said.firedAt).toISOString()}` : "; no report among them"}`;
 	}
 
 	/**
@@ -395,6 +418,7 @@ export class RoutineStore {
 			fail_reason: string | null;
 			ended_at: string | null;
 			stopped: boolean;
+			quiet: boolean;
 		}>("SELECT * FROM routine_runs WHERE routine_id = $1 AND bot_id = $2 ORDER BY fired_at DESC", [
 			routineId,
 			this.#botId,
@@ -410,6 +434,7 @@ export class RoutineStore {
 			...(row.fail_reason ? { failReason: row.fail_reason } : {}),
 			...(row.ended_at !== null ? { endedAt: Number(row.ended_at) } : {}),
 			...(row.stopped ? { stopped: true } : {}),
+			...(row.quiet ? { quiet: true } : {}),
 		}));
 	}
 }

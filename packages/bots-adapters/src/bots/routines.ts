@@ -415,13 +415,18 @@ export async function routineOutcome(config: BotRoutinesConfig, bot: RunningBot)
 		const store = new RoutineStore(sql, accountId, botId);
 		await setMeta(sql, accountId, botId, "routine_input", "");
 		const clear = () => sql.query("DELETE FROM routine_retries WHERE routine_id = $1", [pending.routineId]);
+		// The bot said its task could not be done: the run shows as failed with its reason. It answered, so it is not
+		// tried again, nor counted towards turning the routine off. It said it found nothing new: the run shows as quiet.
+		const verdict = await takeRunVerdict(sql, botId, pending.requestId);
 		// The run is over: its history shows how long it took, and a run the owner stopped says so.
-		await store.markEnded(pending.routineId, record?.status !== "done" && ours && failure?.reason === "aborted");
+		await store.markEnded(
+			pending.routineId,
+			record?.status !== "done" && ours && failure?.reason === "aborted",
+			Date.now(),
+			verdict !== undefined && "quiet" in verdict,
+		);
 		// The bot is idle: runs that started while this one was going are over too.
 		await store.closeOpen();
-		// The bot said its task could not be done: the run shows as failed with its reason. It answered, so it is not
-		// tried again, nor counted towards turning the routine off.
-		const verdict = await takeRunVerdict(sql, botId, pending.requestId);
 		if (!failed && verdict && "failed" in verdict) await store.markFailed(pending.routineId, verdict.failed);
 		const routine = failed ? await store.get(pending.routineId) : undefined;
 		if (!routine) return void (await clear());

@@ -653,6 +653,17 @@ describe.skipIf(!testServerUrl)("routines", () => {
 		const list = await run({ action: "list" });
 		expect(list).toContain('"Owner digest" (on; cron "0 9 * * 5" UTC');
 		expect(list).toContain("the owner's, read only");
+		expect(list).toContain("(no runs yet)");
+		// How its latest runs went, newest first: a quiet routine is told from a broken one.
+		const runRow = (at: number, extra: string) =>
+			harness.database.query(
+				`INSERT INTO routine_runs (id, account_id, bot_id, routine_id, fired_at, title, started_by, late_ms, ended_at${extra ? `, ${extra.split("=")[0]}` : ""}) VALUES ($1, $2, $3, $4, $5, 'Digest', 'routine', 0, $5${extra ? `, ${extra.split("=")[1]}` : ""})`,
+				[`run-${crypto.randomUUID()}`, accountId, bot.id, owners.id, at],
+			);
+		await runRow(1_000, "");
+		await runRow(2_000, "failed=true");
+		await runRow(3_000, "quiet=true");
+		expect(await run({ action: "list" })).toContain(`(last runs: quiet, failed, ok; last report ${new Date(1_000).toISOString()})`);
 		expect(await run({ action: "update", id, active: false, cron: "30 7 * * 1-5" })).toMatch(/"Water plants" \(paused; cron "30 7 \* \* 1-5" Europe\/London/);
 		expect(await run({ action: "update", id: owners.id, prompt: "Do something else." })).toBe('ERROR "Owner digest" is the owner\'s routine; ask them to change it.');
 		expect(await run({ action: "cancel", id: owners.id })).toMatch(/^ERROR /);
