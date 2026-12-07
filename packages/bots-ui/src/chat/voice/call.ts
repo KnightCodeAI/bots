@@ -1,4 +1,4 @@
-// A voice call with a bot, taking turns (as dusk bot's "Take turns" calls do): the page listens until the owner stops
+// A voice call with a bot, taking turns: the page listens until the owner stops
 // talking, hears it with their own key, sends it as a message, waits for the bot's answer, reads it aloud, and listens
 // again. The microphone is closed while the bot speaks, so it never hears itself. Everything said stays in the chat.
 import { micProblem, type Recording } from "./recorder.ts";

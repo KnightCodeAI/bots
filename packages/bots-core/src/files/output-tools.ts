@@ -124,7 +124,7 @@ export function shareFileTool(input: {
 export const VOICE_NOTE_MAX = 1_000;
 
 /**
- * send_voice_note (after dusk bot's): a short spoken message in the owner's chosen voice, saved to their files and
+ * send_voice_note: a short spoken message in the owner's chosen voice, saved to their files and
  * posted in the chat, where it plays in place. `speak` gives MP3 bytes, or why it cannot.
  */
 export function voiceNoteTool(input: {

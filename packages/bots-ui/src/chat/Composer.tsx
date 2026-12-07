@@ -1,6 +1,6 @@
 // The message box: Enter sends (or steers a running reply), Shift+Enter breaks the line, Stop ends a run. Typing "@"
 // lists what can be mentioned, "/" lists skills, and files attach from the "+" menu or by dropping them. With voice,
-// the empty box offers the mic where Send will be (as dusk bot's does): the owner talks, and the words land in the box.
+// the empty box offers the mic where Send will be: the owner talks, and the words land in the box.
 import { onShareSent, takeDraftFor } from "../shell/share.ts";
 import { getPrefs } from "../prefs.ts";
 import { ArrowUp, Check, FileText, History, Mic, Paperclip, PhoneCall, Plus, Square, X } from "../icons/index.ts";
@@ -503,7 +503,7 @@ export function Composer({
 						</>
 					) : (
 						<>
-							{/* The mic steps aside for Send once there is something to send, as dusk bot's bar does. */}
+							{/* The mic steps aside for Send once there is something to send. */}
 							{dictation.available && (running || filled) && <MicButton quiet onClick={() => void dictation.start()} />}
 							{running ? (
 								<button

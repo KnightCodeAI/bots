@@ -2849,7 +2849,7 @@
 	cursor: default;
 }
 
-/* Talking to the box (after dusk bot's voice strip): the voice scrolls in from the right as bars in the text's
+/* Talking to the box: the voice scrolls in from the right as bars in the text's
    colour, with "Listening…" or "Transcribing…" at the end, in the field's place and on its line. */
 .kb-voice-strip {
 	display: flex;
@@ -3684,7 +3684,7 @@ a.kb-acard__item:active,
 	flex: none;
 }
 
-/* A voice call (after dusk bot's call bar): a pill in the message box's place, with the bot's face, the voice, what is
+/* A voice call: a pill in the message box's place, with the bot's face, the voice, what is
    happening now, mute and hang up; what the owner said last sits above it. */
 .kb-call {
 	display: flex;

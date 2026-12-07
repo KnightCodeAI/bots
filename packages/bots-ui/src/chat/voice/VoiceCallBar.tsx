@@ -1,6 +1,7 @@
-// The call bar, after dusk bot's (src/components/VoiceCallBar.tsx): while the owner is on a call with a bot it takes
-// the message box's place, with the bot's face, the voice as a waveform, what is happening now, mute and hang up. What
-// the owner said last shows above it. Esc hangs up.
+// Adapted from dusk bot (https://github.com/DuskBotAI/duskbot), src/components/VoiceCallBar.tsx (its layout), used with
+// its maintainer's permission; see THIRD-PARTY-NOTICES.md. Copyright 2026 dusk bot.
+// The call bar: while the owner is on a call with a bot it takes the message box's place, with the bot's face, the voice
+// as a waveform, what is happening now, mute and hang up. What the owner said last shows above it. Esc hangs up.
 import type { Bot, ConversationView } from "@knightcode/bots-protocol";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { BotAvatar } from "../../avatar/BotAvatar.tsx";
