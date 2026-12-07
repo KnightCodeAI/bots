@@ -48,6 +48,7 @@ import {
 	PreparationSettingsSchema,
 	PreparedWorkSchema,
 	ProviderConnectionSchema,
+	RoutineChainSchema,
 	RoutineSchema,
 	ServerAuthSchema,
 	CodingSettingsSchema,
@@ -149,6 +150,8 @@ const RoutineFields = {
 	/** Null clears an end date or an outcome on update. */
 	endsAt: Opt(Type.Union([Type.Number(), Type.Null()])),
 	until: Opt(Type.Union([Type.String({ maxLength: 500 }), Type.Null()])),
+	/** Its links to other routines and bots; null clears them. */
+	chain: Opt(Type.Union([RoutineChainSchema, Type.Null()])),
 };
 const SkillFields = {
 	name: Type.String({ minLength: 1 }),

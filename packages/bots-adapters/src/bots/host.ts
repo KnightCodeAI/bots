@@ -69,7 +69,7 @@ import { addCard, patchCard } from "@knightcode/bots-core/threads";
 import { pageTools, refreshRoutineWidgets } from "@knightcode/bots-core/pages";
 import { myRoutinesTool } from "@knightcode/bots-core/routines";
 import { boardTool, dispatchReady, ticketPrompt } from "@knightcode/bots-core/board";
-import { ALONGSIDE, resumeAlongside, startAlongside } from "./alongside.ts";
+import { ALONGSIDE, type AlongsideConfig, resumeAlongside, startAlongside } from "./alongside.ts";
 import { meetingsTool } from "@knightcode/bots-core/meetings";
 import { type BotMeetingsConfig, transcribeFile } from "../meetings/index.ts";
 import { wakeRun } from "../runs/wake.ts";
@@ -124,6 +124,7 @@ import { type BotComputer, botComputer, checkedComputerTool, computerAllowed } f
 import type { BotComputersConfig } from "./computers.ts";
 import {
 	type BotRoutinesConfig,
+	chainedReport,
 	rearmBot,
 	routinesChanged,
 	routineInputAdmitted,
@@ -255,6 +256,13 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 				}
 			: {}),
 	};
+	// A routine beside the chat: its report sets off the routines chained to it, as one in the chat does.
+	const alongsideFor = (accountId: string): AlongsideConfig => ({
+		pool,
+		database,
+		runner: config.runner,
+		reported: (sql, store, routineId, report) => chainedReport(routines, sql, accountId, store, routineId, report),
+	});
 	const memoryConfig: BotMemoryConfig = { database, models: config.models, kek: config.kek };
 	const nudges: BotNudgesConfig = {
 		pool,
@@ -749,7 +757,7 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 			// A routine due while the chat is busy runs beside it, with the chat's own tools.
 			alongside: async (bot, input) => {
 				const extensions = opening.get(bot.botId)?.extensions ?? (await extensionsOf(bot.botId, bot.accountId));
-				await startAlongside({ pool, database, runner: config.runner }, bot, input, extensions);
+				await startAlongside(alongsideFor(bot.accountId), bot, input, extensions);
 			},
 			onAdmitted: async (bot, input, id) => {
 				await channelInputAdmitted(database, bot, input, id);
@@ -806,7 +814,7 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 				console.error(`bot ${botId}: preparation check`, error),
 			);
 			// So is a routine that was running beside the chat.
-			void resumeAlongside({ pool, database, runner: config.runner }, bot).catch((error: unknown) =>
+			void resumeAlongside(alongsideFor(bot.accountId), bot).catch((error: unknown) =>
 				console.error(`bot ${botId}: routine beside the chat`, error),
 			);
 			const model = await database.account(accountId, (sql) => botModel(sql, botId));
@@ -985,7 +993,7 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 				})
 				.then(async (continued) => {
 					if (continued) return { continued };
-					const routineId = await routineOutcome(routines, bot);
+					const routineId = await routineOutcome(routines, bot, reply);
 					byRoutine = routineId !== undefined;
 					// A task the owner gave that ended with work left goes on, once the check says so (not a routine's run,
 					// nor bots talking).

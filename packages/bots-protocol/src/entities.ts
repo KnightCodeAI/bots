@@ -599,6 +599,15 @@ export const TriggerSchema = Type.Union([
 export type Trigger = Static<typeof TriggerSchema>;
 export type TriggerKind = Trigger["kind"];
 
+/** How a routine works with others: it reads their latest reports, runs after they finish, or hands its report to
+ * another bot. */
+export const RoutineChainSchema = Type.Object({
+	readFrom: Opt(Type.Array(Id, { maxItems: 5 })),
+	after: Opt(Type.Array(Id, { maxItems: 5 })),
+	handTo: Opt(Type.Object({ botId: Id })),
+});
+export type RoutineChain = Static<typeof RoutineChainSchema>;
+
 export const RoutineSchema = Type.Object({
 	id: Id,
 	botId: Id,
@@ -637,6 +646,8 @@ export const RoutineSchema = Type.Object({
 			at: Time,
 		}),
 	),
+	/** Its links to other routines and bots. */
+	chain: Opt(RoutineChainSchema),
 });
 export type Routine = Static<typeof RoutineSchema>;
 

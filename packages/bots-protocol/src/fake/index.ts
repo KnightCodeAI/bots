@@ -1459,11 +1459,12 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 				.sort((x, y) => x.at - y.at),
 		}),
 		getRoutine: ({ id }) => find(state.routines, id, "routine"),
-		createRoutine: ({ endsAt, until, ...fields }) => {
+		createRoutine: ({ endsAt, until, chain, ...fields }) => {
 			bot(fields.botId);
 			const routine = {
 				id: newId("rt"),
 				...fields,
+				...(chain ? { chain } : {}),
 				color: fields.color ?? freeRoutineColor(state.routines.map((entry) => entry.color)),
 				...(endsAt ? { endsAt } : {}),
 				...(until ? { until } : {}),
@@ -1472,7 +1473,7 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			hub.emit({ kind: "routines", botId: routine.botId });
 			return routine;
 		},
-		updateRoutine: ({ id, ifUpdatedAt, endsAt, until, ...patch }) => {
+		updateRoutine: ({ id, ifUpdatedAt, endsAt, until, chain, ...patch }) => {
 			// As the server: a save from a copy older than the stored one is refused.
 			const stored = find(state.routines, id, "routine");
 			if (ifUpdatedAt !== undefined && stored.updatedAt !== undefined && stored.updatedAt !== ifUpdatedAt)
@@ -1483,6 +1484,8 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			else if (endsAt !== undefined) routine.endsAt = endsAt;
 			if (until === null) delete routine.until;
 			else if (until !== undefined) routine.until = until;
+			if (chain === null) delete routine.chain;
+			else if (chain !== undefined) routine.chain = chain;
 			if (patch.active === true || endsAt === null || (endsAt !== undefined && endsAt > Date.now()))
 				delete routine.ended;
 			hub.emit({ kind: "routines", botId: routine.botId });

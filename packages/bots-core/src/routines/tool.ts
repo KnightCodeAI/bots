@@ -7,11 +7,12 @@
 import { isReminder, type Routine, type Trigger } from "@knightcode/bots-protocol";
 import type { Database, Sql } from "@knightcode/bots-ports";
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
-import { bool, lit, obj, opt, str, union } from "@knightcode/schema";
+import { arr, bool, lit, obj, opt, str, union } from "@knightcode/schema";
 import { addCard, addHostEntry } from "../threads/host-entries.ts";
 import { QUIET_TAKEN } from "../threads/live-view.ts";
+import { type ChainRoutine, chainRefusal, cleanChain, describeChain } from "./chain.ts";
 import { parseCron } from "./schedule.ts";
-import { type RoutineInput, RoutineStore } from "./store.ts";
+import { accountRoutines, type RoutineInput, RoutineStore } from "./store.ts";
 import { indexRoutine } from "./triggers.ts";
 import { setRunVerdict } from "./verdict.ts";
 
@@ -46,7 +47,7 @@ const say = (value: string, isError = false) => ({
 	...(isError ? { isError } : {}),
 });
 
-function describe(routine: Routine): string {
+function describe(routine: Routine, all: readonly ChainRoutine[] = []): string {
 	const when = routine.triggers
 		.map((trigger) =>
 			trigger.kind === "schedule"
@@ -70,7 +71,11 @@ function describe(routine: Routine): string {
 	const until = routine.until ? `; until: ${routine.until}` : "";
 	const tell = routine.tellOnly ? "; only reports" : "";
 	const busy = routine.whenBusy === "wait" ? "; waits while you are busy" : "";
-	return `- ${routine.id} "${routine.name}" (${state}; ${when || "no trigger"}${next}${ends}${until}${tell}${busy}; ${routine.madeByBot ? "yours" : "the owner's, read only"}): ${routine.prompt.slice(0, 200)}`;
+	const chain = describeChain(routine.chain, (id) => {
+		const named = all.find((candidate) => candidate.id === id);
+		return named ? `"${named.name}" (${id})` : id;
+	});
+	return `- ${routine.id} "${routine.name}" (${state}; ${when || (routine.chain?.after?.length ? "no schedule" : "no trigger")}${next}${ends}${until}${tell}${busy}${chain}; ${routine.madeByBot ? "yours" : "the owner's, read only"}): ${routine.prompt.slice(0, 200)}`;
 }
 
 /** An end time from the tool's `ends` argument: undefined when not given, a string when it is not a future time. */
@@ -139,7 +144,7 @@ export function myRoutinesTool(context: RoutineToolContext): ToolRegistration {
 	return defineTool({
 		name: "my_routines",
 		description:
-			"Your routines (prompts you run on a schedule). action list: all of them, with ids. create: needs name, prompt, and cron (five fields, in timeZone) or at (one ISO time, a reminder); optional ends (ISO time: no run after it) and until (an outcome: it runs until that is reached). update: id plus any of name, prompt, cron/at, timeZone, active (false pauses), ends (none clears), until. cancel: id. finish: id and reached (what was reached), for a routine that runs until an outcome, once the outcome is reached. record: id and value (what this run checked: a price, a count, a status), with summary and source (its link), so the next run compares with it. Inside a routine run only: nothing_new, when the run found nothing the owner needs to hear and changed nothing (nothing is shown or sent); failed, with reason, when its task could not be done (the run shows as failed). You may change or cancel only routines you made; ask the owner for theirs.",
+			"Your routines (prompts you run on a schedule). action list: all of them, with ids, and the other bots' routines you can link to. create: needs name, prompt, and cron (five fields, in timeZone) or at (one ISO time, a reminder), or after alone; optional ends (ISO time: no run after it) and until (an outcome: it runs until that is reached). Links to other routines (any of the owner's bots'): read_from (ids whose latest reports each run reads as input), after (ids it runs after, each time one finishes with something to say; it may have no schedule then), hand_to (a bot id its report goes on to). update: id plus any of name, prompt, cron/at, timeZone, active (false pauses), ends (none clears), until, read_from, after, hand_to (an empty list or \"none\" clears a link). cancel: id. finish: id and reached (what was reached), for a routine that runs until an outcome, once the outcome is reached. record: id and value (what this run checked: a price, a count, a status), with summary and source (its link), so the next run compares with it. Inside a routine run only: nothing_new, when the run found nothing the owner needs to hear and changed nothing (nothing is shown or sent); failed, with reason, when its task could not be done (the run shows as failed). You may change or cancel only routines you made; ask the owner for theirs.",
 		deferred: true,
 		parameters: obj({
 			action: union([
@@ -166,6 +171,9 @@ export function myRoutinesTool(context: RoutineToolContext): ToolRegistration {
 			summary: opt(str({ description: "For record: what the value means, in a few words" })),
 			source: opt(str({ description: "For record: where it was read (a link)" })),
 			reason: opt(str({ description: "For failed: why the task could not be done, in a sentence" })),
+			read_from: opt(arr(str(), { description: "Routine ids whose latest reports each run reads" })),
+			after: opt(arr(str(), { description: "Routine ids this one runs after, when one finishes with a report" })),
+			hand_to: opt(str({ description: "A bot id its reports go on to; none clears it" })),
 		}),
 		execute: async (args, api) => {
 			if (args.action === "nothing_new" || args.action === "failed") {
@@ -195,16 +203,55 @@ export function myRoutinesTool(context: RoutineToolContext): ToolRegistration {
 				return say(`${QUIET_TAKEN} End now: reply with exactly PASS.`);
 			}
 			const routines = await database.account(accountId, (sql) => new RoutineStore(sql, accountId, botId).list());
+			const all = await database.account(accountId, (sql) => accountRoutines(sql, accountId));
 			if (args.action === "list") {
 				// Each with how its latest runs went, so a quiet routine is told from one that stopped working.
 				const lines = await database.account(accountId, async (sql) => {
 					const store = new RoutineStore(sql, accountId, botId);
 					const described: string[] = [];
-					for (const routine of routines) described.push(`${describe(routine)}\n  (${await store.health(routine.id)})`);
+					for (const routine of routines)
+						described.push(`${describe(routine, all)}\n  (${await store.health(routine.id)})`);
 					return described;
 				});
-				return say(lines.length ? lines.join("\n") : "You have no routines.");
+				// The other bots' routines, which yours may read from or run after.
+				const others = all.filter((routine) => routine.botId !== botId);
+				const linkable = others.length
+					? `\n\nOther bots' routines you can link to:\n${others.map((routine) => `- ${routine.id} "${routine.name}" (bot ${routine.botId}${routine.active ? "" : ", off"})`).join("\n")}`
+					: "";
+				return say((lines.length ? lines.join("\n") : "You have no routines.") + linkable);
 			}
+			// The links asked for, checked against the account's routines and bots; undefined leaves them as they are.
+			const linksFor = async (routineId: string | undefined, current?: Routine["chain"]) => {
+				if (args.read_from === undefined && args.after === undefined && args.hand_to === undefined) return undefined;
+				const hand = args.hand_to?.trim();
+				let chain: Routine["chain"];
+				try {
+					chain = cleanChain({
+						readFrom: args.read_from ?? current?.readFrom,
+						after: args.after ?? current?.after,
+						handTo:
+							hand === undefined
+								? current?.handTo
+								: hand === "" || hand.toLowerCase() === "none"
+									? undefined
+									: { botId: hand },
+					});
+				} catch (error) {
+					return error instanceof Error ? error.message : String(error);
+				}
+				const bots = await database.account(accountId, async (sql) =>
+					(await sql.query<{ id: string }>("SELECT id FROM bots WHERE account_id = $1", [accountId])).rows.map(
+						(row) => row.id,
+					),
+				);
+				const refused = chainRefusal(chain, {
+					...(routineId ? { routineId } : {}),
+					ownerBotId: botId,
+					routines: all,
+					bots,
+				});
+				return refused ?? { chain: chain ?? null };
+			};
 			// A schedule outlives the run: other people's text must not plant one (cancelling stays allowed).
 			if ((args.action === "create" || args.action === "update") && (await context.outside()))
 				return say(
@@ -215,7 +262,11 @@ export function myRoutinesTool(context: RoutineToolContext): ToolRegistration {
 				if (!args.name?.trim() || !args.prompt?.trim()) return say("A routine needs a name and a prompt.", true);
 				if (routines.filter((routine) => routine.madeByBot).length >= MAX_OWN)
 					return say(`You already have ${MAX_OWN} routines of your own; cancel one first.`, true);
-				const trigger = schedule(args);
+				const links = await linksFor(undefined);
+				if (typeof links === "string") return say(links, true);
+				// A routine that runs after others needs no schedule of its own.
+				const unscheduled = !args.cron?.trim() && !args.at && Boolean(links?.chain?.after?.length);
+				const trigger = unscheduled ? undefined : schedule(args);
 				if (typeof trigger === "string") return say(trigger, true);
 				const endsAt = endTime(args.ends);
 				if (typeof endsAt === "string") return say(endsAt, true);
@@ -228,8 +279,9 @@ export function myRoutinesTool(context: RoutineToolContext): ToolRegistration {
 							{
 								name,
 								prompt,
-								triggers: [trigger],
+								triggers: trigger ? [trigger] : [],
 								grant: { actions: [], targets: [], limits: {} },
+								...(links?.chain ? { chain: links.chain } : {}),
 								...(endsAt ? { endsAt } : {}),
 								...(args.until?.trim() ? { until: args.until } : {}),
 							},
@@ -239,7 +291,7 @@ export function myRoutinesTool(context: RoutineToolContext): ToolRegistration {
 					},
 					(created) => ({ routineId: created.id, name: created.name }),
 				);
-				return say(`Scheduled.\n${describe(routine)}`);
+				return say(`Scheduled.\n${describe(routine, all)}`);
 			}
 			const routine = routines.find((candidate) => candidate.id === args.id);
 			if (!routine) return say(`No routine ${args.id ?? ""}. List them first.`, true);
@@ -293,6 +345,9 @@ export function myRoutinesTool(context: RoutineToolContext): ToolRegistration {
 			if (typeof endsAt === "string") return say(endsAt, true);
 			if (endsAt !== undefined) patch.endsAt = endsAt;
 			if (args.until !== undefined) patch.until = args.until.trim() || null;
+			const links = await linksFor(routine.id, routine.chain);
+			if (typeof links === "string") return say(links, true);
+			if (links) patch.chain = links.chain;
 			if (args.cron?.trim() || args.at || args.timeZone) {
 				const current = routine.triggers.find((trigger) => trigger.kind === "schedule");
 				const trigger = schedule({
@@ -307,7 +362,7 @@ export function myRoutinesTool(context: RoutineToolContext): ToolRegistration {
 				const saved = await store.update(routine.id, patch);
 				return { value: saved, appEvents: await indexRoutine(sql, saved, accountId) };
 			});
-			return say(`Updated.\n${describe(updated)}`);
+			return say(`Updated.\n${describe(updated, all)}`);
 		},
 	}) as ToolRegistration;
 }

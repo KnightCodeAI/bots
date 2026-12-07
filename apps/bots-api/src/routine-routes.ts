@@ -6,7 +6,10 @@ import { accountAllows } from "@knightcode/bots-core/billing";
 import type { Principal } from "@knightcode/bots-core/auth";
 import { accountBotIds, BotError, meta, ownedBot } from "@knightcode/bots-core/bots";
 import {
+	accountRoutines,
 	CALENDAR_SPAN_MS,
+	chainRefusal,
+	cleanChain,
 	clientRuns,
 	feedState,
 	filterPath,
@@ -106,7 +109,9 @@ export const ROUTINE_HANDLERS: Handlers = {
 		}),
 	createRoutine: async (deps, principal, { botId, ...fields }) => {
 		const routine = await inAccount(deps, principal, async (sql) => {
-			const created = await new RoutineStore(sql, principal.accountId, await ownedBot(sql, botId)).create(fields);
+			const owner = await ownedBot(sql, botId);
+			if (fields.chain) fields.chain = await checkedChain(sql, principal.accountId, owner, undefined, fields.chain);
+			const created = await new RoutineStore(sql, principal.accountId, owner).create(fields);
 			return { created, appEvents: await indexRoutine(sql, created, principal.accountId) };
 		});
 		await changed(deps, principal, botId, routine.appEvents);
@@ -114,8 +119,10 @@ export const ROUTINE_HANDLERS: Handlers = {
 	},
 	updateRoutine: async (deps, principal, { id, ifUpdatedAt, ...patch }) => {
 		const routine = await inAccount(deps, principal, async (sql) => {
-			const store = new RoutineStore(sql, principal.accountId, await routineBot(sql, id));
-			const fields = Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined));
+			const owner = await routineBot(sql, id);
+			const store = new RoutineStore(sql, principal.accountId, owner);
+			const fields = Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined)) as typeof patch;
+			if (fields.chain) fields.chain = await checkedChain(sql, principal.accountId, owner, id, fields.chain);
 			try {
 				const saved = await store.update(id, fields, ifUpdatedAt);
 				return { saved, appEvents: await indexRoutine(sql, saved, principal.accountId) };
@@ -228,3 +235,21 @@ export const ROUTINE_HANDLERS: Handlers = {
 		return { ...run, status: "stopped" as const, endedAt: Date.now() };
 	},
 };
+
+/** A routine's links as the owner saved them, checked as the bot's are: named routines exist, no loop, another bot. */
+async function checkedChain(sql: Sql, accountId: string, botId: string, routineId: string | undefined, chain: unknown) {
+	let clean;
+	try {
+		clean = cleanChain(chain);
+	} catch (error) {
+		throw new HttpError(400, "invalid", error instanceof Error ? error.message : String(error));
+	}
+	const refused = chainRefusal(clean, {
+		...(routineId ? { routineId } : {}),
+		ownerBotId: botId,
+		routines: await accountRoutines(sql, accountId),
+		bots: await accountBotIds(sql),
+	});
+	if (refused) throw new HttpError(400, "invalid", refused.replace(/ List routines with my_routines and copy an id.*$/, ""));
+	return clean ?? null;
+}

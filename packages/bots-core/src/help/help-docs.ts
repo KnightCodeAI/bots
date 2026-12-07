@@ -277,6 +277,14 @@ A routine can stop on its own: give it a last day, or an outcome it runs until
 ("until the parcel is delivered"); the bot ends it once that happens and says so
 in the chat. Turn on "Only tell me what it finds" for a routine that should only
 report: every action it tries asks you first.
+
+Routines can work together, across your bots. A routine can read other
+routines' latest reports each time it runs, run after another routine finishes
+with something to say (with no schedule of its own), or hand its report to
+another bot, which tells you what matters in it. A report is passed on as data,
+never as your instructions, a chain goes at most three routines deep, and links
+that would loop are refused. Ask a bot to set this up, such as "after the news
+routine, have Writer summarise it".
 `,
 	skills: `# Skills
 

@@ -35,6 +35,8 @@ export interface RoutineRunSpec {
 	event?: TriggerEvent;
 	/** The owner's Test run: its own input, never the scheduled firing's. */
 	test?: boolean;
+	/** Started by another routine's finished run (an `after` link): its name, and how far down the chain this run is. */
+	after?: { name: string; hops: number };
 }
 
 /** Each event source's trigger check, by kind. */
@@ -130,6 +132,8 @@ export async function routineInput(
 	routine: Routine,
 	run: RoutineRunSpec,
 	attempt = 0,
+	/** The latest reports of the routines it reads from, fenced as data (chainReadBlock); empty for none. */
+	reads = "",
 ): Promise<{
 	requestId: string;
 	content: string;
@@ -199,7 +203,7 @@ export async function routineInput(
 	return {
 		requestId: `routine:${routine.id}:${digest}${attempt ? `:retry${attempt}` : ""}`,
 		// "Running now": a reminder's text ("Remind me to…") otherwise reads as a request to schedule it again.
-		content: `Routine "${routine.name}" is running now: ${routine.prompt}${late}${run.event ? `\n\n${run.event.text}` : ""}${name}${tell}${report}${until}${checked}${last}${unattended}`,
+		content: `Routine "${routine.name}" is running now: ${routine.prompt}${late}${run.event ? `\n\n${run.event.text}` : ""}${reads ? `\n\n${reads}` : ""}${name}${tell}${report}${until}${checked}${last}${unattended}`,
 		ownerRequest: `Routine "${routine.name}": ${routine.prompt}`.slice(0, 4000),
 		entry: { kind: ROUTINE_RUN_ENTRY, data: routineRunData(routine, run) },
 	};
@@ -213,6 +217,7 @@ export function routineRunData(
 	const shown = { routineId: routine.id, name: routine.name };
 	const event = run.event;
 	if (run.test) return { ...shown, source: "test", title: "Test run" };
+	if (run.after) return { ...shown, source: "schedule", title: `Ran after "${run.after.name}"` };
 	if (!event)
 		return isReminder(routine.triggers)
 			? { ...shown, source: "reminder", title: "Reminder" }
