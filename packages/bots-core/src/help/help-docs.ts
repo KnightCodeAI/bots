@@ -235,8 +235,9 @@ matters now, and Open for the full result.
 - Answer with the buttons (Done, Not interested, Later, Useful) or in your own
   words in the chat. Only your own messages close or snooze a matter.
 - Settings → Preparation pauses it for every bot, sets quiet hours (nudges wait
-  until they end unless something important is due first) and the monthly
-  allowance it may spend ($5 by default).
+  until they end unless something important is due first; a routine's report
+  arrives in its chat without a notification, while questions, approvals and
+  failures still notify) and the monthly allowance it may spend ($5 by default).
 - Closed drafts are deleted after 30 days. Disconnecting an app deletes what was
   prepared from it.
 `,

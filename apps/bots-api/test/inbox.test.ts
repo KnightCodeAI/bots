@@ -11,6 +11,7 @@ import { scopedDatabase } from "@knightcode/bots-db";
 import { testServerUrl } from "@knightcode/bots-db/testing";
 import type { Bot, CatchUp, InboxItem, Task } from "@knightcode/bots-protocol";
 import pg from "pg";
+import { preparationState, updatePreparationSettings } from "@knightcode/bots-core/nudges";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, type Browser, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";
 import { type PushSubscriber, pushSubscriber } from "./support/push-subscriber.ts";
@@ -183,6 +184,23 @@ describe.skipIf(!testServerUrl)("inbox", () => {
 		await notifyOwner(config, accountId, bot.id, "finish", "Again.");
 		await ownerPresence(config, accountId, false);
 		expect(sent).toHaveLength(2);
+	}, 60_000);
+
+	it("keeps a routine's report quiet during the owner's quiet hours, while a need of theirs still goes", async () => {
+		const { bot, accountId, config } = await pushAccount();
+		await ownerPresence(config, accountId, false);
+		// Quiet from a minute ago for an hour, on the account's own clock.
+		await db().account(accountId, async (sql) => {
+			const { timeZone } = await preparationState(sql, accountId);
+			const at = (ms: number) => new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(Date.now() + ms));
+			await updatePreparationSettings(sql, accountId, { quietHours: { enabled: true, start: at(-60_000), end: at(3_600_000) } });
+		});
+		const before = sent.length;
+		await notifyOwner(config, accountId, bot.id, "finish", "Nothing new on the price watch.", "routines");
+		expect(sent.length).toBe(before);
+		await notifyOwner(config, accountId, bot.id, "finish", "Here is the summary you asked for.");
+		await notifyOwner(config, accountId, bot.id, "input", "Approve it?");
+		expect(sent.length).toBe(before + 2);
 	}, 60_000);
 
 	it("sends nothing for a bot set to never, and only input for a bot set to input", async () => {
