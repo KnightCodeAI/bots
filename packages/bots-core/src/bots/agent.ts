@@ -23,6 +23,7 @@ import { HELP_DOCS } from "../help/help-docs.ts";
 import { helpTool } from "../help/help-tool.ts";
 import { type WebAccess, webTools } from "../web/web-tools.ts";
 import { fenceOutsideResult } from "./outside-results.ts";
+import { repairToolArguments } from "./argument-repair.ts";
 import { RepeatGuard } from "./repeat-guard.ts";
 import { type Knowledge, knowledgeText, knowledgeTool } from "../files/knowledge.ts";
 import { asksForComputer, latestUserText, onComputerText, QUICK_WEB_TOOLS } from "../computers/computer-asked.ts";
@@ -106,7 +107,22 @@ function offeredTools(agent: BotAgent): ToolRegistration[] {
 	const repeats = new RepeatGuard();
 	return [...allTools(agent), ...((agent.apps?.tools ?? []) as ToolRegistration[])]
 		.filter((tool) => !off.has(tool.name))
-		.map((tool) => repeats.wrap(tool));
+		.map((tool) => repeats.wrap(withArgumentRepair(tool)));
+}
+
+/**
+ * Arguments in a shape the tool's schema would refuse or misread (a list as a JSON string, a camelCase name) are
+ * repaired to what they plainly mean before the engine validates them; the tool's own preparation runs after.
+ */
+function withArgumentRepair(tool: ToolRegistration): ToolRegistration {
+	const own = tool.prepareArguments?.bind(tool);
+	return {
+		...tool,
+		prepareArguments: (args: unknown) => {
+			const repaired = repairToolArguments(tool.parameters, args)?.args ?? args;
+			return own ? own(repaired) : repaired;
+		},
+	} as ToolRegistration;
 }
 
 /** What the bot can do beyond chat, said once in the prompt so it reaches for the right tool instead of replying in text. */
