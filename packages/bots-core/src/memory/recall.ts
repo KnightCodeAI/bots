@@ -89,6 +89,28 @@ export function ageLabel(updatedAt: number, now = Date.now()): string | undefine
 /** A note's text with the block's own tags broken, so a note cannot end the block it sits in or open another. */
 const inBlock = (text: string) => text.replace(/<(\/?)recalled-notes/gi, "<$1recalled_notes");
 
+/** At most this many standing rules ride with each message, and at most this much of each. */
+export const STANDING_RULES_MAX = 8;
+const STANDING_RULE_CHARS = 200;
+
+/**
+ * The owner's standing rules: preferences in their own words (a note with their quote, not waiting for review and not
+ * written from outside text), newest first. They ride with every message they send, because a preference that sits
+ * only far up the conversation stops being followed after a few turns.
+ */
+export function standingRules(notes: readonly StoredNote[]): StoredNote[] {
+	return notes
+		.filter((note) => note.type === "preference" && note.quote && !note.outside && !note.pending)
+		.slice(0, STANDING_RULES_MAX);
+}
+
+/** The standing rules as the model reads them, beside the recalled notes. */
+export function renderStandingRules(rules: readonly StoredNote[]): string {
+	if (!rules.length) return "";
+	const lines = rules.map((rule) => `- ${inBlock(rule.body.replace(/\s+/g, " ").slice(0, STANDING_RULE_CHARS))}`);
+	return `<recalled-notes>\nThe owner's standing preferences, in force for this message too:\n${lines.join("\n")}\n</recalled-notes>`;
+}
+
 /** The recalled notes as the model reads them. */
 export function renderRecalled(notes: StoredNote[], now = Date.now()): string {
 	const blocks = notes.map((note) => {

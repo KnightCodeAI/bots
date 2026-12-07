@@ -52,6 +52,23 @@ describe.skipIf(!testServerUrl)("memory", () => {
 		socket.ws.close();
 	}, 60_000);
 
+	it("restates the owner's standing preferences with every message, even one they have nothing to do with", async () => {
+		const { client, bot, accountId } = await accountWithBot(front, "Ruled");
+		await notesOf(accountId, bot.id)(async (notes) => {
+			await notes.write({ name: "cc-maya", description: "cc Maya", type: "preference", body: "Always cc Maya on invoices to clients.", quote: "always cc maya on invoices" });
+			// A preference not in the owner's own words is only a note, and rides only when it fits.
+			await notes.write({ name: "fonts", description: "fonts", type: "preference", body: "Likes serif fonts in reports." });
+		});
+		for (const [text, id, times] of [["What's the weather like?", "r-rule-1", 1], ["And tomorrow?", "r-rule-2", 2]] as const) {
+			const socket = await say(client, bot.id, text, id);
+			await expect.poll(() => seen("Always cc Maya on invoices to clients."), { timeout: 20_000 }).toBeGreaterThanOrEqual(times);
+			await expect.poll(() => socket.view(bot.id)?.running, { timeout: 20_000 }).toBe(false);
+			socket.ws.close();
+		}
+		expect(await seen("standing preferences, in force for this message too:")).toBeGreaterThanOrEqual(2);
+		expect(await seen("Likes serif fonts")).toBe(0);
+	}, 60_000);
+
 	it("saves what a run taught it, after the run", async () => {
 		const { client, bot, accountId } = await accountWithBot(front, "Learner");
 		// The run's answer, and what the bot's own model extracts after it.
