@@ -24,6 +24,7 @@ import { AnswerSend } from "./rich/AnswerCard.tsx";
 import { uploadPicked } from "./upload.ts";
 import { clipToBase64 } from "./voice/recorder.ts";
 import { speak } from "./voice/speaker.ts";
+import { VoiceCallBar } from "./voice/VoiceCallBar.tsx";
 import { ModelPicker, useModels } from "../bot/ModelPicker.tsx";
 import { answeringInRoutine, chatOnly, repliesAfter, runOfLastAnswer } from "../routines/conversation.ts";
 import { openRoutineConversation, RoutineHeader, RoutineSheet } from "../routines/RoutineConversation.tsx";
@@ -229,6 +230,8 @@ export function Thread({
 	useEffect(() => setPageOpenedAt(Date.now()), [openPage]);
 	const transcript = useRef<HTMLDivElement>(null);
 	const [historyOpen, setHistoryOpen] = useState(false);
+	// On a voice call with this chat's bot: the call bar stands in for the message box.
+	const [calling, setCalling] = useState(false);
 	useEffect(() => setHistoryOpen(false), [botId]);
 	const [atBottom, setAtBottom] = useState(true);
 	const jumpToLatest = () =>
@@ -368,6 +371,8 @@ export function Thread({
 	// The bot's model beside Send, in a chat with one bot, when the owner turned it on in Settings.
 	const modelInComposer = usePref("modelInComposer");
 	const chatBot = botId ? bots.get(botId) : undefined;
+	// Calls are with one bot, in its own chat (not a routine's conversation, nor while a page is open).
+	const callBot = "botId" in target && !routineId && !openPage && pausedBot === undefined ? chatBot : undefined;
 	const composerModel =
 		modelInComposer && chatBot ? (
 			<ModelPicker
@@ -454,46 +459,58 @@ export function Thread({
 					/>
 				)}
 				{below}
-				<Composer
-					placeholder={placeholder ?? `Message ${name}`}
-					running={view?.running ?? false}
-					onSend={(text, draft) => void send(text, draft)}
-					onStop={() => store.socket.stop(target)}
-					blocked={pausedBot !== undefined}
-					model={composerModel}
-					mentions={mentions}
-					skills={skills}
-					context={context}
-					shareFor={botId}
-					history={
-						openPage ? undefined : { open: historyOpen, count: sent.length, onToggle: () => setHistoryOpen((o) => !o) }
-					}
-					onTeach={botId ? () => navigate(`/bots/${encodeURIComponent(botId)}/computer?teach=1`) : undefined}
-					suggestions={
-						"botId" in target && botId && !routineId && view && view.entries.length === 0 && bots.get(botId)
-							? firstTasks(bots.get(botId)!)
-							: undefined
-					}
-					onType={onType}
-					dictate={dictate}
-					above={
-						pausedBot ? (
-							<PausedBar bot={pausedBot} onResume={() => void resume(pausedBot)} />
-						) : openPage ? (
-							<PageActivity view={view} since={pageOpenedAt} bot={botId ? bots.get(botId) : undefined} />
-						) : atBottom ? undefined : (
-							<button
-								type="button"
-								className="kb-jump"
-								aria-label="Jump to latest"
-								data-ref="jump-to-latest"
-								onClick={jumpToLatest}
-							>
-								<ArrowDown size={18} strokeWidth={2} />
-							</button>
-						)
-					}
-				/>
+				{calling && callBot ? (
+					<VoiceCallBar
+						bot={callBot}
+						view={view}
+						onSend={(words) => void send(words, { files: [] })}
+						onEnd={() => setCalling(false)}
+					/>
+				) : (
+					<Composer
+						placeholder={placeholder ?? `Message ${name}`}
+						running={view?.running ?? false}
+						onSend={(text, draft) => void send(text, draft)}
+						onStop={() => store.socket.stop(target)}
+						blocked={pausedBot !== undefined}
+						model={composerModel}
+						mentions={mentions}
+						skills={skills}
+						context={context}
+						shareFor={botId}
+						history={
+							openPage
+								? undefined
+								: { open: historyOpen, count: sent.length, onToggle: () => setHistoryOpen((o) => !o) }
+						}
+						onTeach={botId ? () => navigate(`/bots/${encodeURIComponent(botId)}/computer?teach=1`) : undefined}
+						suggestions={
+							"botId" in target && botId && !routineId && view && view.entries.length === 0 && bots.get(botId)
+								? firstTasks(bots.get(botId)!)
+								: undefined
+						}
+						onType={onType}
+						dictate={dictate}
+						onCall={callBot ? () => setCalling(true) : undefined}
+						above={
+							pausedBot ? (
+								<PausedBar bot={pausedBot} onResume={() => void resume(pausedBot)} />
+							) : openPage ? (
+								<PageActivity view={view} since={pageOpenedAt} bot={botId ? bots.get(botId) : undefined} />
+							) : atBottom ? undefined : (
+								<button
+									type="button"
+									className="kb-jump"
+									aria-label="Jump to latest"
+									data-ref="jump-to-latest"
+									onClick={jumpToLatest}
+								>
+									<ArrowDown size={18} strokeWidth={2} />
+								</button>
+							)
+						}
+					/>
+				)}
 			</div>
 		</>
 	);

@@ -3667,3 +3667,89 @@ a.kb-acard__item:active,
 .kb-card-actions:not(.kb-secret-form) .kb-secret-buttons {
 	flex: none;
 }
+
+/* A voice call (after dusk bot's call bar): a pill in the message box's place, with the bot's face, the voice, what is
+   happening now, mute and hang up; what the owner said last sits above it. */
+.kb-call {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--kb-space-8);
+}
+.kb-call__heard {
+	max-width: min(var(--kb-layout-transcript), 100%);
+	margin: 0;
+	padding: var(--kb-space-4) var(--kb-space-12);
+	border-radius: var(--kb-radius-full);
+	background: var(--kb-color-surface);
+	color: var(--kb-color-text-secondary);
+	font-size: var(--kb-font-size-sm);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.kb-call__heard-label {
+	color: var(--kb-color-text-tertiary);
+}
+.kb-call__pill {
+	display: flex;
+	align-items: center;
+	gap: var(--kb-space-12);
+	width: 100%;
+	max-width: var(--kb-layout-transcript);
+	min-height: 58px;
+	padding: var(--kb-space-8) var(--kb-space-8) var(--kb-space-8) var(--kb-space-12);
+	border: 1px solid var(--kb-color-border);
+	border-radius: var(--kb-radius-composer);
+	background-color: var(--kb-color-surface);
+	box-shadow: var(--kb-shadow-composer);
+}
+.kb-call__wave {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	min-width: 0;
+	height: 28px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+}
+.kb-call__wave:not(:disabled) {
+	cursor: pointer;
+}
+.kb-call__wave .kb-voice-wave {
+	height: 24px;
+}
+.kb-call[data-phase="thinking"] .kb-voice-wave,
+.kb-call[data-phase="hearing"] .kb-voice-wave {
+	opacity: 0.4;
+}
+.kb-call__status {
+	flex: none;
+	max-width: 40%;
+	overflow: hidden;
+	color: var(--kb-color-text-secondary);
+	font-size: var(--kb-font-size-sm);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.kb-call[data-phase="error"] .kb-call__status {
+	flex: 1;
+	max-width: none;
+	color: var(--kb-color-danger, #d64545);
+	white-space: normal;
+}
+/* Hang up: the handset turned down, on red. */
+.kb-composer-button.kb-call__end {
+	background-color: var(--kb-color-danger, #d64545);
+	box-shadow: none;
+	color: #fff;
+}
+.kb-composer-button.kb-call__end:hover {
+	color: #fff;
+	filter: brightness(0.92);
+}
+.kb-call__end svg {
+	transform: rotate(135deg);
+}

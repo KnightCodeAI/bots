@@ -3,7 +3,7 @@
 // the empty box offers the mic where Send will be (as dusk bot's does): the owner talks, and the words land in the box.
 import { onShareSent, takeDraftFor } from "../shell/share.ts";
 import { getPrefs } from "../prefs.ts";
-import { ArrowUp, Check, FileText, History, Mic, Paperclip, Plus, Square, X } from "../icons/index.ts";
+import { ArrowUp, Check, FileText, History, Mic, Paperclip, PhoneCall, Plus, Square, X } from "../icons/index.ts";
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Menu, MenuItem } from "../primitives/Menu.tsx";
 import { useToast } from "../primitives/Toast.tsx";
@@ -55,6 +55,8 @@ export interface ComposerProps {
 	suggestions?: readonly string[];
 	/** Hears a spoken clip (WAV) with the owner's key: turns on the mic. Rejects with what went wrong. */
 	dictate?: (clip: Uint8Array) => Promise<string>;
+	/** Starts a voice call with the bot; a group chat has none. */
+	onCall?: () => void;
 }
 
 /** How long the empty box shows each suggestion. */
@@ -80,6 +82,7 @@ export function Composer({
 	model,
 	suggestions,
 	dictate,
+	onCall,
 }: ComposerProps) {
 	const [text, setText] = useState(() => takeDraftFor(shareFor) ?? "");
 	const toast = useToast();
@@ -432,6 +435,11 @@ export function Composer({
 						<MenuItem icon={<Paperclip size={14} />} onSelect={() => fileInput.current?.click()}>
 							Attach files
 						</MenuItem>
+						{onCall && (
+							<MenuItem icon={<PhoneCall size={14} />} onSelect={onCall}>
+								Voice call
+							</MenuItem>
+						)}
 						{onTeach && (
 							<MenuItem icon={<RecordMark />} onSelect={onTeach}>
 								Teach a task
