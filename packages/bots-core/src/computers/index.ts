@@ -21,6 +21,7 @@ export {
 	signInNote,
 } from "./browser-tools.ts";
 export { browserStepLabel, desktopStepLabel } from "./screen-step.ts";
+export { CHECK_WAIT_MS, clearsByItself, waitOutCheck } from "./security-check.ts";
 export {
 	confirmPurchaseTool,
 	isLastStep,

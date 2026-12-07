@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+import type { BrowserRequest, BrowserResult } from "../src/computers/browser-tools.ts";
+import { CHECK_WAIT_MS, waitOutCheck } from "../src/computers/security-check.ts";
+
+const CLOUDFLARE = "The site shows a Cloudflare check before the page.";
+const CAPTCHA = "The page holds a CAPTCHA.";
+
+/** A clock that moves only when waited on, and a browser whose looks answer in turn. */
+const setup = (looks: (request: BrowserRequest) => BrowserResult) => {
+	let now = 0;
+	const requests: BrowserRequest[] = [];
+	return {
+		requests,
+		clock: { now: () => now, sleep: async (ms: number) => void (now += ms) },
+		browser: async (request: BrowserRequest) => {
+			requests.push(request);
+			return looks(request);
+		},
+		elapsed: () => now,
+	};
+};
+
+describe("waiting out a site's check", () => {
+	it("returns the page once its check clears by itself, without the bot hearing of it", async () => {
+		let count = 0;
+		const world = setup(() =>
+			++count < 3
+				? { url: "https://site.example/", challenge: CLOUDFLARE }
+				: { url: "https://site.example/", snapshot: "Welcome" },
+		);
+		const result = await waitOutCheck(
+			world.browser,
+			{ url: "https://site.example/", challenge: CLOUDFLARE },
+			world.clock,
+		);
+		expect(result).toEqual({ url: "https://site.example/", snapshot: "Welcome" });
+		expect(world.requests).toEqual([{ action: "snapshot" }, { action: "snapshot" }, { action: "snapshot" }]);
+	});
+
+	it("reloads once at 20 seconds, and says so after 45 when it never cleared", async () => {
+		const world = setup(() => ({ url: "https://site.example/", challenge: CLOUDFLARE }));
+		const result = await waitOutCheck(
+			world.browser,
+			{ url: "https://site.example/", challenge: CLOUDFLARE },
+			world.clock,
+		);
+		expect(result.challenge).toBe(`${CLOUDFLARE} It did not clear by itself in 45 seconds.`);
+		expect(world.requests.filter((request) => request.action === "navigate")).toEqual([
+			{ action: "navigate", url: "https://site.example/" },
+		]);
+		expect(world.elapsed()).toBeGreaterThanOrEqual(CHECK_WAIT_MS);
+	});
+
+	it("hands a CAPTCHA to the owner at once, and stops waiting when the check turns into one", async () => {
+		const captcha = setup(() => ({ url: "https://site.example/" }));
+		const first = { url: "https://site.example/", challenge: CAPTCHA };
+		expect(await waitOutCheck(captcha.browser, first, captcha.clock)).toBe(first);
+		expect(captcha.requests).toEqual([]);
+		const turns = setup(() => ({ url: "https://site.example/", challenge: CAPTCHA }));
+		expect(
+			(await waitOutCheck(turns.browser, { url: "https://site.example/", challenge: CLOUDFLARE }, turns.clock))
+				.challenge,
+		).toBe(CAPTCHA);
+		expect(turns.requests).toHaveLength(1);
+	});
+
+	it("leaves a page with no check alone", async () => {
+		const world = setup(() => ({}));
+		const page = { url: "https://site.example/", snapshot: "Hello" };
+		expect(await waitOutCheck(world.browser, page, world.clock)).toBe(page);
+		expect(world.requests).toEqual([]);
+	});
+});

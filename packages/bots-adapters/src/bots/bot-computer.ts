@@ -30,6 +30,7 @@ import {
 	purchaseRefusal,
 	purchaseStep,
 	rememberingComputer,
+	waitOutCheck,
 	savedStepsTool,
 	StepRecorder,
 } from "@knightcode/bots-core/computers";
@@ -222,7 +223,12 @@ export async function botComputer(
 			// page changed), apart from where the page is and the answer to its dialog.
 			if (request.action !== "location" && request.action !== "dialog" && request.action !== "fill")
 				await database.account(accountId, (sql) => markOutside(sql, accountId, botId, RUN_KEY, "web"));
-			const result = await computerBrowser(computers, await name(), botId, request);
+			const computer = await name();
+			// A "checking your browser" page is waited out before the bot hears of it: most clear by themselves.
+			const result = await waitOutCheck(
+				(next) => computerBrowser(computers, computer, botId, next),
+				await computerBrowser(computers, computer, botId, request),
+			);
 			if (request.action === "record") return recorded(result);
 			// A dialog's words are the page's too.
 			if (result.dialog) await database.account(accountId, (sql) => markOutside(sql, accountId, botId, RUN_KEY, "web"));

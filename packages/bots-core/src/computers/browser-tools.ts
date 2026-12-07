@@ -198,7 +198,7 @@ export const browserOutput = (result: BrowserResult): BrowserOutput => {
 		result.url && `URL: ${result.url}`,
 		result.title && `Title: ${result.title}`,
 		result.challenge &&
-			`Security check: ${result.challenge} Only the owner can pass it: ask them with request_takeover, and do not try to solve it yourself.`,
+			`Security check: ${result.challenge} Only the owner can pass it, and never try to solve it yourself. First look for another way to the same goal (the site's own API, a connected app, another site with the same information); if none fits, ask the owner once with request_takeover.`,
 		result.signInNote,
 		result.snapshot,
 		result.more
