@@ -122,7 +122,7 @@ describe.skipIf(!testServerUrl)("chat apps", () => {
 
 	it("Teams: checks the Bot Framework's signature and service address, links a personal chat, and replies in markdown", async () => {
 		const { client, bot } = await accountWithBot(front, "Teamy");
-		await answering("Teamy", ["Here is **the plan**."]);
+		await answering("Teamy", ["Here is **the plan**.", "Got the files."]);
 		const serviceUrl = `${apps.url}/teams/`;
 		const activity = (text: string, id: string) => ({
 			type: "message",
@@ -153,11 +153,25 @@ describe.skipIf(!testServerUrl)("chat apps", () => {
 		expect(apps.sent.findLast((one) => one.app === "teams")?.body).toMatchObject({ type: "message", textFormat: "markdown", replyToId: "t2" });
 		const links = ((await (await client.get("/api/channels")).json()) as Channels).links;
 		expect(links.find((link) => link.channel === "teams")?.externalId).toBe("user:aad-owner");
+		// Files with no words: a shared file by its own address, a pasted picture with the app's token; the message body's
+		// HTML copy is not a file.
+		await post({
+			...activity("", "t3"),
+			attachments: [
+				{ contentType: "application/vnd.microsoft.teams.file.download.info", name: "plan.txt", content: { downloadUrl: `${apps.url}/teams-files/plan.txt`, fileType: "txt" } },
+				{ contentType: "image/png", contentUrl: `${serviceUrl}v3/attachments/img-1/views/original`, name: "whiteboard.png" },
+				{ contentType: "text/html", content: "<p></p>" },
+			],
+		});
+		await expect.poll(async () => (await userMessages("Teamy")).at(-1) ?? "", { timeout: 20_000 }).toContain("bytes of /teams-files/plan.txt");
+		expect((await userMessages("Teamy")).at(-1)).toMatch(/whiteboard\.png/);
+		const teamsFiles = await harness.database.query<{ name: string }>("SELECT name FROM files WHERE bot_id = $1 AND kind = 'attachment' ORDER BY created_at", [bot.id]);
+		expect(teamsFiles.rows.map((row) => row.name)).toEqual(["plan.txt", "whiteboard.png"]);
 	}, 60_000);
 
 	it("Google Chat: checks Google's signature for the project, links a direct message, and replies as the app", async () => {
 		const { client, bot } = await accountWithBot(front, "Chatty");
-		await answering("Chatty", ["Noted for Friday."]);
+		await answering("Chatty", ["Noted for Friday.", "Got the receipt."]);
 		const event = (text: string, id: string) => ({
 			type: "MESSAGE",
 			message: { name: `spaces/DM1/messages/${id}`, text, argumentText: text, sender: { name: "users/42", type: "HUMAN" } },
@@ -174,6 +188,21 @@ describe.skipIf(!testServerUrl)("chat apps", () => {
 		expect(sentTo("googlechat", "spaces/DM1")).toEqual([expect.stringMatching(/^Linked/)]);
 		await post(event("Remind me on Friday", "2"));
 		await expect.poll(() => sentTo("googlechat", "spaces/DM1"), { timeout: 20_000 }).toContain("Noted for Friday.");
+		// An uploaded file is read as the app; a Drive file is only a link it cannot open, so it is not kept.
+		const upload = event("", "3");
+		await post({
+			...upload,
+			message: {
+				...upload.message,
+				attachment: [
+					{ contentName: "receipt.txt", contentType: "text/plain", source: "UPLOADED_CONTENT", attachmentDataRef: { resourceName: "spaces/DM1/messages/3/attachments/a1" } },
+					{ contentName: "Budget", contentType: "application/vnd.google-apps.spreadsheet", source: "DRIVE_FILE", driveDataRef: { driveFileId: "d1" } },
+				],
+			},
+		});
+		await expect.poll(async () => (await userMessages("Chatty")).at(-1) ?? "", { timeout: 20_000 }).toContain("bytes of /chat/v1/media/spaces/DM1/messages/3/attachments/a1");
+		const chatFiles = await harness.database.query<{ name: string }>("SELECT name FROM files WHERE bot_id = $1 AND kind = 'attachment'", [bot.id]);
+		expect(chatFiles.rows.map((row) => row.name)).toEqual(["receipt.txt"]);
 	}, 60_000);
 
 	it("Google Chat as a Workspace add-on: takes Google's token only for the project's add-on account", async () => {
@@ -205,7 +234,7 @@ describe.skipIf(!testServerUrl)("chat apps", () => {
 
 	it("iMessage: connects the owner's own server, takes only that account's codes, and replies through it", async () => {
 		const { client, bot, accountId } = await accountWithBot(front, "Texty");
-		await answering("Texty", ["Picked up the milk."]);
+		await answering("Texty", ["Picked up the milk.", "Got the list."]);
 		expect((await client.put("/api/channels/imessage", { url: `${apps.url}/bb`, password: "wrong" })).status).toBe(400);
 		const connected = (await (await client.put("/api/channels/imessage", { url: `${apps.url}/bb`, password: BLUEBUBBLES_PASSWORD })).json()) as { webhookUrl: string };
 		expect(connected.webhookUrl).toMatch(new RegExp(`/hooks/imessage/${accountId}/[A-Za-z0-9_-]{30,}$`));
@@ -230,6 +259,10 @@ describe.skipIf(!testServerUrl)("chat apps", () => {
 		await post(hook, message("Did you get the milk?", "i3"));
 		await expect.poll(() => sentTo("imessage", "iMessage;-;+15557654321"), { timeout: 20_000 }).toContain("Picked up the milk.");
 		expect((await userMessages("Texty")).some((text) => text.includes("note to self"))).toBe(false);
+		// A file is read from the owner's server; the placeholder character Messages puts in its text is dropped.
+		await post(hook, { type: "new-message", data: { ...message("\ufffc", "i4").data, attachments: [{ guid: "att-1", transferName: "list.txt", mimeType: "text/plain", totalBytes: 40 }] } });
+		await expect.poll(async () => (await userMessages("Texty")).at(-1) ?? "", { timeout: 20_000 }).toContain("bytes of /bb/api/v1/attachment/att-1/download");
+		expect((await userMessages("Texty")).at(-1)).not.toContain("\ufffc");
 		// Disconnecting forgets the server and its chats.
 		expect((await client.delete("/api/channels/imessage")).status).toBe(200);
 		const after = (await (await client.get("/api/channels")).json()) as Channels;

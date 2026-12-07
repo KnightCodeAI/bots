@@ -9,6 +9,7 @@ import {
 	type ChannelSender,
 	type ChatAppMessage,
 	chatAddress,
+	type InboundAttachment,
 	splitMarkdown,
 } from "@knightcode/bots-core/channels";
 import type { Database } from "@knightcode/bots-ports";
@@ -43,6 +44,13 @@ type ChatEvent = {
 		sender?: { name: string; type?: string };
 		thread?: { name?: string };
 		annotations?: { type: string; userMention?: { user?: { name?: string; type?: string } } }[];
+		/** Files sent with it: an upload is read through the Chat API's media download, as the app. */
+		attachment?: {
+			contentName?: string;
+			contentType?: string;
+			source?: string;
+			attachmentDataRef?: { resourceName?: string };
+		}[];
 	};
 	space?: { name: string; type?: string; spaceType?: string; displayName?: string; singleUserBotDm?: boolean };
 	/** The Workspace add-on shape of the same event. */
@@ -138,8 +146,8 @@ export function googleChat(config: GoogleChatConfig, database: Database) {
 		},
 		/** The message a genuine request carries; undefined when Google did not sign it for this app (trust boundary). */
 		async verify(request: Request): Promise<ChatAppMessage[] | undefined> {
-			const token = bearerToken(request.headers.get("authorization"));
-			const chat = await verifyJwt(token, {
+			const signed = bearerToken(request.headers.get("authorization"));
+			const chat = await verifyJwt(signed, {
 				jwksUrl: config.jwksUrl ?? `https://www.googleapis.com/service_accounts/v1/jwk/${CHAT_ISSUER}`,
 				issuers: [CHAT_ISSUER],
 				audiences: config.audiences,
@@ -149,7 +157,7 @@ export function googleChat(config: GoogleChatConfig, database: Database) {
 			const addon =
 				chat || !config.projectNumber
 					? undefined
-					: await verifyJwt(token, {
+					: await verifyJwt(signed, {
 							jwksUrl: config.googleJwksUrl ?? "https://www.googleapis.com/oauth2/v3/certs",
 							issuers: ["https://accounts.google.com", "accounts.google.com"],
 							audiences: config.audiences,
@@ -164,7 +172,26 @@ export function googleChat(config: GoogleChatConfig, database: Database) {
 			const space = event.space ?? event.chat?.messagePayload?.space;
 			if (!message?.sender || !space || message.sender.type === "BOT") return [];
 			const text = (message.argumentText ?? message.text ?? "").trim();
-			if (!text) return [];
+			const files = (message.attachment ?? []).flatMap((attachment): InboundAttachment[] => {
+				const resource = attachment.attachmentDataRef?.resourceName;
+				// A Drive file is a link the bot cannot open as the app; only uploads are fetched.
+				if (!resource) return [];
+				return [
+					{
+						name: attachment.contentName ?? "Google Chat file",
+						mime: attachment.contentType ?? "application/octet-stream",
+						load: async () => {
+							const response = await fetch(`${api}/media/${resource}?alt=media`, {
+								headers: { authorization: `Bearer ${await token()}` },
+								signal: AbortSignal.timeout(60_000),
+							});
+							if (!response.ok) throw new Error(`Google Chat answered ${response.status}`);
+							return new Uint8Array(await response.arrayBuffer());
+						},
+					},
+				];
+			});
+			if (!text && !files.length) return [];
 			const group = !(space.type === "DM" || space.spaceType === "DIRECT_MESSAGE" || space.singleUserBotDm);
 			const person = message.sender.name;
 			return [
@@ -173,6 +200,7 @@ export function googleChat(config: GoogleChatConfig, database: Database) {
 					externalChat: group ? space.name : person,
 					externalUser: person,
 					text,
+					...(files.length ? { attachments: files } : {}),
 					messageId: message.name,
 					group,
 					directChat: person,
