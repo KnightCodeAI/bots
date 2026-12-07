@@ -46,28 +46,26 @@ describe.skipIf(!testServerUrl)("voice", () => {
 
 	it("hears a clip and speaks a reply with the owner's own key, and says which key to add without one", async () => {
 		const { client } = await accountWithBot(front, "Voiced");
-		const clip = new Uint8Array([82, 73, 70, 70, 0, 0, 0, 0]);
-		const post = (path: string, body: BodyInit, type: string) =>
-			fetch(`${front}${path}`, { method: "POST", headers: { cookie: client.cookie(), "content-type": type, origin: front }, body });
+		const clip = Buffer.from([82, 73, 70, 70, 0, 0, 0, 0]).toString("base64");
 		expect(await (await client.get("/api/voice")).json()).toMatchObject({ hears: false, speaks: false });
-		const refused = await post("/api/voice/transcribe", clip, "audio/wav");
+		const refused = await client.post("/api/voice/transcribe", { audio: clip, mime: "audio/wav" });
 		expect(refused.status).toBe(409);
 		expect(((await refused.json()) as { message: string }).message).toMatch(/OpenAI, Groq or OpenRouter key/);
-		expect((await post("/api/voice/speak", JSON.stringify({ text: "Hi" }), "application/json")).status).toBe(409);
+		expect((await client.post("/api/voice/speak", { text: "Hi" })).status).toBe(409);
 
 		expect((await client.post("/api/providers/openai", { apiKey: "sk-test-voice" })).status).toBe(200);
 		expect(await (await client.get("/api/voice")).json()).toMatchObject({ hears: true, speaks: true });
-		const words = await post("/api/voice/transcribe?language=en-GB", clip, "audio/wav");
+		const words = await client.post("/api/voice/transcribe", { audio: clip, mime: "audio/wav", language: "en-GB" });
 		expect(await words.json()).toEqual({ text: "Book the dentist for Friday." });
 		expect(heard.at(-1)).toEqual({ auth: "Bearer sk-test-voice", bytes: expect.any(Number), language: "en" });
 
-		const audio = await post("/api/voice/speak", JSON.stringify({ text: "**Done.** See [the booking](https://x.example/b).\n\n```ts\nconst a = 1;\n```", voice: "nova" }), "application/json");
-		expect(audio.headers.get("content-type")).toBe("audio/mpeg");
-		expect(new TextDecoder().decode(await audio.arrayBuffer())).toBe("ID3 fake mp3");
+		const reply = "**Done.** See [the booking](https://x.example/b).\n\n```ts\nconst a = 1;\n```";
+		const audio = (await (await client.post("/api/voice/speak", { text: reply, voice: "nova" })).json()) as { audio?: string };
+		expect(Buffer.from(audio.audio!, "base64").toString()).toBe("ID3 fake mp3");
 		expect(spoken.at(-1)).toEqual({ auth: "Bearer sk-test-voice", input: "Done. See the booking. (a TypeScript code block)", voice: "nova" });
 		// Nothing worth saying (an emoji alone): no audio, no call.
 		const before = spoken.length;
-		expect((await post("/api/voice/speak", JSON.stringify({ text: "👍" }), "application/json")).status).toBe(204);
+		expect(await (await client.post("/api/voice/speak", { text: "👍" })).json()).toEqual({});
 		expect(spoken.length).toBe(before);
 	}, 60_000);
 });

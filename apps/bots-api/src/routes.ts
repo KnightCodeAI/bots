@@ -2,7 +2,7 @@
 // sent to the account's open apps as an event.
 import type { Bot, RouteName, RouteRequest, RouteResponse, SignInState } from "@knightcode/bots-protocol";
 import { onboarding, readAccount, updateAccount, AccountState, listSecurityEvents, recordSecurityEvent } from "@knightcode/bots-core/account";
-import { type BotInboxConfig, resolveInboxItem, setPaused, wakeBot, wakeRun } from "@knightcode/bots-adapters";
+import { type BotInboxConfig, type BotsVoice, resolveInboxItem, setPaused, wakeBot, wakeRun } from "@knightcode/bots-adapters";
 import { claimHandle, issueTicket, listDevices, type Principal, signOutDevices } from "@knightcode/bots-core/auth";
 import { ApiKeyError, createApiKey, listApiKeys, listApiTasks, revokeApiKey } from "@knightcode/bots-core/api";
 import {
@@ -73,6 +73,7 @@ import { ROUTINE_HANDLERS, type RoutineRoutes } from "./routine-routes.ts";
 import { CONNECTOR_HANDLERS, type ConnectorRoutes } from "./connector-routes.ts";
 import { RECIPE_HANDLERS } from "./recipe-routes.ts";
 import { BOARD_HANDLERS } from "./board-routes.ts";
+import { VOICE_HANDLERS } from "./voice-routes.ts";
 import { accountModelsWithLocal, type BotNudgesConfig, type DesktopRelay, type LocalModelsConfig, preparationChanged } from "@knightcode/bots-adapters";
 import { ACCOUNT_HANDLERS } from "./account-routes.ts";
 import { THREAD_HANDLERS } from "./thread-routes.ts";
@@ -102,6 +103,8 @@ async function refuseUnknownModel(deps: RouteDependencies, principal: Principal,
 
 /** What the handlers run on. */
 export interface RouteDependencies {
+	/** Talking to bots and hearing them: speech heard and spoken with the account's own AI keys. */
+	voice?: BotsVoice;
 	pool: pg.Pool;
 	database: Database;
 	sessionSecret: string;
@@ -560,6 +563,7 @@ export const HANDLERS: Handlers = {
 	...COMPUTER_HANDLERS,
 	...RECIPE_HANDLERS,
 	...BOARD_HANDLERS,
+	...VOICE_HANDLERS,
 	...ACCOUNT_HANDLERS,
 	...THREAD_HANDLERS,
 	...SETTINGS_HANDLERS,

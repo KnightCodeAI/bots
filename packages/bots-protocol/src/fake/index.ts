@@ -1002,6 +1002,10 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			const host = safeHost(url);
 			return { title: host ?? url, site: host, description: `A page on ${host ?? "the web"}` };
 		},
+		// Voice in the fake: a clip is heard as a fixed line, and there is no voice to speak with.
+		voiceStatus: () => ({ hears: true, speaks: false, voices: [] }),
+		transcribeVoice: () => ({ text: "This is what I said out loud." }),
+		speakText: () => ({}),
 		uploadFile: ({ data, ...meta }) => {
 			const file = { id: newId("file"), ...meta, size: Math.floor((data.length * 3) / 4), createdAt: now() };
 			state.files.push(file);

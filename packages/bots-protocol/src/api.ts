@@ -615,6 +615,29 @@ export const ROUTES = [
 			site: Opt(Type.String()),
 		}),
 	),
+	// Voice: whether the account can be heard (an OpenAI, Groq or OpenRouter key) and can hear its bots (an OpenAI
+	// key), one spoken clip's words, and a reply as speech (MP3, base64; none when nothing in it is worth saying).
+	route(
+		"voiceStatus",
+		"GET",
+		"/api/voice",
+		Obj({}),
+		Obj({ hears: Type.Boolean(), speaks: Type.Boolean(), voices: Type.Array(Type.String()) }),
+	),
+	route(
+		"transcribeVoice",
+		"POST",
+		"/api/voice/transcribe",
+		Obj({ /** Base64 audio. */ audio: Type.String(), mime: Type.String(), language: Opt(Type.String()) }),
+		Obj({ text: Type.String() }),
+	),
+	route(
+		"speakText",
+		"POST",
+		"/api/voice/speak",
+		Obj({ text: Type.String(), voice: Opt(Type.String()), speed: Opt(Type.Number()) }),
+		Obj({ /** Base64 MP3. */ audio: Opt(Type.String()) }),
+	),
 	route(
 		"uploadFile",
 		"POST",

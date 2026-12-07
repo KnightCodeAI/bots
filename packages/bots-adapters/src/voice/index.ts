@@ -1,6 +1,6 @@
 // Voice for the app: what the owner says into the message box or a call is heard with their own AI keys (OpenAI, Groq,
 // else OpenRouter), and a reply is spoken with their OpenAI key. Nothing is kept: a clip is heard and dropped, and the
-// spoken audio goes straight back to the page. VOICE_API_URL points both at an emulator in tests.
+// spoken audio goes straight back to the page. `apiUrl` points both at an emulator in tests.
 import type { CredentialStore } from "@knightcode/ai";
 import { speakable } from "@knightcode/bots-core/voice";
 import { hearingProvider, transcribeAudio } from "../meetings/transcribe.ts";

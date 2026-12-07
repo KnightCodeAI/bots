@@ -12,12 +12,10 @@ import { deleteAccountRows, markDeleted, recordSecurityEvent, revokeIntegrations
 import {
 	addInboxItem,
 	beginPasskey,
-	type BotsVoice,
 	codingPullRequestClosed,
 	codingRunLive,
 	codingStatus,
 	finishPasskey,
-	NoVoiceKey,
 	nudgeAppEvent,
 	publicOnlyFetch,
 	revokeBilling,
@@ -106,8 +104,6 @@ export interface AppDependencies {
 		appOrigin: string;
 		/** The desktop renderer's origin: its API calls (with a ticket) are allowed across origins, nothing else is. */
 		desktopOrigin: string;
-		/** Talking to bots and hearing them: speech heard and spoken with the account's own AI keys. */
-		voice?: BotsVoice;
 		/** `/__dev/*`: development and browser tests only, never in a deployment. */
 		devRoutes: boolean;
 		/** `/__dev/seed`: loads a seed world into the account (dev-seed.ts). */
@@ -232,40 +228,6 @@ export function createApp(dependencies: AppDependencies): Hono {
 			return routes.computerRoutes.screens.asset(c.req.param("token"), new URL(c.req.url).pathname.slice(prefix.length));
 		});
 		app.get("/api/files/:id/content", (c) => fileContent(c, routes));
-		// Voice: what this account can do, a spoken clip's words, and a reply as speech.
-		app.get("/api/voice", async (c) => {
-			const principal = await readSession(routes.database, credentials(c));
-			if (!principal) return c.json({ error: "unauthorized" }, 401);
-			return c.json(routes.voice ? await routes.voice.status(principal.accountId) : { hears: false, speaks: false, voices: [] });
-		});
-		app.post("/api/voice/transcribe", async (c) => {
-			const principal = await readSession(routes.database, credentials(c));
-			if (!principal) return c.json({ error: "unauthorized" }, 401);
-			const type = c.req.header("content-type") ?? "";
-			if (!routes.voice || !/^audio\//.test(type)) return c.json({ error: "bad_request" }, 400);
-			const body = new Uint8Array(await c.req.arrayBuffer());
-			if (!body.byteLength || body.byteLength > 25 * 1024 * 1024) return c.json({ error: "too_large", message: "A clip goes up to 25 MB." }, 413);
-			try {
-				return c.json({ text: await routes.voice.transcribe(principal.accountId, body, type, c.req.query("language")) });
-			} catch (error) {
-				if (error instanceof NoVoiceKey) return c.json({ error: "no_voice_key", message: error.message }, 409);
-				return c.json({ error: "transcribe_failed", message: `Could not hear that: ${error instanceof Error ? error.message : String(error)}` }, 502);
-			}
-		});
-		app.post("/api/voice/speak", async (c) => {
-			const principal = await readSession(routes.database, credentials(c));
-			if (!principal) return c.json({ error: "unauthorized" }, 401);
-			const input = (await c.req.json().catch(() => ({}))) as { text?: unknown; voice?: unknown; speed?: unknown };
-			if (!routes.voice || typeof input.text !== "string" || !input.text.trim()) return c.json({ error: "bad_request" }, 400);
-			try {
-				const audio = await routes.voice.speak(principal.accountId, input.text, typeof input.voice === "string" ? input.voice : undefined, typeof input.speed === "number" ? input.speed : undefined);
-				if (!audio) return c.body(null, 204);
-				return new Response(audio as BodyInit, { headers: { "content-type": "audio/mpeg", "cache-control": "no-store" } });
-			} catch (error) {
-				if (error instanceof NoVoiceKey) return c.json({ error: "no_voice_key", message: error.message }, 409);
-				return c.json({ error: "speak_failed", message: `Could not speak it: ${error instanceof Error ? error.message : String(error)}` }, 502);
-			}
-		});
 		app.get("/api/mcp/callback", (c) => serverSignedIn(c, routes));
 		// The protocol's routes, each its own registration; one served above (deleting the account) has no handler here.
 		for (const route of ROUTES) {
