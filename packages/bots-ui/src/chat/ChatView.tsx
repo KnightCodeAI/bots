@@ -22,6 +22,7 @@ import { PinnedMenu, usePinAction, usePins } from "./PinnedMenu.tsx";
 import { firstTasks } from "./BotIntro.tsx";
 import { AnswerSend } from "./rich/AnswerCard.tsx";
 import { uploadPicked } from "./upload.ts";
+import { clipToBase64 } from "./voice/recorder.ts";
 import { ModelPicker, useModels } from "../bot/ModelPicker.tsx";
 import { answeringInRoutine, chatOnly, repliesAfter, runOfLastAnswer } from "../routines/conversation.ts";
 import { openRoutineConversation, RoutineHeader, RoutineSheet } from "../routines/RoutineConversation.tsx";
@@ -181,6 +182,18 @@ export function Thread({
 }) {
 	const store = useStore();
 	const toast = useToast();
+	// What the owner says into the message box, heard with their own key.
+	const dictate = useMemo(
+		() => async (clip: Uint8Array) =>
+			(
+				await store.api.transcribeVoice({
+					audio: clipToBase64(clip),
+					mime: "audio/wav",
+					language: navigator.language,
+				})
+			).text,
+		[store],
+	);
 	const { data } = useBots();
 	const bots = useMemo(() => new Map((data?.bots ?? []).map((b) => [b.id, b])), [data]);
 	/** This chat's bot: notices about its work show its face. */
@@ -451,6 +464,7 @@ export function Thread({
 							: undefined
 					}
 					onType={onType}
+					dictate={dictate}
 					above={
 						pausedBot ? (
 							<PausedBar bot={pausedBot} onResume={() => void resume(pausedBot)} />

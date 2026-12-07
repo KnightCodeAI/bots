@@ -2816,18 +2816,51 @@
 	filter: none;
 }
 /* Secondary beside Send: a ghost, so the filled Send is the only weight in the corner and neither reads as smaller. */
-.kb-composer-button--history {
+.kb-composer-button--history,
+.kb-composer-button--quiet {
 	background-color: transparent;
 	box-shadow: none;
 	color: var(--kb-color-text-secondary);
 }
 .kb-composer-button--history:hover:not(:disabled),
-.kb-composer-button--history[aria-expanded="true"] {
+.kb-composer-button--history[aria-expanded="true"],
+.kb-composer-button--quiet:hover:not(:disabled) {
 	background-color: var(--kb-color-fill);
 }
-.kb-composer-button--history:disabled {
+.kb-composer-button--history:disabled,
+.kb-composer-button--quiet:disabled {
 	opacity: 0.4;
 	cursor: default;
+}
+
+/* Talking to the box (after dusk bot's voice strip): the voice scrolls in from the right as bars in the text's
+   colour, with "Listening…" or "Transcribing…" at the end, in the field's place and on its line. */
+.kb-voice-strip {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: var(--kb-space-12);
+	min-width: 0;
+	height: 20px;
+	margin: 11px 0;
+}
+.kb-voice-wave {
+	flex: 1;
+	min-width: 0;
+	height: 20px;
+	color: var(--kb-color-text);
+	/* The oldest bars fade out at the left rather than being cut. */
+	mask-image: linear-gradient(to right, transparent, #000 48px);
+}
+.kb-voice-strip[data-voice="finishing"] .kb-voice-wave {
+	opacity: 0.4;
+	transition: opacity 200ms ease;
+}
+.kb-voice-strip__said {
+	flex: none;
+	color: var(--kb-color-text-secondary);
+	font-size: var(--kb-font-size-sm);
+	font-variant-numeric: tabular-nums;
 }
 /* Prepared work behind a nudge: the full draft as written, wrapped. */
 .kb-prepared__draft {

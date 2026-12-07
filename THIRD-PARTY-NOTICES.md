@@ -13,3 +13,8 @@ its code in KnightCode Bots, with credit. Parts adapted from it:
 | File here | From |
 | --- | --- |
 | `packages/bots-core/src/voice/speech-text.ts` | `server/tts/speech-text.ts` |
+| `packages/bots-ui/src/chat/voice/recorder.ts` | `src/lib/fish-speech.ts` |
+| `packages/bots-ui/src/chat/voice/VoiceStrip.tsx` | `src/components/ComposerVoiceStrip.tsx` |
+
+The message bar's layout (the mic in Send's place while the box is empty, beside Send once something is typed, and Done
+and Discard while listening) follows dusk bot's `src/components/Composer.tsx`.

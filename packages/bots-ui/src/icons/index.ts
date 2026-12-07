@@ -298,3 +298,17 @@ export const Wrench = createIcon("Wrench", [
 ]);
 export const X = createIcon("X", pika.MultipleCrossCancelIcon);
 export const Zap = createIcon("Zap", pika.LightningThunderElectricOnIcon);
+// Voice: talking to a bot, hearing it, and calling it.
+export const Mic = createIcon("Mic", [
+	"M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0V6Z",
+	"M5.5 11a6.5 6.5 0 0 0 13 0",
+	"M12 17.5V21",
+]);
+export const Volume2 = createIcon("Volume2", [
+	"M3.5 10.3v3.4c0 1 .8 1.8 1.8 1.8h1.9l4.2 3.6c.7.6 1.6.1 1.6-.8V6.7c0-.9-.9-1.4-1.6-.8L7.2 9.5H5.3c-1 0-1.8.8-1.8.8Z",
+	"M16.5 9a4 4 0 0 1 0 6",
+	"M19 6.5a7.5 7.5 0 0 1 0 11",
+]);
+export const PhoneCall = createIcon("PhoneCall", [
+	"M5.4 3.6 7.9 3.2c.7-.1 1.3.3 1.6.9l1.1 2.7c.3.7.1 1.4-.4 1.9l-1.4 1.2a11.5 11.5 0 0 0 5.3 5.3l1.2-1.4c.5-.5 1.2-.7 1.9-.4l2.7 1.1c.6.3 1 .9.9 1.6l-.4 2.5c-.1.9-.9 1.5-1.8 1.5C10.7 20.4 3.6 13.3 3.9 5.4c0-.9.6-1.7 1.5-1.8Z",
+]);

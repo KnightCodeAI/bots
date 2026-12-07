@@ -1,10 +1,14 @@
 // The message box: Enter sends (or steers a running reply), Shift+Enter breaks the line, Stop ends a run. Typing "@"
-// lists what can be mentioned, "/" lists skills, and files attach from the "+" menu or by dropping them.
+// lists what can be mentioned, "/" lists skills, and files attach from the "+" menu or by dropping them. With voice,
+// the empty box offers the mic where Send will be (as dusk bot's does): the owner talks, and the words land in the box.
 import { onShareSent, takeDraftFor } from "../shell/share.ts";
 import { getPrefs } from "../prefs.ts";
-import { ArrowUp, FileText, History, Paperclip, Plus, Square, X } from "../icons/index.ts";
+import { ArrowUp, Check, FileText, History, Mic, Paperclip, Plus, Square, X } from "../icons/index.ts";
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Menu, MenuItem } from "../primitives/Menu.tsx";
+import { useToast } from "../primitives/Toast.tsx";
+import { dictationShortcut, useDictation } from "./voice/useDictation.ts";
+import { VoiceStrip } from "./voice/VoiceStrip.tsx";
 
 /** Something the "@" or "/" list offers. */
 export interface Suggestion {
@@ -49,6 +53,8 @@ export interface ComposerProps {
 	model?: ReactNode;
 	/** First things to ask, while the chat is empty: the empty box offers them in turn, and Tab takes the one shown. */
 	suggestions?: readonly string[];
+	/** Hears a spoken clip (WAV) with the owner's key: turns on the mic. Rejects with what went wrong. */
+	dictate?: (clip: Uint8Array) => Promise<string>;
 }
 
 /** How long the empty box shows each suggestion. */
@@ -73,8 +79,25 @@ export function Composer({
 	blocked,
 	model,
 	suggestions,
+	dictate,
 }: ComposerProps) {
 	const [text, setText] = useState(() => takeDraftFor(shareFor) ?? "");
+	const toast = useToast();
+	const dictation = useDictation({
+		dictate,
+		onWords: (words) => {
+			setText((current) => (current.trim() ? `${current.replace(/\s+$/, "")} ${words}` : words));
+			onType?.();
+			requestAnimationFrame(() => {
+				const element = field.current;
+				if (!element) return;
+				element.focus();
+				element.setSelectionRange(element.value.length, element.value.length);
+			});
+		},
+		onProblem: (message) => toast({ text: "Couldn’t hear that", detail: message, tone: "warning" }),
+	});
+	const listening = dictation.phase !== "idle";
 	// Shared while this chat was already open: added to what is typed, not sent.
 	useEffect(
 		() =>
@@ -172,9 +195,10 @@ export function Composer({
 			field.current?.setSelectionRange(position, position);
 		});
 	};
+	const filled = text.trim() !== "" || files.length > 0;
 	const send = () => {
 		const trimmed = text.trim();
-		if ((!trimmed && files.length === 0) || blocked) return;
+		if ((!trimmed && files.length === 0) || blocked || listening) return;
 		onSend(trimmed, { files, replyTo, quote });
 		setText("");
 		setFiles([]);
@@ -310,8 +334,15 @@ export function Composer({
 							</div>
 						)}
 						<div className="kb-composer__pad">
+							{listening && (
+								<VoiceStrip
+									phase={dictation.phase === "finishing" ? "finishing" : "listening"}
+									{...(dictation.levels ? { levels: dictation.levels } : {})}
+								/>
+							)}
 							<textarea
 								ref={field}
+								hidden={listening}
 								className="kb-composer__field"
 								data-ref="prompt-field"
 								aria-label="Message"
@@ -437,27 +468,60 @@ export function Composer({
 							</span>
 						</button>
 					)}
-					{running ? (
-						<button
-							type="button"
-							className="kb-composer-button kb-composer-button--primary"
-							aria-label="Stop"
-							onClick={onStop}
-						>
-							<Square size={14} fill="currentColor" strokeWidth={0} />
-						</button>
+					{listening ? (
+						<>
+							<button
+								type="button"
+								className="kb-composer-button kb-composer-button--quiet"
+								aria-label="Discard dictation"
+								title="Cancel (Esc)"
+								data-ref="dictation-discard"
+								disabled={dictation.phase === "finishing"}
+								onClick={dictation.cancel}
+							>
+								<X size={16} strokeWidth={2} />
+							</button>
+							<button
+								type="button"
+								className="kb-composer-button kb-composer-button--primary"
+								aria-label="Stop dictation"
+								title={`Done (${dictationShortcut()})`}
+								data-ref="dictation-done"
+								disabled={dictation.phase === "finishing"}
+								onClick={() => void dictation.finish()}
+							>
+								<Check size={16} strokeWidth={2.2} />
+							</button>
+						</>
 					) : (
-						<button
-							type="submit"
-							className="kb-composer-button kb-composer-button--primary"
-							aria-label="Send"
-							disabled={!text.trim() && files.length === 0}
-							data-ref="voice-chat"
-						>
-							{/* As the plus: the ink of a 16px icon over the whole button, set 0.5px low because the arrowhead's weight at
-							    the top makes a geometrically centred arrow read high (0 reads high, 1px low). */}
-							<ArrowUp size={28} viewBox="-9 -9.75 42 42" strokeWidth={2} />
-						</button>
+						<>
+							{/* The mic steps aside for Send once there is something to send, as dusk bot's bar does. */}
+							{dictation.available && (running || filled) && <MicButton quiet onClick={() => void dictation.start()} />}
+							{running ? (
+								<button
+									type="button"
+									className="kb-composer-button kb-composer-button--primary"
+									aria-label="Stop"
+									onClick={onStop}
+								>
+									<Square size={14} fill="currentColor" strokeWidth={0} />
+								</button>
+							) : dictation.available && !filled ? (
+								<MicButton onClick={() => void dictation.start()} />
+							) : (
+								<button
+									type="submit"
+									className="kb-composer-button kb-composer-button--primary"
+									aria-label="Send"
+									disabled={!filled}
+									data-ref="send"
+								>
+									{/* As the plus: the ink of a 16px icon over the whole button, set 0.5px low because the arrowhead's weight
+									    at the top makes a geometrically centred arrow read high (0 reads high, 1px low). */}
+									<ArrowUp size={28} viewBox="-9 -9.75 42 42" strokeWidth={2} />
+								</button>
+							)}
+						</>
 					)}
 				</div>
 			</form>
@@ -518,6 +582,22 @@ function ReplyPill({ reply, onCancel }: { reply: { id: string; text: string }; o
 				<X size={12} strokeWidth={1.75} />
 			</button>
 		</div>
+	);
+}
+
+/** Talk to type: filled in Send's place while the box is empty, a quiet circle beside Send once something is typed. */
+function MicButton({ quiet, onClick }: { quiet?: boolean; onClick: () => void }) {
+	return (
+		<button
+			type="button"
+			className={`kb-composer-button ${quiet ? "kb-composer-button--quiet" : "kb-composer-button--primary"}`}
+			aria-label="Start dictation"
+			title={`Talk to type (${dictationShortcut()})`}
+			data-ref="dictation-start"
+			onClick={onClick}
+		>
+			<Mic size={16} strokeWidth={2} />
+		</button>
 	);
 }
 
