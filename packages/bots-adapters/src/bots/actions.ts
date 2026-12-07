@@ -20,6 +20,7 @@ import {
 import { accountModels, botModel, meta, type ModelsConfig, noteOwnerRequest } from "@knightcode/bots-core/bots";
 import type { PostFiles } from "@knightcode/bots-core/files";
 import { chatsWaitingAfterCard } from "@knightcode/bots-core/channels";
+import { PURCHASE_ACTION, PURCHASE_PASS_MS } from "@knightcode/bots-core/computers";
 import { addHostEntry, cardAnswerNote, hostEntries, type ViewExtras } from "@knightcode/bots-core/threads";
 import type { ConnectorsConfig } from "@knightcode/bots-core/connectors";
 import { accountCredentials } from "@knightcode/bots-core/vault";
@@ -123,6 +124,7 @@ export function adapterFor(
 	if (tool === "github.comment" && config.githubApp)
 		return githubCommentAdapter(config.database, config.githubApp, accountId);
 	if (tool === "computer.use") return computerUseAdapter(config, accountId, botId);
+	if (tool === PURCHASE_ACTION) return purchaseConfirmedAdapter(config, accountId, botId);
 	if (tool === RULES_ACTION) return rulesAdapter(config, accountId);
 	if (tool === "vault.call") return vaultCallAdapter(config, accountId, botId);
 	if (tool === "coding.run" && config.coding) return codingRunAdapter(config.coding, accountId, botId);
@@ -135,6 +137,25 @@ export function adapterFor(
 	const reason = NOT_SET_UP[tool];
 	if (reason) return { id: tool, kind: "neither", send: async () => ({ ok: false, error: reason, retryable: false }) };
 	return config.connectors ? connectorAdapter(config.connectors, config, accountId, botId, tool) : undefined;
+}
+
+/** A purchase the owner confirmed: the action is the confirmation itself; the bot is told to finish the order now. */
+function purchaseConfirmedAdapter(config: BotActionsConfig, accountId: string, botId: string): WriteAdapter {
+	return {
+		id: PURCHASE_ACTION,
+		kind: "neither",
+		send: async (action) => {
+			await config.tellBot?.(
+				accountId,
+				botId,
+				cardAnswerNote(
+					`The owner confirmed "${action.intent.title}". Take the order's last step now (it is allowed for the next ${PURCHASE_PASS_MS / 60_000} minutes), then tell them it is placed, with the confirmation the site shows.`,
+				),
+				`purchase-confirmed:${action.id}`,
+			);
+			return { ok: true, confirmed: true };
+		},
+	};
 }
 
 /**

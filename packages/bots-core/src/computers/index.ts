@@ -21,6 +21,16 @@ export {
 	signInNote,
 } from "./browser-tools.ts";
 export { browserStepLabel, desktopStepLabel } from "./screen-step.ts";
+export {
+	confirmPurchaseTool,
+	isLastStep,
+	PageNames,
+	PURCHASE_ACTION,
+	PURCHASE_PASS_MS,
+	purchaseConfirmed,
+	purchaseRefusal,
+	purchaseStep,
+} from "./purchase-guard.ts";
 export { BROWSER_RUN_STEPS, browserRunTool, type BrowserRunTools, findRef } from "./browser-run.ts";
 export {
 	findSaved,

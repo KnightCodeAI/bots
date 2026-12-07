@@ -23,7 +23,12 @@ import {
 	computerTools,
 	browserRunTool,
 	clockOf,
+	confirmPurchaseTool,
 	metaSavedSteps,
+	PageNames,
+	purchaseConfirmed,
+	purchaseRefusal,
+	purchaseStep,
 	rememberingComputer,
 	savedStepsTool,
 	StepRecorder,
@@ -192,9 +197,17 @@ export async function botComputer(
 		await post(`Recording of my browser tab${length}${recording.note ? `: ${recording.note}` : ""}.`, [file]);
 		return { ...shown, posted: fileName };
 	};
-	// The page the browser last showed, for checking what the bot types into it.
+	// The page the browser last showed, for checking what the bot types into it, and the words of its controls.
 	let page: string | undefined;
-	const checkComputer = computerChecker(gateContext(actions, accountId, botId));
+	const seen = new PageNames();
+	const checkSent = computerChecker(gateContext(actions, accountId, botId));
+	// A purchase's last step waits for the owner's confirmation, at every level; then the usual check after outside text.
+	const checkComputer = async (tool: string, args: Record<string, unknown>, at?: string) => {
+		const taken = purchaseStep(tool, args, seen);
+		if (taken && !(await database.account(accountId, (sql) => purchaseConfirmed(sql, botId))))
+			return purchaseRefusal(taken);
+		return checkSent(tool, args, at);
+	};
 	const access: ComputerAccess = {
 		// After outside text, an address on a site the owner did not name is checked before the browser opens it.
 		checkSite: siteChecker(gateContext(actions, accountId, botId)),
@@ -214,6 +227,7 @@ export async function botComputer(
 			// A dialog's words are the page's too.
 			if (result.dialog) await database.account(accountId, (sql) => markOutside(sql, accountId, botId, RUN_KEY, "web"));
 			if (result.url) page = result.url;
+			seen.saw(result);
 			return result;
 		},
 		desktop: async (request) => {
@@ -288,6 +302,7 @@ export async function botComputer(
 				// The largest definition; bots that edit code load it through tool_search.
 				{ ...createEditTool(), deferred: true as const },
 				...computerTools(rememberingComputer(access, botId)),
+				confirmPurchaseTool((intent, options) => gate(gateContext(actions, accountId, botId), intent, options)),
 				shareFileTool({ read: readFile, save, post }),
 			]
 				// After outside text, a command or typing that could send data off the computer is checked first.
