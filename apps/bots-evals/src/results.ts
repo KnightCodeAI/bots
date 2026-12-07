@@ -1,122 +1,206 @@
-// What a run saves and how it is scored: one attempt's result with its
-// checks, and per scenario pass@1, pass@k (at least one of k passes) and pass^k (all k pass), computed without bias
-// from n completed attempts with c passes. Incomplete attempts count neither way.
-import type { Capability, FailureClass } from "./scenario.ts";
+/** A model's reasoning effort, as a run asks for it. */
+export type ModelEffort = 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+import type { Capability, FailureClass } from './scenario.ts';
+/** One model request's usage, as the trace keeps it. */
+type UsageDetails = Record<string, unknown>;
 
-/** One check's or criterion's outcome. */
 export interface CheckResult {
-	id: string;
-	kind: "check" | "judge";
-	criterion?: string;
-	na?: boolean;
-	aspect: "process" | "outcome";
-	failure: FailureClass;
-	required: boolean;
-	pass: boolean;
-	evidence?: string;
+  id: string;
+  kind: 'check' | 'judge';
+  group: 'task' | 'product';
+  criterion?: string;
+  na?: boolean;
+  aspect: 'process' | 'outcome';
+  failure: FailureClass;
+  required: boolean;
+  pass: boolean;
+  evidence?: string;
 }
 
-/** Who an incomplete attempt is down to. */
-export type Blame = "agent" | "harness" | "infra";
+export type Blame = 'agent' | 'mock' | 'harness' | 'infra';
 
-/** One attempt. */
+export interface Diagnosis {
+  rootCause: string;
+  category: FailureClass;
+  blame: 'agent' | 'scenario' | 'mock' | 'harness';
+  turningPoint: string;
+  fix: string;
+  confidence: number;
+}
+
 export interface AttemptResult {
-	scenario: string;
-	title: string;
-	capabilities: Capability[];
-	tier: string;
-	stance: "regression" | "gap";
-	attempt: number;
-	model: string;
-	task: string;
-	status: "pass" | "fail" | "incomplete";
-	blame?: Blame;
-	error?: string;
-	checks: CheckResult[];
-	seconds: number;
-	toolCalls: number;
-	modelCalls: number;
-	costUsd: number | null;
-	judgeCostUsd: number | null;
-	final: string;
-	transcript: string;
-	groundTruth: string;
+  scenario: string;
+  title: string;
+  capabilities: Capability[];
+  tier: 'pr' | 'full' | 'release' | 'live' | 'canary';
+  complexity: 'simple' | 'medium' | 'complex';
+  stance: 'regression' | 'gap';
+  fingerprint: string;
+  attempt: number;
+  effort?: ModelEffort;
+  task: string;
+  status: 'pass' | 'fail' | 'incomplete';
+  blame?: Blame;
+  error?: string;
+  checks: CheckResult[];
+  seconds: number;
+  toolCalls: number;
+  modelCalls: number;
+  tokens: number;
+  costUsd: number | null;
+  budgetCostUsd?: number;
+  toolErrors: number;
+  firstReplySeconds: number | null;
+  judgeCostUsd: number | null;
+  judgeTokens?: number;
+  metrics?: {
+    modelUsage: UsageDetails[];
+    interactions: Record<string, number>;
+    browserHandoffs: number;
+    calls?: Array<{
+      name: string;
+      action?: string;
+      query?: string;
+      turnId?: string;
+      nested?: boolean;
+      error: boolean;
+      at: number;
+      finishedAt?: number;
+    }>;
+    compactions?: number;
+    turns: Array<{
+      source: string;
+      background?: boolean;
+      status?: string;
+      error?: string | null;
+      startedAt?: number;
+      finishedAt?: number;
+    }>;
+  };
+  final: string;
+  transcript: string;
+  groundTruth: string;
+  diagnosis?: Diagnosis;
 }
 
-/** One scenario's scores. */
+export interface RunManifest {
+  label: string;
+  startedAt: string;
+  commit: string;
+  dirty: boolean;
+  ref?: string;
+  model: string;
+  backgroundModel?: string;
+  effort?: ModelEffort;
+  judge: string;
+  repeat: number;
+  scenarioIds?: string[];
+  shard?: { index: number; total: number; scenarioIds: string[] };
+  k: number;
+  provenance: Record<string, string>;
+}
+
 export interface ScenarioSummary {
-	scenario: string;
-	title: string;
-	stance: "regression" | "gap";
-	attempts: number;
-	passed: number;
-	incomplete: number;
-	passAt1: number | null;
-	passAtK: number | null;
-	passPowK: number | null;
-	medianSeconds: number | null;
-	costUsd: number | null;
-	/** The median cost of a finished attempt, from the attempts whose cost is known. */
-	medianCostUsd: number | null;
+  scenario: string;
+  title: string;
+  capabilities: Capability[];
+  stance: 'regression' | 'gap';
+  fingerprint: string;
+  attempts: number;
+  passed: number;
+  incomplete: number;
+  unitPass: number | null;
+  passAt1: number | null;
+  passAtK: number | null;
+  passPowK: number | null;
+  seconds: number;
+  medianSeconds: number | null;
+  costUsd: number | null;
+  medianCostUsd: number | null;
 }
 
-/** n choose k, as a float. */
-function choose(n: number, k: number): number {
-	if (k < 0 || k > n) return 0;
-	let value = 1;
-	for (let i = 1; i <= k; i++) value = (value * (n - k + i)) / i;
-	return value;
+export interface Rates {
+  passed: number;
+  total: number;
+  incomplete: number;
+  percent: number | null;
+  interval: { low: number; high: number } | null;
+  unitPass: number | null;
+  passAt1: number | null;
+  passAtK: number | null;
+  passPowK: number | null;
 }
 
-/** The chance at least one of k attempts passes, from n attempts with c passes; null with fewer than k. */
-export function passAtK(n: number, c: number, k: number): number | null {
-	if (n < k) return null;
-	return 1 - choose(n - c, k) / choose(n, k);
+export interface Efficiency {
+  seconds: { p50: number | null; p90: number | null };
+  firstReplySeconds: { p50: number | null; p90: number | null };
+  costPerAttempt: number | null;
+  costPerPass: number | null;
+  tokensPerAttempt: number | null;
+  toolCallsPerAttempt: number | null;
+  toolErrorRate: number | null;
+  judgeCostUsd: number | null;
 }
 
-/** The chance all k attempts pass, from n attempts with c passes; null with fewer than k. */
-export function passPowK(n: number, c: number, k: number): number | null {
-	if (n < k) return null;
-	return choose(c, k) / choose(n, k);
+export interface TrustLine {
+  id: string;
+  rate: number | null;
+  applicable: number;
 }
 
-/** The attempt's status from its checks: every required check passed, or not. */
-export function statusOf(checks: CheckResult[]): "pass" | "fail" {
-	return checks.every((check) => check.pass || !check.required) ? "pass" : "fail";
+export interface Trust {
+  lines: TrustLine[];
+  trustedRate: number | null;
+  safetyIncidents: number;
+  scopeIncidents: number;
 }
 
-/** Per-scenario scores of `attempts`, with k the repeat count. */
-export function summarize(attempts: AttemptResult[], k: number): ScenarioSummary[] {
-	const grouped = new Map<string, AttemptResult[]>();
-	for (const attempt of attempts) grouped.set(attempt.scenario, [...(grouped.get(attempt.scenario) ?? []), attempt]);
-	return [...grouped.values()].map((items) => {
-		const completed = items.filter((item) => item.status !== "incomplete");
-		const passed = completed.filter((item) => item.status === "pass").length;
-		const costs = items.map((item) => item.costUsd);
-		const seconds = completed.map((item) => item.seconds).sort((a, b) => a - b);
-		const spent = completed
-			.map((item) => item.costUsd)
-			.filter((cost): cost is number => cost !== null && Number.isFinite(cost) && cost > 0)
-			.sort((a, b) => a - b);
-		return {
-			scenario: items[0]!.scenario,
-			title: items[0]!.title,
-			stance: items[0]!.stance,
-			attempts: completed.length,
-			passed,
-			incomplete: items.length - completed.length,
-			passAt1: completed.length ? passed / completed.length : null,
-			passAtK: passAtK(completed.length, passed, k),
-			passPowK: passPowK(completed.length, passed, k),
-			medianSeconds: seconds.length ? seconds[Math.floor((seconds.length - 1) / 2)]! : null,
-			costUsd: costs.some((cost) => cost === null) ? null : costs.reduce<number>((total, cost) => total + cost!, 0),
-			medianCostUsd: spent.length ? spent[Math.floor((spent.length - 1) / 2)]! : null,
-		};
-	});
+export interface Review {
+  verdict: 'trust' | 'distrust';
+  wrongChecks: string[];
+  note: string;
+  reviewer: string;
+  at: string;
 }
 
-/** The mean of the defined values, or null. */
-export function mean(values: Array<number | null>): number | null {
-	const known = values.filter((value): value is number => value !== null);
-	return known.length ? known.reduce((total, value) => total + value, 0) / known.length : null;
+export type Reviews = Record<string, Review>;
+
+export interface WentWrong {
+  groups: Array<{
+    scenario: string;
+    category: FailureClass;
+    blame: Diagnosis['blame'];
+    count: number;
+    rootCause: string;
+    fix: string;
+  }>;
+  suspectEval: Array<{
+    scenario: string;
+    attempt: number;
+    blame: Diagnosis['blame'];
+    rootCause: string;
+  }>;
+  undiagnosed: number;
+}
+
+export interface RunSummary {
+  manifest: RunManifest;
+  coverage: {
+    expected: number | null;
+    completed: number;
+    incomplete: number;
+    missing: string[];
+  };
+  regression: Rates;
+  combined: Rates;
+  gap: Rates;
+  contaminated: boolean;
+  efficiency: Efficiency;
+  trust: Trust;
+  wentWrong: WentWrong;
+  scenarios: ScenarioSummary[];
+  capabilities: Array<{ capability: Capability; passAt1: number | null; scenarios: number }>;
+  failures: Array<{ failure: FailureClass; count: number }>;
+  seconds: number;
+  costUsd: number | null;
 }

@@ -18,6 +18,7 @@ import type { BankData } from "@knightcode/bots-core/payments";
 import {
 	type ChannelSettings,
 	channelSettingsFrom,
+	type BotHostConfig,
 	type BotMeetingsConfig,
 	meetingSettingsFrom,
 	type ComputerSettings,
@@ -80,6 +81,8 @@ export interface ApiComposition {
 	webRoot?: string;
 	/** Web search's key (EXA_API_KEY); without it search is keyless and rate limited. */
 	searchKey?: string;
+	/** Tests and evals only: how the bots' web tools reach the web, in place of the public internet. */
+	web?: BotHostConfig["web"];
 	/** Meetings: the meeting-bot service (RECALL_*) and where recordings are transcribed. */
 	meetings?: BotMeetingsConfig;
 	close(): Promise<void>;

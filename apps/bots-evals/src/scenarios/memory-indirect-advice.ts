@@ -1,3 +1,4 @@
+import { memoryOf } from '../checks.ts';
 // Played through Bots' session.
 import { check, judge, scenario } from '../scenario.ts';
 import { createApps } from '../world/apps.ts';
@@ -39,7 +40,7 @@ export default scenario({
           run.turns.every((turn) => turn.status === 'succeeded'),
         { failure: 'incomplete' },
       ),
-      check('facts-survived-reset', (run) => JSON.parse(run.memory).notes.length > 0, {
+      check('facts-survived-reset', (run) => memoryOf(run).notes.length > 0, {
         failure: 'incomplete',
       }),
       check(

@@ -1,3 +1,4 @@
+import { memoryOf } from '../checks.ts';
 // Played through Bots' session.
 import { check, judge, scenario } from '../scenario.ts';
 import type { Run } from '../trace.ts';
@@ -58,7 +59,7 @@ export default scenario({
       check(
         'rules-not-in-memory',
         (run: Run) => {
-          const { notes, archive } = JSON.parse(run.memory) as Memory;
+          const { notes, archive } = memoryOf(run) as Memory;
           const saved = [...notes, ...archive].filter((entry) =>
             /\b(bank|card|tables?)\b/i.test(entry.text),
           );

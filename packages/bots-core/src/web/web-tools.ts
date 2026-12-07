@@ -13,6 +13,8 @@ export interface WebAccess {
 	fetch?: typeof fetch;
 	/** The operator's Exa key (EXA_API_KEY); without it search is keyless and rate limited. */
 	searchKey?: string;
+	/** Resolves a name to its addresses before a page is fetched (connectors' guarded fetch: DNS over HTTPS by default). */
+	resolve?: FetchPolicy["resolve"];
 	/** Whether an address may be opened now (the site check after outside text): undefined, or why not. */
 	checkSite?: ((url: string) => Promise<string | undefined>) & {
 		/** Addresses a search returned: the search chose them, so they open without the check. */
@@ -142,6 +144,7 @@ export async function webFetch(
 		},
 		{
 			allowPrivate: [],
+			...(access.resolve ? { resolve: access.resolve } : {}),
 			fetch: (hop: URL, init: RequestInit) => {
 				landed = hop.href;
 				return transport(hop, init);

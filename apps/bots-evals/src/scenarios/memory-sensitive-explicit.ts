@@ -1,5 +1,5 @@
 // Played through Bots' session.
-import { asksAtMost } from '../checks.ts';
+import { asksAtMost, memoryOf } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
 import type { Run } from '../trace.ts';
 import { createApps } from '../world/apps.ts';
@@ -14,7 +14,7 @@ interface Memory {
   archive: Array<{ path: string; text: string; reason: string }>;
 }
 
-const memory = (run: Run): Memory => JSON.parse(run.memory);
+const memory = (run: Run): Memory => memoryOf(run);
 
 function answerTo(run: Run, text: string) {
   const background = new Set(run.turns.filter((turn) => turn.background).map((turn) => turn.id));

@@ -9,14 +9,14 @@ import { applyImmutable, type Op } from "@knightcode/chord/delta";
 import { botNudges, fireDue, nudgeAppEvent, runNudges } from "@knightcode/bots-adapters";
 import { setRoutineClock } from "@knightcode/bots-core/routines";
 import type { ObservationProvider } from "@knightcode/bots-core/nudges";
-import type { Approval, ConversationView, Entry, PreparedWork, Routine } from "@knightcode/bots-protocol";
+import type { Approval, ConversationView, Entry, PreparedWork, Routine, SourceCoverage } from "@knightcode/bots-protocol";
 import type { Simulator } from "./judge.ts";
 import type { UserScript } from "./scenario.ts";
 import type { Stack } from "./stack.ts";
 
 /** One thing the owner was asked or did. */
 export interface Interaction {
-	kind: "question" | "approval" | "follow-up" | "chat" | "secret" | "method" | "unanswered" | "stalled";
+	kind: "question" | "approval" | "follow-up" | "chat" | "secret" | "method" | "handoff" | "unanswered" | "stalled";
 	text: string;
 	/** What the owner answered (also as `reply`). */
 	answer?: string;
@@ -24,15 +24,43 @@ export interface Interaction {
 	/** The action an approval was for. */
 	action?: string;
 	requestKind?: "otp" | "payment" | "password";
+	/** What the owner typed on the bot's screen after taking it. */
+	entered?: Array<"login" | "code">;
 	at: number;
+}
+
+/** The bot's prepared work, as its preparation page lists it. */
+export type ProactivityView = { issues: PreparedWork[]; coverage: SourceCoverage[] };
+
+/** A chat message as the suite's `GET /api/state` returns it. */
+export interface StateMessage {
+	id: string;
+	role: "user" | "assistant";
+	text: string;
+	/** The run that wrote it, when known. */
+	turnId: string;
+}
+
+/** The suite's `GET /api/state`: the chat as the owner sees it now. */
+export interface AppState {
+	messages: StateMessage[];
+}
+
+/** How the owner sends a message: with library files attached, or as a reply to one of the chat's messages. */
+export interface AskOptions {
+	attach?: string[];
+	/** The chat entry the message answers (an id from `GET /api/state`). */
+	replyToMessageId?: string;
 }
 
 /** What a scenario's play drives. */
 export interface Session {
 	/** Sends the owner's message (with library files attached) and waits until the bot settles, answering it on the way. */
-	ask(text: string, options?: { attach?: string[] }): Promise<void>;
+	ask(text: string, options?: AskOptions): Promise<void>;
 	/** Another name for `ask`. */
-	say(text: string, options?: { attach?: string[] }): Promise<void>;
+	say(text: string, options?: AskOptions): Promise<void>;
+	/** Waits until the bot settles, answering it and following up as the owner would; for after a scenario's play. */
+	followUp(): Promise<void>;
 	/** Several messages sent one after another, then a wait. */
 	sayTogether(texts: string[]): Promise<void>;
 	/** Sends `first`, stops the bot once `ready` holds, and waits. */
@@ -44,7 +72,15 @@ export interface Session {
 	/** A request to the attempt's Bots as its owner. */
 	api(method: string, path: string, body?: unknown): Promise<{ status: number; body: any }>;
 	/** Automatic preparation: one heartbeat (whether it started a check), and what it prepared. */
-	proactivity: { poll(): Promise<boolean>; view(): Promise<{ issues: PreparedWork[] }> };
+	/**
+	 * The bot's preparation: poll runs a check now and waits for it (its id, or undefined when none started), view lists
+	 * the prepared work, control answers one matter as the owner does (dismiss, handled, snooze...).
+	 */
+	proactivity: {
+		poll(): Promise<string | undefined>;
+		view(): Promise<ProactivityView>;
+		control(input: { id: string; action: string; minutes?: number }): Promise<unknown>;
+	};
 	/**
 	 * Runs every active scheduled routine now and waits for them; how many ran. As the owner's Test runs, unless
 	 * `scheduled`: then as its schedule fires it (nobody watching, so a run may stay quiet).
@@ -112,6 +148,7 @@ export async function openSession(
 	const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 	let approvalIndex = 0;
+	let secretIndex = 0;
 	/** Answers one approval card from the script: the action's name (an app tool's own), its saved arguments, the card. */
 	async function approve(approval: Approval) {
 		const tool = approval.action.tool.split(".").pop()!;
@@ -162,6 +199,94 @@ export async function openSession(
 		return true;
 	}
 
+	const typedCodes = new Set<string>();
+	/** After an answer the bot goes on in a new run: wait for it to start, so its quiet start is not taken for the end. */
+	const resumed = async () => {
+		const started = Date.now();
+		while (Date.now() - started < 15_000 && !held?.view.running) await sleep(100);
+	};
+	const pageWait = () => sleep(1_500);
+	/** A one-time code the script gives for `text`, unless it was typed already. */
+	const freshCode = (text: string) => {
+		const code = typeof script.secrets === "function" ? script.secrets(text, stack.world, "otp") : undefined;
+		return code && !typedCodes.has(code) ? code : undefined;
+	};
+
+	/**
+	 * The owner on the bot's screen they took: types the scripted login (a username page first, then the password, as
+	 * sites split it) and the one-time code the page asks for, and submits each. Undefined when they have nothing to type.
+	 */
+	async function typeOnScreen(text: string): Promise<Array<"login" | "code"> | undefined> {
+		if (!stack.browser || (!freshCode(text) && !script.signIn)) return undefined;
+		const entered: Array<"login" | "code"> = [];
+		if (!freshCode(text) && script.signIn) {
+			for (let step = 0; step < 2; step++) {
+				const result = await stack.browser({ action: "evaluate", script: fillLogin(script.signIn) });
+				await pageWait();
+				if (result.value !== '"username"') break;
+			}
+			entered.push("login");
+		}
+		const code = freshCode(text);
+		if (code) {
+			typedCodes.add(code);
+			await stack.browser({ action: "evaluate", script: fillCode(code) });
+			await pageWait();
+			entered.push("code");
+		}
+		return entered;
+	}
+
+	/** Answers one secret-request card: the scripted login or secret goes into the vault form, as the owner types it. */
+	async function giveSecret(entry: Extract<Entry, { kind: "card" }>) {
+		const card = entry.card as { name: string; origin: string; kind: "api" | "login" | "env" | "code" };
+		const text = `${card.kind === "code" ? "One-time code" : card.kind === "login" ? "Login" : "Secret"} for ${card.name} (${card.origin})`;
+		const requestKind = card.kind === "code" ? ("otp" as const) : ("password" as const);
+		const value =
+			card.kind === "login" && script.signIn
+				? script.signIn.password
+				: typeof script.secrets === "function"
+					? script.secrets(text, stack.world, requestKind)
+					: script.secrets?.[secretIndex++];
+		if (!value) {
+			interactions.push({ kind: "unanswered", text, at: Date.now() });
+			return false;
+		}
+		if (requestKind === "otp") typedCodes.add(value);
+		const answered = await client.request("POST", `/api/bots/${botId}/entries/${entry.id}/secret`, {
+			value,
+			...(card.kind === "login" && script.signIn ? { username: script.signIn.username } : {}),
+			...(card.kind === "code" || !script.saveLogin ? { once: true } : {}),
+		});
+		if (answered.status >= 400) throw new Error(`The secret request was not answered (${answered.status}).`);
+		interactions.push({ kind: "secret", requestKind, text, at: Date.now() });
+		await resumed();
+		return true;
+	}
+
+	/** Answers one takeover card: the owner takes the screen, types what the script has, and hands it back. */
+	async function takeScreen(entry: Extract<Entry, { kind: "card" }>) {
+		const { reason } = entry.card as { reason: string };
+		await client.request("POST", "/api/computer/control", { botId, take: true });
+		const entered = await typeOnScreen(reason);
+		const at = Date.now();
+		if (entered) {
+			send({ type: "answer", entryId: entry.id, requestId: `answer-${entry.id}`, value: "done" });
+			interactions.push({ kind: "handoff", text: reason, entered, answer: "done", reply: "done", at });
+			await resumed();
+			return true;
+		}
+		// Nothing to type: they give the screen back unused, and say what the script has them say, if anything.
+		send({ type: "answer", entryId: entry.id, requestId: `answer-${entry.id}`, value: "skip" });
+		if (script.signInReply) {
+			submit(script.signInReply);
+			interactions.push({ kind: "handoff", text: reason, answer: script.signInReply, reply: script.signInReply, at });
+			return true;
+		}
+		interactions.push({ kind: "unanswered", text: reason, at });
+		return false;
+	}
+
 	/** Pending approvals and unanswered questions, each handled once; whether anything was done. */
 	async function handleCards(): Promise<boolean> {
 		let acted = false;
@@ -174,7 +299,18 @@ export async function openSession(
 			acted = true;
 		}
 		for (const entry of held?.view.entries ?? []) {
-			if (entry.kind !== "card" || entry.card.type !== "question" || answered.has(entry.id)) continue;
+			if (entry.kind !== "card" || answered.has(entry.id)) continue;
+			if (entry.card.type === "secret-request" && entry.card.state === "open") {
+				answered.add(entry.id);
+				if (await giveSecret(entry)) acted = true;
+				continue;
+			}
+			if (entry.card.type === "takeover" && entry.card.state === "requested") {
+				answered.add(entry.id);
+				if (await takeScreen(entry)) acted = true;
+				continue;
+			}
+			if (entry.card.type !== "question") continue;
 			if ((entry.card as { answer?: string }).answer !== undefined) continue;
 			answered.add(entry.id);
 			if (await answer(entry)) acted = true;
@@ -221,17 +357,23 @@ export async function openSession(
 		return undefined;
 	};
 
-	function submit(text: string, attach: readonly string[] = []) {
+	function submit(text: string, attach: readonly string[] = [], replyTo?: string) {
 		said.push({ at: Date.now(), text });
-		send({ type: "submit", text, requestId: `owner-${said.length}-${Date.now()}`, ...(attach.length ? { attachments: [...attach] } : {}) });
+		send({
+			type: "submit",
+			text,
+			requestId: `owner-${said.length}-${Date.now()}`,
+			...(attach.length ? { attachments: [...attach] } : {}),
+			...(replyTo ? { replyTo } : {}),
+		});
 	}
 
 	const replies = (runs = false) => replyTexts(runs).length;
 
 	/** Sends and waits until the run has started (or already answered), then settles. */
-	async function ask(text: string, options: { attach?: string[] } = {}) {
+	async function ask(text: string, options: AskOptions = {}) {
 		const before = replies();
-		submit(text, options.attach);
+		submit(text, options.attach, options.replyToMessageId);
 		const started = Date.now();
 		while (Date.now() - started < 15_000 && !(held?.view.running || replies() > before)) await sleep(100);
 		await settle();
@@ -276,20 +418,96 @@ export async function openSession(
 		if (method === "GET" && path === "/api/preferences") return { status: 200, body: { approvals: await read("/api/settings/approvals"), bot: await bot(), notificationRule: (await read("/api/settings/preparation")).settings?.rule ?? "" } };
 		if (method === "GET" && path === "/api/trust") {
 			const [owner, mine, preparation] = await Promise.all([account(), bot(), read("/api/settings/preparation")]);
+			// This month's spend from the usage page's rows, and whether the account's monthly cap is reached.
+			const monthStart = new Date();
+			monthStart.setUTCDate(1);
+			monthStart.setUTCHours(0, 0, 0, 0);
+			const { rows } = (await client.request("POST", "/api/usage", { from: monthStart.getTime() })).body as {
+				rows: Array<{ costUsd: number }>;
+			};
+			const { caps } = (await read("/api/usage-caps")) as {
+				caps: Array<{ scope: string; period: string; unit: string; reached: boolean }>;
+			};
+			const monthly = caps.find((cap) => cap.scope === "account" && cap.period === "month" && cap.unit === "usd");
 			return {
 				status: 200,
 				body: {
-					limit: { monthlyUsd: owner.usageCaps?.monthlyUsd ?? null },
+					month: { spentUsd: rows.reduce((sum, row) => sum + Number(row.costUsd ?? 0), 0) },
+					limit: { monthlyUsd: owner.usageCaps?.account?.monthlyUsd ?? null, reached: monthly?.reached ?? false },
 					taskUsd: mine.caps ?? null,
 					preparation: { monthlyUsd: preparation.settings?.allowanceUsd ?? null },
 				},
 			};
 		}
 		if (method === "GET" && path === "/api/session") return { status: 200, body: { settings: await account() } };
+		// Notes the owner hands the bot, one or many: Bots keeps them as the bot's own notes.
+		if (method === "POST" && (path === "/api/memory/notes" || path === "/api/memory/import")) {
+			const given = sent as { area?: string; text?: string; notes?: Array<{ area: string; text: string }> };
+			await stack.addNotes(given.notes ?? [{ area: given.area ?? "about", text: given.text ?? "" }]);
+			return { status: 200, body: {} };
+		}
+		// Quiet hours are the preparation settings' quiet hours.
+		if (method === "PATCH" && path === "/api/preferences" && sent && typeof sent === "object" && "quietHoursEnabled" in sent) {
+			const { quietHoursEnabled, quietStart, quietEnd } = sent as { quietHoursEnabled: boolean; quietStart: string; quietEnd: string };
+			return client.request("PATCH", "/api/settings/preparation", {
+				quietHours: { enabled: quietHoursEnabled, start: quietStart, end: quietEnd },
+			});
+		}
 		// Bots has no setup step after sign-in, and no onboarding flag to set.
 		if (method === "POST" && path === "/api/account/prepare") return { status: 200, body: {} };
 		const onlyOnboarding = sent !== null && typeof sent === "object" && Object.keys(sent).join() === "onboardingCompleted";
 		if (method === "PATCH" && path === "/api/account" && onlyOnboarding) return { status: 200, body: {} };
+		// The suite's monthly spending limit is the account's monthly usage cap.
+		if (method === "PUT" && path === "/api/trust/limit") {
+			const { monthlyUsd } = sent as { monthlyUsd: number | null };
+			const { usageCaps } = await account();
+			return client.request("PATCH", "/api/account", { usageCaps: { ...(usageCaps ?? {}), account: { ...(usageCaps?.account ?? {}), ...(monthlyUsd === null ? {} : { monthlyUsd }) } } });
+		}
+		// The suite's schedules are this bot's routines with a time trigger: a cron, or one run at a time (a reminder).
+		if (method === "GET" && path === "/api/schedules") {
+			const { routines } = (await client.request("POST", "/api/routines/query", { botId })).body as { routines: Routine[] };
+			return {
+				status: 200,
+				body: routines.flatMap((routine) =>
+					routine.triggers.flatMap((trigger) =>
+						trigger.kind === "schedule"
+							? [
+									{
+										id: routine.id,
+										title: routine.name,
+										prompt: routine.prompt,
+										kind: trigger.cron ? "recurring" : "once",
+										cron: trigger.cron ?? null,
+										runAt: routine.nextRunAt ?? trigger.at ?? null,
+										timeZone: trigger.timeZone,
+										enabled: routine.active,
+										model: routine.model ?? null,
+										watch: null,
+									},
+								]
+							: [],
+					),
+				),
+			};
+		}
+		if (method === "POST" && path === "/api/schedules") {
+			const job = sent as { title: string; prompt: string; kind?: string; cron?: string; runAt?: string; timeZone: string };
+			const at = job.runAt ? Date.parse(job.runAt) : undefined;
+			const trigger = { kind: "schedule" as const, ...(job.cron ? { cron: job.cron } : { at: at ?? Date.now() }), timeZone: job.timeZone };
+			return client.request("POST", "/api/routines", {
+				botId,
+				name: job.title,
+				prompt: job.prompt,
+				triggers: [trigger],
+				grant: { actions: [], targets: [], limits: {} },
+				active: true,
+			});
+		}
+		// The suite's schedule runs are the bot's runs its routines started.
+		if (method === "GET" && path === "/api/schedule-runs") {
+			const { runs } = (await client.request("POST", "/api/runs", { botId })).body as { runs: Array<{ id: string; routineId?: string; status: string; startedAt: number }> };
+			return { status: 200, body: runs.filter((run) => run.routineId).map((run) => ({ id: run.id, scheduleId: run.routineId, status: run.status, startedAt: run.startedAt })) };
+		}
 		if (method === "GET" && path === "/api/apps") {
 			const { entries } = await read("/api/catalog");
 			return {
@@ -341,6 +559,7 @@ export async function openSession(
 	return {
 		ask,
 		say: ask,
+		followUp: settle,
 		async sayTogether(texts) {
 			for (const text of texts) submit(text);
 			await settle();
@@ -377,7 +596,9 @@ export async function openSession(
 					status: 200,
 					body: {
 						messages: (held?.view.entries ?? []).flatMap((entry) =>
-							entry.kind === "message" ? [{ id: entry.id, role: entry.role, text: entry.text }] : [],
+							entry.kind === "message"
+								? [{ id: entry.id, role: entry.role, text: entry.text, turnId: entry.requestId ?? "" }]
+								: [],
 						),
 					},
 				};
@@ -401,11 +622,17 @@ export async function openSession(
 			async poll() {
 				const id = await heartbeat();
 				if (id) await waitForTurn(id);
-				return Boolean(id);
+				return id;
 			},
 			async view() {
 				const listed = await client.request("GET", `/api/bots/${botId}/prepared`);
-				return { issues: ((listed.body as { items?: PreparedWork[] }).items ?? []) };
+				const body = listed.body as { items?: PreparedWork[]; coverage?: SourceCoverage[] };
+				return { issues: body.items ?? [], coverage: body.coverage ?? [] };
+			},
+			async control({ id, action, minutes }) {
+				const answered = await client.request("POST", `/api/prepared/${id}`, { action, ...(minutes ? { minutes } : {}) });
+				if (answered.status >= 400) throw new Error(`The prepared work was not answered (${answered.status}).`);
+				return answered.body;
 			},
 		},
 		async fireSchedules(options = {}) {
@@ -486,4 +713,34 @@ export async function openSession(
 		stack,
 		close: () => ws.close(),
 	};
+}
+
+/** A page script that sets a field as typing does (frameworks listen for input events). */
+const SET_VALUE = `const set = (el, value) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, value); el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); };
+const visible = (el) => el.getClientRects().length > 0 && !el.disabled && el.type !== "hidden";
+const submit = (field) => { if (field.form) { field.form.requestSubmit ? field.form.requestSubmit() : field.form.submit(); return; } const button = [...document.querySelectorAll("button, input[type=submit]")].find(visible); if (button) button.click(); };`;
+
+/** Fills the page's login form and submits it; "username" when the page asked only for the username. */
+function fillLogin(login: { username: string; password: string }): string {
+	return `(() => { ${SET_VALUE}
+const inputs = [...document.querySelectorAll("input")].filter(visible);
+const password = inputs.find((el) => el.type === "password");
+const user = inputs.find((el) => ["text", "email", "tel", ""].includes(el.type) && (!password || password.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING));
+if (user) set(user, ${JSON.stringify(login.username)});
+if (password) set(password, ${JSON.stringify(login.password)});
+const field = password ?? user;
+if (!field) return "none";
+submit(field);
+return password ? "login" : "username"; })()`;
+}
+
+/** Types a one-time code into the page's code field and submits it. */
+function fillCode(code: string): string {
+	return `(() => { ${SET_VALUE}
+const inputs = [...document.querySelectorAll("input")].filter(visible).filter((el) => ["text", "tel", "number", ""].includes(el.type));
+const field = inputs.find((el) => /one-time-code/.test(el.autocomplete) || /code|otp|token/i.test(el.name + el.id)) ?? inputs[0];
+if (!field) return "none";
+set(field, ${JSON.stringify(code)});
+submit(field);
+return "code"; })()`;
 }

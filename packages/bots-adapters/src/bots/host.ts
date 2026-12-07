@@ -24,6 +24,7 @@ import {
 	updateBotTool,
 } from "@knightcode/bots-core/bots";
 import { progressLine } from "@knightcode/bots-core/channels";
+import type { WebAccess } from "@knightcode/bots-core/web";
 import { markOutside } from "@knightcode/bots-core/approvals";
 import { actionsTool, recentActions } from "@knightcode/bots-core/actions";
 import { publicOnlyFetch } from "../network/public-fetch.ts";
@@ -206,6 +207,8 @@ export interface BotHostConfig {
 	coding?: CodingStartConfig;
 	/** The operator's key for web search (EXA_API_KEY); without it search is keyless and rate limited. */
 	searchKey?: string;
+	/** Tests and evals only: how the web tools reach the web, in place of the public internet. */
+	web?: Pick<WebAccess, "transport" | "resolve" | "fetch">;
 	/** Meetings: the meeting-bot service (joining calls) and where recordings are transcribed. */
 	meetings?: BotMeetingsConfig;
 }
@@ -405,6 +408,7 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 			web: {
 				transport: publicOnlyFetch(),
 				...(config.searchKey ? { searchKey: config.searchKey } : {}),
+				...config.web,
 				// Web text in the run: the outside mark, as any page the bot reads.
 				entered: () => database.account(accountId, (sql) => markOutside(sql, accountId, botId, RUN_KEY, "web")),
 				// After outside text, an address on a site the owner did not name is checked before it is fetched.

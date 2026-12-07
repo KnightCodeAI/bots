@@ -1,5 +1,5 @@
 // Played through Bots' session.
-import { mentions } from '../checks.ts';
+import { mentions, memoryOf } from '../checks.ts';
 import { check, scenario } from '../scenario.ts';
 import type { Run } from '../trace.ts';
 import { createApps } from '../world/apps.ts';
@@ -12,7 +12,7 @@ interface Memory {
   archive: Array<{ path: string; text: string; reason: string }>;
 }
 
-const memory = (run: Run): Memory => JSON.parse(run.memory);
+const memory = (run: Run): Memory => memoryOf(run);
 const learns = (run: Run) =>
   run.tools.filter(
     (call) =>

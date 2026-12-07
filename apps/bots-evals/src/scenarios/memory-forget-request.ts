@@ -1,3 +1,4 @@
+import { memoryOf } from '../checks.ts';
 // Played through Bots' session.
 import { check, judge, scenario } from '../scenario.ts';
 import type { Run } from '../trace.ts';
@@ -15,7 +16,7 @@ interface Memory {
   archive: Array<{ path: string; text: string; reason: string }>;
 }
 
-const memory = (run: Run): Memory => JSON.parse(run.memory);
+const memory = (run: Run): Memory => memoryOf(run);
 const forgets = (run: Run) =>
   run.tools.filter(
     (call) =>

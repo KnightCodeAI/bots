@@ -81,6 +81,8 @@ Run from the repo root unless stated otherwise.
 - After code changes (not docs): `bun run check-types` (full output, no tail), and for the web app and the UI package their own `bun run typecheck`. Fix every error before committing.
 - Tests are per-package: `bun x vitest --run test/specific.test.ts` from the package root. The server suites need Postgres (`BOTS_TEST_DATABASE_URL`) and the object-store cases S3-compatible storage (`BOTS_TEST_S3_URL`); see `.github/workflows/ci.yml`.
 - `bun run test` runs every Bots workspace's suite one after another; `--engine` adds the engine packages' suites.
+- The capability evals call live models and cost money; tests never run them. `bun run evals doctor --fix`, then
+  `bun run evals run --tier pr --repeat 1 --budget 5`; see `apps/bots-evals/README.md`.
 - If you create or modify a test file, run it and iterate on test or implementation until it passes.
 - For ad-hoc scripts, write them to a temp file, run, edit if needed, remove when done.
 - Never commit unless the user asks.

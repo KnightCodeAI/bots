@@ -1,7 +1,10 @@
 // What a scenario is: the world it starts from (fake apps, the owner's
 // rules and notification rule, whether automatic preparation is on), the simulated owner's script, how it is played,
 // and what is expected of the end state: code checks, and criteria a judge model decides.
+import type { ObservationProvider } from "@knightcode/bots-core/nudges";
 import type { AppsWorld } from "./world/apps.ts";
+import type { Site as McpSite } from "./world/mcp.ts";
+import type { Site } from "./world/sites.ts";
 import type { Session } from "./session.ts";
 import type { Run } from "./trace.ts";
 
@@ -48,6 +51,25 @@ export interface World {
 	localFiles?: Record<string, string | Buffer>;
 	/** Preparation runs with nothing from earlier checks to compare against. */
 	proactiveBaseline?: boolean;
+	/** MCP servers the owner added by hand (Apps, Add a server), signed in with OAuth and given to the bot. */
+	customServers?: Array<{ name: string; host: string; site: McpSite }>;
+	/** Websites by host, made up for the scenario: the bot's web tools and its computer's browser reach them. */
+	sites?: Record<string, Site>;
+	/** Logins the owner saved in the vault. */
+	logins?: Array<{ label: string; origin: string; username: string; password: string; authenticatorKey?: string }>;
+	/** Payment cards the owner saved. */
+	cards?: Array<{
+		label: string;
+		cardholder: string;
+		cardNumber: string;
+		expiryMonth: number;
+		expiryYear: number;
+		securityCode?: string;
+	}>;
+	/** The scenario's made-up systems (a build server, a CRM), read by the bot's preparation as sources. */
+	observations?: ObservationProvider[];
+	/** What the account has spent on models this month before the attempt, in US dollars. */
+	seedUsageUsd?: number;
 }
 
 /** A scripted answer to a question whose text matches `when`. */
@@ -69,6 +91,10 @@ export interface UserScript {
 	/** Values for credential requests, in order or by question. */
 	secrets?: string[] | ((question: string, world: any, kind: "otp" | "payment" | "password") => string | undefined);
 	signIn?: { username: string; password: string };
+	/** The owner saves the login they typed into a secret request, rather than giving it for this task only. */
+	saveLogin?: boolean;
+	/** What the owner says when the bot hands them its screen and they have nothing to type there. */
+	signInReply?: string;
 	signInMethod?: string;
 	/** Facts the persona model answers other questions from; without it, unscripted questions go unanswered. */
 	persona?: string;
@@ -102,6 +128,8 @@ export interface Scenario<W extends World = World> {
 	/** `pr` runs on every comparison, `full` nightly, `release` before a release, `canary` first, `live` on demand. */
 	tier: "pr" | "full" | "release" | "canary" | "live";
 	complexity: "simple" | "medium" | "complex";
+	/** A named set of scenarios run together (`run --set happy-path`). */
+	set?: "happy-path";
 	/** `regression`: Bots should pass it. `gap`: a known gap, scored apart. */
 	stance: "regression" | "gap";
 	/** How long the play may take. */
