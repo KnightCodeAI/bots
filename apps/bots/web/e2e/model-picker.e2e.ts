@@ -47,7 +47,7 @@ const search = (page: Page) => panel(page).getByRole("combobox", { name: "Search
 test.skip(REAL, "the fake backend's seed loading; real-backend persistence is real-backend.e2e.ts");
 
 test("opens on the chosen model's provider with every provider beside the list", async ({ page }) => {
-	await open(page, "/bots/reviewer/settings");
+	await open(page, "/bots/reviewer?pane=details");
 	await expect(trigger(page)).toHaveText(/Fake Model · Medium/);
 	await trigger(page).click();
 	await expect(search(page)).toBeFocused();
@@ -59,7 +59,7 @@ test("opens on the chosen model's provider with every provider beside the list",
 });
 
 test("tells the same model id apart by provider and moves the thinking level over when the new model has it", async ({ page }) => {
-	await open(page, "/bots/reviewer/settings");
+	await open(page, "/bots/reviewer?pane=details");
 	await trigger(page).click();
 	await panel(page).getByRole("radio", { name: "High" }).click();
 	await expect(trigger(page)).toHaveText(/Fake Model · High/);
@@ -78,7 +78,7 @@ test("tells the same model id apart by provider and moves the thinking level ove
 });
 
 test("falls back to the new model's first level, and closes on a model without levels", async ({ page }) => {
-	await open(page, "/bots/reviewer/settings");
+	await open(page, "/bots/reviewer?pane=details");
 	await trigger(page).click();
 	await tab(page, "Other Provider").click();
 	await rows(page).click();
@@ -92,7 +92,7 @@ test("falls back to the new model's first level, and closes on a model without l
 });
 
 test("searches every provider, picks with the keyboard, and says when nothing matches", async ({ page }) => {
-	await open(page, "/bots/reviewer/settings");
+	await open(page, "/bots/reviewer?pane=details");
 	await trigger(page).click();
 	await page.keyboard.type("fake model");
 	await expect(panel(page).getByRole("tab")).toHaveCount(0);
@@ -115,7 +115,7 @@ test("searches every provider, picks with the keyboard, and says when nothing ma
 });
 
 test("arrow keys wrap, and Home and End reach the ends", async ({ page }) => {
-	await open(page, "/bots/reviewer/settings");
+	await open(page, "/bots/reviewer?pane=details");
 	await trigger(page).click();
 	await expect(rows(page).first()).toHaveAttribute("data-highlighted", "");
 	await page.keyboard.press("ArrowUp");
@@ -129,7 +129,7 @@ test("arrow keys wrap, and Home and End reach the ends", async ({ page }) => {
 });
 
 test("stars models on the account: Favorites opens first, in every picker, until they are unstarred", async ({ page }) => {
-	await open(page, "/bots/reviewer/settings");
+	await open(page, "/bots/reviewer?pane=details");
 	await trigger(page).click();
 	await tab(page, "Favorites").click();
 	await expect(panel(page)).toContainText("No favorites yet");
@@ -153,7 +153,7 @@ test("stars models on the account: Favorites opens first, in every picker, until
 });
 
 test("favorites list first in their provider's tab and in search results", async ({ page }) => {
-	await open(page, "/bots/reviewer/settings", (seed) => {
+	await open(page, "/bots/reviewer?pane=details", (seed) => {
 		seed.account.favoriteModels = [{ provider: "fake", modelId: "fake-fast" }];
 	});
 	await trigger(page).click();
@@ -164,7 +164,7 @@ test("favorites list first in their provider's tab and in search results", async
 });
 
 test("a starred model that is no longer offered is skipped, and the picker opens on the chosen provider", async ({ page }) => {
-	await open(page, "/bots/reviewer/settings", (seed) => {
+	await open(page, "/bots/reviewer?pane=details", (seed) => {
 		seed.account.favoriteModels = [{ provider: "gone", modelId: "old-model" }];
 	});
 	await trigger(page).click();
@@ -174,7 +174,7 @@ test("a starred model that is no longer offered is skipped, and the picker opens
 });
 
 test("a chosen model that is no longer offered shows as unavailable and is not replaced", async ({ page }) => {
-	await open(page, "/bots/reviewer/settings", (seed) => {
+	await open(page, "/bots/reviewer?pane=details", (seed) => {
 		seed.bots = seed.bots.map((bot) => (bot.id === "reviewer" ? { ...bot, model: { provider: "gone", modelId: "old-model" } } : bot));
 	});
 	await expect(trigger(page)).toHaveText("old-model (unavailable)");
@@ -186,30 +186,19 @@ test("a chosen model that is no longer offered shows as unavailable and is not r
 });
 
 test("without models it sends the user to connect a provider", async ({ page }) => {
-	await open(page, "/bots/reviewer/settings?edit=1", (seed) => {
+	await open(page, "/bots/reviewer?pane=details", (seed) => {
 		seed.models = [];
 	});
-	await page.getByRole("dialog").getByRole("button", { name: "Connect a provider" }).click();
+	await page.getByRole("button", { name: "Connect a provider" }).click();
 	await expect(page).toHaveURL(/\/settings\/providers/);
 });
 
 test("with one provider the rail shows it beside Favorites", async ({ page }) => {
-	await open(page, "/bots/reviewer/settings", (seed) => {
+	await open(page, "/bots/reviewer?pane=details", (seed) => {
 		seed.models = seed.models.filter((model) => model.provider === "fake");
 	});
 	await trigger(page).click();
 	await expect(panel(page).getByRole("tab")).toHaveText(["Favorites", "Fake Provider"]);
-});
-
-test("in the bot settings dialog, Escape closes only the picker", async ({ page }) => {
-	await open(page, "/bots/reviewer/settings?edit=1");
-	const dialog = page.getByRole("dialog", { name: "Reviewer settings" });
-	await dialog.getByRole("combobox", { name: "Model", exact: true }).click();
-	await expect(search(page)).toBeFocused();
-	await page.keyboard.press("Escape");
-	await expect(panel(page)).toHaveCount(0);
-	await expect(dialog).toBeVisible();
-	await expect(dialog.getByRole("combobox", { name: "Model", exact: true })).toBeFocused();
 });
 
 test("settings pickers keep their own choices: none, the reviewer, and the filtered lists", async ({ page }) => {
@@ -262,7 +251,7 @@ for (const viewport of [
 ]) {
 	test(`fits inside ${viewport.name}`, async ({ page }) => {
 		await page.setViewportSize(viewport);
-		await open(page, "/bots/reviewer/settings");
+		await open(page, "/bots/reviewer?pane=details");
 		await trigger(page).click();
 		const box = (await panel(page).boundingBox())!;
 		expect(box.x).toBeGreaterThanOrEqual(0);
@@ -273,7 +262,7 @@ for (const viewport of [
 }
 
 test("a sign-in wears a badge on the provider's mark, so it stands apart from the same provider's API key", async ({ page }) => {
-	await open(page, "/bots/reviewer/settings", (seed) => {
+	await open(page, "/bots/reviewer?pane=details", (seed) => {
 		seed.models.push(
 			{ provider: "openai", providerName: "OpenAI", modelId: "gpt-5", name: "GPT-5", thinking: [], images: true },
 			{ provider: "openai-codex", providerName: "OpenAI Codex", signIn: true, modelId: "gpt-5", name: "GPT-5", thinking: [], images: true },
@@ -303,7 +292,7 @@ test("a sign-in wears a badge on the provider's mark, so it stands apart from th
 });
 
 test("stars the highlighted model from the keyboard, and keeps the highlight on the list as it shrinks", async ({ page }) => {
-	await open(page, "/bots/reviewer/settings", (seed) => {
+	await open(page, "/bots/reviewer?pane=details", (seed) => {
 		seed.account.favoriteModels = [
 			{ provider: "fake", modelId: "fake-fast" },
 			{ provider: "anthropic", modelId: "claude-sonnet" },
@@ -343,7 +332,7 @@ test("long names and long lists stay inside their rows and the window", async ({
 		{ width: 390, height: 844 },
 	]) {
 		await page.setViewportSize(size);
-		await open(page, "/bots/reviewer/settings", world);
+		await open(page, "/bots/reviewer?pane=details", world);
 		const box = (await trigger(page).boundingBox())!;
 		const row = (await trigger(page).locator("xpath=ancestor::li[1]").boundingBox())!;
 		expect(box.x).toBeGreaterThanOrEqual(row.x);
@@ -372,8 +361,7 @@ test("a routine can use its own model and thinking level", async ({ page }) => {
 });
 
 for (const place of [
-	{ name: "the details pane", url: "/bots/reviewer/settings", label: "Model" },
-	{ name: "the bot settings dialog", url: "/bots/reviewer/settings?edit=1", label: "Model" },
+	{ name: "the details pane", url: "/bots/reviewer?pane=details", label: "Model" },
 	{ name: "the settings dialog", url: "/settings/account", label: "Model for new bots" },
 ])
 	test(`the mouse wheel scrolls a long model list in ${place.name}`, async ({ page }) => {

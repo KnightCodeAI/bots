@@ -18,7 +18,8 @@ import { emulatorBindings, stopEmulators } from "./support/emulators.ts";
 import { FAKE_MODELS, startFakeModelServer } from "./support/fake-model-server.ts";
 
 export const WEB_ORIGIN = "http://localhost:5190";
-export const WORKER_PORT = 8799;
+/** The API's port: 8799 unless E2E_WORKER_PORT says otherwise (another app may hold it). */
+export const WORKER_PORT = Number(process.env.E2E_WORKER_PORT ?? 8799);
 export const WORKER_URL = `http://127.0.0.1:${WORKER_PORT}`;
 
 const app = fileURLToPath(new URL("../..", import.meta.url));

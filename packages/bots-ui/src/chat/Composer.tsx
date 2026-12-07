@@ -57,6 +57,8 @@ export interface ComposerProps {
 	dictate?: (clip: Uint8Array) => Promise<string>;
 	/** Starts a voice call with the bot; a group chat has none. */
 	onCall?: () => void;
+	/** The bot's colour: the mic and Send wear it, as the owner's bubbles do. */
+	color?: string;
 }
 
 /** How long the empty box shows each suggestion. */
@@ -83,6 +85,7 @@ export function Composer({
 	suggestions,
 	dictate,
 	onCall,
+	color,
 }: ComposerProps) {
 	const [text, setText] = useState(() => takeDraftFor(shareFor) ?? "");
 	const toast = useToast();
@@ -240,6 +243,7 @@ export function Composer({
 				ref={form}
 				className={`kb-composer${replyTo ? " kb-composer--replying" : ""}`}
 				data-ref="composer"
+				data-bot-color={color}
 				onSubmit={(event) => {
 					event.preventDefault();
 					send();

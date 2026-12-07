@@ -498,6 +498,18 @@
 	gap: var(--kb-space-2);
 	margin-inline-start: calc(var(--kb-space-6) * -1);
 }
+/* The copy buttons stay out of the way until the pointer is on the table or a key reaches them; touch screens, with no
+   hover, always show them. They keep their room, so nothing moves when they appear. */
+@media (hover: hover) {
+	.kb-table__bar {
+		opacity: 0;
+		transition: opacity 150ms ease;
+	}
+	.kb-table:hover .kb-table__bar,
+	.kb-table:focus-within .kb-table__bar {
+		opacity: 1;
+	}
+}
 .kb-copy {
 	display: inline-flex;
 	align-items: center;
@@ -3768,4 +3780,42 @@ a.kb-acard__item:active,
 }
 .kb-call__end svg {
 	transform: rotate(135deg);
+}
+
+/* The mic and Send wear the bot's colour, as the owner's bubbles in its chat do; a group chat keeps the ink. */
+.kb-composer[data-bot-color="brown"] .kb-composer-button--primary:not(:disabled) {
+	background-color: var(--kb-bubble-user-brown);
+	color: var(--kb-bubble-user-text);
+}
+.kb-composer[data-bot-color="red"] .kb-composer-button--primary:not(:disabled) {
+	background-color: var(--kb-bubble-user-red);
+	color: var(--kb-bubble-user-text);
+}
+.kb-composer[data-bot-color="orange"] .kb-composer-button--primary:not(:disabled) {
+	background-color: var(--kb-bubble-user-orange);
+	color: var(--kb-bubble-user-text);
+}
+.kb-composer[data-bot-color="yellow"] .kb-composer-button--primary:not(:disabled) {
+	background-color: var(--kb-bubble-user-yellow);
+	color: var(--kb-bubble-user-text);
+}
+.kb-composer[data-bot-color="green"] .kb-composer-button--primary:not(:disabled) {
+	background-color: var(--kb-bubble-user-green);
+	color: var(--kb-bubble-user-text);
+}
+.kb-composer[data-bot-color="cyan"] .kb-composer-button--primary:not(:disabled) {
+	background-color: var(--kb-bubble-user-cyan);
+	color: var(--kb-bubble-user-text);
+}
+.kb-composer[data-bot-color="blue"] .kb-composer-button--primary:not(:disabled) {
+	background-color: var(--kb-bubble-user-blue);
+	color: var(--kb-bubble-user-text);
+}
+.kb-composer[data-bot-color="violet"] .kb-composer-button--primary:not(:disabled) {
+	background-color: var(--kb-bubble-user-violet);
+	color: var(--kb-bubble-user-text);
+}
+.kb-composer[data-bot-color="magenta"] .kb-composer-button--primary:not(:disabled) {
+	background-color: var(--kb-bubble-user-magenta);
+	color: var(--kb-bubble-user-text);
 }

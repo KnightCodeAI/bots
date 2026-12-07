@@ -3,7 +3,7 @@
 import { defineConfig } from "@playwright/test";
 import { REFERENCE_DIR } from "./vite.config.ts";
 
-const PORT = 5190;
+const PORT = Number(process.env.E2E_WEB_PORT ?? 5190);
 /** BOTS_BACKEND=real runs against the real Worker (e2e/global-setup.ts); the default is the in-memory fake. */
 const REAL = process.env.BOTS_BACKEND === "real";
 const REFERENCE_TITLE = /matches the reference/;

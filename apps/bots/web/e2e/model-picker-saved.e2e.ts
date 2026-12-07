@@ -5,7 +5,7 @@ test("a starred model is still starred after a reload, and unstarring is kept to
 	test.skip(!REAL, "the fake keeps its state only until the page reloads");
 	const trigger = page.getByRole("combobox", { name: "Model", exact: true });
 	const panel = page.getByRole("dialog", { name: "Models", exact: true });
-	await page.goto("/bots/reviewer/settings");
+	await page.goto("/bots/reviewer?pane=details");
 	await trigger.click();
 	const first = panel.getByRole("option").first();
 	const name = (await first.textContent())!.replace(/ · text only$/, "");
@@ -36,7 +36,7 @@ test("a star that cannot be saved is taken back, and says so", async ({ page }) 
 	test.skip(!REAL, "the fake answers in the page, where a request cannot be made to fail");
 	const trigger = page.getByRole("combobox", { name: "Model", exact: true });
 	const panel = page.getByRole("dialog", { name: "Models", exact: true });
-	await page.goto("/bots/reviewer/settings");
+	await page.goto("/bots/reviewer?pane=details");
 	await page.route("**/api/account", (route) => (route.request().method() === "PATCH" ? route.abort() : route.fallback()));
 	await trigger.click();
 	const star = panel.getByRole("button", { name: /^Star / }).first();

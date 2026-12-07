@@ -87,6 +87,19 @@ interface ItemContext {
 
 /** The left column. Rows are links in a navigation landmark, not list items. */
 export function Sidebar({ route, onSearch, header }: SidebarProps) {
+	// Sections folded on this device: a section's heading shows or hides its rows, and the choice is remembered here.
+	const [folded, setFolded] = useState<ReadonlySet<string>>(() => readFolded());
+	const foldSection = (id: string) =>
+		setFolded((current) => {
+			const next = new Set(current);
+			if (!next.delete(id)) next.add(id);
+			try {
+				localStorage.setItem(FOLDED_KEY, JSON.stringify([...next]));
+			} catch {
+				// Storage off: the fold lasts this visit.
+			}
+			return next;
+		});
 	const { data } = useBots();
 	const store = useStore();
 	const toast = useToast();
@@ -242,9 +255,19 @@ export function Sidebar({ route, onSearch, header }: SidebarProps) {
 									{collapsed ? (
 										<hr className="kb-rail-separator" aria-label={section.name} />
 									) : (
-										<div className="kb-sidebar__section">{section.name}</div>
+										<button
+											type="button"
+											className="kb-sidebar__section kb-sidebar__section--toggle"
+											aria-expanded={!folded.has(section.id)}
+											data-ref="sidebar-section"
+											onClick={() => foldSection(section.id)}
+										>
+											<ChevronRight size={12} strokeWidth={2} className="kb-sidebar__section-chevron" aria-hidden />
+											<span className="kb-sidebar__section-name">{section.name}</span>
+											<span className="kb-sidebar__section-count">{items.length}</span>
+										</button>
 									)}
-									{items.map(row)}
+									{(collapsed || !folded.has(section.id)) && items.map(row)}
 								</div>
 							),
 						)}
@@ -674,7 +697,7 @@ function BotMenu({
 			)}
 			<MenuItem
 				icon={<Settings2 size={14} />}
-				onSelect={() => navigate(`/bots/${encodeURIComponent(bot.id)}/settings?edit=1`)}
+				onSelect={() => navigate(`/bots/${encodeURIComponent(bot.id)}/settings`)}
 			>
 				Settings
 			</MenuItem>
@@ -1208,4 +1231,16 @@ function ResizeHandle({ layout }: { layout: SidebarLayout }) {
 			}}
 		/>
 	);
+}
+
+const FOLDED_KEY = "kb-sidebar-folded";
+
+/** The sections folded on this device, as remembered. */
+function readFolded(): ReadonlySet<string> {
+	try {
+		const kept = JSON.parse(localStorage.getItem(FOLDED_KEY) ?? "[]") as unknown;
+		return new Set(Array.isArray(kept) ? kept.filter((id): id is string => typeof id === "string") : []);
+	} catch {
+		return new Set();
+	}
 }

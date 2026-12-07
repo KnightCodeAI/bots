@@ -1,8 +1,9 @@
-// A bot's details pane: avatar and name, then Details (routines and settings), Library and Computer.
+// A bot's details pane: avatar and name, then Details (routines, model, approvals), Computer, and Advanced (what it made
+// and the rest of its settings, grouped).
 import { ModelPicker } from "../bot/ModelPicker.tsx";
 import { ApiError, type Bot } from "@knightcode/bots-protocol";
 import { useToast } from "../primitives/Toast.tsx";
-import { Pencil, Settings, Share, X } from "../icons/index.ts";
+import { Pencil, Share, X } from "../icons/index.ts";
 import { useEffect, useState } from "react";
 import { BotAvatar } from "../avatar/BotAvatar.tsx";
 import { IconButton } from "../primitives/IconButton.tsx";
@@ -13,7 +14,7 @@ import { exportRecipe } from "../bot/ExportBot.tsx";
 import { ComputerPane } from "../computer/ComputerPane.tsx";
 import { RoutineList } from "../routines/RoutineList.tsx";
 import { BOTS, type BotList, useStore } from "../state/store.ts";
-import { PaneLibrary } from "./PaneLibrary.tsx";
+import { PaneAdvanced } from "./PaneAdvanced.tsx";
 import { navigate, type PaneView } from "./routes.ts";
 
 export interface InfoPaneProps {
@@ -22,15 +23,15 @@ export interface InfoPaneProps {
 	view: PaneView | "closed";
 }
 
-type Tab = "details" | "library" | "computer";
+type Tab = "details" | "computer" | "advanced";
 
 const TAB_OF: Record<PaneView, Tab> = {
 	details: "details",
-	settings: "details",
+	settings: "advanced",
 	routines: "details",
 	"routine-new": "details",
-	memory: "library",
-	library: "library",
+	memory: "advanced",
+	library: "advanced",
 	computer: "computer",
 };
 
@@ -52,11 +53,6 @@ export function InfoPane({ bot, view }: InfoPaneProps) {
 			<header className="kb-pane__top" data-ref="info-pane-top">
 				<span style={{ display: "flex", gap: 8 }} data-ref="info-pane-actions">
 					<IconButton
-						label="Bot settings"
-						icon={<Settings size={16} strokeWidth={1.75} />}
-						onClick={() => bot && navigate(`/bots/${encodeURIComponent(bot.id)}/settings?edit=1`)}
-					/>
-					<IconButton
 						label="Share"
 						icon={<Share size={16} strokeWidth={1.75} />}
 						onClick={() => bot && void exportRecipe(store, bot)}
@@ -76,12 +72,13 @@ export function InfoPane({ bot, view }: InfoPaneProps) {
 							<Tabs
 								label="Conversation details"
 								value={tab}
-								onValueChange={(next) => navigate({ name: "bot", botId: bot.id, pane: next as Tab })}
+								onValueChange={(next) =>
+									navigate({ name: "bot", botId: bot.id, pane: next === "advanced" ? "settings" : (next as Tab) })
+								}
 								listClassName="kb-pane__tablist"
 								refs={{ list: "info-tabs", active: "info-tab-active", inactive: "info-tab" }}
 								items={[
 									{ value: "details", label: "Details" },
-									{ value: "library", label: "Library" },
 									{
 										value: "computer",
 										// While it records its tab, a red dot says so from the other tabs.
@@ -94,15 +91,16 @@ export function InfoPane({ bot, view }: InfoPaneProps) {
 												"Computer"
 											),
 									},
+									{ value: "advanced", label: "Advanced" },
 								]}
 							/>
 						</div>
 					}
 					<div className="kb-pane__panel" role="tabpanel" data-ref="info-tabpanel">
 						{tab === "details" && <Details bot={bot} />}
-						{tab === "library" && <PaneLibrary bot={bot} />}
+						{tab === "advanced" && <PaneAdvanced key={bot.id} bot={bot} />}
 						{/* The list's end, as measured: a 1 px marker after the content. */}
-						{tab === "library" && <div className="kb-pane__end" aria-hidden />}
+						{tab === "advanced" && <div className="kb-pane__end" aria-hidden />}
 						{tab === "computer" && <ComputerPane bot={bot} />}
 					</div>
 				</div>

@@ -2,18 +2,18 @@
 import { expect, REAL, test } from "./fixtures.ts";
 
 test("a bot's computer access can be turned off, with the warning about connector blocks", async ({ page }) => {
-	await page.goto("/bots/reviewer/settings?edit=1");
+	await page.goto("/bots/reviewer/settings");
+	await page.getByRole("button", { name: /^Computer/ }).click();
 	const access = page.getByRole("switch", { name: "Computer access" });
 	await expect(access).toBeChecked();
 	await expect(page.getByText(/can do in its browser or shell what a connector's Blocked rules stop/)).toBeVisible();
 	await access.click();
 	await expect(access).not.toBeChecked();
-	// Closed and opened again (the fake backend lives in the page, so no reload), the setting has stuck.
-	await page.keyboard.press("Escape");
+	// Back and opened again (the fake backend lives in the page, so no reload), the setting has stuck.
+	await page.getByRole("button", { name: "Back to Advanced" }).click();
 	await expect(access).toHaveCount(0);
-	await page.getByRole("navigation", { name: "Bots" }).getByRole("link", { name: /^Reviewer/ }).hover();
-	await page.getByRole("button", { name: "Reviewer actions" }).click();
-	await page.getByRole("menuitem", { name: /settings/i }).click();
+	await expect(page.getByRole("button", { name: /^Computer\s*Off/ })).toBeVisible();
+	await page.getByRole("button", { name: /^Computer/ }).click();
 	await expect(page.getByRole("switch", { name: "Computer access" })).not.toBeChecked();
 });
 

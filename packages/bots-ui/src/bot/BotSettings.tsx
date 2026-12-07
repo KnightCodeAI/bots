@@ -3,7 +3,7 @@
 // pane's avatar. Opened from the pane's settings button, the row menu, or /bots/<id>/settings?edit=1. Credentials,
 // tools and approval rules stay out of chat; here they are explicit.
 import { ApiError, type Bot, type Notify, SITE_RULES_MAX, type SiteRules, siteName } from "@knightcode/bots-protocol";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { X } from "../icons/index.ts";
 import { Button } from "../primitives/Button.tsx";
 import { AppTile } from "../connectors/Catalog.tsx";
@@ -42,8 +42,16 @@ type Patch = Partial<
 	>
 >;
 
-/** The dialog. Each field saves when it changes; instructions save as a new version. */
-export function BotSettings({ bot, onClose }: { bot: Bot; onClose: () => void }) {
+/** The pages the bot panel's Advanced tab opens, each one group of these settings. */
+export type SettingsPage =
+	"about" | "instructions" | "knowledge" | "apps" | "tools" | "sites" | "computer" | "team" | "caps" | "share";
+
+/**
+ * The settings. As a dialog (`onClose`) they are all there; inside the panel (`page`) only that page's group shows. Each
+ * field saves when it changes; instructions save as a new version.
+ */
+export function BotSettings({ bot, onClose, page }: { bot: Bot; onClose?: () => void; page?: SettingsPage }) {
+	const show = (group: SettingsPage) => page === undefined || page === group;
 	const store = useStore();
 	const { data: catalog } = useResource("catalog", (api) => api.listCatalog({}));
 	const connectedApps = (catalog?.entries ?? []).filter((entry) => entry.connection?.status === "connected");
@@ -72,58 +80,56 @@ export function BotSettings({ bot, onClose }: { bot: Bot; onClose: () => void })
 			});
 	};
 	return (
-		<Dialog
-			open
-			onOpenChange={(open) => !open && onClose()}
-			title={`${bot.name} settings`}
-			width={560}
-			className="kb-bot-settings"
-		>
-			<div className="kb-dialog__body kb-settings">
-				<Field label="Name">
-					<Input
-						aria-label="Name"
-						value={name}
-						maxLength={60}
-						onChange={(e) => setName(e.target.value)}
-						onBlur={() => saveText("name", name)}
-					/>
-					{nameError && (
-						<p className="kb-settings__hint" role="alert">
-							{nameError}
-						</p>
-					)}
-				</Field>
-				<Field label="What I'm for" hint="One line. Other bots read it to know when to ask this one.">
-					<Input
-						aria-label="What I'm for"
-						value={purpose}
-						maxLength={160}
-						onChange={(e) => setPurpose(e.target.value)}
-						onBlur={() => saveText("purpose", purpose)}
-					/>
-				</Field>
-				<Field
-					label="Example tasks"
-					hint="Up to three, one per line. A new chat with this bot offers them to start from."
-				>
-					<Textarea
-						aria-label="Example tasks"
-						rows={3}
-						value={starters}
-						placeholder={"Summarise my unread mail\nWhat is on my calendar today?"}
-						onChange={(e) => setStarters(e.target.value)}
-						onBlur={() => {
-							const next = starters
-								.split("\n")
-								.map((line) => line.trim())
-								.filter(Boolean)
-								.slice(0, 3);
-							if (next.join("\n") !== (bot.starters ?? []).join("\n"))
-								void update({ starters: next }).then(() => setStarters(next.join("\n")));
-						}}
-					/>
-				</Field>
+		<Frame bot={bot} page={page} onClose={onClose}>
+			{show("about") && (
+				<>
+					<Field label="Name">
+						<Input
+							aria-label="Name"
+							value={name}
+							maxLength={60}
+							onChange={(e) => setName(e.target.value)}
+							onBlur={() => saveText("name", name)}
+						/>
+						{nameError && (
+							<p className="kb-settings__hint" role="alert">
+								{nameError}
+							</p>
+						)}
+					</Field>
+					<Field label="What I'm for" hint="One line. Other bots read it to know when to ask this one.">
+						<Input
+							aria-label="What I'm for"
+							value={purpose}
+							maxLength={160}
+							onChange={(e) => setPurpose(e.target.value)}
+							onBlur={() => saveText("purpose", purpose)}
+						/>
+					</Field>
+					<Field
+						label="Example tasks"
+						hint="Up to three, one per line. A new chat with this bot offers them to start from."
+					>
+						<Textarea
+							aria-label="Example tasks"
+							rows={3}
+							value={starters}
+							placeholder={"Summarise my unread mail\nWhat is on my calendar today?"}
+							onChange={(e) => setStarters(e.target.value)}
+							onBlur={() => {
+								const next = starters
+									.split("\n")
+									.map((line) => line.trim())
+									.filter(Boolean)
+									.slice(0, 3);
+								if (next.join("\n") !== (bot.starters ?? []).join("\n"))
+									void update({ starters: next }).then(() => setStarters(next.join("\n")));
+							}}
+						/>
+					</Field>
+				</>
+			)}
+			{show("instructions") && (
 				<Field label="Instructions">
 					<Textarea
 						aria-label="Instructions"
@@ -146,12 +152,18 @@ export function BotSettings({ bot, onClose }: { bot: Bot; onClose: () => void })
 					</div>
 					{history && <InstructionsHistory bot={bot} />}
 				</Field>
+			)}
+			{page === undefined && (
 				<Field label="Model">
 					<ModelPicker thinking value={bot.model} onChange={(model) => model && void update({ model })} />
 				</Field>
+			)}
+			{show("knowledge") && (
 				<Field label="Knowledge files" hint="Reference documents this bot reads when they are relevant.">
 					<KnowledgeFiles bot={bot} />
 				</Field>
+			)}
+			{show("apps") && (
 				<Field
 					label="Connected apps"
 					hint="Every bot uses your connected apps. Switch one off to keep it from this bot. App permissions and approvals still apply."
@@ -177,15 +189,21 @@ export function BotSettings({ bot, onClose }: { bot: Bot; onClose: () => void })
 						Connect apps
 					</Button>
 				</Field>
+			)}
+			{show("tools") && (
 				<Field label="Tools" hint="Turn off what this bot should never use. Connected apps have their own permissions.">
-					<BotTools bot={bot} onChange={(disabledTools) => void update({ disabledTools })} />
+					<BotTools bot={bot} open={page === "tools"} onChange={(disabledTools) => void update({ disabledTools })} />
 				</Field>
+			)}
+			{show("sites") && (
 				<Field
 					label="Sites"
 					hint="The sites it may open and read, on the web and in its browser. A site includes its subdomains. Commands it runs on its computer are not limited by this."
 				>
 					<BotSites bot={bot} onChange={(sites) => update({ sites })} />
 				</Field>
+			)}
+			{show("caps") && (
 				<Field
 					label="Usage caps"
 					hint="Limits on this bot's model use. When one is reached, work nobody is waiting on stops (see Settings, Usage). Empty is no cap."
@@ -196,104 +214,145 @@ export function BotSettings({ bot, onClose }: { bot: Bot; onClose: () => void })
 						onSave={(caps) => update({ caps }).then(() => store.reload("usage-caps"))}
 					/>
 				</Field>
-				<Field
-					label="Suggest skills from its work"
-					hint="After a stretch of work, it reviews what it did and may propose a skill, or a better version of one of its own, as a card in the chat. Nothing is kept until you save it."
-				>
-					<Toggle
-						label="Suggest skills from its work"
-						checked={bot.suggestSkills ?? true}
-						onCheckedChange={(suggestSkills) => void update({ suggestSkills })}
-					/>
-				</Field>
-				<Field
-					label="Check that tasks are finished"
-					hint="When it stops on a task you gave it, a second look compares its answer with what you asked. If something is left undone, it goes on by itself (twice at most), and the chat says why."
-				>
-					<Toggle
-						label="Check that tasks are finished"
-						checked={bot.finishCheck ?? true}
-						onCheckedChange={(finishCheck) => void update({ finishCheck })}
-					/>
-				</Field>
-				<Field label="Notifications">
-					<Select
-						label="Notifications"
-						value={bot.notify}
-						onValueChange={(notify) => void update({ notify: notify as Notify })}
-						options={[
-							{ value: "finish", label: "When it finishes" },
-							{ value: "input", label: "When it needs me" },
-							{ value: "never", label: "Never" },
-						]}
-					/>
-				</Field>
-				<Field
-					label="Automatic preparation"
-					hint="It reads its apps on its own, prepares drafts for things that need you, and nudges you when one is worth it."
-				>
-					<Toggle
-						label="Automatic preparation"
-						checked={bot.preparation}
-						onCheckedChange={(preparation) => void update({ preparation })}
-					/>
-				</Field>
-				<Field label="Show tools used" hint="List the tools behind each reply.">
-					<Toggle
-						label="Show tools used"
-						checked={bot.showTools}
-						onCheckedChange={(showTools) => void update({ showTools })}
-					/>
-				</Field>
-				<Field
-					label="Computer access"
-					hint="With it, the bot can do in its browser or shell what a connector's Blocked rules stop; turn it off to make those rules hold."
-				>
-					<Toggle
-						label="Computer access"
-						checked={bot.computerAccess}
-						onCheckedChange={(computerAccess) => void update({ computerAccess })}
-					/>
-				</Field>
-				{bot.computerAccess && (
+			)}
+			{/* In the panel these switches are rows of the Advanced tab itself. */}
+			{page === undefined && (
+				<>
 					<Field
-						label="Its own computer"
-						hint={
-							computerError ??
-							"A separate cloud computer only this bot uses, instead of its own user on your shared one. It starts empty, and its running time is billed like another computer."
-						}
+						label="Suggest skills from its work"
+						hint="After a stretch of work, it reviews what it did and may propose a skill, or a better version of one of its own, as a card in the chat. Nothing is kept until you save it."
 					>
 						<Toggle
-							label="Its own computer"
-							checked={bot.privateComputer ?? false}
-							onCheckedChange={(privateComputer) =>
-								void update({ privateComputer }).then(
-									() => setComputerError(undefined),
-									(error: unknown) =>
-										setComputerError(error instanceof Error ? error.message : "Could not change the computer."),
-								)
-							}
+							label="Suggest skills from its work"
+							checked={bot.suggestSkills ?? true}
+							onCheckedChange={(suggestSkills) => void update({ suggestSkills })}
 						/>
 					</Field>
-				)}
+					<Field
+						label="Check that tasks are finished"
+						hint="When it stops on a task you gave it, a second look compares its answer with what you asked. If something is left undone, it goes on by itself (twice at most), and the chat says why."
+					>
+						<Toggle
+							label="Check that tasks are finished"
+							checked={bot.finishCheck ?? true}
+							onCheckedChange={(finishCheck) => void update({ finishCheck })}
+						/>
+					</Field>
+					<Field label="Notifications">
+						<Select
+							label="Notifications"
+							value={bot.notify}
+							onValueChange={(notify) => void update({ notify: notify as Notify })}
+							options={[
+								{ value: "finish", label: "When it finishes" },
+								{ value: "input", label: "When it needs me" },
+								{ value: "never", label: "Never" },
+							]}
+						/>
+					</Field>
+					<Field
+						label="Automatic preparation"
+						hint="It reads its apps on its own, prepares drafts for things that need you, and nudges you when one is worth it."
+					>
+						<Toggle
+							label="Automatic preparation"
+							checked={bot.preparation}
+							onCheckedChange={(preparation) => void update({ preparation })}
+						/>
+					</Field>
+					<Field label="Show tools used" hint="List the tools behind each reply.">
+						<Toggle
+							label="Show tools used"
+							checked={bot.showTools}
+							onCheckedChange={(showTools) => void update({ showTools })}
+						/>
+					</Field>
+				</>
+			)}
+			{show("computer") && (
+				<>
+					<Field
+						label="Computer access"
+						hint="With it, the bot can do in its browser or shell what a connector's Blocked rules stop; turn it off to make those rules hold."
+					>
+						<Toggle
+							label="Computer access"
+							checked={bot.computerAccess}
+							onCheckedChange={(computerAccess) => void update({ computerAccess })}
+						/>
+					</Field>
+					{bot.computerAccess && (
+						<Field
+							label="Its own computer"
+							hint={
+								computerError ??
+								"A separate cloud computer only this bot uses, instead of its own user on your shared one. It starts empty, and its running time is billed like another computer."
+							}
+						>
+							<Toggle
+								label="Its own computer"
+								checked={bot.privateComputer ?? false}
+								onCheckedChange={(privateComputer) =>
+									void update({ privateComputer }).then(
+										() => setComputerError(undefined),
+										(error: unknown) =>
+											setComputerError(error instanceof Error ? error.message : "Could not change the computer."),
+									)
+								}
+							/>
+						</Field>
+					)}
+				</>
+			)}
+			{show("team") && (
 				<Field label="Manages" hint="Bots this one may change (a Chief of Staff).">
 					<ManagedBots bot={bot} />
 				</Field>
+			)}
+			{page === undefined && (
 				<Field label="Memory">
 					<Button variant="subtle" size="sm" onClick={() => navigate({ name: "bot", botId: bot.id, pane: "memory" })}>
 						Open memory
 					</Button>
 				</Field>
+			)}
+			{show("share") && (
 				<Field label="Share">
 					<ExportBot bot={bot} />
 				</Field>
-			</div>
+			)}
+		</Frame>
+	);
+}
+
+/** All the settings in a dialog, or one page of them in place inside the panel. */
+function Frame({
+	bot,
+	page,
+	onClose,
+	children,
+}: {
+	bot: Bot;
+	page: SettingsPage | undefined;
+	onClose: (() => void) | undefined;
+	children: ReactNode;
+}) {
+	if (page !== undefined) return <div className="kb-settings kb-settings--page">{children}</div>;
+	return (
+		<Dialog
+			open
+			onOpenChange={(open) => !open && onClose?.()}
+			title={`${bot.name} settings`}
+			width={560}
+			className="kb-bot-settings"
+		>
+			<div className="kb-dialog__body kb-settings">{children}</div>
 		</Dialog>
 	);
 }
 
 /** The bot's own tools, each with a switch; folded until asked for, with how many are off. */
-function BotTools({ bot, onChange }: { bot: Bot; onChange: (disabled: string[]) => void }) {
+function BotTools({ bot, open, onChange }: { bot: Bot; open?: boolean; onChange: (disabled: string[]) => void }) {
 	// The list depends on the bot's powers (computer access adds the shell and browser).
 	const { data } = useResource(`bot-tools:${bot.id}:${bot.computerAccess}`, (api) =>
 		api.listBotTools({ botId: bot.id }),
@@ -303,7 +362,7 @@ function BotTools({ bot, onChange }: { bot: Bot; onChange: (disabled: string[]) 
 	const count = tools.filter((tool) => off.has(tool.name)).length;
 	if (tools.length === 0) return null;
 	return (
-		<details className="kb-tool-list kb-bot-tools" data-ref="bot-tools">
+		<details className="kb-tool-list kb-bot-tools" data-ref="bot-tools" open={open}>
 			<summary>
 				{tools.length} tools{count > 0 ? ` · ${count} off` : ""}
 			</summary>

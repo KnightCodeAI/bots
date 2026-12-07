@@ -10,6 +10,7 @@ import { Mic, MicOff, PhoneCall } from "../../icons/index.ts";
 import { useStore } from "../../state/store.ts";
 import { answerAfter, type CallPhase, CallSession, type CallState, TURN_END_MS } from "./call.ts";
 import { clipToBase64, record } from "./recorder.ts";
+import { heardIn, spokenWith } from "./prefs.ts";
 import { speak, stopSpeaking } from "./speaker.ts";
 import { VoiceWaveform } from "./VoiceStrip.tsx";
 
@@ -59,7 +60,7 @@ export function VoiceCallBar({
 					await store.api.transcribeVoice({
 						audio: clipToBase64(clip),
 						mime: "audio/wav",
-						language: navigator.language,
+						...heardIn(bot.id),
 					})
 				).text,
 			ask: (words) =>
@@ -78,7 +79,7 @@ export function VoiceCallBar({
 					sendRef.current(words);
 				}),
 			say: async (answer) => {
-				await speak("call", async () => (await store.api.speakText({ text: answer })).audio);
+				await speak("call", async () => (await store.api.speakText({ text: answer, ...spokenWith(bot.id) })).audio);
 			},
 			hush: stopSpeaking,
 		});

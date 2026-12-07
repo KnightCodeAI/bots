@@ -23,6 +23,7 @@ import { firstTasks } from "./BotIntro.tsx";
 import { AnswerSend } from "./rich/AnswerCard.tsx";
 import { uploadPicked } from "./upload.ts";
 import { clipToBase64 } from "./voice/recorder.ts";
+import { heardIn, spokenWith } from "./voice/prefs.ts";
 import { speak } from "./voice/speaker.ts";
 import { VoiceCallBar } from "./voice/VoiceCallBar.tsx";
 import { ModelPicker, useModels } from "../bot/ModelPicker.tsx";
@@ -191,10 +192,10 @@ export function Thread({
 				await store.api.transcribeVoice({
 					audio: clipToBase64(clip),
 					mime: "audio/wav",
-					language: navigator.language,
+					...heardIn(botId),
 				})
 			).text,
-		[store],
+		[store, botId],
 	);
 	const { data } = useBots();
 	const bots = useMemo(() => new Map((data?.bots ?? []).map((b) => [b.id, b])), [data]);
@@ -327,7 +328,10 @@ export function Thread({
 		quote: (text) => setContext({ quote: text.slice(0, 500), nonce: Date.now() }),
 		draft: (text) => setContext({ text, nonce: Date.now() }),
 		readAloud: (entry) =>
-			void speak(entry.id, async () => (await store.api.speakText({ text: entry.text })).audio).then(
+			void speak(
+				entry.id,
+				async () => (await store.api.speakText({ text: entry.text, ...spokenWith(entry.botId ?? botId) })).audio,
+			).then(
 				(read) => read || toast({ text: "Nothing in it to read aloud" }),
 				(error: unknown) =>
 					toast({
@@ -492,6 +496,7 @@ export function Thread({
 						onType={onType}
 						dictate={dictate}
 						onCall={callBot ? () => setCalling(true) : undefined}
+						color={chatBot?.avatar.color}
 						above={
 							pausedBot ? (
 								<PausedBar bot={pausedBot} onResume={() => void resume(pausedBot)} />

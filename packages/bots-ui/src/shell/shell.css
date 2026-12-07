@@ -63,6 +63,44 @@
 	line-height: var(--kb-line-height-xs);
 	letter-spacing: var(--kb-tracking-base);
 }
+/* A section's heading is one button that folds it: its name and how many it holds, grey on hover. */
+.kb-sidebar__section--toggle {
+	display: flex;
+	align-items: center;
+	gap: var(--kb-space-4);
+	width: 100%;
+	margin-top: var(--kb-space-8);
+	padding: var(--kb-space-6) var(--kb-space-8);
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	text-align: start;
+	cursor: pointer;
+	transition: background-color 150ms ease;
+}
+@media (hover: hover) {
+	.kb-sidebar__section--toggle:hover {
+		background-color: var(--kb-color-fill);
+	}
+}
+.kb-sidebar__section-chevron {
+	flex: none;
+	transition: transform 200ms var(--kb-ease-out);
+}
+.kb-sidebar__section--toggle[aria-expanded="true"] .kb-sidebar__section-chevron {
+	transform: rotate(90deg);
+}
+.kb-sidebar__section-name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.kb-sidebar__section-count {
+	margin-inline-start: auto;
+	color: var(--kb-color-text-tertiary);
+	font-variant-numeric: tabular-nums;
+}
 
 .kb-row {
 	position: relative;
@@ -2001,4 +2039,63 @@
 }
 .kb-group__link .kb-pill {
 	flex: none;
+}
+
+/* The Advanced tab's rows that open a page: the setting, how it stands, and an arrow; and that page's head. */
+.kb-group__open {
+	width: 100%;
+	border: 0;
+	background: none;
+	color: inherit;
+	font-family: inherit;
+	text-align: start;
+	cursor: pointer;
+	transition: background-color 150ms ease;
+}
+@media (hover: hover) {
+	.kb-group__open:hover {
+		background-color: var(--kb-color-fill);
+	}
+}
+.kb-group__open-end {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--kb-space-4);
+	min-width: 0;
+	color: var(--kb-color-text-secondary);
+}
+.kb-group__open-value {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.kb-advanced-page__head {
+	display: flex;
+	align-items: center;
+	gap: var(--kb-space-6);
+	padding: 0 var(--kb-space-4);
+}
+.kb-advanced-page__back {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	border: 0;
+	border-radius: var(--kb-radius-full);
+	background: none;
+	color: var(--kb-color-text-secondary);
+	cursor: pointer;
+}
+.kb-advanced-page__back:hover {
+	background-color: var(--kb-color-fill);
+	color: var(--kb-color-text);
+}
+.kb-advanced-page__title {
+	margin: 0;
+	font-size: var(--kb-font-size-md);
+	font-weight: var(--kb-font-weight-medium);
+}
+.kb-settings--page {
+	padding: 0 var(--kb-space-4);
 }
