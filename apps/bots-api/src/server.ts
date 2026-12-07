@@ -215,8 +215,14 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		if (decision === "deny" && (result === "ok" || result === "revoked")) return `Declined: ${approval.action.title}.`;
 		return `"${approval.action.title}" was already answered or has expired.`;
 	};
+	// Speech with the owner's own keys: the app's voice routes, and a bot's voice notes.
+	const speech = voice({
+		credentials: (accountId) => accountCredentials(database, composition.kek, accountId),
+		...(composition.meetings?.transcribeUrl ? { apiUrl: composition.meetings.transcribeUrl } : {}),
+	});
 	const host = createBotHost(pool, {
 		desktop,
+		voice: speech,
 		...(options.observations ? { observations: options.observations } : {}),
 		models: composition.models,
 		storage: composition.storage,
@@ -432,7 +438,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 			appOrigin: composition.appOrigin,
 			desktopOrigin: composition.desktopOrigin,
 			// The meetings' transcription address stands in for the speech services in tests, as it does for recordings.
-			voice: voice({ credentials: (accountId) => accountCredentials(database, composition.kek, accountId), ...(composition.meetings?.transcribeUrl ? { apiUrl: composition.meetings.transcribeUrl } : {}) }),
+			voice: speech,
 			devRoutes: composition.devRoutes,
 			...(composition.devRoutes
 				? {

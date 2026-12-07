@@ -43,7 +43,9 @@ import {
 	getFile,
 	imageTool,
 	readFileTool,
+	voiceNoteTool,
 } from "@knightcode/bots-core/files";
+import { type BotsVoice, NoVoiceKey } from "../voice/index.ts";
 import { accountCredentials, scrub, vaultDelete, vaultMaskValues } from "@knightcode/bots-core/vault";
 import {
 	approvalSettings,
@@ -212,6 +214,8 @@ export interface BotHostConfig {
 	web?: Pick<WebAccess, "transport" | "resolve" | "fetch">;
 	/** Meetings: the meeting-bot service (joining calls) and where recordings are transcribed. */
 	meetings?: BotMeetingsConfig;
+	/** Speech with the owner's own AI keys: send_voice_note. Without it, no voice notes. */
+	voice?: BotsVoice;
 }
 
 /** The host over `pool`. */
@@ -637,6 +641,27 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 				// The management tools, offered in the owner's own runs (offerFleet).
 				...(fleetTools(fleetDeps(actions, accountId, botId)) as ToolRegistration[]),
 				...money,
+				// A spoken note in the chat, with the owner's OpenAI key.
+				...(config.voice
+					? [
+							voiceNoteTool({
+								speak: async (text) => {
+									try {
+										return (await config.voice!.speak(accountId, text)) ?? { error: "There was nothing in it to say." };
+									} catch (error) {
+										return {
+											error:
+												error instanceof NoVoiceKey
+													? "voice notes use the owner's own OpenAI key, and none is added (Settings, AI providers)."
+													: "the speech service did not answer.",
+										};
+									}
+								},
+								save: botOutput(files, accountId, botId),
+								post: postFiles(actions, accountId, botId),
+							}),
+						]
+					: []),
 				...(images.length > 0
 					? [
 							imageTool({

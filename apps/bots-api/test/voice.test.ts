@@ -5,7 +5,7 @@ import { testServerUrl } from "@knightcode/bots-db/testing";
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { accountWithBot, type ApiHarness, openApiHarness } from "./support/api-harness.ts";
+import { accountWithBot, type ApiHarness, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";
 
 const readBytes = (request: IncomingMessage) =>
 	new Promise<Buffer>((resolve) => {
@@ -68,4 +68,34 @@ describe.skipIf(!testServerUrl)("voice", () => {
 		expect(await (await client.post("/api/voice/speak", { text: "👍" })).json()).toEqual({});
 		expect(spoken.length).toBe(before);
 	}, 60_000);
+
+	it("lets a bot send a voice note with the owner's key, saved to their files and posted in the chat; without a key it says why", async () => {
+		const { client, bot, accountId } = await accountWithBot(front, "Narrator");
+		const script = (replies: unknown[]) =>
+			fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ forBot: { Narrator: replies } }) });
+		const toolResult = async () => {
+			const asked = ((await (await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__requests`)).json()) as { requests: { bot?: string; tool?: string }[] }).requests;
+			return asked.filter((request) => request.bot === "Narrator" && request.tool).map((request) => request.tool!).join("\n");
+		};
+		const socket = await uiSocket(front, await socketTicket(client));
+		socket.send({ type: "subscribe", botId: bot.id });
+		await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();
+		const say = async (text: string) => socket.send({ type: "submit", botId: bot.id, text, requestId: `r-${crypto.randomUUID()}` });
+		await script([{ tool: "tool_search", args: { query: "send_voice_note" } }, { tool: "send_voice_note", args: { text: "Good morning! Your day is clear." } }, "Done."]);
+		await say("Send me a voice note");
+		await expect.poll(toolResult, { timeout: 30_000 }).toMatch(/No voice note was sent: voice notes use the owner's own OpenAI key/);
+
+		expect((await client.post("/api/providers/openai", { apiKey: "sk-test-notes" })).status).toBe(200);
+		await script([{ tool: "send_voice_note", args: { text: "Good morning! Your day is clear." } }, "Sent it."]);
+		await say("Try again");
+		await expect.poll(toolResult, { timeout: 30_000 }).toMatch(/Sent: it plays in the chat/);
+		expect(spoken.at(-1)).toMatchObject({ auth: "Bearer sk-test-notes", input: "Good morning! Your day is clear." });
+		const saved = await harness.database.query<{ name: string; mime: string; kind: string }>("SELECT name, mime, kind FROM files WHERE account_id = $1 AND bot_id = $2", [accountId, bot.id]);
+		expect(saved.rows).toEqual([{ name: expect.stringMatching(/^Voice note .+\.mp3$/), mime: "audio/mpeg", kind: "bot-output" }]);
+		// It is in the chat as the bot's message, with the note attached.
+		await expect
+			.poll(() => (socket.view(bot.id)?.entries ?? []).some((entry) => entry.kind === "message" && entry.attachments?.some((file) => file.mime === "audio/mpeg")), { timeout: 10_000 })
+			.toBe(true);
+		socket.ws.close();
+	}, 90_000);
 });

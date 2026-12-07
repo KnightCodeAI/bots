@@ -2074,6 +2074,22 @@
 .kb-video--loading {
 	aspect-ratio: 16 / 10;
 }
+/* A voice note: the browser's own player, as wide as a short message. */
+.kb-audio {
+	width: min(320px, 100%);
+	margin: var(--kb-space-4) 0;
+}
+.kb-audio audio {
+	display: block;
+	width: 100%;
+	height: 40px;
+}
+.kb-audio__loading {
+	display: block;
+	height: 40px;
+	border-radius: var(--kb-radius-full);
+	background: var(--kb-color-fill);
+}
 .kb-preview video {
 	display: block;
 	width: 100%;

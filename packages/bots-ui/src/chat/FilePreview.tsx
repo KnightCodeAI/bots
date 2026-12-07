@@ -7,15 +7,19 @@ import { Dialog } from "../primitives/Dialog.tsx";
 import { useStore } from "../state/store.ts";
 import { InlineImage, useFileUrl } from "./ImageView.tsx";
 
-/** Images and videos inline (a picture opens full screen with `caption`), then a row of file chips, each opening a
- * preview. */
+/** Images and videos inline (a picture opens full screen with `caption`), voice notes and other sound as players, then
+ * a row of file chips, each opening a preview. */
 export function FileList({ files, caption }: { files: FileRef[]; caption?: string }) {
 	const [open, setOpen] = useState<FileRef>();
 	const inline = (file: FileRef) => file.mime.startsWith("image/") || file.mime.startsWith("video/");
 	const images = files.filter(inline);
-	const others = files.filter((file) => !inline(file));
+	const sounds = files.filter((file) => file.mime.startsWith("audio/"));
+	const others = files.filter((file) => !inline(file) && !file.mime.startsWith("audio/"));
 	return (
 		<>
+			{sounds.map((file) => (
+				<InlineAudio key={file.id} file={file} />
+			))}
 			{images.length > 0 && (
 				<div className="kb-shots">
 					{images.map((file) =>
@@ -50,6 +54,20 @@ export function InlineVideo({ file }: { file: FileRef }) {
 	return (
 		// A recording of the bot's screen has no sound to caption.
 		<video className="kb-video" src={url} controls preload="metadata" playsInline aria-label={file.name} />
+	);
+}
+
+/** A voice note or other sound in the chat: it plays in place, named for a screen reader. */
+export function InlineAudio({ file }: { file: FileRef }) {
+	const url = useFileUrl(file);
+	return (
+		<div className="kb-audio" data-ref="audio-note">
+			{url ? (
+				<audio src={url} controls preload="metadata" aria-label={file.name} />
+			) : (
+				<span className="kb-audio__loading" aria-label={`${file.name}, loading`} />
+			)}
+		</div>
 	);
 }
 
