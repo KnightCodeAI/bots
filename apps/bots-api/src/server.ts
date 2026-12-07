@@ -53,7 +53,7 @@ import { createApp } from "./app.ts";
 import { holdDiscordGateway, meetingStatus } from "@knightcode/bots-adapters";
 import { type ChatAppRouting, type RouteJudge } from "@knightcode/bots-core/channels";
 import { modelHelper } from "@knightcode/bots-core/memory";
-import { botFrame, botModelChanged, type BotWork } from "./bot-frames.ts";
+import { botFrame, botModelChanged, type BotWork, channelFiles } from "./bot-frames.ts";
 import type { ApiComposition } from "./composition.ts";
 import { stopAccountBots } from "./stop-bots.ts";
 import { SocketHub } from "./sockets/hub.ts";
@@ -112,6 +112,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 				senders: channels.senders,
 				appOrigin: composition.appOrigin,
 				approvals: (link, decision) => answerFromChat(link.accountId, link.botId, decision),
+				files: channelFiles(work, composition.meetings?.transcribeUrl),
 			}),
 		notice: (channel, externalChat, text) => channels.chatNotice(channel, externalChat, text),
 	};
@@ -374,6 +375,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 							senders: channels.senders,
 							appOrigin: composition.appOrigin,
 							approvals: (link, decision) => answerFromChat(link.accountId, link.botId, decision),
+							files: channelFiles(work, composition.meetings?.transcribeUrl),
 						}),
 					telegramNotice: async (chatId, text) => channels.telegram?.notice(chatId, text),
 					slack: channels.senders.slack,

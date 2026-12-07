@@ -32,6 +32,20 @@ export interface InboundMessage {
 	mentioned?: boolean;
 	/** In a group: its name, when the message carries it. */
 	title?: string;
+	/** The files it carries: a voice note, a picture, a document. Fetched only once it reaches a bot that answers. */
+	attachments?: InboundAttachment[];
+}
+
+/** A file a chat message carries, as the chat app names it. */
+export interface InboundAttachment {
+	name: string;
+	mime: string;
+	/** Its size in bytes, when the app says. */
+	size?: number;
+	/** A voice note recorded in the chat app, to be heard, rather than an audio file sent along. */
+	voice?: boolean;
+	/** Its bytes, from the chat app. */
+	load(): Promise<Uint8Array>;
 }
 
 export interface ChannelLink {

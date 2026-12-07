@@ -33,6 +33,7 @@ import {
 import { isQuiet } from "@knightcode/bots-core/threads";
 import { capName, capResets, reachedCap } from "@knightcode/bots-core/billing";
 import { noteCap } from "./caps.ts";
+import { type ChannelFilesConfig, receiveChannelFiles } from "./channel-files.ts";
 import { isPaused, meta, pausedText, SettingsStore } from "@knightcode/bots-core/bots";
 import { botWaitingCount } from "@knightcode/bots-core/inbox";
 import { NotesStore, OpenWork } from "@knightcode/bots-core/memory";
@@ -59,6 +60,8 @@ export interface BotChannelsConfig {
 	approvals?: (link: ChannelLink, decision: "allow" | "deny") => Promise<string | undefined>;
 	/** The bots' mail domain: with it, each bot has its inbox tools (its mail arrives at the account's address). */
 	mailDomain?: string;
+	/** Where a chat message's files are kept and its voice notes heard; without it they are only named. */
+	files?: ChannelFilesConfig;
 }
 
 /** Hands a chat's message to its bot: the chat waits for the answer, the message is committed and the bot woken. */
@@ -70,7 +73,7 @@ export async function channelToBot(
 	inbound: InboundMessage,
 	options: { outside: boolean },
 	/** Where the bot's chats are answered at once (/status, /stop, /help); without it every message goes to the bot. */
-	commands?: Pick<BotChannelsConfig, "senders" | "appOrigin" | "approvals">,
+	commands?: Pick<BotChannelsConfig, "senders" | "appOrigin" | "approvals" | "files">,
 ): Promise<void> {
 	const { accountId, botId } = link;
 	// The owner's own command, from a chat app (never mail, never someone else in a room), is answered without the model.
@@ -145,10 +148,37 @@ export async function channelToBot(
 		await recordChannelReply(sql, accountId, requestId, link, inbound);
 		return link.mode === "direct" ? undefined : channelRules(sql, accountId, `${link.channel}:${link.externalChat}`);
 	});
-	if (!options.outside) await ownerSpoke(database, accountId, botId, inbound.text);
+	// What its voice notes said joins the words (inside the fence when someone else sent them).
+	const attachments = inbound.attachments ?? [];
+	const received = attachments.length
+		? commands?.files
+			? await receiveChannelFiles(commands.files, link, attachments)
+			: {
+					heard: attachments.map(
+						(file) => `(${file.voice ? "A voice note" : file.name} was sent; files are not kept here.)`,
+					),
+					kept: [],
+				}
+		: undefined;
+	const said = received
+		? { ...inbound, text: [inbound.text, ...received.heard].filter(Boolean).join("\n\n") }
+		: inbound;
+	if (!options.outside) await ownerSpoke(database, accountId, botId, said.text);
+	const text = channelInputText(link, said, options.outside, rules);
+	const kept = received?.kept ?? [];
 	await wakeRun(pool, runner, accountId, botId, {
 		requestId,
-		content: channelInputText(link, inbound, options.outside, rules),
+		content: !kept.length
+			? text
+			: options.outside
+				? // Someone else's files are named, never opened for the model, as mail's are.
+					`${text}\n\nAttached files (library ids): ${kept.map((file) => `${file.name} (${file.id})`).join(", ")}`
+				: await commands!.files!.content(
+						accountId,
+						botId,
+						text,
+						kept.map((file) => file.id),
+					),
 	});
 }
 

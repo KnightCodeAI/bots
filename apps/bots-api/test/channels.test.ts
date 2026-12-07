@@ -33,8 +33,10 @@ describe.skipIf(!testServerUrl)("channels", () => {
 			mail: { send: async (message: OutgoingMail) => void mail.push(message) },
 			inboundMailSecret: MAIL_SECRET,
 		};
-		front = (await harness.start({ idleMs: 30_000, channels })).base;
-		other = (await harness.start({ idleMs: 30_000, channels })).base;
+		// The emulator also stands in for speech to text, where voice notes are heard.
+		const meetings = { transcribeUrl: telegram.url };
+		front = (await harness.start({ idleMs: 30_000, channels, meetings })).base;
+		other = (await harness.start({ idleMs: 30_000, channels, meetings })).base;
 	}, 180_000);
 
 	afterAll(async () => {
@@ -88,6 +90,38 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		expect((await link(accountId, "telegram", "555"))?.bot_id).toBeNull();
 		expect(bot.id).toBeTruthy();
 	}, 60_000);
+
+	it("hears the owner's voice notes with their own AI key and keeps the pictures and files they send", async () => {
+		const { client, bot, accountId } = await owner("Listens");
+		await setLink(accountId, bot.id, "telegram", "566");
+		await answering("Listens", ["ok", "ok", "ok"]);
+		const file = (id: string, bytes: string) => fetch(`${telegram.url}/test/file`, { method: "POST", body: JSON.stringify({ id, base64: Buffer.from(bytes).toString("base64") }) });
+		const update = (message: Record<string, unknown>) =>
+			fetch(`${front}/hooks/telegram`, {
+				method: "POST",
+				headers: { "content-type": "application/json", "x-telegram-bot-api-secret-token": TELEGRAM_TEST_SECRET },
+				body: JSON.stringify({ update_id: 1, message: { message_id: Math.floor(Math.random() * 1e6), chat: { id: 566, type: "private" }, from: { id: 566 }, ...message } }),
+			});
+		// Without a key that hears, the bot is told why the note has no words, and the note is still kept.
+		await file("voice-1", "OggS-not-really-audio");
+		expect((await update({ voice: { file_id: "voice-1", file_size: 21, mime_type: "audio/ogg", duration: 3 } })).status).toBe(200);
+		await expect.poll(async () => (await userMessages("Listens")).at(-1) ?? "", { timeout: 20_000 }).toMatch(/voice note, library file \S+, that could not be transcribed: .*OpenAI, Groq or OpenRouter key/);
+		// With the owner's OpenAI key, the note's words reach the bot, heard with that key.
+		expect((await client.post("/api/providers/openai", { apiKey: "sk-test-voice" })).status).toBe(200);
+		await file("voice-2", "OggS-still-not-audio");
+		await update({ voice: { file_id: "voice-2", file_size: 20, mime_type: "audio/ogg", duration: 2 } });
+		await expect.poll(async () => (await userMessages("Listens")).at(-1) ?? "", { timeout: 20_000 }).toContain("Remind me to call Dana at five.");
+		const heard = (await (await fetch(`${telegram.url}/test/transcriptions`)).json()) as { auth?: string }[];
+		expect(heard.at(-1)?.auth).toBe("Bearer sk-test-voice");
+		// A picture with a caption: the caption is the message and the picture an attachment of it, kept as the bot's.
+		await file("photo-small", "tiny");
+		await file("photo-big", "ÿØÿ not a real jpeg");
+		await update({ caption: "what is this?", photo: [{ file_id: "photo-small", width: 90, height: 90 }, { file_id: "photo-big", width: 1280, height: 960, file_size: 20 }] });
+		await expect.poll(async () => (await userMessages("Listens")).at(-1) ?? "", { timeout: 20_000 }).toContain("what is this?");
+		expect((await userMessages("Listens")).at(-1)).toMatch(/<attachments>.*Photo \d+\.jpg/);
+		const kept = await harness.database.query<{ name: string; mime: string }>("SELECT name, mime FROM files WHERE account_id = $1 AND bot_id = $2 AND kind = 'attachment' ORDER BY created_at", [accountId, bot.id]);
+		expect(kept.rows.map((row) => row.mime)).toEqual(["audio/ogg", "audio/ogg", "image/jpeg"]);
+	}, 90_000);
 
 	it("answers the owner's /status, /stop and /help in a chat at once, without the bot's model", async () => {
 		const { bot, accountId } = await owner("Commander");

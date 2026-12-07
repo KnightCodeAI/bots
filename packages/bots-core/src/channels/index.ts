@@ -19,6 +19,7 @@ export {
 	type ChannelOutbound,
 	type ChannelSender,
 	type ChannelSenders,
+	type InboundAttachment,
 	type InboundMessage,
 	notSetUp,
 	type OutboundImage,

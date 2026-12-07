@@ -7,10 +7,12 @@ import {
 	answerOwnerCard,
 	type BotComputersConfig,
 	cardsChanged,
+	type ChannelFilesConfig,
 	copyFilesToComputer,
 	type BotRunner,
 	type OwnerAnswerConfig,
 	ownerSpoke,
+	transcribeFile,
 	wakeBot,
 	wakeRun,
 } from "@knightcode/bots-adapters";
@@ -144,6 +146,26 @@ async function retryRun(work: BotWork, accountId: string, botId: string, entryId
 		return true;
 	});
 	if (offered) await wakeRun(work.pool, work.runner, accountId, botId, { kind: "retry", requestId: `retry:${entryId}` });
+}
+
+/**
+ * A chat app message's files, as the app's own attachments are: kept in the bot's library, pictures shown to a model
+ * that sees them, documents put on its computer, and voice notes heard with the owner's own AI key.
+ */
+export function channelFiles(work: BotWork, transcribeUrl?: string): ChannelFilesConfig {
+	return {
+		files: work.files,
+		transcribe: (accountId, fileId) =>
+			transcribeFile(
+				{ files: work.files, credentials: (id) => accountCredentials(work.database, work.files.kek, id), ...(transcribeUrl ? { apiUrl: transcribeUrl } : {}) },
+				accountId,
+				fileId,
+			),
+		content: async (accountId, botId, text, fileIds) =>
+			withAttachedFiles(work.files, accountId, text, fileIds, await seesImages(work, accountId, botId), (files) =>
+				copyFilesToComputer({ database: work.database, files: work.files, ...(work.computers ? { computers: work.computers } : {}) }, accountId, botId, "attachments", files),
+			),
+	};
 }
 
 /** Whether the bot's model takes images, so an attached picture goes in as an image rather than a note. */

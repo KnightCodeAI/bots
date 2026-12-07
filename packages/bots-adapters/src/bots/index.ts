@@ -29,6 +29,7 @@ export {
 	emailWriteAdapter,
 	tellWaitingChats,
 } from "./channels.ts";
+export { CHANNEL_FILE_MAX, type ChannelFilesConfig, receiveChannelFiles } from "./channel-files.ts";
 export {
 	type BotRoutinesConfig,
 	dispatchEvent,
