@@ -1,0 +1,15 @@
+# Third-party notices
+
+Code in this repository that comes from other projects, with the terms it is used under. Each file holding such code
+names its source in a header comment.
+
+## dusk bot
+
+Source: https://github.com/DuskBotAI/duskbot. Copyright 2026 dusk bot.
+
+dusk bot is published under the PolyForm Noncommercial License 1.0.0. Its maintainer gave KnightCode permission to use
+its code in KnightCode Bots, with credit. Parts adapted from it:
+
+| File here | From |
+| --- | --- |
+| `packages/bots-core/src/voice/speech-text.ts` | `server/tts/speech-text.ts` |

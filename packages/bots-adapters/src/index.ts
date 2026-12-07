@@ -19,3 +19,12 @@ export {
 } from "./meetings/index.ts";
 export { chartPng, replyWithCharts } from "./channels/charts.ts";
 export { type EventSettings, eventSettingsFrom } from "./routines/settings.ts";
+export {
+	type BotsVoice,
+	NoVoiceKey,
+	SPEAK_MAX_CHARS,
+	type Voice,
+	voice,
+	type VoiceConfig,
+	VOICES,
+} from "./voice/index.ts";

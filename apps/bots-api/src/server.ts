@@ -33,6 +33,7 @@ import {
 	toolsChanged,
 	wakeRun,
 	webSignIns,
+	voice,
 } from "@knightcode/bots-adapters";
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import { recordSecurityEvent } from "@knightcode/bots-core/account";
@@ -430,6 +431,8 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 			oauth: composition.oauth,
 			appOrigin: composition.appOrigin,
 			desktopOrigin: composition.desktopOrigin,
+			// The meetings' transcription address stands in for the speech services in tests, as it does for recordings.
+			voice: voice({ credentials: (accountId) => accountCredentials(database, composition.kek, accountId), ...(composition.meetings?.transcribeUrl ? { apiUrl: composition.meetings.transcribeUrl } : {}) }),
 			devRoutes: composition.devRoutes,
 			...(composition.devRoutes
 				? {

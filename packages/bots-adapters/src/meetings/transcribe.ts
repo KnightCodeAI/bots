@@ -64,16 +64,42 @@ function audioModel(base: string): Promise<string> {
 export async function transcribeFile(config: TranscribeConfig, accountId: string, fileId: string): Promise<string> {
 	const file = await getFile(config.files, accountId, fileId);
 	if (!file) throw new Error(`there is no file ${fileId}`);
-	const mime = (file.ref.mime ?? "").toLowerCase();
-	if (!/^(audio|video)\//.test(mime)) throw new Error(`${file.ref.name} is not an audio or video recording`);
+	return transcribeAudio(config, accountId, { name: file.ref.name, mime: file.ref.mime ?? "", body: file.body });
+}
+
+/** Which of the owner's providers would hear a recording, in the order they are tried; undefined when none can. */
+export async function hearingProvider(
+	config: Pick<TranscribeConfig, "credentials">,
+	accountId: string,
+): Promise<"openai" | "groq" | "openrouter" | undefined> {
+	const store = config.credentials(accountId);
+	for (const provider of ["openai", "groq", "openrouter"] as const) if (await keyOf(store, provider)) return provider;
+	return undefined;
+}
+
+/**
+ * A recording's words, heard with the owner's own key. `language` is a BCP 47 tag the speaker used; without one the
+ * service detects it.
+ */
+export async function transcribeAudio(
+	config: Pick<TranscribeConfig, "credentials" | "apiUrl">,
+	accountId: string,
+	file: { name: string; mime: string; body: Uint8Array },
+	language?: string,
+): Promise<string> {
+	const mime = file.mime.toLowerCase().split(";")[0]!.trim();
+	if (!/^(audio|video)\//.test(mime)) throw new Error(`${file.name} is not an audio or video recording`);
 	if (file.body.byteLength > MAX_BYTES)
-		throw new Error(`${file.ref.name} is over 25 MB; send a shorter or smaller recording`);
+		throw new Error(`${file.name} is over 25 MB; send a shorter or smaller recording`);
+	const ref = { name: file.name };
 	const store = config.credentials(accountId);
 	const speech = async (provider: "openai" | "groq", key: string) => {
 		const base =
 			config.apiUrl ?? (provider === "openai" ? "https://api.openai.com/v1" : "https://api.groq.com/openai/v1");
 		const form = new FormData();
-		form.set("file", new Blob([file.body], { type: mime }), file.ref.name);
+		form.set("file", new Blob([file.body as BlobPart], { type: mime }), ref.name);
+		const lang = language?.split("-")[0]?.toLowerCase();
+		if (lang && /^[a-z]{2,3}$/.test(lang)) form.set("language", lang);
 		form.set("model", provider === "openai" ? "gpt-4o-transcribe" : "whisper-large-v3-turbo");
 		form.set("response_format", "json");
 		const response = await fetch(`${base}/audio/transcriptions`, {
