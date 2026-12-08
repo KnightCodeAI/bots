@@ -12,6 +12,7 @@ import {
 	accountRoutines,
 	chainReadBlock,
 	endedOn,
+	groupPost,
 	handPrompt,
 	HANDOVER,
 	HANDOVER_AT,
@@ -46,7 +47,8 @@ import { addHostEntry, routineRunShown, withoutRoomNotes } from "@knightcode/bot
 import type { Grant, Routine, RoutineWatch } from "@knightcode/bots-protocol";
 import type { Database, Sql } from "@knightcode/bots-ports";
 import { type Harness, LiveDoc, type Wake } from "@knightcode/durable";
-import { appendAccountEvent } from "@knightcode/bots-db";
+import { appendAccountEvent, publish, topics } from "@knightcode/bots-db";
+import { groupOf } from "@knightcode/bots-core/groups";
 import type pg from "pg";
 import type { JobAdder } from "../providers/jobs/graphile/index.ts";
 import { publicOnlyFetch } from "../network/public-fetch.ts";
@@ -243,7 +245,14 @@ async function fireIn(
 const hops = (run: RoutineRunSpec) => (run.after ? { chainHops: run.after.hops } : {});
 
 /** What a run with something to say sets off: the routines that run after it, and the bot its report is handed to. */
-type ChainFollowUp = { name: string; hops: number; woken: { id: string; botId: string }[]; handedTo?: string };
+type ChainFollowUp = {
+	name: string;
+	hops: number;
+	woken: { id: string; botId: string }[];
+	handedTo?: string;
+	/** The group chat the report was posted in. */
+	postedIn?: string;
+};
 
 /**
  * Inside the run's ending transaction: the report is kept for the routines that read it, and a report handed to
@@ -266,7 +275,21 @@ async function chainAfterReport(
 		botId,
 	}));
 	let handedTo: string | undefined;
-	const to = routine.chain?.handTo?.botId;
+	let postedIn: string | undefined;
+	const hand = routine.chain?.handTo;
+	// Posted in a group chat its bot is still in: under the bot's name, headed by the routine's, starting no turns.
+	if (hand && "groupId" in hand) {
+		const group = await groupOf(sql, accountId, hand.groupId);
+		if (group?.memberIds.includes(routine.botId)) {
+			await sql.query(
+				`INSERT INTO group_messages (account_id, group_id, seq, author, text, at)
+				 VALUES ($1, $2, (SELECT COALESCE(MAX(seq), 0) + 1 FROM group_messages WHERE group_id = $2), $3, $4, $5)`,
+				[accountId, group.id, routine.botId, groupPost(routine.name, report), ran.endedAt ?? Date.now()],
+			);
+			postedIn = group.id;
+		}
+	}
+	const to = hand && "botId" in hand ? hand.botId : undefined;
 	const names = await sql.query<{ id: string; name: string }>("SELECT id, name FROM bots WHERE id IN ($1, $2)", [
 		routine.botId,
 		to ?? routine.botId,
@@ -281,8 +304,14 @@ async function chainAfterReport(
 		});
 		handedTo = to;
 	}
-	return woken.length || handedTo
-		? { name: routine.name, hops: hopsSoFar + 1, woken, ...(handedTo ? { handedTo } : {}) }
+	return woken.length || handedTo || postedIn
+		? {
+				name: routine.name,
+				hops: hopsSoFar + 1,
+				woken,
+				...(handedTo ? { handedTo } : {}),
+				...(postedIn ? { postedIn } : {}),
+			}
 		: undefined;
 }
 
@@ -315,6 +344,12 @@ async function followChain(config: BotRoutinesConfig, accountId: string, chained
 		}).catch((error: unknown) => console.error(`routine ${next.id}: after "${chained.name}"`, error));
 	}
 	if (chained.handedTo) await wakeBot(config.pool, config.runner(), accountId, chained.handedTo);
+	if (chained.postedIn) {
+		// Open chats of the group read it again, and its sidebar row shows the new last message.
+		await publish(config.pool, { topic: topics.group(chained.postedIn) });
+		const group = await config.database.account(accountId, (sql) => groupOf(sql, accountId, chained.postedIn!));
+		if (group) await appendAccountEvent(config.pool, accountId, { kind: "group", group });
+	}
 }
 
 /**

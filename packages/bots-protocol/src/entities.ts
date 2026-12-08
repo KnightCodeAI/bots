@@ -604,7 +604,8 @@ export type TriggerKind = Trigger["kind"];
 export const RoutineChainSchema = Type.Object({
 	readFrom: Opt(Type.Array(Id, { maxItems: 5 })),
 	after: Opt(Type.Array(Id, { maxItems: 5 })),
-	handTo: Opt(Type.Object({ botId: Id })),
+	/** Where a report goes on to: another bot's chat, or a group chat the routine's bot is in. */
+	handTo: Opt(Type.Union([Type.Object({ botId: Id }), Type.Object({ groupId: Id })])),
 });
 export type RoutineChain = Static<typeof RoutineChainSchema>;
 

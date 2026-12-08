@@ -23,6 +23,7 @@ export {
 	type ChainRoutine,
 	cleanChain,
 	describeChain,
+	groupPost,
 	handPrompt,
 	MAX_CHAIN_HOPS,
 	wokenBy,

@@ -4,10 +4,17 @@
 // another bot, an event) may not schedule anything. A routine that runs until an outcome (the owner's or its own) is
 // the bot's to finish once the outcome is reached: finishing only stops work, and the chat says why. The chat shows
 // every change.
-import { isReminder, type Routine, type RoutineWatch, type Trigger } from "@knightcode/bots-protocol";
+import {
+	isReminder,
+	type Routine,
+	type RoutineChain,
+	type RoutineWatch,
+	type Trigger,
+} from "@knightcode/bots-protocol";
 import type { Database, Sql } from "@knightcode/bots-ports";
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import { arr, bool, lit, obj, opt, str, union } from "@knightcode/schema";
+import { listGroups } from "../groups/groups.ts";
 import { addCard, addHostEntry } from "../threads/host-entries.ts";
 import { QUIET_TAKEN } from "../threads/live-view.ts";
 import { type ChainRoutine, chainRefusal, cleanChain, describeChain } from "./chain.ts";
@@ -171,7 +178,7 @@ export function myRoutinesTool(context: RoutineToolContext): ToolRegistration {
 	return defineTool({
 		name: "my_routines",
 		description:
-			"Your routines (prompts you run on a schedule). action list: all of them, with ids, and the other bots' routines you can link to. create: needs name, prompt, and cron (five fields, in timeZone) or at (one ISO time, a reminder), or after alone; optional ends (ISO time: no run after it) and until (an outcome: it runs until that is reached). Links to other routines (any of the owner's bots'): read_from (ids whose latest reports each run reads as input), after (ids it runs after, each time one finishes with something to say; it may have no schedule then), hand_to (a bot id its report goes on to). watch (with a schedule): a public web address; each scheduled run then wakes you only when it changed, told what changed. watch_kind: page (its words, the default), feed (new posts) or price; watch_part: one part of the page. For “tell me when this price drops” or “when this page changes”, use a schedule with watch rather than reading the page every run. update: id plus any of name, prompt, cron/at, timeZone, active (false pauses), ends (none clears), until, read_from, after, hand_to, watch (an empty list or \"none\" clears a link or the watch). cancel: id. finish: id and reached (what was reached), for a routine that runs until an outcome, once the outcome is reached. record: id and value (what this run checked: a price, a count, a status), with summary and source (its link), so the next run compares with it. Inside a routine run only: nothing_new, when the run found nothing the owner needs to hear and changed nothing (nothing is shown or sent); failed, with reason, when its task could not be done (the run shows as failed). You may change or cancel only routines you made; ask the owner for theirs.",
+			"Your routines (prompts you run on a schedule). action list: all of them, with ids, and the other bots' routines you can link to. create: needs name, prompt, and cron (five fields, in timeZone) or at (one ISO time, a reminder), or after alone; optional ends (ISO time: no run after it) and until (an outcome: it runs until that is reached). Links to other routines (any of the owner's bots'): read_from (ids whose latest reports each run reads as input), after (ids it runs after, each time one finishes with something to say; it may have no schedule then), hand_to (a bot id its report goes on to) or hand_to_group (a group chat you are in: its report is posted there under its name and starts no turns). watch (with a schedule): a public web address; each scheduled run then wakes you only when it changed, told what changed. watch_kind: page (its words, the default), feed (new posts) or price; watch_part: one part of the page. For “tell me when this price drops” or “when this page changes”, use a schedule with watch rather than reading the page every run. update: id plus any of name, prompt, cron/at, timeZone, active (false pauses), ends (none clears), until, read_from, after, hand_to, hand_to_group, watch (an empty list or \"none\" clears a link or the watch). cancel: id. finish: id and reached (what was reached), for a routine that runs until an outcome, once the outcome is reached. record: id and value (what this run checked: a price, a count, a status), with summary and source (its link), so the next run compares with it. Inside a routine run only: nothing_new, when the run found nothing the owner needs to hear and changed nothing (nothing is shown or sent); failed, with reason, when its task could not be done (the run shows as failed). You may change or cancel only routines you made; ask the owner for theirs.",
 		deferred: true,
 		parameters: obj({
 			action: union([
@@ -201,6 +208,9 @@ export function myRoutinesTool(context: RoutineToolContext): ToolRegistration {
 			read_from: opt(arr(str(), { description: "Routine ids whose latest reports each run reads" })),
 			after: opt(arr(str(), { description: "Routine ids this one runs after, when one finishes with a report" })),
 			hand_to: opt(str({ description: "A bot id its reports go on to; none clears it" })),
+			hand_to_group: opt(
+				str({ description: "A group chat id (one you are in) its reports are posted in; none clears it" }),
+			),
 			watch: opt(
 				str({
 					description:
@@ -253,23 +263,43 @@ export function myRoutinesTool(context: RoutineToolContext): ToolRegistration {
 				const linkable = others.length
 					? `\n\nOther bots' routines you can link to:\n${others.map((routine) => `- ${routine.id} "${routine.name}" (bot ${routine.botId}${routine.active ? "" : ", off"})`).join("\n")}`
 					: "";
-				return say((lines.length ? lines.join("\n") : "You have no routines.") + linkable);
+				// The group chats this bot is in, which its routines may post their reports in.
+				const groups = (await database.account(accountId, (sql) => listGroups(sql, accountId))).filter((group) =>
+					group.memberIds.includes(botId),
+				);
+				const postable = groups.length
+					? `\n\nGroup chats you are in (hand_to_group):\n${groups.map((group) => `- ${group.id} "${group.name}"`).join("\n")}`
+					: "";
+				return say((lines.length ? lines.join("\n") : "You have no routines.") + linkable + postable);
 			}
 			// The links asked for, checked against the account's routines and bots; undefined leaves them as they are.
 			const linksFor = async (routineId: string | undefined, current?: Routine["chain"]) => {
-				if (args.read_from === undefined && args.after === undefined && args.hand_to === undefined) return undefined;
+				if (
+					args.read_from === undefined &&
+					args.after === undefined &&
+					args.hand_to === undefined &&
+					args.hand_to_group === undefined
+				)
+					return undefined;
+				const cleared = (text: string | undefined) => text === "" || text?.toLowerCase() === "none";
 				const hand = args.hand_to?.trim();
+				const group = args.hand_to_group?.trim();
+				// One place for its reports: a bot or a group named now replaces the other; clearing one leaves the other.
+				const handTo: RoutineChain["handTo"] =
+					hand && !cleared(hand)
+						? { botId: hand }
+						: group && !cleared(group)
+							? { groupId: group }
+							: (hand !== undefined && current?.handTo && "botId" in current.handTo) ||
+								  (group !== undefined && current?.handTo && "groupId" in current.handTo)
+								? undefined
+								: current?.handTo;
 				let chain: Routine["chain"];
 				try {
 					chain = cleanChain({
 						readFrom: args.read_from ?? current?.readFrom,
 						after: args.after ?? current?.after,
-						handTo:
-							hand === undefined
-								? current?.handTo
-								: hand === "" || hand.toLowerCase() === "none"
-									? undefined
-									: { botId: hand },
+						handTo,
 					});
 				} catch (error) {
 					return error instanceof Error ? error.message : String(error);
@@ -284,6 +314,7 @@ export function myRoutinesTool(context: RoutineToolContext): ToolRegistration {
 					ownerBotId: botId,
 					routines: all,
 					bots,
+					groups: await database.account(accountId, (sql) => listGroups(sql, accountId)),
 				});
 				return refused ?? { chain: chain ?? null };
 			};

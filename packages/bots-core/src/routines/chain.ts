@@ -1,7 +1,7 @@
 // Adapted from dusk bot (https://github.com/DuskBotAI/duskbot), server/routine-chain.ts, used with its maintainer's
 // permission; see THIRD-PARTY-NOTICES.md. Copyright 2026 dusk bot.
 // Routines that work with other routines and bots: a run reads other routines' latest reports, a routine runs after
-// others finish, and a report goes on to another bot's chat. A report can quote anything its run read, so whatever
+// others finish, and a report goes on to another bot's chat or a group chat its bot is in. A report can quote anything its run read, so whatever
 // carries one onward fences it as data, and a handed report reaches the other bot as outside text, never as the owner's
 // own words.
 import type { RoutineChain } from "@knightcode/bots-protocol";
@@ -32,9 +32,12 @@ export function cleanChain(value: unknown): RoutineChain | undefined {
 	const after = ids(raw.after, "after");
 	let handTo: RoutineChain["handTo"];
 	if (raw.handTo != null) {
-		const botId = typeof raw.handTo === "object" ? String((raw.handTo as { botId?: unknown }).botId ?? "").trim() : "";
-		if (!ID.test(botId)) throw new Error("hand_to names one bot by its id");
-		handTo = { botId };
+		const hand = typeof raw.handTo === "object" ? (raw.handTo as { botId?: unknown; groupId?: unknown }) : {};
+		const botId = typeof hand.botId === "string" ? hand.botId.trim() : "";
+		const groupId = typeof hand.groupId === "string" ? hand.groupId.trim() : "";
+		if (Boolean(botId) === Boolean(groupId) || !ID.test(botId || groupId))
+			throw new Error("hand_to names one bot (hand_to) or one group chat (hand_to_group) by its id");
+		handTo = botId ? { botId } : { groupId };
 	}
 	const chain: RoutineChain = {
 		...(readFrom ? { readFrom } : {}),
@@ -53,6 +56,11 @@ export function clipped(report: string): { text: string; truncated: boolean } {
 
 const fence = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 const attr = (text: string) => fence(text).replaceAll('"', "&quot;").replace(/\s+/g, " ");
+
+/** A report posted into a group chat: the routine's name, then its words, cut to what a reader is shown. */
+export function groupPost(routine: string, report: string): string {
+	return `${routine}:\n${clipped(report).text}`;
+}
 
 /** One routine's latest report, as a chained run reads it. */
 export interface ChainRead {
@@ -122,7 +130,14 @@ export interface ChainRoutine {
  */
 export function chainRefusal(
 	chain: RoutineChain | undefined,
-	context: { routineId?: string; ownerBotId: string; routines: readonly ChainRoutine[]; bots: readonly string[] },
+	context: {
+		routineId?: string;
+		ownerBotId: string;
+		routines: readonly ChainRoutine[];
+		bots: readonly string[];
+		/** The account's group chats and their members. */
+		groups?: readonly { id: string; memberIds: readonly string[] }[];
+	},
 ): string | undefined {
 	if (!chain) return undefined;
 	for (const id of [...(chain.readFrom ?? []), ...(chain.after ?? [])]) {
@@ -132,10 +147,18 @@ export function chainRefusal(
 	}
 	if (chain.after?.length && makesLoop(context.routineId ?? "(new)", chain.after, context.routines))
 		return "These after links would make routines start each other in a loop. Drop the one that leads back here.";
-	const to = chain.handTo?.botId;
-	if (to && to === context.ownerBotId)
-		return "hand_to is for another bot; this routine already reports in your own chat.";
-	if (to && !context.bots.includes(to)) return "hand_to names no bot of this account: copy an id from the bot list.";
+	const hand = chain.handTo;
+	if (hand && "botId" in hand) {
+		if (hand.botId === context.ownerBotId)
+			return "hand_to is for another bot; this routine already reports in your own chat.";
+		if (!context.bots.includes(hand.botId))
+			return "hand_to names no bot of this account: copy an id from the bot list.";
+	} else if (hand) {
+		const group = context.groups?.find((candidate) => candidate.id === hand.groupId);
+		if (!group) return "hand_to_group names no group chat: copy an id from my_routines list.";
+		if (!group.memberIds.includes(context.ownerBotId))
+			return "This routine's bot is not in that group chat, so it cannot post there.";
+	}
 	return undefined;
 }
 
@@ -153,7 +176,11 @@ export function describeChain(chain: RoutineChain | undefined, names: (id: strin
 	const parts = [
 		chain.readFrom?.length ? `reads ${chain.readFrom.map(names).join(", ")}` : "",
 		chain.after?.length ? `runs after ${chain.after.map(names).join(", ")}` : "",
-		chain.handTo ? `hands its report to bot ${chain.handTo.botId}` : "",
+		chain.handTo
+			? "botId" in chain.handTo
+				? `hands its report to bot ${chain.handTo.botId}`
+				: `posts its report in group ${chain.handTo.groupId}`
+			: "",
 	].filter(Boolean);
 	return parts.length ? `; ${parts.join("; ")}` : "";
 }

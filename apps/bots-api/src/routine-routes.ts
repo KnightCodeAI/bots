@@ -1,5 +1,6 @@
 // The routines' routes: a bot's routines and their runs in Activity, a test run, a webhook's URL, and the cost of a
 // watch. Each change re-indexes the routine's events and re-arms its bot's alarm.
+import { listGroups } from "@knightcode/bots-core/groups";
 import { type BotRoutinesConfig, dispatchEvent, fireRoutine, rearmBot, routinesChanged, stopCodingRun, wakeRun } from "@knightcode/bots-adapters";
 import { codingClientRuns, codingRun } from "@knightcode/bots-core/runs";
 import { accountAllows } from "@knightcode/bots-core/billing";
@@ -236,7 +237,8 @@ export const ROUTINE_HANDLERS: Handlers = {
 	},
 };
 
-/** A routine's links as the owner saved them, checked as the bot's are: named routines exist, no loop, another bot. */
+/** A routine's links as the owner saved them, checked as the bot's are: named routines exist, no loop, another bot
+ * or a group chat its bot is in. */
 async function checkedChain(sql: Sql, accountId: string, botId: string, routineId: string | undefined, chain: unknown) {
 	let clean;
 	try {
@@ -249,6 +251,7 @@ async function checkedChain(sql: Sql, accountId: string, botId: string, routineI
 		ownerBotId: botId,
 		routines: await accountRoutines(sql, accountId),
 		bots: await accountBotIds(sql),
+		groups: await listGroups(sql, accountId),
 	});
 	if (refused) throw new HttpError(400, "invalid", refused.replace(/ List routines with my_routines and copy an id.*$/, ""));
 	return clean ?? null;

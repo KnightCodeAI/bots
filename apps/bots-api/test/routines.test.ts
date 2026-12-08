@@ -802,6 +802,38 @@ describe.skipIf(!testServerUrl)("routines", () => {
 		expect(out.output[0]!.text).toContain(`Other bots' routines you can link to:\n- ${news.id} "Morning news"`);
 	}, 120_000);
 
+	it("posts a routine's report in a group chat its bot is in, under the routine's name, starting no turns", async () => {
+		let now = Date.UTC(2026, 0, 5, 8, 50);
+		setRoutineClock(() => now);
+		const { client, bot: scout, accountId } = await owner("Herald");
+		const writer = (await (await client.post("/api/bots", { name: "Quill" })).json()) as { id: string };
+		const outsider = (await (await client.post("/api/bots", { name: "Loner" })).json()) as { id: string };
+		const group = (await (await client.post("/api/groups", { name: "Desk", memberIds: [scout.id, writer.id], leadId: scout.id })).json()) as { id: string };
+		const news = await create(client, scout.id, { name: "Morning news", prompt: "Find today's news.", triggers: [{ kind: "schedule", cron: "0 9 * * *", timeZone: "UTC" }], grant: noGrant, chain: { handTo: { groupId: group.id } } });
+		expect(news.chain).toEqual({ handTo: { groupId: group.id } });
+		// Only a group chat its bot is in, and only one place: a bot or a group.
+		const lonely = await client.post("/api/routines", { botId: outsider.id, name: "Elsewhere", prompt: "Say hi.", triggers: [], grant: noGrant, active: true, chain: { handTo: { groupId: group.id } } });
+		expect(lonely.status).toBe(400);
+		expect(((await lonely.json()) as { message: string }).message).toMatch(/not in that group chat/);
+		const both = await client.patch(`/api/routines/${news.id}`, { chain: { handTo: { botId: writer.id, groupId: group.id } } });
+		expect(both.status).toBe(400);
+
+		await answering("Herald", ["Rates held and the bridge reopened."]);
+		now = Date.UTC(2026, 0, 5, 9, 0, 10);
+		await fireDue(routines, accountId, scout.id);
+		await expect.poll(async () => (await runsOf(client, news.id))[0]?.endedAt, { timeout: 30_000 }).toBeDefined();
+		const posted = await harness.database.query<{ author: string; text: string }>("SELECT author, text FROM group_messages WHERE group_id = $1 ORDER BY seq", [group.id]);
+		expect(posted.rows).toEqual([{ author: scout.id, text: "Morning news:\nRates held and the bridge reopened." }]);
+		// No member was asked for a turn.
+		const turns = await harness.database.query("SELECT 1 FROM group_turns WHERE group_id = $1", [group.id]);
+		expect(turns.rows).toHaveLength(0);
+		// The bot sees where its report goes, and the group chats it may post in.
+		const tool = myRoutinesTool({ database: scopedDatabase(pool), accountId, botId: scout.id, outside: async () => false, changed: async () => undefined });
+		const out = (await tool.execute({ action: "list" } as never, undefined as never, undefined as never)) as { output: { text: string }[] };
+		expect(out.output[0]!.text).toContain(`posts its report in group ${group.id}`);
+		expect(out.output[0]!.text).toContain(`Group chats you are in (hand_to_group):\n- ${group.id} "Desk"`);
+	}, 120_000);
+
 	it("ends a run that says it found nothing new without showing its words; a failed one shows why and is not tried again", async () => {
 		let now = Date.UTC(2026, 0, 5, 8, 50);
 		setRoutineClock(() => now);
