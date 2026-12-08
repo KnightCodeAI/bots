@@ -103,12 +103,13 @@ describe.skipIf(!testServerUrl)("settings", () => {
 		const { client, bot } = await accountWithBot(front, "Updater");
 		await model("/__script", {
 			forBot: { Updater: [{ tool: "set_status", args: { status: "Comparing the plans" }, delayMs: 2_000 }, { text: "Northwind is cheapest.", delayMs: 17_000 }] },
-			beatsFor: { Updater: ["I'll compare the three gym plans", "A short table of price and classes"] },
+			// A stock ack, then the line on what they will get (after an ack that names the goal there is no second line).
+			beatsFor: { Updater: ["GENERAL", "A short table of price and classes"] },
 		});
 		const rows = await run(client, bot.id, "Compare the three gym plans", "Northwind is cheapest.");
 		expect(rows).toEqual([
 			"message:Compare the three gym plans",
-			"message:I'll compare the three gym plans",
+			"message:One sec",
 			"message:A short table of price and classes",
 			"message:Northwind is cheapest.",
 		]);
