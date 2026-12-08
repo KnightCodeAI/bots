@@ -26,6 +26,7 @@ import { importAccount, readAccountExport } from "./account-import.ts";
 import { DevicePush } from "./DevicePush.tsx";
 import { SignedInDevices } from "./Devices.tsx";
 import { SettingsCard, SettingsRow, SettingsSection } from "./parts.tsx";
+import { playReplySound } from "../shell/reply-sound.ts";
 
 const ZONES = [
 	"UTC",
@@ -306,7 +307,8 @@ export function Account() {
 					<PrefRow
 						name="replySound"
 						title="Sound when a bot answers"
-						hint="A short sound when a reply finishes while this window is in the background."
+						hint="A short sound when a reply finishes in a chat you are not looking at."
+						onChange={(next) => next && playReplySound()}
 					/>
 				</SettingsCard>
 			</SettingsSection>
@@ -443,13 +445,33 @@ function DeleteAccount({ handle, onClose }: { handle: string; onClose: () => voi
 }
 
 /** One of this browser's preferences as a switch. */
-function PrefRow({ name, title, hint }: { name: keyof Prefs; title: string; hint: string }) {
+function PrefRow({
+	name,
+	title,
+	hint,
+	onChange,
+}: {
+	name: keyof Prefs;
+	title: string;
+	hint: string;
+	/** Also run when the switch changes (the reply sound plays once as it is turned on). */
+	onChange?: (next: boolean) => void;
+}) {
 	const value = usePref(name);
 	return (
 		<SettingsRow
 			title={title}
 			hint={hint}
-			control={<Toggle label={title} checked={value} onCheckedChange={(next) => setPref(name, next)} />}
+			control={
+				<Toggle
+					label={title}
+					checked={value}
+					onCheckedChange={(next) => {
+						setPref(name, next);
+						onChange?.(next);
+					}}
+				/>
+			}
 		/>
 	);
 }
