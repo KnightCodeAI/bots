@@ -3,6 +3,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { micProblem, record, type Recording } from "./recorder.ts";
 
+/** The longest a clip may take to be heard before the owner is told it failed. */
+export const HEAR_LIMIT_MS = 60_000;
+
+/** `promise`, or a failure once `ms` pass first. */
+export function withinTime<T>(promise: Promise<T>, ms: number): Promise<T> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const late = new Promise<never>((_, reject) => {
+		timer = setTimeout(() => reject(new Error("Hearing that took too long. Try again, or try a shorter message.")), ms);
+	});
+	return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+
 export type DictationPhase = "idle" | "listening" | "finishing";
 
 export type Levels = (listener: (level: number) => void) => () => void;
@@ -55,7 +67,8 @@ export function useDictation(options: {
 				latest.current.onProblem("Nothing was heard. Check the microphone and speak a little closer.");
 				return "";
 			}
-			const words = (await dictate(clip)).trim();
+			// Never left on "Transcribing…": a hearing that takes this long has failed somewhere on the way.
+			const words = (await withinTime(dictate(clip), HEAR_LIMIT_MS)).trim();
 			if (words) latest.current.onWords(words);
 			return words;
 		} catch (error) {

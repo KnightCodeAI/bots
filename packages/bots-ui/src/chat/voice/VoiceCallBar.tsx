@@ -16,6 +16,7 @@ import { turnQuietMs } from "./turns.ts";
 import { sayAloud } from "./say.ts";
 import { stopSpeaking } from "./speaker.ts";
 import { VoiceWaveform } from "./VoiceStrip.tsx";
+import { HEAR_LIMIT_MS, withinTime } from "./useDictation.ts";
 
 /** The longest the call waits for an answer before listening again. */
 const ANSWER_WAIT_MS = 5 * 60_000;
@@ -130,11 +131,14 @@ export function VoiceCallBar({
 			},
 			hear: async (clip) =>
 				(
-					await store.api.transcribeVoice({
-						audio: clipToBase64(clip),
-						mime: "audio/wav",
-						...heardIn(bot.id),
-					})
+					await withinTime(
+						store.api.transcribeVoice({
+							audio: clipToBase64(clip),
+							mime: "audio/wav",
+							...heardIn(bot.id),
+						}),
+						HEAR_LIMIT_MS,
+					)
 				).text,
 			ask: (words) => answer(words),
 			say: async (answer) => {

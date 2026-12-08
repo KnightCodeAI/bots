@@ -82,6 +82,15 @@ export async function hearingProvider(
  * A recording's words, heard with the owner's own key. `language` is a BCP 47 tag the speaker used; without one the
  * service detects it.
  */
+/** Why a provider would not hear a recording, in words the owner can act on. */
+export function refusal(provider: string, status: number): string {
+	if (status === 401 || status === 403) return `${provider} refused the key. Check it in Settings, AI providers`;
+	if (status === 402)
+		return `${provider} says the account is out of credit. Add credit there, or add an OpenAI or Groq key in Settings, AI providers`;
+	if (status === 429) return `${provider} is at its rate limit. Try again in a minute`;
+	return `${provider} could not hear it (it answered ${status}). Try again in a moment`;
+}
+
 export async function transcribeAudio(
 	config: Pick<TranscribeConfig, "credentials" | "apiUrl">,
 	accountId: string,
@@ -118,7 +127,7 @@ export async function transcribeAudio(
 			body: form,
 			signal: AbortSignal.timeout(300_000),
 		});
-		if (!response.ok) throw new Error(`${provider === "openai" ? "OpenAI" : "Groq"} answered ${response.status}`);
+		if (!response.ok) throw new Error(refusal(provider === "openai" ? "OpenAI" : "Groq", response.status));
 		return ((await response.json()) as { text?: string }).text?.trim() ?? "";
 	};
 	const openai = await keyOf(store, "openai");
@@ -152,7 +161,7 @@ export async function transcribeAudio(
 			}),
 			signal: AbortSignal.timeout(300_000),
 		});
-		if (!response.ok) throw new Error(`OpenRouter answered ${response.status}`);
+		if (!response.ok) throw new Error(refusal("OpenRouter", response.status));
 		const body = (await response.json()) as { choices?: { message?: { content?: string } }[] };
 		return body.choices?.[0]?.message?.content?.trim() ?? "";
 	}
