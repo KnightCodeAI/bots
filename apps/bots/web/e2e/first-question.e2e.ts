@@ -60,3 +60,9 @@ test("closing the first question brings back the usual first moves, and it stays
 	await expect(page.getByRole("list", { name: "Things to ask" })).toBeVisible();
 	await expect(page.getByRole("group", { name: "What should I help you with first?" })).toHaveCount(0);
 });
+
+test("a new bot's row in the sidebar shows its greeting until the chat starts", async ({ page }) => {
+	await openBlank(page);
+	const row = page.getByRole("link", { name: /^Fresh/ }).locator('[data-ref="row-preview"]');
+	await expect(row).toHaveText("Hi, I'm Fresh. What would you like me to do?");
+});

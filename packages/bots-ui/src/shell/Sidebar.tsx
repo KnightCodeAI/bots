@@ -51,6 +51,7 @@ import { BotAvatar, threadState } from "../avatar/BotAvatar.tsx";
 import { StarBadge } from "../avatar/StarBadge.tsx";
 import { GroupAvatar } from "../groups/GroupAvatar.tsx";
 import { AppTile } from "../connectors/Catalog.tsx";
+import { greetingLine } from "../chat/BotIntro.tsx";
 import { IconButton } from "../primitives/IconButton.tsx";
 import { useLayer } from "../primitives/layer.tsx";
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../primitives/Menu.tsx";
@@ -937,8 +938,8 @@ function BotRow({ bot, ctx }: { bot: Bot; ctx: ItemContext }) {
 					</span>
 					<span className="kb-row__preview-row">
 						<span className="kb-row__preview" data-ref="row-preview">
-							{/* A new bot keeps the row's two-line rhythm instead of a name centred alone. */}
-							{bot.preview || bot.purpose || "No messages yet"}
+							{/* A new chat shows the bot's greeting, so the row keeps its two-line rhythm. */}
+							{bot.preview || greetingLine(bot)}
 						</span>
 						{bot.needsYou ? (
 							<span className="kb-row__needs-you" data-testid="needs-you" role="img" aria-label="Needs you" />

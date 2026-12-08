@@ -64,6 +64,20 @@ const wasClosed = (botId: string) => {
 	}
 };
 
+/**
+ * What the greeting says, on one line: a new chat's preview in the sidebar. A bot with a
+ * purpose is introduced by it; one without says hello and asks, as its first message will.
+ */
+export function greetingLine(bot: Pick<Bot, "id" | "name" | "purpose" | "instructions" | "starters" | "archived">) {
+	const purpose = bot.purpose.trim();
+	if (purpose) return purpose;
+	const ask =
+		blankBot(bot) && !wasClosed(bot.id)
+			? "What would you like me to do?"
+			: "Ask me a question, or hand me a task to work on.";
+	return `Hi, I'm ${bot.name}. ${ask}`;
+}
+
 const SHOWN_ROUTINES = 2;
 const TYPING_MS = 650;
 
