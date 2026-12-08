@@ -27,16 +27,25 @@ export const VOICE_HANDLERS: Handlers = {
 		const status = await deps.voice?.status(principal.accountId);
 		return status ? { ...status, voices: [...status.voices] } : { hears: false, speaks: false, voices: [] };
 	},
+	connectSpeechProvider: async (deps, principal, { provider, apiKey }) => {
+		if (!deps.voice || !apiKey.trim()) throw new HttpError(400, "invalid", "Paste the API key.");
+		await voiceCall(() => deps.voice!.connect(principal.accountId, provider, apiKey));
+		return { ok: true };
+	},
+	disconnectSpeechProvider: async (deps, principal, { provider }) => {
+		await deps.voice?.disconnect(principal.accountId, provider);
+		return { ok: true };
+	},
 	transcribeVoice: async (deps, principal, { audio, mime, language }) => {
 		if (!deps.voice || !/^audio\//.test(mime)) throw new HttpError(400, "invalid", "Send an audio clip.");
 		const bytes = Uint8Array.from(atob(audio), (char) => char.charCodeAt(0));
 		if (!bytes.byteLength || bytes.byteLength > CLIP_MAX_BYTES) throw new HttpError(400, "invalid", "A clip goes up to 25 MB.");
 		return { text: await voiceCall(() => deps.voice!.transcribe(principal.accountId, bytes, mime, language)) };
 	},
-	speakText: async (deps, principal, { text, voice, speed }) => {
+	speakText: async (deps, principal, { text, voice, speed, provider }) => {
 		if (!deps.voice || !text.trim()) throw new HttpError(400, "invalid", "Nothing to say.");
-		const audio = await voiceCall(() => deps.voice!.speak(principal.accountId, text, voice, speed));
-		return audio ? { audio: Buffer.from(audio).toString("base64") } : {};
+		const audio = await voiceCall(() => deps.voice!.speak(principal.accountId, text, voice, speed, provider));
+		return audio ? { audio: Buffer.from(audio.bytes).toString("base64"), mime: audio.mime } : {};
 	},
 	startLiveCall: async (deps, principal, { botId, sdp, voice }) => {
 		if (!deps.liveCalls) throw new HttpError(404, "not_found", "Live calls are not set up here.");

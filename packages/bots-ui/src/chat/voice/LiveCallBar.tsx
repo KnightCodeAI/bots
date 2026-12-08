@@ -132,7 +132,9 @@ export function LiveCallBar({ bot, onEnd, onTakeTurns }: { bot: Bot; onEnd: () =
 				const sdp = peer.localDescription?.sdp;
 				if (!live) return;
 				if (!sdp) return fail("The call could not start: no connection offer.");
-				const voice = spokenWith(bot.id).voice;
+				// The live voice is OpenAI's: an OpenAI voice chosen for the bot carries over; any other leaves its default.
+				const chosen = spokenWith(bot.id);
+				const voice = chosen.provider === "openai" ? chosen.voice : undefined;
 				const answer = await store.api.startLiveCall({ botId: bot.id, sdp, ...(voice ? { voice } : {}) });
 				callId = answer.callId;
 				if (!live) return release();

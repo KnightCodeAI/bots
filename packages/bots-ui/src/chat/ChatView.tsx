@@ -23,8 +23,8 @@ import { blankBot, firstTasks } from "./BotIntro.tsx";
 import { AnswerSend } from "./rich/AnswerCard.tsx";
 import { uploadPicked } from "./upload.ts";
 import { clipToBase64 } from "./voice/recorder.ts";
-import { heardIn, spokenWith, useVoicePrefs } from "./voice/prefs.ts";
-import { speak } from "./voice/speaker.ts";
+import { heardIn, useVoicePrefs } from "./voice/prefs.ts";
+import { sayAloud } from "./voice/say.ts";
 import { LiveCallBar } from "./voice/LiveCallBar.tsx";
 import { VoiceCallBar } from "./voice/VoiceCallBar.tsx";
 import { ModelPicker, useModels } from "../bot/ModelPicker.tsx";
@@ -354,10 +354,7 @@ export function Thread({
 				}
 			: {}),
 		readAloud: (entry) =>
-			void speak(
-				entry.id,
-				async () => (await store.api.speakText({ text: entry.text, ...spokenWith(entry.botId ?? botId) })).audio,
-			).then(
+			void sayAloud(store.api, entry.id, entry.text, entry.botId ?? botId).then(
 				(read) => read || toast({ text: "Nothing in it to read aloud" }),
 				(error: unknown) =>
 					toast({

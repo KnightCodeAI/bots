@@ -647,7 +647,11 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 							voiceNoteTool({
 								speak: async (text) => {
 									try {
-										return (await config.voice!.speak(accountId, text)) ?? { error: "There was nothing in it to say." };
+										return (
+											(await config.voice!.speak(accountId, text))?.bytes ?? {
+												error: "There was nothing in it to say.",
+											}
+										);
 									} catch (error) {
 										return {
 											error:

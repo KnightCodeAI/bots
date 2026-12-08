@@ -19,6 +19,7 @@ describe.skipIf(!testServerUrl)("voice", () => {
 	let front = "";
 	const heard: { auth?: string; bytes: number; language?: string; file?: string; type?: string }[] = [];
 	const spoken: { auth?: string; input: string; voice: string }[] = [];
+	const eleven: { voice: string; text: string; model_id: string; voice_settings?: { speed: number } }[] = [];
 	const speech = createServer(async (request, response) => {
 		const body = await readBytes(request);
 		if (request.url === "/audio/transcriptions") {
@@ -31,6 +32,24 @@ describe.skipIf(!testServerUrl)("voice", () => {
 			spoken.push({ auth: request.headers.authorization, input: input.input, voice: input.voice });
 			return void response.writeHead(200, { "content-type": "audio/mpeg" }).end(Buffer.from("ID3 fake mp3"));
 		}
+		// ElevenLabs: the key check, the account's voices, speech and hearing; Deepgram: speech and hearing.
+		const xi = request.headers["xi-api-key"];
+		if (request.url === "/user") return void response.writeHead(xi === "el-good" ? 200 : 401, { "content-type": "application/json" }).end("{}");
+		if (request.url === "/voices")
+			return void response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ voices: [{ voice_id: "abc123XYZ", name: "Rachel" }] }));
+		const tts = /^\/text-to-speech\/(\w+)/.exec(request.url ?? "");
+		if (tts && xi === "el-good") {
+			eleven.push({ voice: tts[1]!, ...(JSON.parse(body.toString()) as { text: string; model_id: string; voice_settings?: { speed: number } }) });
+			return void response.writeHead(200, { "content-type": "audio/mpeg" }).end(Buffer.from("ID3 eleven"));
+		}
+		const deepgram = request.headers.authorization === "Token dg-good";
+		if (request.url === "/auth/token") return void response.writeHead(deepgram ? 200 : 401).end("{}");
+		if (deepgram && request.url?.startsWith("/speak?model=aura-2-orion-en"))
+			return void response.writeHead(200, { "content-type": "audio/mpeg" }).end(Buffer.from("ID3 deepgram"));
+		if (deepgram && request.url?.startsWith("/listen?"))
+			return void response
+				.writeHead(200, { "content-type": "application/json" })
+				.end(JSON.stringify({ results: { channels: [{ alternatives: [{ transcript: "Heard by Deepgram." }] }] } }));
 		response.writeHead(404).end();
 	});
 
@@ -51,7 +70,7 @@ describe.skipIf(!testServerUrl)("voice", () => {
 		expect(await (await client.get("/api/voice")).json()).toMatchObject({ hears: false, speaks: false });
 		const refused = await client.post("/api/voice/transcribe", { audio: clip, mime: "audio/wav" });
 		expect(refused.status).toBe(409);
-		expect(((await refused.json()) as { message: string }).message).toMatch(/OpenAI, Groq or OpenRouter key/);
+		expect(((await refused.json()) as { message: string }).message).toMatch(/OpenAI, Groq, OpenRouter, Deepgram, ElevenLabs, Cartesia or Fish Audio key/);
 		expect((await client.post("/api/voice/speak", { text: "Hi" })).status).toBe(409);
 
 		expect((await client.post("/api/providers/openai", { apiKey: "sk-test-voice" })).status).toBe(200);
@@ -80,6 +99,36 @@ describe.skipIf(!testServerUrl)("voice", () => {
 		const before = spoken.length;
 		expect(await (await client.post("/api/voice/speak", { text: "👍" })).json()).toEqual({});
 		expect(spoken.length).toBe(before);
+	}, 60_000);
+
+	it("keeps an ElevenLabs key ElevenLabs accepts, lists its voices, and speaks with the one chosen", async () => {
+		const { client } = await accountWithBot(front, "Elevens");
+		const eleven11 = () => client.get("/api/voice").then(async (response) => ((await response.json()) as { providers: { id: string; connected: boolean; voices: unknown[] }[] }).providers.find((item) => item.id === "elevenlabs"));
+		const refused = await client.put("/api/voice/providers/elevenlabs", { apiKey: "el-wrong" });
+		expect(refused.status).toBe(409);
+		expect(((await refused.json()) as { message: string }).message).toMatch(/did not accept that key/);
+		expect(await eleven11()).toMatchObject({ connected: false, voices: [] });
+		expect((await client.put("/api/voice/providers/elevenlabs", { apiKey: "el-good" })).status).toBe(200);
+		expect(await eleven11()).toEqual({ id: "elevenlabs", name: "ElevenLabs", connected: true, voices: [{ id: "abc123XYZ", name: "Rachel" }] });
+		const audio = (await (await client.post("/api/voice/speak", { text: "**Hello** there.", voice: "abc123XYZ", speed: 1.5, provider: "elevenlabs" })).json()) as { audio?: string };
+		expect(Buffer.from(audio.audio!, "base64").toString()).toBe("ID3 eleven");
+		// Its words worth saying, the fast model, and the speed ElevenLabs takes (at most 1.2).
+		expect(eleven.at(-1)).toEqual({ voice: "abc123XYZ", text: "Hello there.", model_id: "eleven_flash_v2_5", voice_settings: { speed: 1.2 } });
+		// Without a provider named, the key there is used.
+		expect((await client.post("/api/voice/speak", { text: "Hi again" })).status).toBe(200);
+		expect((await client.delete("/api/voice/providers/elevenlabs")).status).toBe(200);
+		expect(await eleven11()).toMatchObject({ connected: false });
+		expect((await client.post("/api/voice/speak", { text: "Hi", provider: "elevenlabs" })).status).toBe(409);
+		// Deepgram: its key checked, its voices listed without a call, speech, and hearing with no OpenAI key.
+		expect((await client.put("/api/voice/providers/deepgram", { apiKey: "dg-wrong" })).status).toBe(409);
+		expect((await client.put("/api/voice/providers/deepgram", { apiKey: "dg-good" })).status).toBe(200);
+		const status = (await (await client.get("/api/voice")).json()) as { hears: boolean; providers: { id: string; voices: { id: string }[] }[] };
+		expect(status.hears).toBe(true);
+		expect(status.providers.find((item) => item.id === "deepgram")!.voices).toContainEqual(expect.objectContaining({ id: "aura-2-orion-en" }));
+		const spoken = (await (await client.post("/api/voice/speak", { text: "Hello", voice: "aura-2-orion-en", provider: "deepgram" })).json()) as { audio: string; mime: string };
+		expect([Buffer.from(spoken.audio, "base64").toString(), spoken.mime]).toEqual(["ID3 deepgram", "audio/mpeg"]);
+		const clip = Buffer.from([82, 73, 70, 70, 0, 0, 0, 0]).toString("base64");
+		expect(await (await client.post("/api/voice/transcribe", { audio: clip, mime: "audio/wav" })).json()).toEqual({ text: "Heard by Deepgram." });
 	}, 60_000);
 
 	it("lets a bot send a voice note with the owner's key, saved to their files and posted in the chat; without a key it says why", async () => {

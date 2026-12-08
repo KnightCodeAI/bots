@@ -24,6 +24,7 @@ its code in KnightCode Bots, with credit. Parts adapted from it:
 | `packages/bots-adapters/src/voice/live-call.ts` | `server/live-call.ts` |
 | `packages/bots-adapters/src/voice/live-calls.ts` | `server/live-call-controller.ts` |
 | `packages/bots-ui/src/chat/voice/LiveCallBar.tsx` | `src/lib/live-call-media.ts` |
+| `packages/bots-adapters/src/voice/providers.ts` | `server/tts/*.ts`, `electron/voice-providers.mjs` |
 | `packages/bots-ui/src/chat/voice/recorder.ts` | `src/lib/fish-speech.ts` |
 | `packages/bots-ui/src/chat/voice/VoiceStrip.tsx` | `src/components/ComposerVoiceStrip.tsx` |
 | `packages/bots-ui/src/chat/voice/VoiceCallBar.tsx` (layout) | `src/components/VoiceCallBar.tsx` |

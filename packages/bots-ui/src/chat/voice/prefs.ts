@@ -3,7 +3,10 @@
 import { useSyncExternalStore } from "react";
 
 export interface VoicePrefs {
-	/** One of the speech service's voices; unset is its default. */
+	/**
+	 * Who speaks: unset is this computer's own voice (free, no key); "system:<name>" one of its voices; "elevenlabs:<id>"
+	 * an ElevenLabs voice; any other value an OpenAI voice by name.
+	 */
 	voice?: string;
 	/** 0.75 to 1.5; unset is 1. */
 	speed?: number;
@@ -97,10 +100,39 @@ export function useVoicePrefs(botId: string | undefined): VoicePrefs {
 export const listeningLanguage = (botId: string | undefined) =>
 	voicePrefs(botId).language ?? (typeof navigator === "undefined" ? undefined : navigator.language);
 
-/** How a bot speaks, as the speech route takes it. */
-export function spokenWith(botId: string | undefined): { voice?: string; speed?: number } {
-	const prefs = voicePrefs(botId);
-	return { ...(prefs.voice ? { voice: prefs.voice } : {}), ...(prefs.speed ? { speed: prefs.speed } : {}) };
+/** The speech services a voice may come from, with the owner's key. */
+export const SPEECH_SERVICES = ["openai", "elevenlabs", "deepgram", "cartesia", "gemini", "grok", "fish"] as const;
+export type SpeechService = (typeof SPEECH_SERVICES)[number];
+
+/** Who speaks for a bot: this computer's voice (by name, or its default), or a speech service's voice. */
+export type VoiceSource =
+	| { kind: "system"; name?: string; rate: number }
+	| { kind: "service"; provider: SpeechService; voice?: string; speed?: number };
+
+export function voiceSource(botId: string | undefined): VoiceSource {
+	const { voice, speed } = voicePrefs(botId);
+	if (!voice || voice.startsWith("system:"))
+		return { kind: "system", ...(voice ? { name: voice.slice("system:".length) } : {}), rate: speed ?? 1 };
+	const at = voice.indexOf(":");
+	const named = at > 0 ? voice.slice(0, at) : "";
+	const provider = (SPEECH_SERVICES as readonly string[]).includes(named) ? (named as SpeechService) : "openai";
+	return {
+		kind: "service",
+		provider,
+		voice: provider === named ? voice.slice(at + 1) : voice,
+		...(speed ? { speed } : {}),
+	};
+}
+
+/** How a bot speaks, as the speech route takes it (a speech service's voice; none for this computer's). */
+export function spokenWith(botId: string | undefined): { voice?: string; speed?: number; provider?: SpeechService } {
+	const source = voiceSource(botId);
+	if (source.kind === "system") return {};
+	return {
+		provider: source.provider,
+		...(source.voice ? { voice: source.voice } : {}),
+		...(source.speed ? { speed: source.speed } : {}),
+	};
 }
 
 /** The language to listen for, as the hearing route takes it. */

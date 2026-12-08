@@ -73,7 +73,11 @@ export function InfoPane({ bot, view }: InfoPaneProps) {
 								label="Conversation details"
 								value={tab}
 								onValueChange={(next) =>
-									navigate({ name: "bot", botId: bot.id, pane: next === "advanced" ? "settings" : (next as Tab) })
+									navigate({
+										name: "bot",
+										botId: bot.id,
+										pane: next === "advanced" ? "settings" : (next as Exclude<Tab, "advanced">),
+									})
 								}
 								listClassName="kb-pane__tablist"
 								refs={{ list: "info-tabs", active: "info-tab-active", inactive: "info-tab" }}

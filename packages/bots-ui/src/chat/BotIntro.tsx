@@ -237,7 +237,10 @@ function SetupCard({
 	onPick: (text?: string) => void;
 	onClose: () => void;
 }) {
-	const options = [...SETUP_CHOICES.map((choice) => ({ label: choice, text: choice })), { label: "Something else" }];
+	const options: { label: string; text?: string }[] = [
+		...SETUP_CHOICES.map((choice) => ({ label: choice, text: choice })),
+		{ label: "Something else" },
+	];
 	const byLetter = (event: KeyboardEvent<HTMLElement>) => {
 		const index = LETTERS.indexOf(event.key.toUpperCase());
 		if (asked || event.key.length !== 1 || index < 0 || index >= options.length) return;

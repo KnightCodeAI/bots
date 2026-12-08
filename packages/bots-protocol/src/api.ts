@@ -164,6 +164,18 @@ const SkillFields = {
 };
 const Selection = Type.Array(Type.Number());
 
+/** The speech services a bot may speak with (and some hear with), each with the owner's own key. */
+export const SpeechProviderSchema = Type.Union([
+	Type.Literal("openai"),
+	Type.Literal("elevenlabs"),
+	Type.Literal("deepgram"),
+	Type.Literal("cartesia"),
+	Type.Literal("gemini"),
+	Type.Literal("grok"),
+	Type.Literal("fish"),
+]);
+export type SpeechProviderName = Static<typeof SpeechProviderSchema>;
+
 export const ROUTES = [
 	// Account, session, onboarding, search
 	route("getAccount", "GET", "/api/account", None, AccountSchema),
@@ -628,7 +640,36 @@ export const ROUTES = [
 		"GET",
 		"/api/voice",
 		Obj({}),
-		Obj({ hears: Type.Boolean(), speaks: Type.Boolean(), voices: Type.Array(Type.String()) }),
+		Obj({
+			hears: Type.Boolean(),
+			speaks: Type.Boolean(),
+			voices: Type.Array(Type.String()),
+			/** Each speech service: whether the owner's key for it is added, and its voices. */
+			providers: Opt(
+				Type.Array(
+					Obj({
+						id: SpeechProviderSchema,
+						name: Type.String(),
+						connected: Type.Boolean(),
+						voices: Type.Array(Obj({ id: Type.String(), name: Type.String() })),
+					}),
+				),
+			),
+		}),
+	),
+	route(
+		"connectSpeechProvider",
+		"PUT",
+		"/api/voice/providers/:provider",
+		Obj({ provider: SpeechProviderSchema, apiKey: Type.String({ maxLength: 300 }) }),
+		Ok,
+	),
+	route(
+		"disconnectSpeechProvider",
+		"DELETE",
+		"/api/voice/providers/:provider",
+		Obj({ provider: SpeechProviderSchema }),
+		Ok,
 	),
 	route(
 		"transcribeVoice",
@@ -641,8 +682,13 @@ export const ROUTES = [
 		"speakText",
 		"POST",
 		"/api/voice/speak",
-		Obj({ text: Type.String(), voice: Opt(Type.String()), speed: Opt(Type.Number()) }),
-		Obj({ /** Base64 MP3. */ audio: Opt(Type.String()) }),
+		Obj({
+			text: Type.String(),
+			voice: Opt(Type.String()),
+			speed: Opt(Type.Number()),
+			provider: Opt(SpeechProviderSchema),
+		}),
+		Obj({ /** Base64 audio (MP3, or WAV from Gemini). */ audio: Opt(Type.String()), mime: Opt(Type.String()) }),
 	),
 	// A live call: the browser's WebRTC offer goes in, the session's answer comes back; the owner's OpenAI key stays on
 	// the server, which hands what the owner says to the bot and its answers to the voice.

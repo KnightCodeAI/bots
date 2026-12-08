@@ -2099,3 +2099,14 @@
 .kb-settings--page {
 	padding: 0 var(--kb-space-4);
 }
+
+/* A speech service's row in Voice services, with its key field under it while a key is being added. */
+.kb-voice-service__form {
+	display: flex;
+	gap: var(--kb-space-6);
+	padding: 0 var(--kb-space-8) var(--kb-space-8);
+}
+.kb-voice-service__form > :first-child {
+	flex: 1;
+	min-width: 0;
+}

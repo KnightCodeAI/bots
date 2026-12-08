@@ -1,5 +1,6 @@
 // One voice for the whole app: reading a reply aloud stops whatever was being read, and every message (and a call)
-// can see what is being read now. The audio is MP3 from the API, spoken with the owner's own OpenAI key.
+// can see what is being read now. The audio is MP3 from the API (the owner's OpenAI or ElevenLabs key), or this
+// computer's own voice, through the browser, which needs no key.
 import { useSyncExternalStore } from "react";
 
 /** What is being read: the message's id (or a call's turn), and whether its audio is still on its way. */
@@ -25,6 +26,7 @@ const release = () => {
 	if (url) URL.revokeObjectURL(url);
 	audio = undefined;
 	url = undefined;
+	if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
 	const done = finished;
 	finished = undefined;
 	done?.();
@@ -41,7 +43,12 @@ export function stopSpeaking(): void {
  * once it has been read, stopped, or replaced (false when there was nothing to say); rejects when it could not be
  * fetched or played.
  */
-export async function speak(id: string, load: () => Promise<string | undefined>): Promise<boolean> {
+export async function speak(
+	id: string,
+	load: () => Promise<string | undefined>,
+	/** What the audio is: MP3 unless said (Gemini's is WAV). */
+	mime = "audio/mpeg",
+): Promise<boolean> {
 	stopSpeaking();
 	set({ id, loading: true });
 	let base64: string | undefined;
@@ -58,7 +65,7 @@ export async function speak(id: string, load: () => Promise<string | undefined>)
 		return false;
 	}
 	const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-	url = URL.createObjectURL(new Blob([bytes], { type: "audio/mpeg" }));
+	url = URL.createObjectURL(new Blob([bytes], { type: mime }));
 	const player = new Audio(url);
 	audio = player;
 	set({ id, loading: false });
@@ -88,4 +95,65 @@ export const nowSpeaking = (): Speaking => speaking;
 /** What is being read now, kept current. */
 export function useSpeaking(): Speaking {
 	return useSyncExternalStore(subscribe, nowSpeaking, () => undefined);
+}
+
+/** A reply's Markdown as words to say: no code, links by their text, no marks. */
+export function plainForSpeech(markdown: string): string {
+	return markdown
+		.replace(/```[\s\S]*?```/g, " (a code block) ")
+		.replace(/`([^`]*)`/g, "$1")
+		.replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+		.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+		.replace(/https?:\/\/\S+/g, "a link")
+		.replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+\.)\s+/gm, "")
+		.replace(/[*_~|]+/g, "")
+		.replace(/\s+/g, " ")
+		.trim();
+}
+
+/** This computer's voice named `name` (else its default for `lang`, else any). */
+function systemVoice(name: string | undefined, lang: string | undefined): SpeechSynthesisVoice | undefined {
+	const voices = speechSynthesis.getVoices();
+	return (
+		(name ? voices.find((voice) => voice.name === name) : undefined) ??
+		(lang ? voices.find((voice) => voice.lang.toLowerCase().startsWith(lang.toLowerCase())) : undefined) ??
+		voices.find((voice) => voice.default)
+	);
+}
+
+/**
+ * Reads `id` aloud with this computer's own voice. Resolves once read, stopped or replaced (false when there was
+ * nothing to say); rejects where the browser has no voice of its own.
+ */
+export async function speakWithComputer(
+	id: string,
+	text: string,
+	options: { name?: string; rate?: number; lang?: string } = {},
+): Promise<boolean> {
+	stopSpeaking();
+	if (typeof speechSynthesis === "undefined" || typeof SpeechSynthesisUtterance === "undefined")
+		throw new Error(
+			"This browser has no voice of its own. Pick an OpenAI or ElevenLabs voice in the bot's Advanced tab.",
+		);
+	const said = plainForSpeech(text);
+	if (!said) return false;
+	set({ id, loading: false });
+	await new Promise<void>((resolve, reject) => {
+		finished = resolve;
+		const utterance = new SpeechSynthesisUtterance(said);
+		const voice = systemVoice(options.name, options.lang);
+		if (voice) utterance.voice = voice;
+		if (options.lang) utterance.lang = options.lang;
+		utterance.rate = options.rate ?? 1;
+		utterance.onend = () => stopSpeaking();
+		utterance.onerror = (event) => {
+			// Stopped or replaced: not a failure.
+			if (event.error === "interrupted" || event.error === "canceled") return stopSpeaking();
+			finished = undefined;
+			stopSpeaking();
+			reject(new Error("This computer's voice could not read it."));
+		};
+		speechSynthesis.speak(utterance);
+	});
+	return true;
 }

@@ -10,8 +10,9 @@ import { Mic, MicOff, PhoneCall } from "../../icons/index.ts";
 import { useStore } from "../../state/store.ts";
 import { answerAfter, type CallPhase, CallSession, type CallState, TURN_END_MS } from "./call.ts";
 import { clipToBase64, record } from "./recorder.ts";
-import { heardIn, spokenWith } from "./prefs.ts";
-import { speak, stopSpeaking } from "./speaker.ts";
+import { heardIn } from "./prefs.ts";
+import { sayAloud } from "./say.ts";
+import { stopSpeaking } from "./speaker.ts";
 import { VoiceWaveform } from "./VoiceStrip.tsx";
 
 /** The longest the call waits for an answer before listening again. */
@@ -79,7 +80,7 @@ export function VoiceCallBar({
 					sendRef.current(words);
 				}),
 			say: async (answer) => {
-				await speak("call", async () => (await store.api.speakText({ text: answer, ...spokenWith(bot.id) })).audio);
+				await sayAloud(store.api, "call", answer, bot.id);
 			},
 			hush: stopSpeaking,
 		});

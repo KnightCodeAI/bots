@@ -33,6 +33,16 @@ import { defaultSeed, type FakeSeed } from "./seed.ts";
 import { FakeHub, type ThreadKey } from "./socket.ts";
 import { type FakeClock, manualClock } from "./stream.ts";
 
+const SPEECH_NAMES = [
+	["openai", "OpenAI"],
+	["elevenlabs", "ElevenLabs"],
+	["deepgram", "Deepgram"],
+	["cartesia", "Cartesia"],
+	["gemini", "Gemini"],
+	["grok", "Grok"],
+	["fish", "Fish Audio"],
+] as const;
+
 export { defaultSeed, type FakeSeed, seedFrom } from "./seed.ts";
 export { FAKE_EPOCH, type FakeClock, manualClock, realtimeClock, WORD_MS } from "./stream.ts";
 
@@ -345,6 +355,7 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 		return changed(Object.assign(target, fields));
 	}
 
+	const speechKeys = new Set<string>();
 	function startRun(botId: string, title: string, routineId?: string): Run {
 		const run: Run = {
 			id: newId("run"),
@@ -1003,9 +1014,34 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			return { title: host ?? url, site: host, description: `A page on ${host ?? "the web"}` };
 		},
 		// Voice in the fake: a clip is heard as a fixed line, and there is no voice to speak with.
-		voiceStatus: () => ({ hears: true, speaks: false, voices: [] }),
+		// Speech services: a key "bad" is refused; any other is taken, and the service then lists two voices.
+		voiceStatus: () => ({
+			hears: true,
+			speaks: speechKeys.size > 0,
+			voices: [],
+			providers: SPEECH_NAMES.map(([id, name]) => ({
+				id,
+				name,
+				connected: speechKeys.has(id),
+				voices: speechKeys.has(id)
+					? [
+							{ id: `${id}-one`, name: "Aria" },
+							{ id: `${id}-two`, name: "Brook" },
+						]
+					: [],
+			})),
+		}),
 		transcribeVoice: () => ({ text: "This is what I said out loud." }),
 		speakText: () => ({}),
+		connectSpeechProvider: ({ provider, apiKey }) => {
+			if (apiKey === "bad") throw new FakeHttpError(409, "no_voice_key", "That service did not accept that key.");
+			speechKeys.add(provider);
+			return { ok: true };
+		},
+		disconnectSpeechProvider: ({ provider }) => {
+			speechKeys.delete(provider);
+			return { ok: true };
+		},
 		// The fake has no voice service: a live call is refused as without a key.
 		startLiveCall: () => {
 			throw new FakeHttpError(
