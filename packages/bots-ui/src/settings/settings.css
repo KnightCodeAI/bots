@@ -1888,3 +1888,8 @@
 	min-height: 48px;
 	padding: var(--kb-space-10) 14px;
 }
+
+/* Usage: the 14-day chart stays compact above the detail. */
+.kb-usage-chart {
+	max-width: 520px;
+}
