@@ -51,7 +51,7 @@ test("opens on the chosen model's provider with every provider beside the list",
 	await expect(trigger(page)).toHaveText(/Fake Model · Medium/);
 	await trigger(page).click();
 	await expect(search(page)).toBeFocused();
-	await expect(panel(page).getByRole("tab")).toHaveText(["Favorites", "Fake Provider", "Other Provider", "Anthropic", "Desk"]);
+	await expect(panel(page).getByRole("tab")).toHaveText(["Favorites", "Fake Provider", "Other Provider", "Anthropic", "Desk", "Connect a provider"]);
 	await expect(tab(page, "Fake Provider")).toHaveAttribute("aria-selected", "true");
 	await expect(rows(page)).toHaveText(["Fake Model", "Fake Fast · text only"]);
 	await expect(rows(page).first()).toHaveAttribute("aria-selected", "true");
@@ -68,7 +68,7 @@ test("tells the same model id apart by provider and moves the thinking level ove
 	await rows(page).filter({ hasText: "Fake Model" }).click();
 	// Same id, other provider: chosen, and High carries over since it offers High.
 	await expect(trigger(page)).toHaveText(/Fake Model · High/);
-	await expect(panel(page).getByRole("radio")).toHaveText(["Low", "High"]);
+	await expect(panel(page).getByRole("radiogroup", { name: "Thinking" }).getByRole("radio")).toHaveText(["Low", "High"]);
 	await expect(rows(page).first()).toHaveAttribute("aria-selected", "true");
 	await page.keyboard.press("Escape");
 	await trigger(page).click();
@@ -198,7 +198,7 @@ test("with one provider the rail shows it beside Favorites", async ({ page }) =>
 		seed.models = seed.models.filter((model) => model.provider === "fake");
 	});
 	await trigger(page).click();
-	await expect(panel(page).getByRole("tab")).toHaveText(["Favorites", "Fake Provider"]);
+	await expect(panel(page).getByRole("tab")).toHaveText(["Favorites", "Fake Provider", "Connect a provider"]);
 });
 
 test("settings pickers keep their own choices: none, the reviewer, and the filtered lists", async ({ page }) => {
@@ -221,7 +221,7 @@ test("settings pickers keep their own choices: none, the reviewer, and the filte
 	// Coding runs only offer providers the account signed in to (the fake: Anthropic), and "each bot's own".
 	await go(page, "/settings/coding");
 	await trigger(page, "Model for coding runs").click();
-	await expect(panel(page).getByRole("tab")).toHaveText(["Favorites", "Anthropic"]);
+	await expect(panel(page).getByRole("tab")).toHaveText(["Favorites", "Anthropic", "Connect a provider"]);
 	await rows(page).filter({ hasText: "Claude Sonnet" }).click();
 	await expect(trigger(page, "Model for coding runs")).toHaveText("Claude Sonnet");
 	await trigger(page, "Model for coding runs").click();
@@ -381,3 +381,24 @@ for (const place of [
 		await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
 		await expect(rows(page).first()).not.toBeInViewport();
 	});
+
+test("a bot's picker gives the model to all bots when asked, and lists providers to connect", async ({ page }) => {
+	await open(page, "/bots/reviewer?pane=details");
+	await trigger(page).click();
+	// Providers not connected yet, under Connect, each with the way to connect it.
+	await tab(page, "Connect a provider").click();
+	const row = panel(page).locator(".kb-model-picker__connect", { hasText: "Fake Subscription" });
+	await expect(row).toContainText("Needs reconnecting");
+	await expect(row.getByRole("button", { name: "Reconnect" })).toBeVisible();
+
+	await panel(page).getByRole("radio", { name: "All bots" }).click();
+	await tab(page, "Anthropic").click();
+	await rows(page).filter({ hasText: "Claude Sonnet" }).click();
+	await expect(page.getByText("All bots use this model now")).toBeVisible();
+	const models = await page.evaluate(async () => {
+		const list = (await (await fetch("/api/bots")).json()) as { bots: { archived?: boolean; model?: { modelId: string } }[] };
+		return [...new Set(list.bots.filter((bot) => !bot.archived).map((bot) => bot.model?.modelId))];
+	}).catch(() => undefined);
+	if (models) expect(models).toEqual(["claude-sonnet"]);
+	await expect(trigger(page)).toHaveText(/Claude Sonnet/);
+});

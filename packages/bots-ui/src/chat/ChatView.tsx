@@ -16,6 +16,7 @@ import {
 } from "../icons/index.ts";
 import { BUILT_IN_COMMANDS, commandWords } from "./commands.ts";
 import { ChatNotice, useChatNotice } from "./ChatNotice.tsx";
+import { giveAllBots } from "../bot/all-bots-model.ts";
 import { Button } from "../primitives/Button.tsx";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { BotAvatar, EMOJI_REACTIONS, threadState, useAvatarReaction, useMoment } from "../avatar/BotAvatar.tsx";
@@ -445,6 +446,11 @@ export function Thread({
 				thinking
 				value={chatBot.model}
 				dataRef="composer-model"
+				forAllBots={(model) =>
+					void giveAllBots(store, data?.bots ?? [], model).then((count) =>
+						notify({ text: "All bots use this model now", detail: `${count} changed.`, tone: "success" }),
+					)
+				}
 				onChange={(model) => {
 					if (!model) return;
 					void store.api

@@ -991,3 +991,64 @@
 .kb-memory-sheet .kb-memory {
 	padding: 0;
 }
+
+/* A bot's picker: whether the pick is for this bot or all bots, as a two-way switch above the list. */
+.kb-model-picker__scope {
+	display: flex;
+	gap: var(--kb-space-2);
+	margin: var(--kb-space-6) var(--kb-space-6) 0;
+	padding: var(--kb-space-2);
+	border-radius: var(--kb-radius-full);
+	background-color: color-mix(in srgb, var(--kb-color-text) 6%, transparent);
+}
+.kb-model-picker__scope-option {
+	flex: 1;
+	height: 26px;
+	padding: 0 var(--kb-space-10);
+	border: 0;
+	border-radius: var(--kb-radius-full);
+	background: transparent;
+	color: var(--kb-color-text-secondary);
+	font: inherit;
+	font-size: var(--kb-font-size-sm);
+	cursor: pointer;
+}
+.kb-model-picker__scope-option[aria-checked="true"] {
+	background-color: var(--kb-color-surface);
+	box-shadow: var(--kb-shadow-control);
+	color: var(--kb-color-text);
+}
+
+/* A provider not connected yet, under Connect: its mark, its name, how it stands, and Connect. */
+.kb-model-picker__connect {
+	display: flex;
+	align-items: center;
+	gap: var(--kb-space-8);
+	padding: var(--kb-space-6) var(--kb-space-8);
+}
+.kb-model-picker__connect-name {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	color: var(--kb-color-text);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.kb-model-picker__connect-state {
+	color: var(--kb-color-text-tertiary);
+	font-size: var(--kb-font-size-sm);
+}
+.kb-model-picker__connect-button {
+	height: 26px;
+	padding: 0 var(--kb-space-10);
+	border: 0;
+	border-radius: var(--kb-radius-full);
+	background-color: color-mix(in srgb, var(--kb-color-text) 6%, transparent);
+	color: var(--kb-color-text);
+	font: inherit;
+	font-size: var(--kb-font-size-sm);
+	cursor: pointer;
+}
+.kb-model-picker__connect-button:hover {
+	background-color: color-mix(in srgb, var(--kb-color-text) 10%, transparent);
+}

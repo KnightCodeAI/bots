@@ -2,8 +2,10 @@
 // A popover: a rail of provider marks and Favorites beside the list, a search across every provider, stars kept on the
 // account, and, where a thinking level is stored, its levels in a column of their own. A provider the account reaches
 // through a sign-in (a subscription) wears a badge on its mark, so it stands apart from one reached with an API key.
+// A bot's own picker can apply the pick to all bots ("This bot / All bots"), and providers not connected yet are listed
+// under Connect, as dusk bot's picker does (https://github.com/DuskBotAI/duskbot, used with its maintainer's permission).
 import type { Account, ModelOption, ModelRef } from "@knightcode/bots-protocol";
-import { ChevronDown, Monitor, Star, UserRound } from "../icons/index.ts";
+import { ChevronDown, Monitor, Plus, Star, UserRound } from "../icons/index.ts";
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { cx } from "../primitives/cx.ts";
 import { Popover } from "../primitives/Popover.tsx";
@@ -27,6 +29,9 @@ export const THINKING_LABELS: Record<string, string> = { off: "Off", low: "Low",
 /** A model's name in a list, marked when it cannot read images (screenshots, photos, scanned pages). */
 export const modelLabel = (model: Pick<ModelOption, "name" | "images">) =>
 	model.images ? model.name : `${model.name} · text only`;
+
+/** The rail's tab of providers not connected yet. */
+const CONNECT = "connect";
 
 export const modelKey = (model: Pick<ModelRef, "provider" | "modelId">) => `${model.provider}/${model.modelId}`;
 
@@ -110,6 +115,8 @@ export interface ModelPickerProps {
 	placeholder?: string;
 	/** For screenshot comparisons. */
 	dataRef?: string;
+	/** A bot's own model: the picker offers "All bots" too, which gives every bot the pick through this. */
+	forAllBots?: (model: ModelRef) => void;
 }
 
 /** A trigger like a compact select, opening the model list. */
@@ -122,12 +129,14 @@ export function ModelPicker({
 	none,
 	placeholder = "Choose",
 	dataRef,
+	forAllBots,
 }: ModelPickerProps) {
 	const all = useModels();
 	// The same request useModels reads: "No models yet" only once the list is in, not while it loads.
 	const loaded = useResource("models", (api) => api.listModels({})).data !== undefined;
 	const models = given ?? all;
 	const [open, setOpen] = useState(false);
+	const [scope, setScope] = useState<"bot" | "all">("bot");
 	const current = value ? models.find((m) => modelKey(m) === modelKey(value)) : undefined;
 	if (models.length === 0 && !none && !given && !loaded) return null;
 	if (models.length === 0 && !none)
@@ -185,13 +194,31 @@ export function ModelPicker({
 				</button>
 			}
 		>
+			{forAllBots && (
+				<div className="kb-model-picker__scope" role="radiogroup" aria-label="Apply to">
+					{(["bot", "all"] as const).map((item) => (
+						<button
+							key={item}
+							type="button"
+							role="radio"
+							aria-checked={scope === item}
+							className="kb-model-picker__scope-option"
+							onClick={() => setScope(item)}
+						>
+							{item === "bot" ? "This bot" : "All bots"}
+						</button>
+					))}
+				</div>
+			)}
 			<ModelList
 				models={models}
 				value={value}
 				thinking={thinking}
 				none={none}
+				onConnect={() => setOpen(false)}
 				onPick={(next, close) => {
-					onChange(next);
+					if (forAllBots && scope === "all" && next) forAllBots(next);
+					else onChange(next);
 					if (close) setOpen(false);
 				}}
 			/>
@@ -209,14 +236,22 @@ function ModelList({
 	thinking,
 	none,
 	onPick,
+	onConnect,
 }: {
 	models: ModelOption[];
 	value: ModelRef | null;
 	thinking: boolean;
 	none: string | undefined;
 	onPick: (model: ModelRef | null, close: boolean) => void;
+	/** A provider not connected yet was chosen: the picker closes for its settings. */
+	onConnect: () => void;
 }) {
 	const { favorites, toggle } = useFavoriteModels();
+	// Providers the account could connect, listed under Connect (and in a search), each opening its settings.
+	const { data: providerList } = useResource("providers", (api) => api.listProviders({}));
+	const connectable = (providerList?.providers ?? []).filter(
+		(provider) => provider.status === "available" || provider.status === "reconnect",
+	);
 	const [tab, setTab] = useState(() => initialTab(models, favorites, value));
 	const [query, setQuery] = useState("");
 	const id = useId();
@@ -308,6 +343,13 @@ function ModelList({
 							<ProviderMark provider={item.id} name={item.name} signIn={item.signIn} />
 						</RailTab>
 					))}
+					{connectable.length > 0 && (
+						<RailTab label="Connect a provider" selected={tab === CONNECT} onSelect={() => setTab(CONNECT)}>
+							<span className="kb-provider-mark" aria-hidden>
+								<Plus className="kb-provider-mark__glyph" strokeWidth={1.75} />
+							</span>
+						</RailTab>
+					)}
 				</div>
 			)}
 			<div className="kb-model-picker__main">
@@ -364,7 +406,33 @@ function ModelList({
 							/>
 						);
 					})}
-					{rows.length === 0 && (
+					{(tab === CONNECT || searching) &&
+						connectable
+							.filter((provider) => !searching || provider.name.toLowerCase().includes(query.trim().toLowerCase()))
+							.map((provider) => (
+								<div
+									key={`connect-${provider.provider}`}
+									className="kb-model-picker__row kb-model-picker__connect"
+									role="none"
+								>
+									<ProviderMark provider={provider.provider} name={provider.name} />
+									<span className="kb-model-picker__connect-name">{provider.name}</span>
+									<span className="kb-model-picker__connect-state">
+										{provider.status === "reconnect" ? "Needs reconnecting" : "Not connected"}
+									</span>
+									<button
+										type="button"
+										className="kb-model-picker__connect-button"
+										onClick={() => {
+											onConnect();
+											navigate({ name: "settings", section: "providers" });
+										}}
+									>
+										{provider.status === "reconnect" ? "Reconnect" : "Connect"}
+									</button>
+								</div>
+							))}
+					{rows.length === 0 && tab !== CONNECT && (
 						<p className="kb-model-picker__empty">
 							{searching
 								? "No models found"

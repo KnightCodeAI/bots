@@ -1,6 +1,7 @@
 // A bot's details pane: avatar and name, then Details (routines, model, approvals), Computer, and Advanced (what it made
 // and the rest of its settings, grouped).
 import { ModelPicker } from "../bot/ModelPicker.tsx";
+import { giveAllBots } from "../bot/all-bots-model.ts";
 import { ApiError, type Bot } from "@knightcode/bots-protocol";
 import { useToast } from "../primitives/Toast.tsx";
 import { Pencil, Share, X } from "../icons/index.ts";
@@ -13,7 +14,7 @@ import { AvatarPopover } from "../bot/AvatarEditor.tsx";
 import { exportRecipe } from "../bot/ExportBot.tsx";
 import { ComputerPane } from "../computer/ComputerPane.tsx";
 import { RoutineList } from "../routines/RoutineList.tsx";
-import { BOTS, type BotList, useStore } from "../state/store.ts";
+import { BOTS, type BotList, useBots, useStore } from "../state/store.ts";
 import { PaneAdvanced } from "./PaneAdvanced.tsx";
 import { navigate, type PaneView } from "./routes.ts";
 
@@ -169,6 +170,8 @@ function PaneHead({ bot }: { bot: Bot }) {
 
 function Details({ bot }: { bot: Bot }) {
 	const store = useStore();
+	const modelToast = useToast();
+	const { data: allBots } = useBots();
 	const update = async (patch: Partial<Pick<Bot, "model" | "approvals">>) => {
 		const next = await store.api.updateBot({ botId: bot.id, ...patch });
 		store.set<BotList>(BOTS, (list) => list && { ...list, bots: list.bots.map((b) => (b.id === next.id ? next : b)) });
@@ -186,6 +189,15 @@ function Details({ bot }: { bot: Bot }) {
 							dataRef="settings-control"
 							value={bot.model}
 							onChange={(model) => model && void update({ model })}
+							forAllBots={(model) =>
+								void giveAllBots(store, allBots?.bots ?? [], model).then((count) =>
+									modelToast({
+										text: "All bots use this model now",
+										detail: `${count} changed, and new bots start with it.`,
+										tone: "success",
+									}),
+								)
+							}
 						/>
 					</li>
 					<li className="kb-group__row">

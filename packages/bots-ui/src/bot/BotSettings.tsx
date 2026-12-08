@@ -12,7 +12,9 @@ import { Input, Textarea } from "../primitives/Input.tsx";
 import { Select } from "../primitives/Select.tsx";
 import { Toggle } from "../primitives/Toggle.tsx";
 import { navigate } from "../shell/routes.ts";
-import { BOTS, type BotList, useResource, useStore } from "../state/store.ts";
+import { BOTS, type BotList, useBots, useResource, useStore } from "../state/store.ts";
+import { useToast } from "../primitives/Toast.tsx";
+import { giveAllBots } from "./all-bots-model.ts";
 import { ExportBot } from "./ExportBot.tsx";
 import { InstructionsHistory } from "./InstructionsHistory.tsx";
 import { KnowledgeFiles } from "./KnowledgeFiles.tsx";
@@ -53,6 +55,8 @@ export type SettingsPage =
 export function BotSettings({ bot, onClose, page }: { bot: Bot; onClose?: () => void; page?: SettingsPage }) {
 	const show = (group: SettingsPage) => page === undefined || page === group;
 	const store = useStore();
+	const toast = useToast();
+	const { data: allBots } = useBots();
 	const { data: catalog } = useResource("catalog", (api) => api.listCatalog({}));
 	const connectedApps = (catalog?.entries ?? []).filter((entry) => entry.connection?.status === "connected");
 	const [name, setName] = useState(bot.name);
@@ -155,7 +159,20 @@ export function BotSettings({ bot, onClose, page }: { bot: Bot; onClose?: () => 
 			)}
 			{page === undefined && (
 				<Field label="Model">
-					<ModelPicker thinking value={bot.model} onChange={(model) => model && void update({ model })} />
+					<ModelPicker
+						thinking
+						value={bot.model}
+						onChange={(model) => model && void update({ model })}
+						forAllBots={(model) =>
+							void giveAllBots(store, allBots?.bots ?? [], model).then((count) =>
+								toast({
+									text: "All bots use this model now",
+									detail: `${count} changed, and new bots start with it.`,
+									tone: "success",
+								}),
+							)
+						}
+					/>
 				</Field>
 			)}
 			{show("knowledge") && (
