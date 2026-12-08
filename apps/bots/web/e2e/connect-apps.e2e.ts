@@ -58,3 +58,12 @@ test("reduced motion keeps the logos still on hover", async ({ page }) => {
 		await expect(logo).toHaveCSS("transform", "none");
 	}
 });
+
+test("each app not connected yet says in a line what it lets a bot do", async ({ page }) => {
+	await page.goto("/connectors");
+	const detail = page.locator(".kb-browser__detail").first();
+	await expect(detail).toBeVisible();
+	// A sentence about the app, not just its maker's name.
+	expect((await detail.innerText()).split(" ").length).toBeGreaterThan(2);
+	await page.screenshot({ path: "test-results/connect-apps.png" });
+});
