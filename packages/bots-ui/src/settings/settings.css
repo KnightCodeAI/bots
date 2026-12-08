@@ -1889,7 +1889,105 @@
 	padding: var(--kb-space-10) 14px;
 }
 
-/* Usage: the 14-day chart stays compact above the detail. */
+/* Usage: the 14-day spend card above the detail. The headline is the total, or the day pointed at; the bars are the
+   accent colour, the rest fading while one is pointed at, over faint dashed guides. */
 .kb-usage-chart {
-	max-width: 520px;
+	display: flex;
+	flex-direction: column;
+	gap: var(--kb-space-12);
+	max-width: 560px;
+	padding: var(--kb-space-16);
+	border: 0.5px solid var(--kb-color-border-subtle);
+	border-radius: var(--kb-radius-card);
+	background-color: var(--kb-color-surface);
+}
+.kb-usage-chart__head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: var(--kb-space-12);
+}
+.kb-usage-chart__figure {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+.kb-usage-chart__label,
+.kb-usage-chart__sub {
+	color: var(--kb-color-text-tertiary);
+	font-size: var(--kb-font-size-sm);
+}
+.kb-usage-chart__value {
+	color: var(--kb-color-text);
+	font-size: 28px;
+	font-weight: 600;
+	line-height: 1.15;
+	letter-spacing: -0.02em;
+	font-variant-numeric: tabular-nums;
+}
+.kb-usage-chart__trend {
+	flex-shrink: 0;
+	padding: 3px var(--kb-space-8);
+	border-radius: var(--kb-radius-full);
+	background-color: var(--kb-color-fill);
+	color: var(--kb-color-text-secondary);
+	font-size: var(--kb-font-size-xs);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+/* Spending more reads as a caution, spending less as calm: money out, not a score. */
+.kb-usage-chart__trend[data-trend="up"] {
+	background-color: color-mix(in srgb, var(--kb-color-danger) 12%, transparent);
+	color: var(--kb-color-danger);
+}
+.kb-usage-chart__plot {
+	position: relative;
+	width: 100%;
+	border-radius: var(--kb-radius-sm);
+	outline: none;
+	touch-action: pan-y;
+}
+.kb-usage-chart__plot:focus-visible {
+	box-shadow: 0 0 0 2px var(--kb-color-accent);
+}
+.kb-usage-chart__plot svg {
+	display: block;
+	overflow: visible;
+}
+.kb-usage-chart__guide line {
+	stroke: var(--kb-color-border-subtle);
+	stroke-dasharray: 3 4;
+}
+.kb-usage-chart__guide line[data-base] {
+	stroke: var(--kb-color-border);
+	stroke-dasharray: none;
+}
+.kb-usage-chart__guide text,
+.kb-usage-chart__day {
+	fill: var(--kb-color-text-tertiary);
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+}
+.kb-usage-chart__day[data-pointed] {
+	fill: var(--kb-color-text);
+	font-weight: 600;
+}
+.kb-usage-chart__bar {
+	fill: var(--kb-color-accent);
+	transition:
+		y 520ms cubic-bezier(0.22, 1, 0.36, 1),
+		height 520ms cubic-bezier(0.22, 1, 0.36, 1),
+		opacity 150ms ease-out;
+}
+.kb-usage-chart__bar[data-empty] {
+	fill: var(--kb-color-fill-strong);
+}
+.kb-usage-chart__bar[data-faded] {
+	opacity: 0.3;
+}
+@media (prefers-reduced-motion: reduce) {
+	.kb-usage-chart__bar {
+		transition: opacity 150ms ease-out;
+	}
 }

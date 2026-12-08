@@ -39,9 +39,16 @@ its code in KnightCode Bots, with credit. Parts adapted from it:
 | `apps/bots/computer/bridge/page.ts` (`blockOf`) | `server/browser/cdp/settle.ts` |
 | `packages/bots-adapters/src/bots/owner-cards.ts` (the check watch) | `server/host/human-check-watch.ts` |
 | `packages/bots-ui/src/chat/composer-wrap.ts` | `src/components/composer-wrap.ts` |
-| `packages/bots-ui/src/chat/ComposerGlyphs.tsx` | `src/icons/gravity.ts` (Gravity UI icons, Copyright (c) 2022 YANDEX LLC, MIT License) |
+| `packages/bots-ui/src/chat/ComposerGlyphs.tsx` | `src/icons/gravity.ts` (Gravity UI icons, Copyright (c) 2022 YANDEX LLC, MIT License), `src/icons/drawn.tsx` (the soundwave) |
 | `packages/bots-ui/src/chat/chat.css` (the message bar's buttons and spring) | `src/components/composer-simple.ts`, `src/styles/composer.css` |
 
-The message bar's layout (the mic in Send's place while the box is empty, beside Send once something is typed, and Done
-and Discard while listening) follows dusk bot's `src/components/Composer.tsx`, and a voice call's turn-taking follows
-its "Take turns" calls.
+The message bar's layout (a small mic beside the round button, which is the call's soundwave while the box is empty
+and Send once something is typed, and Done and Discard while listening) follows dusk bot's
+`src/components/Composer.tsx`, and a voice call's turn-taking follows its "Take turns" calls.
+
+## bklit ui
+
+https://github.com/bklit/bklit-ui, MIT License. No code is copied. The usage card in
+`packages/bots-ui/src/usage/UsageChart.tsx` follows the look of its stat cards and bar charts: a headline that becomes
+the day pointed at, a trend badge, rounded bars that grow in, the other bars fading while one is pointed at, and dashed
+guides.
