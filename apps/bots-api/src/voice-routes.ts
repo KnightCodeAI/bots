@@ -1,7 +1,14 @@
 // Voice: talking to bots from the message box or a call, and hearing their replies, with the account's own AI keys.
 // A clip is heard and dropped; spoken audio goes straight back. Without the key a route says which one to add.
-import { NoVoiceKey } from "@knightcode/bots-adapters";
+import { LiveCallBusy, LiveSessionError, NoVoiceKey } from "@knightcode/bots-adapters";
+import type { Database } from "@knightcode/bots-ports";
 import { type Handlers, HttpError } from "./routes.ts";
+
+/** Throws 404 unless the bot is one of the account's. */
+const ownedBot = async (database: Database, accountId: string, botId: string) => {
+	const found = await database.account(accountId, (sql) => sql.query("SELECT 1 FROM bots WHERE id = $1", [botId]));
+	if (found.rows.length === 0) throw new HttpError(404, "not_found", "There is no such bot.");
+};
 
 /** A clip goes up to this size (the speech services' own limit). */
 const CLIP_MAX_BYTES = 25 * 1024 * 1024;
@@ -31,4 +38,20 @@ export const VOICE_HANDLERS: Handlers = {
 		const audio = await voiceCall(() => deps.voice!.speak(principal.accountId, text, voice, speed));
 		return audio ? { audio: Buffer.from(audio).toString("base64") } : {};
 	},
+	startLiveCall: async (deps, principal, { botId, sdp, voice }) => {
+		if (!deps.liveCalls) throw new HttpError(404, "not_found", "Live calls are not set up here.");
+		await ownedBot(deps.database, principal.accountId, botId);
+		try {
+			const started = await deps.liveCalls.start({ accountId: principal.accountId, botId, sdp, ...(voice ? { voice } : {}) });
+			return { callId: started.call.callId, sdp: started.sdp };
+		} catch (error) {
+			if (error instanceof LiveCallBusy) throw new HttpError(409, "busy", error.message);
+			if (error instanceof LiveSessionError)
+				throw new HttpError(error.status, error.status === 409 ? "no_voice_key" : "live_failed", error.message);
+			throw error;
+		}
+	},
+	endLiveCall: async (deps, principal, { callId }) => ({
+		ended: deps.liveCalls?.end(principal.accountId, callId) !== undefined,
+	}),
 };

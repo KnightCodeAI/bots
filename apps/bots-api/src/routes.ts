@@ -2,7 +2,7 @@
 // sent to the account's open apps as an event.
 import type { Bot, RouteName, RouteRequest, RouteResponse, SignInState } from "@knightcode/bots-protocol";
 import { onboarding, readAccount, updateAccount, AccountState, listSecurityEvents, recordSecurityEvent } from "@knightcode/bots-core/account";
-import { type BotInboxConfig, type BotsVoice, resolveInboxItem, setPaused, wakeBot, wakeRun } from "@knightcode/bots-adapters";
+import { type BotInboxConfig, type BotsVoice, type LiveCalls, resolveInboxItem, setPaused, wakeBot, wakeRun } from "@knightcode/bots-adapters";
 import { claimHandle, issueTicket, listDevices, type Principal, signOutDevices } from "@knightcode/bots-core/auth";
 import { ApiKeyError, createApiKey, listApiKeys, listApiTasks, revokeApiKey } from "@knightcode/bots-core/api";
 import {
@@ -105,6 +105,8 @@ async function refuseUnknownModel(deps: RouteDependencies, principal: Principal,
 export interface RouteDependencies {
 	/** Talking to bots and hearing them: speech heard and spoken with the account's own AI keys. */
 	voice?: BotsVoice;
+	/** Live calls this process holds (WebRTC to the voice model, the bot doing the work). */
+	liveCalls?: LiveCalls;
 	pool: pg.Pool;
 	database: Database;
 	sessionSecret: string;

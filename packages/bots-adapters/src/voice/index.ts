@@ -5,6 +5,9 @@ import type { CredentialStore } from "@knightcode/ai";
 import { speakable } from "@knightcode/bots-core/voice";
 import { hearingProvider, transcribeAudio } from "../meetings/transcribe.ts";
 
+export { LiveCallBusy, LiveCalls, type LiveCallsDeps } from "./live-calls.ts";
+export { LiveSessionError } from "./live-call.ts";
+
 /** The voices OpenAI's speech model offers; the first is the default. */
 export const VOICES = [
 	"marin",
@@ -51,6 +54,8 @@ export function voice(config: VoiceConfig) {
 				voices: VOICES,
 			};
 		},
+		/** The owner's OpenAI key, for a live call's session (it stays on the server). */
+		liveKey: async (accountId: string) => openAiKey(config.credentials(accountId)),
 		/** The words of one spoken clip. */
 		async transcribe(accountId: string, body: Uint8Array, mime: string, language?: string): Promise<string> {
 			if (!(await hearingProvider(config, accountId)))

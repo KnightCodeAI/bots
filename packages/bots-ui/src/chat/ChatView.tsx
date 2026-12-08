@@ -23,8 +23,9 @@ import { blankBot, firstTasks } from "./BotIntro.tsx";
 import { AnswerSend } from "./rich/AnswerCard.tsx";
 import { uploadPicked } from "./upload.ts";
 import { clipToBase64 } from "./voice/recorder.ts";
-import { heardIn, spokenWith } from "./voice/prefs.ts";
+import { heardIn, spokenWith, useVoicePrefs } from "./voice/prefs.ts";
 import { speak } from "./voice/speaker.ts";
+import { LiveCallBar } from "./voice/LiveCallBar.tsx";
 import { VoiceCallBar } from "./voice/VoiceCallBar.tsx";
 import { ModelPicker, useModels } from "../bot/ModelPicker.tsx";
 import { answeringInRoutine, chatOnly, repliesAfter, runOfLastAnswer } from "../routines/conversation.ts";
@@ -236,6 +237,12 @@ export function Thread({
 	const [historyOpen, setHistoryOpen] = useState(false);
 	// On a voice call with this chat's bot: the call bar stands in for the message box.
 	const [calling, setCalling] = useState(false);
+	// A bot set to live calls rings live, unless the owner chose to take turns for this call (no OpenAI key).
+	const liveCalls = useVoicePrefs(botId).call === "live";
+	const [turnsThisCall, setTurnsThisCall] = useState(false);
+	useEffect(() => {
+		if (!calling) setTurnsThisCall(false);
+	}, [calling]);
 	useEffect(() => setHistoryOpen(false), [botId]);
 	const [atBottom, setAtBottom] = useState(true);
 	const jumpToLatest = () =>
@@ -484,7 +491,9 @@ export function Thread({
 					/>
 				)}
 				{below}
-				{calling && callBot ? (
+				{calling && callBot && liveCalls && !turnsThisCall ? (
+					<LiveCallBar bot={callBot} onEnd={() => setCalling(false)} onTakeTurns={() => setTurnsThisCall(true)} />
+				) : calling && callBot ? (
 					<VoiceCallBar
 						bot={callBot}
 						view={view}

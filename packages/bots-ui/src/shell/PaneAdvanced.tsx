@@ -98,6 +98,18 @@ export function PaneAdvanced({ bot, page: opened }: { bot: Bot; page?: SettingsP
 						]}
 					/>
 				</Row>
+				<Row label="Calls">
+					<Select
+						label="Calls"
+						dataRef="call-mode"
+						value={voice.call ?? "turns"}
+						onValueChange={(next) => setVoicePrefs(bot.id, { call: next === "live" ? "live" : undefined })}
+						options={[
+							{ value: "turns", label: "Take turns" },
+							{ value: "live", label: "Live (OpenAI)" },
+						]}
+					/>
+				</Row>
 			</Group>
 			<Group title="This bot">
 				<Link label="Name and role" value={bot.purpose ? "Set" : "Not set"} onOpen={() => setPage("about")} />

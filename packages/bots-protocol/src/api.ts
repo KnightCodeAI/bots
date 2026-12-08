@@ -644,6 +644,22 @@ export const ROUTES = [
 		Obj({ text: Type.String(), voice: Opt(Type.String()), speed: Opt(Type.Number()) }),
 		Obj({ /** Base64 MP3. */ audio: Opt(Type.String()) }),
 	),
+	// A live call: the browser's WebRTC offer goes in, the session's answer comes back; the owner's OpenAI key stays on
+	// the server, which hands what the owner says to the bot and its answers to the voice.
+	route(
+		"startLiveCall",
+		"POST",
+		"/api/bots/:botId/live-call",
+		Obj({ botId: Id, sdp: Type.String({ maxLength: 65_536 }), voice: Opt(Type.String({ maxLength: 40 })) }),
+		Obj({ callId: Type.String(), sdp: Type.String() }),
+	),
+	route(
+		"endLiveCall",
+		"POST",
+		"/api/live-call/end",
+		Obj({ callId: Type.String({ maxLength: 120 }) }),
+		Obj({ ended: Type.Boolean() }),
+	),
 	route(
 		"uploadFile",
 		"POST",

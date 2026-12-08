@@ -9,6 +9,8 @@ export interface VoicePrefs {
 	speed?: number;
 	/** A language code ("en", "hi"); unset is this browser's language. */
 	language?: string;
+	/** How a call goes: taking turns (the default), or live, talking over each other with OpenAI's live voice. */
+	call?: "live";
 }
 
 /** The voices the speech service offers (OpenAI's), the first its default. */

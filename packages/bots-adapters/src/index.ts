@@ -21,6 +21,10 @@ export { chartPng, replyWithCharts } from "./channels/charts.ts";
 export { type EventSettings, eventSettingsFrom } from "./routines/settings.ts";
 export {
 	type BotsVoice,
+	LiveCallBusy,
+	LiveCalls,
+	type LiveCallsDeps,
+	LiveSessionError,
 	NoVoiceKey,
 	SPEAK_MAX_CHARS,
 	type Voice,

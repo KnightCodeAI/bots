@@ -1006,6 +1006,15 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 		voiceStatus: () => ({ hears: true, speaks: false, voices: [] }),
 		transcribeVoice: () => ({ text: "This is what I said out loud." }),
 		speakText: () => ({}),
+		// The fake has no voice service: a live call is refused as without a key.
+		startLiveCall: () => {
+			throw new FakeHttpError(
+				409,
+				"no_voice_key",
+				"Live calls use your own OpenAI key. Add it in Settings, AI providers.",
+			);
+		},
+		endLiveCall: () => ({ ended: false }),
 		uploadFile: ({ data, ...meta }) => {
 			const file = { id: newId("file"), ...meta, size: Math.floor((data.length * 3) / 4), createdAt: now() };
 			state.files.push(file);

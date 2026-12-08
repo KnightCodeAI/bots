@@ -34,22 +34,23 @@ import {
 	wakeRun,
 	webSignIns,
 	voice,
+	LiveCalls,
 } from "@knightcode/bots-adapters";
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import { recordSecurityEvent } from "@knightcode/bots-core/account";
 import { answerClientApproval, botApprovals } from "@knightcode/bots-core/approvals";
-import { COMPUTER_DENIED_NOTE } from "@knightcode/bots-core/threads";
+import { COMPUTER_DENIED_NOTE, viewOfFrames } from "@knightcode/bots-core/threads";
 import { groupOf } from "@knightcode/bots-core/groups";
 import { withAttachedFiles } from "@knightcode/bots-core/files";
 import { mailEvent } from "@knightcode/bots-core/routines";
 import { sessionLive, verifyTicket } from "@knightcode/bots-core/auth";
 import type { FakeSeed } from "@knightcode/bots-protocol";
 import { importSeed } from "./dev-seed.ts";
-import { accountBotIds, accountModels, BotError } from "@knightcode/bots-core/bots";
+import { accountBotIds, accountModels, BotError, SettingsStore } from "@knightcode/bots-core/bots";
 import { accountCredentials, signedInToProvider } from "@knightcode/bots-core/vault";
 import { type AccountConnectors, type ConnectorsConfig, REVOKE_RETRY_MS } from "@knightcode/bots-core/connectors";
 import { jobKeys } from "@knightcode/bots-ports";
-import { scopedDatabase } from "@knightcode/bots-db";
+import { framesSince, scopedDatabase } from "@knightcode/bots-db";
 import { createApp } from "./app.ts";
 import { holdDiscordGateway, meetingStatus } from "@knightcode/bots-adapters";
 import { type ChatAppRouting, type RouteJudge } from "@knightcode/bots-core/channels";
@@ -283,6 +284,44 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		cards: { database, inbox: { pool, database, jobs: composition.jobs, ...push }, computers, tellBot },
 		computers,
 	};
+	// Live calls: the voice model talks with the owner over WebRTC; each request it hands over goes to the bot as the
+	// owner's message, and the bot's answer goes back for the voice to say.
+	const liveCalls = new LiveCalls({
+		apiBase: composition.meetings?.transcribeUrl ?? "https://api.openai.com/v1",
+		key: (accountId) => speech.liveKey(accountId),
+		bot: async (accountId, botId) => {
+			const settings = await database.account(accountId, async (sql) => {
+				const found = await sql.query("SELECT 1 FROM bots WHERE id = $1", [botId]);
+				return found.rows.length ? new SettingsStore(sql, accountId, botId).read() : undefined;
+			});
+			if (!settings) return undefined;
+			const view = viewOfFrames(await framesSince(pool, accountId, botId, undefined));
+			const history = view.entries.flatMap((entry) =>
+				entry.kind === "message" && entry.text.trim() ? [{ role: entry.role === "user" ? ("user" as const) : ("assistant" as const), text: entry.text }] : [],
+			);
+			return { bot: { name: settings.name, purpose: settings.purpose }, history };
+		},
+		ask: async (accountId, botId, text) => {
+			const before = Date.now();
+			await botFrame(work, { accountId }, botId, { type: "submit", botId, text, requestId: `live-${crypto.randomUUID()}` });
+			// The answer: the bot's messages after these words, once its run is over; none when it stopped for the owner.
+			let ran = false;
+			for (const deadline = before + 10 * 60_000; Date.now() < deadline; ) {
+				await new Promise((resolve) => setTimeout(resolve, 750));
+				const view = viewOfFrames(await framesSince(pool, accountId, botId, undefined));
+				const mine = view.entries.findLastIndex((entry) => entry.kind === "message" && entry.role === "user" && entry.text.trim() === text.trim());
+				if (mine < 0) continue;
+				if (view.running) {
+					ran = true;
+					continue;
+				}
+				const said = view.entries.slice(mine + 1).flatMap((entry) => (entry.kind === "message" && entry.role === "assistant" && entry.text.trim() ? [entry.text] : []));
+				if (said.length) return said.join("\n\n");
+				if (ran || Date.now() - before > 15_000) return undefined;
+			}
+			return undefined;
+		},
+	});
 
 	const app = createApp({
 		pool,
@@ -444,6 +483,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 			desktopOrigin: composition.desktopOrigin,
 			// The meetings' transcription address stands in for the speech services in tests, as it does for recordings.
 			voice: speech,
+			liveCalls,
 			devRoutes: composition.devRoutes,
 			...(composition.devRoutes
 				? {

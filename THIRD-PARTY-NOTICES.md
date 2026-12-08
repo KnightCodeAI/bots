@@ -21,6 +21,9 @@ its code in KnightCode Bots, with credit. Parts adapted from it:
 | `packages/bots-ui/src/routines/RoutineEditor.tsx` (the short form) | `src/components/routines/RoutineForm.tsx` |
 | `packages/bots-ui/src/shell/PaneAdvanced.tsx` (layout) | `src/components/bot-panel/AdvancedTab.tsx` |
 | `packages/bots-ui/src/chat/BotIntro.tsx` (the first question) | `src/components/SetupOffer.tsx`, `server/initial-greeting.ts` |
+| `packages/bots-adapters/src/voice/live-call.ts` | `server/live-call.ts` |
+| `packages/bots-adapters/src/voice/live-calls.ts` | `server/live-call-controller.ts` |
+| `packages/bots-ui/src/chat/voice/LiveCallBar.tsx` | `src/lib/live-call-media.ts` |
 | `packages/bots-ui/src/chat/voice/recorder.ts` | `src/lib/fish-speech.ts` |
 | `packages/bots-ui/src/chat/voice/VoiceStrip.tsx` | `src/components/ComposerVoiceStrip.tsx` |
 | `packages/bots-ui/src/chat/voice/VoiceCallBar.tsx` (layout) | `src/components/VoiceCallBar.tsx` |
