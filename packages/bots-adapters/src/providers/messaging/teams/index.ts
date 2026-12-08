@@ -135,6 +135,9 @@ export function teams(config: TeamsConfig, database: Database) {
 							},
 						],
 					}).catch(() => undefined);
+				// Teams bots cannot attach sound inline: a voice note is said in words.
+				for (const audio of message.audio ?? [])
+					await post(link.externalChat, { text: audio.fallback }).catch(() => undefined);
 			} catch (error) {
 				return { ok: false, error: error instanceof Error ? error.message : String(error), retryable: true };
 			}

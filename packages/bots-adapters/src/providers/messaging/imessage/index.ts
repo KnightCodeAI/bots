@@ -84,6 +84,8 @@ export function imessage(edges: {
 				}
 				for (const image of message.images ?? [])
 					await sendText(link.accountId, guidOf(link.externalChat), image.fallback).catch(() => undefined);
+				for (const audio of message.audio ?? [])
+					await sendText(link.accountId, guidOf(link.externalChat), audio.fallback).catch(() => undefined);
 				return { ok: true };
 			} catch (error) {
 				return { ok: false, error: error instanceof Error ? error.message : String(error), retryable: true };

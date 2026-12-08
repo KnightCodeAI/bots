@@ -95,6 +95,26 @@ export function whatsapp(config: WhatsAppConfig) {
 				await send(link.externalChat, { type: "text", text: { body: image.fallback.slice(0, LIMIT) } }).catch(
 					() => undefined,
 				);
+			// A voice note is uploaded first, then sent by its media id; one that cannot go is said in words.
+			for (const audio of message.audio ?? []) {
+				const form = new FormData();
+				form.set("messaging_product", "whatsapp");
+				form.set("type", audio.mime);
+				form.set("file", new Blob([audio.bytes as BlobPart], { type: audio.mime }), audio.name);
+				const uploaded = await fetch(`${graph}/${config.phoneNumberId}/media`, {
+					method: "POST",
+					headers: { authorization: `Bearer ${config.accessToken}` },
+					body: form,
+				}).catch(() => undefined);
+				const id = uploaded?.ok ? ((await uploaded.json()) as { id?: string }).id : undefined;
+				const sent = id
+					? await send(link.externalChat, { type: "audio", audio: { id } }).catch(() => undefined)
+					: undefined;
+				if (!sent?.ok)
+					await send(link.externalChat, { type: "text", text: { body: audio.fallback.slice(0, LIMIT) } }).catch(
+						() => undefined,
+					);
+			}
 			return { ok: true, ...(first ? { messageId: first } : {}) };
 		},
 	};

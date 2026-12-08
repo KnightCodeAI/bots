@@ -117,7 +117,12 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 			}),
 		notice: (channel, externalChat, text) => channels.chatNotice(channel, externalChat, text),
 	};
-	const botChannels = { senders: channels.senders, appOrigin: composition.appOrigin, mailDomain: composition.channels.mailDomain };
+	const botChannels = {
+		senders: channels.senders,
+		appOrigin: composition.appOrigin,
+		mailDomain: composition.channels.mailDomain,
+		voiceNotes: { database, storage: composition.storage, kek: composition.kek },
+	};
 	const push = composition.push ? { push: composition.push } : {};
 	const routines: BotRoutinesConfig = { pool, database, runner: () => runnerRef!, jobs: composition.jobs, ...push };
 	// Automatic preparation: set after the connectors below, which its app sources read.

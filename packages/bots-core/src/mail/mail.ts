@@ -12,6 +12,7 @@ import type {
 	ChannelLink,
 	ChannelOutbound,
 	ChannelSender,
+	OutboundAudio,
 	OutboundImage,
 } from "../channels/contract.ts";
 
@@ -288,6 +289,8 @@ export async function sendMail(
 		replyTo?: string;
 		references?: string[];
 		images?: OutboundImage[];
+		/** Voice notes, attached as sound files. */
+		audio?: OutboundAudio[];
 		/** Where replies go (Reply-To, a bare address), when not to `from`. */
 		replyAddress?: string;
 	},
@@ -301,11 +304,21 @@ export async function sendMail(
 		from: input.from,
 		subject: input.subject,
 		// A mail of only pictures still says what they are.
-		text: input.text.trim() || (input.images ?? []).map((image) => `[Chart: ${image.alt}]`).join("\n"),
+		text:
+			input.text.trim() ||
+			[
+				...(input.images ?? []).map((image) => `[Chart: ${image.alt}]`),
+				...(input.audio ?? []).map(() => "[Voice note attached]"),
+			].join("\n"),
 		headers: { "Message-ID": id, ...threadHeaders(input.replyTo, input.references) },
 		...(input.replyAddress ? { replyTo: input.replyAddress } : {}),
-		...(input.images?.length
-			? { attachments: input.images.map((image) => ({ filename: image.name, type: "image/png", content: image.png })) }
+		...(input.images?.length || input.audio?.length
+			? {
+					attachments: [
+						...(input.images ?? []).map((image) => ({ filename: image.name, type: "image/png", content: image.png })),
+						...(input.audio ?? []).map((audio) => ({ filename: audio.name, type: audio.mime, content: audio.bytes })),
+					],
+				}
 			: {}),
 	});
 	// A provider that gives its own Message-ID: replies carry that one.
@@ -393,6 +406,7 @@ export function emailSender(config: MailConfig): ChannelSender {
 				subject,
 				text: message.text,
 				...(message.images?.length ? { images: message.images } : {}),
+				...(message.audio?.length ? { audio: message.audio } : {}),
 				...(message.replyTo ? { replyTo: message.replyTo } : {}),
 				...(message.references ? { references: message.references } : {}),
 			});

@@ -22,6 +22,7 @@ export {
 	type InboundAttachment,
 	type InboundMessage,
 	notSetUp,
+	type OutboundAudio,
 	type OutboundImage,
 	type StoredLink,
 } from "./contract.ts";
@@ -69,6 +70,7 @@ export {
 	channelRequestId,
 	CHANNEL_TITLES,
 	pendingReplies,
+	voiceNotesSince,
 	progressLine,
 	recordChannelReply,
 	replyAdmitted,

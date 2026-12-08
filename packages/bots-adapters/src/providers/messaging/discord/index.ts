@@ -130,6 +130,21 @@ export function discord(config: DiscordConfig, database: Database) {
 						() => undefined,
 					);
 			}
+			// A voice note goes as a sound file, which Discord plays in place.
+			for (const audio of message.audio ?? []) {
+				const form = new FormData();
+				form.set("payload_json", JSON.stringify({ allowed_mentions: { parse: [] } }));
+				form.set("files[0]", new Blob([audio.bytes as BlobPart], { type: audio.mime }), audio.name);
+				const sent = await fetch(`${api}/channels/${channel}/messages`, {
+					method: "POST",
+					headers: { authorization: headers.authorization },
+					body: form,
+				}).catch(() => undefined);
+				if (!sent?.ok)
+					await post(channel, { content: audio.fallback.slice(0, LIMIT), allowed_mentions: { parse: [] } }).catch(
+						() => undefined,
+					);
+			}
 			return { ok: true, ...(first ? { messageId: first } : {}) };
 		},
 	};

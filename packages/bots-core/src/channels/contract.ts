@@ -78,11 +78,21 @@ export interface OutboundImage {
 	fallback: string;
 }
 
+/** A voice note to send with a message, and the text to send in its place where sound cannot go. */
+export interface OutboundAudio {
+	name: string;
+	mime: string;
+	bytes: Uint8Array;
+	fallback: string;
+}
+
 /** A reply or a message to send on a channel. */
 export interface ChannelOutbound {
 	text: string;
 	/** Pictures to send with it (a bot's charts). One that cannot be delivered is sent as its `fallback` text. */
 	images?: OutboundImage[];
+	/** Voice notes the bot made for it: sent as sound where the app takes it, otherwise as their `fallback` text. */
+	audio?: OutboundAudio[];
 	/** Reply to this message (keeps email threads and Telegram replies together). */
 	replyTo?: string;
 	references?: string[];

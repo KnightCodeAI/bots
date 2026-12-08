@@ -24,6 +24,7 @@ const read = (request: IncomingMessage) =>
 export async function startTelegram(): Promise<{ url: string; close(): Promise<void> }> {
 	const sent: { chat_id: string | number; text: string; reply_parameters?: { message_id: number } }[] = [];
 	const photos: { chat_id: string; caption: string; name: string; bytes: number; png: boolean }[] = [];
+	const voices: { chat_id: string; name: string; mime: string; body: string }[] = [];
 	let nextId = 1000;
 	/** Files a test put here for its updates to carry (by file id), and the speech-to-text calls made. */
 	const files = new Map<string, Buffer>();
@@ -51,6 +52,19 @@ export async function startTelegram(): Promise<{ url: string; close(): Promise<v
 		if (request.method === "POST" && url.pathname === "/audio/transcriptions") {
 			transcriptions.push({ auth: request.headers.authorization, bytes: (await readBytes(request)).length });
 			return json(200, { text: "Remind me to call Dana at five." });
+		}
+		// Text to speech (OpenAI's shape), for a bot's voice notes.
+		if (request.method === "POST" && url.pathname === "/audio/speech") {
+			await readBytes(request);
+			return void response.writeHead(200, { "content-type": "audio/mpeg" }).end(Buffer.from("ID3 fake mp3"));
+		}
+		if (request.method === "GET" && url.pathname === "/test/voices") return json(200, voices);
+		if (request.method === "POST" && url.pathname === `/bot${TELEGRAM_TEST_TOKEN}/sendVoice`) {
+			const text = new TextDecoder("latin1").decode(await readBytes(request));
+			const chat = /name="chat_id"\r\n\r\n([^\r]*)/.exec(text)?.[1] ?? "";
+			const part = /name="voice"; filename="([^"]*)"\r\nContent-Type: ([^\r]*)\r\n\r\n([\s\S]*?)\r\n--/.exec(text);
+			voices.push({ chat_id: chat, name: part?.[1] ?? "", mime: part?.[2] ?? "", body: part?.[3] ?? "" });
+			return json(200, { ok: true, result: { message_id: nextId++, chat: { id: chat } } });
 		}
 		if (request.method === "GET" && url.pathname === "/test/photos") return json(200, photos);
 		if (url.pathname === `/bot${TELEGRAM_TEST_TOKEN}/getMe`) return json(200, { ok: true, result: { id: 123456, is_bot: true, username: "KC_Test_Bot" } });

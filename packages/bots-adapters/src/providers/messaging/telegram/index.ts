@@ -155,6 +155,18 @@ export function telegram(config: TelegramConfig) {
 				// The picture did not go: its data goes as text instead.
 				await notice(link.externalChat, image.fallback.slice(0, LIMIT)).catch(() => undefined);
 			}
+			// A voice note plays as one (Telegram takes MP3 as a voice message); one that cannot go is said in words.
+			for (const audio of message.audio ?? []) {
+				const form = new FormData();
+				form.set("chat_id", link.externalChat);
+				form.set("voice", new Blob([audio.bytes as BlobPart], { type: audio.mime }), audio.name);
+				const sent = await fetch(api("sendVoice"), { method: "POST", body: form }).catch(() => undefined);
+				if (sent?.ok) {
+					first ??= String(((await sent.json()) as { result?: { message_id?: number } }).result?.message_id ?? "");
+					continue;
+				}
+				await notice(link.externalChat, audio.fallback.slice(0, LIMIT)).catch(() => undefined);
+			}
 			return { ok: true, ...(first ? { messageId: first } : {}) };
 		},
 	};

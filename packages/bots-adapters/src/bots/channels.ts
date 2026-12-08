@@ -21,7 +21,9 @@ import {
 	CHANNEL_TITLES,
 	channelRules,
 	type InboundMessage,
+	type OutboundAudio,
 	pendingReplies,
+	voiceNotesSince,
 	recordChannelReply,
 	replyAdmitted,
 	replyAfterCard,
@@ -31,6 +33,7 @@ import {
 	waitingNotice,
 } from "@knightcode/bots-core/channels";
 import { isQuiet } from "@knightcode/bots-core/threads";
+import { type FileStore, getFile } from "@knightcode/bots-core/files";
 import { capName, capResets, reachedCap } from "@knightcode/bots-core/billing";
 import { noteCap } from "./caps.ts";
 import { type ChannelFilesConfig, receiveChannelFiles } from "./channel-files.ts";
@@ -62,6 +65,8 @@ export interface BotChannelsConfig {
 	mailDomain?: string;
 	/** Where a chat message's files are kept and its voice notes heard; without it they are only named. */
 	files?: ChannelFilesConfig;
+	/** Where the bot's own voice notes are read, to send on with its answers; without it they stay in the app. */
+	voiceNotes?: FileStore;
 }
 
 /** Hands a chat's message to its bot: the chat waits for the answer, the message is committed and the bot woken. */
@@ -277,7 +282,7 @@ export async function deliverReplies(database: Database, config: BotChannelsConf
 	if (pending.length === 0) return;
 	const root = await harness.root(context);
 	let again = false;
-	for (const row of pending) {
+	for (const [index, row] of pending.entries()) {
 		const submission = await harness.submission(row.submissionId as never, context);
 		const record = submission ? await submission.status(context) : undefined;
 		if (record && record.status !== "done" && record.status !== "unanswered") continue;
@@ -290,9 +295,11 @@ export async function deliverReplies(database: Database, config: BotChannelsConf
 			.filter((block) => block.type === "text")
 			.map((block) => block.text)
 			.join("");
+		// Voice notes the bot made while answering go to the chat too, as sound where the app takes it.
+		const audio = answer ? await voiceNotesFor(database, config, bot, row, pending[index + 1]?.createdAt) : [];
 		// A run that ended without words stopped for the owner (a card): the chat hears the answer of the run their
-		// answer starts.
-		if (answer && !text) {
+		// answer starts. One that answered with a voice note alone did answer.
+		if (answer && !text && audio.length === 0) {
 			// The owner's answer may already have started (and ended) that run: then its answer is delivered now.
 			if (
 				(await database.account(accountId, (sql) => waitAfterCard(sql, botId, row.requestId, row.submissionId))) ===
@@ -304,7 +311,7 @@ export async function deliverReplies(database: Database, config: BotChannelsConf
 		await database.account(accountId, (sql) => replyDone(sql, botId, row.requestId));
 		// PASS is the bot choosing to stay quiet (a room it only listens in): nothing is sent. Work sent through the API
 		// still hears that the run ended, without words.
-		if (!answer || !text || isQuiet(text)) {
+		if (!answer || ((!text || isQuiet(text)) && audio.length === 0)) {
 			if (row.link.channel === "api")
 				await config.senders.api
 					.send(row.link, { text: "", purpose: "reply" })
@@ -313,12 +320,16 @@ export async function deliverReplies(database: Database, config: BotChannelsConf
 		}
 		// These apps cannot draw a chart block: each becomes a picture (or its data as text).
 		// Work sent through the API keeps the answer as written, chart blocks and all.
+		const said = isQuiet(text) ? "" : text;
 		const reply =
-			row.link.channel === "api" ? { text, images: [] } : await replyWithCharts(text, row.link.channel === "email");
+			row.link.channel === "api"
+				? { text: said, images: [] }
+				: await replyWithCharts(said, row.link.channel === "email");
 		const sent = await config.senders[row.link.channel]
 			.send(row.link, {
 				text: reply.text,
 				...(reply.images.length ? { images: reply.images } : {}),
+				...(audio.length && row.link.channel !== "api" ? { audio } : {}),
 				...(row.replyTo ? { replyTo: row.replyTo } : {}),
 				...(row.references ? { references: row.references } : {}),
 				...(row.subject ? { subject: row.subject } : {}),
@@ -328,6 +339,32 @@ export async function deliverReplies(database: Database, config: BotChannelsConf
 		if (!sent.ok) console.error(`bot ${botId}: the ${row.link.channel} reply was not sent: ${sent.error}`);
 	}
 	if (again) await deliverReplies(database, config, bot);
+}
+
+/** The voice notes a run answering `row` posted in the bot's chat, read from the owner's files to send on. */
+async function voiceNotesFor(
+	database: Database,
+	config: BotChannelsConfig,
+	bot: RunningBot,
+	row: { createdAt?: number },
+	until: number | undefined,
+): Promise<OutboundAudio[]> {
+	if (!config.voiceNotes || row.createdAt === undefined) return [];
+	const { accountId, botId } = bot;
+	const notes = await database.account(accountId, (sql) => voiceNotesSince(sql, botId, row.createdAt!, until));
+	const where = `${config.appOrigin}/bots/${encodeURIComponent(botId)}`;
+	const audio: OutboundAudio[] = [];
+	for (const note of notes) {
+		const file = await getFile(config.voiceNotes, accountId, note.id).catch(() => undefined);
+		if (file)
+			audio.push({
+				name: note.name,
+				mime: note.mime,
+				bytes: file.body,
+				fallback: `A voice note: play it in the app, ${where}`,
+			});
+	}
+	return audio;
 }
 
 /** A card now waits for the owner: a chat app waiting on this bot, which cannot show the card, is told where to answer. */

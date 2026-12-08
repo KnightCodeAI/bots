@@ -132,6 +132,9 @@ export function googleChat(config: GoogleChatConfig, database: Database) {
 				}
 				for (const image of message.images ?? [])
 					await post(link.externalChat, image.fallback.slice(0, LIMIT)).catch(() => undefined);
+				// Google Chat bots cannot send sound: a voice note is said in words.
+				for (const audio of message.audio ?? [])
+					await post(link.externalChat, audio.fallback.slice(0, LIMIT)).catch(() => undefined);
 			} catch (error) {
 				return { ok: false, error: error instanceof Error ? error.message : String(error), retryable: true };
 			}

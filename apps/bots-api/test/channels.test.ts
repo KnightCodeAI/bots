@@ -123,6 +123,19 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		expect(kept.rows.map((row) => row.mime)).toEqual(["audio/ogg", "audio/ogg", "image/jpeg"]);
 	}, 90_000);
 
+	it("sends a voice note the bot made while answering to the chat as a voice message, even with no words beside it", async () => {
+		const { client, bot, accountId } = await owner("Speaker");
+		await setLink(accountId, bot.id, "telegram", "567");
+		expect((await client.post("/api/providers/openai", { apiKey: "sk-test-speak" })).status).toBe(200);
+		await answering("Speaker", [{ tool: "tool_search", args: { query: "send_voice_note" } }, { tool: "send_voice_note", args: { text: "Morning! Nothing urgent today." } }, "PASS"]);
+		await postTelegramUpdate(front, 567, "send me a voice note");
+		const voices = async () => ((await (await fetch(`${telegram.url}/test/voices`)).json()) as { chat_id: string; name: string; mime: string; body: string }[]).filter((voice) => voice.chat_id === "567");
+		await expect.poll(async () => (await voices()).length, { timeout: 30_000 }).toBe(1);
+		expect((await voices())[0]).toMatchObject({ name: expect.stringMatching(/^Voice note .+\.mp3$/), mime: "audio/mpeg", body: "ID3 fake mp3" });
+		// Its answer was PASS: no text went with it.
+		expect((await telegramSent(567)).filter((message) => message.text === "PASS")).toEqual([]);
+	}, 90_000);
+
 	it("answers the owner's /status, /stop and /help in a chat at once, without the bot's model", async () => {
 		const { bot, accountId } = await owner("Commander");
 		await setLink(accountId, bot.id, "telegram", "561");

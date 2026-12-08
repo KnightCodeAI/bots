@@ -84,7 +84,12 @@ export async function composeWorker(env: Readonly<Record<string, string | undefi
 	// signs, runs in bots-api.
 	const channelSettings = channelSettingsFrom(env);
 	const channels = openChannels(channelSettings, { database: scoped, kek, sessionSecret: env.SESSION_SECRET?.trim() ?? "", appOrigin });
-	const botChannels = { senders: channels.senders, appOrigin, mailDomain: channelSettings.mailDomain };
+	const botChannels = {
+		senders: channels.senders,
+		appOrigin,
+		mailDomain: channelSettings.mailDomain,
+		voiceNotes: { database: scoped, storage, kek },
+	};
 	const { sandboxOrigin: _sandbox, panelAncestors: _ancestors, ...edges } = connectorSettingsFrom(env, appOrigin);
 	const connectorConfig = {
 		...edges,
