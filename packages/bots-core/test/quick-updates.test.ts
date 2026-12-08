@@ -3,7 +3,7 @@
 // line becomes a short ack from the rotation.
 import { describe, expect, it } from "vitest";
 import { talkText } from "../src/bots/talking.ts";
-import { cleanBeat, dueBeat, generalAck, GENERAL_ACKS } from "../src/threads/quick-updates.ts";
+import { cleanBeat, dueBeat, generalAck, GENERAL_ACKS, repeats } from "../src/threads/quick-updates.ts";
 
 const base = {
 	elapsedMs: 0,
@@ -20,6 +20,8 @@ describe("when a quick update goes out", () => {
 		expect(dueBeat({ ...base, elapsedMs: 4_000, working: true })).toBe("ack");
 		expect(dueBeat({ ...base, elapsedMs: 6_000 })).toBe("ack");
 		expect(dueBeat({ ...base, elapsedMs: 16_000, working: true, sent: ["ack"] })).toBe("plan");
+		// An ack that named the goal is not followed by a second line saying it again.
+		expect(dueBeat({ ...base, elapsedMs: 16_000, working: true, sent: ["ack"], ackSaidGoal: true })).toBeUndefined();
 		expect(dueBeat({ ...base, elapsedMs: 90_000, quietMs: 61_000, working: true, sent: ["ack", "plan"] })).toBe(
 			"milestone",
 		);
@@ -57,5 +59,11 @@ describe("how bots text", () => {
 		expect(text).toContain("the app sends a short ack in your name");
 		expect(talkText()).toContain("clear, competent, neutral");
 		expect(talkText({ quickUpdates: false })).not.toContain("Quick updates");
+	});
+
+	it("drops a line that says again what was already said", () => {
+		const said = ["I'll keep reusable personal notes and repeatable skills, then report what I saved"];
+		expect(repeats("I'll keep reusable notes and skills, then report what I saved", said)).toBe(true);
+		expect(repeats("A short table of price, contract length and classes", said)).toBe(false);
 	});
 });

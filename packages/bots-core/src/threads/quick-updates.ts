@@ -56,6 +56,8 @@ export interface BeatState {
 	botSpoke: boolean;
 	/** The beats sent so far in this run. */
 	sent: readonly BeatKind[];
+	/** The ack said what the bot will do ("I'll go through the logs…"), not a stock line: no second message then. */
+	ackSaidGoal?: boolean;
 	/** What the owner asked. */
 	ask: string;
 }
@@ -69,7 +71,9 @@ export function dueBeat(state: BeatState): BeatKind | undefined {
 		if ((state.working && state.elapsedMs >= ACK_AFTER_MS) || state.elapsedMs >= ACK_SILENT_MS) return "ack";
 		return undefined;
 	}
-	if (!has("plan") && !state.botSpoke && state.working && state.elapsedMs >= PLAN_AFTER_MS) return "plan";
+	// An ack that named the goal already told them what is coming: a second line would only say it again.
+	if (!has("plan") && !state.ackSaidGoal && !state.botSpoke && state.working && state.elapsedMs >= PLAN_AFTER_MS)
+		return "plan";
 	const milestones = state.sent.filter((kind) => kind === "milestone").length;
 	if (state.working && milestones < MAX_MILESTONES && state.quietMs >= MILESTONE_QUIET_MS) return "milestone";
 	return undefined;
@@ -177,6 +181,31 @@ export function cleanBeat(kind: BeatKind, reply: string): string | undefined {
 		return kind === "ack" && words > MAX_WORDS.ack ? "GENERAL" : undefined;
 	if (kind === "ack" && STOCK_ACK.test(text.replace(/[.,…]+$/, "").trim())) return "GENERAL";
 	return text;
+}
+
+const FILLER = new Set(
+	"i i'll ill will a an the and then to of for in on it my your you me with what that this is be as so now".split(" "),
+);
+const wordsOf = (text: string) =>
+	new Set(
+		text
+			.toLowerCase()
+			.replace(/[^\p{L}\p{N}' ]+/gu, " ")
+			.split(/\s+/)
+			.filter((word) => word && !FILLER.has(word))
+			.map((word) => word.replace(/(?:ing|ed|es|s)$/, "")),
+	);
+
+/** Whether `text` mostly says again what one of `said` said: the same words, give or take. */
+export function repeats(text: string, said: readonly string[]): boolean {
+	const words = wordsOf(text);
+	if (words.size === 0) return false;
+	return said.some((line) => {
+		const other = wordsOf(line);
+		let shared = 0;
+		for (const word of words) if (other.has(word)) shared += 1;
+		return shared / Math.min(words.size, other.size || 1) >= 0.6;
+	});
 }
 
 /** The next stock ack, never one of the last few this chat heard. */

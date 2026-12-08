@@ -1,7 +1,7 @@
 // Quick updates while a bot works on the owner's message: an ack, a line on what they will get, and milestones on a
 // long job, written by a small model in the bot's voice and posted in its chat (they never reach the bot's own
 // conversation). The timing and the words' rules are in bots-core's threads/quick-updates.ts.
-import { type BeatKind, beatPrompt, cleanBeat, dueBeat, generalAck } from "@knightcode/bots-core/threads";
+import { type BeatKind, beatPrompt, cleanBeat, dueBeat, generalAck, repeats } from "@knightcode/bots-core/threads";
 import type { ConversationView } from "@knightcode/bots-protocol";
 
 /** Quick updates' rows in the chat carry this id prefix, so a call or a reader can tell them from the bot's words. */
@@ -42,6 +42,7 @@ export function watchQuickUpdates(deps: QuickUpdatesDeps): () => void {
 	let writing = false;
 	let stopped = false;
 	let botSpokeCount = 0;
+	let ackSaidGoal = false;
 
 	const tick = async () => {
 		if (stopped || writing) return;
@@ -66,6 +67,7 @@ export function watchQuickUpdates(deps: QuickUpdatesDeps): () => void {
 			working: steps.length > 0 || view.running,
 			botSpoke: botSpokeCount > 0,
 			sent,
+			ackSaidGoal,
 			ask,
 		});
 		if (!kind) return;
@@ -100,6 +102,9 @@ export function watchQuickUpdates(deps: QuickUpdatesDeps): () => void {
 					entry.text.trim() !== "",
 			);
 			if ((kind !== "milestone" && spokeSince) || !latest.running) return;
+			// A line that says again what was already said is not news.
+			if (repeats(text, said)) return;
+			if (kind === "ack" && cleaned !== "GENERAL") ackSaidGoal = true;
 			await deps.post(`${BEAT_ID_PREFIX}${crypto.randomUUID()}`, text);
 			said.push(text);
 			lastSaidAt = now();
