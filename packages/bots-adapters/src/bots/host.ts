@@ -179,6 +179,8 @@ interface Hosted {
 	view?: () => ConversationView;
 	/** Stops this run's quick updates. */
 	stopUpdates?: () => void;
+	/** The owner's message the quick updates were started for, so it gets them once. */
+	updatesFor?: string;
 	/** The stock acks this chat heard lately. */
 	recentAcks: string[];
 }
@@ -324,6 +326,14 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 	const progressAt = new Map<string, number>();
 	/** Starts a run's quick updates when the owner wants them and the run answers the owner's own new message. */
 	const startQuickUpdates = async (entry: Hosted, accountId: string, botId: string) => {
+		const view = entry.view!;
+		const newest = [...view().entries].reverse().find((item) => item.kind === "message" && item.role === "user");
+		// Only a message the owner just sent: a run that started some other way gets no ack.
+		if (!newest || Date.now() - newest.createdAt > 60_000) return;
+		// One set of updates per message, claimed before anything is awaited: two wakes close together, or a run sent
+		// on for the same message, would each start their own and the chat would hear two acks.
+		if (entry.updatesFor === newest.id) return;
+		entry.updatesFor = newest.id;
 		const setup = await database.account(accountId, async (sql) => {
 			const profile = await new AccountState(sql, accountId).profile();
 			if (profile.quickUpdates === false) return undefined;
@@ -333,10 +343,6 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 			return model ? { model, name: settings.name, purpose: settings.purpose } : undefined;
 		});
 		if (!setup || (await chainHop(database, accountId, botId)) > 0) return;
-		const view = entry.view!;
-		const newest = [...view().entries].reverse().find((item) => item.kind === "message" && item.role === "user");
-		// Only a message the owner just sent: a run that started some other way gets no ack.
-		if (!newest || Date.now() - newest.createdAt > 60_000) return;
 		const helper = modelHelper(
 			accountModels(config.models, accountCredentials(database, config.kek, accountId)),
 			setup.model,
