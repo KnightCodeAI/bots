@@ -35,6 +35,7 @@ export { decodeEntities } from "./entities.ts";
 export {
 	continueNote,
 	FINISH_CHECK_MAX,
+	endsWithQuestion,
 	FINISH_CHECK_SYSTEM,
 	FINISH_EVENT_START,
 	finishCheckInput,
@@ -60,6 +61,7 @@ export {
 	dueBeat,
 	GENERAL_ACKS,
 	generalAck,
+	repeats,
 	PLAN_AFTER_MS,
 	QUICK_UPDATES_RULE,
 } from "./quick-updates.ts";
