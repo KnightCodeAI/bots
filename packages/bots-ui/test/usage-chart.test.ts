@@ -4,7 +4,7 @@ import { guideStep, lastDays, weekChange } from "../src/usage/UsageChart.tsx";
 
 const row = (day: string, costUsd: number, runs = 1) => ({
 	botId: "b",
-	model: { provider: "p", id: "m" },
+	model: { provider: "p", modelId: "m" },
 	runs,
 	inputTokens: 0,
 	outputTokens: 0,

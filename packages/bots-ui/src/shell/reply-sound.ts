@@ -2,9 +2,13 @@
 // is hidden or in the background, or another chat is open (the owner's choice in Settings, General). Made on the page
 // with Web Audio; nothing is downloaded. Browsers let a page play sound only after the person has clicked or typed in
 // it, so the player is made (and woken) on the first press, not when the first reply comes in.
+import { getPrefs } from "../prefs.ts";
+
 let context: AudioContext | undefined;
 
 function unlock(): void {
+	// Only for an owner who wants the sound: nobody else pays for a sound player on their first click.
+	if (!context && !getPrefs().replySound) return;
 	try {
 		context ??= new AudioContext();
 		if (context.state === "suspended") void context.resume();
@@ -27,7 +31,7 @@ export function watching(botId: string): boolean {
 
 export function playReplySound(): void {
 	try {
-		if (!context) return;
+		context ??= new AudioContext();
 		if (context.state === "suspended") void context.resume();
 		const now = context.currentTime;
 		for (const [index, frequency] of [660, 880].entries()) {
