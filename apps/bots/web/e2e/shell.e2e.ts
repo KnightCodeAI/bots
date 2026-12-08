@@ -19,7 +19,7 @@ test("the row menu pins, archives and restores a bot", async ({ page }) => {
 	await nav.getByRole("button", { name: "Social actions" }).click();
 	await page.getByRole("menuitem", { name: "Archive" }).click();
 	await expect(nav.getByRole("link", { name: "Social" })).toHaveCount(0);
-	await page.getByRole("button", { name: "Open account menu" }).click();
+	await page.getByRole("button", { name: "More", exact: true }).click();
 	await page.getByRole("menuitem", { name: "Archived bots" }).click();
 	await nav.getByRole("link", { name: "Social" }).hover();
 	await nav.getByRole("button", { name: "Social actions" }).click();

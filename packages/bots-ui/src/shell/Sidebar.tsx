@@ -211,6 +211,39 @@ export function Sidebar({ route, onSearch, header }: SidebarProps) {
 							onClick={onSearch}
 							data-ref="sidebar-search"
 						/>
+						{/* The places beside the bots (also in search): kept off the account menu, which holds the account. */}
+						<Menu
+							label="More"
+							trigger={
+								<button
+									type="button"
+									aria-label="More"
+									title="More"
+									className="kb-icon-button kb-hover-wash kb-icon-button--raised"
+									style={{ width: 36, height: 36 }}
+									data-ref="sidebar-more"
+								>
+									<MoreHorizontal size={16} strokeWidth={1.75} />
+								</button>
+							}
+						>
+							<MenuItem icon={<Inbox size={14} />} onSelect={() => navigate({ name: "inbox" })}>
+								Inbox
+							</MenuItem>
+							<MenuItem icon={<FileText size={14} />} onSelect={() => navigate({ name: "pages" })}>
+								Pages
+							</MenuItem>
+							<MenuItem icon={<Sparkles size={14} />} onSelect={() => navigate({ name: "skills" })}>
+								Skills
+							</MenuItem>
+							<MenuItem icon={<ListTodo size={14} />} onSelect={() => navigate({ name: "board" })}>
+								Board
+							</MenuItem>
+							<MenuSeparator />
+							<MenuItem icon={<Archive size={14} />} onSelect={() => setShowArchived(true)}>
+								Archived bots
+							</MenuItem>
+						</Menu>
 						<IconButton
 							label="New bot"
 							icon={<Plus size={16} strokeWidth={1.75} />}
@@ -275,7 +308,7 @@ export function Sidebar({ route, onSearch, header }: SidebarProps) {
 					</div>
 				</ScrollList>
 			</RailTips>
-			<Footer collapsed={collapsed} onShowArchived={() => setShowArchived(true)} />
+			<Footer collapsed={collapsed} />
 			<ResizeHandle layout={layout} />
 			{ghostLayer}
 		</nav>
@@ -906,7 +939,7 @@ function GroupRow({ group, ctx }: { group: Group; ctx: ItemContext }) {
 }
 
 /** The account footer. Collapsed, it stacks new bot, connect apps and the account in the rail. */
-function Footer({ collapsed, onShowArchived }: { collapsed: boolean; onShowArchived: () => void }) {
+function Footer({ collapsed }: { collapsed: boolean }) {
 	const { data: account } = useResource("account", (api) => api.getAccount({}));
 	const { data: catalog } = useResource("catalog", (api) => api.listCatalog({}));
 	// Always three logos, as measured: the connected apps first, then the catalog's first ones.
@@ -986,8 +1019,8 @@ function Footer({ collapsed, onShowArchived }: { collapsed: boolean; onShowArchi
 					>
 						{billing ? planLabel : "Plan and usage"}
 					</MenuItem>
-					<MenuItem icon={<Smartphone size={14} />} onSelect={() => setMobile(true)}>
-						Get Bots for mobile
+					<MenuItem icon={<Settings size={14} />} onSelect={() => navigate({ name: "settings", section: "account" })}>
+						Settings
 					</MenuItem>
 					<MenuSub icon={<BookOpen size={14} />} label="Support">
 						<MenuItem onSelect={() => window.open("https://knightcode.dev/docs", "_blank", "noopener")}>
@@ -996,27 +1029,11 @@ function Footer({ collapsed, onShowArchived }: { collapsed: boolean; onShowArchi
 						<MenuItem onSelect={() => window.open("https://knightcode.dev/changelog", "_blank", "noopener")}>
 							What's new
 						</MenuItem>
+						<MenuItem icon={<Smartphone size={14} />} onSelect={() => setMobile(true)}>
+							Get Bots for mobile
+						</MenuItem>
 					</MenuSub>
-					<MenuItem icon={<Settings size={14} />} onSelect={() => navigate({ name: "settings", section: "account" })}>
-						Settings
-					</MenuItem>
-					<MenuSeparator />
-					{/* Otherwise these screens open only from the Ctrl+K palette. */}
-					<MenuItem icon={<Inbox size={14} />} onSelect={() => navigate({ name: "inbox" })}>
-						Inbox
-					</MenuItem>
-					<MenuItem icon={<FileText size={14} />} onSelect={() => navigate({ name: "pages" })}>
-						Pages
-					</MenuItem>
-					<MenuItem icon={<Sparkles size={14} />} onSelect={() => navigate({ name: "skills" })}>
-						Skills
-					</MenuItem>
-					<MenuItem icon={<ListTodo size={14} />} onSelect={() => navigate({ name: "board" })}>
-						Board
-					</MenuItem>
-					<MenuItem icon={<Archive size={14} />} onSelect={onShowArchived}>
-						Archived bots
-					</MenuItem>
+					{web && <MenuSeparator />}
 					{web && (
 						<MenuItem icon={<LogOut size={14} />} onSelect={() => void signOut()}>
 							Log out

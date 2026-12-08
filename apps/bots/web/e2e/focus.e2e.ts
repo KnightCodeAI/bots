@@ -19,9 +19,9 @@ for (const colorScheme of ["light", "dark"] as const) {
 				.not.toBe("rgba(0, 0, 0, 0)");
 
 			await page.keyboard.press("ArrowDown");
-			const mobile = page.getByRole("menuitem", { name: "Get Bots for mobile" });
-			await expect(mobile).toBeFocused();
-			await expect(mobile).toHaveCSS("outline-style", "none");
+			const settings = page.getByRole("menuitem", { name: "Settings" });
+			await expect(settings).toBeFocused();
+			await expect(settings).toHaveCSS("outline-style", "none");
 			await plan.hover();
 			await expect(plan).toBeFocused();
 			await expect(plan).toHaveCSS("outline-style", "none");
@@ -30,9 +30,9 @@ for (const colorScheme of ["light", "dark"] as const) {
 			await expect(trigger).toHaveCSS("outline-style", "solid");
 		});
 
-		test("mouse selection does not leave a focus ring on the account trigger", async ({ page }) => {
+		test("mouse selection does not leave a focus ring on a menu trigger", async ({ page }) => {
 			await page.goto("/bots/inbox");
-			const trigger = page.getByRole("button", { name: "Open account menu" });
+			const trigger = page.getByRole("button", { name: "More", exact: true });
 			await trigger.click();
 			await page.getByRole("menuitem", { name: "Archived bots", exact: true }).click();
 			await expect(page.getByRole("button", { name: /Archived · Back to bots/ })).toBeVisible();

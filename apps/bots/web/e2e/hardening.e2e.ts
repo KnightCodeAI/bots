@@ -37,7 +37,7 @@ test("an archived bot stays findable after the list reloads", async ({ page }) =
 	await nav.getByRole("link", { name: "Inbox", exact: true }).hover();
 	await nav.getByRole("button", { name: "Inbox actions" }).click();
 	await page.getByRole("menuitem", { name: "Duplicate" }).click();
-	await page.getByRole("button", { name: "Open account menu" }).click();
+	await page.getByRole("button", { name: "More", exact: true }).click();
 	await page.getByRole("menuitem", { name: "Archived bots" }).click();
 	await expect(nav.getByRole("link", { name: "Social" })).toHaveCount(1);
 });
