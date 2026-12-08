@@ -1152,6 +1152,8 @@ export const VaultItemSchema = Type.Object({
 	header: Opt(Type.String()),
 	/** A login's field names (never their values), so a bot knows what it can fill: "username", "password", "member id". */
 	fields: Opt(Type.Array(Type.String())),
+	/** Other sites a login may fill on (a single sign-on page), each allowed by the owner. */
+	alsoOrigins: Opt(Type.Array(Type.String())),
 	createdAt: Time,
 });
 export type VaultItem = Static<typeof VaultItemSchema>;

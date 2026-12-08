@@ -15,6 +15,7 @@ export {
 	type DesktopRequest,
 	type DesktopResult,
 	loginField,
+	loginSite,
 	originMatches,
 	outputText,
 	type SavedLogin,

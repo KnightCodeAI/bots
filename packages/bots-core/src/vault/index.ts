@@ -13,6 +13,7 @@ export {
 	vaultEnvironment,
 	type VaultInput,
 	VaultInputError,
+	vaultAllowOrigin,
 	vaultList,
 	vaultMaskValues,
 	vaultPut,
@@ -47,3 +48,10 @@ export {
 	type VaultAccess,
 	vaultTools,
 } from "./tools.ts";
+export {
+	classifyApiFailure,
+	classifyLoginFailure,
+	type SecretVerdict,
+	secretFailureNote,
+	statusIn,
+} from "./secret-failure.ts";

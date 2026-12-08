@@ -547,6 +547,36 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		asked.socket.ws.close();
 	}, 150_000);
 
+	it("fills a saved login on another site only after the owner allows that site on a card, in any mode", async () => {
+		const made = await account("Sso", 1_000);
+		const login = await inAccount(made.accountId, (sql) =>
+			vaultPut(sql, config.kek, made.accountId, { kind: "login", name: "Shop", origin: "https://shop.example", value: "pw-sso" }),
+		);
+		await made.client.patch(`/api/bots/${made.bot.id}`, { computerAccess: true, approvals: "never" });
+		await script("Sso", [
+			{ tool: "tool_search", args: { query: "browser navigate act allow_login_site" } },
+			{ tool: "browser_navigate", args: { url: "https://sso.parent.example/login" } },
+			{ tool: "browser_act", args: { ref: "password", do: "type", vaultItem: login.id, field: "password" } },
+			{ tool: "allow_login_site", args: { login: "Shop", site: "https://sso.parent.example" } },
+			{ tool: "browser_act", args: { ref: "password", do: "type", vaultItem: login.id, field: "password" } },
+			"Signed in through the parent site.",
+		]);
+		const socket = await uiSocket(front, await socketTicket(made.client));
+		socket.send({ type: "subscribe", botId: made.bot.id });
+		await expect.poll(() => socket.view(made.bot.id), { timeout: 10_000 }).toBeDefined();
+		socket.send({ type: "submit", botId: made.bot.id, text: "sign in to shop.example (it signs in at sso.parent.example)", requestId: "r-sso" });
+		await expect.poll(async () => (await pending(made.client, made.bot.id)).map((approval) => approval.action.tool), { timeout: 30_000 }).toEqual([
+			"vault.allow_site",
+		]);
+		expect(fills(made.accountId)).toHaveLength(0);
+		expect(JSON.stringify(await modelRequests())).toContain("ask the owner to allow it with allow_login_site");
+		const [card] = await pending(made.client, made.bot.id);
+		expect(await answer(made.client, card!.id, "allow")).toBe("ok");
+		await expect.poll(() => fills(made.accountId).length, { timeout: 30_000 }).toBe(1);
+		await expect.poll(() => said(socket, made.bot.id).at(-1), { timeout: 30_000 }).toBe("Signed in through the parent site.");
+		socket.ws.close();
+	}, 90_000);
+
 	it("in work other people's text started, the bot's next computer step asks the owner once; allowed, the run goes on", async () => {
 		const login = { id: "" };
 		const { client, accountId, bot, socket } = await (async () => {

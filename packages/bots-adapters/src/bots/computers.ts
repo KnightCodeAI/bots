@@ -407,8 +407,22 @@ export async function computerFillLogin(
 	const busy = await screenBusy(config, computer, botId);
 	if (busy) return { error: busy };
 	const page = await provider.browser(computer, botUser, { action: "location" });
-	if (!page.url || !originMatches(page.url, item.origin))
-		return { error: `This page is not ${item.origin ?? "the login's site"}; the login was not filled.` };
+	if (!page.url || !originMatches(page.url, item.origin, item.alsoOrigins ?? [])) {
+		const here = (() => {
+			try {
+				return new URL(page.url ?? "").origin;
+			} catch {
+				return undefined;
+			}
+		})();
+		return {
+			error: `This page is not ${item.origin ?? "the login's site"}; the login was not filled.${
+				here && /^https:/.test(here)
+					? ` If ${item.origin} signs in through ${here} (single sign-on), ask the owner to allow it with allow_login_site (login "${item.name}", site ${here}); never fill it anywhere else.`
+					: ""
+			}`,
+		};
+	}
 	const revealed = await inAccount(config, accountId, (sql) =>
 		vaultReveal(sql, config.kek, accountId, input.itemId, "fill"),
 	);

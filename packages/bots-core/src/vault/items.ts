@@ -77,9 +77,10 @@ type Row = {
 	injection: string | null;
 	header: string | null;
 	fields: string[] | null;
+	also_origins: string[] | null;
 	created_at: string;
 };
-const COLUMNS = "id, kind, name, origin, injection, header, fields, created_at";
+const COLUMNS = "id, kind, name, origin, injection, header, fields, also_origins, created_at";
 
 const toItem = (row: Row): VaultItem => ({
 	id: row.id,
@@ -89,8 +90,24 @@ const toItem = (row: Row): VaultItem => ({
 	...(row.injection ? { injection: row.injection as NonNullable<VaultItem["injection"]> } : {}),
 	...(row.header ? { header: row.header } : {}),
 	...(row.kind === "login" ? { fields: row.fields ?? ["username", "password"] } : {}),
+	...(row.also_origins?.length ? { alsoOrigins: row.also_origins } : {}),
 	createdAt: Number(row.created_at),
 });
+
+/** Lets a saved login fill on another site too (the owner allowed it on an approval card). Runs in the account's scope. */
+export async function vaultAllowOrigin(sql: Sql, accountId: string, id: string, origin: string): Promise<VaultItem> {
+	const { rows } = await sql.query<Row>(
+		`UPDATE vault_items SET also_origins = array_append(array_remove(also_origins, $2), $2) WHERE id = $1 AND kind = 'login' RETURNING ${COLUMNS}`,
+		[id, origin],
+	);
+	if (!rows[0]) throw new VaultInputError("no such login");
+	const item = toItem(rows[0]);
+	await recordSecurityEvent(sql, accountId, {
+		kind: "vault",
+		text: `Let the login ${item.name} fill on ${origin} too`,
+	});
+	return item;
+}
 
 /**
  * Seals and stores an item, replacing one of the same kind and name. HTTPS origins only; a development server's own

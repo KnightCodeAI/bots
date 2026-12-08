@@ -36,7 +36,7 @@ import { FLEET_ACTIONS, fleetAdapter } from "./fleet.ts";
 import { type BotPaymentsConfig, purchaseAdapter, verifySpend } from "./payments.ts";
 import { COMPUTER_ALLOWED_KEY, computerUseAdapter } from "./bot-computer.ts";
 import { runGrant } from "./routines.ts";
-import { vaultCallAdapter } from "./vault.ts";
+import { ALLOW_SITE_ACTION, vaultAllowSiteAdapter, vaultCallAdapter } from "./vault.ts";
 import { codingRunAdapter, type CodingStartConfig } from "./coding.ts";
 import { type BotMeetingsConfig, meetingJoinAdapter } from "../meetings/index.ts";
 import { addInboxItem, notifyOwner, type PushKeys } from "./inbox.ts";
@@ -127,6 +127,7 @@ export function adapterFor(
 	if (tool === PURCHASE_ACTION) return purchaseConfirmedAdapter(config, accountId, botId);
 	if (tool === RULES_ACTION) return rulesAdapter(config, accountId);
 	if (tool === "vault.call") return vaultCallAdapter(config, accountId, botId);
+	if (tool === ALLOW_SITE_ACTION) return vaultAllowSiteAdapter(config, accountId, botId);
 	if (tool === "coding.run" && config.coding) return codingRunAdapter(config.coding, accountId, botId);
 	if (tool === "meeting.join" && config.meetings?.provider)
 		return meetingJoinAdapter(config.meetings.provider, config.database, accountId, botId);

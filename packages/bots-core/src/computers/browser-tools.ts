@@ -600,6 +600,7 @@ export type SavedLogin = {
 	kind: string;
 	origin?: string | undefined;
 	fields?: readonly string[] | undefined;
+	alsoOrigins?: readonly string[] | undefined;
 };
 
 /**
@@ -614,7 +615,9 @@ export function signInNote(kind: "password" | "code", pageUrl: string, items: re
 	} catch {
 		// Not an address: say "this site".
 	}
-	const logins = items.filter((item) => item.kind === "login" && originMatches(pageUrl, item.origin));
+	const logins = items.filter(
+		(item) => item.kind === "login" && originMatches(pageUrl, item.origin, item.alsoOrigins ?? []),
+	);
 	const named = (item: SavedLogin) =>
 		`"${item.name}" (vault item ${item.id}${item.fields?.length ? `, fields ${item.fields.join(", ")}` : ""})`;
 	if (kind === "code") {
@@ -630,11 +633,37 @@ export function signInNote(kind: "password" | "code", pageUrl: string, items: re
 	return `This page asks to sign in, and the vault has no login for ${host}. If you must be signed in to go on, hand the owner the screen now: request_takeover with the reason "Sign in to ${host}". They sign in on your screen and hand it back, and your browser keeps the sign-in. Never ask for a password in chat.`;
 }
 
-/** Whether the page at `pageUrl` may receive a login saved for `itemOrigin` (same scheme, host and port). */
-export function originMatches(pageUrl: string, itemOrigin: string | undefined): boolean {
+/** Hosts shared by many owners' sites: each subdomain is its own site, so a login for one never fills another. */
+const SHARED_HOSTS =
+	/(^|\.)(github\.io|vercel\.app|netlify\.app|herokuapp\.com|pages\.dev|workers\.dev|web\.app|firebaseapp\.com|azurewebsites\.net|cloudfront\.net|appspot\.com|blogspot\.com|onrender\.com|fly\.dev|ngrok\.io|ngrok-free\.app)$/;
+
+/**
+ * The site a host belongs to, as a login counts it: its registrable domain ("accounts.example.co.uk" is
+ * "example.co.uk"), or the whole host on a shared host or an address.
+ */
+export function loginSite(host: string): string {
+	const name = host.toLowerCase().replace(/\.$/, "");
+	if (SHARED_HOSTS.test(name) || /^[\d.]+$|^\[|:/.test(name)) return name;
+	const labels = name.split(".");
+	if (labels.length <= 2) return name;
+	// A two-letter country domain with a common second level (co.uk, com.au, org.in) keeps one more label.
+	const twoLevel = labels.at(-1)!.length === 2 && /^(co|com|org|net|ac|gov|edu|ne|or|go)$/.test(labels.at(-2)!);
+	return labels.slice(twoLevel ? -3 : -2).join(".");
+}
+
+/**
+ * Whether the page at `pageUrl` may receive a login saved for `itemOrigin`: the same site over the same scheme (its
+ * sign-in may be on a subdomain, as accounts.example.com is for example.com), or another site the owner allowed for
+ * this login (`also`, exact origins).
+ */
+export function originMatches(pageUrl: string, itemOrigin: string | undefined, also: readonly string[] = []): boolean {
 	if (!itemOrigin) return false;
 	try {
-		return new URL(pageUrl).origin === new URL(itemOrigin).origin;
+		const page = new URL(pageUrl);
+		const item = new URL(itemOrigin);
+		if (also.includes(page.origin)) return true;
+		if (page.origin === item.origin) return true;
+		return page.protocol === item.protocol && loginSite(page.hostname) === loginSite(item.hostname);
 	} catch {
 		return false;
 	}
