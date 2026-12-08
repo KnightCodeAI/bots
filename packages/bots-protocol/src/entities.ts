@@ -105,6 +105,8 @@ export const AccountSchema = Type.Object({
 		groupJudge: Opt(ModelRefSchema),
 		/** Picks which bot a message in a shared chat (a chat app, the account's mail address) is for. */
 		router: Opt(ModelRefSchema),
+		/** Writes the quick updates sent while a bot works. */
+		updates: Opt(ModelRefSchema),
 	}),
 	favoriteModels: FavoriteModelsSchema,
 	/**
@@ -113,6 +115,10 @@ export const AccountSchema = Type.Object({
 	 */
 	keptOutApps: Opt(Type.Array(Type.String(), { maxItems: 30 })),
 	usageCaps: Opt(UsageCapsSchema),
+	/** How every bot talks to the owner: neutral (native, the default), warm, or casual. */
+	talkingStyle: Opt(Lit(["native", "warm", "casual"] as const)),
+	/** Short updates the app sends in a bot's name while it works (on unless turned off). */
+	quickUpdates: Opt(Type.Boolean()),
 	createdAt: Time,
 });
 export type Account = Static<typeof AccountSchema>;

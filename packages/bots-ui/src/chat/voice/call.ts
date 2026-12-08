@@ -253,7 +253,13 @@ export function answerAfter(
 	sawRunning: boolean,
 ): { done: boolean; text: string } {
 	const fresh = entries.filter(
-		(entry) => !before.has(entry.id) && entry.kind === "message" && entry.role === "assistant" && !entry.streaming,
+		// Quick updates ("beat-" rows) are the app's notes while the bot works, not its answer.
+		(entry) =>
+			!before.has(entry.id) &&
+			!entry.id.startsWith("beat-") &&
+			entry.kind === "message" &&
+			entry.role === "assistant" &&
+			!entry.streaming,
 	);
 	const text = fresh
 		.map((entry) => entry.text ?? "")

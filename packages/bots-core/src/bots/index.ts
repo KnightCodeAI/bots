@@ -56,3 +56,4 @@ export {
 	THINKING_CHOICES,
 } from "./models.ts";
 export { type BotSettings, SettingsStore } from "./settings.ts";
+export { DEFAULT_TALKING_STYLE, TALKING_STYLES, type TalkingStyle, talkingStyleOf, talkText } from "./talking.ts";

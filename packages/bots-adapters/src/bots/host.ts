@@ -6,7 +6,8 @@
 // to chat apps and mail, sent when its work ends. The holder does all of it, so a bot behaves the same on any process.
 import type { AssistantMessage } from "@knightcode/ai";
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
-import { encodeFrame, previewLine, type ServerFrame } from "@knightcode/bots-protocol";
+import { type ConversationView, encodeFrame, previewLine, type ServerFrame } from "@knightcode/bots-protocol";
+import { modelHelper } from "@knightcode/bots-core/memory";
 import {
 	type BotAgent,
 	botExtensions,
@@ -19,11 +20,13 @@ import {
 	noteBotSaid,
 	noteCurrentTime,
 	quickToAnswer,
+	talkingStyleOf,
 	setBotStatus,
 	setMeta,
 	SettingsStore,
 	updateBotTool,
 } from "@knightcode/bots-core/bots";
+import { AccountState } from "@knightcode/bots-core/account";
 import { progressLine } from "@knightcode/bots-core/channels";
 import type { WebAccess } from "@knightcode/bots-core/web";
 import { markOutside } from "@knightcode/bots-core/approvals";
@@ -31,6 +34,7 @@ import { actionsTool, recentActions } from "@knightcode/bots-core/actions";
 import { publicOnlyFetch } from "../network/public-fetch.ts";
 import { updateOwnSettings } from "./self-settings.ts";
 import { backupModels, fallBack, returnToOwnModel } from "./backup-models.ts";
+import { watchQuickUpdates } from "./quick-updates.ts";
 import { accountModelsWithLocal } from "../desktop/local-models.ts";
 import { desktopExec } from "../desktop/desktop.ts";
 import type { DesktopRelay } from "../desktop/relay.ts";
@@ -171,6 +175,12 @@ interface Hosted {
 	quiet?: boolean;
 	/** This run's provider responses, whose usage is recorded when its work ends. */
 	responses: AssistantMessage[];
+	/** The chat as sockets see it, for the quick updates. */
+	view?: () => ConversationView;
+	/** Stops this run's quick updates. */
+	stopUpdates?: () => void;
+	/** The stock acks this chat heard lately. */
+	recentAcks: string[];
 }
 
 /** What the bots run with besides the database: the account's models, the file store's object storage and key. */
@@ -312,6 +322,39 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 	const choices = new Map<string, { name: string; description: string }[]>();
 	// When each bot last sent a progress line to its waiting chats.
 	const progressAt = new Map<string, number>();
+	/** Starts a run's quick updates when the owner wants them and the run answers the owner's own new message. */
+	const startQuickUpdates = async (entry: Hosted, accountId: string, botId: string) => {
+		const setup = await database.account(accountId, async (sql) => {
+			const profile = await new AccountState(sql, accountId).profile();
+			if (profile.quickUpdates === false) return undefined;
+			if (await meta(sql, botId, "routine_input")) return undefined;
+			const settings = await new SettingsStore(sql, accountId, botId).read();
+			const model = profile.helperModels.updates ?? settings.model;
+			return model ? { model, name: settings.name, purpose: settings.purpose } : undefined;
+		});
+		if (!setup || (await chainHop(database, accountId, botId)) > 0) return;
+		const view = entry.view!;
+		const newest = [...view().entries].reverse().find((item) => item.kind === "message" && item.role === "user");
+		// Only a message the owner just sent: a run that started some other way gets no ack.
+		if (!newest || Date.now() - newest.createdAt > 60_000) return;
+		const helper = modelHelper(
+			accountModels(config.models, accountCredentials(database, config.kek, accountId)),
+			setup.model,
+		);
+		entry.stopUpdates = watchQuickUpdates({
+			name: setup.name,
+			...(setup.purpose ? { purpose: setup.purpose } : {}),
+			view,
+			write: (prompt) => helper(prompt, "Write the message."),
+			post: async (id, text) => {
+				await database.account(accountId, (sql) =>
+					addHostEntry(sql, accountId, botId, { kind: "message", id, role: "assistant", text, createdAt: Date.now() }),
+				);
+				await cardsChanged(pool, botId);
+			},
+			recentAcks: entry.recentAcks,
+		});
+	};
 	/** The model each bot was last said to be slow to start answering, so the chat says it once in a row. */
 	const slowSaid = new Map<string, string>();
 	// When each bot last stored that its model answered.
@@ -420,6 +463,10 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 			...(apps ? { apps } : {}),
 			settings: () => settingsOf(botId, accountId),
 			computer: settings.computerAccess && config.computers !== undefined,
+			talk: async () => {
+				const profile = await database.account(accountId, (sql) => new AccountState(sql, accountId).profile());
+				return { style: talkingStyleOf(profile.talkingStyle), quickUpdates: profile.quickUpdates !== false };
+			},
 			web: {
 				transport: publicOnlyFetch(),
 				...(config.searchKey ? { searchKey: config.searchKey } : {}),
@@ -908,6 +955,8 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 				stopTools: () => undefined,
 				writing: Promise.resolve(),
 				responses: [],
+				view: () => live.view,
+				recentAcks: [],
 			};
 			hosted.set(botId, entry);
 			const write = (frame: ServerFrame & { version: number }, kind: "view" | "ops") => {
@@ -968,7 +1017,15 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 			if (entry && !wake.active) {
 				entry.lastReply = undefined;
 				entry.quiet = false;
+				entry.stopUpdates?.();
+				entry.stopUpdates = undefined;
 			}
+			// Work starting on the owner's message: quick updates in the bot's name while it runs (not for a routine's
+			// run, bots talking, or when the owner turned them off).
+			if (entry && wake.active && !entry.stopUpdates && entry.view)
+				await startQuickUpdates(entry, accountId, botId).catch((error: unknown) =>
+					console.error(`bot ${botId}: quick updates`, error),
+				);
 			if (preview && reply) {
 				const at = Date.now();
 				await database.account(accountId, async (sql) => {

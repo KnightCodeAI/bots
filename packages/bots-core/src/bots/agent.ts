@@ -5,6 +5,7 @@
 // connectors (`BotAgent.apps`): they are part of this one extension, built again and installed under the same name when
 // the bot's apps change, so a bot stored before any app existed gets them too. Deferred tools load through tool search,
 // installed beside this extension.
+import { type TalkingStyle, talkText } from "./talking.ts";
 import { createToolSearchExtension } from "@knightcode/durable/tool-search";
 import type { AssistantMessage } from "@knightcode/ai";
 import {
@@ -61,6 +62,8 @@ export interface BotAgent {
 	savedSteps?: () => Promise<string | undefined>;
 	/** Whether the bot has its computer (the abilities section says what it can do with it). */
 	computer?: boolean;
+	/** The owner's talking style and whether the app sends quick updates in the bot's name (talking.ts). */
+	talk?: () => Promise<{ style?: TalkingStyle; quickUpdates?: boolean }>;
 	/** How the web tools reach the web; `entered` runs when web text enters the run (the outside mark). */
 	web?: WebAccess & { entered(): Promise<void> };
 	/** Tools the owner turned off for this bot (update_bot stays on). */
@@ -263,6 +266,8 @@ function botExtension(agent: BotAgent): Extension {
 			}),
 			section("knowledge", () => knowledgeText(agent.knowledge)),
 			section("abilities", () => abilitiesText(agent.computer ?? false)),
+			// How it texts the owner: the account's choice, which changes rarely.
+			section("talk", async () => talkText((await agent.talk?.()) ?? {})),
 			section("apps", () => agent.apps?.text() ?? Promise.resolve(undefined)),
 			section("skills", () => agent.skills?.() ?? Promise.resolve(undefined)),
 			section("saved-steps", () => agent.savedSteps?.() ?? Promise.resolve(undefined)),

@@ -191,6 +191,8 @@ export const ROUTES = [
 			favoriteModels: Opt(AccountSchema.properties.favoriteModels),
 			keptOutApps: AccountSchema.properties.keptOutApps,
 			usageCaps: AccountSchema.properties.usageCaps,
+			talkingStyle: AccountSchema.properties.talkingStyle,
+			quickUpdates: AccountSchema.properties.quickUpdates,
 		}),
 		AccountSchema,
 	),
