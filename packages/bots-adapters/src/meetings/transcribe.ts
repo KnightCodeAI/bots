@@ -3,6 +3,7 @@
 // speech services' limit). TRANSCRIBE_API_URL points all three at an emulator in tests.
 import type { CredentialStore } from "@knightcode/ai";
 import { type FileStore, getFile } from "@knightcode/bots-core/files";
+import { fromCaf, isCaf } from "@knightcode/bots-core/voice";
 
 const MAX_BYTES = 25 * 1024 * 1024;
 
@@ -87,6 +88,15 @@ export async function transcribeAudio(
 	file: { name: string; mime: string; body: Uint8Array },
 	language?: string,
 ): Promise<string> {
+	// An iMessage voice note (Opus in Apple's CAF file): the same sound in a file the services take.
+	if (isCaf(file.body)) {
+		const plain = fromCaf(file.body);
+		file = {
+			name: `${file.name.replace(/\.[a-z0-9]{1,5}$/i, "")}.${plain.extension}`,
+			mime: plain.mime,
+			body: plain.bytes,
+		};
+	}
 	const mime = file.mime.toLowerCase().split(";")[0]!.trim();
 	if (!/^(audio|video)\//.test(mime)) throw new Error(`${file.name} is not an audio or video recording`);
 	if (file.body.byteLength > MAX_BYTES)

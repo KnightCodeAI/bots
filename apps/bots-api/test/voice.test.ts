@@ -17,12 +17,13 @@ const readBytes = (request: IncomingMessage) =>
 describe.skipIf(!testServerUrl)("voice", () => {
 	let harness: ApiHarness;
 	let front = "";
-	const heard: { auth?: string; bytes: number; language?: string }[] = [];
+	const heard: { auth?: string; bytes: number; language?: string; file?: string; type?: string }[] = [];
 	const spoken: { auth?: string; input: string; voice: string }[] = [];
 	const speech = createServer(async (request, response) => {
 		const body = await readBytes(request);
 		if (request.url === "/audio/transcriptions") {
-			heard.push({ auth: request.headers.authorization, bytes: body.length, language: /name="language"\r\n\r\n(\w+)/.exec(body.toString("latin1"))?.[1] });
+			const sent = /filename="([^"]+)"\r\nContent-Type: ([^\r]+)/.exec(body.toString("latin1"));
+			heard.push({ auth: request.headers.authorization, bytes: body.length, language: /name="language"\r\n\r\n(\w+)/.exec(body.toString("latin1"))?.[1], file: sent?.[1], type: sent?.[2] });
 			return void response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ text: "Book the dentist for Friday." }));
 		}
 		if (request.url === "/audio/speech") {
@@ -57,7 +58,19 @@ describe.skipIf(!testServerUrl)("voice", () => {
 		expect(await (await client.get("/api/voice")).json()).toMatchObject({ hears: true, speaks: true });
 		const words = await client.post("/api/voice/transcribe", { audio: clip, mime: "audio/wav", language: "en-GB" });
 		expect(await words.json()).toEqual({ text: "Book the dentist for Friday." });
-		expect(heard.at(-1)).toEqual({ auth: "Bearer sk-test-voice", bytes: expect.any(Number), language: "en" });
+		expect(heard.at(-1)).toMatchObject({ auth: "Bearer sk-test-voice", bytes: expect.any(Number), language: "en" });
+		// An iMessage voice note (Opus in Apple's CAF file) is heard as an Ogg file, which the services take.
+		const be = (n: number, size: number) => Array.from({ length: size }, (_, i) => Math.floor(n / 256 ** (size - 1 - i)) & 0xff);
+		const chunk = (type: string, body: number[]) => [...Buffer.from(type), ...be(0, 4), ...be(body.length, 4), ...body];
+		const desc = Buffer.alloc(32);
+		desc.writeDoubleBE(24_000, 0);
+		desc.write("opus", 8);
+		desc.writeUInt32BE(480, 20);
+		desc.writeUInt32BE(1, 24);
+		const packet = [0x78, 1, 2, 3];
+		const caf = Buffer.from([...Buffer.from("caff"), 0, 1, 0, 0, ...chunk("desc", [...desc]), ...chunk("pakt", [...be(1, 8), ...be(480, 8), ...be(0, 4), ...be(0, 4), packet.length]), ...chunk("data", [0, 0, 0, 0, ...packet])]);
+		expect(await (await client.post("/api/voice/transcribe", { audio: caf.toString("base64"), mime: "audio/x-caf" })).json()).toEqual({ text: "Book the dentist for Friday." });
+		expect(heard.at(-1)).toMatchObject({ file: "Voice.ogg", type: "audio/ogg" });
 
 		const reply = "**Done.** See [the booking](https://x.example/b).\n\n```ts\nconst a = 1;\n```";
 		const audio = (await (await client.post("/api/voice/speak", { text: reply, voice: "nova" })).json()) as { audio?: string };
