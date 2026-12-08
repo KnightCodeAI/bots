@@ -52,6 +52,8 @@ export const ClientFrameSchema = Type.Union([
 		routineId: Type.Optional(Id),
 		/** An answer to a new bot's "What should I help you with first?": the bot sets itself up for it. */
 		setup: Type.Optional(Type.Boolean()),
+		/** Sent while the bot works: wait until it is done instead of joining what it is doing (the owner's choice). */
+		later: Type.Optional(Type.Boolean()),
 	}),
 	threaded("stop", {}),
 	/** Tries a failed run again, from the note that says it failed (`entryId`). */

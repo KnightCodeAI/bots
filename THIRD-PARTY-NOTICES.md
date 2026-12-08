@@ -28,6 +28,7 @@ its code in KnightCode Bots, with credit. Parts adapted from it:
 | `packages/bots-ui/src/chat/voice/recorder.ts` | `src/lib/fish-speech.ts` |
 | `packages/bots-ui/src/chat/voice/VoiceStrip.tsx` | `src/components/ComposerVoiceStrip.tsx` |
 | `packages/bots-ui/src/chat/voice/VoiceCallBar.tsx` (layout) | `src/components/VoiceCallBar.tsx` |
+| `packages/bots-ui/src/settings/Account.tsx` (the General settings, not their look) | `src/components/AppSettingsRows.tsx` |
 | `packages/bots-core/src/threads/quick-updates.ts` | `server/turn-beats.ts` |
 | `packages/bots-core/src/bots/talking.ts` | `server/reply-habits.ts`, `server/prompts/talking-style/*.md` |
 | `packages/bots-ui/src/chat/voice/turns.ts` | `src/lib/voice-call/turn-end.ts`, `src/lib/voice-call/vad.ts` |

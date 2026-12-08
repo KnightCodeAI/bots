@@ -12,6 +12,12 @@ export interface Prefs {
 	confirmLinks: boolean;
 	/** Show the bot's model and thinking beside Send in a chat with one bot, to change them there. */
 	modelInComposer: boolean;
+	/** A message sent while a bot works waits until it is done, instead of joining what it is doing. */
+	waitWhileBusy: boolean;
+	/** The owner's own messages in a neutral colour, instead of the bot's. */
+	neutralBubbles: boolean;
+	/** A short sound when a bot finishes answering while this window is in the background. */
+	replySound: boolean;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -19,6 +25,9 @@ export const DEFAULT_PREFS: Prefs = {
 	streamReplies: true,
 	confirmLinks: false,
 	modelInComposer: false,
+	waitWhileBusy: false,
+	neutralBubbles: false,
+	replySound: false,
 };
 
 const KEY = "kb.prefs";
@@ -40,8 +49,18 @@ function read(): Prefs {
 }
 
 export function getPrefs(): Prefs {
-	current ??= read();
+	if (!current) {
+		current = read();
+		markDocument(current);
+	}
 	return current;
+}
+
+/** The preferences styles follow, on the page's root: the owner's messages in a neutral colour. */
+function markDocument(prefs: Prefs): void {
+	if (typeof document === "undefined") return;
+	if (prefs.neutralBubbles) document.documentElement.dataset.bubbles = "neutral";
+	else delete document.documentElement.dataset.bubbles;
 }
 
 export function setPref<K extends keyof Prefs>(name: K, value: Prefs[K]): void {
@@ -51,6 +70,7 @@ export function setPref<K extends keyof Prefs>(name: K, value: Prefs[K]): void {
 	} catch {
 		// Kept for this page only.
 	}
+	markDocument(current);
 	for (const listener of listeners) listener();
 }
 

@@ -22,3 +22,24 @@ test("onboarding checklist items disappear when done", async ({ page }) => {
 });
 for (const screen of ["settings-account", "settings-approvals", "settings-vault", "settings-payments", "settings-channels", "settings-billing", "onboarding"])
 	test(`${screen} matches the reference`, async ({ page }) => compareToReference(page, screen));
+
+test("General holds how bots talk to you and how the chat works on this device", async ({ page }) => {
+	await page.goto("/settings/account");
+	const dialog = page.getByRole("dialog");
+	// The plan lives on Usage now, not at the top of General.
+	await expect(dialog.getByText("How bots talk to you")).toBeVisible();
+	await dialog.getByRole("combobox", { name: "Talking style" }).click();
+	await page.getByRole("option", { name: "Casual" }).click();
+	await expect(dialog.getByRole("combobox", { name: "Talking style" })).toHaveText("Casual");
+	await expect(dialog.getByRole("switch", { name: "Quick updates while working" })).toBeChecked();
+
+	await dialog.getByRole("combobox", { name: "Your messages" }).click();
+	await page.getByRole("option", { name: "Neutral" }).click();
+	await expect(page.locator("html")).toHaveAttribute("data-bubbles", "neutral");
+
+	await dialog.getByRole("combobox", { name: "Sending while a bot works" }).click();
+	await page.getByRole("option", { name: "Send it when the bot is done" }).click();
+	expect(await page.evaluate(() => JSON.parse(localStorage.getItem("kb.prefs") ?? "{}").waitWhileBusy)).toBe(true);
+	await expect(dialog.getByRole("combobox", { name: "Send messages with" })).toHaveText("Enter");
+	await page.screenshot({ path: "test-results/general-settings.png", fullPage: false });
+});

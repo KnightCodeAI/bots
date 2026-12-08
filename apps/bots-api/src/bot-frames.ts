@@ -92,7 +92,12 @@ export async function botFrame(
 		const toComputer = (files: readonly { id: string; name: string }[]) =>
 			copyFilesToComputer({ database: work.database, files: work.files, ...(work.computers ? { computers: work.computers } : {}) }, accountId, botId, "attachments", files);
 		const content = attachments.length ? await withAttachedFiles(work.files, accountId, typed, attachments, await seesImages(work, accountId, botId), toComputer) : typed;
-		await wakeRun(work.pool, work.runner, accountId, botId, { requestId: frame.requestId, content, recall: frame.text });
+		await wakeRun(work.pool, work.runner, accountId, botId, {
+			requestId: frame.requestId,
+			content,
+			recall: frame.text,
+			...(frame.later ? { whenBusy: "followUp" as const } : {}),
+		});
 	} else if (frame.type === "stop") await wakeRun(work.pool, work.runner, accountId, botId, { kind: "stop", requestId: crypto.randomUUID() });
 	else if (frame.type === "answer") await answerOwnerCard(work.cards, accountId, botId, frame.entryId, frame.value);
 	else if (frame.type === "retry") await retryRun(work, accountId, botId, frame.entryId);

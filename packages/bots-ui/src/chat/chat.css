@@ -3951,3 +3951,8 @@ a.kb-acard__item:active,
 	margin-top: var(--kb-space-8);
 	margin-left: calc(32px + var(--kb-space-10));
 }
+
+/* The owner chose a neutral colour for their own messages (Settings, General), whatever the bot's colour. */
+:root[data-bubbles="neutral"] .kb-entry--user .kb-bubble[data-bot-color] {
+	background-color: var(--kb-bubble-user-default);
+}

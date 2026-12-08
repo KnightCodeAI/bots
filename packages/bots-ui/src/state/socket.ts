@@ -13,6 +13,7 @@ import {
 	type WebSocketLike,
 } from "@knightcode/bots-protocol";
 import { applyImmutable } from "@knightcode/chord/delta";
+import { getPrefs } from "../prefs.ts";
 
 /** A thread: a bot's chat or a group chat. */
 export type ThreadTarget = { botId: string } | { groupId: string };
@@ -98,14 +99,21 @@ export class ThreadSocket {
 		return () => this.errorListeners.delete(listener);
 	}
 
-	/** Sends a message; while a run is going it steers that run. */
+	/** Sends a message; while a run is going it steers that run, or waits for it when the owner chose that. */
 	submit(
 		target: ThreadTarget,
 		text: string,
 		extra: { attachments?: string[]; replyTo?: string; quote?: string; routineId?: string; setup?: boolean } = {},
 	): string {
 		const requestId = crypto.randomUUID();
-		this.send({ type: "submit", ...target, text, requestId, ...extra });
+		this.send({
+			type: "submit",
+			...target,
+			text,
+			requestId,
+			...extra,
+			...(getPrefs().waitWhileBusy ? { later: true } : {}),
+		});
 		return requestId;
 	}
 
