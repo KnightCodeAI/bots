@@ -2,7 +2,19 @@
 // socket (send, stop, answer) and the API (approvals, reactions, files, cards).
 import { getPrefs, usePref } from "../prefs.ts";
 import { type Bot, type ConversationView, previewLine } from "@knightcode/bots-protocol";
-import { ArrowDown, AtSign, CalendarClock, ChevronRight, Pause, Plug, Sparkles, Users } from "../icons/index.ts";
+import {
+	ArrowDown,
+	AtSign,
+	BookOpen,
+	CalendarClock,
+	ChevronRight,
+	Pause,
+	Plug,
+	RotateCcw,
+	Sparkles,
+	Users,
+} from "../icons/index.ts";
+import { BUILT_IN_COMMANDS, commandWords } from "./commands.ts";
 import { Button } from "../primitives/Button.tsx";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { BotAvatar, EMOJI_REACTIONS, threadState, useAvatarReaction, useMoment } from "../avatar/BotAvatar.tsx";
@@ -205,8 +217,19 @@ export function Thread({
 	const mentions = useMentions(botId);
 	const { data: skillList } = useResource(`skills:${botId ?? "all"}`, (api) => api.listSkills({ botId }));
 	const skills = useMemo<Suggestion[]>(
-		() =>
-			(skillList?.skills ?? []).map((s) => ({
+		() => [
+			// A bot's own chat also offers the built-in commands, first.
+			...(botId && "botId" in target
+				? BUILT_IN_COMMANDS.map((command) => ({
+						id: `command-${command.name}`,
+						label: command.name,
+						detail: command.detail,
+						kind: "Command",
+						icon: command.name === "setup" ? <RotateCcw size={14} /> : <BookOpen size={14} />,
+						insert: `/${command.name}`,
+					}))
+				: []),
+			...(skillList?.skills ?? []).map((s) => ({
 				id: s.id,
 				label: s.name,
 				detail: s.description,
@@ -214,7 +237,8 @@ export function Thread({
 				icon: <Sparkles size={14} />,
 				insert: `/${s.name}`,
 			})),
-		[skillList],
+		],
+		[skillList, botId, target],
 	);
 	const [context, setContext] = useState<{
 		replyTo?: { id: string; text: string };
@@ -345,6 +369,8 @@ export function Thread({
 							setSetupNext(true);
 							return setContext({ nonce: Date.now() });
 						}
+						// A built-in command goes to the bot as the words it stands for.
+						if (botId && "botId" in target) text = commandWords(text) ?? text;
 						const id = store.socket.submit(target, text, { setup: true });
 						setPending((p) => ({
 							after: p ? p.after : sent.at(-1)?.id,
@@ -380,6 +406,8 @@ export function Thread({
 		const attachments = await Promise.all(
 			draft.files.map(async (file) => (await uploadPicked(store.api, file, { kind: "attachment", botId })).id),
 		).finally(() => onUploading?.(false));
+		// A built-in command goes to the bot as the words it stands for.
+		if (botId && "botId" in target) text = commandWords(text) ?? text;
 		const id = store.socket.submit(target, text, {
 			attachments: attachments.length ? attachments : undefined,
 			replyTo: draft.replyTo?.id,
