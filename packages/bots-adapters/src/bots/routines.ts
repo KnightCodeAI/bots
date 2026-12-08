@@ -7,7 +7,7 @@ import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import { clearOutside } from "@knightcode/bots-core/approvals";
 import { accountAllows, reachedCap } from "@knightcode/bots-core/billing";
 import { noteCap } from "./caps.ts";
-import { isPaused, meta, setMeta } from "@knightcode/bots-core/bots";
+import { isArchived, isPaused, meta, setMeta } from "@knightcode/bots-core/bots";
 import {
 	accountRoutines,
 	chainReadBlock,
@@ -294,7 +294,13 @@ async function chainAfterReport(
 		routine.botId,
 		to ?? routine.botId,
 	]);
-	if (to && to !== routine.botId && names.rows.some((row) => row.id === to)) {
+	// An archived bot takes no reports: the run keeps its report, and nothing is queued for the archived one.
+	if (
+		to &&
+		to !== routine.botId &&
+		names.rows.some((row) => row.id === to) &&
+		!(await isArchived(sql, accountId, to))
+	) {
 		const from = names.rows.find((row) => row.id === routine.botId)?.name ?? "another bot";
 		await markFromOthers(sql, accountId, to, "bot");
 		await queueInput(sql, accountId, to, {

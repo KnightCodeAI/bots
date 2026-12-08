@@ -144,6 +144,7 @@ export {
 	copyFilesToComputer,
 	receiveBotMessage,
 	returnResults,
+	otherBots,
 	sendBotMessage,
 } from "./messages.ts";
 export { beginPasskey, finishPasskey } from "./passkeys.ts";

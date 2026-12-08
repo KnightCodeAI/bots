@@ -434,6 +434,11 @@ export async function isPaused(sql: Sql, accountId: string, botId: string): Prom
 	return (await new AccountState(sql, accountId).sidebar()).bots[botId]?.paused === true;
 }
 
+/** Whether the owner archived the bot: it is out of the sidebar, and other bots neither see it nor reach it. */
+export async function isArchived(sql: Sql, accountId: string, botId: string): Promise<boolean> {
+	return (await new AccountState(sql, accountId).sidebar()).bots[botId]?.archived === true;
+}
+
 /** What a paused bot's would-be senders are told. */
 export const pausedText = (name: string) => `${name} is paused. Resume it to give it work.`;
 

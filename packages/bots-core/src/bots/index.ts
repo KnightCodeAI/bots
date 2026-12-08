@@ -20,6 +20,7 @@ export {
 	noteBotSaid,
 	noteOwnerRequest,
 	ownedBot,
+	isArchived,
 	isPaused,
 	pausedText,
 	ownerTexts,

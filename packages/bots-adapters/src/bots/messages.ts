@@ -7,7 +7,7 @@
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import { capName, capResets, reachedCap } from "@knightcode/bots-core/billing";
 import { noteCap } from "./caps.ts";
-import { isPaused, meta, noteActivity, SettingsStore, setMeta } from "@knightcode/bots-core/bots";
+import { isArchived, isPaused, meta, noteActivity, SettingsStore, setMeta } from "@knightcode/bots-core/bots";
 import { type BotMessage, MESSAGE_MAX, type SendResult } from "@knightcode/bots-core/groups";
 import { type FileStore, getFile, putFile } from "@knightcode/bots-core/files";
 import { addHostEntry, botMessageInput, isQuiet } from "@knightcode/bots-core/threads";
@@ -39,7 +39,7 @@ export async function chainHop(database: Database, accountId: string, botId: str
 	return Number((await database.account(accountId, (sql) => meta(sql, botId, "chain_hop"))) || 0);
 }
 
-/** The owner's other bots, with their "what I'm for" lines (message_bot's directory). */
+/** The owner's other bots, with their "what I'm for" lines (message_bot's directory). Archived bots are left out. */
 export async function otherBots(
 	database: Database,
 	accountId: string,
@@ -49,6 +49,7 @@ export async function otherBots(
 		const { rows } = await sql.query<{ id: string }>("SELECT id FROM bots WHERE id <> $1 ORDER BY created_at", [botId]);
 		const bots = [];
 		for (const { id } of rows) {
+			if (await isArchived(sql, accountId, id)) continue;
 			const settings = await new SettingsStore(sql, accountId, id).read();
 			bots.push({ id, name: settings.name, purpose: settings.purpose });
 		}
@@ -83,6 +84,13 @@ export async function sendBotMessage(
 		);
 		files.push({ id: ref.id, name: ref.name, size: ref.size });
 	}
+	// An archived bot is put away: it takes nothing, and the sender is not told it still exists to work around that.
+	const archived = await config.database.account(accountId, (sql) => isArchived(sql, accountId, message.toBot));
+	if (archived)
+		return {
+			ok: false,
+			reason: "Nothing was sent: the owner has archived that bot. Do not try to reach it another way.",
+		};
 	const pausedName = await config.database.account(accountId, async (sql) =>
 		(await isPaused(sql, accountId, message.toBot))
 			? (await new SettingsStore(sql, accountId, message.toBot).read()).name
