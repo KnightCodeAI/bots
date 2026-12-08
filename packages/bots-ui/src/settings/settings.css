@@ -1876,3 +1876,15 @@
 		flex-basis: 100%;
 	}
 }
+
+/* Settings, Voice: the speech services as rows of the card, not a second card inside it. */
+.kb-set-card .kb-voice-services {
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: none;
+}
+.kb-set-card .kb-voice-services .kb-group__row {
+	min-height: 48px;
+	padding: var(--kb-space-10) 14px;
+}

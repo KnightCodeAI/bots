@@ -3,7 +3,15 @@
 // key. Each service has a row: Add key opens a field (the key is checked by the service before it is kept), Remove
 // forgets it.
 import { useEffect, useState } from "react";
-import { type SpeechService, setVoicePrefs, SPEECH_SERVICES, useVoicePrefs } from "../chat/voice/prefs.ts";
+import {
+	ALL_BOTS,
+	ownVoicePrefs,
+	type SpeechService,
+	setVoicePrefs,
+	SPEECH_SERVICES,
+	useVoicePrefs,
+	voicePrefs,
+} from "../chat/voice/prefs.ts";
 import { Button } from "../primitives/Button.tsx";
 import { Input } from "../primitives/Input.tsx";
 import { Select } from "../primitives/Select.tsx";
@@ -28,11 +36,14 @@ function useComputerVoices(): SpeechSynthesisVoice[] {
 }
 
 export function VoiceChoice({ botId }: { botId: string }) {
-	const prefs = useVoicePrefs(botId);
+	useVoicePrefs(botId);
+	// The bot's own choice; unset, it takes the voice set for all bots (Settings, Voice), else this computer's.
+	const prefs = ownVoicePrefs(botId);
+	const shared = botId === ALL_BOTS ? undefined : voicePrefs(ALL_BOTS).voice;
 	const { data: status } = useResource("voice-status", (api) => api.voiceStatus({}));
 	const computer = useComputerVoices();
 	const options = [
-		{ value: SYSTEM_DEFAULT, label: "This computer (default)" },
+		{ value: SYSTEM_DEFAULT, label: shared ? "Same as all bots" : "This computer (default)" },
 		...computer.map((voice) => ({ value: `system:${voice.name}`, label: `Computer: ${voice.name}` })),
 		...(status?.providers ?? [])
 			.filter((service) => service.connected)

@@ -7,7 +7,7 @@ import { type ReactNode, useState } from "react";
 import { BotSettings, type SettingsPage } from "../bot/BotSettings.tsx";
 import { ChevronLeft, ChevronRight } from "../icons/index.ts";
 import { LANGUAGES, SPEEDS, setVoicePrefs, useVoicePrefs } from "../chat/voice/prefs.ts";
-import { VoiceChoice, VoiceServices } from "./VoiceChoices.tsx";
+import { VoiceChoice } from "./VoiceChoices.tsx";
 import { Select } from "../primitives/Select.tsx";
 import { Toggle } from "../primitives/Toggle.tsx";
 import { BOTS, type BotList, useStore } from "../state/store.ts";
@@ -103,7 +103,10 @@ export function PaneAdvanced({ bot, page: opened }: { bot: Bot; page?: SettingsP
 				</Row>
 			</Group>
 			<Group title="Voice services">
-				<VoiceServices />
+				<Link
+					label="Speech services and voices for all bots"
+					onOpen={() => navigate({ name: "settings", section: "voice" })}
+				/>
 			</Group>
 			<Group title="This bot">
 				<Link label="Name and role" value={bot.purpose ? "Set" : "Not set"} onOpen={() => setPage("about")} />

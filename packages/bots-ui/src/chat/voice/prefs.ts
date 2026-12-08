@@ -1,5 +1,6 @@
 // How each bot sounds and hears on this device: its voice, how fast it speaks, and the language it listens for. Kept in
-// this browser only, like a volume setting; a reply read aloud, a call and dictation all use them.
+// this browser only, like a volume setting; a reply read aloud, a call and dictation all use them. Settings, Voice sets
+// them for all bots (ALL_BOTS); a bot's own choice in its Advanced tab wins, field by field.
 import { useSyncExternalStore } from "react";
 
 export interface VoicePrefs {
@@ -66,14 +67,36 @@ function all(): Record<string, VoicePrefs> {
 
 const EMPTY: VoicePrefs = {};
 
-/** A bot's voice settings on this device. */
+/** The key of the settings for all bots (Settings, Voice). */
+export const ALL_BOTS = "*";
+
+/** What a bot set itself, without the settings for all bots. */
+export const ownVoicePrefs = (botId: string | undefined): VoicePrefs => (botId && all()[botId]) || EMPTY;
+
+// One merged object per bot until the settings change, so readers that compare by identity see no change.
+let merged = new Map<string, VoicePrefs>();
+let mergedFrom: Record<string, VoicePrefs> | undefined;
+
+/** A bot's voice settings on this device: its own choices over the settings for all bots. */
 export function voicePrefs(botId: string | undefined): VoicePrefs {
-	return (botId && all()[botId]) || EMPTY;
+	const kept = all();
+	if (mergedFrom !== kept) {
+		merged = new Map();
+		mergedFrom = kept;
+	}
+	const key = botId ?? ALL_BOTS;
+	const found = merged.get(key);
+	if (found) return found;
+	const shared = kept[ALL_BOTS];
+	const own = botId ? kept[botId] : undefined;
+	const value = key === ALL_BOTS || !shared ? (own ?? shared ?? EMPTY) : { ...shared, ...own };
+	merged.set(key, value);
+	return value;
 }
 
-/** Changes a bot's voice settings; an undefined field goes back to its default. */
+/** Changes a bot's voice settings (or all bots', with ALL_BOTS); an undefined field goes back to its default. */
 export function setVoicePrefs(botId: string, patch: VoicePrefs): void {
-	const next = { ...voicePrefs(botId), ...patch };
+	const next = { ...ownVoicePrefs(botId), ...patch };
 	for (const key of Object.keys(next) as (keyof VoicePrefs)[]) if (next[key] === undefined) delete next[key];
 	cache = { ...all(), [botId]: next };
 	try {

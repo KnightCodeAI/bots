@@ -7,6 +7,7 @@ import {
 	KeyRound,
 	Lightbulb,
 	MessageCircle,
+	Mic,
 	Monitor,
 	Settings,
 	ShieldCheck,
@@ -35,6 +36,7 @@ import { Preparation } from "./Preparation.tsx";
 import { Tailscale } from "./Tailscale.tsx";
 import { ThisComputer } from "./ThisComputer.tsx";
 import { NewVaultItem, Vault } from "./Vault.tsx";
+import { VoiceSettings } from "./Voice.tsx";
 import { Select } from "../primitives/Select.tsx";
 
 export type SettingsView = SettingsSection | "activity";
@@ -78,6 +80,7 @@ export const SETTINGS_NAV: {
 		page: () => <Channels />,
 		groupStart: true,
 	},
+	{ id: "voice", label: "Voice", icon: <Mic size={15} />, page: () => <VoiceSettings /> },
 	// After the sections the reference app has, so theirs keep their places.
 	{ id: "providers", label: "AI providers", icon: <Sparkles size={15} />, page: () => <ProviderSettings /> },
 	{

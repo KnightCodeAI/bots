@@ -22,7 +22,8 @@ export type SettingsSection =
 	| "usage"
 	| "computer"
 	| "coding"
-	| "api";
+	| "api"
+	| "voice";
 
 export type Route =
 	| { name: "home" }
@@ -54,6 +55,7 @@ const SECTIONS = new Set<string>([
 	"computer",
 	"coding",
 	"api",
+	"voice",
 ]);
 
 /** The route a path and query describe. Unknown paths become `not-found`. */
