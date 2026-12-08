@@ -124,7 +124,8 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
 		APP_ORIGIN: WEB_ORIGIN,
 		SESSION_SECRET: "e2e-session-secret",
 		ENCRYPTION_KEY: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
-		COMPUTER_PROVIDER: "fake",
+		// E2E_COMPUTER_PROVIDER=docker (with COMPUTER_SUPERVISOR_URL and _TOKEN) gives the bots the real Docker computer.
+		COMPUTER_PROVIDER: process.env.E2E_COMPUTER_PROVIDER ?? "fake",
 		BOTS_DEV_SEED: "1",
 		BOTS_DEV_MODEL_URL: models.url,
 		BOTS_DEV_MODEL_IDS: FAKE_MODELS.join(","),
