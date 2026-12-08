@@ -18,6 +18,7 @@ import {
 	noteActivity,
 	noteBotSaid,
 	noteCurrentTime,
+	quickToAnswer,
 	setBotStatus,
 	setMeta,
 	SettingsStore,
@@ -29,7 +30,7 @@ import { markOutside } from "@knightcode/bots-core/approvals";
 import { actionsTool, recentActions } from "@knightcode/bots-core/actions";
 import { publicOnlyFetch } from "../network/public-fetch.ts";
 import { updateOwnSettings } from "./self-settings.ts";
-import { fallBack, returnToOwnModel } from "./backup-models.ts";
+import { backupModels, fallBack, returnToOwnModel } from "./backup-models.ts";
 import { accountModelsWithLocal } from "../desktop/local-models.ts";
 import { desktopExec } from "../desktop/desktop.ts";
 import type { DesktopRelay } from "../desktop/relay.ts";
@@ -67,7 +68,7 @@ import {
 	financeAvailable,
 	paymentsAvailable,
 } from "@knightcode/bots-core/payments";
-import { addCard, patchCard } from "@knightcode/bots-core/threads";
+import { addCard, addHostEntry, patchCard } from "@knightcode/bots-core/threads";
 import { pageTools, refreshRoutineWidgets } from "@knightcode/bots-core/pages";
 import { myRoutinesTool } from "@knightcode/bots-core/routines";
 import { boardTool, dispatchReady, ticketPrompt } from "@knightcode/bots-core/board";
@@ -311,6 +312,8 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 	const choices = new Map<string, { name: string; description: string }[]>();
 	// When each bot last sent a progress line to its waiting chats.
 	const progressAt = new Map<string, number>();
+	/** The model each bot was last said to be slow to start answering, so the chat says it once in a row. */
+	const slowSaid = new Map<string, string>();
 	// When each bot last stored that its model answered.
 	const aliveAt = new Map<string, number>();
 	// Each bot's computer, while this process holds the bot.
@@ -826,7 +829,32 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 			);
 			// The account's own provider credentials: a connected provider answers, an OAuth sign-in refreshes as needed.
 			return {
-				models,
+				// A model that sends nothing for a while goes to a backup when there is one; else the chat says it is slow.
+				models: quickToAnswer(models, {
+					onSilent: async (model, waitedMs) => {
+						const next = await database.account(accountId, async (sql) => {
+							const tried = JSON.parse((await meta(sql, botId, "backup_tried")) || "[]") as string[];
+							return (await backupModels(sql, accountId)).find(
+								(backup) =>
+									`${backup.provider}/${backup.modelId}` !== `${model.provider}/${model.id}` &&
+									!tried.includes(`${backup.provider}/${backup.modelId}`),
+							);
+						});
+						if (next) return "switch";
+						if (slowSaid.get(botId) === model.id) return "wait";
+						slowSaid.set(botId, model.id);
+						await database.account(accountId, (sql) =>
+							addHostEntry(sql, accountId, botId, {
+								kind: "event",
+								id: `event-${crypto.randomUUID()}`,
+								text: `${model.name} has sent nothing for ${Math.round(waitedMs / 1000)} seconds; still waiting. A backup model (Settings, Models) would take over next time.`,
+								createdAt: Date.now(),
+							}),
+						);
+						await cardsChanged(pool, botId);
+						return "wait";
+					},
+				}),
 				registry,
 				// Shell and file tools run on the bot's computer, as its own OS user, when it has access.
 				env: async () =>

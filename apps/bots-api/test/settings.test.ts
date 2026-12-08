@@ -99,6 +99,15 @@ describe.skipIf(!testServerUrl)("settings", () => {
 		await expect.poll(async () => (await rests())["fake/fake-model"], { timeout: 10_000 }).toBeUndefined();
 	}, 120_000);
 
+	it("moves to the backup when the model sends nothing for 20 seconds", async () => {
+		const { client, bot } = await accountWithBot(front, "Silent");
+		await client.put("/api/settings/backup-models", { models: [{ provider: "fake", modelId: "fake-fast" }] });
+		await model("/__script", { forBot: { Silent: [{ text: "Too late.", delayMs: 40_000 }, "From the backup."] } });
+		const rows = await run(client, bot.id, "hello", "From the backup.");
+		expect(rows).toEqual(["message:hello", "event:fake-model did not answer. Carrying on with fake-fast.", "message:From the backup."]);
+		expect((await requests("Silent")).at(-1)!.model).toBe("fake-fast");
+	}, 90_000);
+
 	it("offers Try again on the note that ends a failed run, and runs it again once", async () => {
 		const { client, bot } = await accountWithBot(front, "Retrier");
 		await model("/__script", { forBot: { Retrier: [{ error: "401 Unauthorized: invalid api key" }, "Answered on the second try."] } });
