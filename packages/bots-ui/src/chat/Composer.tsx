@@ -3,14 +3,14 @@
 // the empty box offers the mic where Send will be: the owner talks, and the words land in the box.
 import { onShareSent, takeDraftFor } from "../shell/share.ts";
 import { getPrefs } from "../prefs.ts";
-import { Check, FileText, History, Paperclip, PhoneCall, X } from "../icons/index.ts";
+import { Check, FileText, History, Paperclip, X } from "../icons/index.ts";
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Menu, MenuItem } from "../primitives/Menu.tsx";
 import { useToast } from "../primitives/Toast.tsx";
 import { dictationShortcut, useDictation } from "./voice/useDictation.ts";
 import { VoiceStrip } from "./voice/VoiceStrip.tsx";
 import { useSlideOnChange, useStackedField } from "./composer-wrap.ts";
-import { BarGlyph } from "./ComposerGlyphs.tsx";
+import { BarGlyph, WaveGlyph } from "./ComposerGlyphs.tsx";
 
 /**
  * The "Your messages" button beside Send is off the bar for now (the bar follows dusk bot's, which has none); its code
@@ -457,11 +457,6 @@ export function Composer({
 						<MenuItem icon={<Paperclip size={14} />} onSelect={() => fileInput.current?.click()}>
 							Attach files
 						</MenuItem>
-						{onCall && (
-							<MenuItem icon={<PhoneCall size={14} />} onSelect={onCall}>
-								Voice call
-							</MenuItem>
-						)}
 						{onTeach && (
 							<MenuItem icon={<RecordMark />} onSelect={onTeach}>
 								Teach a task
@@ -525,8 +520,11 @@ export function Composer({
 						</>
 					) : (
 						<>
-							{/* The mic steps aside for Send once there is something to send. */}
-							{dictation.available && (running || filled) && <MicButton quiet onClick={() => void dictation.start()} />}
+							{/* The mic sits beside the round button: the call's soundwave while the box is empty, Send once
+							    something is typed. With no call here it takes the round button's place itself. */}
+							{dictation.available && (running || filled || onCall) && (
+								<MicButton quiet onClick={() => void dictation.start()} />
+							)}
 							{running ? (
 								<button
 									type="button"
@@ -535,6 +533,17 @@ export function Composer({
 									onClick={onStop}
 								>
 									<span aria-hidden className="kb-composer-glyph kb-composer-stop" />
+								</button>
+							) : onCall && !filled ? (
+								<button
+									type="button"
+									className="kb-composer-button kb-composer-button--primary"
+									aria-label="Voice call"
+									title="Talk with the bot out loud"
+									data-ref="call-start"
+									onClick={onCall}
+								>
+									<WaveGlyph className="kb-composer-glyph" />
 								</button>
 							) : dictation.available && !filled ? (
 								<MicButton onClick={() => void dictation.start()} />

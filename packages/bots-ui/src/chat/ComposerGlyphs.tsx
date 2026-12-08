@@ -1,5 +1,6 @@
-// The message bar's own glyphs (the plus, the mic and Send's arrow), drawn as dusk bot draws them in its bar
-// (https://github.com/DuskBotAI/duskbot, src/icons/gravity.ts, used with its maintainer's permission; see
+// The message bar's own glyphs (the plus, the mic, Send's arrow and the call's soundwave), drawn as dusk bot draws them
+// in its bar (https://github.com/DuskBotAI/duskbot, src/icons/gravity.ts and src/icons/drawn.tsx, used with its
+// maintainer's permission; see
 // THIRD-PARTY-NOTICES.md). The shapes are Gravity UI icons, Copyright (c) 2022 YANDEX LLC, under the MIT License.
 // Each is a filled 16-unit shape with no air around it, so at 16px it reads as heavy as the bar's round buttons.
 
@@ -21,6 +22,27 @@ export function BarGlyph({ name, className }: { name: keyof typeof PATHS; classN
 			className={`kb-bar-glyph kb-bar-glyph--${name}${className ? ` ${className}` : ""}`}
 		>
 			<path fill="currentColor" fillRule="evenodd" clipRule="evenodd" d={PATHS[name]} />
+		</svg>
+	);
+}
+
+/** The call button's soundwave: five rounded bars, tallest in the middle. */
+export function WaveGlyph({ className }: { className?: string }) {
+	return (
+		<svg
+			width={16}
+			height={16}
+			viewBox="0 0 16 16"
+			fill="none"
+			aria-hidden
+			className={`kb-bar-glyph kb-bar-glyph--wave${className ? ` ${className}` : ""}`}
+		>
+			<path
+				d="M2 6.75v2.5M5 4.25v7.5M8 1.75v12.5M11 4.75v6.5M14 6.75v2.5"
+				stroke="currentColor"
+				strokeWidth={1.75}
+				strokeLinecap="round"
+			/>
 		</svg>
 	);
 }
