@@ -10,6 +10,8 @@ import {
 	Download,
 	Eraser,
 	FileText,
+	FolderOpen,
+	FolderPlus,
 	Gauge,
 	Inbox,
 	LayoutGridPlus,
@@ -17,6 +19,7 @@ import {
 	LogOut,
 	MoreHorizontal,
 	Pause,
+	Pencil,
 	Pin,
 	Play,
 	PinOff,
@@ -53,6 +56,7 @@ import { useLayer } from "../primitives/layer.tsx";
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../primitives/Menu.tsx";
 import { usePlatform } from "../platform.ts";
 import { MobileApp } from "./MobileApp.tsx";
+import { NameDialog } from "./NameDialog.tsx";
 import { useIsPhone } from "./MobileNav.tsx";
 import { signOut } from "./signOut.ts";
 import { useToast } from "../primitives/Toast.tsx";
@@ -687,137 +691,198 @@ function BotMenu({
 		const { sections: saved } = await store.api.setSections({ sections: next });
 		store.set<BotList>(BOTS, (list) => list && { ...list, sections: saved });
 	};
+	/** Makes a section with this name and moves the bot into it. */
+	const moveToNew = async (name: string) => {
+		const section: Section = { id: `section-${crypto.randomUUID()}`, name, itemIds: [] };
+		const next = [...sections, section].map((s) => ({
+			...s,
+			itemIds: s.itemIds.filter((id) => id !== bot.id).concat(s.id === section.id ? [bot.id] : []),
+		}));
+		const { sections: saved } = await store.api.setSections({ sections: next });
+		store.set<BotList>(BOTS, (list) => list && { ...list, sections: saved });
+	};
+	const [naming, setNaming] = useState<"rename" | "section">();
+	const inSection = sections.find((s) => s.itemIds.includes(bot.id));
 	return (
-		<Menu
-			label={`${bot.name} actions`}
-			align={align}
-			side={side}
-			open={open}
-			onOpenChange={onOpenChange}
-			trigger={trigger}
-		>
-			<MenuItem
-				icon={bot.pinned ? <PinOff size={14} /> : <Pin size={14} />}
-				onSelect={() =>
-					void patch(
-						store.api.updateBot({ botId: bot.id, pinned: !bot.pinned }),
-						`Couldn't ${bot.pinned ? "unpin" : "pin"} ${bot.name}`,
-					)
-				}
-			>
-				{bot.pinned ? "Unpin" : "Pin"}
-			</MenuItem>
-			<MenuItem
-				icon={<Inbox size={14} />}
-				onSelect={() =>
-					void patch(
-						store.api.markUnread({ botId: bot.id, unread: bot.unread === 0 }),
-						`Couldn't mark ${bot.name} ${bot.unread === 0 ? "unread" : "read"}`,
-					)
-				}
-			>
-				{bot.unread === 0 ? "Mark unread" : "Mark read"}
-			</MenuItem>
-			{sections.map((section) => (
-				<MenuItem key={section.id} icon={<FileText size={14} />} onSelect={() => void moveTo(section.id)}>
-					Move to {section.name}
-				</MenuItem>
-			))}
-			{sections.some((s) => s.itemIds.includes(bot.id)) && (
-				<MenuItem icon={<Undo2 size={14} />} onSelect={() => void moveTo(undefined)}>
-					Remove from section
-				</MenuItem>
+		<>
+			{naming === "rename" && (
+				<NameDialog
+					title={`Rename ${bot.name}`}
+					label="Name"
+					initial={bot.name}
+					action="Rename"
+					onSave={async (name) => {
+						const next = await store.api.updateBot({ botId: bot.id, name });
+						store.set<BotList>(
+							BOTS,
+							(list) => list && { ...list, bots: list.bots.map((b) => (b.id === next.id ? next : b)) },
+						);
+					}}
+					onClose={() => setNaming(undefined)}
+				/>
 			)}
-			<MenuItem
-				icon={<Settings2 size={14} />}
-				onSelect={() => navigate(`/bots/${encodeURIComponent(bot.id)}/settings`)}
+			{naming === "section" && (
+				<NameDialog
+					title="New section"
+					label="Section name"
+					action={`Move ${bot.name} there`}
+					onSave={moveToNew}
+					onClose={() => setNaming(undefined)}
+				/>
+			)}
+			<Menu
+				label={`${bot.name} actions`}
+				align={align}
+				side={side}
+				open={open}
+				onOpenChange={onOpenChange}
+				trigger={trigger}
 			>
-				Settings
-			</MenuItem>
-			<MenuItem icon={<Users size={14} />} onSelect={() => navigate(`/groups/new?with=${encodeURIComponent(bot.id)}`)}>
-				New group with {bot.name}
-			</MenuItem>
-			<MenuItem
-				icon={<Copy size={14} />}
-				onSelect={async () => {
-					const copy = await store.api.duplicateBot({ botId: bot.id });
-					store.reload(BOTS);
-					navigate({ name: "bot", botId: copy.id, pane: "closed" });
-				}}
-			>
-				Duplicate
-			</MenuItem>
-			<MenuSeparator />
-			{!bot.archived &&
-				(bot.paused ? (
+				<MenuItem
+					icon={bot.pinned ? <PinOff size={14} /> : <Pin size={14} />}
+					onSelect={() =>
+						void patch(
+							store.api.updateBot({ botId: bot.id, pinned: !bot.pinned }),
+							`Couldn't ${bot.pinned ? "unpin" : "pin"} ${bot.name}`,
+						)
+					}
+				>
+					{bot.pinned ? "Unpin" : "Pin"}
+				</MenuItem>
+				<MenuItem
+					icon={<Inbox size={14} />}
+					onSelect={() =>
+						void patch(
+							store.api.markUnread({ botId: bot.id, unread: bot.unread === 0 }),
+							`Couldn't mark ${bot.name} ${bot.unread === 0 ? "unread" : "read"}`,
+						)
+					}
+				>
+					{bot.unread === 0 ? "Mark unread" : "Mark read"}
+				</MenuItem>
+				<MenuItem icon={<Pencil size={14} />} onSelect={() => setNaming("rename")}>
+					Rename
+				</MenuItem>
+				{!bot.archived && (
+					<MenuSub icon={<FolderOpen size={14} />} label="Move to section">
+						{sections.map((section) => (
+							<MenuItem
+								key={section.id}
+								icon={<FileText size={14} />}
+								disabled={section.id === inSection?.id}
+								onSelect={() => void moveTo(section.id)}
+							>
+								{section.name}
+							</MenuItem>
+						))}
+						{sections.length > 0 && <MenuSeparator />}
+						<MenuItem icon={<FolderPlus size={14} />} onSelect={() => setNaming("section")}>
+							New section…
+						</MenuItem>
+						{inSection && (
+							<MenuItem icon={<Undo2 size={14} />} onSelect={() => void moveTo(undefined)}>
+								Remove from {inSection.name}
+							</MenuItem>
+						)}
+					</MenuSub>
+				)}
+				<MenuItem
+					icon={<Settings2 size={14} />}
+					onSelect={() => navigate(`/bots/${encodeURIComponent(bot.id)}/settings`)}
+				>
+					Settings
+				</MenuItem>
+				<MenuItem
+					icon={<Users size={14} />}
+					onSelect={() => navigate(`/groups/new?with=${encodeURIComponent(bot.id)}`)}
+				>
+					New group with {bot.name}
+				</MenuItem>
+				<MenuItem
+					icon={<Copy size={14} />}
+					onSelect={async () => {
+						const copy = await store.api.duplicateBot({ botId: bot.id });
+						store.reload(BOTS);
+						navigate({ name: "bot", botId: copy.id, pane: "closed" });
+					}}
+				>
+					Duplicate
+				</MenuItem>
+				<MenuSeparator />
+				{!bot.archived &&
+					(bot.paused ? (
+						<MenuItem
+							icon={<Play size={14} />}
+							onSelect={() => void patch(store.api.resumeBot({ botId: bot.id }), `${bot.name} did not resume`)}
+						>
+							Resume
+						</MenuItem>
+					) : (
+						<MenuItem
+							icon={<Pause size={14} />}
+							onSelect={async () => {
+								if (!(await patch(store.api.pauseBot({ botId: bot.id }), `${bot.name} did not pause`))) return;
+								toast({
+									text: `${bot.name} paused`,
+									detail: "Nothing new starts until you resume it.",
+									bot,
+									mood: "sleeping",
+									action: {
+										label: "Resume",
+										onAction: () => void patch(store.api.resumeBot({ botId: bot.id }), `${bot.name} did not resume`),
+									},
+								});
+							}}
+						>
+							Pause
+						</MenuItem>
+					))}
+				<MenuItem
+					icon={<Download size={14} />}
+					onSelect={() =>
+						void exportChat(store, bot).catch(() =>
+							toast({ text: `${bot.name}'s chat was not exported`, bot, mood: "drowsy" }),
+						)
+					}
+				>
+					Export as Markdown
+				</MenuItem>
+				{!bot.archived && (
 					<MenuItem
-						icon={<Play size={14} />}
-						onSelect={() => void patch(store.api.resumeBot({ botId: bot.id }), `${bot.name} did not resume`)}
+						icon={<Eraser size={14} />}
+						onSelect={() => navigate(`/bots/${encodeURIComponent(bot.id)}?clear=1`)}
 					>
-						Resume
+						Clear chat…
+					</MenuItem>
+				)}
+				{bot.archived ? (
+					<MenuItem
+						icon={<Undo2 size={14} />}
+						onSelect={() => void patch(store.api.restoreBot({ botId: bot.id }), `${bot.name} was not restored`)}
+					>
+						Restore
 					</MenuItem>
 				) : (
 					<MenuItem
-						icon={<Pause size={14} />}
+						icon={<Archive size={14} />}
 						onSelect={async () => {
-							if (!(await patch(store.api.pauseBot({ botId: bot.id }), `${bot.name} did not pause`))) return;
+							if (!(await patch(store.api.archiveBot({ botId: bot.id }), `${bot.name} was not archived`))) return;
 							toast({
-								text: `${bot.name} paused`,
-								detail: "Nothing new starts until you resume it.",
+								text: `${bot.name} archived`,
 								bot,
-								mood: "sleeping",
+								mood: "drowsy",
 								action: {
-									label: "Resume",
-									onAction: () => void patch(store.api.resumeBot({ botId: bot.id }), `${bot.name} did not resume`),
+									label: "Undo",
+									onAction: () => void patch(store.api.restoreBot({ botId: bot.id }), `${bot.name} was not restored`),
 								},
 							});
 						}}
 					>
-						Pause
+						Archive
 					</MenuItem>
-				))}
-			<MenuItem
-				icon={<Download size={14} />}
-				onSelect={() =>
-					void exportChat(store, bot).catch(() =>
-						toast({ text: `${bot.name}'s chat was not exported`, bot, mood: "drowsy" }),
-					)
-				}
-			>
-				Export as Markdown
-			</MenuItem>
-			{!bot.archived && (
-				<MenuItem icon={<Eraser size={14} />} onSelect={() => navigate(`/bots/${encodeURIComponent(bot.id)}?clear=1`)}>
-					Clear chat…
-				</MenuItem>
-			)}
-			{bot.archived ? (
-				<MenuItem
-					icon={<Undo2 size={14} />}
-					onSelect={() => void patch(store.api.restoreBot({ botId: bot.id }), `${bot.name} was not restored`)}
-				>
-					Restore
-				</MenuItem>
-			) : (
-				<MenuItem
-					icon={<Archive size={14} />}
-					onSelect={async () => {
-						if (!(await patch(store.api.archiveBot({ botId: bot.id }), `${bot.name} was not archived`))) return;
-						toast({
-							text: `${bot.name} archived`,
-							bot,
-							mood: "drowsy",
-							action: {
-								label: "Undo",
-								onAction: () => void patch(store.api.restoreBot({ botId: bot.id }), `${bot.name} was not restored`),
-							},
-						});
-					}}
-				>
-					Archive
-				</MenuItem>
-			)}
-		</Menu>
+				)}
+			</Menu>
+		</>
 	);
 }
 
