@@ -46,8 +46,7 @@ for (const colorScheme of ["light", "dark"] as const) {
 
 		test("mouse dismissal of a chat menu restores focus without a ring", async ({ page }) => {
 			await page.goto("/bots/reviewer?pane=closed");
-			// The history button is enabled once the chat's messages have loaded; before that Tab skips it.
-			await expect(page.getByRole("button", { name: "Your messages", exact: true })).toBeEnabled();
+			await expect(page.locator(".kb-transcript .kb-entry").first()).toBeVisible();
 			const trigger = page.getByRole("button", { name: "Composer actions", exact: true });
 			const field = (await page.getByRole("textbox", { name: "Message", exact: true }).boundingBox())!;
 			await trigger.click();
@@ -58,9 +57,10 @@ for (const colorScheme of ["light", "dark"] as const) {
 			await expect(trigger).toBeFocused();
 			await expect(trigger).toHaveCSS("outline-style", "none");
 			await page.keyboard.press("Tab");
-			const history = page.getByRole("button", { name: "Your messages", exact: true });
-			await expect(history).toBeFocused();
-			await expect(history).toHaveCSS("outline-style", "solid");
+			// The next control (the mic beside Send) takes focus with a ring.
+			const next = page.getByRole("button", { name: "Start dictation", exact: true });
+			await expect(next).toBeFocused();
+			await expect(next).toHaveCSS("outline-style", "solid");
 		});
 
 		test("text fields keep their border feedback without an extra ring", async ({ page }) => {

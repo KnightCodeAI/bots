@@ -3,12 +3,20 @@
 // the empty box offers the mic where Send will be: the owner talks, and the words land in the box.
 import { onShareSent, takeDraftFor } from "../shell/share.ts";
 import { getPrefs } from "../prefs.ts";
-import { ArrowUp, Check, FileText, History, Mic, Paperclip, PhoneCall, Plus, Square, X } from "../icons/index.ts";
+import { Check, FileText, History, Paperclip, PhoneCall, X } from "../icons/index.ts";
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Menu, MenuItem } from "../primitives/Menu.tsx";
 import { useToast } from "../primitives/Toast.tsx";
 import { dictationShortcut, useDictation } from "./voice/useDictation.ts";
 import { VoiceStrip } from "./voice/VoiceStrip.tsx";
+import { useSlideOnChange, useStackedField } from "./composer-wrap.ts";
+import { BarGlyph } from "./ComposerGlyphs.tsx";
+
+/**
+ * The "Your messages" button beside Send is off the bar for now (the bar follows dusk bot's, which has none); its code
+ * and ChatHistory stay, and turning this on brings it back.
+ */
+const SHOWS_HISTORY_BUTTON = false;
 
 /** Something the "@" or "/" list offers. */
 export interface Suggestion {
@@ -136,7 +144,7 @@ export function Composer({
 		const inner = body.current;
 		if (!outer || !inner) return;
 		const observer = new ResizeObserver(() => {
-			outer.style.height = `${inner.offsetHeight}px`;
+			outer.style.height = `${inner.getBoundingClientRect().height}px`;
 		});
 		observer.observe(inner);
 		return () => observer.disconnect();
@@ -202,6 +210,18 @@ export function Composer({
 		});
 	};
 	const filled = text.trim() !== "" || files.length > 0;
+	// A draft that outgrows one row takes the bar's whole width, with the buttons on a row below; the bar rounds less.
+	const stacked = useStackedField(field, text) || files.length > 0;
+	const multiline = stacked || Boolean(replyTo) || Boolean(quote);
+	useSlideOnChange(() => field.current, stacked);
+	// The glyph in Send's place springs in when it changes (the mic for Send, Stop, Done), not when the bar first shows.
+	const slot = listening ? "done" : running ? "stop" : dictation.available && !filled ? "mic" : "send";
+	const lastSlot = useRef(slot);
+	const [swapped, setSwapped] = useState(false);
+	if (lastSlot.current !== slot) {
+		lastSlot.current = slot;
+		if (!swapped) setSwapped(true);
+	}
 	const send = () => {
 		const trimmed = text.trim();
 		if ((!trimmed && files.length === 0) || blocked || listening) return;
@@ -241,7 +261,7 @@ export function Composer({
 			{above}
 			<form
 				ref={form}
-				className={`kb-composer${replyTo ? " kb-composer--replying" : ""}`}
+				className={`kb-composer${multiline ? " kb-composer--stacked" : ""}${replyTo ? " kb-composer--replying" : ""}`}
 				data-ref="composer"
 				data-bot-color={color}
 				onSubmit={(event) => {
@@ -430,9 +450,7 @@ export function Composer({
 								aria-label="Composer actions"
 								data-ref="composer-actions"
 							>
-								{/* Drawn over the whole button and inset by the viewBox (the ink of an 18px icon), so the icon and the circle
-								    share one box and the browser rounds them to pixels together; a smaller box rounds on its own and drifts. */}
-								<Plus size={28} viewBox="-6.667 -6.667 37.333 37.333" strokeWidth={1.75} />
+								<BarGlyph name="plus" />
 							</button>
 						}
 					>
@@ -461,9 +479,9 @@ export function Composer({
 						}}
 					/>
 				</div>
-				<div ref={trailing} className="kb-composer__trailing">
+				<div ref={trailing} className="kb-composer__trailing" data-glyph-swap={swapped || undefined}>
 					{model && <span className="kb-composer__model">{model}</span>}
-					{history && (
+					{SHOWS_HISTORY_BUTTON && history && (
 						<button
 							type="button"
 							className="kb-composer-button kb-composer-button--history"
@@ -491,18 +509,18 @@ export function Composer({
 								disabled={dictation.phase === "finishing"}
 								onClick={dictation.cancel}
 							>
-								<X size={16} strokeWidth={2} />
+								<X size={14} strokeWidth={2} />
 							</button>
 							<button
 								type="button"
-								className="kb-composer-button kb-composer-button--primary"
+								className="kb-composer-button kb-composer-button--ink"
 								aria-label="Stop dictation"
 								title={`Done (${dictationShortcut()})`}
 								data-ref="dictation-done"
 								disabled={dictation.phase === "finishing"}
 								onClick={() => void dictation.finish()}
 							>
-								<Check size={16} strokeWidth={2.2} />
+								<Check size={14} strokeWidth={2} className="kb-composer-glyph" />
 							</button>
 						</>
 					) : (
@@ -516,7 +534,7 @@ export function Composer({
 									aria-label="Stop"
 									onClick={onStop}
 								>
-									<Square size={14} fill="currentColor" strokeWidth={0} />
+									<span aria-hidden className="kb-composer-glyph kb-composer-stop" />
 								</button>
 							) : dictation.available && !filled ? (
 								<MicButton onClick={() => void dictation.start()} />
@@ -527,10 +545,9 @@ export function Composer({
 									aria-label="Send"
 									disabled={!filled}
 									data-ref="send"
+									data-composer-send=""
 								>
-									{/* As the plus: the ink of a 16px icon over the whole button, set 0.5px low because the arrowhead's weight
-									    at the top makes a geometrically centred arrow read high (0 reads high, 1px low). */}
-									<ArrowUp size={28} viewBox="-9 -9.75 42 42" strokeWidth={2} />
+									<BarGlyph name="arrow-up" className="kb-composer-glyph" />
 								</button>
 							)}
 						</>
@@ -608,7 +625,7 @@ function MicButton({ quiet, onClick }: { quiet?: boolean; onClick: () => void })
 			data-ref="dictation-start"
 			onClick={onClick}
 		>
-			<Mic size={16} strokeWidth={2} />
+			<BarGlyph name="mic" className={quiet ? undefined : "kb-composer-glyph"} />
 		</button>
 	);
 }

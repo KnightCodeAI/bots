@@ -1,7 +1,8 @@
 // "Your messages": the composer's history button stacks what you sent and jumps the transcript to the one you pick.
 import { expect, test } from "./fixtures.ts";
 
-test("lists your messages, jumps to the picked one, and closes with Escape", async ({ page }) => {
+// The bar does not show the button for now (SHOWS_HISTORY_BUTTON in Composer.tsx); the code stays, and so does this test.
+test.skip("lists your messages, jumps to the picked one, and closes with Escape", async ({ page }) => {
 	await page.goto("/bots/inbox?pane=closed");
 	const toggle = page.getByRole("button", { name: "Your messages", exact: true });
 	const sent = page.locator(".kb-transcript .kb-entry--user");

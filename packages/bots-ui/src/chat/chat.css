@@ -765,7 +765,49 @@
 	border-radius: var(--kb-radius-composer);
 	background-color: var(--kb-color-surface);
 	box-shadow: var(--kb-shadow-composer);
-	transition: border-color var(--kb-duration-hover);
+	/* The bar's spring (dusk bot's): its height and its rounding ease on it as a draft grows or a reply strip opens. */
+	--kb-composer-spring: linear(
+		0,
+		0.01588 2%,
+		0.05618 4%,
+		0.11201 6%,
+		0.1768 8%,
+		0.2458 10%,
+		0.31562 12%,
+		0.38392 14%,
+		0.44914 16%,
+		0.51029 18%,
+		0.56683 20%,
+		0.61852 22%,
+		0.66534 24%,
+		0.70743 26%,
+		0.74501 28%,
+		0.77838 30%,
+		0.80788 32%,
+		0.83383 34%,
+		0.85658 36%,
+		0.87645 38%,
+		0.89376 40%,
+		0.92183 44%,
+		0.94282 48%,
+		0.95838 52%,
+		0.96984 56%,
+		0.97823 60%,
+		0.98435 64%,
+		0.98878 68%,
+		0.99198 72%,
+		0.99594 80%,
+		0.99829 90%,
+		1 100%
+	);
+	transition:
+		border-color var(--kb-duration-hover),
+		border-radius 300ms var(--kb-composer-spring);
+}
+@media (prefers-reduced-motion: reduce) {
+	.kb-composer {
+		transition: border-color var(--kb-duration-hover);
+	}
 }
 /* The transcript scrolls under the dock: from the composer's middle down it is blank page, not messages. Starting at
    the middle keeps the top corners open, so messages show around the curve (as the reference does) instead of being
@@ -807,7 +849,7 @@
 	flex-direction: column;
 	justify-content: flex-end;
 	overflow: clip;
-	transition: height var(--kb-duration-pane) var(--kb-ease-spring);
+	transition: height 300ms var(--kb-composer-spring);
 }
 @media (prefers-reduced-motion: reduce) {
 	.kb-composer__frame {
@@ -830,7 +872,8 @@
 .kb-composer__field {
 	flex: 1;
 	min-height: 20px;
-	max-height: 240px;
+	/* About seven lines, then the draft scrolls inside the bar. */
+	max-height: 9rem;
 	margin: 11px 0;
 	padding: 0;
 	overflow-y: auto;
@@ -904,8 +947,11 @@
 	background: var(--kb-color-surface-hover, rgb(127 127 127 / 0.12));
 	color: var(--kb-color-text);
 }
+/* The bar's round buttons, as dusk bot's: the small controls (the +, the mic beside Send, Discard) are a faint fill with
+   a hairline ring; the one in Send's place is solid. A press eases them a little smaller. */
 .kb-composer-button {
 	display: inline-flex;
+	flex: none;
 	align-items: center;
 	justify-content: center;
 	width: 28px;
@@ -913,38 +959,82 @@
 	padding: 0;
 	border: 0;
 	border-radius: var(--kb-radius-full);
-	background-color: var(--kb-color-fill);
-	box-shadow: var(--kb-shadow-control);
-	color: var(--kb-color-text-tertiary);
+	background-color: color-mix(in srgb, var(--kb-color-text) 6%, transparent);
+	box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--kb-color-text) 8%, transparent);
+	color: color-mix(in srgb, var(--kb-color-text) 56%, transparent);
 	font-size: var(--kb-font-size-root);
 	cursor: pointer;
 	transition:
-		color var(--kb-duration-fast),
-		background-color var(--kb-duration-fast),
-		transform var(--kb-duration-press) var(--kb-ease-out);
+		color 100ms ease,
+		background-color 100ms ease,
+		filter 100ms ease,
+		transform 50ms cubic-bezier(0.165, 0.84, 0.44, 1);
 }
-.kb-composer-button:hover {
+.kb-composer-button:hover:not(:disabled) {
+	background-color: color-mix(in srgb, var(--kb-color-text) 10%, transparent);
 	color: var(--kb-color-text);
 }
-.kb-composer-button:active {
-	transform: scale(0.94);
+.kb-composer-button:active:not(:disabled) {
+	transform: scale(0.98);
+}
+.kb-composer-button[data-composer-send]:active:not(:disabled) {
+	transform: scale(0.96);
 }
 .kb-composer-button--primary {
 	background-color: var(--kb-color-inverse);
 	box-shadow: none;
 	color: var(--kb-color-text-inverted);
 }
-.kb-composer-button--primary:hover {
+.kb-composer-button--primary:hover:not(:disabled) {
+	background-color: var(--kb-color-inverse);
 	color: var(--kb-color-text-inverted);
+	filter: brightness(0.88);
 }
-/* Nothing to send yet: Send recedes to a quiet fill, so it does not look ready before there is a message. */
-.kb-composer-button--primary:disabled {
-	background-color: var(--kb-color-fill-strong);
-	color: var(--kb-color-text-disabled);
+/* Done while listening: the ink itself, so it reads as the end of talking rather than as Send. */
+.kb-composer-button--ink,
+.kb-composer-button--ink:hover:not(:disabled) {
+	background-color: var(--kb-color-text);
+	box-shadow: none;
+	color: var(--kb-color-page);
+}
+.kb-composer-button--ink:hover:not(:disabled) {
+	background-color: color-mix(in srgb, var(--kb-color-text) 88.5%, var(--kb-color-surface));
+}
+.kb-composer-button:disabled {
+	opacity: 0.4;
 	cursor: default;
 }
-.kb-composer-button:disabled:active {
-	transform: none;
+/* Stop's square, small and softly cornered. */
+.kb-composer-stop {
+	display: block;
+	width: 10px;
+	height: 10px;
+	border-radius: 2.5px;
+	background-color: currentColor;
+}
+/* The glyph in Send's place springs in when it changes (the mic for Send and back, Stop, Done). */
+[data-glyph-swap] .kb-composer-glyph {
+	animation: kb-composer-glyph-in 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes kb-composer-glyph-in {
+	from {
+		opacity: 0;
+		transform: scale(0.5);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.kb-composer-button:active:not(:disabled),
+	.kb-composer-button[data-composer-send]:active:not(:disabled) {
+		transform: none;
+	}
+	[data-glyph-swap] .kb-composer-glyph {
+		animation-name: kb-composer-glyph-fade;
+	}
+}
+@keyframes kb-composer-glyph-fade {
+	from {
+		opacity: 0;
+	}
 }
 /* On touch screens the 28px circles keep their look but take a 44px-tall target; sideways only 4px each way, since
    neighbouring buttons sit 8px apart and their targets must not overlap. */
@@ -1098,12 +1188,12 @@
 	}
 }
 
-/* Replying: the strip tops the field, the field spans the card, and the controls drop to their own row. */
-/* Replying, the composer is a little taller and rounder (measured: radius 18, 114px). */
-.kb-composer--replying {
+/* A long draft, a reply or a quote: the field spans the bar, the buttons drop to a row of their own below it, and the
+   bar rounds less (18px). */
+.kb-composer--stacked {
 	border-radius: var(--kb-radius-bubble);
 }
-.kb-composer--replying .kb-composer__pad {
+.kb-composer--stacked .kb-composer__pad {
 	padding: 0 12px 32.9px;
 }
 .kb-composer--replying .kb-composer__context {
@@ -2843,22 +2933,15 @@
 	scale: 1;
 	filter: none;
 }
-/* Secondary beside Send: a ghost, so the filled Send is the only weight in the corner and neither reads as smaller. */
-.kb-composer-button--history,
-.kb-composer-button--quiet {
+/* The history button (off the bar for now): a ghost beside Send. */
+.kb-composer-button--history {
 	background-color: transparent;
 	box-shadow: none;
 	color: var(--kb-color-text-secondary);
 }
 .kb-composer-button--history:hover:not(:disabled),
-.kb-composer-button--history[aria-expanded="true"],
-.kb-composer-button--quiet:hover:not(:disabled) {
+.kb-composer-button--history[aria-expanded="true"] {
 	background-color: var(--kb-color-fill);
-}
-.kb-composer-button--history:disabled,
-.kb-composer-button--quiet:disabled {
-	opacity: 0.4;
-	cursor: default;
 }
 
 /* Talking to the box: the voice scrolls in from the right as bars in the text's
