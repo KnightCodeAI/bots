@@ -28,13 +28,17 @@ export function watchQuickUpdates(deps: QuickUpdatesDeps): () => void {
 	const started = now();
 	const first = deps.view();
 	const before = new Set(first.entries.map((entry) => entry.id));
-	// What the owner asked: their newest message.
+	// What the owner asked: their newest message, if nothing has answered it yet. A run that carries on after the bot
+	// already answered (a follow-up step, a card, another bot's reply) is not a new ask: no ack or plan for it.
 	let ask = "";
-	for (const entry of [...first.entries].reverse())
-		if (entry.kind === "message" && entry.role === "user") {
+	for (const entry of [...first.entries].reverse()) {
+		if (entry.kind !== "message") continue;
+		if (entry.role === "assistant" && entry.text.trim() !== "") break;
+		if (entry.role === "user") {
 			ask = entry.text;
 			break;
 		}
+	}
 	const sent: BeatKind[] = [];
 	const said: string[] = [];
 	const steps: string[] = [];
