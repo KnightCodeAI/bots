@@ -1,6 +1,6 @@
 // The usage card's sums: the 14 days ending today, the last week against the one before, and round guide steps.
 import { describe, expect, it } from "vitest";
-import { guideStep, lastDays, weekChange } from "../src/usage/UsageChart.tsx";
+import { guideStep, lastDays, weekBadge, weekChange } from "../src/usage/UsageChart.tsx";
 
 const row = (day: string, costUsd: number, runs = 1) => ({
 	botId: "b",
@@ -27,6 +27,14 @@ describe("usage chart", () => {
 		expect(weekChange([...week(1), ...week(2)])).toBe(100);
 		expect(weekChange([...week(2), ...week(1)])).toBe(-50);
 		expect(weekChange([...week(0), ...week(3)])).toBeUndefined();
+	});
+
+	it("badges the change as a share, or in dollars when a share would mislead", () => {
+		const week = (cost: number) => Array.from({ length: 7 }, () => ({ cost }));
+		expect(weekBadge([...week(1), ...week(2)])).toEqual({ text: "↑ 100% vs prior week", trend: "up" });
+		expect(weekBadge([...week(0.01), ...week(0.16)])).toEqual({ text: "↑ $1.05 vs prior week", trend: "up" });
+		expect(weekBadge([...week(0), ...week(1)])).toEqual({ text: "↑ $7.00 vs prior week", trend: "up" });
+		expect(weekBadge([...week(1), ...week(1)])).toBeUndefined();
 	});
 
 	it("picks round guide steps with the top guide just above the most", () => {

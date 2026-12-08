@@ -37,6 +37,24 @@ export function weekChange(days: readonly { cost: number }[]): number | undefine
 	return Math.round(((after - before) / before) * 100);
 }
 
+/**
+ * The badge's words: the change as a share, or in dollars when a share would mislead (a week of cents before it
+ * makes "↑1461%"); undefined with nothing to compare or no change worth a badge.
+ */
+export function weekBadge(days: readonly { cost: number }[]): { text: string; trend: "up" | "down" } | undefined {
+	const sum = (part: readonly { cost: number }[]) => part.reduce((total, day) => total + day.cost, 0);
+	const before = sum(days.slice(0, 7));
+	const after = sum(days.slice(7));
+	const difference = after - before;
+	if (Math.abs(difference) < 0.01) return undefined;
+	const trend = difference > 0 ? "up" : "down";
+	const arrow = trend === "up" ? "↑" : "↓";
+	const share = weekChange(days);
+	if (share !== undefined && before >= 1 && Math.abs(share) <= 300)
+		return { text: `${arrow} ${Math.abs(share)}% vs prior week`, trend };
+	return { text: `${arrow} $${Math.abs(difference).toFixed(2)} vs prior week`, trend };
+}
+
 /** Round steps for the guides: 1, 2 or 5 times a power of ten, so the top guide is at or just above the most. */
 export function guideStep(most: number): number {
 	if (most <= 0) return 1;
@@ -75,7 +93,7 @@ export function UsageChart({ rows }: { rows: readonly UsageRow[] }) {
 	const days = lastDays(rows);
 	const total = days.reduce((sum, day) => sum + day.cost, 0);
 	const runs = days.reduce((sum, day) => sum + day.runs, 0);
-	const change = weekChange(days);
+	const badge = weekBadge(days);
 	const [pointed, setPointed] = useState<number>();
 	const [frame, width] = useWidth<HTMLDivElement>();
 	// The bars grow in once the card is laid out (at once with reduced motion).
@@ -125,13 +143,13 @@ export function UsageChart({ rows }: { rows: readonly UsageRow[] }) {
 								: `on models across ${runs} ${runs === 1 ? "run" : "runs"}`}
 						</span>
 					</div>
-					{change !== undefined && !shown && (
+					{badge && !shown && (
 						<span
 							className="kb-usage-chart__trend"
-							data-trend={change > 0 ? "up" : change < 0 ? "down" : "flat"}
+							data-trend={badge.trend}
 							title="The last 7 days against the 7 before"
 						>
-							{change > 0 ? "↑" : change < 0 ? "↓" : "→"} {Math.abs(change)}% vs prior week
+							{badge.text}
 						</span>
 					)}
 				</div>
