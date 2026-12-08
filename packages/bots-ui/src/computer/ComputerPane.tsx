@@ -41,6 +41,9 @@ export type Stage =
 	| { kind: "unreachable"; title: string; outOfTime?: boolean }
 	| { kind: "live" };
 
+/** How often a page showing a running job asks for the computer's state again. */
+const JOB_RECHECK_MS = 5_000;
+
 const JOB_LABELS: Record<NonNullable<ComputerState["job"]>["action"], string> = {
 	stop: "Stopping",
 	update: "Updating",
@@ -98,6 +101,14 @@ export function ComputerPane({ bot }: { bot: Bot }) {
 		error: stateError,
 		reload: reloadState,
 	} = useResource(computerKey(bot), (api) => api.getComputer(bot.privateComputer ? { botId: bot.id } : {}));
+	// While a job (Update, Recover…) runs, the state is asked for again every few seconds too: its end arrives as one
+	// event, and a page that missed it (a dropped connection) would show the last step for good.
+	const jobRunning = computer?.job !== undefined;
+	useEffect(() => {
+		if (!jobRunning) return;
+		const timer = setInterval(reloadState, JOB_RECHECK_MS);
+		return () => clearInterval(timer);
+	}, [jobRunning, reloadState]);
 	const askControl = useViewParam("control") !== null;
 	const handoff = useViewParam("handoff");
 	const armed = useViewParam("teach") !== null;
