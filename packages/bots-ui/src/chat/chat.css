@@ -3956,3 +3956,58 @@ a.kb-acard__item:active,
 :root[data-bubbles="neutral"] .kb-entry--user .kb-bubble[data-bot-color] {
 	background-color: var(--kb-bubble-user-default);
 }
+
+/* A notice about this chat, as a strip above the message box (ChatNotice): the paused bar's look, a mark in the
+   notice's tone, the headline and its detail on one line, and a close button. */
+.kb-chat-notice {
+	padding-right: var(--kb-space-8);
+}
+.kb-chat-notice__mark {
+	display: flex;
+	flex: none;
+	color: var(--kb-color-text-tertiary);
+}
+.kb-chat-notice[data-tone="warning"] .kb-chat-notice__mark {
+	color: #aa6300;
+}
+.kb-chat-notice[data-tone="error"] .kb-chat-notice__mark {
+	color: var(--kb-color-danger);
+}
+.kb-chat-notice[data-tone="success"] .kb-chat-notice__mark {
+	color: #00854a;
+}
+.kb-chat-notice__text {
+	flex: 1;
+	min-width: 0;
+}
+.kb-chat-notice__title {
+	color: var(--kb-color-text);
+}
+.kb-chat-notice__detail {
+	margin-left: var(--kb-space-6);
+	color: var(--kb-color-text-tertiary);
+}
+.kb-chat-notice__action,
+.kb-chat-notice__close {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	height: 26px;
+	padding: 0 var(--kb-space-8);
+	border: 0;
+	border-radius: var(--kb-radius-full);
+	background: transparent;
+	color: var(--kb-color-text-secondary);
+	font: inherit;
+	cursor: pointer;
+}
+.kb-chat-notice__close {
+	width: 26px;
+	padding: 0;
+}
+.kb-chat-notice__action:hover,
+.kb-chat-notice__close:hover {
+	background-color: color-mix(in srgb, var(--kb-color-text) 6%, transparent);
+	color: var(--kb-color-text);
+}

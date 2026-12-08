@@ -15,11 +15,11 @@ import {
 	Users,
 } from "../icons/index.ts";
 import { BUILT_IN_COMMANDS, commandWords } from "./commands.ts";
+import { ChatNotice, useChatNotice } from "./ChatNotice.tsx";
 import { Button } from "../primitives/Button.tsx";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { BotAvatar, EMOJI_REACTIONS, threadState, useAvatarReaction, useMoment } from "../avatar/BotAvatar.tsx";
 import type { AvatarState } from "../avatar/sequencer.ts";
-import { useToast } from "../primitives/Toast.tsx";
 import { PageStage } from "../pages/PageStage.tsx";
 import { navigate, setViewParam, useViewParam } from "../shell/routes.ts";
 import type { ThreadTarget } from "../state/socket.ts";
@@ -197,7 +197,7 @@ export function Thread({
 	extraActions?: Partial<ChatActions>;
 }) {
 	const store = useStore();
-	const toast = useToast();
+	const { notice, offline, notify, dismiss } = useChatNotice();
 	// What the owner says into the message box, heard with their own key.
 	const dictate = useMemo(
 		() => async (clip: Uint8Array) =>
@@ -294,7 +294,11 @@ export function Thread({
 			if (approval.action.spend && decision !== "deny") {
 				passkey = await confirmSpend(approval);
 				if (passkey === undefined)
-					return toast({ text: "Purchase not approved", detail: "The passkey check did not finish.", tone: "warning" });
+					return notify({
+						text: "Purchase not approved",
+						detail: "The passkey check did not finish.",
+						tone: "warning",
+					});
 			}
 			const result = await store.api.answerApproval({
 				id: approval.id,
@@ -304,11 +308,11 @@ export function Thread({
 			store.reload(INBOX);
 			refreshBots();
 			if (result.result === "expired")
-				toast({ text: "That approval expired", detail: "Ask the bot to try again.", tone: "warning", bot: self });
+				notify({ text: "That approval expired", detail: "Ask the bot to try again.", tone: "warning", bot: self });
 			else if (result.result === "changed")
-				toast({ text: "The action changed", detail: "This approval no longer applies.", tone: "warning", bot: self });
+				notify({ text: "The action changed", detail: "This approval no longer applies.", tone: "warning", bot: self });
 			else if (result.result === "full")
-				toast({
+				notify({
 					text: "Your Always allow list is full",
 					detail: "It holds 200 rules. Remove some in Settings, Approvals, or choose Allow for just this once.",
 					tone: "warning",
@@ -332,7 +336,7 @@ export function Thread({
 		saveSkillDraft: (entryId, draft) =>
 			botId &&
 			void store.api.saveSkillDraft({ botId, entryId, ...draft }).then(() => {
-				toast({ text: `Saved the skill "${draft.name}"`, tone: "success", bot: self, mood: "proud" });
+				notify({ text: `Saved the skill "${draft.name}"`, tone: "success", bot: self, mood: "proud" });
 				onReact?.("proud");
 			}),
 		discardSkillDraft: (entryId) => botId && void store.api.discardSkillDraft({ botId, entryId }),
@@ -346,7 +350,12 @@ export function Thread({
 			if (!botId) throw new Error("This panel is not in a bot's chat.");
 			const answer = await store.api.appAction({ botId, entryId, action });
 			if (answer.approval)
-				toast({ text: "Approve it in the chat", detail: "The panel asked to run a tool.", bot: self, mood: "waiting" });
+				notify({
+					text: "Approve it in the chat",
+					detail: "The panel asked to run a tool.",
+					bot: self,
+					mood: "waiting",
+				});
 		},
 		panelUrl: async (entryId) => {
 			if (!botId) throw new Error("This panel is not in a bot's chat.");
@@ -381,9 +390,9 @@ export function Thread({
 			: {}),
 		readAloud: (entry) =>
 			void sayAloud(store.api, entry.id, entry.text, entry.botId ?? botId).then(
-				(read) => read || toast({ text: "Nothing in it to read aloud" }),
+				(read) => read || notify({ text: "Nothing in it to read aloud" }),
 				(error: unknown) =>
-					toast({
+					notify({
 						text: "Couldn’t read it aloud",
 						detail: error instanceof Error ? error.message : undefined,
 						tone: "warning",
@@ -393,7 +402,7 @@ export function Thread({
 		...(pin
 			? {
 					pin: (message, pinned) => {
-						void pin(message, pinned).then(() => toast({ text: pinned ? "Pinned" : "Unpinned", tone: "success" }));
+						void pin(message, pinned).then(() => notify({ text: pinned ? "Pinned" : "Unpinned", tone: "success" }));
 					},
 					pinned: (entryId) => pinIds.has(entryId),
 				}
@@ -442,7 +451,7 @@ export function Thread({
 						.updateBot({ botId: chatBot.id, model })
 						.then(refreshBots)
 						.catch(() =>
-							toast({ text: "The model did not change", detail: "Try again.", tone: "error", bot: chatBot }),
+							notify({ text: "The model did not change", detail: "Try again.", tone: "error", bot: chatBot }),
 						);
 				}}
 			/>
@@ -563,7 +572,9 @@ export function Thread({
 						onCall={callBot ? () => setCalling(true) : undefined}
 						color={chatBot?.avatar.color}
 						above={
-							pausedBot ? (
+							offline || notice ? (
+								<ChatNotice notice={notice} offline={offline} onDismiss={dismiss} />
+							) : pausedBot ? (
 								<PausedBar bot={pausedBot} onResume={() => void resume(pausedBot)} />
 							) : openPage ? (
 								<PageActivity view={view} since={pageOpenedAt} bot={botId ? bots.get(botId) : undefined} />

@@ -48,6 +48,7 @@ export class ThreadSocket {
 	private readonly watches = new Map<string, Watch>();
 	private readonly eventListeners = new Set<(event: ServerEvent) => void>();
 	private readonly readyListeners = new Set<(resumed: boolean) => void>();
+	private readonly downListeners = new Set<() => void>();
 	/** The socket was ready once: a later ready is a reconnect, after which events may have been missed. */
 	private wasReady = false;
 	private readonly errorListeners = new Set<(code: string, message: string) => void>();
@@ -86,6 +87,12 @@ export class ThreadSocket {
 	onEvent(listener: (event: ServerEvent) => void): () => void {
 		this.eventListeners.add(listener);
 		return () => this.eventListeners.delete(listener);
+	}
+
+	/** Calls `listener` each time the connection drops (it is opened again by itself). */
+	onDisconnect(listener: () => void): () => void {
+		this.downListeners.add(listener);
+		return () => this.downListeners.delete(listener);
 	}
 
 	/** Calls `listener` each time the socket is ready; `resumed` after a reconnect (events may have been missed). */
@@ -193,6 +200,7 @@ export class ThreadSocket {
 		if (this.closed || socket !== this.socket) return;
 		this.socket = undefined;
 		this.ready = false;
+		for (const listener of this.downListeners) listener();
 		const delay = RECONNECT_MS[Math.min(this.attempts++, RECONNECT_MS.length - 1)];
 		setTimeout(() => {
 			if (this.closed) return;
