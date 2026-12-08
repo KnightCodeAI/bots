@@ -1,6 +1,7 @@
 // Voice: talking to bots from the message box or a call, and hearing their replies, with the account's own AI keys.
 // A clip is heard and dropped; spoken audio goes straight back. Without the key a route says which one to add.
-import { LiveCallBusy, LiveSessionError, NoVoiceKey } from "@knightcode/bots-adapters";
+import { cardsChanged, LiveCallBusy, LiveSessionError, NoVoiceKey } from "@knightcode/bots-adapters";
+import { addHostEntry } from "@knightcode/bots-core/threads";
 import type { Database } from "@knightcode/bots-ports";
 import { type Handlers, HttpError } from "./routes.ts";
 
@@ -63,4 +64,30 @@ export const VOICE_HANDLERS: Handlers = {
 	endLiveCall: async (deps, principal, { callId }) => ({
 		ended: deps.liveCalls?.end(principal.accountId, callId) !== undefined,
 	}),
+	recordCall: async (deps, principal, { botId, startedAt, endedAt, turns, approvals, live }) => {
+		await ownedBot(deps.database, principal.accountId, botId);
+		await deps.database.account(principal.accountId, (sql) =>
+			addHostEntry(sql, principal.accountId, botId, {
+				kind: "event",
+				id: `call-${crypto.randomUUID()}`,
+				text: callRecord({ startedAt, endedAt, turns, approvals, live: live === true }),
+				createdAt: Math.min(Date.now(), Math.max(endedAt, startedAt)),
+			}),
+		);
+		await cardsChanged(deps.pool, botId);
+		return { recorded: true };
+	},
 };
+
+/** A finished call's line in the chat: "Voice call · 3 min · 4 turns · 1 approval by voice". */
+export function callRecord(call: { startedAt: number; endedAt: number; turns: number; approvals: number; live: boolean }): string {
+	const seconds = Math.max(0, Math.round((call.endedAt - call.startedAt) / 1000));
+	const length = seconds < 60 ? `${seconds} s` : `${Math.round(seconds / 60)} min`;
+	const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+	return [
+		call.live ? "Live call" : "Voice call",
+		length,
+		...(call.turns ? [plural(call.turns, "turn")] : []),
+		...(call.approvals ? [`${plural(call.approvals, "approval")} by voice`] : []),
+	].join(" · ");
+}

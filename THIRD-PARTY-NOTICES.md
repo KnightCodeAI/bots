@@ -28,6 +28,8 @@ its code in KnightCode Bots, with credit. Parts adapted from it:
 | `packages/bots-ui/src/chat/voice/recorder.ts` | `src/lib/fish-speech.ts` |
 | `packages/bots-ui/src/chat/voice/VoiceStrip.tsx` | `src/components/ComposerVoiceStrip.tsx` |
 | `packages/bots-ui/src/chat/voice/VoiceCallBar.tsx` (layout) | `src/components/VoiceCallBar.tsx` |
+| `packages/bots-ui/src/chat/voice/turns.ts` | `src/lib/voice-call/turn-end.ts`, `src/lib/voice-call/vad.ts` |
+| `packages/bots-ui/src/chat/voice/call.ts` (talking over, spoken approvals) | `src/lib/voice-call/session.ts` |
 | `packages/bots-core/src/bots/quick-to-answer.ts` (the 20-second wait) | `server/first-reply-rescue.ts` |
 | `packages/bots-core/src/vault/secret-failure.ts` | `server/secret-failure.ts` |
 | `packages/bots-core/src/computers/site-routes.ts` | `server/host/site-block-ladder.ts` |

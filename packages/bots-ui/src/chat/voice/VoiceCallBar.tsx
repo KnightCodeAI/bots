@@ -9,14 +9,46 @@ import type { AvatarState } from "../../avatar/sequencer.ts";
 import { Mic, MicOff, PhoneCall } from "../../icons/index.ts";
 import { useStore } from "../../state/store.ts";
 import { answerAfter, type CallPhase, CallSession, type CallState, TURN_END_MS } from "./call.ts";
-import { clipToBase64, record } from "./recorder.ts";
-import { heardIn } from "./prefs.ts";
+import { liveWords } from "./live-words.ts";
+import { clipToBase64, record, type Recording } from "./recorder.ts";
+import { heardIn, listeningLanguage, voiceSource } from "./prefs.ts";
+import { turnQuietMs } from "./turns.ts";
 import { sayAloud } from "./say.ts";
 import { stopSpeaking } from "./speaker.ts";
 import { VoiceWaveform } from "./VoiceStrip.tsx";
 
 /** The longest the call waits for an answer before listening again. */
 const ANSWER_WAIT_MS = 5 * 60_000;
+/** How often, at most, the call says what the bot is doing while it works, and how long into the work it starts. */
+const NARRATE_GAP_MS = 8_000;
+const NARRATE_AFTER_MS = 3_000;
+
+/**
+ * One turn of the owner's: the microphone, with the browser's own recognizer alongside where it has one, so the turn
+ * ends by how finished the words sound rather than after a fixed quiet.
+ */
+async function listenForTurn(lang: string | undefined): Promise<Recording> {
+	const words = liveWords(lang);
+	try {
+		const recording = await record({ endpointMs: () => turnQuietMs(words?.latest(), TURN_END_MS) });
+		const stop = () => words?.stop();
+		void recording.ended.then(stop, stop);
+		return {
+			...recording,
+			finish: () => {
+				stop();
+				return recording.finish();
+			},
+			cancel: () => {
+				stop();
+				recording.cancel();
+			},
+		};
+	} catch (error) {
+		words?.stop();
+		throw error;
+	}
+}
 
 const IDLE: CallState = { phase: "listening", muted: false };
 
@@ -52,10 +84,50 @@ export function VoiceCallBar({
 	sendRef.current = onSend;
 
 	const [session, setSession] = useState<CallSession>();
+	// Approvals the call already read out, so each is asked once.
+	const askedApprovals = useRef(new Set<string>());
 	// A session per mount (a development double mount hangs the first one up and starts another).
 	useEffect(() => {
+		const startedAt = Date.now();
+		// The answer to what was sent (or to an approval answered), once the bot is done with it.
+		const answer = (send?: string) =>
+			new Promise<string | undefined>((resolve) => {
+				const timer = window.setTimeout(() => settle(undefined), ANSWER_WAIT_MS);
+				const settle = (text: string | undefined) => {
+					window.clearTimeout(timer);
+					waiting.current = undefined;
+					resolve(text);
+				};
+				waiting.current = {
+					before: new Set((viewRef.current?.entries ?? []).map((entry) => entry.id)),
+					sawRunning: false,
+					resolve: settle,
+				};
+				if (send !== undefined) sendRef.current(send);
+			});
+		// The computer's own voice plays outside the page, where the echo canceller cannot take it out of the
+		// microphone, so cutting in over it takes a louder, longer voice than over a speech service's audio.
+		const computerVoice = voiceSource(bot.id).kind === "system";
 		const next = new CallSession({
-			listen: () => record({ endpointMs: TURN_END_MS }),
+			name: bot.name,
+			listen: () => listenForTurn(listeningLanguage(bot.id)),
+			bargeIn: computerVoice ? { level: 0.08, ms: 320 } : { level: 0.04, ms: 160 },
+			awaitAnswer: () => answer(),
+			pendingApproval: () => {
+				for (const entry of [...(viewRef.current?.entries ?? [])].reverse()) {
+					if (entry.kind !== "card" || entry.card.type !== "approval") continue;
+					const approval = entry.card.approval;
+					// A purchase needs the owner's passkey: it stays on the screen.
+					if (approval.state !== "pending" || approval.action.spend || askedApprovals.current.has(approval.id))
+						continue;
+					askedApprovals.current.add(approval.id);
+					return { id: approval.id, title: approval.action.title };
+				}
+				return undefined;
+			},
+			decide: async (id, decision) => {
+				await store.api.answerApproval({ id, decision });
+			},
 			hear: async (clip) =>
 				(
 					await store.api.transcribeVoice({
@@ -64,21 +136,7 @@ export function VoiceCallBar({
 						...heardIn(bot.id),
 					})
 				).text,
-			ask: (words) =>
-				new Promise<string | undefined>((resolve) => {
-					const timer = window.setTimeout(() => settle(undefined), ANSWER_WAIT_MS);
-					const settle = (answer: string | undefined) => {
-						window.clearTimeout(timer);
-						waiting.current = undefined;
-						resolve(answer);
-					};
-					waiting.current = {
-						before: new Set((viewRef.current?.entries ?? []).map((entry) => entry.id)),
-						sawRunning: false,
-						resolve: settle,
-					};
-					sendRef.current(words);
-				}),
+			ask: (words) => answer(words),
 			say: async (answer) => {
 				await sayAloud(store.api, "call", answer, bot.id);
 			},
@@ -86,7 +144,14 @@ export function VoiceCallBar({
 		});
 		setSession(next);
 		void next.run();
-		return () => next.hangUp();
+		return () => {
+			next.hangUp();
+			// The call's record in the chat, once something was said on it.
+			if (next.counts.turns > 0)
+				void store.api
+					.recordCall({ botId: bot.id, startedAt, endedAt: Date.now(), ...next.counts })
+					.catch(() => undefined);
+		};
 	}, [store]);
 	const state = useSyncExternalStore(
 		(listener) => session?.subscribe(listener) ?? (() => {}),
@@ -101,6 +166,29 @@ export function VoiceCallBar({
 		const answer = answerAfter(view.entries, pending.before, view.running, pending.sawRunning);
 		if (answer.done) pending.resolve(answer.text || undefined);
 	}, [view]);
+
+	// While the bot works on what was said, the call says now and then what it is doing ("Searching the web").
+	const narrated = useRef({ text: "", at: 0, thinkingSince: 0 });
+	useEffect(() => {
+		const said = narrated.current;
+		if (state.phase !== "thinking") {
+			said.thinkingSince = 0;
+			return;
+		}
+		const now = Date.now();
+		if (!said.thinkingSince) said.thinkingSince = now;
+		const activity = view?.activity?.trim();
+		if (
+			!activity ||
+			activity === said.text ||
+			now - said.thinkingSince < NARRATE_AFTER_MS ||
+			now - said.at < NARRATE_GAP_MS
+		)
+			return;
+		said.text = activity;
+		said.at = now;
+		void sayAloud(store.api, "call", activity, bot.id);
+	}, [state.phase, view?.activity, store, bot.id]);
 
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {

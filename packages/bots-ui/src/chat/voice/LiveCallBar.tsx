@@ -63,6 +63,8 @@ export function LiveCallBar({ bot, onEnd, onTakeTurns }: { bot: Bot; onEnd: () =
 		let peer: RTCPeerConnection | undefined;
 		let channel: RTCDataChannel | undefined;
 		let callId: string | undefined;
+		// When the call connected, for its record in the chat.
+		let startedAt: number | undefined;
 		let connectTimer: ReturnType<typeof setTimeout> | undefined;
 		const audio = Object.assign(document.createElement("audio"), { autoplay: true });
 		const release = () => {
@@ -77,6 +79,10 @@ export function LiveCallBar({ bot, onEnd, onTakeTurns }: { bot: Bot; onEnd: () =
 			peer?.close();
 			audio.srcObject = null;
 			if (callId) void store.api.endLiveCall({ callId }).catch(() => undefined);
+			if (callId && startedAt)
+				void store.api
+					.recordCall({ botId: bot.id, startedAt, endedAt: Date.now(), turns: 0, approvals: 0, live: true })
+					.catch(() => undefined);
 			callId = undefined;
 		};
 		const fail = (text: string, noKey = false) => {
@@ -137,6 +143,7 @@ export function LiveCallBar({ bot, onEnd, onTakeTurns }: { bot: Bot; onEnd: () =
 				const voice = chosen.provider === "openai" ? chosen.voice : undefined;
 				const answer = await store.api.startLiveCall({ botId: bot.id, sdp, ...(voice ? { voice } : {}) });
 				callId = answer.callId;
+				startedAt = Date.now();
 				if (!live) return release();
 				await peer.setRemoteDescription({ type: "answer", sdp: answer.sdp });
 				connectTimer = setTimeout(() => fail("The call dropped: the audio could not connect."), CONNECT_MS);

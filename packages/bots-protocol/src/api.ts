@@ -706,6 +706,21 @@ export const ROUTES = [
 		Obj({ callId: Type.String({ maxLength: 120 }) }),
 		Obj({ ended: Type.Boolean() }),
 	),
+	/** A finished voice call's record in the chat: how long it was, the owner's turns, and approvals answered by voice. */
+	route(
+		"recordCall",
+		"POST",
+		"/api/bots/:botId/calls",
+		Obj({
+			botId: Id,
+			startedAt: Type.Number(),
+			endedAt: Type.Number(),
+			turns: Type.Integer({ minimum: 0, maximum: 10_000 }),
+			approvals: Type.Integer({ minimum: 0, maximum: 1_000 }),
+			live: Opt(Type.Boolean()),
+		}),
+		Obj({ recorded: Type.Boolean() }),
+	),
 	route(
 		"uploadFile",
 		"POST",

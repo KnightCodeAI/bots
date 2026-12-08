@@ -3,12 +3,13 @@
 import { describe, expect, it } from "vitest";
 import { answerAfter, type CallDeps, CallSession } from "../src/chat/voice/call.ts";
 import type { Recording } from "../src/chat/voice/recorder.ts";
+import { spokenDecision, TURN_QUIET_MS, turnQuietMs } from "../src/chat/voice/turns.ts";
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 /** A microphone whose turns the test ends; each turn "hears" the next clip. */
 function fakeCall(clips: (Uint8Array | undefined)[]) {
-	const turns: { end: () => void; cancelled: boolean }[] = [];
+	const turns: { end: () => void; cancelled: boolean; level: (value: number) => void }[] = [];
 	const said: string[] = [];
 	const asked: string[] = [];
 	let hushed = 0;
@@ -17,11 +18,19 @@ function fakeCall(clips: (Uint8Array | undefined)[]) {
 		listen: async () => {
 			let end = () => {};
 			const ended = new Promise<void>((resolve) => (end = resolve));
-			const turn = { end, cancelled: false };
+			const listeners = new Set<(level: number) => void>();
+			const turn = {
+				end,
+				cancelled: false,
+				level: (value: number) => listeners.forEach((listener) => listener(value)),
+			};
 			turns.push(turn);
 			const clip = clips.shift();
 			return {
-				levels: () => () => {},
+				levels: (listener) => {
+					listeners.add(listener);
+					return () => listeners.delete(listener);
+				},
 				finish: async () => clip,
 				cancel: () => (turn.cancelled = true),
 				ended,
@@ -119,5 +128,96 @@ describe("voice call", () => {
 		expect(answerAfter([user, { kind: "card", id: "c1" }], before, false, true)).toEqual({ done: true, text: "" });
 		// Not yet started: not done.
 		expect(answerAfter([user], before, false, false).done).toBe(false);
+	});
+
+	it("lets the owner talk over the bot: a voice that lasts cuts it short and becomes their turn", async () => {
+		const call = fakeCall([words("Book the dentist"), words("Actually, Friday"), undefined]);
+		const session = new CallSession({ ...call.deps, bargeIn: { level: 0.04, ms: 160 } });
+		void session.run();
+		await settle();
+		call.turns[0]!.end();
+		await settle();
+		expect(session.state.phase).toBe("speaking");
+		// While the bot speaks, the microphone listens.
+		expect(call.turns).toHaveLength(2);
+		await new Promise((resolve) => setTimeout(resolve, 320));
+		// A short noise does not cut in; a voice past 160 ms does.
+		call.turns[1]!.level(0.2);
+		call.turns[1]!.level(0.01);
+		expect(call.hushed()).toBe(0);
+		for (let frame = 0; frame < 3; frame++) call.turns[1]!.level(0.2);
+		await settle();
+		expect(call.hushed()).toBe(1);
+		// The voice that cut in is the next turn.
+		call.turns[1]!.end();
+		await settle();
+		expect(call.asked).toEqual(["Book the dentist", "Actually, Friday"]);
+		expect(session.counts.turns).toBe(2);
+		session.hangUp();
+	});
+
+	it("reads an approval out and answers it only on a clear yes or no", async () => {
+		const decided: string[] = [];
+		let pending: { id: string; title: string } | undefined = { id: "ap1", title: "Send an email to Sam" };
+		const call = fakeCall([words("Email Sam"), words("hmm, maybe"), words("Yes, go ahead"), undefined]);
+		const session = new CallSession({
+			...call.deps,
+			name: "Pepper",
+			pendingApproval: () => {
+				const next = pending;
+				pending = undefined;
+				return next;
+			},
+			decide: async (id, decision) => void decided.push(`${id}:${decision}`),
+			awaitAnswer: async () => "Sent.",
+		});
+		void session.run();
+		await settle();
+		call.turns[0]!.end();
+		await settle();
+		call.finishSaying();
+		await settle();
+		expect(call.said.at(-1)).toBe("Pepper would like to send an email to Sam. Should it? Say yes or no.");
+		call.finishSaying();
+		await settle();
+		call.turns[1]!.end();
+		await settle();
+		await settle();
+		// Unclear: asked once more.
+		expect(call.said.at(-1)).toBe("I need a clear yes or no. Should it?");
+		expect(decided).toEqual([]);
+		call.finishSaying();
+		await settle();
+		call.turns[2]!.end();
+		await settle();
+		await settle();
+		expect(call.said.at(-1)).toBe("Okay.");
+		call.finishSaying();
+		await settle();
+		await settle();
+		expect(decided).toEqual(["ap1:allow"]);
+		expect(call.said.at(-1)).toBe("Sent.");
+		expect(session.counts).toEqual({ turns: 1, approvals: 1 });
+		session.hangUp();
+	});
+});
+
+describe("reading the owner's words", () => {
+	it("ends a turn by how finished the words sound", () => {
+		expect(turnQuietMs(undefined, 900)).toBe(900);
+		expect(turnQuietMs("What time is it?", 900)).toBe(TURN_QUIET_MS.asked);
+		expect(turnQuietMs("Book the dentist for Friday.", 900)).toBe(TURN_QUIET_MS.sentence);
+		expect(turnQuietMs("Book the dentist and", 900)).toBe(TURN_QUIET_MS.unfinished);
+		expect(turnQuietMs("Here's the plan.", 900)).toBe(TURN_QUIET_MS.unfinished);
+		expect(turnQuietMs("book the dentist", 900)).toBe(TURN_QUIET_MS.open);
+	});
+
+	it("takes only a clear yes or no", () => {
+		expect(spokenDecision("Yes please.")).toBe("allow");
+		expect(spokenDecision("Um, go ahead")).toBe("allow");
+		expect(spokenDecision("No, don't.")).toBe("deny");
+		expect(spokenDecision("Yes, no, wait")).toBeUndefined();
+		expect(spokenDecision("What is it sending?")).toBeUndefined();
+		expect(spokenDecision("")).toBeUndefined();
 	});
 });

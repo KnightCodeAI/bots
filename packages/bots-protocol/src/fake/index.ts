@@ -1051,6 +1051,7 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			);
 		},
 		endLiveCall: () => ({ ended: false }),
+		recordCall: () => ({ recorded: true }),
 		uploadFile: ({ data, ...meta }) => {
 			const file = { id: newId("file"), ...meta, size: Math.floor((data.length * 3) / 4), createdAt: now() };
 			state.files.push(file);

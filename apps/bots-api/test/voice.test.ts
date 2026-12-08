@@ -131,6 +131,21 @@ describe.skipIf(!testServerUrl)("voice", () => {
 		expect(await (await client.post("/api/voice/transcribe", { audio: clip, mime: "audio/wav" })).json()).toEqual({ text: "Heard by Deepgram." });
 	}, 60_000);
 
+	it("keeps a finished call's record in the chat, only for the owner's own bot", async () => {
+		const { client, bot } = await accountWithBot(front, "Caller");
+		const socket = await uiSocket(front, await socketTicket(client));
+		socket.send({ type: "subscribe", botId: bot.id });
+		await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();
+		const startedAt = Date.now() - 185_000;
+		const recorded = await client.post(`/api/bots/${bot.id}/calls`, { startedAt, endedAt: Date.now(), turns: 4, approvals: 1 });
+		expect(recorded.status).toBe(200);
+		await expect
+			.poll(() => (socket.view(bot.id)?.entries ?? []).flatMap((entry) => (entry.kind === "event" ? [entry.text] : [])), { timeout: 10_000 })
+			.toContain("Voice call · 3 min · 4 turns · 1 approval by voice");
+		expect((await client.post("/api/bots/no-such-bot/calls", { startedAt, endedAt: Date.now(), turns: 1, approvals: 0 })).status).toBe(404);
+		socket.ws.close();
+	});
+
 	it("lets a bot send a voice note with the owner's key, saved to their files and posted in the chat; without a key it says why", async () => {
 		const { client, bot, accountId } = await accountWithBot(front, "Narrator");
 		const script = (replies: unknown[]) =>

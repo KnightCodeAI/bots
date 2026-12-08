@@ -6,7 +6,7 @@
 
 export const SAMPLE_RATE = 16_000;
 const FRAME_SAMPLES = 1024;
-const FRAME_MS = (FRAME_SAMPLES / SAMPLE_RATE) * 1000;
+export const FRAME_MS = (FRAME_SAMPLES / SAMPLE_RATE) * 1000;
 const SPEECH_RMS = 0.015;
 const SPEECH_FRAMES = 3;
 const LEAD_MS = 400;
@@ -22,8 +22,11 @@ export function rms(frame: Float32Array): number {
 
 export type Heard = "waiting" | "speaking" | "done";
 
-/** `endpointMs` set: quiet that long after speech ends the turn. Unset: only the cap ends it. */
-export function createEndpointer(endpointMs: number | undefined, frameMs = FRAME_MS) {
+/**
+ * `endpointMs` set: quiet that long after speech ends the turn (a function: asked again at every quiet frame, so the
+ * length can follow the words heard so far). Unset: only the cap ends it.
+ */
+export function createEndpointer(endpointMs: number | (() => number) | undefined, frameMs = FRAME_MS) {
 	const cap = endpointMs === undefined ? MANUAL_MAX_MS : CALL_TURN_MAX_MS;
 	let loud = 0;
 	let quiet = 0;
@@ -39,7 +42,8 @@ export function createEndpointer(endpointMs: number | undefined, frameMs = FRAME
 			loud = 0;
 			if (spoke) quiet += frameMs;
 		}
-		if (elapsed >= cap || (endpointMs !== undefined && spoke && quiet >= endpointMs)) return "done";
+		const needed = typeof endpointMs === "function" ? endpointMs() : endpointMs;
+		if (elapsed >= cap || (needed !== undefined && spoke && quiet >= needed)) return "done";
 		return spoke ? "speaking" : "waiting";
 	};
 }
@@ -114,7 +118,7 @@ export interface Recording {
 }
 
 /** Opens the microphone and starts listening; throws when it cannot be opened (micProblem says why). */
-export async function record(options: { endpointMs?: number } = {}): Promise<Recording> {
+export async function record(options: { endpointMs?: number | (() => number) } = {}): Promise<Recording> {
 	const stream = await navigator.mediaDevices.getUserMedia({
 		audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
 	});
