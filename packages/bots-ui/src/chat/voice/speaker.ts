@@ -10,6 +10,8 @@ let speaking: Speaking;
 let audio: HTMLAudioElement | undefined;
 let url: string | undefined;
 let finished: (() => void) | undefined;
+/** The line being said, held so the browser does not drop it before it ends. */
+let utterance: SpeechSynthesisUtterance | undefined;
 const listeners = new Set<() => void>();
 
 const set = (next: Speaking) => {
@@ -26,7 +28,10 @@ const release = () => {
 	if (url) URL.revokeObjectURL(url);
 	audio = undefined;
 	url = undefined;
-	if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+	// Only when something is being said: Chrome drops a line started right after a needless cancel.
+	if (typeof speechSynthesis !== "undefined" && (speechSynthesis.speaking || speechSynthesis.pending))
+		speechSynthesis.cancel();
+	utterance = undefined;
 	const done = finished;
 	finished = undefined;
 	done?.();
@@ -140,20 +145,24 @@ export async function speakWithComputer(
 	set({ id, loading: false });
 	await new Promise<void>((resolve, reject) => {
 		finished = resolve;
-		const utterance = new SpeechSynthesisUtterance(said);
+		const line = new SpeechSynthesisUtterance(said);
+		utterance = line;
 		const voice = systemVoice(options.name, options.lang);
-		if (voice) utterance.voice = voice;
-		if (options.lang) utterance.lang = options.lang;
-		utterance.rate = options.rate ?? 1;
-		utterance.onend = () => stopSpeaking();
-		utterance.onerror = (event) => {
+		if (voice) line.voice = voice;
+		if (options.lang) line.lang = options.lang;
+		line.rate = options.rate ?? 1;
+		// Only this line's own end stops reading: a line replaced meanwhile ends without touching the next.
+		line.onend = () => utterance === line && stopSpeaking();
+		line.onerror = (event) => {
+			if (utterance !== line) return;
 			// Stopped or replaced: not a failure.
 			if (event.error === "interrupted" || event.error === "canceled") return stopSpeaking();
 			finished = undefined;
 			stopSpeaking();
 			reject(new Error("This computer's voice could not read it."));
 		};
-		speechSynthesis.speak(utterance);
+		// A beat after any cancel, which Chrome otherwise applies to this line too.
+		setTimeout(() => utterance === line && speechSynthesis.speak(line), 50);
 	});
 	return true;
 }
