@@ -22,6 +22,13 @@ export interface OwnerCardsContext {
 	waiting(title: string, typed: boolean): Promise<void>;
 	/** A takeover was requested: the computer is kept awake while the owner comes to it. */
 	takeoverRequested(): Promise<void>;
+	/**
+	 * Looks at the bot's page before a takeover: why it is refused (a site that blocks bots, which no one can pass, or a
+	 * site already asked about in this task), else the site and whether the page shows a security check.
+	 */
+	beforeTakeover?(): Promise<{ refused?: string; site?: string; check?: boolean }>;
+	/** A takeover for a security check: the card hands the screen back by itself once the check is gone. */
+	watchCheck?(entryId: string, site: string): void;
 }
 
 /** ask_owner and request_takeover for one bot. */
@@ -58,7 +65,21 @@ export function ownerCardTools(context: OwnerCardsContext): ToolRegistration[] {
 			parameters: obj({ reason: str() }),
 			execute: async (args) => {
 				const title = args.reason.slice(0, 200);
-				await cardWithItem(context, { type: "takeover", reason: title, state: "requested" }, "takeover", title);
+				const look = (await context.beforeTakeover?.().catch(() => undefined)) ?? {};
+				if (look.refused) return { output: [{ type: "text" as const, text: look.refused }] };
+				const entryId = await cardWithItem(
+					context,
+					{
+						type: "takeover",
+						reason: title,
+						state: "requested",
+						...(look.site ? { site: look.site } : {}),
+						...(look.check ? { check: true } : {}),
+					},
+					"takeover",
+					title,
+				);
+				if (look.check && look.site) context.watchCheck?.(entryId, look.site);
 				await context.takeoverRequested();
 				await context.waiting(title, false);
 				return asked;
@@ -72,11 +93,12 @@ async function cardWithItem(
 	card: Card,
 	kind: "question" | "takeover",
 	title: string,
-): Promise<void> {
+): Promise<string> {
 	const { database, accountId, botId } = context;
-	await database.account(accountId, async (sql) => {
+	return database.account(accountId, async (sql) => {
 		const entry = await addCard(sql, accountId, botId, card);
 		await new Inbox(sql, accountId).add({ kind, botId, title, entryId: entry.id });
+		return entry.id;
 	});
 }
 
@@ -92,6 +114,8 @@ export function answeredCard(card: Card, value: string): OwnerCard | undefined {
 	if (card.type === "question") return card.answer === undefined && answer ? { ...card, answer } : undefined;
 	if (card.type !== "takeover" || (card.state !== "requested" && card.state !== "active")) return undefined;
 	if (answer === "done") return { ...card, state: "released" };
+	// The security check behind the card went away by itself (watchCheck): the screen goes back without the owner.
+	if (answer === "cleared") return { ...card, state: "released", cleared: true };
 	if (answer === "skip") return { ...card, state: "skipped" };
 	return undefined;
 }
@@ -99,6 +123,8 @@ export function answeredCard(card: Card, value: string): OwnerCard | undefined {
 /** What the bot hears about an answered card. */
 export function answerNote(card: OwnerCard): string {
 	if (card.type === "question") return `The owner answered your question "${card.question}": ${card.answer}`;
+	if (card.cleared)
+		return `The security check${card.site ? ` on ${card.site}` : ""} cleared by itself, so your screen came back without the owner. Look at the page again and go on.`;
 	return card.state === "released"
 		? `The owner finished with your screen ("${card.reason}") and handed control back. Look at the screen again and go on.`
 		: `The owner skipped taking control ("${card.reason}"). Go on without it, or tell them what you could not do.`;

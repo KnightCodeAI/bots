@@ -485,6 +485,68 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		socket.ws.close();
 	}, 90_000);
 
+	it("a takeover for a security check hands the screen back by itself once the check is gone", async () => {
+		const name = "Checker";
+		const { accountId, bot, socket } = await asking(
+			name,
+			[
+				{ tool: "tool_search", args: { query: "browser navigate" } },
+				{ tool: "browser_navigate", args: { url: "https://checked.example/" } },
+				{ tool: "request_takeover", args: { reason: "Pass the check on checked.example" } },
+				"Through the check.",
+			],
+			"open checked.example",
+		);
+		fakeOf(accountId).walls.set("checked.example", { challenge: "The page holds a CAPTCHA." });
+		const card = () => socket.view(bot.id)?.entries.find((entry) => entry.kind === "card" && entry.card.type === "takeover");
+		await expect.poll(card, { timeout: 30_000 }).toBeDefined();
+		expect(card()).toMatchObject({ card: { site: "checked.example", check: true, state: "requested" } });
+		fakeOf(accountId).walls.delete("checked.example");
+		await expect.poll(() => { const shown = card(); return shown?.kind === "card" ? shown.card : undefined; }, { timeout: 20_000 }).toMatchObject({ state: "released", cleared: true });
+		await expect.poll(() => said(socket, bot.id).at(-1), { timeout: 30_000 }).toBe("Through the check.");
+		socket.ws.close();
+	}, 90_000);
+
+	it("refuses a takeover for a site that blocks bots, and a second ask about the same site in one task", async () => {
+		const walled = await asking(
+			"Walled",
+			[
+				{ tool: "tool_search", args: { query: "browser navigate" } },
+				{ tool: "browser_navigate", args: { url: "https://walled.example/" } },
+				{ tool: "request_takeover", args: { reason: "Get me past walled.example" } },
+				"walled.example blocks bots.",
+			],
+			"open walled.example",
+		);
+		fakeOf(walled.accountId).walls.set("walled.example", { blocked: "The site answered 403 (forbidden)." });
+		await expect.poll(() => said(walled.socket, walled.bot.id).at(-1), { timeout: 60_000 }).toBe("walled.example blocks bots.");
+		const takeovers = (socket: typeof walled.socket, botId: string) =>
+			(socket.view(botId)?.entries ?? []).filter((entry) => entry.kind === "card" && entry.card.type === "takeover");
+		expect(takeovers(walled.socket, walled.bot.id)).toHaveLength(0);
+		expect(JSON.stringify(await modelRequests())).toContain("Not asked: walled.example refuses automated visitors");
+		walled.socket.ws.close();
+
+		const asked = await asking(
+			"Asked",
+			[
+				{ tool: "tool_search", args: { query: "browser navigate" } },
+				{ tool: "browser_navigate", args: { url: "https://asked.example/login" } },
+				{ tool: "request_takeover", args: { reason: "Sign in to asked.example" } },
+				{ tool: "request_takeover", args: { reason: "Sign in to asked.example, please" } },
+				"I could not sign in to asked.example.",
+			],
+			"sign me in to asked.example",
+		);
+		await expect.poll(() => takeovers(asked.socket, asked.bot.id), { timeout: 30_000 }).toHaveLength(1);
+		expect(takeovers(asked.socket, asked.bot.id)[0]).toMatchObject({ card: { site: "asked.example" } });
+		// The owner skips; the bot asks about the same site again in the same task and is refused.
+		asked.socket.send({ type: "answer", botId: asked.bot.id, entryId: takeovers(asked.socket, asked.bot.id)[0]!.id, requestId: "a-skip", value: "skip" });
+		await expect.poll(() => said(asked.socket, asked.bot.id).at(-1), { timeout: 30_000 }).toBe("I could not sign in to asked.example.");
+		expect(takeovers(asked.socket, asked.bot.id)).toHaveLength(1);
+		expect(JSON.stringify(await modelRequests())).toContain("you already asked the owner about asked.example in this task");
+		asked.socket.ws.close();
+	}, 150_000);
+
 	it("in work other people's text started, the bot's next computer step asks the owner once; allowed, the run goes on", async () => {
 		const login = { id: "" };
 		const { client, accountId, bot, socket } = await (async () => {

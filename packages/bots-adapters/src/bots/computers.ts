@@ -270,6 +270,23 @@ export async function onComputer<T>(
 }
 
 /** Drives the bot's Chrome; the bot must hold the computer. */
+/**
+ * A quiet look at the bot's page (no step shown to the owner), for watching a page behind a takeover card: undefined
+ * when the computer is not running for the bot or has no browser.
+ */
+export async function computerLook(
+	config: BotComputersConfig,
+	computer: string,
+	botId: string,
+): Promise<BrowserResult | undefined> {
+	const provider = config.provider(computer);
+	if (!provider.browser || !(await holds(config, computer, botId))) return undefined;
+	const { pointer: _pointer, ...result } = await provider.browser(computer, await botUserFor(botId), {
+		action: "snapshot",
+	});
+	return result.error ? undefined : result;
+}
+
 export async function computerBrowser(
 	config: BotComputersConfig,
 	computer: string,

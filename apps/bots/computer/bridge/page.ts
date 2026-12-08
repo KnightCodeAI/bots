@@ -93,9 +93,35 @@ const CHALLENGE_WORDS =
 const CODE_FIELDS =
 	'input[autocomplete="one-time-code"],input[name*="otp" i],input[id*="otp" i],input[name*="totp" i],input[name*="2fa" i],input[id*="2fa" i],input[name*="twofa" i],input[id*="twofa" i],input[name*="mfa" i],input[id*="mfa" i]';
 
+/** Words a site uses to refuse automated visitors outright; read only on a short page, where they are its point. */
+const BOT_BLOCK =
+	/unusual traffic|automated (?:queries|requests|traffic|access)|blocked by (?:network|our) security|(?:request|access) (?:was |has been )?(?:blocked|denied)|bot (?:detection|protection|traffic)|suspicious (?:activity|traffic)|too many requests|you have been (?:rate[- ]limited|blocked)|for your security,? this request could not be completed|sorry, you have been blocked/i;
+
+/**
+ * What the bot is told when a site refuses it outright (undefined when it does not): a firewall's block page, a short
+ * page whose point is refusing bots, or a near-empty 403 or 429. Waiting, reloading or a person taking over does not
+ * change these, unlike a check a person can answer (a CAPTCHA on the page makes it a check, not a block). The words
+ * follow dusk bot's classifier (https://github.com/DuskBotAI/duskbot, server/browser/cdp/settle.ts), used with its
+ * maintainer's permission.
+ */
+export function blockOf(title: string, text: string, status: number, frames: readonly string[]): string | undefined {
+	const short = text.length < 2_000;
+	if (/attention required! \| cloudflare/i.test(title) || (short && /sorry, you have been blocked/i.test(text)))
+		return "Cloudflare blocks this visit (\"Sorry, you have been blocked\").";
+	if (/^access denied$/i.test(title.trim()) && /you don't have permission to access|reference #\d/i.test(text))
+		return "The site's firewall denies access.";
+	if (/incapsula incident id/i.test(text)) return "The site's firewall blocks this visit.";
+	if (frames.some((url) => CHALLENGE_FRAMES.test(hostAndPath(url)))) return undefined;
+	const said = short ? BOT_BLOCK.exec(`${title}\n${text}`)?.[0] : undefined;
+	if (said) return `The page refuses the visit ("${said}").`;
+	if (text.length < 600 && (status === 403 || status === 429))
+		return `The site answered ${status} (${status === 429 ? "too many requests" : "forbidden"}).`;
+	return undefined;
+}
+
 /** What the bot is told when a page shows a security check (undefined when it shows none). */
 export function challengeOf(title: string, text: string, frames: readonly string[]): string | undefined {
-	if (/^just a moment\.{0,3}$|attention required! \| cloudflare/i.test(title.trim()))
+	if (/^just a moment\.{0,3}$/i.test(title.trim()))
 		return "The site shows a Cloudflare check before the page.";
 	if (frames.some((url) => CHALLENGE_FRAMES.test(hostAndPath(url)))) return "The page holds a CAPTCHA.";
 	if (CHALLENGE_WORDS.test(text.slice(0, 4_000))) return "The page asks to prove a person is there.";
@@ -118,6 +144,19 @@ const hostOf = (url: string) => {
 		return "";
 	}
 };
+
+/** The HTTP status the page's document came with (0 when the browser does not say). */
+async function responseStatus(send: Send): Promise<number> {
+	try {
+		const evaluated = await send("Runtime.evaluate", {
+			expression: 'performance.getEntriesByType("navigation")[0]?.responseStatus ?? 0',
+			returnByValue: true,
+		});
+		return Number(evaluated.result.value) || 0;
+	} catch {
+		return 0;
+	}
+}
 
 async function pageInfo(send: Send) {
 	const evaluated = await send("Runtime.evaluate", { expression: "JSON.stringify([location.href, document.title])", returnByValue: true });
@@ -356,7 +395,10 @@ async function snapshot(send: Send, user: string, request: { offset?: number; se
 	}
 	const capped = lines.length > SNAPSHOT_LINES ? [...lines.slice(0, SNAPSHOT_LINES), "…(more elements; scroll or read one part of the page to see others)"] : lines;
 	const info = await pageInfo(send);
-	const challenge = challengeOf(info.title, words, frames.map((frame) => frame.url));
+	const frameUrls = frames.map((frame) => frame.url);
+	const status = await responseStatus(send);
+	const blocked = blockOf(info.title, words, status, frameUrls);
+	const challenge = blocked ? undefined : challengeOf(info.title, words, frameUrls);
 	// Reading on, or one part of the page, is a read of its words: the elements and frames are the whole page's.
 	const textOnly = offset > 0 || Boolean(request.selector);
 	const text = [
@@ -372,6 +414,7 @@ async function snapshot(send: Send, user: string, request: { offset?: number; se
 		snapshot: text,
 		...(more ? { more: offset + SNAPSHOT_TEXT } : {}),
 		...(challenge ? { challenge } : {}),
+		...(blocked ? { blocked } : {}),
 		...(read.signIn ? { signIn: read.signIn } : {}),
 	};
 }

@@ -71,3 +71,34 @@ describe("waiting out a site's check", () => {
 		expect(world.requests).toEqual([]);
 	});
 });
+
+describe("a site that blocks the bot", () => {
+	const BLOCK = "The site answered 403 (forbidden).";
+
+	it("reloads once and hands the page back when the block was passing", async () => {
+		let count = 0;
+		const world = setup(() =>
+			++count < 2 ? { url: "https://shop.example/", blocked: BLOCK } : { url: "https://shop.example/", snapshot: "Hi" },
+		);
+		const result = await waitOutCheck(world.browser, { url: "https://shop.example/", blocked: BLOCK }, world.clock);
+		expect(result).toEqual({ url: "https://shop.example/", snapshot: "Hi" });
+		expect(world.requests[0]).toEqual({ action: "navigate", url: "https://shop.example/" });
+	});
+
+	it("says it stayed after a reload, without waiting the 45 seconds a check gets", async () => {
+		const world = setup(() => ({ url: "https://shop.example/", blocked: BLOCK }));
+		const result = await waitOutCheck(world.browser, { url: "https://shop.example/", blocked: BLOCK }, world.clock);
+		expect(result.blocked).toBe(`${BLOCK} It stayed after a reload.`);
+		expect(world.requests.filter((request) => request.action === "navigate")).toHaveLength(1);
+		expect(world.elapsed()).toBeLessThan(CHECK_WAIT_MS);
+	});
+
+	it("tells the bot it is blocked, not to ask the owner, and which other routes to try", async () => {
+		const { browserOutput } = await import("../src/computers/browser-tools.ts");
+		const output = browserOutput({ url: "https://github.com/x/y", blocked: BLOCK });
+		const text = JSON.stringify(output);
+		expect(text).toContain(`Blocked: ${BLOCK}`);
+		expect(text).toContain("do not ask them to");
+		expect(text).toContain("For github.com: use the GitHub connected app");
+	});
+});

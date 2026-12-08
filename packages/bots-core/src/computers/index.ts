@@ -22,6 +22,7 @@ export {
 } from "./browser-tools.ts";
 export { browserStepLabel, desktopStepLabel } from "./screen-step.ts";
 export { CHECK_WAIT_MS, clearsByItself, waitOutCheck } from "./security-check.ts";
+export { blockedAdvice, otherRoutesHint } from "./site-routes.ts";
 export {
 	confirmPurchaseTool,
 	isLastStep,

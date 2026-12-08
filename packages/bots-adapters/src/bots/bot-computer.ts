@@ -13,6 +13,9 @@ import {
 } from "@knightcode/bots-core/approvals";
 import { END_TURN, type WriteAdapter } from "@knightcode/bots-core/actions";
 import { botEntity, meta, SettingsStore, setMeta, TAB_RECORDING_KEY } from "@knightcode/bots-core/bots";
+
+/** The address the bot's browser was last on (bot meta). */
+export const LAST_PAGE_KEY = "last_page";
 import { NotesStore } from "@knightcode/bots-core/memory";
 import {
 	botUserFor,
@@ -232,7 +235,11 @@ export async function botComputer(
 			if (request.action === "record") return recorded(result);
 			// A dialog's words are the page's too.
 			if (result.dialog) await database.account(accountId, (sql) => markOutside(sql, accountId, botId, RUN_KEY, "web"));
-			if (result.url) page = result.url;
+			if (result.url && result.url !== page) {
+				page = result.url;
+				// Kept for a takeover asked in a later turn, when the computer may no longer be held to read the page.
+				await database.account(accountId, (sql) => setMeta(sql, accountId, botId, LAST_PAGE_KEY, result.url!));
+			}
 			seen.saw(result);
 			return result;
 		},

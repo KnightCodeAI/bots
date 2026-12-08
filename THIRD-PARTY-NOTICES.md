@@ -28,6 +28,9 @@ its code in KnightCode Bots, with credit. Parts adapted from it:
 | `packages/bots-ui/src/chat/voice/recorder.ts` | `src/lib/fish-speech.ts` |
 | `packages/bots-ui/src/chat/voice/VoiceStrip.tsx` | `src/components/ComposerVoiceStrip.tsx` |
 | `packages/bots-ui/src/chat/voice/VoiceCallBar.tsx` (layout) | `src/components/VoiceCallBar.tsx` |
+| `packages/bots-core/src/computers/site-routes.ts` | `server/host/site-block-ladder.ts` |
+| `apps/bots/computer/bridge/page.ts` (`blockOf`) | `server/browser/cdp/settle.ts` |
+| `packages/bots-adapters/src/bots/owner-cards.ts` (the check watch) | `server/host/human-check-watch.ts` |
 | `packages/bots-ui/src/chat/composer-wrap.ts` | `src/components/composer-wrap.ts` |
 | `packages/bots-ui/src/chat/ComposerGlyphs.tsx` | `src/icons/gravity.ts` (Gravity UI icons, Copyright (c) 2022 YANDEX LLC, MIT License) |
 | `packages/bots-ui/src/chat/chat.css` (the message bar's buttons and spring) | `src/components/composer-simple.ts`, `src/styles/composer.css` |

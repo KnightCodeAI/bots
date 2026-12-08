@@ -1,17 +1,21 @@
 // Cards that wait for the owner, from any process: ask_owner and request_takeover's edges (the chat shows the card, the
 // owner's devices and waiting chat apps hear of it, a takeover keeps the computer awake) and the owner's answer from
 // either socket (or a typed reply to an open question), which clears the inbox item, lets the computer go and tells the
-// bot. A takeover's hold lasts as long as the request does.
+// bot. A takeover's hold lasts as long as the request does. A takeover is refused for a site that blocks bots and for a
+// second ask about one site in a task; one for a security check hands the screen back by itself once the check is gone
+// (the watch follows dusk bot's server/host/human-check-watch.ts, https://github.com/DuskBotAI/duskbot, used with its
+// maintainer's permission).
 import { meta, setMeta } from "@knightcode/bots-core/bots";
+import { blockedAdvice, otherRoutesHint } from "@knightcode/bots-core/computers";
 import { answeredCard, answerNote, ownerCardTools } from "@knightcode/bots-core/inbox";
 import { cardAnswerNote, hostEntries, patchCard } from "@knightcode/bots-core/threads";
 import type { Card } from "@knightcode/bots-protocol";
 import type { Database } from "@knightcode/bots-ports";
 import type { ToolRegistration } from "@knightcode/durable";
 import { type BotActionsConfig, cardsChanged } from "./actions.ts";
-import { botComputerName } from "./bot-computer.ts";
+import { botComputerName, LAST_PAGE_KEY } from "./bot-computer.ts";
 import { tellWaitingChats } from "./channels.ts";
-import { acquireComputer, type BotComputersConfig, handBackControl, releaseHold } from "./computers.ts";
+import { acquireComputer, type BotComputersConfig, computerLook, handBackControl, releaseHold } from "./computers.ts";
 import { type BotInboxConfig, needsYouChanged, notifyOwner, resolveInboxItem } from "./inbox.ts";
 
 /** How long a takeover request keeps the computer awake for the owner to come to it. */
@@ -36,8 +40,117 @@ export function ownerCards(
 					console.error(`bot ${botId}: takeover hold`, error),
 				);
 		},
+		...(computers
+			? {
+					beforeTakeover: () => lookBeforeTakeover(computers, database, accountId, botId),
+					watchCheck: (entryId: string, site: string) => {
+						if (!actions.tellBot) return;
+						const config: OwnerAnswerConfig = {
+							database,
+							inbox: {
+								pool: actions.pool,
+								database,
+								jobs: actions.jobs,
+								...(actions.push ? { push: actions.push } : {}),
+							},
+							computers,
+							tellBot: actions.tellBot,
+						};
+						void watchCheck(config, computers, accountId, botId, entryId).catch((error: unknown) =>
+							console.error(`bot ${botId}: watching the check on ${site}`, error),
+						);
+					},
+				}
+			: {}),
 	});
 }
+
+/** How often the page behind a check card is looked at, and for how long (after that the owner's Done is the way). */
+export const CHECK_POLL_MS = 2_500;
+export const CHECK_WATCH_MS = 20 * 60_000;
+
+/**
+ * Before a takeover: a site that blocks bots is refused (no one can pass a block), and so is a second ask about the
+ * same site in this task (since the owner's latest message). Otherwise the site and whether its page shows a check.
+ */
+async function lookBeforeTakeover(
+	computers: BotComputersConfig,
+	database: Database,
+	accountId: string,
+	botId: string,
+): Promise<{ refused?: string; site?: string; check?: boolean }> {
+	const page = await computerLook(computers, await botComputerName(database, accountId, botId), botId).catch(
+		() => undefined,
+	);
+	const url = page?.url ?? (await database.account(accountId, (sql) => meta(sql, botId, LAST_PAGE_KEY))) ?? undefined;
+	const site = siteOf(url);
+	if (!site) return {};
+	if (page?.blocked)
+		return { refused: `Not asked: ${site} refuses automated visitors (${page.blocked}). ${blockedAdvice(page.url)}` };
+	const entries = await database.account(accountId, (sql) => hostEntries(sql, botId));
+	let asked = false;
+	for (let index = entries.length - 1; index >= 0; index--) {
+		const entry = entries[index]!;
+		if (entry.kind === "message" && entry.role === "user") break;
+		if (entry.kind === "card" && entry.card.type === "takeover" && entry.card.site === site) {
+			asked = true;
+			break;
+		}
+	}
+	if (asked)
+		return {
+			refused: `Not asked: you already asked the owner about ${site} in this task. Do not ask again. ${otherRoutesHint(url)} If none fits, tell the owner in one line what you could not do there.`,
+		};
+	return { site, check: Boolean(page?.challenge) };
+}
+
+/**
+ * Watches the page behind a check card: once the check is gone (two clear looks in a row, so a page swapping documents
+ * is not taken for the end of it) and the card still waits, the screen goes back to the bot without the owner.
+ */
+async function watchCheck(
+	config: OwnerAnswerConfig,
+	computers: BotComputersConfig,
+	accountId: string,
+	botId: string,
+	entryId: string,
+	clock: { now(): number; sleep(ms: number): Promise<void> } = {
+		now: Date.now,
+		sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms).unref?.()),
+	},
+): Promise<void> {
+	const until = clock.now() + CHECK_WATCH_MS;
+	const waits = async () => {
+		const entries = await config.database.account(accountId, (sql) => hostEntries(sql, botId));
+		const card = entries.find((entry) => entry.kind === "card" && entry.id === entryId);
+		return (
+			card?.kind === "card" &&
+			card.card.type === "takeover" &&
+			(card.card.state === "requested" || card.card.state === "active")
+		);
+	};
+	let clear = 0;
+	while (clock.now() < until) {
+		await clock.sleep(CHECK_POLL_MS);
+		if (!(await waits())) return;
+		const page = await computerLook(computers, await botComputerName(config.database, accountId, botId), botId).catch(
+			() => undefined,
+		);
+		clear = page && !page.challenge && !page.blocked ? clear + 1 : 0;
+		if (clear >= 2) {
+			await answerOwnerCard(config, accountId, botId, entryId, "cleared");
+			return;
+		}
+	}
+}
+
+const siteOf = (url: string | undefined) => {
+	try {
+		return url && /^https?:/.test(url) ? new URL(url).hostname.replace(/^www\./, "") : undefined;
+	} catch {
+		return undefined;
+	}
+};
 
 /**
  * A card now waits for the owner: the chat shows it, their devices and a chat app waiting on the bot (which cannot show

@@ -268,6 +268,8 @@ export class FakeComputerProvider implements ComputerProvider {
 	}
 	/** The browser requests the bridge would get, for tests to inspect. */
 	readonly browserRequests: BrowserRequest[] = [];
+	/** A security check or a block a site shows (by host), as the bridge reports it, until a test takes it away. */
+	readonly walls = new Map<string, { challenge?: string; blocked?: string }>();
 	/**
 	 * A browser whose state lives in the bot's Chrome profile on disk, as Chrome's does: its open tabs ("Current
 	 * Session") and the sites it is signed in to (a password filled on a site's page signs in). A page opened on a site
@@ -322,6 +324,9 @@ export class FakeComputerProvider implements ComputerProvider {
 			if (request.close) return { tabs: tabs() };
 		}
 		const url = current();
+		const wall = this.walls.get(new URL(url).host);
+		if (wall && (request.action === "navigate" || request.action === "snapshot"))
+			return { url, title: new URL(url).host, snapshot: "Page text:\nOne moment.", ...wall };
 		// Pointing: on the left half of the screen, the page's main button; on the right, nothing of the page.
 		if (request.action === "point")
 			return request.x > 0.5

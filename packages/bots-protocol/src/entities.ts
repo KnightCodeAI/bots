@@ -1402,6 +1402,12 @@ export const CardSchema = Type.Union([
 		reason: Type.String(),
 		/** `released`: the owner is done with the screen; `skipped`: they declined. */
 		state: Lit(["requested", "active", "released", "skipped"] as const),
+		/** The site the bot's page was on when it asked (one ask per site in a task). */
+		site: Opt(Type.String()),
+		/** The page showed a security check; the card hands the screen back by itself once it is gone. */
+		check: Opt(Type.Boolean()),
+		/** Released because the check cleared, not by the owner. */
+		cleared: Opt(Type.Boolean()),
 	}),
 	Type.Object({
 		/** Work the bot prepared on its own, worth the owner's attention now; the full result is behind its link. */

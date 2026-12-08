@@ -8,6 +8,7 @@ import { defineTool } from "@knightcode/durable";
 import { arr, lit, num, obj, opt, str, union } from "@knightcode/schema";
 import { siteOf } from "../memory/notes.ts";
 import { AUTHENTICATOR_FIELD } from "../vault/authenticator.ts";
+import { blockedAdvice, otherRoutesHint } from "./site-routes.ts";
 
 /** What the bridge's /browser endpoint takes (computer/bridge/page.ts implements it). */
 export type BrowserRequest =
@@ -102,6 +103,8 @@ export type BrowserResult = {
 	downloads?: string[];
 	/** A security check the page shows (a CAPTCHA or a "checking your browser" page): only the owner can pass it. */
 	challenge?: string;
+	/** The site refuses the bot outright (a firewall's block page, a 403): no one can pass it, so other routes are the way. */
+	blocked?: string;
 	/** The page asks to sign in: it shows a password box, or a box for a one-time code. */
 	signIn?: "password" | "code";
 	/** Set by the server from the vault when the page asks to sign in: the login to fill, or to hand the owner the screen. */
@@ -198,7 +201,8 @@ export const browserOutput = (result: BrowserResult): BrowserOutput => {
 		result.url && `URL: ${result.url}`,
 		result.title && `Title: ${result.title}`,
 		result.challenge &&
-			`Security check: ${result.challenge} Only the owner can pass it, and never try to solve it yourself. First look for another way to the same goal (the site's own API, a connected app, another site with the same information); if none fits, ask the owner once with request_takeover.`,
+			`Security check: ${result.challenge} Only the owner can pass it, and never try to solve it yourself. First look for another way to the same goal. ${otherRoutesHint(result.url)} If none fits, ask the owner once with request_takeover; the card hands your screen back by itself once the check is gone.`,
+		result.blocked && `Blocked: ${result.blocked} ${blockedAdvice(result.url)}`,
 		result.signInNote,
 		result.snapshot,
 		result.more
