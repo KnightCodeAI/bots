@@ -13,7 +13,7 @@ test("adding a speech service's key adds its voices to the bot's voice list", as
 	const field = eleven.getByRole("textbox", { name: "ElevenLabs API key" });
 	await field.fill("bad");
 	await eleven.getByRole("button", { name: "Save" }).click();
-	await expect(page.getByText("That key was not added")).toBeVisible();
+	await expect(page.getByText("That key was not added", { exact: true })).toBeVisible();
 	await field.fill("el-good-key");
 	await eleven.getByRole("button", { name: "Save" }).click();
 	await expect(eleven.getByRole("button", { name: "Remove key" })).toBeVisible();
