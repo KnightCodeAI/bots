@@ -1,20 +1,28 @@
 // An offer to connect an app: its tile, name and a one-line reason, with Connect, and a footnote under the card.
 import type { Card } from "@knightcode/bots-protocol";
+import { AppTile } from "../../connectors/Catalog.tsx";
 import { BadgeCheck } from "../../icons/index.ts";
 import { Button } from "../../primitives/Button.tsx";
+import { useResource } from "../../state/store.ts";
 
 type ConnectAppData = Extract<Card, { type: "connect-app" }>;
 
-/** The connect card; the app's tile shows its initial. */
+/** The connect card; the app's tile is its logo from the catalog, or its initial until that loads (or when it has none). */
 export function ConnectAppCard({ card, onConnect }: { card: ConnectAppData; onConnect: () => void }) {
+	const { data: catalog } = useResource("catalog", (api) => api.listCatalog({}));
+	const icon = catalog?.entries.find((entry) => entry.id === card.appId)?.icon;
 	return (
 		<div className="kb-msg-card" role="group" aria-label={`Connect ${card.name}`} data-ref="connector-card">
 			<section className="kb-msg-card__surface" data-ref="card">
 				<div className="kb-connect-card">
 					<span className="kb-connect-card__icon" data-ref="card-icon">
-						<span className="kb-tool-icon" aria-hidden>
-							{card.name.slice(0, 1)}
-						</span>
+						{icon ? (
+							<AppTile entry={{ name: card.name, icon }} size={44} />
+						) : (
+							<span className="kb-tool-icon" aria-hidden>
+								{card.name.slice(0, 1)}
+							</span>
+						)}
 					</span>
 					<div className="kb-connect-card__text">
 						<div className="kb-connect-card__title">
