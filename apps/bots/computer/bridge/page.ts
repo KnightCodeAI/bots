@@ -100,9 +100,7 @@ const BOT_BLOCK =
 /**
  * What the bot is told when a site refuses it outright (undefined when it does not): a firewall's block page, a short
  * page whose point is refusing bots, or a near-empty 403 or 429. Waiting, reloading or a person taking over does not
- * change these, unlike a check a person can answer (a CAPTCHA on the page makes it a check, not a block). The words
- * follow dusk bot's classifier (https://github.com/DuskBotAI/duskbot, server/browser/cdp/settle.ts), used with its
- * maintainer's permission.
+ * change these, unlike a check a person can answer (a CAPTCHA on the page makes it a check, not a block).
  */
 export function blockOf(title: string, text: string, status: number, frames: readonly string[]): string | undefined {
 	const short = text.length < 2_000;

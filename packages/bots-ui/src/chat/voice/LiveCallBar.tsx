@@ -1,5 +1,3 @@
-// Adapted from dusk bot (https://github.com/DuskBotAI/duskbot), src/lib/live-call-media.ts, used with its maintainer's
-// permission; see THIRD-PARTY-NOTICES.md. Copyright 2026 dusk bot.
 // A live call in the call bar's place: the microphone goes to OpenAI's live voice over WebRTC and the voice comes back
 // at once, so the owner can talk over it and be heard. The server made the session with the owner's key (this page
 // never sees it) and hands each request to the bot; this page holds only the media and a data channel that can hang up

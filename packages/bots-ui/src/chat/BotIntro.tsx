@@ -4,9 +4,7 @@
 // outlined bubbles in their own message colour; one goes into the message box to edit and send. Nothing here is a
 // stored message: the chat stays empty until the owner writes.
 // A bot with no purpose or instructions yet asks instead: "What would you like me to do?", then a lettered card, "What
-// should I help you with first?" (adapted from dusk bot, https://github.com/DuskBotAI/duskbot,
-// src/components/SetupOffer.tsx and server/initial-greeting.ts, used with its maintainer's permission; see
-// THIRD-PARTY-NOTICES.md. Copyright 2026 dusk bot). A pick is sent as the owner's answer and the bot sets itself up for
+// should I help you with first?" A pick is sent as the owner's answer and the bot sets itself up for
 // it; Something else has the bot ask for it in the owner's own words, and the next message sets it up. A letter key
 // picks while the card has focus; its x closes it for good, back to the usual first moves.
 import type { Bot, CatalogEntry, Routine } from "@knightcode/bots-protocol";

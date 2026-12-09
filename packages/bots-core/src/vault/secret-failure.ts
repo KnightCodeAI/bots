@@ -1,8 +1,6 @@
 // Whether a saved secret failing when used proves it wrong. Only a clear auth failure (a 401, "invalid API key", "wrong
 // password") counts against it; a rate limit, a network fault, a CAPTCHA or "try again later" never does, and anything
-// unclear (billing, a locked account) is the owner's to look at. Adapted from dusk bot
-// (https://github.com/DuskBotAI/duskbot), server/secret-failure.ts, used with its maintainer's permission (see
-// THIRD-PARTY-NOTICES.md).
+// unclear (billing, a locked account) is the owner's to look at.
 /** invalid: the service said the secret itself is wrong. check: it failed, but not provably for that. transient: it may
  * work on a later try. */
 export type SecretVerdict = "invalid" | "check" | "transient";

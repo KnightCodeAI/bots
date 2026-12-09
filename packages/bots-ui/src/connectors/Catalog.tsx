@@ -1,6 +1,6 @@
 // Connect apps: one searchable catalog grouped by category, with what is recommended first. Entries show the app's
-// name, icon and a one-line description of what it lets a bot do (after dusk bot's catalog, used with its maintainer's
-// permission); which source supplies an entry is internal and never shown.
+// name, icon and a one-line description of what it lets a bot do; which source supplies an entry is internal and never
+// shown.
 import { CATALOG_CATEGORIES, type CatalogCategory, type CatalogEntry } from "@knightcode/bots-protocol";
 import { ArrowUpRight, ChevronDown, ChevronRight, CircleAlert, Plus, Search } from "../icons/index.ts";
 import { type ReactNode, useState } from "react";

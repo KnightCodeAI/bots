@@ -1,6 +1,3 @@
-// Adapted from dusk bot (https://github.com/DuskBotAI/duskbot), src/components/composer-wrap.ts, used with its
-// maintainer's permission (see THIRD-PARTY-NOTICES.md).
-//
 // When a draft no longer fits beside the bar's buttons, the field takes the bar's whole width and the buttons drop to a
 // row of their own below it; the field slides to its new place rather than jumping.
 import { type RefObject, useLayoutEffect, useRef, useState } from "react";

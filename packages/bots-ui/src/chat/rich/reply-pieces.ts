@@ -1,6 +1,3 @@
-// Splitting tables out of a reply follows dusk bot (https://github.com/DuskBotAI/duskbot), src/lib/formatted-reply.ts,
-// used with its maintainer's permission; see THIRD-PARTY-NOTICES.md. Copyright 2026 dusk bot.
-//
 // A bot's reply as the transcript lays it out: its words in bubbles, and each answer card and table on its own between
 // them, in order. A table in a bubble is squeezed to the bubble's width and boxed inside its fill; on its own it is a
 // card as wide as its columns need, up to the transcript's.

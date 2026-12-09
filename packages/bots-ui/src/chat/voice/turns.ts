@@ -1,5 +1,3 @@
-// Adapted from dusk bot (https://github.com/DuskBotAI/duskbot), src/lib/voice-call/turn-end.ts and vad.ts, used with
-// its maintainer's permission; see THIRD-PARTY-NOTICES.md. Copyright 2026 dusk bot.
 //
 // How a call reads the owner's words: when their turn is over (by how finished the words sound), whether a spoken
 // answer to an approval is a clear yes or no, and what the bot says to ask for one.

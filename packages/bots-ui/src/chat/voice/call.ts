@@ -3,8 +3,7 @@
 // again. With talking over on (`bargeIn`), the microphone listens while the bot speaks, and a voice that lasts cuts it
 // short and becomes the owner's turn; otherwise it is closed then, so the bot never hears itself. An approval the bot
 // waits on is read out, and only a clear yes or no answers it (asked once more, then left on the screen). Everything
-// said stays in the chat. The talking over and the spoken approvals follow dusk bot's voice calls
-// (https://github.com/DuskBotAI/duskbot, src/lib/voice-call/session.ts), used with its maintainer's permission.
+// said stays in the chat.
 import { FRAME_MS, micProblem, type Recording } from "./recorder.ts";
 import { approvalQuestion, spokenDecision } from "./turns.ts";
 

@@ -1,6 +1,5 @@
 // Other ways to the same goal when a site keeps the bot out: its own API, a connected app, another site. A hint for
-// common sites first, then the general advice. Adapted from dusk bot (https://github.com/DuskBotAI/duskbot),
-// server/host/site-block-ladder.ts, used with its maintainer's permission (see THIRD-PARTY-NOTICES.md).
+// common sites first, then the general advice.
 
 /** Common sites that offer a better route than their web page; a hint, not a rule. */
 const SITE_ROUTES: ReadonlyArray<readonly [RegExp, string]> = [

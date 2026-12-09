@@ -397,7 +397,7 @@
 	border-radius: 18px 6px 18px 18px;
 }
 
-/* A reply's prose (after dusk bot's chat bubbles; see THIRD-PARTY-NOTICES.md): 15/20 like the bubble, blocks 10px
+/* A reply's prose: 15/20 like the bubble, blocks 10px
    apart, a heading 18px from what comes before it, lists tight with quieter markers, and code, quotes and rules drawn in
    washes of the text's own colour, so they sit as well in the owner's coloured bubble as in a bot's grey one. */
 .kb-prose {
@@ -864,7 +864,7 @@
 	border-radius: var(--kb-radius-composer);
 	background-color: var(--kb-color-surface);
 	box-shadow: var(--kb-shadow-composer);
-	/* The bar's spring (dusk bot's): its height and its rounding ease on it as a draft grows or a reply strip opens. */
+	/* The bar's spring: its height and its rounding ease on it as a draft grows or a reply strip opens. */
 	--kb-composer-spring: linear(
 		0,
 		0.01588 2%,
@@ -1046,7 +1046,7 @@
 	background: var(--kb-color-surface-hover, rgb(127 127 127 / 0.12));
 	color: var(--kb-color-text);
 }
-/* The bar's round buttons, as dusk bot's: the small controls (the +, the mic beside Send, Discard) are a faint fill with
+/* The bar's round buttons: the small controls (the +, the mic beside Send, Discard) are a faint fill with
    a hairline ring; the one in Send's place is solid. A press eases them a little smaller. */
 .kb-composer-button {
 	display: inline-flex;

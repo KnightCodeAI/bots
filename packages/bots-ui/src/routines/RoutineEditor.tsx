@@ -1,6 +1,3 @@
-// The short form (name taken from what it does, When, What to do, the watch) is adapted from dusk bot
-// (https://github.com/DuskBotAI/duskbot), src/components/routines/RoutineForm.tsx and src/lib/routine-when.ts, used with
-// its maintainer's permission; see THIRD-PARTY-NOTICES.md. Copyright 2026 dusk bot.
 // A routine, the short way first: its name (optional: taken from what it does), when it runs, what to do, and an
 // optional page, feed or price it checks before waking the bot. Everything else (other triggers, the standing grant,
 // colour, model, when it stops, Active) folds under More options. Test run and run history for a saved one. Opens in a

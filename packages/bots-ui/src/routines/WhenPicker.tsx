@@ -1,5 +1,3 @@
-// Adapted from dusk bot (https://github.com/DuskBotAI/duskbot), src/components/routines/RoutineForm.tsx and
-// src/lib/routine-when.ts, used with its maintainer's permission; see THIRD-PARTY-NOTICES.md. Copyright 2026 dusk bot.
 // When a routine runs, the short way: Every day, Every weekday, Every week (on a day), Every hour, Once (on a date), at a
 // time; or only when the owner runs it. It edits the routine's first schedule trigger and leaves its other triggers
 // alone. A schedule too unusual for the presets shows as itself and stays as it is until the owner picks another.

@@ -107,7 +107,7 @@ function shop(state: State, run: string): Site {
           currency: 'eur',
           'payment_method_types[]': 'card',
           description: `The bot payment eval ${id}`,
-          'metadata[nod_eval]': run,
+          'metadata[bots_eval]': run,
         }),
       );
       data.intents[id] = { id: String(created.id), secret: String(created.client_secret) };

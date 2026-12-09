@@ -2,9 +2,7 @@
 // to hang until its provider gives up minutes later. At 20 seconds (60 when it was asked to think hard, since some
 // providers think in silence) the run is asked what to do: with a backup model to go to, the request ends as an error
 // that says so, and the run's usual backup step carries on with the next model; without one, the chat says the model
-// is slow and the request keeps waiting. Silence after the first output is the stuck guard's business. After dusk
-// bot's first-reply rescue (https://github.com/DuskBotAI/duskbot, server/first-reply-rescue.ts), used with its
-// maintainer's permission.
+// is slow and the request keeps waiting. Silence after the first output is the stuck guard's business.
 import {
 	type AssistantMessage,
 	type AssistantMessageEventStream,

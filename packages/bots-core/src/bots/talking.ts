@@ -1,7 +1,3 @@
-// Adapted from dusk bot (https://github.com/DuskBotAI/duskbot), server/reply-habits.ts and
-// server/prompts/talking-style/*.md, used with its maintainer's permission; see THIRD-PARTY-NOTICES.md. Copyright 2026
-// dusk bot.
-//
 // How every bot texts the owner, whatever its purpose: like a friend who gets things done, never a help desk; the
 // answer first, their length and energy matched, and no recap or "let me know" at the end. The owner's talking style
 // (one choice for all their bots) sets the tone on top; their own instructions to a bot win where they differ.

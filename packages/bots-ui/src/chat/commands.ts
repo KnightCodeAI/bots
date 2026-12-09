@@ -1,6 +1,5 @@
 // The "/" menu's built-in commands, beside the bot's own skills: /setup sets the bot up again, and /learn has it keep
-// what is worth reusing from the chat. Each goes to the bot as the owner's words, in full. After dusk bot's built-in
-// slash commands (https://github.com/DuskBotAI/duskbot), used with its maintainer's permission.
+// what is worth reusing from the chat. Each goes to the bot as the owner's words, in full.
 
 export interface BuiltInCommand {
 	name: "setup" | "learn";

@@ -1,5 +1,3 @@
-// Adapted from dusk bot (https://github.com/DuskBotAI/duskbot), server/routine-chain.ts, used with its maintainer's
-// permission; see THIRD-PARTY-NOTICES.md. Copyright 2026 dusk bot.
 // Routines that work with other routines and bots: a run reads other routines' latest reports, a routine runs after
 // others finish, and a report goes on to another bot's chat or a group chat its bot is in. A report can quote anything its run read, so whatever
 // carries one onward fences it as data, and a handed report reaches the other bot as outside text, never as the owner's

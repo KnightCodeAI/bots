@@ -1,5 +1,3 @@
-// Adapted from dusk bot (https://github.com/DuskBotAI/duskbot), server/repeat-bubbles.ts, used with its maintainer's
-// permission; see THIRD-PARTY-NOTICES.md. Copyright 2026 dusk bot.
 // A bot that says the same line again (a resumed or carried-on turn restating itself) shows it once: the chat drops a
 // message the same bot already said, word for word, in the last ten minutes, when the owner has not written since.
 // Someone asking again gets the answer again, and in a group another bot saying the same words is not a repeat. Only

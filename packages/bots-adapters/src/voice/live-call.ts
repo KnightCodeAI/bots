@@ -1,5 +1,3 @@
-// Adapted from dusk bot (https://github.com/DuskBotAI/duskbot), server/live-call.ts, used with its maintainer's
-// permission; see THIRD-PARTY-NOTICES.md. Copyright 2026 dusk bot.
 // A live call: the browser talks straight to OpenAI's live voice model over WebRTC, and the voice hands every request
 // to the bot itself (delegation), so the work is the bot's own, with its tools, memory and approvals. The owner's key
 // never leaves the server: the browser holds only the SDP answer and its media connection, and its data channel may

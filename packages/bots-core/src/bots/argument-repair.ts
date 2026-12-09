@@ -1,5 +1,3 @@
-// Adapted from dusk bot (https://github.com/DuskBotAI/duskbot), server/tool-argument-repair.ts, used with its
-// maintainer's permission; see THIRD-PARTY-NOTICES.md. Copyright 2026 dusk bot.
 // Models, smaller and local ones most, send well-meant arguments in shapes a schema refuses or misreads: a list as a
 // JSON string (which the engine's coercion would otherwise wrap whole as a list of one string), a yes/no as text, a
 // camelCase name for a snake_case one, an enum value in the wrong case. Each repair keeps the value's meaning exactly;

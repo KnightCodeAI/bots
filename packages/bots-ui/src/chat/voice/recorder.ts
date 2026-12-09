@@ -1,5 +1,3 @@
-// Adapted from dusk bot (https://github.com/DuskBotAI/duskbot), src/lib/fish-speech.ts, used with its maintainer's
-// permission; see THIRD-PARTY-NOTICES.md. Copyright 2026 dusk bot.
 // The page records the microphone at 16 kHz, keeps the speech with a short lead before it and tail after it (silence
 // before anyone spoke is dropped), and hands it back as one WAV clip, which the API hears with the owner's own key. With
 // `endpointMs` (a call), quiet that long after speech ends the turn by itself; without it (dictation) only finish does.

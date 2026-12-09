@@ -1,5 +1,3 @@
-// Adapted from dusk bot (https://github.com/DuskBotAI/duskbot), server/tts/speech-text.ts, used with its
-// maintainer's permission; see THIRD-PARTY-NOTICES.md. Copyright 2026 dusk bot.
 // What a voice says for a bot's reply: the prose, with code, links, tables and paths named rather than read out, and
 // split into utterances so the first can play while the next is made.
 

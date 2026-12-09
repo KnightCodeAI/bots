@@ -2,9 +2,7 @@
 // owner's devices and waiting chat apps hear of it, a takeover keeps the computer awake) and the owner's answer from
 // either socket (or a typed reply to an open question), which clears the inbox item, lets the computer go and tells the
 // bot. A takeover's hold lasts as long as the request does. A takeover is refused for a site that blocks bots and for a
-// second ask about one site in a task; one for a security check hands the screen back by itself once the check is gone
-// (the watch follows dusk bot's server/host/human-check-watch.ts, https://github.com/DuskBotAI/duskbot, used with its
-// maintainer's permission).
+// second ask about one site in a task; one for a security check hands the screen back by itself once the check is gone.
 import { meta, setMeta } from "@knightcode/bots-core/bots";
 import { blockedAdvice, otherRoutesHint } from "@knightcode/bots-core/computers";
 import { answeredCard, answerNote, ownerCardTools } from "@knightcode/bots-core/inbox";

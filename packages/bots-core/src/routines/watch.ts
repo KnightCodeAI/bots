@@ -1,5 +1,3 @@
-// Adapted from dusk bot (https://github.com/DuskBotAI/duskbot), server/routine-probe.ts and server/wait-probes.ts, used
-// with its maintainer's permission; see THIRD-PARTY-NOTICES.md. Copyright 2026 dusk bot.
 // A routine that watches something: before a scheduled run wakes the bot, plain code reads one public page (or part of
 // it), feed or price. The same reading as last time is nothing new and wakes no model; a change becomes one run, told
 // what changed. The first good reading is the baseline. A read that fails is never "nothing new": after a few in a row

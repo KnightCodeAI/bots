@@ -1,5 +1,3 @@
-// Adapted from dusk bot (https://github.com/DuskBotAI/duskbot), server/tts/*.ts and electron/voice-providers.mjs, used
-// with its maintainer's permission; see THIRD-PARTY-NOTICES.md. Copyright 2026 dusk bot.
 // The speech services a bot can speak (and some can hear) with, each with the owner's own key: OpenAI, ElevenLabs,
 // Deepgram, Cartesia, Gemini, Grok and Fish Audio. Each checks a key before it is kept, lists its voices, and turns
 // words into audio; the page's own default, this computer's voice, needs none of them. Keys stay on the server.

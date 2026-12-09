@@ -1,5 +1,3 @@
-// Adapted from dusk bot (https://github.com/DuskBotAI/duskbot), server/live-call-controller.ts, used with its
-// maintainer's permission; see THIRD-PARTY-NOTICES.md. Copyright 2026 dusk bot.
 // The live calls this process holds, one per account. Each keeps a sideband to its session (a WebSocket with the
 // owner's key, which the browser never has): what the owner says is gathered from the transcript, and when the voice
 // delegates, those words go to the bot as the owner's message. The bot's answer goes back for the voice to say. A

@@ -1,6 +1,3 @@
-// Adapted from dusk bot (https://github.com/DuskBotAI/duskbot), server/turn-beats.ts, used with its maintainer's
-// permission; see THIRD-PARTY-NOTICES.md. Copyright 2026 dusk bot.
-//
 // Quick updates: the rhythm of a working turn, kept by the app rather than left to the model. A short ack a few seconds
 // after the owner asks for real work; on a job past fifteen seconds, a second message saying what they will get; on a
 // long job a milestone when nothing has been said for a minute. A small model writes each one in the bot's voice from

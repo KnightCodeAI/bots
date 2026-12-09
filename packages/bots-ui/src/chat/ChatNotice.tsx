@@ -1,7 +1,6 @@
 // A notice about this chat as a thin strip above the message box, not a pop-up: the connection dropping ("Couldn't
 // reach the server"), or what just happened here (a pin, an approval that expired). It goes by itself after a moment,
-// or with its close button; the connection's stays until the app is back. After dusk bot's composer notices
-// (https://github.com/DuskBotAI/duskbot), used with its maintainer's permission.
+// or with its close button; the connection's stays until the app is back.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CircleAlert, CircleCheck, Info, X } from "../icons/index.ts";
 import type { ToastMessage } from "../primitives/Toast.tsx";

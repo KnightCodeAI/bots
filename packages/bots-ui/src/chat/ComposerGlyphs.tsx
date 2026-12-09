@@ -1,7 +1,5 @@
-// The message bar's own glyphs (the plus, the mic, Send's arrow and the call's soundwave), drawn as dusk bot draws them
-// in its bar (https://github.com/DuskBotAI/duskbot, src/icons/gravity.ts and src/icons/drawn.tsx, used with its
-// maintainer's permission; see
-// THIRD-PARTY-NOTICES.md). The shapes are Gravity UI icons, Copyright (c) 2022 YANDEX LLC, under the MIT License.
+// The message bar's own glyphs (the plus, the mic, Send's arrow and the call's soundwave). The shapes are Gravity UI
+// icons, Copyright (c) 2022 YANDEX LLC, under the MIT License (see THIRD-PARTY-NOTICES.md).
 // Each is a filled 16-unit shape with no air around it, so at 16px it reads as heavy as the bar's round buttons.
 
 const PATHS = {

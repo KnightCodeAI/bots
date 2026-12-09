@@ -3,7 +3,7 @@
 // account, and, where a thinking level is stored, its levels in a column of their own. A provider the account reaches
 // through a sign-in (a subscription) wears a badge on its mark, so it stands apart from one reached with an API key.
 // A bot's own picker can apply the pick to all bots ("This bot / All bots"), and providers not connected yet are listed
-// under Connect, as dusk bot's picker does (https://github.com/DuskBotAI/duskbot, used with its maintainer's permission).
+// under Connect.
 import type { Account, ModelOption, ModelRef } from "@knightcode/bots-protocol";
 import { ChevronDown, Monitor, Plus, Star, UserRound } from "../icons/index.ts";
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";

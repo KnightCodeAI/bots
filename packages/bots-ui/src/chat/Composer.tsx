@@ -13,7 +13,7 @@ import { useSlideOnChange, useStackedField } from "./composer-wrap.ts";
 import { BarGlyph, WaveGlyph } from "./ComposerGlyphs.tsx";
 
 /**
- * The "Your messages" button beside Send is off the bar for now (the bar follows dusk bot's, which has none); its code
+ * The "Your messages" button beside Send is off the bar for now; its code
  * and ChatHistory stay, and turning this on brings it back.
  */
 const SHOWS_HISTORY_BUTTON = false;

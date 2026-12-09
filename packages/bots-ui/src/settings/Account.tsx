@@ -1,9 +1,7 @@
 // General: who you are (name, email, handle); how bots talk to you (talking style, quick updates, your messages'
 // colour); how the chat works on this device (the send key, sending while a bot works, streaming, links, a sound);
 // appearance and time zone, the model new bots start with, sign-in methods and passkeys, where you are signed in, and
-// your data (export, delete). The plan is on Usage; AI providers have their own page. The settings follow dusk bot's
-// General settings (https://github.com/DuskBotAI/duskbot, src/components/AppSettingsRows.tsx), used with its
-// maintainer's permission; the look is Bots' own.
+// your data (export, delete). The plan is on Usage; AI providers have their own page.
 import { confirmWithPasskey } from "../chat/spend.ts";
 import { KeyRound, Trash2 } from "../icons/index.ts";
 import { CopyButton } from "../primitives/CopyButton.tsx";

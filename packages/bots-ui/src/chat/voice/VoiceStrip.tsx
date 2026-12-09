@@ -1,5 +1,3 @@
-// Adapted from dusk bot (https://github.com/DuskBotAI/duskbot), src/components/ComposerVoiceStrip.tsx, used with its
-// maintainer's permission; see THIRD-PARTY-NOTICES.md. Copyright 2026 dusk bot.
 // What the message box shows while the owner talks to it: a live waveform, and "Listening…" or "Transcribing…".
 import { useEffect, useRef } from "react";
 

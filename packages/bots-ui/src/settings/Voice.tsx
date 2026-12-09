@@ -1,6 +1,5 @@
 // Voice: how all bots sound and hear on this device (a voice, its speed, the language listened for), and the speech
-// services whose keys the owner added. A bot can still pick its own in its Advanced tab, which wins. After dusk bot's
-// voice settings (https://github.com/DuskBotAI/duskbot), used with its maintainer's permission.
+// services whose keys the owner added. A bot can still pick its own in its Advanced tab, which wins.
 import { ALL_BOTS, LANGUAGES, SPEEDS, setVoicePrefs, useVoicePrefs } from "../chat/voice/prefs.ts";
 import { Select } from "../primitives/Select.tsx";
 import { VoiceChoice, VoiceServices } from "../shell/VoiceChoices.tsx";
