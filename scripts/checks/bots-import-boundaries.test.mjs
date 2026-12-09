@@ -87,8 +87,8 @@ const VENDOR_ALLOWED_OUTSIDE_PROVIDERS = {
 	infra: [],
 };
 /** Vendor packages @bots/adapters may use in its shared code (outside providers/): drivers, the HTTP client, and the
- * chart renderer (no service behind it). */
-const ADAPTERS_SHARED_VENDORS = ["pg", "undici", "@resvg/resvg-wasm"];
+ * chart renderer and YAML parser (no service behind them). */
+const ADAPTERS_SHARED_VENDORS = ["pg", "undici", "@resvg/resvg-wasm", "yaml"];
 
 // One left-to-right scan: comments and strings are consumed as they are met, so "import" inside them is never read
 // as code.

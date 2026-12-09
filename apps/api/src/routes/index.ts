@@ -57,7 +57,7 @@ import {
 } from "@bots/core/files";
 import { appendAccountEvent, framesSince } from "@bots/db";
 import type { Database, Sql } from "@bots/ports";
-import { TEMPLATES } from "@bots/ui/templates";
+import { TEMPLATES } from "@bots/protocol/templates";
 import type pg from "pg";
 import { CHANNEL_HANDLERS, type ChannelRoutes } from "./channel.ts";
 import { GROUP_HANDLERS } from "./group.ts";

@@ -1,6 +1,7 @@
 // The template gallery: one intentional setup per role (instructions, suggested apps, routines). A template never
 // carries files, credentials or memory. Routines arrive paused.
-import type { AvatarColorName, AvatarShape, Template } from "@bots/protocol";
+import type { AvatarColorName, AvatarShape } from "./avatars.ts";
+import type { Template } from "./entities.ts";
 
 /** Gallery areas, in display order. */
 export const TEMPLATE_AREAS = [

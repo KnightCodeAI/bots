@@ -124,3 +124,14 @@ export function speakerLine(name: string, markdown: string): string {
 	const block = /^\s*(?:#|```|[-*+] |\d+[.)] |>|\|)/.test(markdown);
 	return `**${name}:**${block ? "\n" : " "}${markdown.trimStart()}`;
 }
+
+/** Markdown in WhatsApp's own marks: *bold*, _italic_, ~struck~, ```code```, links as "text (url)". */
+export function toWhatsApp(markdown: string): string {
+	return markdown
+		.replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1 ($2)")
+		.replace(/\*\*([^*]+)\*\*/g, "*$1*")
+		.replace(/__([^_]+)__/g, "*$1*")
+		.replace(/~~([^~]+)~~/g, "~$1~")
+		.replace(/^#{1,6}\s+(.+)$/gm, "*$1*")
+		.replace(/^\s*[-*]\s+/gm, "• ");
+}

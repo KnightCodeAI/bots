@@ -4,6 +4,7 @@
 // connector request goes through the public-only transport.
 import { sandboxOrigin } from "@bots/core/connectors";
 import type { IntegrationProvider } from "@bots/ports";
+import { parse as parseYaml } from "yaml";
 import { publicOnlyFetch } from "../network/public-fetch.ts";
 import { ComposioClient } from "../providers/integration/composio/index.ts";
 
@@ -19,6 +20,8 @@ export interface ConnectorSettings {
 	sandboxOrigin: string;
 	/** Origins besides the app and the desktop app that may frame a panel. */
 	panelAncestors: readonly string[];
+	/** Reads a YAML document, aliases capped so a small document cannot expand into a huge one. */
+	readYaml(text: string): unknown;
 }
 
 /**
@@ -56,6 +59,7 @@ export function connectorSettingsFrom(
 			: {}),
 		allowPrivate,
 		transport: publicOnlyFetch(allowPrivate),
+		readYaml: (text) => parseYaml(text, { maxAliasCount: 100 }),
 		sandboxOrigin: panelOrigin(env.SANDBOX_ORIGIN?.trim(), appOrigin),
 		panelAncestors: (env.PANEL_ANCESTORS ?? "")
 			.split(",")

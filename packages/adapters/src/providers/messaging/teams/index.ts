@@ -13,7 +13,7 @@ import {
 	splitMarkdown,
 } from "@bots/core/channels";
 import type { Database } from "@bots/ports";
-import { bearerToken, cachedToken, verifyJwt } from "../jwt.ts";
+import { bearerToken, cachedToken, verifyJwt } from "../../../channels/jwt.ts";
 
 export interface TeamsConfig {
 	appId: string;

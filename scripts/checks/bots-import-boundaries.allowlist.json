@@ -18,10 +18,6 @@
 			"reason": "The fake backend's seed data, in one file; splitting it is its own change."
 		},
 		{
-			"key": "apps/api/src/routes/index.ts | @bots/ui/templates | server code never imports the UI package",
-			"reason": "The template gallery is pure data (type-only imports of bots-protocol) that the UI package owns and the API serves from the same import; it belongs in bots-protocol."
-		},
-		{
 			"key": "packages/adapters/src/bots/host.ts |  | over 1000 lines",
 			"reason": "Predates the rule; frozen so the check holds everything newer. Fixed in its own change."
 		},
@@ -30,27 +26,7 @@
 			"reason": "Predates the rule; frozen so the check holds everything newer. Fixed in its own change."
 		},
 		{
-			"key": "packages/adapters/src/providers/messaging/googlechat/index.ts | ../jwt.ts | a provider imports no other provider's folder (messaging/jwt.ts)",
-			"reason": "Predates the rule; frozen so the check holds everything newer. Fixed in its own change."
-		},
-		{
-			"key": "packages/adapters/src/providers/messaging/googlechat/index.ts | ../whatsapp/index.ts | a provider imports no other provider's folder (messaging/whatsapp)",
-			"reason": "Predates the rule; frozen so the check holds everything newer. Fixed in its own change."
-		},
-		{
-			"key": "packages/adapters/src/providers/messaging/teams/index.ts | ../jwt.ts | a provider imports no other provider's folder (messaging/jwt.ts)",
-			"reason": "Predates the rule; frozen so the check holds everything newer. Fixed in its own change."
-		},
-		{
-			"key": "packages/core/src/computers/browser-run.ts | @knightcode/codemode/portable | packages/core may not import @knightcode/codemode",
-			"reason": "Predates the rule; frozen so the check holds everything newer. Fixed in its own change."
-		},
-		{
 			"key": "packages/core/src/connectors/account.ts |  | over 1000 lines",
-			"reason": "Predates the rule; frozen so the check holds everything newer. Fixed in its own change."
-		},
-		{
-			"key": "packages/core/src/connectors/mcp-servers.ts | yaml | @bots/core imports no vendor package (yaml)",
 			"reason": "Predates the rule; frozen so the check holds everything newer. Fixed in its own change."
 		},
 		{
