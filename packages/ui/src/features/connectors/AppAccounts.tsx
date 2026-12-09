@@ -9,7 +9,7 @@ import { Confirm } from "../../primitives/Confirm.tsx";
 import { Input } from "../../primitives/Input.tsx";
 import { useResource, useStore } from "../../client/store.ts";
 import { signInWindow } from "./sign-in-window.ts";
-import { useEventListener } from "../../framework/hooks.ts";
+import { useEventListener, pageWindow } from "../../framework/hooks.ts";
 
 /** The Accounts section of `entry`'s page. */
 export function AppAccounts({ entry, onChange }: { entry: CatalogEntry; onChange: () => void }) {
@@ -26,7 +26,7 @@ export function AppAccounts({ entry, onChange }: { entry: CatalogEntry; onChange
 	};
 	// An account signing in finishes in another window: coming back to this one shows it connected.
 	const pending = accounts.some((account) => account.status === "pending");
-	useEventListener(pending ? window : null, "focus", () => store.reload(key));
+	useEventListener(pending ? pageWindow : null, "focus", () => store.reload(key));
 	if (accounts.length === 0) return null;
 	return (
 		<section className="kb-settings__field" data-ref="app-accounts">

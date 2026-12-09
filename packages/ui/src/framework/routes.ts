@@ -3,7 +3,7 @@
 // pane, a sheet, an open page, a filter, a search) is written as a query internally, `/bots/b1?pane=details`, but is
 // kept in the browser's history entry, never in the address: back and forward and a reload still restore it, and a
 // copied link opens the screen plain.
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 /** The tabs of a bot's details pane, and the pages pushed inside it. */
 export type PaneView = "details" | "library" | "computer" | "settings" | "memory" | "routines" | "routine-new";
@@ -196,11 +196,26 @@ export const currentHref = (): string => snapshot();
 /** One view parameter of the current screen, read once (outside React). */
 export const viewParam = (name: string): string | null => new URL(snapshot(), "http://local").searchParams.get(name);
 
+/** Replaces the current screen with `to` once it is given: a screen that has nothing to show sends the person on. */
+export function useRedirect(to: Route | string | undefined): void {
+	const href = to === undefined ? undefined : typeof to === "string" ? to : formatRoute(to);
+	useEffect(() => {
+		if (href !== undefined) navigate(href, { replace: true });
+	}, [href]);
+}
+
 /** The current route; re-renders on navigation. */
 export function useRoute(): Route {
 	const href = useSyncExternalStore(subscribe, snapshot, snapshot);
 	const url = new URL(href, "http://local");
 	return parseRoute(url.pathname, url.search);
+}
+
+/** The current screen's address without the view parameter `name`. */
+export function withoutViewParam(name: string): string {
+	const url = new URL(snapshot(), "http://local");
+	url.searchParams.delete(name);
+	return `${url.pathname}${url.search}`;
 }
 
 /** Stays on the current screen with one view parameter set, or removed when `value` is null. */

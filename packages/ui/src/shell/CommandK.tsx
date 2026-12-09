@@ -14,7 +14,7 @@ import {
 	Users,
 } from "../primitives/icons/index.ts";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { BotAvatar } from "../primitives/avatar/BotAvatar.tsx";
 import { useTopLayer } from "../framework/layer.tsx";
 import { SETTINGS_NAV } from "./SettingsDialog.tsx";
@@ -22,6 +22,7 @@ import { useBots } from "../client/store.ts";
 import { navigate, type Route, useRoute } from "../framework/routes.ts";
 import { type Hit, useSearch } from "./Search.tsx";
 import { Shortcuts } from "./Shortcuts.tsx";
+import { useDerivedState, useEventListener, pageWindow } from "../framework/hooks.ts";
 
 export interface CommandKProps {
 	open: boolean;
@@ -48,15 +49,12 @@ const TYPES: Record<Hit["kind"], string> = {
 };
 
 export function CommandK({ open, onOpenChange }: CommandKProps) {
-	const [query, setQuery] = useState("");
-	const [selected, setSelected] = useState(0);
+	// A closed palette starts over empty, and a new query starts at its first hit.
+	const [query, setQuery] = useDerivedState("", [open]);
+	const [selected, setSelected] = useDerivedState(0, [query]);
 	const [shortcuts, setShortcuts] = useState(false);
 	const { hits, searching } = useSearch(query);
 	const route = useRoute();
-	useEffect(() => {
-		if (!open) setQuery("");
-	}, [open]);
-	useEffect(() => setSelected(0), [query]);
 	const layer = useTopLayer(open);
 	const close = () => onOpenChange(false);
 	const go = (to: Route) => () => navigate(to);
@@ -202,14 +200,10 @@ function HitLead({ hit }: { hit: Hit }) {
 
 /** Calls `onOpen` on Ctrl+K, or Cmd+K on macOS. */
 export function useCommandKShortcut(onOpen: () => void): void {
-	useEffect(() => {
-		const listener = (event: KeyboardEvent) => {
-			if (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey) {
-				event.preventDefault();
-				onOpen();
-			}
-		};
-		window.addEventListener("keydown", listener);
-		return () => window.removeEventListener("keydown", listener);
-	}, [onOpen]);
+	useEventListener<KeyboardEvent>(pageWindow, "keydown", (event) => {
+		if (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey) {
+			event.preventDefault();
+			onOpen();
+		}
+	});
 }

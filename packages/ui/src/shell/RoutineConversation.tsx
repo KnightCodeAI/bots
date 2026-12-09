@@ -3,19 +3,20 @@
 // the bot's pill and grows "› Routine" out of it; the transcript opens on the routine (when it runs, its next run, Run
 // now, Edit, Pause). Its runs still show in the chat as one line each, and a line links back here.
 import type { Bot, ConversationView, Entry, Routine } from "@bots/protocol";
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useMemo, useState } from "react";
 import { BotAvatar } from "../primitives/avatar/BotAvatar.tsx";
 import { Thread } from "../features/chat/Thread.tsx";
 import { ChevronRight, Pause, Pencil, Play } from "../primitives/icons/index.ts";
 import { RoutineMark } from "../shared/routines/RoutineRun.tsx";
 import { Button } from "../primitives/Button.tsx";
 import { useToast } from "../primitives/Toast.tsx";
-import { navigate, setViewParam } from "../framework/routes.ts";
+import { navigate, setViewParam, useRedirect, withoutViewParam } from "../framework/routes.ts";
 import { useResource, useStore } from "../client/store.ts";
 import { busyInRoutine, routineEntries } from "../features/routines/conversation.ts";
 import { routineColor } from "../shared/routines/routine-color.ts";
 import { routineState } from "../features/routines/RoutineList.tsx";
 import { triggerWords } from "../framework/schedule-words.ts";
+import { usePromise, useEventListener, pageWindow } from "../framework/hooks.ts";
 
 /** The routine a conversation is open on, with its colour. */
 function useConversationRoutine(botId: string, routineId: string) {
@@ -203,51 +204,44 @@ export function RoutineSheet({
 	const store = useStore();
 	const { routine, color, loaded } = useConversationRoutine(bot.id, routineId);
 	// The runs older than the live window, read once when it opens (undefined until they arrive).
-	const [earlier, setEarlier] = useState<Entry[]>();
-	useEffect(() => {
-		let gone = false;
-		setEarlier(undefined);
-		store.api
-			.getHistory({ botId: bot.id, routineId, limit: 200 })
-			.then((page) => !gone && setEarlier(page.entries))
-			.catch(() => !gone && setEarlier([]));
-		return () => {
-			gone = true;
-		};
-	}, [store, bot.id, routineId]);
+	const history = usePromise(
+		() =>
+			store.api.getHistory({ botId: bot.id, routineId, limit: 200 }).then(
+				(page) => page.entries,
+				(): Entry[] => [],
+			),
+		[store, bot.id, routineId],
+	);
+	const earlier = history.loading ? undefined : history.data;
 	const [closing, setClosing] = useState(false);
 	// Moved here from another routine's conversation: the new content fades in (the first opening rises with the sheet).
-	const first = useRef(routineId);
-	const switched = routineId !== first.current;
+	const [first] = useState(routineId);
+	const switched = routineId !== first;
 	const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 	const close = () => (reducedMotion ? closeRoutineConversation() : setClosing(true));
-	useEffect(() => {
-		// Escape closes it, unless it is closing a menu or clearing what is being typed.
-		const onKey = (event: KeyboardEvent) => {
-			if (event.key !== "Escape" || event.defaultPrevented) return;
-			// A dialog over it (the routine's editor) takes its own Escape.
-			if (document.querySelector("dialog[open], [role='dialog'], [role='alertdialog']")) return;
-			const typing = event.target instanceof HTMLTextAreaElement && event.target.value !== "";
-			if (!typing) close();
-		};
-		window.addEventListener("keydown", onKey);
-		return () => window.removeEventListener("keydown", onKey);
+	// Escape closes it, unless it is closing a menu or clearing what is being typed.
+	useEventListener<KeyboardEvent>(pageWindow, "keydown", (event) => {
+		if (event.key !== "Escape" || event.defaultPrevented) return;
+		// A dialog over it (the routine's editor) takes its own Escape.
+		if (document.querySelector("dialog[open], [role='dialog'], [role='alertdialog']")) return;
+		const typing = event.target instanceof HTMLTextAreaElement && event.target.value !== "";
+		if (!typing) close();
 	});
 	// A routine deleted (or of another bot) has no conversation here: back to the chat.
-	useEffect(() => {
-		if (loaded && !routine) closeRoutineConversation();
-	}, [loaded, routine]);
-	const ref = routine ?? { id: routineId, name: "" };
-	const shown = useMemo<ConversationView | undefined>(
-		() =>
+	useRedirect(loaded && !routine ? withoutViewParam("routine") : undefined);
+	const refId = routine?.id ?? routineId;
+	const refName = routine?.name ?? "";
+	const shown = useMemo<ConversationView | undefined>(() => {
+		const ref = { id: refId, name: refName };
+		return (
 			view && {
 				...view,
 				entries: routineEntries(view.entries, earlier ?? [], ref),
 				running: busyInRoutine(view, ref),
 				hasEarlier: false,
-			},
-		[view, earlier, ref.id, ref.name],
-	);
+			}
+		);
+	}, [view, earlier, refId, refName]);
 	const reload = () => {
 		store.reload(`routines:${bot.id}`);
 		store.reload("routines:all");

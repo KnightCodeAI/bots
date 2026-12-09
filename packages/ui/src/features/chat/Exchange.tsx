@@ -10,7 +10,7 @@ import { PeerAvatar } from "./BotMessageRow.tsx";
 import { layoutEntries } from "./layout.ts";
 import { formatStamp } from "../../framework/time.ts";
 import { type ChatActions, Message } from "./Message.tsx";
-import { useEventListener } from "../../framework/hooks.ts";
+import { useEventListener, pageWindow } from "../../framework/hooks.ts";
 
 /** The exchange a row's entry belongs to, shared by the header and the sheet. */
 function useExchange(botId: string, entryId: string) {
@@ -74,7 +74,7 @@ export function ExchangeSheet({
 	const [closing, setClosing] = useState(false);
 	const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 	const close = () => (reducedMotion ? setViewParam("exchange", null) : setClosing(true));
-	useEventListener<KeyboardEvent>(window, "keydown", (event) => event.key === "Escape" && close());
+	useEventListener<KeyboardEvent>(pageWindow, "keydown", (event) => event.key === "Escape" && close());
 	// Each message as a bot's bubble, its name over the first of a run, its face beside the last (as in a group).
 	const rows = useMemo(
 		() =>

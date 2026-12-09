@@ -3,9 +3,9 @@ import { getPrefs } from "../framework/prefs.ts";
 import { playReplySound, watching } from "../framework/reply-sound.ts";
 import type { ApiClient, Bot, ConversationView, Group, Section, ServerEvent, WebSocketLike } from "@bots/protocol";
 import { ApiError } from "@bots/protocol";
-import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { type BotCursor, cursorKey, type ScreenStep, screenStepKey, stepCursor, stepScreen } from "./cursor.ts";
-import { type ThreadSocket, type ThreadTarget, threadKey } from "./socket.ts";
+import { ThreadSocket, type ThreadTarget, threadKey } from "./socket.ts";
 
 type Entry = { data?: unknown; error?: Error; pending?: Promise<void>; loader?: () => Promise<unknown> };
 
@@ -229,6 +229,21 @@ export interface Resource<T> {
 	error: Error | undefined;
 	loading: boolean;
 	reload: () => void;
+}
+
+/** The app's store for `api`, with its realtime socket open while the app is mounted. */
+export function useBotsStore(api: ApiClient, connect: () => WebSocketLike): BotsStore {
+	const store = useMemo(
+		() =>
+			new BotsStore(api, new ThreadSocket(connect, async () => (await api.issueTicket({ scope: "socket" })).ticket)),
+		[api, connect],
+	);
+	// React runs this twice in development (setup, cleanup, setup), so setup reopens what cleanup closed.
+	useEffect(() => {
+		store.socket.reopen();
+		return () => store.socket.close();
+	}, [store]);
+	return store;
 }
 
 /** Reads again, when a screen opens, every loaded key starting with one of `prefixes`: copies loaded earlier may

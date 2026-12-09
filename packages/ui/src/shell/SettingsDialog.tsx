@@ -15,7 +15,7 @@ import {
 	Terminal,
 	Wallet,
 } from "../primitives/icons/index.ts";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useState } from "react";
 import { Activity } from "../features/activity/Activity.tsx";
 import { Dialog } from "../primitives/Dialog.tsx";
 import { navigate, type SettingsSection } from "../framework/routes.ts";
@@ -38,6 +38,7 @@ import { ThisComputer } from "../features/settings/ThisComputer.tsx";
 import { NewVaultItem, Vault } from "../features/settings/Vault.tsx";
 import { VoiceSettings } from "../features/settings/Voice.tsx";
 import { Select } from "../primitives/Select.tsx";
+import { useAnimationFrame } from "../framework/hooks.ts";
 
 export type SettingsView = SettingsSection | "activity";
 
@@ -106,12 +107,15 @@ const open = (id: NavId) => navigate(id === "activity" ? { name: "activity" } : 
 export function SettingsDialog({ view, onClose }: { view: SettingsView; onClose: () => void }) {
 	const id: NavId = view === "billing" ? "usage" : view;
 	const current = SETTINGS_NAV.find((item) => item.id === id) ?? SETTINGS_NAV[0]!;
-	let firstOther = true;
-	// A copied link opens on its setting.
-	useEffect(() => {
+	const firstOther = SETTINGS_NAV.find((item) => item.id !== current.id)?.id;
+	// A copied link opens on its setting: a frame after the section opens, once the dialog's layer is showing.
+	const [scrolledFor, setScrolledFor] = useState<string>();
+	useAnimationFrame(() => {
 		const anchor = decodeURIComponent(location.hash.slice(1));
-		if (anchor) requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView({ block: "center" }));
-	}, [current.id]);
+		if (anchor) document.getElementById(anchor)?.scrollIntoView({ block: "center" });
+		setScrolledFor(current.id);
+		return false;
+	}, scrolledFor !== current.id);
 	return (
 		<Dialog
 			open
@@ -126,8 +130,7 @@ export function SettingsDialog({ view, onClose }: { view: SettingsView; onClose:
 				<nav className="kb-settings-nav" aria-label="Settings sections" data-ref="settings-nav">
 					{SETTINGS_NAV.map((item) => {
 						const active = item.id === current.id;
-						const ref = active ? "nav-item-active" : firstOther ? "nav-item" : undefined;
-						if (!active) firstOther = false;
+						const ref = active ? "nav-item-active" : item.id === firstOther ? "nav-item" : undefined;
 						return (
 							<button
 								key={item.id}
