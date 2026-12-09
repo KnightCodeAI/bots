@@ -1,6 +1,6 @@
 // The forwarding Worker for inbound bot mail. Cloudflare Email Routing's catch-all on MAIL_DOMAIN hands every message
 // to this Worker, which posts it to the Node API's /hooks/email, signed as verifyInboundMail
-// (bots-core/src/mail/mail.ts) checks: HMAC-SHA256 hex of `<timestamp>.<body>` with INBOUND_MAIL_SECRET. Mail to
+// (core/src/channels/mail.ts) checks: HMAC-SHA256 hex of `<timestamp>.<body>` with INBOUND_MAIL_SECRET. Mail to
 // another domain is refused. Mail goes whole up to 25 MB, Email Routing's own limit, so attachments arrive intact.
 
 interface Env {

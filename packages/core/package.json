@@ -9,6 +9,7 @@
 	"exports": {
 		".": "./src/index.ts",
 		"./account": "./src/account/index.ts",
+		"./agent": "./src/agent/index.ts",
 		"./actions": "./src/actions/index.ts",
 		"./api": "./src/api/index.ts",
 		"./approvals": "./src/approvals/index.ts",
@@ -23,7 +24,6 @@
 		"./groups": "./src/groups/index.ts",
 		"./help": "./src/help/index.ts",
 		"./inbox": "./src/inbox/index.ts",
-		"./mail": "./src/mail/index.ts",
 		"./meetings": "./src/meetings/index.ts",
 		"./memory": "./src/memory/index.ts",
 		"./nudges": "./src/nudges/index.ts",

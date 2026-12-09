@@ -11,17 +11,9 @@ import { cardsChanged, markFromOthers } from "./actions.ts";
 import { noteCap } from "./caps.ts";
 import { type PushKeys, notifyOwner } from "./inbox.ts";
 import { CALENDAR, MAIL, MINUTE, botProviders } from "./nudge-sources.ts";
+import { fenceOutsideResult } from "@bots/core/agent";
 import { reachedCap } from "@bots/core/billing";
-import {
-	type ModelsConfig,
-	SettingsStore,
-	accountModels,
-	botModel,
-	fenceOutsideResult,
-	isPaused,
-	meta,
-	setMeta,
-} from "@bots/core/bots";
+import { type ModelsConfig, SettingsStore, accountModels, botModel, isPaused, meta, setMeta } from "@bots/core/bots";
 import type { ConnectorsConfig } from "@bots/core/connectors";
 import { Inbox } from "@bots/core/inbox";
 import {

@@ -5,7 +5,7 @@
 // transaction that checks and records, so two processes cannot both take the 50th place.
 import type { Database, MailSender, Sql } from "@bots/ports";
 import { SettingsStore } from "../bots/settings.ts";
-import { accountAddress, namedAddress, taggedAddress } from "./addresses.ts";
+import { accountAddress, namedAddress, taggedAddress } from "./mail-addresses.ts";
 import { hmacHex, sameSignature } from "../auth/util.ts";
 import type {
 	ChannelDelivery,
@@ -14,7 +14,7 @@ import type {
 	ChannelSender,
 	OutboundAudio,
 	OutboundImage,
-} from "../channels/contract.ts";
+} from "./contract.ts";
 
 /** What sending mail needs: the account's tables, the provider (undefined when not set up), and the domain. */
 export interface MailConfig {

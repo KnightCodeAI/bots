@@ -4,7 +4,7 @@
 import { defineTool } from "@knightcode/durable";
 import type { Database, Sql } from "@bots/ports";
 import { arr, num, obj, opt, str } from "@knightcode/schema";
-import { botAddress } from "./addresses.ts";
+import { botAddress } from "./mail-addresses.ts";
 
 /** One mail as the inbox keeps it. */
 export interface StoredMail {

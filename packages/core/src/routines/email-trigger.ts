@@ -2,7 +2,7 @@
 // routine; the receiving server's Authentication-Results header says which passed. The mail arrives raw from the
 // email-ingress forwarder, so its headers are read here.
 import type { Trigger } from "@bots/protocol";
-import { mailHeaders, mailText } from "../mail/mail.ts";
+import { mailHeaders, mailText } from "../channels/mail.ts";
 import { asOutsideText, type TriggerEvent, type TriggerMatch } from "./triggers.ts";
 
 /** Whether SPF or DKIM passed, from Authentication-Results. */

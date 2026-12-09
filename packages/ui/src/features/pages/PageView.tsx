@@ -12,7 +12,7 @@ import { ErrorBoundary } from "../../primitives/ErrorBoundary.tsx";
 import { useToast } from "../../primitives/Toast.tsx";
 import { pageIcon, pagesHref } from "./Library.tsx";
 import { BlockView } from "./blocks/BlockView.tsx";
-import { PageFrame, pageCode } from "./PageFrame.tsx";
+import { PageFrame, pageCode } from "../../shared/pages/PageFrame.tsx";
 
 /** The previewed version, but only on the page it came from. */
 export function shownVersion(preview: { pageId: string; page: Page } | undefined, pageId: string): Page | undefined {

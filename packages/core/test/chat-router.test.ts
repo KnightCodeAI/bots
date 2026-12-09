@@ -15,7 +15,7 @@ import {
 	routerAnswer,
 	routerPrompt,
 } from "../src/channels/router.ts";
-import { namedAddress } from "../src/mail/addresses.ts";
+import { namedAddress } from "../src/channels/mail-addresses.ts";
 
 const bot = (id: string, name: string, extra: Partial<RouteCandidate> = {}): RouteCandidate => ({
 	id,

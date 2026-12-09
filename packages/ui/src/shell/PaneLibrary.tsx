@@ -18,7 +18,7 @@ import { BotAvatar } from "../primitives/avatar/BotAvatar.tsx";
 import { FilePreview } from "../shared/files/FilePreview.tsx";
 import { ImageLightbox, useFileUrl } from "../shared/files/ImageView.tsx";
 import { formatAge, formatStamp, libraryGroup } from "../framework/time.ts";
-import { SharePopover } from "../features/pages/PageStage.tsx";
+import { SharePopover } from "../shared/pages/PageStage.tsx";
 import { Button } from "../primitives/Button.tsx";
 import { Dialog } from "../primitives/Dialog.tsx";
 import { useLayer } from "../primitives/layer.tsx";

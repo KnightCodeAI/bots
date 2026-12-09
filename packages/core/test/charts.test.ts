@@ -1,7 +1,7 @@
 // Chart blocks: the spec read from a reply, its SVG, and the shape the bot is told to write. The PNG and the chat apps'
 // cases are bots-adapters' charts.test.ts and bots-api's channels.test.ts.
 import { expect, it } from "vitest";
-import { abilitiesText } from "../src/bots/agent.ts";
+import { abilitiesText } from "../src/agent/agent.ts";
 import { chartSvg, chartText, drawable, extractCharts, parseChart } from "../src/channels/chart-svg.ts";
 
 const bar = {

@@ -1,13 +1,13 @@
 // A group chat: 2 to 10 bots and the user share one conversation. @Name wakes a bot, @everyone wakes all; with no
 // mention the lead answers and can bring others in. Each bot keeps its own memory and computer.
 import type { Group } from "@bots/protocol";
-import { ChevronRight } from "../../primitives/icons/index.ts";
+import { ChevronRight } from "../primitives/icons/index.ts";
 import { useMemo } from "react";
-import { Thread } from "../chat/ChatView.tsx";
-import { navigate } from "../../framework/routes.ts";
-import { useBots, useConversation } from "../../client/store.ts";
-import { GroupAvatar } from "./GroupAvatar.tsx";
-import { GroupWorking } from "./TurnIndicator.tsx";
+import { Thread } from "../features/chat/Thread.tsx";
+import { navigate } from "../framework/routes.ts";
+import { useBots, useConversation } from "../client/store.ts";
+import { GroupAvatar } from "../features/groups/GroupAvatar.tsx";
+import { GroupWorking } from "../features/groups/TurnIndicator.tsx";
 
 /** The middle column for one group. */
 export function GroupChat({ group, paneOpen }: { group: Group; paneOpen: boolean }) {

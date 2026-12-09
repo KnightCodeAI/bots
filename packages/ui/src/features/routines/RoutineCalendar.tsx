@@ -8,7 +8,6 @@
 // component (Cue Foundations), rewritten for this app's tokens, data and keyboard use.
 import {
 	type Bot,
-	ROUTINE_COLORS,
 	type Routine,
 	type RoutineColor,
 	type RoutineRunEntry,
@@ -26,7 +25,8 @@ import {
 	useState,
 } from "react";
 import { BotAvatar } from "../../primitives/avatar/BotAvatar.tsx";
-import { RunSource } from "../chat/RoutineRun.tsx";
+import { RunSource } from "../../shared/routines/RoutineRun.tsx";
+import { routineColor } from "../../shared/routines/routine-color.ts";
 import {
 	ChevronLeft,
 	ChevronRight,
@@ -46,7 +46,7 @@ import { Popover } from "../../primitives/Popover.tsx";
 import { useToast } from "../../primitives/Toast.tsx";
 import { navigate } from "../../framework/routes.ts";
 import { useBots, useResource, useStore } from "../../client/store.ts";
-import { runDuration } from "./RunHistory.tsx";
+import { runDuration } from "../../shared/routines/RunHistory.tsx";
 import { triggerWords } from "../../framework/schedule-words.ts";
 
 /** Midnight on the first of the month `time` falls in, in this device's time zone. */
@@ -93,16 +93,6 @@ export function dayState(slots: readonly Pick<Slot, "done">[]): RunState | undef
 	if (slots.length === 0) return undefined;
 	const states = slots.map(slotState);
 	return states.includes("failed") ? "failed" : states.includes("next") ? "next" : "done";
-}
-
-/** A routine's colour: its own, or for one saved before routines had colours, one from its place in the account. */
-export function routineColor(
-	routine: Pick<Routine, "id" | "color"> | undefined,
-	order: readonly string[],
-): RoutineColor {
-	if (routine?.color) return routine.color;
-	const index = routine ? order.indexOf(routine.id) : -1;
-	return ROUTINE_COLORS[(index < 0 ? 0 : index) % ROUTINE_COLORS.length]!;
 }
 
 /** A day's runs grouped by routine, in the order the routines first run that day. */

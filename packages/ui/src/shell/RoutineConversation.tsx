@@ -4,18 +4,18 @@
 // now, Edit, Pause). Its runs still show in the chat as one line each, and a line links back here.
 import type { Bot, ConversationView, Entry, Routine } from "@bots/protocol";
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
-import { BotAvatar } from "../../primitives/avatar/BotAvatar.tsx";
-import { Thread } from "../chat/ChatView.tsx";
-import { ChevronRight, Pause, Pencil, Play } from "../../primitives/icons/index.ts";
-import { RoutineMark } from "../chat/RoutineRun.tsx";
-import { Button } from "../../primitives/Button.tsx";
-import { useToast } from "../../primitives/Toast.tsx";
-import { navigate, setViewParam } from "../../framework/routes.ts";
-import { useResource, useStore } from "../../client/store.ts";
-import { busyInRoutine, routineEntries } from "./conversation.ts";
-import { routineColor } from "./RoutineCalendar.tsx";
-import { routineState } from "./RoutineList.tsx";
-import { triggerWords } from "../../framework/schedule-words.ts";
+import { BotAvatar } from "../primitives/avatar/BotAvatar.tsx";
+import { Thread } from "../features/chat/Thread.tsx";
+import { ChevronRight, Pause, Pencil, Play } from "../primitives/icons/index.ts";
+import { RoutineMark } from "../shared/routines/RoutineRun.tsx";
+import { Button } from "../primitives/Button.tsx";
+import { useToast } from "../primitives/Toast.tsx";
+import { navigate, setViewParam } from "../framework/routes.ts";
+import { useResource, useStore } from "../client/store.ts";
+import { busyInRoutine, routineEntries } from "../features/routines/conversation.ts";
+import { routineColor } from "../shared/routines/routine-color.ts";
+import { routineState } from "../features/routines/RoutineList.tsx";
+import { triggerWords } from "../framework/schedule-words.ts";
 
 /** The routine a conversation is open on, with its colour. */
 function useConversationRoutine(botId: string, routineId: string) {

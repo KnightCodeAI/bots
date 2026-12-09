@@ -2,9 +2,9 @@
 // (router.ts), or to the bot the owner pinned the chat to.
 import type { Database } from "@bots/ports";
 import { markOnboarding } from "../account/account.ts";
-import { mailOwner } from "../mail/addresses.ts";
+import { mailOwner } from "./mail-addresses.ts";
 import { type FileStore, putFile } from "../files/files.ts";
-import { keepMail, mailKept, type MailFile, mayStartBot } from "../mail/inbox.ts";
+import { keepMail, mailKept, type MailFile, mayStartBot } from "./mail-inbox.ts";
 import {
 	type MailAttachment,
 	mailAttachments,
@@ -14,7 +14,7 @@ import {
 	recordBounce,
 	recordCorrespondent,
 	recordMailRoute,
-} from "../mail/mail.ts";
+} from "./mail.ts";
 import type { ChannelLink, ChannelSender, InboundMessage, StoredLink } from "./contract.ts";
 import { consumeLinkCode, linkFor, slackInstaller } from "./linking.ts";
 import { namedBot, pickBot, routeCandidates, type RouteJudge, routeChat } from "./router.ts";

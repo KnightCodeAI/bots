@@ -38,19 +38,9 @@ import {
 } from "@bots/core/approvals";
 import { billingState } from "@bots/core/billing";
 import { boardTool, ticketPrompt } from "@bots/core/board";
-import {
-	type BotAgent,
-	SettingsStore,
-	accountModels,
-	botExtensions,
-	botModel,
-	choosableTools,
-	meta,
-	setMeta,
-	talkingStyleOf,
-	updateBotTool,
-} from "@bots/core/bots";
-import { progressLine } from "@bots/core/channels";
+import { type BotAgent, botExtensions, choosableTools } from "@bots/core/agent";
+import { SettingsStore, accountModels, botModel, meta, setMeta, talkingStyleOf, updateBotTool } from "@bots/core/bots";
+import { progressLine, inboxTools } from "@bots/core/channels";
 import { forgetPageOf, readSavedSteps, savedStepsText } from "@bots/core/computers";
 import {
 	availableImageModels,
@@ -62,7 +52,6 @@ import {
 	voiceNoteTool,
 } from "@bots/core/files";
 import { fleetTools, messageBotTool, startHelperTool, teamText } from "@bots/core/groups";
-import { inboxTools } from "@bots/core/mail";
 import { meetingsTool } from "@bots/core/meetings";
 import { pageTools } from "@bots/core/pages";
 import {

@@ -13,7 +13,7 @@ import { type MessageActionHandlers, MessageActions, Reactions } from "./Message
 import { AnswerCard } from "../../shared/rich/AnswerCard.tsx";
 import { Markdown } from "../../shared/rich/Markdown.tsx";
 import { emojiOnly, type ReplyPiece, splitReply } from "../../shared/rich/reply-pieces.ts";
-import { RoutineRunRow, RunConversationLink } from "./RoutineRun.tsx";
+import { RoutineRunRow, RunConversationLink } from "../../shared/routines/RoutineRun.tsx";
 import { ToolActivity } from "./ToolActivity.tsx";
 
 export type ChatActions = CardActions &

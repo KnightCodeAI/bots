@@ -7,7 +7,7 @@ import { markOnboarding } from "../account/account.ts";
 import { readDoc, updateDoc } from "../account/docs.ts";
 import { BotError } from "../bots/bots.ts";
 import type { ChannelId } from "./contract.ts";
-import { accountAddress } from "../mail/addresses.ts";
+import { accountAddress } from "./mail-addresses.ts";
 import { issueLinkCode } from "./linking.ts";
 
 type Extras = Record<string, { rules?: string; title?: string }>;

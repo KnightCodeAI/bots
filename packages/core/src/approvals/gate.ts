@@ -19,11 +19,11 @@ import type { GateResult } from "../actions/action-tools.ts";
 import { ownerTexts, ownerWords } from "../bots/bots.ts";
 import { ownerNow } from "../bots/current-time.ts";
 import { readAccount } from "../account/account.ts";
-import { NOTE_REVIEW_INSTRUCTIONS, noteReviewInput, quoteFound } from "../memory/note-review.ts";
+import { NOTE_REVIEW_INSTRUCTIONS, noteReviewInput, quoteFound } from "./note-review.ts";
 import type { NoteCheck } from "../memory/tools.ts";
 import { SettingsStore } from "../bots/settings.ts";
+import { APPROVAL_TTL_MS } from "../inbox/inbox.ts";
 import {
-	APPROVAL_TTL_MS,
 	type ConsumeResult,
 	clientApproval,
 	consumeApproval,

@@ -3,7 +3,7 @@
 // run on the other.
 import type { OutgoingMail } from "@bots/ports";
 import { hmacHex } from "@bots/core/auth";
-import { emailSender, NEW_RECIPIENTS_PER_DAY, sendMail } from "@bots/core/mail";
+import { emailSender, NEW_RECIPIENTS_PER_DAY, sendMail } from "@bots/core/channels";
 import { scopedDatabase } from "@bots/db";
 import pg from "pg";
 import { withoutRoomNotes } from "@bots/core/threads";

@@ -5,7 +5,7 @@
 // connectors (`BotAgent.apps`): they are part of this one extension, built again and installed under the same name when
 // the bot's apps change, so a bot stored before any app existed gets them too. Deferred tools load through tool search,
 // installed beside this extension.
-import { type TalkingStyle, talkText } from "./talking.ts";
+import { type TalkingStyle, talkText } from "../bots/talking.ts";
 import { createToolSearchExtension } from "@knightcode/durable/tool-search";
 import type { AssistantMessage } from "@knightcode/ai";
 import {
@@ -32,7 +32,7 @@ import { shortenOldMessages } from "../memory/context-rules.ts";
 import { askedOwner, guardModelReply, reasoningGuard } from "../threads/model-reply.ts";
 import { scrub } from "../vault/tools.ts";
 import { compactionKey } from "../computers/page-memory.ts";
-import type { BotSettings } from "./settings.ts";
+import type { BotSettings } from "../bots/settings.ts";
 
 /** The name every bot's extension is installed under: the conversation stores it and resolves it by this name. */
 export const BOT_EXTENSION = "bots-core";

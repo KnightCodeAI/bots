@@ -5,13 +5,12 @@ import { expect, it } from "vitest";
 import {
 	type BotSettings,
 	OutsideText,
-	REPEAT_LIMIT,
-	RepeatGuard,
 	type SettingsStore,
 	updateBotFromChat,
 	WidensPowers,
 } from "../src/bots/index.ts";
 import { currentTimeText } from "../src/bots/index.ts";
+import { REPEAT_LIMIT, RepeatGuard } from "../src/agent/index.ts";
 import { isQuiet } from "../src/threads/index.ts";
 import {
 	clip,

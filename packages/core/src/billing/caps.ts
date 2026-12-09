@@ -3,21 +3,15 @@
 // for models with no price too). Days and months are UTC, as the usage page's are. A reached cap stops work nobody is
 // waiting on (routines, messages from other bots, preparation checks, other people in chat apps), or, when the owner
 // chose so, their own messages too. Work already running finishes; what it spent counts once its run ends.
-import type { CapLimits, CapState, UsageCaps } from "@bots/protocol";
+import type { CapLimits, CapState } from "@bots/protocol";
 import type { Sql } from "@bots/ports";
+import { CAP_FIELDS, capLimits } from "../account/cap-limits.ts";
 import { AccountState } from "../account/state.ts";
 import { SettingsStore } from "../bots/settings.ts";
 import { addHostEntry, hostEntry } from "../threads/host-entries.ts";
 
 /** A cap's use at this share of its limit is shown as close. */
 export const CAP_WARN_PERCENT = 80;
-
-const FIELDS = [
-	{ field: "dailyUsd", period: "day", unit: "usd" },
-	{ field: "monthlyUsd", period: "month", unit: "usd" },
-	{ field: "dailyTokens", period: "day", unit: "tokens" },
-	{ field: "monthlyTokens", period: "month", unit: "tokens" },
-] as const;
 
 type Used = { usd: number; tokens: number };
 type Totals = { day: Used; month: Used };
@@ -33,19 +27,6 @@ export function capPeriods(now: number): { day: number; month: number; dayEnd: n
 		dayEnd: day + 86_400_000,
 		monthEnd: Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1),
 	};
-}
-
-/** A set of limits as saved: only positive, finite numbers, tokens whole. */
-export function capLimits(limits: CapLimits | undefined): CapLimits {
-	const out: CapLimits = {};
-	for (const { field, unit } of FIELDS) {
-		const value = limits?.[field];
-		if (typeof value !== "number") continue;
-		const rounded = unit === "tokens" ? Math.round(value) : Math.round(value * 100) / 100;
-		// Checked after rounding: $0.004 rounds to 0 (no cap) and 1e307 dollars to Infinity.
-		if (Number.isFinite(rounded) && rounded > 0) out[field] = rounded;
-	}
-	return out;
 }
 
 /** This day's and month's use, for the account and for each bot. Runs in the account's scope. */
@@ -88,7 +69,7 @@ function statesOf(
 	now: number,
 ): CapState[] {
 	const periods = capPeriods(now);
-	return FIELDS.flatMap(({ field, period, unit }) => {
+	return CAP_FIELDS.flatMap(({ field, period, unit }) => {
 		const limit = limits[field];
 		if (!limit) return [];
 		const spent = used?.[period][unit] ?? 0;

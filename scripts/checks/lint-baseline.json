@@ -182,10 +182,7 @@
 	"packages/adapters/test/memory.test.ts": {
 		"unicorn(no-new-array)": 1
 	},
-	"packages/core/src/billing/caps.ts": {
-		"eslint(no-unused-vars)": 1
-	},
-	"packages/core/src/bots/argument-repair.ts": {
+	"packages/core/src/agent/argument-repair.ts": {
 		"eslint(no-unused-vars)": 1
 	},
 	"packages/core/src/bots/settings.ts": {
@@ -271,12 +268,6 @@
 	"packages/ui/src/features/chat/ChatNotice.tsx": {
 		"bots(no-raw-effects)": 4
 	},
-	"packages/ui/src/features/chat/ChatView.tsx": {
-		"bots(no-raw-effects)": 11,
-		"react(purity)": 3,
-		"react(refs)": 10,
-		"react(set-state-in-effect)": 6
-	},
 	"packages/ui/src/features/chat/Composer.tsx": {
 		"bots(no-raw-effects)": 12,
 		"react(refs)": 2,
@@ -292,11 +283,14 @@
 	"packages/ui/src/features/chat/PinnedMenu.tsx": {
 		"bots(no-raw-effects)": 1
 	},
-	"packages/ui/src/features/chat/RoutineRun.tsx": {
-		"bots(no-raw-effects)": 1
-	},
 	"packages/ui/src/features/chat/SelectionQuote.tsx": {
 		"bots(no-raw-effects)": 1
+	},
+	"packages/ui/src/features/chat/Thread.tsx": {
+		"bots(no-raw-effects)": 11,
+		"react(purity)": 3,
+		"react(refs)": 6,
+		"react(set-state-in-effect)": 6
 	},
 	"packages/ui/src/features/chat/Transcript.tsx": {
 		"bots(no-raw-effects)": 1,
@@ -394,10 +388,6 @@
 	"packages/ui/src/features/pages/Library.tsx": {
 		"react(globals)": 1
 	},
-	"packages/ui/src/features/pages/PageFrame.tsx": {
-		"bots(no-raw-effects)": 1,
-		"react-hooks(exhaustive-deps)": 1
-	},
 	"packages/ui/src/features/routines/RoutineCalendar.tsx": {
 		"bots(no-raw-effects)": 11,
 		"react(purity)": 1,
@@ -406,12 +396,6 @@
 	},
 	"packages/ui/src/features/routines/RoutineCard.tsx": {
 		"bots(no-raw-effects)": 1
-	},
-	"packages/ui/src/features/routines/RoutineConversation.tsx": {
-		"bots(no-raw-effects)": 3,
-		"react-hooks(exhaustive-deps)": 1,
-		"react(refs)": 1,
-		"react(set-state-in-effect)": 1
 	},
 	"packages/ui/src/features/routines/RoutineEditor.tsx": {
 		"bots(no-raw-effects)": 2,
@@ -528,6 +512,10 @@
 		"react-hooks(exhaustive-deps)": 1,
 		"react(set-state-in-effect)": 1
 	},
+	"packages/ui/src/shared/pages/PageFrame.tsx": {
+		"bots(no-raw-effects)": 1,
+		"react-hooks(exhaustive-deps)": 1
+	},
 	"packages/ui/src/shared/rich/Chart.tsx": {
 		"react(immutability)": 1
 	},
@@ -546,6 +534,9 @@
 	"packages/ui/src/shared/rich/reply-pieces.ts": {
 		"eslint(no-misleading-character-class)": 2
 	},
+	"packages/ui/src/shared/routines/RoutineRun.tsx": {
+		"bots(no-raw-effects)": 1
+	},
 	"packages/ui/src/shell/CommandK.tsx": {
 		"bots(no-raw-effects)": 3,
 		"react(set-state-in-effect)": 2
@@ -560,6 +551,12 @@
 	"packages/ui/src/shell/PaneLibrary.tsx": {
 		"bots(no-raw-effects)": 1,
 		"react(purity)": 1
+	},
+	"packages/ui/src/shell/RoutineConversation.tsx": {
+		"bots(no-raw-effects)": 3,
+		"react-hooks(exhaustive-deps)": 1,
+		"react(refs)": 1,
+		"react(set-state-in-effect)": 1
 	},
 	"packages/ui/src/shell/Search.tsx": {
 		"bots(no-raw-effects)": 2,
