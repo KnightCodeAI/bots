@@ -3,10 +3,10 @@
 // on a click once the glide has landed. Positions are in the computer's 1280x800 screen pixels. While the bot is in
 // control a pill beside it says what it is doing ("Clicking", "Opening github.com"); before it has pointed anywhere the
 // pointer waits in the middle of the screen.
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { type BotCursor as Cursor, cursorKey } from "../../client/cursor.ts";
 import { useLive } from "../../client/store.ts";
-import { GLIDE_EASE, glideMs } from "./agent-effect.ts";
+import { GLIDE_EASE, glideMs } from "../../framework/agent-effect.ts";
 
 const SCREEN = { width: 1280, height: 800 };
 
@@ -33,8 +33,8 @@ export function BotCursor({ botId, label }: { botId: string; label?: string | un
 	const pointed = useLive<Cursor>(cursorKey(botId));
 	const cursor = pointed ?? (label ? PARKED : undefined);
 	// The last words stay while the pill fades out.
-	const words = useRef(label);
-	if (label) words.current = label;
+	const [words, setWords] = useState(label);
+	if (label && label !== words) setWords(label);
 	const [size, setSize] = useState<{ w: number; h: number }>();
 	const measure = useCallback((element: HTMLDivElement | null) => {
 		if (!element) return;
@@ -48,17 +48,18 @@ export function BotCursor({ botId, label }: { botId: string; label?: string | un
 		return () => observer.disconnect();
 	}, []);
 	// Each new point's glide lasts by how far it goes.
-	const glide = useRef<{ seq: number; x: number; y: number; ms: number }>(undefined);
-	if (cursor && glide.current?.seq !== cursor.seq) {
-		const from = glide.current;
-		glide.current = {
+	const [glide, setGlide] = useState<{ seq: number; x: number; y: number; ms: number }>();
+	let current = glide;
+	if (cursor && glide?.seq !== cursor.seq) {
+		current = {
 			seq: cursor.seq,
 			x: cursor.x,
 			y: cursor.y,
-			ms: from ? glideMs(Math.hypot(cursor.x - from.x, cursor.y - from.y)) : 0,
+			ms: glide ? glideMs(Math.hypot(cursor.x - glide.x, cursor.y - glide.y)) : 0,
 		};
+		setGlide(current);
 	}
-	const glideFor = glide.current?.ms ?? 0;
+	const glideFor = current?.ms ?? 0;
 	const visible = cursor !== undefined && size !== undefined;
 	const x = visible ? (cursor.x / SCREEN.width) * size.w : 0;
 	const y = visible ? (cursor.y / SCREEN.height) * size.h : 0;
@@ -97,9 +98,9 @@ export function BotCursor({ botId, label }: { botId: string; label?: string | un
 				data-gliding={gliding || undefined}
 				style={{ transform: `translate(${x + 13 * scale}px, ${y + 17 * scale}px)`, ...move(200) }}
 			>
-				{words.current && (
-					<span key={words.current} className="kb-bot-cursor__words">
-						{words.current}
+				{words && (
+					<span key={words} className="kb-bot-cursor__words">
+						{words}
 					</span>
 				)}
 			</span>

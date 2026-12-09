@@ -4,12 +4,13 @@ import { useState } from "react";
 import { Button } from "../../primitives/Button.tsx";
 import { Input } from "../../primitives/Input.tsx";
 import { useStore } from "../../client/store.ts";
+import { useMoment } from "../../framework/hooks.ts";
 
 /** The field clears as soon as the value is sent. */
 export function ProtectedInput({ botId }: { botId: string }) {
 	const store = useStore();
 	const [value, setValue] = useState("");
-	const [sent, setSent] = useState(false);
+	const [sent, tick] = useMoment(1500);
 	return (
 		<form
 			className="kb-protected"
@@ -18,10 +19,7 @@ export function ProtectedInput({ botId }: { botId: string }) {
 				if (!value) return;
 				const secret = value;
 				setValue("");
-				void store.api.protectedInput({ botId, value: secret }).then(() => {
-					setSent(true);
-					setTimeout(() => setSent(false), 1500);
-				});
+				void store.api.protectedInput({ botId, value: secret }).then(tick);
 			}}
 		>
 			<KeyRound size={14} className="kb-protected__icon" aria-hidden />

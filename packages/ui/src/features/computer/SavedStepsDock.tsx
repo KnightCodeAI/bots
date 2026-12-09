@@ -1,13 +1,14 @@
 // Browser tasks the bot saved as steps: each with its site, how many steps and how its last replay went. Its steps
 // open below it; Replay asks the bot in the chat (with the values it needs, typed here), and Forget removes it.
 import type { Bot, SavedSteps } from "@bots/protocol";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Play, Trash2 } from "../../primitives/icons/index.ts";
 import { formatStamp } from "../../framework/time.ts";
 import { Button } from "../../primitives/Button.tsx";
 import { Confirm } from "../../primitives/Confirm.tsx";
 import { Input } from "../../primitives/Input.tsx";
-import { useConversation, useResource, useStore } from "../../client/store.ts";
+import { useConversation, useResource, useStore, useReloadOnOpen } from "../../client/store.ts";
+import { useLayoutMeasure } from "../../framework/hooks.ts";
 
 export const savedStepsKey = (botId: string) => `saved-steps:${botId}`;
 
@@ -34,16 +35,14 @@ export function replayLine(saved: SavedSteps, now = Date.now()): string {
 }
 
 export function SavedStepsDock({ bot, onClose }: { bot: Bot; onClose: () => void }) {
-	const { data, reload } = useResource(savedStepsKey(bot.id), (api) => api.listSavedSteps({ botId: bot.id }));
+	const { data } = useResource(savedStepsKey(bot.id), (api) => api.listSavedSteps({ botId: bot.id }));
 	// The chat's latest note that steps were saved, and whether the bot works: a save, or a replay ending, shows here.
 	const view = useConversation({ botId: bot.id });
 	const lastSaved = view?.entries.findLast(
 		(entry) => entry.kind === "event" && entry.id.startsWith("event-steps-"),
 	)?.id;
 	const running = view?.running ?? false;
-	useEffect(() => {
-		reload();
-	}, [reload, lastSaved, running]);
+	useReloadOnOpen([savedStepsKey(bot.id)], [lastSaved, running]);
 	const list = data?.savedSteps ?? [];
 	return (
 		<section className="kb-dock" aria-label="Saved steps">
@@ -79,9 +78,13 @@ function SavedRow({ bot, saved }: { bot: Bot; saved: SavedSteps }) {
 	const [values, setValues] = useState<Record<string, string>>({});
 	const form = useRef<HTMLFormElement>(null);
 	// The form opens under the steps: brought into view.
-	useEffect(() => {
-		if (asking) form.current?.scrollIntoView({ block: "nearest" });
-	}, [asking]);
+	useLayoutMeasure(
+		form,
+		(element) => {
+			if (asking) element.scrollIntoView({ block: "nearest" });
+		},
+		[asking],
+	);
 	const send = () => {
 		store.socket.submit({ botId: bot.id }, replayMessage(saved.label, values));
 		setAsking(false);

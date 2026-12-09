@@ -8,7 +8,9 @@
 // Two values drive it, each eased over its own time on the reference's curve: `control` (0 the bot, 1 the owner: the
 // grain and dots fade out and the glow narrows to a thin line) over 700 ms, and `shown` (the whole look growing in from
 // the edges, or shrinking back into them) over 900 ms. A change mid-way turns around from where it is.
-import type { ControlMode } from "./agent-control.ts";
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
+/** Who has a bot's screen, as its frame shows it (see features/computer/agent-control.ts). */
+export type ControlMode = "agent" | "asking" | "user" | "watching";
 
 /** How long the bot-to-owner change takes. */
 export const CONTROL_MS = 700;
@@ -413,4 +415,76 @@ export class Glide {
 		const k = glideEase(Math.min(1, (now - this.at) / this.duration));
 		return { x: this.from.x + (this.to.x - this.from.x) * k, y: this.from.y + (this.to.y - this.from.y) * k };
 	}
+}
+
+const SCREEN = { width: 1280, height: 800 };
+
+/**
+ * Draws the agent effect on `canvas` in `mode`, its pointer gliding to `pointer()` (in the computer's 1280x800 screen
+ * pixels): only while something shows or changes, and not in a hidden tab. Starts over when `fine` or `key` changes.
+ * True once WebGL is drawing (false where it is missing: the CSS edge glow stands in).
+ */
+export function useAgentEffect(
+	canvas: RefObject<HTMLCanvasElement | null>,
+	{
+		mode,
+		fine,
+		pointer,
+		key,
+	}: { mode: ControlMode; fine: boolean; pointer: () => { x: number; y: number } | undefined; key: string },
+): boolean {
+	const effect = useRef<AgentEffect | undefined>(undefined);
+	const wake = useRef<() => void>(() => undefined);
+	const target = useRef(pointer);
+	useLayoutEffect(() => {
+		target.current = pointer;
+	});
+	const [drawn, setDrawn] = useState(false);
+	useEffect(() => {
+		const element = canvas.current;
+		if (!element) return;
+		const made = AgentEffect.create(element, fine);
+		if (!made) return;
+		effect.current = made;
+		// oxlint-disable-next-line react/set-state-in-effect -- WebGL support is known only once a context is made on the mounted canvas
+		setDrawn(true);
+		made.fit();
+		const glide = new Glide();
+		let frame = 0;
+		let running = false;
+		const tick = (now: number) => {
+			const to = target.current();
+			if (to) glide.go(to.x, to.y, now);
+			const place = glide.place(now);
+			const box = element.getBoundingClientRect();
+			if (place) made.pointer((place.x / SCREEN.width) * box.width, (place.y / SCREEN.height) * box.height);
+			if (!document.hidden) made.draw(now);
+			if (made.busy(now)) frame = requestAnimationFrame(tick);
+			else running = false;
+		};
+		wake.current = () => {
+			if (running) return;
+			running = true;
+			frame = requestAnimationFrame(tick);
+		};
+		const observer = new ResizeObserver(() => {
+			made.fit();
+			wake.current();
+		});
+		observer.observe(element);
+		const shown = () => !document.hidden && wake.current();
+		document.addEventListener("visibilitychange", shown);
+		return () => {
+			cancelAnimationFrame(frame);
+			observer.disconnect();
+			document.removeEventListener("visibilitychange", shown);
+			effect.current = undefined;
+			wake.current = () => undefined;
+		};
+	}, [canvas, fine, key]);
+	useEffect(() => {
+		effect.current?.setMode(mode, performance.now());
+		wake.current();
+	}, [mode, drawn]);
+	return drawn;
 }

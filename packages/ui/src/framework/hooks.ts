@@ -202,3 +202,61 @@ export function usePromise<T>(
 	const retry = useCallback(() => setAttempt((count) => count + 1), []);
 	return { data: result.data, error: settled ? result.error : undefined, loading: current !== null && !settled, retry };
 }
+
+/**
+ * Lays `layer` over `target` every animation frame, at its box and clipped wherever an ancestor of it clips (a pane
+ * sliding, scrolled or closing), so one element can stand in several places without being moved in the DOM. A null
+ * target leaves the layer where it was.
+ */
+export function useFollowBox(layer: RefObject<HTMLElement | null>, target: HTMLElement | null): void {
+	useLayoutEffect(() => {
+		const element = layer.current;
+		if (!element || !target) return;
+		const clips: Element[] = [];
+		for (let at = target.parentElement; at && at !== document.body; at = at.parentElement)
+			if (getComputedStyle(at).overflow !== "visible") clips.push(at);
+		let last = "";
+		let next = 0;
+		const follow = () => {
+			next = requestAnimationFrame(follow);
+			const frame = target.getBoundingClientRect();
+			let { top, right, bottom, left } = frame;
+			for (const clip of clips) {
+				const box = clip.getBoundingClientRect();
+				top = Math.max(top, box.top);
+				right = Math.min(right, box.right);
+				bottom = Math.min(bottom, box.bottom);
+				left = Math.max(left, box.left);
+			}
+			const inset = [top - frame.top, frame.right - right, frame.bottom - bottom, left - frame.left].map((edge) =>
+				Math.max(0, edge),
+			);
+			const key = `${frame.left},${frame.top},${frame.width},${frame.height},${inset}`;
+			if (key === last) return;
+			last = key;
+			// left/top, not a transform: layout snaps them to pixels, so what is laid over stays as sharp as in place.
+			element.style.left = `${frame.left}px`;
+			element.style.top = `${frame.top}px`;
+			element.style.width = `${frame.width}px`;
+			element.style.height = `${frame.height}px`;
+			element.style.clipPath = inset.some((edge) => edge > 0)
+				? `inset(${inset.map((edge) => `${edge}px`).join(" ")})`
+				: "";
+		};
+		follow();
+		return () => cancelAnimationFrame(next);
+	}, [layer, target]);
+}
+
+/** Tells the frame's window `message` at `origin` whenever the message changes (by its JSON), while `origin` is
+ * given: the frame is ready to hear it. */
+export function usePostMessage(
+	frame: RefObject<HTMLIFrameElement | null>,
+	origin: string | null,
+	message: unknown,
+): void {
+	const text = JSON.stringify(message);
+	useEffect(() => {
+		if (origin !== null) frame.current?.contentWindow?.postMessage(JSON.parse(text) as unknown, origin);
+	}, [frame, origin, text]);
+}

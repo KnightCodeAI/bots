@@ -247,13 +247,13 @@ export function useBotsStore(api: ApiClient, connect: () => WebSocketLike): Bots
 }
 
 /** Reads again, when a screen opens, every loaded key starting with one of `prefixes`: copies loaded earlier may
- * predate a change made since. Changing the prefixes reads again for the new ones. */
-export function useReloadOnOpen(prefixes: readonly string[]): void {
+ * predate a change made since. Changing the prefixes, or one of `alsoWhen`, reads again. */
+export function useReloadOnOpen(prefixes: readonly string[], alsoWhen: readonly unknown[] = []): void {
 	const store = useStore();
-	// The list's text stands for it, so a new array naming the same prefixes does not read again.
-	const key = JSON.stringify(prefixes);
+	// The lists' text stands for them, so new arrays naming the same things do not read again.
+	const key = JSON.stringify([prefixes, alsoWhen]);
 	useEffect(() => {
-		for (const prefix of JSON.parse(key) as string[]) store.reloadAll(prefix);
+		for (const prefix of (JSON.parse(key) as [string[], unknown[]])[0]) store.reloadAll(prefix);
 	}, [store, key]);
 }
 
