@@ -1,10 +1,11 @@
 // A message's hover toolbar (react, reply, more) and its reactions.
 import type { Entry } from "@knightcode/bots-protocol";
-import { Copy, MoreHorizontal, Pin, PinOff, Quote, Reply, SmilePlus } from "../icons/index.ts";
+import { Copy, MoreHorizontal, Pin, PinOff, Quote, Reply, SmilePlus, Square, Volume2 } from "../icons/index.ts";
 import { useState } from "react";
 import { Menu, MenuItem } from "../primitives/Menu.tsx";
 import { Tooltip } from "../primitives/Tooltip.tsx";
 import { ReactionPicker } from "./ReactionPicker.tsx";
+import { stopSpeaking, useSpeaking } from "./voice/speaker.ts";
 
 type MessageEntry = Extract<Entry, { kind: "message" }>;
 
@@ -15,6 +16,8 @@ export interface MessageActionHandlers {
 	/** Pins or unpins a message (a bot's own chat only), and whether it is pinned. */
 	pin?: (entry: MessageEntry, pinned: boolean) => void;
 	pinned?: (entryId: string) => boolean;
+	/** Reads a bot's message aloud with the owner's voice key. */
+	readAloud?: (entry: MessageEntry) => void;
 }
 
 /** Appears beside the bubble on hover or keyboard focus. */
@@ -40,6 +43,7 @@ export function MessageActions({
 	};
 	// Text selected in this bubble when the menu opens; without a selection, Quote takes the whole message.
 	const [selected, setSelected] = useState<string>();
+	const reading = useSpeaking()?.id === entry.id;
 	return (
 		<div
 			className="kb-hover-actions"
@@ -90,6 +94,17 @@ export function MessageActions({
 				<MenuItem icon={<Quote size={14} />} onSelect={() => handlers.quote(selected ?? entry.text)}>
 					Quote
 				</MenuItem>
+				{handlers.readAloud &&
+					entry.role !== "user" &&
+					(reading ? (
+						<MenuItem icon={<Square size={12} />} onSelect={stopSpeaking}>
+							Stop reading
+						</MenuItem>
+					) : (
+						<MenuItem icon={<Volume2 size={14} />} onSelect={() => handlers.readAloud?.(entry)}>
+							Read aloud
+						</MenuItem>
+					))}
 				{handlers.pin &&
 					(handlers.pinned?.(entry.id) ? (
 						<MenuItem icon={<PinOff size={14} />} onSelect={() => handlers.pin?.(entry, false)}>

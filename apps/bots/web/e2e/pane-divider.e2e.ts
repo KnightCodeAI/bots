@@ -13,7 +13,7 @@ for (const colorScheme of ["light", "dark"] as const) {
 				await expect(pane.getByRole("button", { name: "New routine", exact: true })).toBeVisible();
 				await page.evaluate(() => document.fonts.ready);
 
-				for (const tab of ["Details", "Library", "Computer"]) {
+				for (const tab of ["Details", "Computer", "Advanced"]) {
 					await pane.getByRole("tab", { name: tab, exact: true }).click();
 					await scroll.evaluate((element) => { element.scrollTop = 0; });
 					for (const scrolled of [false, true]) {

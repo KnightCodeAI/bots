@@ -9,6 +9,7 @@ import {
 	type ChannelOutbound,
 	type ChannelSender,
 	type ChatAppMessage,
+	type InboundAttachment,
 	splitMarkdown,
 	toPlainText,
 } from "@knightcode/bots-core/channels";
@@ -33,6 +34,9 @@ type BlueBubblesEvent = {
 		isFromMe?: boolean;
 		handle?: { address?: string } | null;
 		chats?: { guid: string; displayName?: string; style?: number }[];
+		attachments?: { guid: string; transferName?: string; mimeType?: string | null; totalBytes?: number }[];
+		/** Set on a voice message recorded in Messages. */
+		isAudioMessage?: boolean;
 	};
 };
 
@@ -80,6 +84,13 @@ export function imessage(edges: {
 				}
 				for (const image of message.images ?? [])
 					await sendText(link.accountId, guidOf(link.externalChat), image.fallback).catch(() => undefined);
+				let missed = 0;
+				for (const audio of message.audio ?? []) {
+					const said = await sendText(link.accountId, guidOf(link.externalChat), audio.fallback).catch(() => undefined);
+					if (!said?.ok) missed++;
+				}
+				if (missed && !message.text.trim() && !message.images?.length)
+					return { ok: false, error: "the voice note did not get through", retryable: true };
 				return { ok: true };
 			} catch (error) {
 				return { ok: false, error: error instanceof Error ? error.message : String(error), retryable: true };
@@ -133,7 +144,23 @@ export function imessage(edges: {
 			if (!server || server.hookHash !== (await sha256(secret))) return undefined;
 			const event = (await request.json().catch(() => ({}))) as BlueBubblesEvent;
 			const data = event.data;
-			if (event.type !== "new-message" || !data?.text || data.isFromMe || !data.handle?.address) return [];
+			// The server sends each file's details; the file itself is read from it when the bot takes the message.
+			const files = (data?.attachments ?? []).map((attachment): InboundAttachment => ({
+				name: attachment.transferName ?? "iMessage file",
+				mime: attachment.mimeType ?? "application/octet-stream",
+				...(attachment.totalBytes ? { size: attachment.totalBytes } : {}),
+				...(data?.isAudioMessage || /^Audio Message/i.test(attachment.transferName ?? "") ? { voice: true } : {}),
+				load: async () => {
+					const response = await call(endpoint(server, `attachment/${encodeURIComponent(attachment.guid)}/download`), {
+						signal: AbortSignal.timeout(60_000),
+					});
+					if (!response.ok) throw new Error(`The iMessage server answered ${response.status}`);
+					return new Uint8Array(await response.arrayBuffer());
+				},
+			}));
+			const text = data?.text?.replace(/\ufffc/g, "").trim() ?? "";
+			if (event.type !== "new-message" || (!text && !files.length) || data?.isFromMe || !data?.handle?.address)
+				return [];
 			const chat = data.chats?.[0];
 			if (!chat) return [];
 			// Style 43 is a group; anything else is a one-to-one chat.
@@ -144,14 +171,13 @@ export function imessage(edges: {
 					channel: "imessage",
 					externalChat: `${accountId}/${chat.guid}`,
 					externalUser: data.handle.address,
-					text: data.text,
+					text,
+					...(files.length ? { attachments: files } : {}),
 					...(data.guid ? { messageId: data.guid } : {}),
 					group,
 					directChat: `${accountId}/${service};-;${data.handle.address}`,
 					// iMessage has no mentions: in a group, "@" anywhere is taken as calling the bot.
-					...(group
-						? { mentioned: data.text.includes("@"), ...(chat.displayName ? { title: chat.displayName } : {}) }
-						: {}),
+					...(group ? { mentioned: text.includes("@"), ...(chat.displayName ? { title: chat.displayName } : {}) } : {}),
 				},
 			];
 		},

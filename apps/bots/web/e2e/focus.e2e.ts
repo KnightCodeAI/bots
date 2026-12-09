@@ -19,9 +19,9 @@ for (const colorScheme of ["light", "dark"] as const) {
 				.not.toBe("rgba(0, 0, 0, 0)");
 
 			await page.keyboard.press("ArrowDown");
-			const mobile = page.getByRole("menuitem", { name: "Get Bots for mobile" });
-			await expect(mobile).toBeFocused();
-			await expect(mobile).toHaveCSS("outline-style", "none");
+			const settings = page.getByRole("menuitem", { name: "Settings" });
+			await expect(settings).toBeFocused();
+			await expect(settings).toHaveCSS("outline-style", "none");
 			await plan.hover();
 			await expect(plan).toBeFocused();
 			await expect(plan).toHaveCSS("outline-style", "none");
@@ -30,9 +30,9 @@ for (const colorScheme of ["light", "dark"] as const) {
 			await expect(trigger).toHaveCSS("outline-style", "solid");
 		});
 
-		test("mouse selection does not leave a focus ring on the account trigger", async ({ page }) => {
+		test("mouse selection does not leave a focus ring on a menu trigger", async ({ page }) => {
 			await page.goto("/bots/inbox");
-			const trigger = page.getByRole("button", { name: "Open account menu" });
+			const trigger = page.getByRole("button", { name: "More", exact: true });
 			await trigger.click();
 			await page.getByRole("menuitem", { name: "Archived bots", exact: true }).click();
 			await expect(page.getByRole("button", { name: /Archived · Back to bots/ })).toBeVisible();
@@ -46,8 +46,7 @@ for (const colorScheme of ["light", "dark"] as const) {
 
 		test("mouse dismissal of a chat menu restores focus without a ring", async ({ page }) => {
 			await page.goto("/bots/reviewer?pane=closed");
-			// The history button is enabled once the chat's messages have loaded; before that Tab skips it.
-			await expect(page.getByRole("button", { name: "Your messages", exact: true })).toBeEnabled();
+			await expect(page.locator(".kb-transcript .kb-entry").first()).toBeVisible();
 			const trigger = page.getByRole("button", { name: "Composer actions", exact: true });
 			const field = (await page.getByRole("textbox", { name: "Message", exact: true }).boundingBox())!;
 			await trigger.click();
@@ -58,9 +57,10 @@ for (const colorScheme of ["light", "dark"] as const) {
 			await expect(trigger).toBeFocused();
 			await expect(trigger).toHaveCSS("outline-style", "none");
 			await page.keyboard.press("Tab");
-			const history = page.getByRole("button", { name: "Your messages", exact: true });
-			await expect(history).toBeFocused();
-			await expect(history).toHaveCSS("outline-style", "solid");
+			// The next control (the mic beside Send) takes focus with a ring.
+			const next = page.getByRole("button", { name: "Start dictation", exact: true });
+			await expect(next).toBeFocused();
+			await expect(next).toHaveCSS("outline-style", "solid");
 		});
 
 		test("text fields keep their border feedback without an extra ring", async ({ page }) => {

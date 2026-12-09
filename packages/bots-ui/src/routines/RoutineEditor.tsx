@@ -1,5 +1,7 @@
-// A routine: its prompt, triggers (any of which fires it), standing grant, optional model, Active, Test run and run
-// history. Opens in a sheet over the chat, its actions pinned to the sheet's foot.
+// A routine, the short way first: its name (optional: taken from what it does), when it runs, what to do, and an
+// optional page, feed or price it checks before waking the bot. Everything else (other triggers, the standing grant,
+// colour, model, when it stops, Active) folds under More options. Test run and run history for a saved one. Opens in a
+// sheet over the chat, its actions pinned to the sheet's foot.
 import {
 	ApiError,
 	type Bot,
@@ -8,6 +10,7 @@ import {
 	ROUTINE_COLORS,
 	type Routine,
 	type RoutineColor,
+	type RoutineWatch,
 	type Trigger,
 } from "@knightcode/bots-protocol";
 import { type CSSProperties, type MutableRefObject, useEffect, useRef, useState } from "react";
@@ -24,6 +27,9 @@ import { GrantEditor } from "./GrantEditor.tsx";
 import { RunHistory } from "./RunHistory.tsx";
 import { AddTrigger, TriggerCard } from "./TriggerPicker.tsx";
 import { Confirm } from "../primitives/Confirm.tsx";
+import { Select } from "../primitives/Select.tsx";
+import { ChevronRight } from "../icons/index.ts";
+import { mainSchedule, WhenPicker } from "./WhenPicker.tsx";
 
 const EMPTY_GRANT: Grant = { actions: [], targets: [], limits: {} };
 
@@ -38,6 +44,39 @@ export function endOfDay(day: string): number {
 	const [year, month, date] = day.split("-").map(Number);
 	return new Date(year!, month! - 1, date! + 1).getTime() - 1;
 }
+
+const NAME_CHARS = 48;
+
+/** A name from what a routine does: its first clause, cut at a word. */
+export function autoRoutineName(prompt: string): string {
+	const clause =
+		prompt
+			.trim()
+			.replace(/^please\s+/i, "")
+			.split(/[.!?\n:;]/)[0]
+			?.trim() ?? "";
+	if (!clause) return "";
+	const named = clause.charAt(0).toLocaleUpperCase() + clause.slice(1);
+	if (named.length <= NAME_CHARS) return named;
+	const cut = named.slice(0, NAME_CHARS);
+	const space = cut.lastIndexOf(" ");
+	return `${(space > 16 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
+/** A watched address as typed, when it is one the server reads (http or https). */
+const watchable = (url: string) => {
+	try {
+		return ["http:", "https:"].includes(new URL(url.trim()).protocol);
+	} catch {
+		return false;
+	}
+};
+
+const WATCH_KINDS = [
+	{ value: "page", label: "A page" },
+	{ value: "feed", label: "A feed" },
+	{ value: "price", label: "A price" },
+];
 
 /** Why an ended routine stopped, in the owner's words and time zone. */
 export function endedText(routine: Pick<Routine, "ended" | "endsAt">): string {
@@ -70,7 +109,7 @@ export function RoutineEditor({ bot, routineId, onClose }: { bot: Bot; routineId
 			onOpenChange={(open) => !open && close()}
 			title={routineId ? (existing?.name ?? "Routine") : "New routine"}
 			subtitle={bot.name}
-			width={600}
+			width={520}
 			className="kb-routine-sheet"
 			dataRef="routine-sheet"
 			footer={<div ref={setFooter} className="kb-routine__footer" />}
@@ -107,7 +146,8 @@ function formOf(routine: Routine | undefined, bot: Bot, skill: string | null) {
 	return {
 		name: routine?.name ?? "",
 		prompt: routine?.prompt ?? (skill ? `Use the "${skill}" skill.` : ""),
-		triggers: routine?.triggers ?? [],
+		// A new one runs every day at 9 until the owner picks otherwise.
+		triggers: routine?.triggers ?? [{ kind: "schedule" as const, cron: "0 9 * * *", timeZone: localZone() }],
 		grant: routine?.grant ?? EMPTY_GRANT,
 		active: routine?.active ?? true,
 		ownModel: routine?.model !== undefined,
@@ -117,8 +157,11 @@ function formOf(routine: Routine | undefined, bot: Bot, skill: string | null) {
 		tellOnly: routine?.tellOnly === true,
 		beside: routine?.whenBusy !== "wait",
 		color: routine?.color,
+		watching: routine?.watch !== undefined,
+		watch: routine?.watch ?? ({ kind: "page", url: "" } as RoutineWatch),
 	};
 }
+const localZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 type Form = ReturnType<typeof formOf>;
 
 function Editor({
@@ -149,6 +192,19 @@ function Editor({
 	const [until, setUntil] = useState(start.until);
 	const [tellOnly, setTellOnly] = useState(start.tellOnly);
 	const [beside, setBeside] = useState(start.beside);
+	const [watching, setWatching] = useState(start.watching);
+	const [watch, setWatch] = useState<RoutineWatch>(start.watch);
+	// More options starts open when the routine already uses one of them, so nothing it does is hidden.
+	const [more, setMore] = useState(
+		() =>
+			start.triggers.some((t) => t.kind !== "schedule") ||
+			start.grant.actions.length > 0 ||
+			start.grant.targets.length > 0 ||
+			start.ownModel ||
+			Boolean(start.endDate || start.until) ||
+			start.tellOnly ||
+			!start.beside,
+	);
 	const { data: everyRoutine } = useResource("routines:all", (api) => api.listRoutines({}));
 	// A new routine starts on the colour it would get anyway: the account's least-used one.
 	const [color, setColor] = useState<RoutineColor | undefined>(start.color);
@@ -179,6 +235,8 @@ function Editor({
 		tellOnly,
 		beside,
 		color,
+		watching,
+		watch,
 	};
 	const dirty = JSON.stringify(current) !== JSON.stringify(base.current);
 	dirtyRef.current = dirty;
@@ -198,6 +256,8 @@ function Editor({
 		setTellOnly(form.tellOnly);
 		setBeside(form.beside);
 		setColor(form.color);
+		setWatching(form.watching);
+		setWatch(form.watch);
 		setVersion(next.updatedAt);
 		setNewer(undefined);
 	};
@@ -209,8 +269,11 @@ function Editor({
 		// Only a new copy from the server starts this, not each keystroke.
 	}, [routine?.updatedAt]);
 
+	const scheduled = mainSchedule(triggers) !== -1;
+	const watchOn = watching && scheduled;
+	const watchBad = watchOn && !watchable(watch.url);
 	const fields = {
-		name: name.trim(),
+		name: name.trim() || autoRoutineName(prompt),
 		prompt,
 		triggers,
 		grant,
@@ -222,7 +285,10 @@ function Editor({
 		// Cleared on a saved routine is null, so the server drops it; left empty on a new one, nothing is sent.
 		endsAt: endDate ? endOfDay(endDate) : routine?.endsAt ? null : undefined,
 		until: until.trim() || (routine?.until ? null : undefined),
+		// Off on a saved routine that watched is null, so the server forgets it; off on a new one, nothing is sent.
+		watch: watchOn ? { ...watch, url: watch.url.trim() } : routine?.watch ? null : undefined,
 	};
+	const canSave = Boolean(prompt.trim() && fields.name) && !watchBad && !busy;
 	/** Saves the fields; `over` is the newer copy's time when the owner chose to keep their changes over it. */
 	const save = async (over?: number) => {
 		setBusy(true);
@@ -264,11 +330,18 @@ function Editor({
 		<div className="kb-routine">
 			<label className="kb-settings__field">
 				<span className="kb-settings__label">Name</span>
-				<Input placeholder="Weekday standup notes" value={name} onChange={(e) => setName(e.target.value)} />
+				<Input
+					placeholder={autoRoutineName(prompt) || "Named from what it does"}
+					value={name}
+					onChange={(e) => setName(e.target.value)}
+				/>
 			</label>
-			<RoutineColorField value={shownColor} onChange={setColor} />
+			<div className="kb-settings__field">
+				<span className="kb-settings__label">When</span>
+				<WhenPicker triggers={triggers} onChange={setTriggers} />
+			</div>
 			<label className="kb-settings__field">
-				<span className="kb-settings__label">What to do each time</span>
+				<span className="kb-settings__label">What to do</span>
 				<Textarea
 					placeholder="Summarise yesterday's merged pull requests and post them in #standup."
 					rows={4}
@@ -277,84 +350,140 @@ function Editor({
 				/>
 			</label>
 			{routine?.note && <p className="kb-settings__hint">From the import: {routine.note}</p>}
-			<section className="kb-settings__field" aria-label="Triggers">
-				<div className="kb-routine__head">
-					<span className="kb-settings__label">Triggers</span>
-					<AddTrigger onAdd={(trigger) => setTriggers((list) => [...list, trigger])} />
-				</div>
-				{triggers.length === 0 && <p className="kb-settings__hint">No trigger yet: it runs only when you test it.</p>}
-				{triggers.map((trigger, i) => (
-					<TriggerCard
-						key={i}
-						trigger={trigger}
-						routineId={routine?.id}
-						onSaved={setVersion}
-						onChange={(next) => setTriggers((list) => list.map((t, j) => (j === i ? next : t)))}
-						onRemove={() => setTriggers((list) => list.filter((_, j) => j !== i))}
-					/>
-				))}
-			</section>
-			{/* What outside text may make it do matters only once something outside can start it (not a schedule). */}
-			{(triggers.some((t) => t.kind !== "schedule") || grant.actions.length > 0 || grant.targets.length > 0) && (
-				<GrantEditor value={grant} onChange={setGrant} />
+			{scheduled && (
+				<section className="kb-settings__field kb-routine__watch" aria-label="Watch">
+					<div className="kb-routine__head">
+						<span>Only wake the bot when this changes</span>
+						<Toggle label="Only wake the bot when this changes" checked={watching} onCheckedChange={setWatching} />
+					</div>
+					{watching && (
+						<>
+							<div className="kb-when">
+								<Select
+									label="What to check"
+									value={watch.kind}
+									options={WATCH_KINDS}
+									onValueChange={(kind) => setWatch({ ...watch, kind: kind as RoutineWatch["kind"] })}
+								/>
+								<Input
+									type="url"
+									inputMode="url"
+									aria-label="Web address to check"
+									placeholder="https://"
+									className="kb-routine__watch-url"
+									value={watch.url}
+									onChange={(e) => setWatch({ ...watch, url: e.target.value })}
+								/>
+							</div>
+							<p className="kb-settings__hint" data-tone={watchBad && watch.url.trim() ? "warning" : undefined}>
+								{watchBad && watch.url.trim()
+									? "That isn't a web address: it starts with https://."
+									: "Checked in plain code at its times, at no cost. The bot runs only when something changed, and a check that keeps failing tells you."}
+							</p>
+						</>
+					)}
+				</section>
 			)}
-			{/* Both on/off settings take the same switch, on the same row layout. */}
-			<section className="kb-settings__field">
-				<div className="kb-routine__head">
-					<span>Use its own model</span>
-					<Toggle label="Use its own model" checked={ownModel} onCheckedChange={setOwnModel} />
+			<button
+				type="button"
+				className="kb-routine__more"
+				aria-expanded={more}
+				data-ref="routine-more"
+				onClick={() => setMore((open) => !open)}
+			>
+				<ChevronRight size={12} className="kb-routine__more-chevron" aria-hidden />
+				More options
+			</button>
+			{more && (
+				<div className="kb-routine__options">
+					<section className="kb-settings__field" aria-label="Triggers">
+						<div className="kb-routine__head">
+							<span className="kb-settings__label">Other triggers</span>
+							<AddTrigger onAdd={(trigger) => setTriggers((list) => [...list, trigger])} />
+						</div>
+						<p className="kb-settings__hint">
+							Also run it when something happens: a GitHub event, an email, a webhook.
+						</p>
+						{triggers.map(
+							(trigger, i) =>
+								i !== mainSchedule(triggers) && (
+									<TriggerCard
+										key={i}
+										trigger={trigger}
+										routineId={routine?.id}
+										onSaved={setVersion}
+										onChange={(next) => setTriggers((list) => list.map((t, j) => (j === i ? next : t)))}
+										onRemove={() => setTriggers((list) => list.filter((_, j) => j !== i))}
+									/>
+								),
+						)}
+					</section>
+					{/* What outside text may make it do matters only once something outside can start it (not a schedule). */}
+					{(triggers.some((t) => t.kind !== "schedule") || grant.actions.length > 0 || grant.targets.length > 0) && (
+						<GrantEditor value={grant} onChange={setGrant} />
+					)}
+					<RoutineColorField value={shownColor} onChange={setColor} />
+					{/* Both on/off settings take the same switch, on the same row layout. */}
+					<section className="kb-settings__field">
+						<div className="kb-routine__head">
+							<span>Use its own model</span>
+							<Toggle label="Use its own model" checked={ownModel} onCheckedChange={setOwnModel} />
+						</div>
+						{ownModel && <ModelPicker thinking value={model} onChange={(next) => next && setModel(next)} />}
+					</section>
+					<section className="kb-settings__field" aria-label="When it stops">
+						<span className="kb-settings__label">When it stops</span>
+						<div className="kb-routine__head">
+							<span>Last day</span>
+							<Input
+								type="date"
+								aria-label="Last day"
+								className="kb-routine__date"
+								min={dayOf(Date.now())}
+								value={endDate}
+								onChange={(e) => setEndDate(e.target.value)}
+							/>
+						</div>
+						<Input
+							aria-label="Runs until"
+							placeholder="Runs until… (the order ships)"
+							maxLength={500}
+							value={until}
+							onChange={(e) => setUntil(e.target.value)}
+						/>
+						<p className="kb-settings__hint">
+							{until.trim()
+								? "The bot ends it once that happens, and says so in the chat."
+								: "Leave both empty to run until you turn it off."}
+						</p>
+					</section>
+					<section className="kb-settings__field">
+						<div className="kb-routine__head">
+							<span>Only tell me what it finds</span>
+							<Toggle label="Only tell me what it finds" checked={tellOnly} onCheckedChange={setTellOnly} />
+						</div>
+						{tellOnly && (
+							<p className="kb-settings__hint">It reports and changes nothing: any action asks you first.</p>
+						)}
+					</section>
+					<section className="kb-settings__field">
+						<div className="kb-routine__head">
+							<span>Run on time when the bot is busy</span>
+							<Toggle label="Run on time when the bot is busy" checked={beside} onCheckedChange={setBeside} />
+						</div>
+						<p className="kb-settings__hint">
+							{beside
+								? "If the bot is in the middle of something, this runs beside the chat and posts there when done."
+								: "If the bot is in the middle of something, this waits, and joins that work after 5 minutes."}
+						</p>
+					</section>
+					<div className="kb-routine__head">
+						<span>Active</span>
+						<Toggle label="Active" checked={active} onCheckedChange={setActive} />
+					</div>
 				</div>
-				{ownModel && <ModelPicker thinking value={model} onChange={(next) => next && setModel(next)} />}
-			</section>
-			<section className="kb-settings__field" aria-label="When it stops">
-				<span className="kb-settings__label">When it stops</span>
-				<div className="kb-routine__head">
-					<span>Last day</span>
-					<Input
-						type="date"
-						aria-label="Last day"
-						className="kb-routine__date"
-						min={dayOf(Date.now())}
-						value={endDate}
-						onChange={(e) => setEndDate(e.target.value)}
-					/>
-				</div>
-				<Input
-					aria-label="Runs until"
-					placeholder="Runs until… (the order ships)"
-					maxLength={500}
-					value={until}
-					onChange={(e) => setUntil(e.target.value)}
-				/>
-				<p className="kb-settings__hint">
-					{until.trim()
-						? "The bot ends it once that happens, and says so in the chat."
-						: "Leave both empty to run until you turn it off."}
-				</p>
-			</section>
-			<section className="kb-settings__field">
-				<div className="kb-routine__head">
-					<span>Only tell me what it finds</span>
-					<Toggle label="Only tell me what it finds" checked={tellOnly} onCheckedChange={setTellOnly} />
-				</div>
-				{tellOnly && <p className="kb-settings__hint">It reports and changes nothing: any action asks you first.</p>}
-			</section>
-			<section className="kb-settings__field">
-				<div className="kb-routine__head">
-					<span>Run on time when the bot is busy</span>
-					<Toggle label="Run on time when the bot is busy" checked={beside} onCheckedChange={setBeside} />
-				</div>
-				<p className="kb-settings__hint">
-					{beside
-						? "If the bot is in the middle of something, this runs beside the chat and posts there when done."
-						: "If the bot is in the middle of something, this waits, and joins that work after 5 minutes."}
-				</p>
-			</section>
+			)}
 			{routine?.ended && !active && <p className="kb-settings__hint">{endedText(routine)}</p>}
-			<div className="kb-routine__head">
-				<span>Active</span>
-				<Toggle label="Active" checked={active} onCheckedChange={setActive} />
-			</div>
 			{/* The sheet's foot: a change made elsewhere is told there, by the Save button, wherever the form is scrolled. */}
 			{footer &&
 				createPortal(
@@ -369,7 +498,7 @@ function Editor({
 									<Button
 										variant="secondary"
 										size="sm"
-										disabled={busy || !fields.name}
+										disabled={!canSave}
 										onClick={() => {
 											// The owner's changes replace it: saved now, over the newer copy.
 											setVersion(newer.updatedAt);
@@ -410,7 +539,7 @@ function Editor({
 								Test run
 							</Button>
 						)}
-						<Button variant="primary" size="sm" disabled={!fields.name || busy} onClick={() => void save()}>
+						<Button variant="primary" size="sm" disabled={!canSave} onClick={() => void save()}>
 							Save routine
 						</Button>
 					</>,

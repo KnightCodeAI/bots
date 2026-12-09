@@ -1,13 +1,15 @@
 // Vault tools for bots: request_secret asks the owner for a credential in a protected card; call_with_secret makes a
 // request to the credential's own origin with the value injected server-side (Bearer, a named header, or Basic), and
-// scrubs the value from the response in plain and common encoded forms; forget_secret removes one. The model never sees
-// a value.
+// scrubs the value from the response in plain and common encoded forms; forget_secret removes one, but only once the
+// owner asked or a service said the secret itself is wrong (secret-failure.ts): a rate limit or an outage keeps it.
+// The model never sees a value.
 import type { VaultItem } from "@knightcode/bots-protocol";
 import { defineTool } from "@knightcode/durable";
-import { obj, opt, str, union, lit } from "@knightcode/schema";
+import { bool, obj, opt, str, union, lit } from "@knightcode/schema";
 import { END_TURN } from "../actions/action-tools.ts";
 import { type FetchPolicy, guardedFetch } from "../connectors/guarded-fetch.ts";
 import { ASKED_OWNER } from "../threads/model-reply.ts";
+import { classifyApiFailure, secretFailureNote } from "./secret-failure.ts";
 
 const RESPONSE_MAX = 20_000;
 export const SCRUBBED = "[secret removed]";
@@ -53,6 +55,11 @@ export interface VaultAccess {
 	forget(id: string): Promise<void>;
 	/** Saves a new item (a login the bot made for a new account). The value never reaches the model. */
 	put?(input: { kind: "login"; name: string; origin: string; value: string }): Promise<VaultItem>;
+	/**
+	 * Asks the owner, on an approval card in any mode, to let a saved login fill on another site too (a single sign-on
+	 * page); what the bot is told, and `asked` when the card is up.
+	 */
+	allowSite?(item: VaultItem, origin: string): Promise<{ text: string; asked?: boolean }>;
 	/** Shows the owner a protected card to enter a credential. */
 	request(input: { name: string; origin: string; kind: VaultItem["kind"] | "code" }): Promise<void>;
 	/** Development only: local origins reachable over plain HTTP (the browser tests' fake services). */
@@ -140,6 +147,8 @@ export async function callWithSecret(
 }
 
 export function vaultTools(vault: VaultAccess) {
+	/** Items a service said are wrong in this run: only these, or ones the owner asked to remove, may be forgotten. */
+	const refused = new Set<string>();
 	return [
 		defineTool({
 			name: "call_with_secret",
@@ -186,7 +195,11 @@ export function vaultTools(vault: VaultAccess) {
 					vault.localOrigins,
 					vault.transport,
 				);
-				return text(result.text, !result.ok);
+				if (result.ok) return text(result.text);
+				const status = /^HTTP (\d{3})/.exec(result.text)?.[1];
+				const verdict = classifyApiFailure({ ...(status ? { status: Number(status) } : {}), message: result.text });
+				if (verdict === "invalid") refused.add(item.name);
+				return text(`${result.text}\n\n${secretFailureNote(verdict, item.name)}`, true);
 			},
 		}),
 		defineTool({
@@ -245,6 +258,39 @@ export function vaultTools(vault: VaultAccess) {
 					}),
 				]
 			: []),
+		...(vault.allowSite
+			? [
+					defineTool({
+						name: "allow_login_site",
+						description:
+							"Ask the owner to let a saved login fill on another site too, when its site signs in through that one (single sign-on, as a shop signing in on its parent company's page). They decide on a card; until they allow it, the login fills only on its own site.",
+						deferred: true,
+						parameters: obj({
+							login: str({ description: "the login's name or vault item id" }),
+							site: str({ description: "https://accounts.example" }),
+						}),
+						execute: async (args) => {
+							const item = (await vault.list()).find(
+								(candidate) =>
+									candidate.kind === "login" && (candidate.id === args.login || candidate.name === args.login),
+							);
+							if (!item?.origin) return text(`No saved login named ${args.login}.`, true);
+							let origin: string;
+							try {
+								origin = new URL(args.site).origin;
+							} catch {
+								return text("That is not a site address.", true);
+							}
+							if (!origin.startsWith("https://") && !vault.localOrigins?.includes(origin))
+								return text("A login only fills over https.", true);
+							if (origin === new URL(item.origin).origin || item.alsoOrigins?.includes(origin))
+								return text(`${item.name} already fills on ${origin}.`);
+							const result = await vault.allowSite!(item, origin);
+							return result.asked ? { ...text(result.text), control: END_TURN } : text(result.text);
+						},
+					}),
+				]
+			: []),
 		defineTool({
 			name: "request_secret",
 			description:
@@ -259,12 +305,18 @@ export function vaultTools(vault: VaultAccess) {
 		}),
 		defineTool({
 			name: "forget_secret",
-			description: "Remove a vault credential by name.",
+			description:
+				"Remove a vault credential by name: only when the owner asked you to (ownerAsked), or when a service said the credential itself is wrong. A rate limit, an outage or an unclear failure never is a reason.",
 			deferred: true,
-			parameters: obj({ name: str() }),
+			parameters: obj({ name: str(), ownerAsked: opt(bool()) }),
 			execute: async (args) => {
 				const item = (await vault.list()).find((candidate) => candidate.name === args.name);
 				if (!item) return text(`No credential named ${args.name}.`, true);
+				if (!args.ownerAsked && !refused.has(item.name))
+					return text(
+						`Kept ${args.name}: nothing in this task showed it is wrong. Remove a credential only when the owner asks or a service says it is wrong; a failure that may be temporary keeps it.`,
+						true,
+					);
 				await vault.forget(item.id);
 				return text(`Removed ${args.name}.`);
 			},

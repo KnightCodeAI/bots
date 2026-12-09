@@ -66,6 +66,7 @@ import {
 	slackChannelPost,
 	slackDirect,
 	slackDirectMessages,
+	type SlackDownload,
 	telegramMessages,
 	verifySlack,
 } from "@knightcode/bots-core/channels";
@@ -137,6 +138,8 @@ export interface AppDependencies {
 			/** Telegram's webhook check; undefined when Telegram is not set up. */
 			telegram?: { verify(request: Request): Promise<InboundMessage[] | undefined> };
 			slackSigningSecret?: string;
+			/** Fetches a file someone shared with the Slack app, with the app's token for that workspace. */
+			slackDownload?: SlackDownload;
 			inboundMailSecret?: string;
 			/** Records Slack's install for the account that started it; the outcome Settings shows. */
 			completeSlackInstall(query: { state?: string; code?: string }): Promise<string>;
@@ -408,8 +411,8 @@ function mountHooks(app: Hono, routes: Routes): void {
 		if (parsed.type === "url_verification") return c.json({ challenge: parsed.challenge });
 		// Slack resends an event it did not hear back about within 3 s; the first delivery is still being handled.
 		if (c.req.header("x-slack-retry-reason") === "http_timeout") return c.json({ ok: true, fired: 0 });
-		await slackDirect(channels.routing, slackDirectMessages(body));
-		for (const message of slackChannelMessages(body)) await slackChannelPost(channels.routing, message);
+		await slackDirect(channels.routing, slackDirectMessages(body, channels.slackDownload));
+		for (const message of slackChannelMessages(body, channels.slackDownload)) await slackChannelPost(channels.routing, message);
 		const event = slackEvent(body);
 		return c.json({ ok: true, fired: event ? await routes.routines.dispatch(event, routes.routines.slackNames(event)) : 0 });
 	});

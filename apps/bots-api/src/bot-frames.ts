@@ -7,10 +7,12 @@ import {
 	answerOwnerCard,
 	type BotComputersConfig,
 	cardsChanged,
+	type ChannelFilesConfig,
 	copyFilesToComputer,
 	type BotRunner,
 	type OwnerAnswerConfig,
 	ownerSpoke,
+	transcribeFile,
 	wakeBot,
 	wakeRun,
 } from "@knightcode/bots-adapters";
@@ -54,11 +56,12 @@ export async function botFrame(
 	principal: Pick<Principal, "accountId">,
 	botId: string,
 	frame: Extract<ClientFrame, { botId: string }>,
-): Promise<void> {
+): Promise<boolean> {
 	const { accountId } = principal;
 	await work.database.account(accountId, (sql) => ownedBot(sql, botId));
-	if (frame.type === "submit" && (await pausedNote(work, accountId, botId))) return;
-	if (frame.type === "submit" && (await cappedNote(work, accountId, botId))) return;
+	// False when a message was held (the bot is paused, or a cap stops it); the chat says why.
+	if (frame.type === "submit" && (await pausedNote(work, accountId, botId))) return false;
+	if (frame.type === "submit" && (await cappedNote(work, accountId, botId))) return false;
 	if (frame.type === "submit") {
 		// What the person answered travels with the message, so the model reads it and the transcript shows it.
 		const shown = frame.replyTo || frame.routineId ? viewOfFrames(await framesSince(work.pool, accountId, botId, undefined)) : undefined;
@@ -68,10 +71,18 @@ export async function botFrame(
 		const lastRun = routine
 			? shown?.entries.findLast((entry): entry is RoutineRunEntry => entry.kind === "routine-run" && entry.routineId === routine.id && entry.messages.length > 0)
 			: undefined;
+		// An answer to a new bot's first question sets it up, while it has no purpose or instructions of its own yet.
+		const setup =
+			frame.setup === true &&
+			(await work.database.account(accountId, async (sql) => {
+				const settings = await new SettingsStore(sql, accountId, botId).read();
+				return !settings.purpose.trim() && !settings.instructions.trim();
+			}));
 		await ownerSpoke(work.database, accountId, botId, frame.text, replied?.kind === "message" ? replied.text : undefined);
 		// A typed reply answers a question still open (one without choices can only be answered so).
 		await answerOpenQuestions(work.cards, accountId, botId, frame.text);
 		const typed = withReplyContext(frame.text, {
+			...(setup ? { setup: true } : {}),
 			...(frame.replyTo ? { replyTo: frame.replyTo } : {}),
 			...(frame.quote !== undefined ? { quote: frame.quote } : {}),
 			...(replied?.kind === "message" ? { replyText: replied.text } : {}),
@@ -82,10 +93,16 @@ export async function botFrame(
 		const toComputer = (files: readonly { id: string; name: string }[]) =>
 			copyFilesToComputer({ database: work.database, files: work.files, ...(work.computers ? { computers: work.computers } : {}) }, accountId, botId, "attachments", files);
 		const content = attachments.length ? await withAttachedFiles(work.files, accountId, typed, attachments, await seesImages(work, accountId, botId), toComputer) : typed;
-		await wakeRun(work.pool, work.runner, accountId, botId, { requestId: frame.requestId, content, recall: frame.text });
+		await wakeRun(work.pool, work.runner, accountId, botId, {
+			requestId: frame.requestId,
+			content,
+			recall: frame.text,
+			...(frame.later ? { whenBusy: "followUp" as const } : {}),
+		});
 	} else if (frame.type === "stop") await wakeRun(work.pool, work.runner, accountId, botId, { kind: "stop", requestId: crypto.randomUUID() });
 	else if (frame.type === "answer") await answerOwnerCard(work.cards, accountId, botId, frame.entryId, frame.value);
 	else if (frame.type === "retry") await retryRun(work, accountId, botId, frame.entryId);
+	return true;
 }
 
 /** A paused bot takes no message: the chat says so, once while it stays paused. True when it is paused. */
@@ -144,6 +161,26 @@ async function retryRun(work: BotWork, accountId: string, botId: string, entryId
 		return true;
 	});
 	if (offered) await wakeRun(work.pool, work.runner, accountId, botId, { kind: "retry", requestId: `retry:${entryId}` });
+}
+
+/**
+ * A chat app message's files, as the app's own attachments are: kept in the bot's library, pictures shown to a model
+ * that sees them, documents put on its computer, and voice notes heard with the owner's own AI key.
+ */
+export function channelFiles(work: BotWork, transcribeUrl?: string): ChannelFilesConfig {
+	return {
+		files: work.files,
+		transcribe: (accountId, fileId) =>
+			transcribeFile(
+				{ files: work.files, credentials: (id) => accountCredentials(work.database, work.files.kek, id), ...(transcribeUrl ? { apiUrl: transcribeUrl } : {}) },
+				accountId,
+				fileId,
+			),
+		content: async (accountId, botId, text, fileIds) =>
+			withAttachedFiles(work.files, accountId, text, fileIds, await seesImages(work, accountId, botId), (files) =>
+				copyFilesToComputer({ database: work.database, files: work.files, ...(work.computers ? { computers: work.computers } : {}) }, accountId, botId, "attachments", files),
+			),
+	};
 }
 
 /** Whether the bot's model takes images, so an attached picture goes in as an image rather than a note. */

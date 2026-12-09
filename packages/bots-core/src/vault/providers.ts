@@ -19,11 +19,61 @@ export interface ProviderAccess {
 	models: ModelsConfig;
 	credentials: AccountCredentials;
 	accountId: string;
+	/** Whether a new key is tried with one small request before it is kept (off where a fake model server answers). */
+	checkKey?: boolean;
+}
+
+/** What a provider answered one small request made with a new key; `unchecked` when that proves nothing either way. */
+export type KeyVerdict = "works" | "busy" | "wrong_key" | "no_credit" | "unchecked";
+
+/** A provider's refusal, by its words: a wrong key, an account without credit, a busy model, or something else. */
+export function keyVerdict(message: string): KeyVerdict {
+	// Checked before "busy": OpenAI answers a used-up quota with 429.
+	if (
+		/\b402\b|insufficient[_ ](?:quota|credits?|balance|funds)|credit balance|exceeded your current quota|payment required|billing/i.test(
+			message,
+		)
+	)
+		return "no_credit";
+	if (
+		/\b40[13]\b|invalid[_ ](?:api[_ ])?key|incorrect api key|api key not valid|unauthori[sz]ed|authentication|invalid x-api-key|permission[_ ]denied/i.test(
+			message,
+		)
+	)
+		return "wrong_key";
+	if (/\b429\b|\b529\b|rate.?limit|overloaded|too many requests/i.test(message)) return "busy";
+	return "unchecked";
+}
+
+/** Tries `provider`'s stored key with one request of a few tokens on its default model (else its cheapest). */
+async function checkStoredKey(access: ProviderAccess, provider: string): Promise<KeyVerdict> {
+	const models = accountModels(access.models, access.credentials);
+	const preferred = defaultModelPerProvider[provider as keyof typeof defaultModelPerProvider];
+	const model =
+		(preferred ? models.getModel(provider, preferred) : undefined) ??
+		models
+			.getModels(provider)
+			.filter((candidate) => candidate.input.includes("text"))
+			.toSorted((a, b) => a.cost.input - b.cost.input)[0];
+	if (!model) return "unchecked";
+	const reply = await models
+		.completeSimple(
+			model,
+			{ messages: [{ role: "user", content: "Reply with: ok", timestamp: Date.now() }] },
+			{ maxTokens: 16, signal: AbortSignal.timeout(20_000) },
+		)
+		.catch((error: unknown) => ({
+			stopReason: "error" as const,
+			errorMessage: error instanceof Error ? error.message : String(error),
+		}));
+	return reply.stopReason === "error" ? keyVerdict(reply.errorMessage ?? "") : "works";
 }
 
 /**
  * Stores `provider`'s API key (with the settings it needs) and fills the default model when the account has none. Only
- * a listed provider that takes a key: anything else would show as a connection that no model uses.
+ * a listed provider that takes a key: anything else would show as a connection that no model uses. With `checkKey`,
+ * the key is tried first: one the provider refuses, or whose account has no credit, is not kept (a key it replaced
+ * stays), and the owner is told what to fix. A busy provider, or one that did not answer, proves nothing: the key is kept.
  */
 export async function connectApiKey(
 	access: ProviderAccess,
@@ -37,10 +87,27 @@ export async function connectApiKey(
 	if (!known) throw new ProviderError(404, "unknown_provider", `There is no provider ${provider}`);
 	if (known.kind !== "api_key")
 		throw new ProviderError(400, "sign_in_only", `${known.name} connects with a sign-in, not an API key`);
+	const before = access.checkKey ? await access.credentials.read(provider) : undefined;
 	await access.credentials.modify(
 		provider,
 		async () => ({ type: "api_key", key, ...(env ? { env } : {}) }) as Credential,
 	);
+	const verdict = access.checkKey ? await checkStoredKey(access, provider) : "unchecked";
+	if (verdict === "wrong_key" || verdict === "no_credit") {
+		if (before) await access.credentials.modify(provider, async () => before);
+		else await access.credentials.delete(provider);
+		throw verdict === "wrong_key"
+			? new ProviderError(
+					400,
+					"wrong_key",
+					`${known.name} refused this key. Check it was copied whole, from the right account, and that it is still active.`,
+				)
+			: new ProviderError(
+					400,
+					"no_credit",
+					`This ${known.name} key works, but its account has no credit left. Add credit with ${known.name}, then add the key again.`,
+				);
+	}
 	await connected(access, provider, `Connected ${provider} with an API key`);
 	return { ...known, status: "connected" };
 }

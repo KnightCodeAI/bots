@@ -19,8 +19,10 @@ export {
 	type ChannelOutbound,
 	type ChannelSender,
 	type ChannelSenders,
+	type InboundAttachment,
 	type InboundMessage,
 	notSetUp,
+	type OutboundAudio,
 	type OutboundImage,
 	type StoredLink,
 } from "./contract.ts";
@@ -68,6 +70,7 @@ export {
 	channelRequestId,
 	CHANNEL_TITLES,
 	pendingReplies,
+	voiceNotesAnswering,
 	progressLine,
 	recordChannelReply,
 	replyAdmitted,
@@ -88,4 +91,11 @@ export {
 	setChannelTitle,
 	updateChannelLink,
 } from "./settings.ts";
-export { hmacHex, sameSignature, slackChannelMessages, slackDirectMessages, verifySlack } from "./slack-events.ts";
+export {
+	hmacHex,
+	sameSignature,
+	slackChannelMessages,
+	type SlackDownload,
+	slackDirectMessages,
+	verifySlack,
+} from "./slack-events.ts";

@@ -20,8 +20,10 @@ export {
 	noteBotSaid,
 	noteOwnerRequest,
 	ownedBot,
+	isArchived,
 	isPaused,
 	pausedText,
+	ownerSpokeAt,
 	ownerTexts,
 	type OwnerWords,
 	ownerWords,
@@ -36,6 +38,7 @@ export { fenceOutsideResult, TRUSTED_TOOLS } from "./outside-results.ts";
 export { currentTimeText, noteCurrentTime, ownerNow, TIME_ENTRY } from "./current-time.ts";
 export { RepeatGuard, REPEAT_LIMIT } from "./repeat-guard.ts";
 export { localProvider, localProviderId, withLocalModels } from "./local-models.ts";
+export { FIRST_OUTPUT_MS, quickToAnswer, type SilentModelWatch } from "./quick-to-answer.ts";
 export { type BotSnapshot, exportRecipe, type ImportPlan, importRecipe, type PlanItem } from "./recipes.ts";
 export {
 	OutsideText,
@@ -55,3 +58,4 @@ export {
 	THINKING_CHOICES,
 } from "./models.ts";
 export { type BotSettings, SettingsStore } from "./settings.ts";
+export { DEFAULT_TALKING_STYLE, TALKING_STYLES, type TalkingStyle, talkingStyleOf, talkText } from "./talking.ts";

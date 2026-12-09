@@ -105,6 +105,8 @@ export const AccountSchema = Type.Object({
 		groupJudge: Opt(ModelRefSchema),
 		/** Picks which bot a message in a shared chat (a chat app, the account's mail address) is for. */
 		router: Opt(ModelRefSchema),
+		/** Writes the quick updates sent while a bot works. */
+		updates: Opt(ModelRefSchema),
 	}),
 	favoriteModels: FavoriteModelsSchema,
 	/**
@@ -113,6 +115,10 @@ export const AccountSchema = Type.Object({
 	 */
 	keptOutApps: Opt(Type.Array(Type.String(), { maxItems: 30 })),
 	usageCaps: Opt(UsageCapsSchema),
+	/** How every bot talks to the owner: neutral (native, the default), warm, or casual. */
+	talkingStyle: Opt(Lit(["native", "warm", "casual"] as const)),
+	/** Short updates the app sends in a bot's name while it works (on unless turned off). */
+	quickUpdates: Opt(Type.Boolean()),
 	createdAt: Time,
 });
 export type Account = Static<typeof AccountSchema>;
@@ -599,6 +605,25 @@ export const TriggerSchema = Type.Union([
 export type Trigger = Static<typeof TriggerSchema>;
 export type TriggerKind = Trigger["kind"];
 
+/** How a routine works with others: it reads their latest reports, runs after they finish, or hands its report to
+ * another bot. */
+export const RoutineChainSchema = Type.Object({
+	readFrom: Opt(Type.Array(Id, { maxItems: 5 })),
+	after: Opt(Type.Array(Id, { maxItems: 5 })),
+	/** Where a report goes on to: another bot's chat, or a group chat the routine's bot is in. */
+	handTo: Opt(Type.Union([Type.Object({ botId: Id }), Type.Object({ groupId: Id })])),
+});
+export type RoutineChain = Static<typeof RoutineChainSchema>;
+
+/** Something a routine watches before it wakes the bot: a public page (or one part of it), a feed, or a price. */
+export const RoutineWatchSchema = Type.Object({
+	kind: Lit(["page", "feed", "price"] as const),
+	url: Type.String({ maxLength: 2048 }),
+	/** One part of the page: #id, .class, tag, tag#id or tag.class. */
+	selector: Opt(Type.String({ maxLength: 200 })),
+});
+export type RoutineWatch = Static<typeof RoutineWatchSchema>;
+
 export const RoutineSchema = Type.Object({
 	id: Id,
 	botId: Id,
@@ -637,6 +662,10 @@ export const RoutineSchema = Type.Object({
 			at: Time,
 		}),
 	),
+	/** Its links to other routines and bots. */
+	chain: Opt(RoutineChainSchema),
+	/** A scheduled run wakes the bot only when this changed since the last check. */
+	watch: Opt(RoutineWatchSchema),
 });
 export type Routine = Static<typeof RoutineSchema>;
 
@@ -1129,6 +1158,8 @@ export const VaultItemSchema = Type.Object({
 	header: Opt(Type.String()),
 	/** A login's field names (never their values), so a bot knows what it can fill: "username", "password", "member id". */
 	fields: Opt(Type.Array(Type.String())),
+	/** Other sites a login may fill on (a single sign-on page), each allowed by the owner. */
+	alsoOrigins: Opt(Type.Array(Type.String())),
 	createdAt: Time,
 });
 export type VaultItem = Static<typeof VaultItemSchema>;
@@ -1379,6 +1410,12 @@ export const CardSchema = Type.Union([
 		reason: Type.String(),
 		/** `released`: the owner is done with the screen; `skipped`: they declined. */
 		state: Lit(["requested", "active", "released", "skipped"] as const),
+		/** The site the bot's page was on when it asked (one ask per site in a task). */
+		site: Opt(Type.String()),
+		/** The page showed a security check; the card hands the screen back by itself once it is gone. */
+		check: Opt(Type.Boolean()),
+		/** Released because the check cleared, not by the owner. */
+		cleared: Opt(Type.Boolean()),
 	}),
 	Type.Object({
 		/** Work the bot prepared on its own, worth the owner's attention now; the full result is behind its link. */

@@ -19,6 +19,7 @@ import {
 	subscriptions,
 	takeHeld,
 } from "@knightcode/bots-core/inbox";
+import { isQuietTime, preparationState } from "@knightcode/bots-core/nudges";
 import { appendAccountEvent } from "@knightcode/bots-db";
 import type { InboxItem } from "@knightcode/bots-protocol";
 import { type Database, jobKeys } from "@knightcode/bots-ports";
@@ -93,6 +94,8 @@ export async function notifyOwner(
 	topic?: NotifyTopic,
 ): Promise<void> {
 	const held = await config.database.account(accountId, async (sql) => {
+		// A routine's plain report inside the owner's quiet hours waits unread in its chat; what needs them still goes.
+		if (kind === "finish" && topic === "routines" && isQuietTime(await preparationState(sql, accountId))) return false;
 		const settings = await new SettingsStore(sql, accountId, botId).read();
 		const level: NotifyLevel = settings.notify ?? "input";
 		const choices = await notificationChoices(sql, accountId);

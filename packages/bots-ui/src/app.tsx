@@ -1,7 +1,6 @@
 // The KnightCode Bots app: one store and socket, the three-column shell, and the screen the URL names.
 import { type ApiClient, type CatchUp as CatchUpData, type WebSocketLike } from "@knightcode/bots-protocol";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BotSettings } from "./bot/BotSettings.tsx";
 import { MemoryViewer } from "./bot/MemoryViewer.tsx";
 import { ClearChat } from "./bot/ClearChat.tsx";
 import { LinkGuard } from "./shell/LinkGuard.tsx";
@@ -188,9 +187,6 @@ function Shell({ sidebarHeader }: { sidebarHeader?: ReactNode }) {
 	const [navOpen, setNavOpen] = useState(false);
 	const path = formatRoute(route);
 	useEffect(() => setNavOpen(false), [path]);
-	const edit = useViewParam("edit");
-	const avatar = useViewParam("avatar");
-	const editing = edit !== null || avatar !== null;
 	const clearing = useViewParam("clear") !== null;
 	const backToChat = () =>
 		botId ? navigate({ name: "bot", botId, pane: route.name === "bot" ? route.pane : "closed" }) : navigate("/");
@@ -259,9 +255,6 @@ function Shell({ sidebarHeader }: { sidebarHeader?: ReactNode }) {
 				)}
 			{route.name === "bot" && bot && route.pane === "memory" && (
 				<MemoryViewer bot={bot} onClose={() => navigate({ name: "bot", botId: bot.id, pane: "library" })} />
-			)}
-			{route.name === "bot" && route.pane === "settings" && editing && bot && (
-				<BotSettings bot={bot} onClose={() => navigate({ name: "bot", botId: bot.id, pane: "settings" })} />
 			)}
 		</>
 	);

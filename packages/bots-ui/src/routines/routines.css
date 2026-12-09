@@ -259,7 +259,6 @@
 		order: 3;
 		margin-left: 18px;
 	}
-
 }
 /* A failed row's next step, in its details line: the row itself (and its chevron) opens the chat. */
 .kb-runs__open-hint {
@@ -1200,7 +1199,6 @@ button.kb-calendar__cell:active {
 	}
 }
 
-
 /* Subscribe: the calendar link, made and shown once. */
 .kb-feed {
 	width: 340px;
@@ -1248,14 +1246,18 @@ button.kb-calendar__cell:active {
 	border: 0;
 	border-radius: 50%;
 	background: var(--kb-swatch);
-	box-shadow: 0 0 0 2px var(--kb-color-surface), 0 0 0 3px transparent;
+	box-shadow:
+		0 0 0 2px var(--kb-color-surface),
+		0 0 0 3px transparent;
 	cursor: pointer;
 	transition:
 		box-shadow 150ms ease,
 		transform 120ms var(--kb-ease-out);
 }
 .kb-swatch[aria-checked="true"] {
-	box-shadow: 0 0 0 2px var(--kb-color-surface), 0 0 0 4px var(--kb-swatch);
+	box-shadow:
+		0 0 0 2px var(--kb-color-surface),
+		0 0 0 4px var(--kb-swatch);
 }
 .kb-swatch:active {
 	transform: scale(0.92);
@@ -1477,4 +1479,128 @@ button.kb-calendar__cell:active {
 	.kb-routine-sheet__content {
 		animation-duration: 1ms;
 	}
+}
+
+/* A routine's row in the bot's details: its name over when it runs, and its switch in the bot's colour. */
+.kb-routine-row {
+	display: flex;
+	align-items: center;
+	gap: var(--kb-space-8);
+	padding-inline-end: var(--kb-space-8);
+	border-radius: var(--kb-radius-sm);
+	transition: background-color 150ms ease;
+}
+@media (hover: hover) {
+	.kb-routine-row:hover {
+		background-color: var(--kb-color-fill);
+	}
+}
+.kb-routine-row__open {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 1px;
+	min-width: 0;
+	padding: var(--kb-space-6) var(--kb-space-8);
+	border: 0;
+	background: none;
+	color: inherit;
+	font-family: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+.kb-routine-row__name,
+.kb-routine-row__when {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.kb-routine-row__name {
+	font-size: var(--kb-font-size-sm);
+	line-height: var(--kb-line-height-sm);
+	letter-spacing: var(--kb-tracking-wide);
+}
+.kb-routine-row__when {
+	color: var(--kb-color-text-secondary);
+	font-size: var(--kb-font-size-xs);
+	line-height: var(--kb-line-height-xs);
+}
+[data-bot-color="brown"] .kb-routine-row .kb-switch[data-state="checked"] {
+	background-color: var(--kb-bubble-user-brown);
+}
+[data-bot-color="red"] .kb-routine-row .kb-switch[data-state="checked"] {
+	background-color: var(--kb-bubble-user-red);
+}
+[data-bot-color="orange"] .kb-routine-row .kb-switch[data-state="checked"] {
+	background-color: var(--kb-bubble-user-orange);
+}
+[data-bot-color="yellow"] .kb-routine-row .kb-switch[data-state="checked"] {
+	background-color: var(--kb-bubble-user-yellow);
+}
+[data-bot-color="green"] .kb-routine-row .kb-switch[data-state="checked"] {
+	background-color: var(--kb-bubble-user-green);
+}
+[data-bot-color="cyan"] .kb-routine-row .kb-switch[data-state="checked"] {
+	background-color: var(--kb-bubble-user-cyan);
+}
+[data-bot-color="blue"] .kb-routine-row .kb-switch[data-state="checked"] {
+	background-color: var(--kb-bubble-user-blue);
+}
+[data-bot-color="violet"] .kb-routine-row .kb-switch[data-state="checked"] {
+	background-color: var(--kb-bubble-user-violet);
+}
+[data-bot-color="magenta"] .kb-routine-row .kb-switch[data-state="checked"] {
+	background-color: var(--kb-bubble-user-magenta);
+}
+
+/* The editor's When row, and the watch's kind and address: controls side by side, wrapping on a narrow sheet. */
+.kb-when {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--kb-space-6);
+}
+.kb-when__time {
+	width: 8rem;
+}
+.kb-when__date {
+	width: 10rem;
+}
+.kb-routine__watch-url {
+	flex: 1;
+	min-width: 12rem;
+}
+.kb-settings__hint[data-tone="warning"] {
+	color: var(--kb-color-danger);
+}
+
+/* More options: a quiet disclosure; what it holds sits under it. */
+.kb-routine__more {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--kb-space-4);
+	align-self: flex-start;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--kb-color-text-secondary);
+	font-family: inherit;
+	font-size: var(--kb-font-size-sm);
+	cursor: pointer;
+}
+@media (hover: hover) {
+	.kb-routine__more:hover {
+		color: var(--kb-color-text);
+	}
+}
+.kb-routine__more-chevron {
+	transition: transform 150ms ease;
+}
+.kb-routine__more[aria-expanded="true"] .kb-routine__more-chevron {
+	transform: rotate(90deg);
+}
+.kb-routine__options {
+	display: flex;
+	flex-direction: column;
+	gap: inherit;
 }

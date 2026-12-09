@@ -3,19 +3,27 @@
 // outcome when the bot's work ends (done, or failed and tried again, or paused after three failures). The alarm is one
 // job per bot, `bot-alarm:<id>` (runtime rule 5): the holder stores the harness's wake in `bot_meta`, so any process
 // can arm it again from the database when a routine changes.
+import { isIP } from "node:net";
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import { clearOutside } from "@knightcode/bots-core/approvals";
+import { isPublicHost } from "@knightcode/bots-core/connectors";
 import { accountAllows, reachedCap } from "@knightcode/bots-core/billing";
 import { noteCap } from "./caps.ts";
-import { isPaused, meta, setMeta } from "@knightcode/bots-core/bots";
+import { isArchived, isPaused, meta, setMeta } from "@knightcode/bots-core/bots";
 import {
+	accountRoutines,
+	chainReadBlock,
 	endedOn,
+	groupPost,
+	handPrompt,
 	HANDOVER,
 	HANDOVER_AT,
 	HANDOVER_MS,
 	indexRoutine,
+	latestReports,
 	nextRunBefore,
 	outsideSourceOf,
+	readingOf,
 	ROUTINE_MAX_FAILURES,
 	ROUTINE_RETRY_MS,
 	routineDeadline,
@@ -31,16 +39,21 @@ import {
 	type TriggerEvent,
 	withoutBodyValues,
 	TRIGGERS_PER_MINUTE,
+	type WatchReading,
+	watchStep,
+	wokenBy,
 } from "@knightcode/bots-core/routines";
 import { Inbox } from "@knightcode/bots-core/inbox";
 import { liveCodingRuns, RUN_LIMIT_MS } from "@knightcode/bots-core/runs";
 import { addHostEntry, routineRunShown, withoutRoomNotes } from "@knightcode/bots-core/threads";
-import type { Grant, Routine } from "@knightcode/bots-protocol";
+import type { Grant, Routine, RoutineWatch } from "@knightcode/bots-protocol";
 import type { Database, Sql } from "@knightcode/bots-ports";
 import { type Harness, LiveDoc, type Wake } from "@knightcode/durable";
-import { appendAccountEvent } from "@knightcode/bots-db";
+import { appendAccountEvent, publish, topics } from "@knightcode/bots-db";
+import { groupOf } from "@knightcode/bots-core/groups";
 import type pg from "pg";
 import type { JobAdder } from "../providers/jobs/graphile/index.ts";
+import { publicOnlyFetch } from "../network/public-fetch.ts";
 import { armBotAlarm } from "../runs/alarm.ts";
 import type { BotRunner, RunningBot } from "../runs/runner.ts";
 import { type BotInput, queueInput, wakeBot } from "../runs/wake.ts";
@@ -61,6 +74,73 @@ export interface BotRoutinesConfig {
 	appEventsChanged?(accountId: string): Promise<void>;
 	/** Web Push: a routine paused after its failures pushes to the owner's devices. */
 	push?: PushKeys;
+	/** Reads a watched page (tests: a local stand-in); by default a public page, as the web tools reach one. */
+	readPage?(url: string): Promise<string>;
+}
+
+/** The most of a watched page read, and how long a read may take. */
+const WATCH_MAX_BYTES = 2 * 1024 * 1024;
+const WATCH_TIMEOUT_MS = 15_000;
+
+/** A watch as a stable string, to tell whether it changed. */
+const watchKey = (watch: RoutineWatch): string => JSON.stringify(watch, Object.keys(watch).sort());
+
+/** The most redirects a watched page may take. */
+const WATCH_MAX_REDIRECTS = 5;
+
+/**
+ * A public page's text for a watch: only public addresses, at most 2 MB, within 15 seconds. Redirects are followed
+ * here, one at a time, so every hop is checked as the first was.
+ */
+async function readPublicPage(url: string): Promise<string> {
+	const fetchPublic = publicOnlyFetch();
+	const signal = AbortSignal.timeout(WATCH_TIMEOUT_MS);
+	let target = new URL(url);
+	let response: Response;
+	for (let hops = 0; ; hops++) {
+		if (target.protocol !== "https:" && target.protocol !== "http:")
+			throw new Error("only web addresses can be watched");
+		// A name is checked as the connection resolves it; an address written as an IP never is, so it is checked here.
+		const host = target.hostname.replace(/^\[|\]$/g, "");
+		if (isIP(host) && !isPublicHost(host))
+			throw new Error(`${host} is a private address; only public pages can be watched`);
+		response = await fetchPublic(target, {
+			redirect: "manual",
+			signal,
+			headers: {
+				"user-agent": "KnightCodeBots-Watch/1.0",
+				accept: "text/html,application/xhtml+xml,application/xml,*/*",
+			},
+		});
+		const location = response.status >= 300 && response.status < 400 ? response.headers.get("location") : null;
+		if (!location) break;
+		await response.body?.cancel();
+		if (hops >= WATCH_MAX_REDIRECTS) throw new Error("the site redirected too many times");
+		target = new URL(location, target);
+	}
+	if (!response.ok) throw new Error(`the site answered ${response.status}`);
+	const reader = response.body?.getReader();
+	if (!reader) return "";
+	const chunks: Uint8Array[] = [];
+	let size = 0;
+	while (size < WATCH_MAX_BYTES) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		chunks.push(value);
+		size += value.byteLength;
+	}
+	await reader.cancel().catch(() => undefined);
+	return new TextDecoder().decode(Buffer.concat(chunks).subarray(0, WATCH_MAX_BYTES));
+}
+
+/** One watch's reading: the page read and read for what it watches, or why that failed. */
+async function readWatch(config: BotRoutinesConfig, watch: RoutineWatch): Promise<WatchReading | { error: string }> {
+	try {
+		return readingOf(watch, await (config.readPage ?? readPublicPage)(watch.url));
+	} catch (error) {
+		const message = error instanceof Error ? error.message : String(error);
+		return { error: /abort|timeout/i.test(message) ? "it took too long to answer" : message };
+	}
 }
 
 /** The routine a bot's newest routine input belongs to, with its submission once admitted. */
@@ -98,6 +178,8 @@ async function fireIn(
 	routine: Routine,
 	run: RoutineRunSpec,
 	attempt: number,
+	/** Called once the run is taken, in the same transaction (a watch keeps its new reading only then). */
+	admitted?: () => Promise<void>,
 ): Promise<boolean> {
 	const botId = routine.botId;
 	// A lapsed plan stops routines (sign-in, history and export still work).
@@ -134,7 +216,10 @@ async function fireIn(
 	const delivery = run.event?.fields.delivery;
 	if (delivery && attempt === 0 && (await store.ranDelivery(routine.id, delivery))) return false;
 	if (!(await store.underRate(routine.id, routineNow(), TRIGGERS_PER_MINUTE))) return false;
-	const input = await routineInput(routine, run, attempt);
+	// The routines it reads from: their latest reports, as data, beside its own prompt.
+	const readFrom = routine.chain?.readFrom?.filter((id) => id !== routine.id) ?? [];
+	const reads = readFrom.length ? chainReadBlock(await latestReports(sql, accountId, readFrom)) : "";
+	const input = await routineInput(routine, run, attempt, reads);
 	// A run that starts while the bot is idle starts clean; an event's run carries the outside mark. A routine running
 	// beside the chat keeps the marks too: they are cleared only while neither lane works.
 	const busy = (await meta(sql, botId, "status")) === "working";
@@ -142,6 +227,9 @@ async function fireIn(
 	// Due while the chat works: it runs on time beside the chat, unless the owner asked it to wait or one already does.
 	if (busy && routine.whenBusy !== "wait" && !(await alongsideRunning(sql, botId))) {
 		if (run.event) await markFromOthers(sql, accountId, botId, outsideSourceOf(run.event));
+		if (run.watched) await markFromOthers(sql, accountId, botId, "web");
+		// Other routines' reports can quote pages and mail they read: outside text, as another bot's words are.
+		if (reads.trim()) await markFromOthers(sql, accountId, botId, "bot");
 		await queueAlongside(sql, accountId, botId, {
 			requestId: input.requestId,
 			routineId: routine.id,
@@ -150,7 +238,8 @@ async function fireIn(
 			grant: routine.tellOnly ? ({ ...routine.grant, tellOnly: true } as Grant) : routine.grant,
 			shown: routineRunShown(withoutRoomNotes(input.content), input.entry.data),
 		});
-		await store.recordRun(routine, { ...run, delivery: attempt === 0 ? delivery : undefined });
+		await admitted?.();
+		await store.recordRun(routine, { ...run, ...hops(run), delivery: attempt === 0 ? delivery : undefined });
 		return true;
 	}
 	// Queued behind the run under way: if that run is still going in HANDOVER_MS, this routine is handed to it.
@@ -159,6 +248,10 @@ async function fireIn(
 		await setMeta(sql, accountId, botId, HANDOVER, JSON.stringify({ requestId: input.requestId, name: routine.name }));
 	}
 	if (run.event) await markFromOthers(sql, accountId, botId, outsideSourceOf(run.event));
+	// A watched page's words entered the run: web text, as any page the bot reads.
+	if (run.watched) await markFromOthers(sql, accountId, botId, "web");
+	// Other routines' reports it reads: outside text, as another bot's words are.
+	if (reads.trim()) await markFromOthers(sql, accountId, botId, "bot");
 	await setMeta(sql, accountId, botId, "owner_request", input.ownerRequest);
 	// Which input is this routine's, so its outcome (done, or failed and retried) is known when the work ends.
 	await setMeta(
@@ -177,8 +270,126 @@ async function fireIn(
 		// A routine that only reports carries that with its grant: every action in its run asks.
 		grant: routine.tellOnly ? ({ ...routine.grant, tellOnly: true } as Grant) : routine.grant,
 	});
-	await store.recordRun(routine, { ...run, delivery: attempt === 0 ? delivery : undefined });
+	await admitted?.();
+	await store.recordRun(routine, { ...run, ...hops(run), delivery: attempt === 0 ? delivery : undefined });
 	return true;
+}
+
+/** How far down a chain of `after` links a run is, for its history row. */
+const hops = (run: RoutineRunSpec) => (run.after ? { chainHops: run.after.hops } : {});
+
+/** What a run with something to say sets off: the routines that run after it, and the bot its report is handed to. */
+type ChainFollowUp = {
+	name: string;
+	hops: number;
+	woken: { id: string; botId: string }[];
+	handedTo?: string;
+	/** The group chat the report was posted in. */
+	postedIn?: string;
+};
+
+/**
+ * Inside the run's ending transaction: the report is kept for the routines that read it, and a report handed to
+ * another bot is queued there as outside text from a bot (never the owner's words). The woken routines fire after the
+ * commit.
+ */
+async function chainAfterReport(
+	sql: Sql,
+	accountId: string,
+	store: RoutineStore,
+	routineId: string,
+	report: string,
+): Promise<ChainFollowUp | undefined> {
+	const ran = await store.recordReport(routineId, report);
+	const routine = ran ? await store.get(routineId) : undefined;
+	if (!ran || !routine) return undefined;
+	const hopsSoFar = ran.chainHops ?? 0;
+	const woken = wokenBy(routineId, hopsSoFar, await accountRoutines(sql, accountId)).map(({ id, botId }) => ({
+		id,
+		botId,
+	}));
+	let handedTo: string | undefined;
+	let postedIn: string | undefined;
+	const hand = routine.chain?.handTo;
+	// Posted in a group chat its bot is still in: under the bot's name, headed by the routine's, starting no turns.
+	if (hand && "groupId" in hand) {
+		const group = await groupOf(sql, accountId, hand.groupId);
+		if (group?.memberIds.includes(routine.botId)) {
+			await sql.query(
+				`INSERT INTO group_messages (account_id, group_id, seq, author, text, at)
+				 VALUES ($1, $2, (SELECT COALESCE(MAX(seq), 0) + 1 FROM group_messages WHERE group_id = $2), $3, $4, $5)`,
+				[accountId, group.id, routine.botId, groupPost(routine.name, report), ran.endedAt ?? Date.now()],
+			);
+			postedIn = group.id;
+		}
+	}
+	const to = hand && "botId" in hand ? hand.botId : undefined;
+	const names = await sql.query<{ id: string; name: string }>("SELECT id, name FROM bots WHERE id IN ($1, $2)", [
+		routine.botId,
+		to ?? routine.botId,
+	]);
+	// An archived bot takes no reports: the run keeps its report, and nothing is queued for the archived one.
+	if (
+		to &&
+		to !== routine.botId &&
+		names.rows.some((row) => row.id === to) &&
+		!(await isArchived(sql, accountId, to))
+	) {
+		const from = names.rows.find((row) => row.id === routine.botId)?.name ?? "another bot";
+		await markFromOthers(sql, accountId, to, "bot");
+		await queueInput(sql, accountId, to, {
+			requestId: `routine-hand:${ran.id}`,
+			content: handPrompt({ routine: routine.name, bot: from, at: ran.endedAt ?? Date.now(), report }),
+			whenBusy: "followUp",
+		});
+		handedTo = to;
+	}
+	return woken.length || handedTo || postedIn
+		? {
+				name: routine.name,
+				hops: hopsSoFar + 1,
+				woken,
+				...(handedTo ? { handedTo } : {}),
+				...(postedIn ? { postedIn } : {}),
+			}
+		: undefined;
+}
+
+/** A report from a run beside the chat: kept in its transaction, with what it sets off to run after the commit. */
+export async function chainedReport(
+	config: BotRoutinesConfig,
+	sql: Sql,
+	accountId: string,
+	store: RoutineStore,
+	routineId: string,
+	report: string,
+): Promise<(() => Promise<void>) | undefined> {
+	const chained = await chainAfterReport(sql, accountId, store, routineId, report);
+	return chained && (() => followChain(config, accountId, chained));
+}
+
+/** After the commit: the routines a report woke run, and the bot it was handed to takes it. */
+async function followChain(config: BotRoutinesConfig, accountId: string, chained: ChainFollowUp): Promise<void> {
+	for (const next of chained.woken) {
+		const routine = await config.database.account(accountId, (sql) =>
+			new RoutineStore(sql, accountId, next.botId).get(next.id),
+		);
+		if (!routine?.active) continue;
+		await fireRoutine(config, accountId, routine, {
+			firedAt: routineNow(),
+			title: `After "${chained.name}"`,
+			startedBy: "routine",
+			lateMs: 0,
+			after: { name: chained.name, hops: chained.hops },
+		}).catch((error: unknown) => console.error(`routine ${next.id}: after "${chained.name}"`, error));
+	}
+	if (chained.handedTo) await wakeBot(config.pool, config.runner(), accountId, chained.handedTo);
+	if (chained.postedIn) {
+		// Open chats of the group read it again, and its sidebar row shows the new last message.
+		await publish(config.pool, { topic: topics.group(chained.postedIn) });
+		const group = await config.database.account(accountId, (sql) => groupOf(sql, accountId, chained.postedIn!));
+		if (group) await appendAccountEvent(config.pool, accountId, { kind: "group", group });
+	}
 }
 
 /**
@@ -255,6 +466,17 @@ export async function routineEvent(
  */
 export async function fireDue(config: BotRoutinesConfig, accountId: string, botId: string): Promise<void> {
 	const now = routineNow();
+	// Watched pages are read first, outside the transaction, so no lock waits on the network.
+	// Each reading keeps the watch it was read for: one changed meanwhile is read again.
+	const readings = new Map<string, { watch: string; reading: WatchReading | { error: string } }>();
+	const { rows: watched } = await config.database.account(accountId, (sql) =>
+		sql.query<{ id: string; watch: RoutineWatch }>(
+			"SELECT id, watch FROM routines WHERE bot_id = $1 AND active AND watch IS NOT NULL AND next_at IS NOT NULL AND next_at <= $2",
+			[botId, now],
+		),
+	);
+	for (const row of watched)
+		readings.set(row.id, { watch: watchKey(row.watch), reading: await readWatch(config, row.watch) });
 	const fired = await config.database.account(accountId, async (sql) => {
 		const store = new RoutineStore(sql, accountId, botId);
 		let count = 0;
@@ -303,12 +525,37 @@ export async function fireDue(config: BotRoutinesConfig, accountId: string, botI
 		);
 		for (const row of due) {
 			const routine = (await store.get(row.id))!;
-			const run = {
+			const run: RoutineRunSpec = {
 				firedAt: now,
 				title: `Scheduled run of ${routine.name}`,
-				startedBy: "routine" as const,
+				startedBy: "routine",
 				lateMs: now - (routine.nextRunAt ?? now),
 			};
+			// A watching routine wakes the bot only when what it watches changed; otherwise its time just passes.
+			if (routine.watch) {
+				const prefetched = readings.get(routine.id);
+				const reading =
+					prefetched?.watch === watchKey(routine.watch) ? prefetched.reading : await readWatch(config, routine.watch);
+				const step = watchStep(routine.watch, await store.watchState(routine.id), reading);
+				if (step.kind !== "run") {
+					await store.setWatchState(routine.id, step.state);
+					await store.skipRun(routine);
+					// A check that keeps failing is never taken for "nothing new": the owner hears of it, once a streak.
+					if (step.kind === "failed" && step.tell)
+						await addHostEntry(sql, accountId, botId, {
+							kind: "event",
+							id: `event-${crypto.randomUUID()}`,
+							text: `Routine "${routine.name}": ${step.tell} It keeps checking at its times.`,
+							createdAt: Date.now(),
+						});
+					continue;
+				}
+				run.watched = { title: step.title, change: step.change, url: routine.watch.url };
+				// The change becomes the baseline only once its run is taken: a run the plan, a pause or a cap holds back
+				// leaves it to be found again at a later check.
+				if (await fireIn(sql, accountId, routine, run, 0, () => store.setWatchState(routine.id, step.state))) count++;
+				continue;
+			}
 			if (await fireIn(sql, accountId, routine, run, 0)) count++;
 		}
 		return count;
@@ -388,7 +635,12 @@ export async function runGrant(
  * after three failures in a row the routine is turned off and the owner told. A run the owner stopped is neither.
  * Called by the holder when the bot's work ends. Returns the routine whose run ended, when one did.
  */
-export async function routineOutcome(config: BotRoutinesConfig, bot: RunningBot): Promise<string | undefined> {
+export async function routineOutcome(
+	config: BotRoutinesConfig,
+	bot: RunningBot,
+	/** The run's answer, kept as its report when it had something to say. */
+	reply?: string,
+): Promise<string | undefined> {
 	const { database } = config;
 	const { accountId, botId, harness } = bot;
 	const pending = await database.account(
@@ -411,17 +663,24 @@ export async function routineOutcome(config: BotRoutinesConfig, bot: RunningBot)
 	let appEvents = false;
 	// A routine paused after its failures: the owner's inbox asks them to look at it.
 	let paused: { name: string; failures: number; detail: string } | undefined;
+	// A report that sets off the routines chained after it, or goes on to another bot.
+	let chained: ChainFollowUp | undefined;
 	const retryAt = await database.account(accountId, async (sql) => {
 		const store = new RoutineStore(sql, accountId, botId);
 		await setMeta(sql, accountId, botId, "routine_input", "");
 		const clear = () => sql.query("DELETE FROM routine_retries WHERE routine_id = $1", [pending.routineId]);
+		// The bot said its task could not be done: the run shows as failed with its reason. It answered, so it is not
+		// tried again, nor counted towards turning the routine off. It said it found nothing new: the run shows as quiet.
+		const verdict = await takeRunVerdict(sql, botId, pending.requestId);
+		const stopped = record?.status !== "done" && ours && failure?.reason === "aborted";
+		const quiet = verdict !== undefined && "quiet" in verdict;
 		// The run is over: its history shows how long it took, and a run the owner stopped says so.
-		await store.markEnded(pending.routineId, record?.status !== "done" && ours && failure?.reason === "aborted");
+		await store.markEnded(pending.routineId, stopped, Date.now(), quiet);
+		// It ended with something to say (not a test, nor stopped, quiet or failed): routines chained to it follow.
+		if (!failed && !stopped && !quiet && !(verdict && "failed" in verdict) && !pending.run.test && reply?.trim())
+			chained = await chainAfterReport(sql, accountId, store, pending.routineId, reply);
 		// The bot is idle: runs that started while this one was going are over too.
 		await store.closeOpen();
-		// The bot said its task could not be done: the run shows as failed with its reason. It answered, so it is not
-		// tried again, nor counted towards turning the routine off.
-		const verdict = await takeRunVerdict(sql, botId, pending.requestId);
 		if (!failed && verdict && "failed" in verdict) await store.markFailed(pending.routineId, verdict.failed);
 		const routine = failed ? await store.get(pending.routineId) : undefined;
 		if (!routine) return void (await clear());
@@ -467,6 +726,7 @@ export async function routineOutcome(config: BotRoutinesConfig, bot: RunningBot)
 	});
 	// The run ended (or failed and waits, or paused the routine): its history and the routine's state change.
 	await routinesChanged(config.pool, accountId, botId);
+	if (chained) await followChain(config, accountId, chained);
 	if (!failed) return pending.routineId;
 	await cardsChanged(config.pool, botId);
 	if (paused) {

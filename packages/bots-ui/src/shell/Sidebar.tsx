@@ -10,6 +10,8 @@ import {
 	Download,
 	Eraser,
 	FileText,
+	FolderOpen,
+	FolderPlus,
 	Gauge,
 	Inbox,
 	LayoutGridPlus,
@@ -17,6 +19,7 @@ import {
 	LogOut,
 	MoreHorizontal,
 	Pause,
+	Pencil,
 	Pin,
 	Play,
 	PinOff,
@@ -48,11 +51,13 @@ import { BotAvatar, threadState } from "../avatar/BotAvatar.tsx";
 import { StarBadge } from "../avatar/StarBadge.tsx";
 import { GroupAvatar } from "../groups/GroupAvatar.tsx";
 import { AppTile } from "../connectors/Catalog.tsx";
+import { greetingLine } from "../chat/BotIntro.tsx";
 import { IconButton } from "../primitives/IconButton.tsx";
 import { useLayer } from "../primitives/layer.tsx";
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../primitives/Menu.tsx";
 import { usePlatform } from "../platform.ts";
 import { MobileApp } from "./MobileApp.tsx";
+import { NameDialog } from "./NameDialog.tsx";
 import { useIsPhone } from "./MobileNav.tsx";
 import { signOut } from "./signOut.ts";
 import { useToast } from "../primitives/Toast.tsx";
@@ -87,6 +92,19 @@ interface ItemContext {
 
 /** The left column. Rows are links in a navigation landmark, not list items. */
 export function Sidebar({ route, onSearch, header }: SidebarProps) {
+	// Sections folded on this device: a section's heading shows or hides its rows, and the choice is remembered here.
+	const [folded, setFolded] = useState<ReadonlySet<string>>(() => readFolded());
+	const foldSection = (id: string) =>
+		setFolded((current) => {
+			const next = new Set(current);
+			if (!next.delete(id)) next.add(id);
+			try {
+				localStorage.setItem(FOLDED_KEY, JSON.stringify([...next]));
+			} catch {
+				// Storage off: the fold lasts this visit.
+			}
+			return next;
+		});
 	const { data } = useBots();
 	const store = useStore();
 	const toast = useToast();
@@ -198,6 +216,39 @@ export function Sidebar({ route, onSearch, header }: SidebarProps) {
 							onClick={onSearch}
 							data-ref="sidebar-search"
 						/>
+						{/* The places beside the bots (also in search): kept off the account menu, which holds the account. */}
+						<Menu
+							label="More"
+							trigger={
+								<button
+									type="button"
+									aria-label="More"
+									title="More"
+									className="kb-icon-button kb-hover-wash kb-icon-button--raised"
+									style={{ width: 36, height: 36 }}
+									data-ref="sidebar-more"
+								>
+									<MoreHorizontal size={16} strokeWidth={1.75} />
+								</button>
+							}
+						>
+							<MenuItem icon={<Inbox size={14} />} onSelect={() => navigate({ name: "inbox" })}>
+								Inbox
+							</MenuItem>
+							<MenuItem icon={<FileText size={14} />} onSelect={() => navigate({ name: "pages" })}>
+								Pages
+							</MenuItem>
+							<MenuItem icon={<Sparkles size={14} />} onSelect={() => navigate({ name: "skills" })}>
+								Skills
+							</MenuItem>
+							<MenuItem icon={<ListTodo size={14} />} onSelect={() => navigate({ name: "board" })}>
+								Board
+							</MenuItem>
+							<MenuSeparator />
+							<MenuItem icon={<Archive size={14} />} onSelect={() => setShowArchived(true)}>
+								Archived bots
+							</MenuItem>
+						</Menu>
 						<IconButton
 							label="New bot"
 							icon={<Plus size={16} strokeWidth={1.75} />}
@@ -242,9 +293,19 @@ export function Sidebar({ route, onSearch, header }: SidebarProps) {
 									{collapsed ? (
 										<hr className="kb-rail-separator" aria-label={section.name} />
 									) : (
-										<div className="kb-sidebar__section">{section.name}</div>
+										<button
+											type="button"
+											className="kb-sidebar__section kb-sidebar__section--toggle"
+											aria-expanded={!folded.has(section.id)}
+											data-ref="sidebar-section"
+											onClick={() => foldSection(section.id)}
+										>
+											<ChevronRight size={12} strokeWidth={2} className="kb-sidebar__section-chevron" aria-hidden />
+											<span className="kb-sidebar__section-name">{section.name}</span>
+											<span className="kb-sidebar__section-count">{items.length}</span>
+										</button>
 									)}
-									{items.map(row)}
+									{(collapsed || !folded.has(section.id)) && items.map(row)}
 								</div>
 							),
 						)}
@@ -252,7 +313,7 @@ export function Sidebar({ route, onSearch, header }: SidebarProps) {
 					</div>
 				</ScrollList>
 			</RailTips>
-			<Footer collapsed={collapsed} onShowArchived={() => setShowArchived(true)} />
+			<Footer collapsed={collapsed} />
 			<ResizeHandle layout={layout} />
 			{ghostLayer}
 		</nav>
@@ -631,137 +692,198 @@ function BotMenu({
 		const { sections: saved } = await store.api.setSections({ sections: next });
 		store.set<BotList>(BOTS, (list) => list && { ...list, sections: saved });
 	};
+	/** Makes a section with this name and moves the bot into it. */
+	const moveToNew = async (name: string) => {
+		const section: Section = { id: `section-${crypto.randomUUID()}`, name, itemIds: [] };
+		const next = [...sections, section].map((s) => ({
+			...s,
+			itemIds: s.itemIds.filter((id) => id !== bot.id).concat(s.id === section.id ? [bot.id] : []),
+		}));
+		const { sections: saved } = await store.api.setSections({ sections: next });
+		store.set<BotList>(BOTS, (list) => list && { ...list, sections: saved });
+	};
+	const [naming, setNaming] = useState<"rename" | "section">();
+	const inSection = sections.find((s) => s.itemIds.includes(bot.id));
 	return (
-		<Menu
-			label={`${bot.name} actions`}
-			align={align}
-			side={side}
-			open={open}
-			onOpenChange={onOpenChange}
-			trigger={trigger}
-		>
-			<MenuItem
-				icon={bot.pinned ? <PinOff size={14} /> : <Pin size={14} />}
-				onSelect={() =>
-					void patch(
-						store.api.updateBot({ botId: bot.id, pinned: !bot.pinned }),
-						`Couldn't ${bot.pinned ? "unpin" : "pin"} ${bot.name}`,
-					)
-				}
-			>
-				{bot.pinned ? "Unpin" : "Pin"}
-			</MenuItem>
-			<MenuItem
-				icon={<Inbox size={14} />}
-				onSelect={() =>
-					void patch(
-						store.api.markUnread({ botId: bot.id, unread: bot.unread === 0 }),
-						`Couldn't mark ${bot.name} ${bot.unread === 0 ? "unread" : "read"}`,
-					)
-				}
-			>
-				{bot.unread === 0 ? "Mark unread" : "Mark read"}
-			</MenuItem>
-			{sections.map((section) => (
-				<MenuItem key={section.id} icon={<FileText size={14} />} onSelect={() => void moveTo(section.id)}>
-					Move to {section.name}
-				</MenuItem>
-			))}
-			{sections.some((s) => s.itemIds.includes(bot.id)) && (
-				<MenuItem icon={<Undo2 size={14} />} onSelect={() => void moveTo(undefined)}>
-					Remove from section
-				</MenuItem>
+		<>
+			{naming === "rename" && (
+				<NameDialog
+					title={`Rename ${bot.name}`}
+					label="Name"
+					initial={bot.name}
+					action="Rename"
+					onSave={async (name) => {
+						const next = await store.api.updateBot({ botId: bot.id, name });
+						store.set<BotList>(
+							BOTS,
+							(list) => list && { ...list, bots: list.bots.map((b) => (b.id === next.id ? next : b)) },
+						);
+					}}
+					onClose={() => setNaming(undefined)}
+				/>
 			)}
-			<MenuItem
-				icon={<Settings2 size={14} />}
-				onSelect={() => navigate(`/bots/${encodeURIComponent(bot.id)}/settings?edit=1`)}
+			{naming === "section" && (
+				<NameDialog
+					title="New section"
+					label="Section name"
+					action={`Move ${bot.name} there`}
+					onSave={moveToNew}
+					onClose={() => setNaming(undefined)}
+				/>
+			)}
+			<Menu
+				label={`${bot.name} actions`}
+				align={align}
+				side={side}
+				open={open}
+				onOpenChange={onOpenChange}
+				trigger={trigger}
 			>
-				Settings
-			</MenuItem>
-			<MenuItem icon={<Users size={14} />} onSelect={() => navigate(`/groups/new?with=${encodeURIComponent(bot.id)}`)}>
-				New group with {bot.name}
-			</MenuItem>
-			<MenuItem
-				icon={<Copy size={14} />}
-				onSelect={async () => {
-					const copy = await store.api.duplicateBot({ botId: bot.id });
-					store.reload(BOTS);
-					navigate({ name: "bot", botId: copy.id, pane: "closed" });
-				}}
-			>
-				Duplicate
-			</MenuItem>
-			<MenuSeparator />
-			{!bot.archived &&
-				(bot.paused ? (
+				<MenuItem
+					icon={bot.pinned ? <PinOff size={14} /> : <Pin size={14} />}
+					onSelect={() =>
+						void patch(
+							store.api.updateBot({ botId: bot.id, pinned: !bot.pinned }),
+							`Couldn't ${bot.pinned ? "unpin" : "pin"} ${bot.name}`,
+						)
+					}
+				>
+					{bot.pinned ? "Unpin" : "Pin"}
+				</MenuItem>
+				<MenuItem
+					icon={<Inbox size={14} />}
+					onSelect={() =>
+						void patch(
+							store.api.markUnread({ botId: bot.id, unread: bot.unread === 0 }),
+							`Couldn't mark ${bot.name} ${bot.unread === 0 ? "unread" : "read"}`,
+						)
+					}
+				>
+					{bot.unread === 0 ? "Mark unread" : "Mark read"}
+				</MenuItem>
+				<MenuItem icon={<Pencil size={14} />} onSelect={() => setNaming("rename")}>
+					Rename
+				</MenuItem>
+				{!bot.archived && (
+					<MenuSub icon={<FolderOpen size={14} />} label="Move to section">
+						{sections.map((section) => (
+							<MenuItem
+								key={section.id}
+								icon={<FileText size={14} />}
+								disabled={section.id === inSection?.id}
+								onSelect={() => void moveTo(section.id)}
+							>
+								{section.name}
+							</MenuItem>
+						))}
+						{sections.length > 0 && <MenuSeparator />}
+						<MenuItem icon={<FolderPlus size={14} />} onSelect={() => setNaming("section")}>
+							New section…
+						</MenuItem>
+						{inSection && (
+							<MenuItem icon={<Undo2 size={14} />} onSelect={() => void moveTo(undefined)}>
+								Remove from {inSection.name}
+							</MenuItem>
+						)}
+					</MenuSub>
+				)}
+				<MenuItem
+					icon={<Settings2 size={14} />}
+					onSelect={() => navigate(`/bots/${encodeURIComponent(bot.id)}/settings`)}
+				>
+					Settings
+				</MenuItem>
+				<MenuItem
+					icon={<Users size={14} />}
+					onSelect={() => navigate(`/groups/new?with=${encodeURIComponent(bot.id)}`)}
+				>
+					New group with {bot.name}
+				</MenuItem>
+				<MenuItem
+					icon={<Copy size={14} />}
+					onSelect={async () => {
+						const copy = await store.api.duplicateBot({ botId: bot.id });
+						store.reload(BOTS);
+						navigate({ name: "bot", botId: copy.id, pane: "closed" });
+					}}
+				>
+					Duplicate
+				</MenuItem>
+				<MenuSeparator />
+				{!bot.archived &&
+					(bot.paused ? (
+						<MenuItem
+							icon={<Play size={14} />}
+							onSelect={() => void patch(store.api.resumeBot({ botId: bot.id }), `${bot.name} did not resume`)}
+						>
+							Resume
+						</MenuItem>
+					) : (
+						<MenuItem
+							icon={<Pause size={14} />}
+							onSelect={async () => {
+								if (!(await patch(store.api.pauseBot({ botId: bot.id }), `${bot.name} did not pause`))) return;
+								toast({
+									text: `${bot.name} paused`,
+									detail: "Nothing new starts until you resume it.",
+									bot,
+									mood: "sleeping",
+									action: {
+										label: "Resume",
+										onAction: () => void patch(store.api.resumeBot({ botId: bot.id }), `${bot.name} did not resume`),
+									},
+								});
+							}}
+						>
+							Pause
+						</MenuItem>
+					))}
+				<MenuItem
+					icon={<Download size={14} />}
+					onSelect={() =>
+						void exportChat(store, bot).catch(() =>
+							toast({ text: `${bot.name}'s chat was not exported`, bot, mood: "drowsy" }),
+						)
+					}
+				>
+					Export as Markdown
+				</MenuItem>
+				{!bot.archived && (
 					<MenuItem
-						icon={<Play size={14} />}
-						onSelect={() => void patch(store.api.resumeBot({ botId: bot.id }), `${bot.name} did not resume`)}
+						icon={<Eraser size={14} />}
+						onSelect={() => navigate(`/bots/${encodeURIComponent(bot.id)}?clear=1`)}
 					>
-						Resume
+						Clear chat…
+					</MenuItem>
+				)}
+				{bot.archived ? (
+					<MenuItem
+						icon={<Undo2 size={14} />}
+						onSelect={() => void patch(store.api.restoreBot({ botId: bot.id }), `${bot.name} was not restored`)}
+					>
+						Restore
 					</MenuItem>
 				) : (
 					<MenuItem
-						icon={<Pause size={14} />}
+						icon={<Archive size={14} />}
 						onSelect={async () => {
-							if (!(await patch(store.api.pauseBot({ botId: bot.id }), `${bot.name} did not pause`))) return;
+							if (!(await patch(store.api.archiveBot({ botId: bot.id }), `${bot.name} was not archived`))) return;
 							toast({
-								text: `${bot.name} paused`,
-								detail: "Nothing new starts until you resume it.",
+								text: `${bot.name} archived`,
 								bot,
-								mood: "sleeping",
+								mood: "drowsy",
 								action: {
-									label: "Resume",
-									onAction: () => void patch(store.api.resumeBot({ botId: bot.id }), `${bot.name} did not resume`),
+									label: "Undo",
+									onAction: () => void patch(store.api.restoreBot({ botId: bot.id }), `${bot.name} was not restored`),
 								},
 							});
 						}}
 					>
-						Pause
+						Archive
 					</MenuItem>
-				))}
-			<MenuItem
-				icon={<Download size={14} />}
-				onSelect={() =>
-					void exportChat(store, bot).catch(() =>
-						toast({ text: `${bot.name}'s chat was not exported`, bot, mood: "drowsy" }),
-					)
-				}
-			>
-				Export as Markdown
-			</MenuItem>
-			{!bot.archived && (
-				<MenuItem icon={<Eraser size={14} />} onSelect={() => navigate(`/bots/${encodeURIComponent(bot.id)}?clear=1`)}>
-					Clear chat…
-				</MenuItem>
-			)}
-			{bot.archived ? (
-				<MenuItem
-					icon={<Undo2 size={14} />}
-					onSelect={() => void patch(store.api.restoreBot({ botId: bot.id }), `${bot.name} was not restored`)}
-				>
-					Restore
-				</MenuItem>
-			) : (
-				<MenuItem
-					icon={<Archive size={14} />}
-					onSelect={async () => {
-						if (!(await patch(store.api.archiveBot({ botId: bot.id }), `${bot.name} was not archived`))) return;
-						toast({
-							text: `${bot.name} archived`,
-							bot,
-							mood: "drowsy",
-							action: {
-								label: "Undo",
-								onAction: () => void patch(store.api.restoreBot({ botId: bot.id }), `${bot.name} was not restored`),
-							},
-						});
-					}}
-				>
-					Archive
-				</MenuItem>
-			)}
-		</Menu>
+				)}
+			</Menu>
+		</>
 	);
 }
 
@@ -816,8 +938,8 @@ function BotRow({ bot, ctx }: { bot: Bot; ctx: ItemContext }) {
 					</span>
 					<span className="kb-row__preview-row">
 						<span className="kb-row__preview" data-ref="row-preview">
-							{/* A new bot keeps the row's two-line rhythm instead of a name centred alone. */}
-							{bot.preview || bot.purpose || "No messages yet"}
+							{/* A new chat shows the bot's greeting, so the row keeps its two-line rhythm. */}
+							{bot.preview || greetingLine(bot)}
 						</span>
 						{bot.needsYou ? (
 							<span className="kb-row__needs-you" data-testid="needs-you" role="img" aria-label="Needs you" />
@@ -883,7 +1005,7 @@ function GroupRow({ group, ctx }: { group: Group; ctx: ItemContext }) {
 }
 
 /** The account footer. Collapsed, it stacks new bot, connect apps and the account in the rail. */
-function Footer({ collapsed, onShowArchived }: { collapsed: boolean; onShowArchived: () => void }) {
+function Footer({ collapsed }: { collapsed: boolean }) {
 	const { data: account } = useResource("account", (api) => api.getAccount({}));
 	const { data: catalog } = useResource("catalog", (api) => api.listCatalog({}));
 	// Always three logos, as measured: the connected apps first, then the catalog's first ones.
@@ -963,8 +1085,8 @@ function Footer({ collapsed, onShowArchived }: { collapsed: boolean; onShowArchi
 					>
 						{billing ? planLabel : "Plan and usage"}
 					</MenuItem>
-					<MenuItem icon={<Smartphone size={14} />} onSelect={() => setMobile(true)}>
-						Get Bots for mobile
+					<MenuItem icon={<Settings size={14} />} onSelect={() => navigate({ name: "settings", section: "account" })}>
+						Settings
 					</MenuItem>
 					<MenuSub icon={<BookOpen size={14} />} label="Support">
 						<MenuItem onSelect={() => window.open("https://knightcode.dev/docs", "_blank", "noopener")}>
@@ -973,27 +1095,11 @@ function Footer({ collapsed, onShowArchived }: { collapsed: boolean; onShowArchi
 						<MenuItem onSelect={() => window.open("https://knightcode.dev/changelog", "_blank", "noopener")}>
 							What's new
 						</MenuItem>
+						<MenuItem icon={<Smartphone size={14} />} onSelect={() => setMobile(true)}>
+							Get Bots for mobile
+						</MenuItem>
 					</MenuSub>
-					<MenuItem icon={<Settings size={14} />} onSelect={() => navigate({ name: "settings", section: "account" })}>
-						Settings
-					</MenuItem>
-					<MenuSeparator />
-					{/* Otherwise these screens open only from the Ctrl+K palette. */}
-					<MenuItem icon={<Inbox size={14} />} onSelect={() => navigate({ name: "inbox" })}>
-						Inbox
-					</MenuItem>
-					<MenuItem icon={<FileText size={14} />} onSelect={() => navigate({ name: "pages" })}>
-						Pages
-					</MenuItem>
-					<MenuItem icon={<Sparkles size={14} />} onSelect={() => navigate({ name: "skills" })}>
-						Skills
-					</MenuItem>
-					<MenuItem icon={<ListTodo size={14} />} onSelect={() => navigate({ name: "board" })}>
-						Board
-					</MenuItem>
-					<MenuItem icon={<Archive size={14} />} onSelect={onShowArchived}>
-						Archived bots
-					</MenuItem>
+					{web && <MenuSeparator />}
 					{web && (
 						<MenuItem icon={<LogOut size={14} />} onSelect={() => void signOut()}>
 							Log out
@@ -1208,4 +1314,16 @@ function ResizeHandle({ layout }: { layout: SidebarLayout }) {
 			}}
 		/>
 	);
+}
+
+const FOLDED_KEY = "kb-sidebar-folded";
+
+/** The sections folded on this device, as remembered. */
+function readFolded(): ReadonlySet<string> {
+	try {
+		const kept = JSON.parse(localStorage.getItem(FOLDED_KEY) ?? "[]") as unknown;
+		return new Set(Array.isArray(kept) ? kept.filter((id): id is string => typeof id === "string") : []);
+	} catch {
+		return new Set();
+	}
 }

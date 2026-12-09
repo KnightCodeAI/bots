@@ -20,6 +20,7 @@ import {
 import { accountModels, botModel, meta, type ModelsConfig, noteOwnerRequest } from "@knightcode/bots-core/bots";
 import type { PostFiles } from "@knightcode/bots-core/files";
 import { chatsWaitingAfterCard } from "@knightcode/bots-core/channels";
+import { PURCHASE_ACTION, PURCHASE_PASS_MS } from "@knightcode/bots-core/computers";
 import { addHostEntry, cardAnswerNote, hostEntries, type ViewExtras } from "@knightcode/bots-core/threads";
 import type { ConnectorsConfig } from "@knightcode/bots-core/connectors";
 import { accountCredentials } from "@knightcode/bots-core/vault";
@@ -35,7 +36,7 @@ import { FLEET_ACTIONS, fleetAdapter } from "./fleet.ts";
 import { type BotPaymentsConfig, purchaseAdapter, verifySpend } from "./payments.ts";
 import { COMPUTER_ALLOWED_KEY, computerUseAdapter } from "./bot-computer.ts";
 import { runGrant } from "./routines.ts";
-import { vaultCallAdapter } from "./vault.ts";
+import { ALLOW_SITE_ACTION, vaultAllowSiteAdapter, vaultCallAdapter } from "./vault.ts";
 import { codingRunAdapter, type CodingStartConfig } from "./coding.ts";
 import { type BotMeetingsConfig, meetingJoinAdapter } from "../meetings/index.ts";
 import { addInboxItem, notifyOwner, type PushKeys } from "./inbox.ts";
@@ -123,8 +124,10 @@ export function adapterFor(
 	if (tool === "github.comment" && config.githubApp)
 		return githubCommentAdapter(config.database, config.githubApp, accountId);
 	if (tool === "computer.use") return computerUseAdapter(config, accountId, botId);
+	if (tool === PURCHASE_ACTION) return purchaseConfirmedAdapter(config, accountId, botId);
 	if (tool === RULES_ACTION) return rulesAdapter(config, accountId);
 	if (tool === "vault.call") return vaultCallAdapter(config, accountId, botId);
+	if (tool === ALLOW_SITE_ACTION) return vaultAllowSiteAdapter(config, accountId, botId);
 	if (tool === "coding.run" && config.coding) return codingRunAdapter(config.coding, accountId, botId);
 	if (tool === "meeting.join" && config.meetings?.provider)
 		return meetingJoinAdapter(config.meetings.provider, config.database, accountId, botId);
@@ -135,6 +138,25 @@ export function adapterFor(
 	const reason = NOT_SET_UP[tool];
 	if (reason) return { id: tool, kind: "neither", send: async () => ({ ok: false, error: reason, retryable: false }) };
 	return config.connectors ? connectorAdapter(config.connectors, config, accountId, botId, tool) : undefined;
+}
+
+/** A purchase the owner confirmed: the action is the confirmation itself; the bot is told to finish the order now. */
+function purchaseConfirmedAdapter(config: BotActionsConfig, accountId: string, botId: string): WriteAdapter {
+	return {
+		id: PURCHASE_ACTION,
+		kind: "neither",
+		send: async (action) => {
+			await config.tellBot?.(
+				accountId,
+				botId,
+				cardAnswerNote(
+					`The owner confirmed "${action.intent.title}". Take the order's last step now (it is allowed for the next ${PURCHASE_PASS_MS / 60_000} minutes), then tell them it is placed, with the confirmation the site shows.`,
+				),
+				`purchase-confirmed:${action.id}`,
+			);
+			return { ok: true, confirmed: true };
+		},
+	};
 }
 
 /**
@@ -316,13 +338,18 @@ export function cardsChanged(pool: pg.Pool, botId: string): Promise<void> {
 	return publish(pool, { topic: topics.botCards(botId) });
 }
 
-/** Posts files in the bot's chat as its own message, with `text` beside them. */
+/**
+ * Posts files in the bot's chat as its own message, with `text` beside them. `answering` names the chat apps' requests
+ * the posting run answers (kept as `answers`), so a voice note goes to those chats and no others.
+ */
 export function postFiles(
 	config: Pick<BotActionsConfig, "pool" | "database">,
 	accountId: string,
 	botId: string,
+	answering?: (from?: { conversationId: string }) => Promise<string[]>,
 ): PostFiles {
-	return async (text, attachments) => {
+	return async (text, attachments, from) => {
+		const answers = answering ? await answering(from) : [];
 		await config.database.account(accountId, (sql) =>
 			addHostEntry(sql, accountId, botId, {
 				kind: "message",
@@ -331,6 +358,7 @@ export function postFiles(
 				text,
 				createdAt: Date.now(),
 				attachments,
+				...(answers.length ? { answers } : {}),
 			}),
 		);
 		await cardsChanged(config.pool, botId);

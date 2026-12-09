@@ -17,7 +17,29 @@ export {
 } from "./fire.ts";
 export { missedSince, nextFire, parseCron } from "./schedule.ts";
 export {
+	chainReadBlock,
+	chainRefusal,
+	type ChainRead,
+	type ChainRoutine,
+	cleanChain,
+	describeChain,
+	groupPost,
+	handPrompt,
+	MAX_CHAIN_HOPS,
+	wokenBy,
+} from "./chain.ts";
+export {
+	readingOf,
+	type WatchReading,
+	type WatchState,
+	type WatchStep,
+	watchStep,
+	WATCH_STUCK_AFTER,
+} from "./watch.ts";
+export {
+	accountRoutines,
 	END_DATE_PASSED,
+	latestReports,
 	endedOn,
 	nextRunBefore,
 	HANDOVER,

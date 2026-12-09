@@ -7,7 +7,7 @@
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import { capName, capResets, reachedCap } from "@knightcode/bots-core/billing";
 import { noteCap } from "./caps.ts";
-import { isPaused, meta, noteActivity, SettingsStore, setMeta } from "@knightcode/bots-core/bots";
+import { isArchived, isPaused, meta, noteActivity, SettingsStore, setMeta } from "@knightcode/bots-core/bots";
 import { type BotMessage, MESSAGE_MAX, type SendResult } from "@knightcode/bots-core/groups";
 import { type FileStore, getFile, putFile } from "@knightcode/bots-core/files";
 import { addHostEntry, botMessageInput, isQuiet } from "@knightcode/bots-core/threads";
@@ -39,7 +39,7 @@ export async function chainHop(database: Database, accountId: string, botId: str
 	return Number((await database.account(accountId, (sql) => meta(sql, botId, "chain_hop"))) || 0);
 }
 
-/** The owner's other bots, with their "what I'm for" lines (message_bot's directory). */
+/** The owner's other bots, with their "what I'm for" lines (message_bot's directory). Archived bots are left out. */
 export async function otherBots(
 	database: Database,
 	accountId: string,
@@ -49,6 +49,7 @@ export async function otherBots(
 		const { rows } = await sql.query<{ id: string }>("SELECT id FROM bots WHERE id <> $1 ORDER BY created_at", [botId]);
 		const bots = [];
 		for (const { id } of rows) {
+			if (await isArchived(sql, accountId, id)) continue;
 			const settings = await new SettingsStore(sql, accountId, id).read();
 			bots.push({ id, name: settings.name, purpose: settings.purpose });
 		}
@@ -65,24 +66,13 @@ export async function sendBotMessage(
 	/** Reads a file from the sender's computer; undefined when it has none. */
 	readFile?: (path: string) => Promise<{ name: string; bytes: Uint8Array } | { error: string }>,
 ): Promise<SendResult> {
-	const files: NonNullable<BotMessage["files"]> = [];
-	for (const path of message.paths ?? []) {
-		if (!readFile || !config.files)
-			return {
-				ok: false,
-				reason: "Nothing was sent: you have no computer to send files from. Send the message without files.",
-			};
-		const read = await readFile(path);
-		if ("error" in read) return { ok: false, reason: `Nothing was sent. ${read.error}` };
-		// The copy is the recipient's: it shows in that bot's Library.
-		const ref = await putFile(
-			config.files,
-			accountId,
-			{ name: read.name, kind: "bot-output", botId: message.toBot },
-			read.bytes,
-		);
-		files.push({ id: ref.id, name: ref.name, size: ref.size });
-	}
+	// An archived bot is put away: it takes nothing, and the sender is not told it still exists to work around that.
+	const archived = await config.database.account(accountId, (sql) => isArchived(sql, accountId, message.toBot));
+	if (archived)
+		return {
+			ok: false,
+			reason: "Nothing was sent: the owner has archived that bot. Do not try to reach it another way.",
+		};
 	const pausedName = await config.database.account(accountId, async (sql) =>
 		(await isPaused(sql, accountId, message.toBot))
 			? (await new SettingsStore(sql, accountId, message.toBot).read()).name
@@ -108,6 +98,24 @@ export async function sendBotMessage(
 		// The note shows in the recipient's chat even while it is open nowhere.
 		if (capped.noted) await wakeBot(config.pool, config.runner(), accountId, message.toBot);
 		return { ok: false, reason: capped.reason };
+	}
+	const files: NonNullable<BotMessage["files"]> = [];
+	for (const path of message.paths ?? []) {
+		if (!readFile || !config.files)
+			return {
+				ok: false,
+				reason: "Nothing was sent: you have no computer to send files from. Send the message without files.",
+			};
+		const read = await readFile(path);
+		if ("error" in read) return { ok: false, reason: `Nothing was sent. ${read.error}` };
+		// The copy is the recipient's: it shows in that bot's Library. Made only once the recipient takes the message.
+		const ref = await putFile(
+			config.files,
+			accountId,
+			{ name: read.name, kind: "bot-output", botId: message.toBot },
+			read.bytes,
+		);
+		files.push({ id: ref.id, name: ref.name, size: ref.size });
 	}
 	const hop = (await chainHop(config.database, accountId, fromBot)) + 1;
 	const fromName = await config.database.account(

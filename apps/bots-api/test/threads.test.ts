@@ -157,7 +157,7 @@ describe.skipIf(!testServerUrl)("threads", () => {
 		await model("/__script", { forBot: { Shifter: [{ tool: "update_bot", args: { purpose: "Plans trips" } }, "Updated."] } });
 		(await run(client, bot.id, "You plan trips now.", "r-shift")).ws.close();
 		const change = (await cardsOf(accountId, bot.id)).find((entry) => entry.card.type === "settings-change")!;
-		expect(change.card).toMatchObject({ field: "purpose", before: "", after: "Plans trips", undone: false });
+		expect(change.card).toMatchObject({ field: "purpose", before: "none", after: "Plans trips", undone: false });
 		expect((await json<Bot>(await client.get(`/api/bots/${bot.id}`))).purpose).toBe("Plans trips");
 		const undone = await json<Bot>(await client.post(`/api/bots/${bot.id}/entries/${change.id}/undo`, {}));
 		expect(undone.purpose).toBe("");

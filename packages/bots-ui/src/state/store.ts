@@ -1,4 +1,6 @@
 // The UI's data: a keyed cache of API reads, live updates from socket events, and hooks over both.
+import { getPrefs } from "../prefs.ts";
+import { playReplySound, watching } from "../shell/reply-sound.ts";
 import type {
 	ApiClient,
 	Bot,
@@ -151,6 +153,8 @@ export class BotsStore {
 				(list) => list && { ...list, bots: list.bots.map((b) => (b.id === botId ? { ...b, ...change } : b)) },
 			);
 		} else if (event.kind === "bot-activity") {
+			// A reply finished while the owner is not looking at that chat: the sound they chose.
+			if (getPrefs().replySound && !watching(event.botId)) playReplySound();
 			// New activity can be a file the bot made (share_file, a screenshot) or a note it saved: those lists, if
 			// loaded, are stale.
 			this.reload(`files:${event.botId}:bot-output`);

@@ -2,7 +2,7 @@
 // turns (a pass, a cancelled turn's late answer, a member given only what came after its own last message), a group
 // chat run end to end over the socket, and bot messages (the hop limit, a duplicate, another account's bot, the rows
 // and the exchange, a request's result going back).
-import { type BotMessagesConfig, receiveBotMessage, sendBotMessage } from "@knightcode/bots-adapters";
+import { type BotMessagesConfig, otherBots, receiveBotMessage, sendBotMessage } from "@knightcode/bots-adapters";
 import { type BotMessage, GroupTurns, messageBotTool, type TurnAnswer } from "@knightcode/bots-core/groups";
 import { hostEntries } from "@knightcode/bots-core/threads";
 import { scopedDatabase } from "@knightcode/bots-db";
@@ -270,6 +270,16 @@ describe.skipIf(!testServerUrl)("groups", () => {
 		await expect.poll(asked, { timeout: 30_000 }).toBeGreaterThan(before);
 		again.ws.close();
 	}, 90_000);
+
+	it("keeps an archived bot out of the other bots' team list and refuses messages to it", async () => {
+		const { client, accountId, bots } = await team(["Shelved", "Asker"]);
+		const [shelved, asker] = bots;
+		expect((await otherBots(messages.database, accountId, asker!.id)).map((bot) => bot.name)).toContain("Shelved");
+		expect((await client.post(`/api/bots/${shelved!.id}/archive`, {})).ok).toBe(true);
+		expect((await otherBots(messages.database, accountId, asker!.id)).map((bot) => bot.name)).not.toContain("Shelved");
+		const sent = await sendBotMessage(messages, accountId, asker!.id, { toBot: shelved!.id, text: "Still there?", intent: "request" });
+		expect(sent).toMatchObject({ ok: false, reason: expect.stringMatching(/archived/) });
+	}, 60_000);
 
 	it("holds messages from other bots at a usage cap, and the owner's own only when their caps stop everything", async () => {
 		const { client, accountId, bots } = await team(["Spender", "Sender"]);

@@ -13,6 +13,7 @@ import { addCard } from "@knightcode/bots-core/threads";
 import {
 	callWithSecret,
 	type VaultInput,
+	vaultAllowOrigin,
 	vaultDelete,
 	vaultList,
 	vaultPut,
@@ -81,6 +82,27 @@ export function botVaultTools(actions: BotActionsConfig, accountId: string, botI
 			});
 			await ownerWaits(actions, accountId, botId, title, false);
 		},
+		allowSite: async (item, origin) => {
+			// Always the owner's to decide, in any approval mode: a page the bot chose must not receive a password saved
+			// for another site unless they say so.
+			const result = await gate(
+				gateContext(actions, accountId, botId),
+				{
+					tool: ALLOW_SITE_ACTION,
+					title: `Let the login "${item.name}" (${item.origin}) fill on ${origin} too`,
+					target: origin,
+					args: { itemId: item.id, origin },
+				},
+				{ alwaysAsk: true },
+			);
+			if (result.decision === "ask")
+				return {
+					asked: true,
+					text: `Waiting for the owner to allow ${item.name} on ${origin} (approval ${result.approvalId}); you hear their answer.`,
+				};
+			if (result.decision !== "run") return { text: gateMessage(result).text };
+			return { text: `${item.name} now fills on ${origin} too.` };
+		},
 		write: async (request) => {
 			const target = new URL(request.url);
 			const result = await gate(gateContext(actions, accountId, botId), {
@@ -101,6 +123,35 @@ export function botVaultTools(actions: BotActionsConfig, accountId: string, botI
 			return sent ?? { ok: false, text: "The request's outcome is unknown; it is not retried." };
 		},
 	});
+}
+
+/** The action that lets a saved login fill on another site, once the owner allowed it on its card. */
+export const ALLOW_SITE_ACTION = "vault.allow_site";
+
+/** vault.allow_site's delivery: the login's list of other sites gains the one the owner allowed. */
+export function vaultAllowSiteAdapter(actions: BotActionsConfig, accountId: string, botId: string): WriteAdapter {
+	return {
+		id: ALLOW_SITE_ACTION,
+		kind: "neither",
+		send: async (action) => {
+			const { itemId, origin } = action.intent.args as { itemId: string; origin: string };
+			try {
+				const item = await actions.database.account(accountId, (sql) =>
+					vaultAllowOrigin(sql, accountId, itemId, origin),
+				);
+				if (action.approvalId)
+					await actions.tellBot?.(
+						accountId,
+						botId,
+						`The owner allowed the login "${item.name}" to fill on ${origin}. Fill it there now.`,
+						`allow-site:${action.id}`,
+					);
+				return { ok: true, confirmed: true };
+			} catch (error) {
+				return { ok: false, error: error instanceof Error ? error.message : String(error) };
+			}
+		},
+	};
 }
 
 /** vault.call's delivery: a write may or may not have landed when the answer is lost, so it is never repeated blindly. */

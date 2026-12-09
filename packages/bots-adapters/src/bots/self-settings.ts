@@ -162,7 +162,7 @@ async function changeCard(sql: Sql, accountId: string, botId: string, before: Bo
 	const shown = (value: unknown, field?: string) =>
 		field === "sites"
 			? sitesShown(value as BotSettings["sites"])
-			: value === undefined
+			: value === undefined || value === ""
 				? "none"
 				: typeof value === "boolean"
 					? value

@@ -4,6 +4,12 @@ const REPLY = /^<reply-to id="([^"]*)">([\s\S]*?)<\/reply-to>\n?/;
 // A message the owner wrote in a routine's conversation: which routine, and its latest report, for the model.
 const ROUTINE = /^<routine id="([^"]*)" name="[^"]*">[\s\S]*?<\/routine>\n?/;
 const QUOTE = /^<quote>([\s\S]*?)<\/quote>\n?/;
+// An answer to a new bot's first question: it sets itself up for what the owner said.
+const SETUP = /^<setup>[\s\S]*?<\/setup>\n?/;
+
+/** What a bot with no purpose or instructions yet is asked to do with the owner's answer to its first question. */
+export const SETUP_ASK =
+	"The owner answered your first question, what to help with first, and wants you to set yourself up for it. Ask at most three short questions that change what you would do: what the job is, when it should happen (when asked, on a schedule, or when something arrives), and which apps or accounts it needs. Then say in plain words who you will be, what you will do and when, and what you need from them. Then use update_bot for your purpose (one line) and standing instructions, and my_routines for anything on a schedule. Finish by saying what is left for the owner to do by hand, such as connecting an app.";
 
 /** Keeps a closing tag inside quoted text from ending the tag early. */
 const escape = (text: string) => text.replace(/<\//g, "<\\/");
@@ -16,11 +22,14 @@ export interface ReplyContext {
 	quote?: string;
 	/** Written in this routine's conversation: its id, its name and its latest report. */
 	routine?: { id: string; name: string; report?: string };
+	/** The owner's answer to a new bot's first question: the bot sets itself up for it. */
+	setup?: boolean;
 }
 
 /** The text the model receives: the context tags, a blank line, then what the person typed. */
 export function withReplyContext(text: string, context: ReplyContext): string {
 	let head = "";
+	if (context.setup) head += `<setup>${SETUP_ASK}</setup>\n`;
 	if (context.routine) {
 		const { id, name, report } = context.routine;
 		const said = report?.trim() ? ` Its latest report: ${report.trim().slice(0, 1_500)}` : " It has not reported yet.";
@@ -42,6 +51,8 @@ export function splitReplyContext(text: string): {
 	let rest = text;
 	let replyTo: string | undefined;
 	let quote: string | undefined;
+	const setup = SETUP.exec(rest);
+	if (setup) rest = rest.slice(setup[0].length);
 	const routine = ROUTINE.exec(rest);
 	const routineId = routine?.[1] || undefined;
 	if (routine) rest = rest.slice(routine[0].length);
@@ -55,7 +66,7 @@ export function splitReplyContext(text: string): {
 		quote = unescape(quoted[1]!);
 		rest = rest.slice(quoted[0].length);
 	}
-	if (!replyTo && quote === undefined && !routine) return { text };
+	if (!replyTo && quote === undefined && !routine && !setup) return { text };
 	return {
 		text: rest.replace(/^\n/, ""),
 		...(replyTo ? { replyTo } : {}),

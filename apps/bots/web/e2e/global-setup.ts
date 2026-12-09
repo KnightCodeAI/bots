@@ -18,7 +18,8 @@ import { emulatorBindings, stopEmulators } from "./support/emulators.ts";
 import { FAKE_MODELS, startFakeModelServer } from "./support/fake-model-server.ts";
 
 export const WEB_ORIGIN = "http://localhost:5190";
-export const WORKER_PORT = 8799;
+/** The API's port: 8799 unless E2E_WORKER_PORT says otherwise (another app may hold it). */
+export const WORKER_PORT = Number(process.env.E2E_WORKER_PORT ?? 8799);
 export const WORKER_URL = `http://127.0.0.1:${WORKER_PORT}`;
 
 const app = fileURLToPath(new URL("../..", import.meta.url));
@@ -123,7 +124,8 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
 		APP_ORIGIN: WEB_ORIGIN,
 		SESSION_SECRET: "e2e-session-secret",
 		ENCRYPTION_KEY: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
-		COMPUTER_PROVIDER: "fake",
+		// E2E_COMPUTER_PROVIDER=docker (with COMPUTER_SUPERVISOR_URL and _TOKEN) gives the bots the real Docker computer.
+		COMPUTER_PROVIDER: process.env.E2E_COMPUTER_PROVIDER ?? "fake",
 		BOTS_DEV_SEED: "1",
 		BOTS_DEV_MODEL_URL: models.url,
 		BOTS_DEV_MODEL_IDS: FAKE_MODELS.join(","),

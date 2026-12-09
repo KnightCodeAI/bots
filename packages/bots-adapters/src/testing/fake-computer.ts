@@ -22,6 +22,8 @@ type FakeFile = { owner: string; mode: number; data: string };
  */
 /** A site whose pages list named elements, with refs new on each visit (saved steps find them again by name). */
 export const STEPS_SITE = "steps.example";
+/** A shop whose /checkout page has a promo box (ref 31) and the button that places the order (ref 32). */
+export const CHECKOUT_SITE = "store.example";
 const STEPS_ELEMENTS = [
 	{ role: "textbox", name: "Search" },
 	{ role: "button", name: "Search" },
@@ -42,6 +44,8 @@ export class FakeComputerProvider implements ComputerProvider {
 	readonly snapshots: SnapshotHandle[] = [];
 	/** What was done on the steps site's elements, by name: what a replay found again. */
 	readonly stepsActs: { do: string; name: string; text?: string }[] = [];
+	/** What was done on the checkout page's elements, by ref: a click on 32 is an order placed. */
+	readonly checkoutActs: { do: string; ref: string }[] = [];
 	/** Each bot user's visits to the steps site, in hundreds: its refs start at 101 on its first visit. */
 	readonly #stepsVisits = new Map<string, number>();
 	/** The titles of pages that really loaded (through the home route), by bot user and address. */
@@ -264,6 +268,8 @@ export class FakeComputerProvider implements ComputerProvider {
 	}
 	/** The browser requests the bridge would get, for tests to inspect. */
 	readonly browserRequests: BrowserRequest[] = [];
+	/** A security check or a block a site shows (by host), as the bridge reports it, until a test takes it away. */
+	readonly walls = new Map<string, { challenge?: string; blocked?: string }>();
 	/**
 	 * A browser whose state lives in the bot's Chrome profile on disk, as Chrome's does: its open tabs ("Current
 	 * Session") and the sites it is signed in to (a password filled on a site's page signs in). A page opened on a site
@@ -318,6 +324,9 @@ export class FakeComputerProvider implements ComputerProvider {
 			if (request.close) return { tabs: tabs() };
 		}
 		const url = current();
+		const wall = this.walls.get(new URL(url).host);
+		if (wall && (request.action === "navigate" || request.action === "snapshot"))
+			return { url, title: new URL(url).host, snapshot: "Page text:\nOne moment.", ...wall };
 		// Pointing: on the left half of the screen, the page's main button; on the right, nothing of the page.
 		if (request.action === "point")
 			return request.x > 0.5
@@ -380,6 +389,21 @@ export class FakeComputerProvider implements ComputerProvider {
 				return { url, title: "Steps", snapshot: "(The page did not change.)" };
 			}
 			return { url, title: "Steps", snapshot: `Page text:\nSteps example\n\nElements:\n${lines.join("\n")}` };
+		}
+		if (
+			new URL(url).host === CHECKOUT_SITE &&
+			new URL(url).pathname.startsWith("/checkout") &&
+			(request.action === "navigate" || request.action === "snapshot" || request.action === "act")
+		) {
+			if (request.action === "act" && !/^(page|dialog)$/.test(request.ref)) {
+				this.checkoutActs.push({ do: request.do, ref: request.ref });
+				return { url, title: "Checkout", snapshot: "(The page did not change.)" };
+			}
+			return {
+				url,
+				title: "Checkout",
+				snapshot: `URL: ${url}\nTitle: Checkout\nPage text:\nOrder total $23.40\n\nElements:\n[31] textbox "Promo code"\n[32] button "Place your order"`,
+			};
 		}
 		// A page that really loaded (through the home route): its own title.
 		const loaded = page && /<title>([^<]*)<\/title>/i.exec(page.body)?.[1];

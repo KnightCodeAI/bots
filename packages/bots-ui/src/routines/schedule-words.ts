@@ -11,7 +11,7 @@ const EVENT_WORDS: Record<string, string> = {
 	email: "When email arrives",
 	composio: "When an app event arrives",
 	webhook: "When its webhook is called",
-	watch: "When a watched page changes",
+	watch: "When something it watches changes",
 };
 
 /** "9:00 AM" for an hour and minute of the day. */
@@ -39,6 +39,7 @@ export function cronWords(cron: string): string | undefined {
 	const fields = cron.trim().split(/\s+/);
 	if (fields.length !== 5) return undefined;
 	const [minute, hour, dayOfMonth, month, dayOfWeek] = fields as [string, string, string, string, string];
+	if (fields.every((field) => field === "*")) return "Every minute";
 	const every = /^\*\/(\d+)$/.exec(minute);
 	if (every && hour === "*" && dayOfMonth === "*" && month === "*" && dayOfWeek === "*")
 		return Number(every[1]) === 1 ? "Every minute" : `Every ${Number(every[1])} minutes`;

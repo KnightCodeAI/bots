@@ -1,5 +1,6 @@
 // Connect apps: one searchable catalog grouped by category, with what is recommended first. Entries show the app's
-// name, icon and maker only; which source supplies an entry is internal and never shown.
+// name, icon and a one-line description of what it lets a bot do; which source supplies an entry is internal and never
+// shown.
 import { CATALOG_CATEGORIES, type CatalogCategory, type CatalogEntry } from "@knightcode/bots-protocol";
 import { ArrowUpRight, ChevronDown, ChevronRight, CircleAlert, Plus, Search } from "../icons/index.ts";
 import { type ReactNode, useState } from "react";
@@ -196,6 +197,14 @@ function CatalogBrowser({ entries }: { entries: CatalogEntry[] }) {
 	);
 }
 
+/** A description's first sentence, kept to one line; undefined when there is none. */
+export function oneLine(description: string | undefined, max = 90): string | undefined {
+	const text = description?.replace(/\s+/g, " ").trim();
+	if (!text) return undefined;
+	const sentence = /^.+?[.!?](?=\s|$)/.exec(text)?.[0] ?? text;
+	return sentence.length <= max ? sentence : `${sentence.slice(0, max - 1).replace(/\s+\S*$/, "")}…`;
+}
+
 /** One app: open its page, or connect from the row. */
 function AppRow({ entry }: { entry: CatalogEntry }) {
 	const href = `/connectors/${encodeURIComponent(entry.id)}`;
@@ -211,10 +220,8 @@ function AppRow({ entry }: { entry: CatalogEntry }) {
 						: "Connected"
 					: state === "reconnect"
 						? "Needs sign-in"
-						: // The maker only adds something when it is not the app's own name.
-							entry.maker !== entry.name
-							? entry.maker
-							: undefined
+						: // What the app lets a bot do, in one line; the maker when there is no description.
+							(oneLine(entry.description) ?? (entry.maker !== entry.name ? entry.maker : undefined))
 			}
 			href={href}
 			action={

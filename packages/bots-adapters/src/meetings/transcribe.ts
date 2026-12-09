@@ -3,6 +3,7 @@
 // speech services' limit). TRANSCRIBE_API_URL points all three at an emulator in tests.
 import type { CredentialStore } from "@knightcode/ai";
 import { type FileStore, getFile } from "@knightcode/bots-core/files";
+import { fromCaf, isCaf } from "@knightcode/bots-core/voice";
 
 const MAX_BYTES = 25 * 1024 * 1024;
 
@@ -64,16 +65,60 @@ function audioModel(base: string): Promise<string> {
 export async function transcribeFile(config: TranscribeConfig, accountId: string, fileId: string): Promise<string> {
 	const file = await getFile(config.files, accountId, fileId);
 	if (!file) throw new Error(`there is no file ${fileId}`);
-	const mime = (file.ref.mime ?? "").toLowerCase();
-	if (!/^(audio|video)\//.test(mime)) throw new Error(`${file.ref.name} is not an audio or video recording`);
+	return transcribeAudio(config, accountId, { name: file.ref.name, mime: file.ref.mime ?? "", body: file.body });
+}
+
+/** Which of the owner's providers would hear a recording, in the order they are tried; undefined when none can. */
+export async function hearingProvider(
+	config: Pick<TranscribeConfig, "credentials">,
+	accountId: string,
+): Promise<"openai" | "groq" | "openrouter" | undefined> {
+	const store = config.credentials(accountId);
+	for (const provider of ["openai", "groq", "openrouter"] as const) if (await keyOf(store, provider)) return provider;
+	return undefined;
+}
+
+/**
+ * A recording's words, heard with the owner's own key. `language` is a BCP 47 tag the speaker used; without one the
+ * service detects it.
+ */
+/** Why a provider would not hear a recording, in words the owner can act on. */
+export function refusal(provider: string, status: number): string {
+	if (status === 401 || status === 403) return `${provider} refused the key. Check it in Settings, AI providers`;
+	if (status === 402)
+		return `${provider} says the account is out of credit. Add credit there, or add an OpenAI or Groq key in Settings, AI providers`;
+	if (status === 429) return `${provider} is at its rate limit. Try again in a minute`;
+	return `${provider} could not hear it (it answered ${status}). Try again in a moment`;
+}
+
+export async function transcribeAudio(
+	config: Pick<TranscribeConfig, "credentials" | "apiUrl">,
+	accountId: string,
+	file: { name: string; mime: string; body: Uint8Array },
+	language?: string,
+): Promise<string> {
+	// An iMessage voice note (Opus in Apple's CAF file): the same sound in a file the services take.
+	if (isCaf(file.body)) {
+		const plain = fromCaf(file.body);
+		file = {
+			name: `${file.name.replace(/\.[a-z0-9]{1,5}$/i, "")}.${plain.extension}`,
+			mime: plain.mime,
+			body: plain.bytes,
+		};
+	}
+	const mime = file.mime.toLowerCase().split(";")[0]!.trim();
+	if (!/^(audio|video)\//.test(mime)) throw new Error(`${file.name} is not an audio or video recording`);
 	if (file.body.byteLength > MAX_BYTES)
-		throw new Error(`${file.ref.name} is over 25 MB; send a shorter or smaller recording`);
+		throw new Error(`${file.name} is over 25 MB; send a shorter or smaller recording`);
+	const ref = { name: file.name };
 	const store = config.credentials(accountId);
 	const speech = async (provider: "openai" | "groq", key: string) => {
 		const base =
 			config.apiUrl ?? (provider === "openai" ? "https://api.openai.com/v1" : "https://api.groq.com/openai/v1");
 		const form = new FormData();
-		form.set("file", new Blob([file.body], { type: mime }), file.ref.name);
+		form.set("file", new Blob([file.body as BlobPart], { type: mime }), ref.name);
+		const lang = language?.split("-")[0]?.toLowerCase();
+		if (lang && /^[a-z]{2,3}$/.test(lang)) form.set("language", lang);
 		form.set("model", provider === "openai" ? "gpt-4o-transcribe" : "whisper-large-v3-turbo");
 		form.set("response_format", "json");
 		const response = await fetch(`${base}/audio/transcriptions`, {
@@ -82,7 +127,7 @@ export async function transcribeFile(config: TranscribeConfig, accountId: string
 			body: form,
 			signal: AbortSignal.timeout(300_000),
 		});
-		if (!response.ok) throw new Error(`${provider === "openai" ? "OpenAI" : "Groq"} answered ${response.status}`);
+		if (!response.ok) throw new Error(refusal(provider === "openai" ? "OpenAI" : "Groq", response.status));
 		return ((await response.json()) as { text?: string }).text?.trim() ?? "";
 	};
 	const openai = await keyOf(store, "openai");
@@ -116,7 +161,7 @@ export async function transcribeFile(config: TranscribeConfig, accountId: string
 			}),
 			signal: AbortSignal.timeout(300_000),
 		});
-		if (!response.ok) throw new Error(`OpenRouter answered ${response.status}`);
+		if (!response.ok) throw new Error(refusal("OpenRouter", response.status));
 		const body = (await response.json()) as { choices?: { message?: { content?: string } }[] };
 		return body.choices?.[0]?.message?.content?.trim() ?? "";
 	}

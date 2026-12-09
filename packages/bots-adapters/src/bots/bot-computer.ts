@@ -13,6 +13,9 @@ import {
 } from "@knightcode/bots-core/approvals";
 import { END_TURN, type WriteAdapter } from "@knightcode/bots-core/actions";
 import { botEntity, meta, SettingsStore, setMeta, TAB_RECORDING_KEY } from "@knightcode/bots-core/bots";
+
+/** The address the bot's browser was last on (bot meta). */
+export const LAST_PAGE_KEY = "last_page";
 import { NotesStore } from "@knightcode/bots-core/memory";
 import {
 	botUserFor,
@@ -23,8 +26,14 @@ import {
 	computerTools,
 	browserRunTool,
 	clockOf,
+	confirmPurchaseTool,
 	metaSavedSteps,
+	PageNames,
+	purchaseConfirmed,
+	purchaseRefusal,
+	purchaseStep,
 	rememberingComputer,
+	waitOutCheck,
 	savedStepsTool,
 	StepRecorder,
 } from "@knightcode/bots-core/computers";
@@ -32,7 +41,7 @@ import { botOutput, SHARE_FILE_MAX, shareFileTool } from "@knightcode/bots-core/
 import { loadQuickJSWasm } from "@knightcode/codemode";
 import { InlineCodemodeSandbox } from "@knightcode/codemode/portable";
 import { addHostEntry, ASKED_OWNER, COMPUTER_ALLOWED_NOTE } from "@knightcode/bots-core/threads";
-import { vaultEnvironment } from "@knightcode/bots-core/vault";
+import { AUTHENTICATOR_FIELD, classifyLoginFailure, vaultEnvironment } from "@knightcode/bots-core/vault";
 import { appendAccountEvent } from "@knightcode/bots-db";
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import type { ToolRegistration } from "@knightcode/durable";
@@ -192,9 +201,20 @@ export async function botComputer(
 		await post(`Recording of my browser tab${length}${recording.note ? `: ${recording.note}` : ""}.`, [file]);
 		return { ...shown, posted: fileName };
 	};
-	// The page the browser last showed, for checking what the bot types into it.
+	// The page the browser last showed, for checking what the bot types into it, and the words of its controls.
 	let page: string | undefined;
-	const checkComputer = computerChecker(gateContext(actions, accountId, botId));
+	// The last saved login filled (its site, which field, when): a sign-in page that comes back after it is read for
+	// whether the site refused the login itself or only had a passing problem.
+	let filled: { origin: string; code: boolean; at: number } | undefined;
+	const seen = new PageNames();
+	const checkSent = computerChecker(gateContext(actions, accountId, botId));
+	// A purchase's last step waits for the owner's confirmation, at every level; then the usual check after outside text.
+	const checkComputer = async (tool: string, args: Record<string, unknown>, at?: string) => {
+		const taken = purchaseStep(tool, args, seen);
+		if (taken && !(await database.account(accountId, (sql) => purchaseConfirmed(sql, botId))))
+			return purchaseRefusal(taken);
+		return checkSent(tool, args, at);
+	};
 	const access: ComputerAccess = {
 		// After outside text, an address on a site the owner did not name is checked before the browser opens it.
 		checkSite: siteChecker(gateContext(actions, accountId, botId)),
@@ -209,11 +229,26 @@ export async function botComputer(
 			// page changed), apart from where the page is and the answer to its dialog.
 			if (request.action !== "location" && request.action !== "dialog" && request.action !== "fill")
 				await database.account(accountId, (sql) => markOutside(sql, accountId, botId, RUN_KEY, "web"));
-			const result = await computerBrowser(computers, await name(), botId, request);
+			const computer = await name();
+			// A "checking your browser" page is waited out before the bot hears of it: most clear by themselves.
+			const result = await waitOutCheck(
+				(next) => computerBrowser(computers, computer, botId, next),
+				await computerBrowser(computers, computer, botId, request),
+			);
 			if (request.action === "record") return recorded(result);
 			// A dialog's words are the page's too.
 			if (result.dialog) await database.account(accountId, (sql) => markOutside(sql, accountId, botId, RUN_KEY, "web"));
-			if (result.url) page = result.url;
+			if (result.url && result.url !== page) {
+				page = result.url;
+				// Kept for a takeover asked in a later turn, when the computer may no longer be held to read the page.
+				await database.account(accountId, (sql) => setMeta(sql, accountId, botId, LAST_PAGE_KEY, result.url!));
+			}
+			seen.saw(result);
+			const refusal = filled && loginRefusal(result, filled);
+			if (refusal) {
+				filled = undefined;
+				return { ...result, signInNote: [result.signInNote, refusal].filter(Boolean).join(" ") };
+			}
 			return result;
 		},
 		desktop: async (request) => {
@@ -222,7 +257,10 @@ export async function botComputer(
 		},
 		fillLogin: async (ref, itemId, field) => {
 			await hold();
-			return computerFillLogin(computers, await name(), botId, { ref, itemId, field });
+			const result = await computerFillLogin(computers, await name(), botId, { ref, itemId, field });
+			const origin = originOf(page);
+			if (origin) filled = { origin, code: field !== undefined && AUTHENTICATOR_FIELD.test(field), at: Date.now() };
+			return result;
 		},
 		showScreen: async (caption) => {
 			await hold();
@@ -288,6 +326,7 @@ export async function botComputer(
 				// The largest definition; bots that edit code load it through tool_search.
 				{ ...createEditTool(), deferred: true as const },
 				...computerTools(rememberingComputer(access, botId)),
+				confirmPurchaseTool((intent, options) => gate(gateContext(actions, accountId, botId), intent, options)),
 				shareFileTool({ read: readFile, save, post }),
 			]
 				// After outside text, a command or typing that could send data off the computer is checked first.
@@ -467,4 +506,37 @@ export function guardComputerTool(
 			return instead.asked ? { output, control: END_TURN } : { output, isError: true };
 		}) as ToolRegistration["execute"],
 	} as ToolRegistration;
+}
+
+const originOf = (url: string | undefined) => {
+	try {
+		return url ? new URL(url).origin : undefined;
+	} catch {
+		return undefined;
+	}
+};
+
+/** How long after a fill a sign-in page that comes back is taken as the site's answer to it. */
+const LOGIN_ANSWER_MS = 3 * 60_000;
+
+/**
+ * What the bot is told when a sign-in page comes back on the site it just filled a saved login on, and its words say
+ * the login was refused (or that the trouble is passing); undefined when the page says neither.
+ */
+export function loginRefusal(
+	result: BrowserResult,
+	filled: { origin: string; code: boolean; at: number },
+	now = Date.now(),
+): string | undefined {
+	if (!result.signIn || now - filled.at > LOGIN_ANSWER_MS || originOf(result.url) !== filled.origin) return undefined;
+	const words =
+		/Page text[^:]*:\n([\s\S]*?)(?:\n\nElements:|$)/.exec(result.snapshot ?? "")?.[1]?.slice(0, 1_500) ?? "";
+	const verdict = classifyLoginFailure({ step: filled.code ? "code" : "login", alert: words });
+	if (verdict === "invalid")
+		return filled.code
+			? "The site says the code from the saved authenticator key was wrong: the key may be out of date. Ask the owner with request_secret (kind code), or hand them the screen."
+			: "The site says the saved login is wrong. Ask the owner for the right one with request_secret (kind login, the same name replaces it); do not try it again.";
+	if (verdict === "transient" && /\S/.test(words))
+		return "The site's trouble looks passing (a rate limit, an outage or a check), not a wrong login: keep the saved login and try again later.";
+	return undefined;
 }

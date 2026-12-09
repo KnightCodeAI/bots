@@ -9,10 +9,14 @@ import {
 	type Grant,
 	type ModelRef,
 	type Routine,
+	type RoutineChain,
 	type RoutineColor,
+	type RoutineWatch,
 	type Trigger,
 } from "@knightcode/bots-protocol";
 import type { Sql } from "@knightcode/bots-ports";
+import type { ChainRead, ChainRoutine } from "./chain.ts";
+import type { WatchState } from "./watch.ts";
 import { nextFire } from "./schedule.ts";
 
 let clock: () => number = () => Date.now();
@@ -38,6 +42,10 @@ export interface RoutineInput {
 	tellOnly?: boolean;
 	/** When it comes due while the bot is busy: run beside the chat (the default) or wait behind its work. */
 	whenBusy?: "alongside" | "wait";
+	/** Its links to other routines and bots; null clears them. */
+	chain?: RoutineChain | null;
+	/** What it watches before a scheduled run wakes the bot; null stops watching. */
+	watch?: RoutineWatch | null;
 }
 
 export interface RoutineRun {
@@ -55,6 +63,12 @@ export interface RoutineRun {
 	endedAt?: number;
 	/** The owner stopped it. */
 	stopped?: boolean;
+	/** It found nothing the owner needed to hear. */
+	quiet?: boolean;
+	/** What it reported, once it ended with something to say: routines chained to it read it. */
+	report?: string;
+	/** How far down a chain of `after` links it ran (0: it started on its own). */
+	chainHops?: number;
 }
 
 type Row = {
@@ -78,6 +92,8 @@ type Row = {
 	ended: string | null;
 	last_check: NonNullable<Routine["lastCheck"]> | null;
 	color: RoutineColor | null;
+	chain: RoutineChain | null;
+	watch: RoutineWatch | null;
 };
 
 const toRoutine = (row: Row): Routine => ({
@@ -100,6 +116,8 @@ const toRoutine = (row: Row): Routine => ({
 	...(row.when_busy === "wait" ? { whenBusy: "wait" as const } : {}),
 	...(row.ended ? { ended: row.ended } : {}),
 	...(row.last_check ? { lastCheck: row.last_check } : {}),
+	...(row.chain ? { chain: row.chain } : {}),
+	...(row.watch ? { watch: row.watch } : {}),
 });
 
 /** The next firing, unless it falls after the routine's end. */
@@ -208,7 +226,7 @@ export class RoutineStore {
 				).rows.map((row) => row.color ?? undefined),
 			);
 		await this.#sql.query(
-			"INSERT INTO routines (id, account_id, bot_id, name, prompt, triggers, grant_json, active, model, next_at, created_at, updated_at, made_by_bot, ends_at, until_text, tell_only, when_busy, color) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11, $12, $13, $14, $15, $16, $17)",
+			"INSERT INTO routines (id, account_id, bot_id, name, prompt, triggers, grant_json, active, model, next_at, created_at, updated_at, made_by_bot, ends_at, until_text, tell_only, when_busy, color, chain, watch) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11, $12, $13, $14, $15, $16, $17, $18, $19)",
 			[
 				id,
 				this.#accountId,
@@ -227,6 +245,8 @@ export class RoutineStore {
 				input.tellOnly === true,
 				input.whenBusy === "wait" ? "wait" : null,
 				color,
+				input.chain ? JSON.stringify(input.chain) : null,
+				input.watch ? JSON.stringify(input.watch) : null,
 			],
 		);
 		return (await this.get(id))!;
@@ -251,7 +271,7 @@ export class RoutineStore {
 				? null
 				: (current.ended ?? null);
 		await this.#sql.query(
-			"UPDATE routines SET name = $1, prompt = $2, triggers = $3, grant_json = $4, active = $5, model = $6, next_at = $7, updated_at = $8, ends_at = $10, until_text = $11, tell_only = $12, ended = $13, when_busy = $14, color = $15 WHERE id = $9",
+			"UPDATE routines SET name = $1, prompt = $2, triggers = $3, grant_json = $4, active = $5, model = $6, next_at = $7, updated_at = $8, ends_at = $10, until_text = $11, tell_only = $12, ended = $13, when_busy = $14, color = $15, chain = $16, watch = $17, watch_state = CASE WHEN $17::jsonb IS DISTINCT FROM watch THEN NULL ELSE watch_state END WHERE id = $9",
 			[
 				next.name,
 				next.prompt,
@@ -269,6 +289,20 @@ export class RoutineStore {
 				ended,
 				next.whenBusy === "wait" ? "wait" : null,
 				next.color ?? null,
+				"chain" in patch
+					? patch.chain
+						? JSON.stringify(patch.chain)
+						: null
+					: current.chain
+						? JSON.stringify(current.chain)
+						: null,
+				"watch" in patch
+					? patch.watch
+						? JSON.stringify(patch.watch)
+						: null
+					: current.watch
+						? JSON.stringify(current.watch)
+						: null,
 			],
 		);
 		return (await this.get(id))!;
@@ -316,7 +350,7 @@ export class RoutineStore {
 	): Promise<RoutineRun> {
 		const id = `run_${crypto.randomUUID()}`;
 		await this.#sql.query(
-			"INSERT INTO routine_runs (id, account_id, bot_id, routine_id, fired_at, title, started_by, late_ms, delivery) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+			"INSERT INTO routine_runs (id, account_id, bot_id, routine_id, fired_at, title, started_by, late_ms, delivery, chain_hops) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
 			[
 				id,
 				this.#accountId,
@@ -327,6 +361,7 @@ export class RoutineStore {
 				run.startedBy,
 				run.lateMs,
 				run.delivery ?? null,
+				run.chainHops ?? 0,
 			],
 		);
 		const next = nextRunBefore(routine.triggers, routineNow(), routine.endsAt);
@@ -364,12 +399,69 @@ export class RoutineStore {
 		);
 	}
 
-	/** Marks the routine's newest unfinished run as ended now, stopped by the owner or not. */
-	async markEnded(routineId: string, stopped: boolean, at = Date.now()): Promise<void> {
+	/** Marks the routine's newest unfinished run as ended now, stopped by the owner or not, quiet or not. */
+	async markEnded(routineId: string, stopped: boolean, at = Date.now(), quiet = false): Promise<void> {
 		await this.#sql.query(
-			"UPDATE routine_runs SET ended_at = $1, stopped = $2 WHERE id = (SELECT id FROM routine_runs WHERE routine_id = $3 AND ended_at IS NULL ORDER BY fired_at DESC LIMIT 1)",
-			[at, stopped, routineId],
+			"UPDATE routine_runs SET ended_at = $1, stopped = $2, quiet = $4 WHERE id = (SELECT id FROM routine_runs WHERE routine_id = $3 AND ended_at IS NULL ORDER BY fired_at DESC LIMIT 1)",
+			[at, stopped, routineId, quiet],
 		);
+	}
+
+	/** What the routine's watch read at its last check. */
+	async watchState(id: string): Promise<WatchState | undefined> {
+		const { rows } = await this.#sql.query<{ watch_state: WatchState | null }>(
+			"SELECT watch_state FROM routines WHERE id = $1 AND bot_id = $2",
+			[id, this.#botId],
+		);
+		return rows[0]?.watch_state ?? undefined;
+	}
+
+	/** Keeps what the watch read, for the next check to compare with. */
+	async setWatchState(id: string, state: WatchState): Promise<void> {
+		await this.#sql.query("UPDATE routines SET watch_state = $1 WHERE id = $2 AND bot_id = $3", [
+			JSON.stringify(state),
+			id,
+			this.#botId,
+		]);
+	}
+
+	/** Moves a scheduled routine past now without a run: its watch found nothing new, or could not read. */
+	async skipRun(routine: Routine): Promise<void> {
+		await this.#sql.query("UPDATE routines SET next_at = $1 WHERE id = $2 AND bot_id = $3", [
+			nextRunBefore(routine.triggers, routineNow(), routine.endsAt) ?? null,
+			routine.id,
+			this.#botId,
+		]);
+	}
+
+	/** Keeps what the routine's newest ended run reported, for the routines chained to it; returns that run. */
+	async recordReport(routineId: string, report: string): Promise<RoutineRun | undefined> {
+		const { rows } = await this.#sql.query<{ id: string }>(
+			"UPDATE routine_runs SET report = $1 WHERE id = (SELECT id FROM routine_runs WHERE routine_id = $2 AND bot_id = $3 AND ended_at IS NOT NULL ORDER BY fired_at DESC LIMIT 1) RETURNING id",
+			[report.slice(0, 20_000), routineId, this.#botId],
+		);
+		return rows[0] ? (await this.runs(routineId)).find((run) => run.id === rows[0]!.id) : undefined;
+	}
+
+	/**
+	 * How the routine's latest runs went, newest first, for the bot to tell a quiet routine from a broken one: each ok,
+	 * quiet, failed (with why), stopped, or running, and when it last had something to say.
+	 */
+	async health(routineId: string, count = 5): Promise<string> {
+		const runs = (await this.runs(routineId)).slice(0, count);
+		if (!runs.length) return "no runs yet";
+		const word = (run: RoutineRun) =>
+			run.endedAt === undefined
+				? "running"
+				: run.failed
+					? `failed${run.failReason ? ` (${run.failReason.slice(0, 80)})` : ""}`
+					: run.stopped
+						? "stopped"
+						: run.quiet
+							? "quiet"
+							: "ok";
+		const said = runs.find((run) => run.endedAt !== undefined && !run.failed && !run.stopped && !run.quiet);
+		return `last runs: ${runs.map(word).join(", ")}${said ? `; last report ${new Date(said.firedAt).toISOString()}` : "; no report among them"}`;
 	}
 
 	/**
@@ -395,6 +487,9 @@ export class RoutineStore {
 			fail_reason: string | null;
 			ended_at: string | null;
 			stopped: boolean;
+			quiet: boolean;
+			report: string | null;
+			chain_hops: number;
 		}>("SELECT * FROM routine_runs WHERE routine_id = $1 AND bot_id = $2 ORDER BY fired_at DESC", [
 			routineId,
 			this.#botId,
@@ -410,6 +505,9 @@ export class RoutineStore {
 			...(row.fail_reason ? { failReason: row.fail_reason } : {}),
 			...(row.ended_at !== null ? { endedAt: Number(row.ended_at) } : {}),
 			...(row.stopped ? { stopped: true } : {}),
+			...(row.quiet ? { quiet: true } : {}),
+			...(row.report ? { report: row.report } : {}),
+			...(row.chain_hops ? { chainHops: row.chain_hops } : {}),
 		}));
 	}
 }
@@ -430,4 +528,35 @@ export async function routineDeadline(sql: Sql, botId: string): Promise<number |
 		[botId],
 	);
 	return rows[0]?.at ? Number(rows[0].at) : undefined;
+}
+
+/** Every routine of the account, as the chain checks see them: links run between any of the owner's bots. */
+export async function accountRoutines(sql: Sql, accountId: string): Promise<ChainRoutine[]> {
+	const { rows } = await sql.query<{
+		id: string;
+		bot_id: string;
+		name: string;
+		active: boolean;
+		chain: RoutineChain | null;
+	}>("SELECT id, bot_id, name, active, chain FROM routines WHERE account_id = $1 ORDER BY created_at", [accountId]);
+	return rows.map((row) => ({
+		id: row.id,
+		botId: row.bot_id,
+		name: row.name,
+		active: row.active,
+		...(row.chain ? { chain: row.chain } : {}),
+	}));
+}
+
+/** The latest report of each of these routines that has one, in the order named; a quiet or failed run keeps none. */
+export async function latestReports(sql: Sql, accountId: string, routineIds: readonly string[]): Promise<ChainRead[]> {
+	if (!routineIds.length) return [];
+	const { rows } = await sql.query<{ routine_id: string; name: string; report: string; ended_at: string }>(
+		`SELECT DISTINCT ON (runs.routine_id) runs.routine_id, routines.name, runs.report, runs.ended_at FROM routine_runs runs JOIN routines ON routines.id = runs.routine_id WHERE runs.account_id = $1 AND runs.routine_id IN (${routineIds.map((_, i) => `$${i + 2}`).join(", ")}) AND runs.report IS NOT NULL ORDER BY runs.routine_id, runs.fired_at DESC`,
+		[accountId, ...routineIds],
+	);
+	return routineIds.flatMap((id) => {
+		const row = rows.find((candidate) => candidate.routine_id === id);
+		return row ? [{ name: row.name, at: Number(row.ended_at), report: row.report }] : [];
+	});
 }

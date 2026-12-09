@@ -67,6 +67,21 @@ export async function startChatApps() {
 			sent.push({ app: "discord", to: discordPost[1]!, text: message.content ?? "", body: message });
 			return json(response, 200, { id: `dmsg-${sent.length}` });
 		}
+		// Files a message carries: a WhatsApp media id gives its address, both read with the access token; Discord's
+		// attachments are plain addresses.
+		const media = /^\/graph\/(media-[^/]+)$/.exec(path);
+		if (media) return request.headers.authorization === "Bearer wa-token" ? json(response, 200, { url: `${origin}/graph-files/${media[1]}` }) : json(response, 401, {});
+		// Teams: a personal chat's file has a download address of its own; a pasted picture is read with the app's token.
+		// Google Chat: an upload is read through the media download, as the app.
+		if (path.startsWith("/teams/v3/attachments/") || path.startsWith("/chat/v1/media/")) {
+			if (!request.headers.authorization?.startsWith("Bearer token-")) return json(response, 401, {});
+			return void response.writeHead(200, { "content-type": "application/octet-stream" }).end(Buffer.from(`bytes of ${path}`));
+		}
+		if (path.startsWith("/teams-files/")) return void response.writeHead(200).end(Buffer.from(`bytes of ${path}`));
+		if (path.startsWith("/graph-files/") || path.startsWith("/discord-files/")) {
+			if (path.startsWith("/graph-files/") && request.headers.authorization !== "Bearer wa-token") return json(response, 401, {});
+			return void response.writeHead(200, { "content-type": "application/octet-stream" }).end(Buffer.from(`bytes of ${path}`));
+		}
 		// WhatsApp Cloud API.
 		const wa = /^\/graph\/([^/]+)\/messages$/.exec(path);
 		if (wa) {
@@ -94,6 +109,8 @@ export async function startChatApps() {
 		if (path.startsWith("/bb/api/v1/")) {
 			if (url.searchParams.get("password") !== BLUEBUBBLES_PASSWORD) return json(response, 401, { message: "Unauthorized" });
 			if (path === "/bb/api/v1/ping") return json(response, 200, { status: 200, message: "pong" });
+			if (/^\/bb\/api\/v1\/attachment\/[^/]+\/download$/.test(path))
+				return void response.writeHead(200).end(Buffer.from(`bytes of ${path}`));
 			if (path === "/bb/api/v1/webhook") {
 				webhooks.push((parsed() as { url: string }).url);
 				return json(response, 200, { status: 200 });

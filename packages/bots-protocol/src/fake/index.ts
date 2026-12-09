@@ -33,6 +33,16 @@ import { defaultSeed, type FakeSeed } from "./seed.ts";
 import { FakeHub, type ThreadKey } from "./socket.ts";
 import { type FakeClock, manualClock } from "./stream.ts";
 
+const SPEECH_NAMES = [
+	["openai", "OpenAI"],
+	["elevenlabs", "ElevenLabs"],
+	["deepgram", "Deepgram"],
+	["cartesia", "Cartesia"],
+	["gemini", "Gemini"],
+	["grok", "Grok"],
+	["fish", "Fish Audio"],
+] as const;
+
 export { defaultSeed, type FakeSeed, seedFrom } from "./seed.ts";
 export { FAKE_EPOCH, type FakeClock, manualClock, realtimeClock, WORD_MS } from "./stream.ts";
 
@@ -345,6 +355,7 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 		return changed(Object.assign(target, fields));
 	}
 
+	const speechKeys = new Set<string>();
 	function startRun(botId: string, title: string, routineId?: string): Run {
 		const run: Run = {
 			id: newId("run"),
@@ -1002,6 +1013,45 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			const host = safeHost(url);
 			return { title: host ?? url, site: host, description: `A page on ${host ?? "the web"}` };
 		},
+		// Voice in the fake: a clip is heard as a fixed line, and there is no voice to speak with.
+		// Speech services: a key "bad" is refused; any other is taken, and the service then lists two voices.
+		voiceStatus: () => ({
+			hears: true,
+			speaks: speechKeys.size > 0,
+			voices: [],
+			providers: SPEECH_NAMES.map(([id, name]) => ({
+				id,
+				name,
+				connected: speechKeys.has(id),
+				voices: speechKeys.has(id)
+					? [
+							{ id: `${id}-one`, name: "Aria" },
+							{ id: `${id}-two`, name: "Brook" },
+						]
+					: [],
+			})),
+		}),
+		transcribeVoice: () => ({ text: "This is what I said out loud." }),
+		speakText: () => ({}),
+		connectSpeechProvider: ({ provider, apiKey }) => {
+			if (apiKey === "bad") throw new FakeHttpError(409, "no_voice_key", "That service did not accept that key.");
+			speechKeys.add(provider);
+			return { ok: true };
+		},
+		disconnectSpeechProvider: ({ provider }) => {
+			speechKeys.delete(provider);
+			return { ok: true };
+		},
+		// The fake has no voice service: a live call is refused as without a key.
+		startLiveCall: () => {
+			throw new FakeHttpError(
+				409,
+				"no_voice_key",
+				"Live calls use your own OpenAI key. Add it in Settings, AI providers.",
+			);
+		},
+		endLiveCall: () => ({ ended: false }),
+		recordCall: () => ({ recorded: true }),
 		uploadFile: ({ data, ...meta }) => {
 			const file = { id: newId("file"), ...meta, size: Math.floor((data.length * 3) / 4), createdAt: now() };
 			state.files.push(file);
@@ -1455,11 +1505,13 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 				.sort((x, y) => x.at - y.at),
 		}),
 		getRoutine: ({ id }) => find(state.routines, id, "routine"),
-		createRoutine: ({ endsAt, until, ...fields }) => {
+		createRoutine: ({ endsAt, until, chain, watch, ...fields }) => {
 			bot(fields.botId);
 			const routine = {
 				id: newId("rt"),
 				...fields,
+				...(chain ? { chain } : {}),
+				...(watch ? { watch } : {}),
 				color: fields.color ?? freeRoutineColor(state.routines.map((entry) => entry.color)),
 				...(endsAt ? { endsAt } : {}),
 				...(until ? { until } : {}),
@@ -1468,7 +1520,7 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			hub.emit({ kind: "routines", botId: routine.botId });
 			return routine;
 		},
-		updateRoutine: ({ id, ifUpdatedAt, endsAt, until, ...patch }) => {
+		updateRoutine: ({ id, ifUpdatedAt, endsAt, until, chain, watch, ...patch }) => {
 			// As the server: a save from a copy older than the stored one is refused.
 			const stored = find(state.routines, id, "routine");
 			if (ifUpdatedAt !== undefined && stored.updatedAt !== undefined && stored.updatedAt !== ifUpdatedAt)
@@ -1479,6 +1531,10 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			else if (endsAt !== undefined) routine.endsAt = endsAt;
 			if (until === null) delete routine.until;
 			else if (until !== undefined) routine.until = until;
+			if (chain === null) delete routine.chain;
+			else if (chain !== undefined) routine.chain = chain;
+			if (watch === null) delete routine.watch;
+			else if (watch !== undefined) routine.watch = watch;
 			if (patch.active === true || endsAt === null || (endsAt !== undefined && endsAt > Date.now()))
 				delete routine.ended;
 			hub.emit({ kind: "routines", botId: routine.botId });

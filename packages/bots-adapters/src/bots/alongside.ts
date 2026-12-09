@@ -38,6 +38,16 @@ export interface AlongsideConfig {
 	pool: pg.Pool;
 	database: Database;
 	runner(): BotRunner;
+	/**
+	 * A run beside the chat reported something: inside its ending transaction the report is kept for the routines
+	 * chained to it, and what that sets off is returned to run after the commit (routines.ts, chainedReport).
+	 */
+	reported?(
+		sql: Sql,
+		store: RoutineStore,
+		routineId: string,
+		report: string,
+	): Promise<(() => Promise<void>) | undefined>;
 }
 
 /** Whether either lane of the bot is working: its chat's run, or a routine beside it. Marks are kept while it is. */
@@ -226,16 +236,19 @@ async function settle(config: AlongsideConfig, bot: RunningBot, running: Running
 			.trim();
 	}
 	const ok = settled?.status === "done";
+	let followUp: (() => Promise<void>) | undefined;
 	await config.database.account(accountId, async (sql) => {
 		const store = new RoutineStore(sql, accountId, botId);
 		const verdict = await takeRunVerdict(sql, botId, running.requestId);
 		// Nothing new (said with my_routines, or a PASS answer): nothing goes into the chat but the line that it ended.
 		if (ok && ((verdict && "quiet" in verdict) || isQuiet(text))) text = "";
 		if (ok) {
-			await store.markEnded(running.routineId, false);
+			await store.markEnded(running.routineId, false, Date.now(), !text);
 			await sql.query("DELETE FROM routine_retries WHERE routine_id = $1", [running.routineId]);
 			// It said its task could not be done: the run shows so, and its report still goes in the chat.
 			if (verdict && "failed" in verdict) await store.markFailed(running.routineId, verdict.failed);
+			// It had something to say: routines chained to it follow.
+			else if (text) followUp = await config.reported?.(sql, store, running.routineId, text);
 		} else await store.markFailed(running.routineId);
 		await sql.query("DELETE FROM run_inputs WHERE request_id = $1", [running.requestId]);
 		await setMeta(sql, accountId, botId, ALONGSIDE, "");
@@ -275,4 +288,5 @@ async function settle(config: AlongsideConfig, bot: RunningBot, running: Running
 	});
 	await cardsChanged(config.pool, botId);
 	if (text) await wakeBot(config.pool, config.runner(), accountId, botId);
+	await followUp?.().catch((error: unknown) => console.error(`bot ${botId}: routine chain`, error));
 }

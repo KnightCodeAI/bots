@@ -14,6 +14,9 @@ describe.skipIf(!testServerUrl)("save coordinator", () => {
 	/** One process's view of the database. */
 	const processDatabase = () => {
 		const pool = new pg.Pool({ connectionString: database.runtimeUrl, max: 4 });
+		// Dropping the database at the end ends any connection still closing; that is the teardown, not a failure.
+		pool.on("error", () => {});
+		pool.on("connect", (client) => client.on("error", () => {}));
 		pools.push(pool);
 		return scopedDatabase(pool);
 	};

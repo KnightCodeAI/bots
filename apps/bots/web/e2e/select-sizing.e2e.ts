@@ -4,7 +4,7 @@ import { expect, test } from "./fixtures.ts";
 for (const theme of ["dark", "light"] as const) {
 	test(`details dropdowns match their triggers in ${theme} mode`, async ({ page }) => {
 		await page.emulateMedia({ colorScheme: theme });
-		await page.goto("/bots/reviewer/settings");
+		await page.goto("/bots/reviewer?pane=details");
 		// The model picker is a panel of its own (model-picker.e2e.ts); its trigger matches these.
 		const model = await page.getByRole("combobox", { name: "Model", exact: true }).boundingBox();
 		const approvals = await page.getByRole("combobox", { name: "Approvals", exact: true }).boundingBox();
@@ -30,9 +30,11 @@ for (const theme of ["dark", "light"] as const) {
 	});
 }
 
-test("dialog selects stay compact and support keyboard selection", async ({ page }) => {
-	await page.goto("/bots/reviewer/settings?edit=1");
-	const trigger = page.getByRole("dialog").getByRole("combobox", { name: "Notifications", exact: true });
+test("panel selects stay compact and support keyboard selection", async ({ page }) => {
+	await page.goto("/bots/reviewer/settings");
+	const trigger = page
+		.getByRole("complementary", { name: "Conversation details" })
+		.getByRole("combobox", { name: "Notifications", exact: true });
 	await trigger.focus();
 	await page.keyboard.press("ArrowDown");
 	const option = page.getByRole("option", { name: "Never", exact: true });

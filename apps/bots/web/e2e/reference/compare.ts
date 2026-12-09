@@ -108,7 +108,7 @@ export const SCREENS: Record<string, ScreenRoute> = {
 	"card-takeover": { path: "/bots/finley?pane=closed", mask: [TRANSCRIPT], scope: CONNECT_CARD },
 	"bot-create": { path: "/new", referenceMask: true },
 	templates: { path: "/new?tab=templates", referenceMask: true },
-	"bot-settings": { path: "/bots/finley/settings", textSized: ["settings-control"] },
+	"bot-settings": { path: "/bots/finley?pane=details", textSized: ["settings-control"] },
 	memory: { path: "/bots/finley/memory", referenceMask: true },
 	// The live screen is a native view in the reference, so both sides mask the frame that holds it.
 	computer: {

@@ -3,7 +3,7 @@
 import { type Token, type Tokens, lexer } from "marked";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { parseAnswerCard } from "@knightcode/bots-protocol";
-import { Check, Copy } from "../../icons/index.ts";
+import { Check, Copy, FileText } from "../../icons/index.ts";
 import { AnswerCard } from "./AnswerCard.tsx";
 import { Chart, parseChartSpec } from "./Chart.tsx";
 import { tableCsv, tableMarkdown } from "./copy-text.ts";
@@ -98,16 +98,29 @@ function block(token: Token, key: number): ReactNode {
 	}
 }
 
-/** A copy button that says Copied for a moment after it copies. */
-function CopyButton({ label, done = "Copied", text }: { label: string; done?: string; text: () => string }) {
+/** A copy button that says Copied for a moment after it copies; `icon` draws it as an icon alone, named by its label. */
+function CopyButton({
+	label,
+	done = "Copied",
+	text,
+	icon,
+}: {
+	label: string;
+	done?: string;
+	text: () => string;
+	icon?: ReactNode;
+}) {
 	const [copied, setCopied] = useState(false);
 	const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 	useEffect(() => () => clearTimeout(timer.current), []);
+	const check = <Check size={14} aria-hidden />;
 	return (
 		<button
 			type="button"
-			className="kb-copy"
+			className={icon ? "kb-copy kb-copy--icon" : "kb-copy"}
 			data-copied={copied ? "" : undefined}
+			aria-label={icon ? (copied ? done : label) : undefined}
+			title={icon ? label : undefined}
 			onClick={() =>
 				void navigator.clipboard?.writeText(text()).then(() => {
 					setCopied(true);
@@ -116,8 +129,18 @@ function CopyButton({ label, done = "Copied", text }: { label: string; done?: st
 				})
 			}
 		>
-			{copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
-			<span aria-live="polite">{copied ? done : label}</span>
+			{icon ? (
+				copied ? (
+					check
+				) : (
+					icon
+				)
+			) : (
+				<>
+					{copied ? check : <Copy size={14} aria-hidden />}
+					<span aria-live="polite">{copied ? done : label}</span>
+				</>
+			)}
 		</button>
 	);
 }
@@ -125,7 +148,7 @@ function CopyButton({ label, done = "Copied", text }: { label: string; done?: st
 /** A code block, with its language and a Copy button. */
 function CodeBlock({ text, lang }: { text: string; lang: string | undefined }) {
 	return (
-		<div className="kb-codeblock" data-ref="message-code">
+		<div className="kb-codeblock" data-ref="message-code" data-lang={lang || undefined}>
 			<div className="kb-codeblock__bar">
 				{lang && <span className="kb-codeblock__lang">{lang}</span>}
 				<CopyButton label="Copy" text={() => text} />
@@ -137,37 +160,65 @@ function CodeBlock({ text, lang }: { text: string; lang: string | undefined }) {
 	);
 }
 
-/** A table that scrolls sideways when wide, and copies as Markdown or CSV. */
+// A number, an amount or a percentage, as a table cell holds it: "1,204", "-3.5%", "$12.40", "€ 9".
+const NUMBER_CELL = /^[-+−]?[$€£¥₹]?\s?\d[\d,.\s]*(?:%|[kKmMbB])?$/;
+
+/** Columns whose every filled body cell is a number: they line up on the right, as figures do. */
+export function numericColumns(table: Tokens.Table): boolean[] {
+	return table.header.map((_, column) => {
+		const cells = table.rows.map((row) => row[column]?.text.replace(/[*_`]/g, "").trim() ?? "").filter(Boolean);
+		return cells.length > 0 && cells.every((cell) => NUMBER_CELL.test(cell));
+	});
+}
+
+/**
+ * A table as a card: a header band over rows split by hairlines, as wide as its columns need and scrolling sideways
+ * past the message's width. Copy as Markdown or CSV wait in a gutter beside it, so they never cover a column.
+ */
 function TableBlock({ table }: { table: Tokens.Table }) {
+	const numeric = numericColumns(table);
+	const align = (i: number) => table.align[i] ?? (numeric[i] ? "right" : undefined);
 	return (
 		<div className="kb-table" data-ref="message-table">
-			<div className="kb-table__scroll">
-				<table>
-					<thead>
-						<tr>
-							{table.header.map((cell, i) => (
-								<th key={i} style={table.align[i] ? { textAlign: table.align[i] } : undefined}>
-									{inline(cell.tokens)}
-								</th>
-							))}
-						</tr>
-					</thead>
-					<tbody>
-						{table.rows.map((row, r) => (
-							<tr key={r}>
-								{row.map((cell, i) => (
-									<td key={i} style={table.align[i] ? { textAlign: table.align[i] } : undefined}>
+			<div className="kb-table__card">
+				<div className="kb-table__scroll">
+					<table>
+						<thead>
+							<tr>
+								{table.header.map((cell, i) => (
+									<th key={i} style={align(i) ? { textAlign: align(i)! } : undefined}>
 										{inline(cell.tokens)}
-									</td>
+									</th>
 								))}
 							</tr>
-						))}
-					</tbody>
-				</table>
+						</thead>
+						<tbody>
+							{table.rows.map((row, r) => (
+								<tr key={r}>
+									{row.map((cell, i) => (
+										<td key={i} style={align(i) ? { textAlign: align(i)! } : undefined}>
+											{inline(cell.tokens)}
+										</td>
+									))}
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
 			</div>
-			<div className="kb-table__bar">
-				<CopyButton label="Copy as Markdown" done="Copied as Markdown" text={() => tableMarkdown(table)} />
-				<CopyButton label="Copy as CSV" done="Copied as CSV" text={() => tableCsv(table)} />
+			<div className="kb-table__tools">
+				<CopyButton
+					label="Copy as Markdown"
+					done="Copied as Markdown"
+					icon={<Copy size={15} aria-hidden />}
+					text={() => tableMarkdown(table)}
+				/>
+				<CopyButton
+					label="Copy as CSV"
+					done="Copied as CSV"
+					icon={<FileText size={15} aria-hidden />}
+					text={() => tableCsv(table)}
+				/>
 			</div>
 		</div>
 	);

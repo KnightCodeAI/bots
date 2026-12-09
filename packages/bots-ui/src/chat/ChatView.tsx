@@ -2,12 +2,25 @@
 // socket (send, stop, answer) and the API (approvals, reactions, files, cards).
 import { getPrefs, usePref } from "../prefs.ts";
 import { type Bot, type ConversationView, previewLine } from "@knightcode/bots-protocol";
-import { ArrowDown, AtSign, CalendarClock, ChevronRight, Pause, Plug, Sparkles, Users } from "../icons/index.ts";
+import {
+	ArrowDown,
+	AtSign,
+	BookOpen,
+	CalendarClock,
+	ChevronRight,
+	Pause,
+	Plug,
+	RotateCcw,
+	Sparkles,
+	Users,
+} from "../icons/index.ts";
+import { BUILT_IN_COMMANDS, commandWords } from "./commands.ts";
+import { ChatNotice, useChatNotice } from "./ChatNotice.tsx";
+import { giveAllBots } from "../bot/all-bots-model.ts";
 import { Button } from "../primitives/Button.tsx";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { BotAvatar, EMOJI_REACTIONS, threadState, useAvatarReaction, useMoment } from "../avatar/BotAvatar.tsx";
 import type { AvatarState } from "../avatar/sequencer.ts";
-import { useToast } from "../primitives/Toast.tsx";
 import { PageStage } from "../pages/PageStage.tsx";
 import { navigate, setViewParam, useViewParam } from "../shell/routes.ts";
 import type { ThreadTarget } from "../state/socket.ts";
@@ -19,9 +32,14 @@ import { confirmSpend } from "./spend.ts";
 import type { ChatActions } from "./Message.tsx";
 import { Transcript } from "./Transcript.tsx";
 import { PinnedMenu, usePinAction, usePins } from "./PinnedMenu.tsx";
-import { firstTasks } from "./BotIntro.tsx";
+import { blankBot, firstTasks } from "./BotIntro.tsx";
 import { AnswerSend } from "./rich/AnswerCard.tsx";
 import { uploadPicked } from "./upload.ts";
+import { clipToBase64 } from "./voice/recorder.ts";
+import { heardIn, useVoicePrefs } from "./voice/prefs.ts";
+import { sayAloud } from "./voice/say.ts";
+import { LiveCallBar } from "./voice/LiveCallBar.tsx";
+import { VoiceCallBar } from "./voice/VoiceCallBar.tsx";
 import { ModelPicker, useModels } from "../bot/ModelPicker.tsx";
 import { answeringInRoutine, chatOnly, repliesAfter, runOfLastAnswer } from "../routines/conversation.ts";
 import { openRoutineConversation, RoutineHeader, RoutineSheet } from "../routines/RoutineConversation.tsx";
@@ -180,7 +198,19 @@ export function Thread({
 	extraActions?: Partial<ChatActions>;
 }) {
 	const store = useStore();
-	const toast = useToast();
+	const { notice, offline, notify, dismiss } = useChatNotice();
+	// What the owner says into the message box, heard with their own key.
+	const dictate = useMemo(
+		() => async (clip: Uint8Array) =>
+			(
+				await store.api.transcribeVoice({
+					audio: clipToBase64(clip),
+					mime: "audio/wav",
+					...heardIn(botId),
+				})
+			).text,
+		[store, botId],
+	);
 	const { data } = useBots();
 	const bots = useMemo(() => new Map((data?.bots ?? []).map((b) => [b.id, b])), [data]);
 	/** This chat's bot: notices about its work show its face. */
@@ -188,8 +218,19 @@ export function Thread({
 	const mentions = useMentions(botId);
 	const { data: skillList } = useResource(`skills:${botId ?? "all"}`, (api) => api.listSkills({ botId }));
 	const skills = useMemo<Suggestion[]>(
-		() =>
-			(skillList?.skills ?? []).map((s) => ({
+		() => [
+			// A bot's own chat also offers the built-in commands, first.
+			...(botId && "botId" in target
+				? BUILT_IN_COMMANDS.map((command) => ({
+						id: `command-${command.name}`,
+						label: command.name,
+						detail: command.detail,
+						kind: "Command",
+						icon: command.name === "setup" ? <RotateCcw size={14} /> : <BookOpen size={14} />,
+						insert: `/${command.name}`,
+					}))
+				: []),
+			...(skillList?.skills ?? []).map((s) => ({
 				id: s.id,
 				label: s.name,
 				detail: s.description,
@@ -197,7 +238,8 @@ export function Thread({
 				icon: <Sparkles size={14} />,
 				insert: `/${s.name}`,
 			})),
-		[skillList],
+		],
+		[skillList, botId, target],
 	);
 	const [context, setContext] = useState<{
 		replyTo?: { id: string; text: string };
@@ -205,6 +247,9 @@ export function Thread({
 		text?: string;
 		nonce: number;
 	}>();
+	// After Something else on a new bot's first question, the next message is the answer it sets itself up for.
+	const [setupNext, setSetupNext] = useState(false);
+	useEffect(() => setSetupNext(false), [botId]);
 	const entry = useViewParam("entry");
 	// Pins are a bot chat's own; a group chat has none.
 	const pinIds = new Set(usePins(botId && "botId" in target ? botId : undefined).map((pin) => pin.entryId));
@@ -215,6 +260,14 @@ export function Thread({
 	useEffect(() => setPageOpenedAt(Date.now()), [openPage]);
 	const transcript = useRef<HTMLDivElement>(null);
 	const [historyOpen, setHistoryOpen] = useState(false);
+	// On a voice call with this chat's bot: the call bar stands in for the message box.
+	const [calling, setCalling] = useState(false);
+	// A bot set to live calls rings live, unless the owner chose to take turns for this call (no OpenAI key).
+	const liveCalls = useVoicePrefs(botId).call === "live";
+	const [turnsThisCall, setTurnsThisCall] = useState(false);
+	useEffect(() => {
+		if (!calling) setTurnsThisCall(false);
+	}, [calling]);
 	useEffect(() => setHistoryOpen(false), [botId]);
 	const [atBottom, setAtBottom] = useState(true);
 	const jumpToLatest = () =>
@@ -242,7 +295,11 @@ export function Thread({
 			if (approval.action.spend && decision !== "deny") {
 				passkey = await confirmSpend(approval);
 				if (passkey === undefined)
-					return toast({ text: "Purchase not approved", detail: "The passkey check did not finish.", tone: "warning" });
+					return notify({
+						text: "Purchase not approved",
+						detail: "The passkey check did not finish.",
+						tone: "warning",
+					});
 			}
 			const result = await store.api.answerApproval({
 				id: approval.id,
@@ -252,11 +309,11 @@ export function Thread({
 			store.reload(INBOX);
 			refreshBots();
 			if (result.result === "expired")
-				toast({ text: "That approval expired", detail: "Ask the bot to try again.", tone: "warning", bot: self });
+				notify({ text: "That approval expired", detail: "Ask the bot to try again.", tone: "warning", bot: self });
 			else if (result.result === "changed")
-				toast({ text: "The action changed", detail: "This approval no longer applies.", tone: "warning", bot: self });
+				notify({ text: "The action changed", detail: "This approval no longer applies.", tone: "warning", bot: self });
 			else if (result.result === "full")
-				toast({
+				notify({
 					text: "Your Always allow list is full",
 					detail: "It holds 200 rules. Remove some in Settings, Approvals, or choose Allow for just this once.",
 					tone: "warning",
@@ -280,7 +337,7 @@ export function Thread({
 		saveSkillDraft: (entryId, draft) =>
 			botId &&
 			void store.api.saveSkillDraft({ botId, entryId, ...draft }).then(() => {
-				toast({ text: `Saved the skill "${draft.name}"`, tone: "success", bot: self, mood: "proud" });
+				notify({ text: `Saved the skill "${draft.name}"`, tone: "success", bot: self, mood: "proud" });
 				onReact?.("proud");
 			}),
 		discardSkillDraft: (entryId) => botId && void store.api.discardSkillDraft({ botId, entryId }),
@@ -294,7 +351,12 @@ export function Thread({
 			if (!botId) throw new Error("This panel is not in a bot's chat.");
 			const answer = await store.api.appAction({ botId, entryId, action });
 			if (answer.approval)
-				toast({ text: "Approve it in the chat", detail: "The panel asked to run a tool.", bot: self, mood: "waiting" });
+				notify({
+					text: "Approve it in the chat",
+					detail: "The panel asked to run a tool.",
+					bot: self,
+					mood: "waiting",
+				});
 		},
 		panelUrl: async (entryId) => {
 			if (!botId) throw new Error("This panel is not in a bot's chat.");
@@ -309,11 +371,39 @@ export function Thread({
 		reply: (entry) => setContext({ replyTo: { id: entry.id, text: previewLine(entry.text, 300) }, nonce: Date.now() }),
 		quote: (text) => setContext({ quote: text.slice(0, 500), nonce: Date.now() }),
 		draft: (text) => setContext({ text, nonce: Date.now() }),
+		...("botId" in target && !routineId
+			? {
+					setup: (text?: string) => {
+						if (text === undefined) {
+							// The message box takes focus for the answer.
+							setSetupNext(true);
+							return setContext({ nonce: Date.now() });
+						}
+						// A built-in command goes to the bot as the words it stands for.
+						if (botId && "botId" in target) text = commandWords(text) ?? text;
+						const id = store.socket.submit(target, text, { setup: true });
+						setPending((p) => ({
+							after: p ? p.after : sent.at(-1)?.id,
+							rows: [...(p?.rows ?? []), { id, text, at: Date.now() }],
+						}));
+					},
+				}
+			: {}),
+		readAloud: (entry) =>
+			void sayAloud(store.api, entry.id, entry.text, entry.botId ?? botId).then(
+				(read) => read || notify({ text: "Nothing in it to read aloud" }),
+				(error: unknown) =>
+					notify({
+						text: "Couldn’t read it aloud",
+						detail: error instanceof Error ? error.message : undefined,
+						tone: "warning",
+					}),
+			),
 		...("botId" in target ? { retry: (entryId: string) => store.socket.retry(target, entryId) } : {}),
 		...(pin
 			? {
 					pin: (message, pinned) => {
-						void pin(message, pinned).then(() => toast({ text: pinned ? "Pinned" : "Unpinned", tone: "success" }));
+						void pin(message, pinned).then(() => notify({ text: pinned ? "Pinned" : "Unpinned", tone: "success" }));
 					},
 					pinned: (entryId) => pinIds.has(entryId),
 				}
@@ -326,12 +416,16 @@ export function Thread({
 		const attachments = await Promise.all(
 			draft.files.map(async (file) => (await uploadPicked(store.api, file, { kind: "attachment", botId })).id),
 		).finally(() => onUploading?.(false));
+		// A built-in command goes to the bot as the words it stands for.
+		if (botId && "botId" in target) text = commandWords(text) ?? text;
 		const id = store.socket.submit(target, text, {
 			attachments: attachments.length ? attachments : undefined,
 			replyTo: draft.replyTo?.id,
 			quote: draft.quote,
 			...(routineId ? { routineId } : {}),
+			...(setupNext && text ? { setup: true } : {}),
 		});
+		if (text) setSetupNext(false);
 		// The server writes the message only after recalling memory (seconds); it shows here until then.
 		if (text)
 			setPending((p) => ({
@@ -344,19 +438,26 @@ export function Thread({
 	// The bot's model beside Send, in a chat with one bot, when the owner turned it on in Settings.
 	const modelInComposer = usePref("modelInComposer");
 	const chatBot = botId ? bots.get(botId) : undefined;
+	// Calls are with one bot, in its own chat (not a routine's conversation, nor while a page is open).
+	const callBot = "botId" in target && !routineId && !openPage && pausedBot === undefined ? chatBot : undefined;
 	const composerModel =
 		modelInComposer && chatBot ? (
 			<ModelPicker
 				thinking
 				value={chatBot.model}
 				dataRef="composer-model"
+				forAllBots={(model) =>
+					void giveAllBots(store, data?.bots ?? [], model).then((count) =>
+						notify({ text: "All bots use this model now", detail: `${count} changed.`, tone: "success" }),
+					)
+				}
 				onChange={(model) => {
 					if (!model) return;
 					void store.api
 						.updateBot({ botId: chatBot.id, model })
 						.then(refreshBots)
 						.catch(() =>
-							toast({ text: "The model did not change", detail: "Try again.", tone: "error", bot: chatBot }),
+							notify({ text: "The model did not change", detail: "Try again.", tone: "error", bot: chatBot }),
 						);
 				}}
 			/>
@@ -430,45 +531,73 @@ export function Thread({
 					/>
 				)}
 				{below}
-				<Composer
-					placeholder={placeholder ?? `Message ${name}`}
-					running={view?.running ?? false}
-					onSend={(text, draft) => void send(text, draft)}
-					onStop={() => store.socket.stop(target)}
-					blocked={pausedBot !== undefined}
-					model={composerModel}
-					mentions={mentions}
-					skills={skills}
-					context={context}
-					shareFor={botId}
-					history={
-						openPage ? undefined : { open: historyOpen, count: sent.length, onToggle: () => setHistoryOpen((o) => !o) }
-					}
-					onTeach={botId ? () => navigate(`/bots/${encodeURIComponent(botId)}/computer?teach=1`) : undefined}
-					suggestions={
-						"botId" in target && botId && !routineId && view && view.entries.length === 0 && bots.get(botId)
-							? firstTasks(bots.get(botId)!)
-							: undefined
-					}
-					onType={onType}
-					above={
-						pausedBot ? (
-							<PausedBar bot={pausedBot} onResume={() => void resume(pausedBot)} />
-						) : openPage ? (
-							<PageActivity view={view} since={pageOpenedAt} bot={botId ? bots.get(botId) : undefined} />
-						) : atBottom ? undefined : (
-							<button
-								type="button"
-								className="kb-jump"
-								aria-label="Jump to latest"
-								data-ref="jump-to-latest"
-								onClick={jumpToLatest}
-							>
-								<ArrowDown size={18} strokeWidth={2} />
-							</button>
-						)
-					}
-				/>
+				{calling && callBot && liveCalls && !turnsThisCall ? (
+					<LiveCallBar bot={callBot} onEnd={() => setCalling(false)} onTakeTurns={() => setTurnsThisCall(true)} />
+				) : calling && callBot ? (
+					<VoiceCallBar
+						bot={callBot}
+						view={view}
+						onSend={(words) => void send(words, { files: [] })}
+						onEnd={() => setCalling(false)}
+					/>
+				) : (
+					<Composer
+						placeholder={
+							setupNext && chatBot
+								? `Tell ${chatBot.name} what you'd like help with`
+								: (placeholder ?? `Message ${name}`)
+						}
+						running={view?.running ?? false}
+						onSend={(text, draft) => void send(text, draft)}
+						onStop={() => store.socket.stop(target)}
+						blocked={pausedBot !== undefined}
+						model={composerModel}
+						mentions={mentions}
+						skills={skills}
+						context={context}
+						shareFor={botId}
+						history={
+							openPage
+								? undefined
+								: { open: historyOpen, count: sent.length, onToggle: () => setHistoryOpen((o) => !o) }
+						}
+						onTeach={botId ? () => navigate(`/bots/${encodeURIComponent(botId)}/computer?teach=1`) : undefined}
+						suggestions={
+							"botId" in target &&
+							botId &&
+							!routineId &&
+							view &&
+							view.entries.length === 0 &&
+							bots.get(botId) &&
+							!blankBot(bots.get(botId)!)
+								? firstTasks(bots.get(botId)!)
+								: undefined
+						}
+						onType={onType}
+						dictate={dictate}
+						onCall={callBot ? () => setCalling(true) : undefined}
+						color={chatBot?.avatar.color}
+						above={
+							offline || notice ? (
+								<ChatNotice notice={notice} offline={offline} onDismiss={dismiss} />
+							) : pausedBot ? (
+								<PausedBar bot={pausedBot} onResume={() => void resume(pausedBot)} />
+							) : openPage ? (
+								<PageActivity view={view} since={pageOpenedAt} bot={botId ? bots.get(botId) : undefined} />
+							) : atBottom ? undefined : (
+								<button
+									type="button"
+									className="kb-jump"
+									aria-label="Jump to latest"
+									data-ref="jump-to-latest"
+									onClick={jumpToLatest}
+								>
+									<ArrowDown size={18} strokeWidth={2} />
+								</button>
+							)
+						}
+					/>
+				)}
 			</div>
 		</>
 	);

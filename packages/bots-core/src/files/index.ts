@@ -23,6 +23,8 @@ export {
 	type SaveOutput,
 	SHARE_FILE_MAX,
 	shareFileTool,
+	VOICE_NOTE_MAX,
+	voiceNoteTool,
 } from "./output-tools.ts";
 export {
 	finishUpload,

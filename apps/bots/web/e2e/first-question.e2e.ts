@@ -1,0 +1,68 @@
+// A new bot with nothing to go on asks what to do: "What would you like me to do?", then a lettered card. A pick is
+// sent as the owner's answer; Something else has the bot ask for it in the owner's words, and the next message is it;
+// the card's x closes it for good, back to the usual first moves.
+import { defaultSeed } from "@knightcode/bots-protocol";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
+
+async function openBlank(page: Page) {
+	const seed = defaultSeed();
+	const base = seed.bots.find((bot) => bot.id === "inbox")!;
+	seed.bots.push({
+		...base,
+		id: "fresh",
+		name: "Fresh",
+		purpose: "",
+		instructions: "",
+		starters: undefined,
+		appIds: [],
+		main: false,
+		pinned: false,
+		unread: 0,
+	});
+	const name = `fresh-${Array.from({ length: 8 }, () => String.fromCharCode(97 + Math.floor(Math.random() * 26))).join("")}`;
+	await page.route(`**/__seed/${name}.json`, (route) => route.fulfill({ json: seed }));
+	await page.goto(`/bots/fresh?seed=${name}`);
+}
+
+test("a pick on a new bot's first question is sent as the owner's answer", async ({ page }) => {
+	await openBlank(page);
+	await expect(page.getByText("What would you like me to do?")).toBeVisible();
+	const card = page.getByRole("group", { name: "What should I help you with first?" });
+	for (const choice of ["Research and digging into topics", "Data, spreadsheets and reports", "Something else"])
+		await expect(card.getByRole("button", { name: choice })).toBeVisible();
+	// A letter key picks while the card has focus.
+	await card.getByRole("button", { name: "Research and digging into topics" }).focus();
+	await page.keyboard.press("c");
+	await expect(page.locator(".kb-bubble").filter({ hasText: "Email, calendar and messages" })).toBeVisible();
+	await expect(card).toHaveCount(0);
+});
+
+test("Something else has the bot ask in the owner's words, and the next message answers", async ({ page }) => {
+	await openBlank(page);
+	const card = page.getByRole("group", { name: "What should I help you with first?" });
+	await card.getByRole("button", { name: "Something else" }).click();
+	await expect(page.getByText(/Tell me what you'd like help with, in your own words/)).toBeVisible();
+	const box = page.getByRole("textbox", { name: /message/i }).first();
+	await expect(box).toBeFocused();
+	await expect(box).toHaveAttribute("placeholder", "Tell Fresh what you'd like help with");
+	await box.fill("Sort my inbox every morning");
+	await box.press("Enter");
+	await expect(page.locator(".kb-bubble").filter({ hasText: "Sort my inbox every morning" })).toBeVisible();
+});
+
+test("closing the first question brings back the usual first moves, and it stays closed", async ({ page }) => {
+	await openBlank(page);
+	await page.getByRole("button", { name: "Close question" }).click();
+	await expect(page.getByRole("group", { name: "What should I help you with first?" })).toHaveCount(0);
+	await expect(page.getByRole("list", { name: "Things to ask" })).toBeVisible();
+	await page.reload();
+	await expect(page.getByRole("list", { name: "Things to ask" })).toBeVisible();
+	await expect(page.getByRole("group", { name: "What should I help you with first?" })).toHaveCount(0);
+});
+
+test("a new bot's row in the sidebar shows its greeting until the chat starts", async ({ page }) => {
+	await openBlank(page);
+	const row = page.getByRole("link", { name: /^Fresh/ }).locator('[data-ref="row-preview"]');
+	await expect(row).toHaveText("Hi, I'm Fresh. What would you like me to do?");
+});

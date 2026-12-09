@@ -434,6 +434,11 @@ export async function isPaused(sql: Sql, accountId: string, botId: string): Prom
 	return (await new AccountState(sql, accountId).sidebar()).bots[botId]?.paused === true;
 }
 
+/** Whether the owner archived the bot: it is out of the sidebar, and other bots neither see it nor reach it. */
+export async function isArchived(sql: Sql, accountId: string, botId: string): Promise<boolean> {
+	return (await new AccountState(sql, accountId).sidebar()).bots[botId]?.archived === true;
+}
+
 /** What a paused bot's would-be senders are told. */
 export const pausedText = (name: string) => `${name} is paused. Resume it to give it work.`;
 
@@ -557,6 +562,11 @@ export async function ownerTexts(sql: Sql, botId: string, now = Date.now()): Pro
 	return ownerWordList(await meta(sql, botId, "owner_words"))
 		.filter((word) => now - word.at <= QUOTE_WINDOW_MS)
 		.map((word) => word.text);
+}
+
+/** When the owner last wrote to this bot (in its chat or a chat app), if ever: where their current task starts. */
+export async function ownerSpokeAt(sql: Sql, botId: string): Promise<number | undefined> {
+	return ownerWordList(await meta(sql, botId, "owner_words")).at(-1)?.at;
 }
 
 function ownerWordList(stored: string | undefined): OwnerWord[] {

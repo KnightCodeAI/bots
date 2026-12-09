@@ -1,0 +1,83 @@
+// A model that sends nothing at all is not left hanging: at 20 seconds the run decides, and switching ends the request
+// as an error a backup model takes over from; a model that answered in time is left alone.
+import { createAssistantMessageEventStream, type MutableModels } from "@knightcode/ai";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { FIRST_OUTPUT_MS, quickToAnswer } from "../src/bots/quick-to-answer.ts";
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+const model = { provider: "fake", id: "slow", name: "Slow model", api: "openai-completions" };
+/** A provider whose stream says nothing until `answerAfterMs` (never when undefined), and notes when it is aborted. */
+const provider = (answerAfterMs: number | undefined, aborted: { value: boolean }) =>
+	({
+		streamSimple: (_model: unknown, _context: unknown, options: { signal: AbortSignal }) => {
+			const stream = createAssistantMessageEventStream();
+			stream.push({ type: "start", partial: {} as never });
+			options.signal.addEventListener("abort", () => {
+				aborted.value = true;
+				stream.end();
+			});
+			if (answerAfterMs !== undefined)
+				setTimeout(() => {
+					stream.push({ type: "text_delta", contentIndex: 0, delta: "Hi", partial: {} as never });
+					stream.end();
+				}, answerAfterMs);
+			return stream;
+		},
+	}) as unknown as MutableModels;
+const read = async (stream: AsyncIterable<{ type: string }>) => {
+	const types: string[] = [];
+	for await (const event of stream) types.push(event.type);
+	return types;
+};
+
+it("ends a silent request as an error when the run switches to a backup", async () => {
+	const aborted = { value: false };
+	const asked: number[] = [];
+	const models = quickToAnswer(provider(undefined, aborted), {
+		onSilent: async (_model, waited) => {
+			asked.push(waited);
+			return "switch";
+		},
+	});
+	const done = read(models.streamSimple(model as never, {} as never, {}) as never);
+	await vi.advanceTimersByTimeAsync(FIRST_OUTPUT_MS + 10);
+	expect(await done).toEqual(["start", "error"]);
+	expect(asked).toEqual([FIRST_OUTPUT_MS]);
+	expect(aborted.value).toBe(true);
+});
+
+it("keeps waiting when there is no backup, and leaves a model that answered in time alone", async () => {
+	const waits = quickToAnswer(provider(FIRST_OUTPUT_MS + 5_000, { value: false }), { onSilent: async () => "wait" });
+	const waited = read(waits.streamSimple(model as never, {} as never, {}) as never);
+	await vi.advanceTimersByTimeAsync(FIRST_OUTPUT_MS + 6_000);
+	expect(await waited).toEqual(["start", "text_delta"]);
+
+	const asked: number[] = [];
+	const quick = quickToAnswer(provider(1_000, { value: false }), {
+		onSilent: async (_model, waited) => {
+			asked.push(waited);
+			return "switch";
+		},
+	});
+	const answered = read(quick.streamSimple(model as never, {} as never, {}) as never);
+	await vi.advanceTimersByTimeAsync(FIRST_OUTPUT_MS + 10);
+	expect(await answered).toEqual(["start", "text_delta"]);
+	expect(asked).toEqual([]);
+});
+
+it("gives a model asked to think hard a minute", async () => {
+	const asked: number[] = [];
+	const models = quickToAnswer(provider(undefined, { value: false }), {
+		onSilent: async (_model, waited) => {
+			asked.push(waited);
+			return "switch";
+		},
+	});
+	const done = read(models.streamSimple(model as never, {} as never, { reasoning: "high" } as never) as never);
+	await vi.advanceTimersByTimeAsync(FIRST_OUTPUT_MS + 10);
+	expect(asked).toEqual([]);
+	await vi.advanceTimersByTimeAsync(60_000);
+	expect(await done).toEqual(["start", "error"]);
+});

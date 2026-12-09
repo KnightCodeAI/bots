@@ -1,5 +1,7 @@
-// Account: who you are (name, email, handle), appearance and time zone, the model new bots start with, sign-in methods
-// and passkeys, where you are signed in, and your data (export, delete). AI providers have their own page.
+// General: who you are (name, email, handle); how bots talk to you (talking style, quick updates, your messages'
+// colour); how the chat works on this device (the send key, sending while a bot works, streaming, links, a sound);
+// appearance and time zone, the model new bots start with, sign-in methods and passkeys, where you are signed in, and
+// your data (export, delete). The plan is on Usage; AI providers have their own page.
 import { confirmWithPasskey } from "../chat/spend.ts";
 import { KeyRound, Trash2 } from "../icons/index.ts";
 import { CopyButton } from "../primitives/CopyButton.tsx";
@@ -12,7 +14,6 @@ import { Select } from "../primitives/Select.tsx";
 import { useToast } from "../primitives/Toast.tsx";
 import { BOTS, useResource, useStore } from "../state/store.ts";
 import { getThemePreference, setThemePreference, type ThemePreference } from "../theme.ts";
-import { PlanCard } from "../usage/Usage.tsx";
 import { formatDay } from "../chat/layout.ts";
 import { usePlatform } from "../platform.ts";
 import { type Prefs, setPref, usePref } from "../prefs.ts";
@@ -23,6 +24,7 @@ import { importAccount, readAccountExport } from "./account-import.ts";
 import { DevicePush } from "./DevicePush.tsx";
 import { SignedInDevices } from "./Devices.tsx";
 import { SettingsCard, SettingsRow, SettingsSection } from "./parts.tsx";
+import { playReplySound } from "../shell/reply-sound.ts";
 
 const ZONES = [
 	"UTC",
@@ -118,7 +120,6 @@ export function Account() {
 	};
 	return (
 		<>
-			<PlanCard />
 			<SettingsSection title="Account">
 				<SettingsCard>
 					<div className="kb-account-card">
@@ -175,6 +176,44 @@ export function Account() {
 							)}
 						</div>
 					</div>
+				</SettingsCard>
+			</SettingsSection>
+			<SettingsSection title="How bots talk to you">
+				<SettingsCard>
+					<SettingsRow
+						first
+						title="Talking style"
+						hint="How every bot sounds when it writes to you. Your instructions to a bot still win."
+						control={
+							<Select
+								label="Talking style"
+								value={account?.talkingStyle ?? "native"}
+								onValueChange={(next) => update({ talkingStyle: next as "native" | "warm" | "casual" })}
+								options={[
+									{ value: "native", label: "Plain" },
+									{ value: "warm", label: "Warm" },
+									{ value: "casual", label: "Casual" },
+								]}
+							/>
+						}
+					/>
+					<SettingsRow
+						title="Quick updates while working"
+						hint="A short note when a bot starts a longer job, and what you'll get. Written in the bot's voice."
+						control={
+							<Toggle
+								label="Quick updates while working"
+								checked={account?.quickUpdates !== false}
+								disabled={!account}
+								onCheckedChange={(next) => update({ quickUpdates: next })}
+							/>
+						}
+					/>
+					<SettingsRow
+						title="Your messages"
+						hint="The colour of what you send in a bot's chat."
+						control={<BubbleColor />}
+					/>
 				</SettingsCard>
 			</SettingsSection>
 			<SettingsSection title="Appearance">
@@ -234,10 +273,19 @@ export function Account() {
 			</SettingsSection>
 			<SettingsSection title="Chat">
 				<SettingsCard>
-					<PrefRow
+					<ChoiceRow
 						name="sendWithEnter"
-						title="Send with Enter"
-						hint="Off: Enter starts a new line and Ctrl+Enter sends."
+						title="Send messages with"
+						hint="The key that sends. The other starts a new line."
+						on="Enter"
+						off="Ctrl+Enter"
+					/>
+					<ChoiceRow
+						name="waitWhileBusy"
+						title="Sending while a bot works"
+						hint="What happens to a message you send while a bot is busy."
+						on="Send it when the bot is done"
+						off="Add it to what the bot is doing"
 					/>
 					<PrefRow
 						name="streamReplies"
@@ -253,6 +301,12 @@ export function Account() {
 						name="modelInComposer"
 						title="Model in the message box"
 						hint="Show the bot's model and thinking beside Send in a chat with one bot, and change them there."
+					/>
+					<PrefRow
+						name="replySound"
+						title="Sound when a bot answers"
+						hint="A short sound when a reply finishes in a chat you are not looking at."
+						onChange={(next) => next && playReplySound()}
 					/>
 				</SettingsCard>
 			</SettingsSection>
@@ -389,13 +443,83 @@ function DeleteAccount({ handle, onClose }: { handle: string; onClose: () => voi
 }
 
 /** One of this browser's preferences as a switch. */
-function PrefRow({ name, title, hint }: { name: keyof Prefs; title: string; hint: string }) {
+function PrefRow({
+	name,
+	title,
+	hint,
+	onChange,
+}: {
+	name: keyof Prefs;
+	title: string;
+	hint: string;
+	/** Also run when the switch changes (the reply sound plays once as it is turned on). */
+	onChange?: (next: boolean) => void;
+}) {
 	const value = usePref(name);
 	return (
 		<SettingsRow
 			title={title}
 			hint={hint}
-			control={<Toggle label={title} checked={value} onCheckedChange={(next) => setPref(name, next)} />}
+			control={
+				<Toggle
+					label={title}
+					checked={value}
+					onCheckedChange={(next) => {
+						setPref(name, next);
+						onChange?.(next);
+					}}
+				/>
+			}
+		/>
+	);
+}
+
+/** Two choices for one of this browser's switches, as a picker: `on` is the preference set, `off` not. */
+function ChoiceRow({
+	name,
+	title,
+	hint,
+	on,
+	off,
+}: {
+	name: keyof Prefs;
+	title: string;
+	hint: string;
+	on: string;
+	off: string;
+}) {
+	const value = usePref(name);
+	return (
+		<SettingsRow
+			title={title}
+			hint={hint}
+			control={
+				<Select
+					label={title}
+					value={value ? "on" : "off"}
+					onValueChange={(next) => setPref(name, next === "on")}
+					options={[
+						{ value: "on", label: on },
+						{ value: "off", label: off },
+					]}
+				/>
+			}
+		/>
+	);
+}
+
+/** The owner's own messages in the bot's colour, or a neutral one. */
+function BubbleColor() {
+	const neutral = usePref("neutralBubbles");
+	return (
+		<Select
+			label="Your messages"
+			value={neutral ? "neutral" : "bot"}
+			onValueChange={(next) => setPref("neutralBubbles", next === "neutral")}
+			options={[
+				{ value: "bot", label: "The bot's colour" },
+				{ value: "neutral", label: "Neutral" },
+			]}
 		/>
 	);
 }

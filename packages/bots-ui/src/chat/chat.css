@@ -397,28 +397,82 @@
 	border-radius: 18px 6px 18px 18px;
 }
 
+/* A reply's prose: 15/20 like the bubble, blocks 10px
+   apart, a heading 18px from what comes before it, lists tight with quieter markers, and code, quotes and rules drawn in
+   washes of the text's own colour, so they sit as well in the owner's coloured bubble as in a bot's grey one. */
 .kb-prose {
 	display: flex;
 	flex-direction: column;
-	gap: var(--kb-space-10);
-	line-height: var(--kb-line-height-lg);
+	line-height: var(--kb-line-height-md);
 }
 .kb-prose > * {
 	margin: 0;
+}
+.kb-prose > * + * {
+	margin-top: var(--kb-space-10);
+}
+.kb-prose :is(strong, b) {
+	font-weight: var(--kb-font-weight-semibold);
+}
+.kb-prose :is(h1, h2, h3, h4, h5, h6) {
+	font-size: inherit;
+	line-height: 22px;
+	font-weight: var(--kb-font-weight-semibold);
+}
+.kb-prose h1 {
+	font-size: 22px;
+	line-height: 28px;
+	letter-spacing: -0.012em;
+}
+.kb-prose h2 {
+	font-size: 17px;
+	line-height: 24px;
+	letter-spacing: -0.008em;
+}
+.kb-prose h6 {
+	color: var(--kb-color-text-secondary);
+}
+.kb-prose > * + :is(h2, h3, h4, h5, h6) {
+	margin-top: 18px;
 }
 .kb-prose ul,
 .kb-prose ol {
 	padding-inline-start: 20px;
 }
+.kb-prose li::marker {
+	color: color-mix(in oklch, currentColor 56%, transparent);
+}
 .kb-prose li + li {
 	margin-top: var(--kb-space-4);
 }
+/* A loose list's items and a quote hold paragraphs: they keep the list's or the prose's spacing, not a browser's. */
+.kb-prose :is(li, blockquote) > * {
+	margin: 0;
+}
+.kb-prose li > * + * {
+	margin-top: var(--kb-space-4);
+}
+.kb-prose blockquote > * + * {
+	margin-top: var(--kb-space-10);
+}
+.kb-prose li > :is(ul, ol) {
+	padding-inline-start: 16px;
+}
+.kb-prose li > ul {
+	list-style-type: circle;
+}
+.kb-prose li > input[type="checkbox"] {
+	margin: 0 6px 0 0;
+	vertical-align: -2px;
+}
 .kb-prose code {
-	padding: 1px 4px;
+	padding: 0.1em 0.35em;
 	border-radius: 4px;
-	background-color: var(--kb-color-fill-active);
+	background-color: color-mix(in oklch, currentColor 7%, transparent);
 	font-family: var(--kb-font-mono);
-	font-size: 0.9em;
+	font-size: 0.875em;
+	-webkit-box-decoration-break: clone;
+	box-decoration-break: clone;
 }
 .kb-prose pre {
 	padding: var(--kb-space-10) var(--kb-space-12);
@@ -431,34 +485,32 @@
 .kb-prose pre code {
 	padding: 0;
 	background: none;
+	font-size: inherit;
 }
 .kb-prose blockquote {
-	padding-inline-start: var(--kb-space-10);
-	border-inline-start: 2px solid var(--kb-color-border-strong);
-	color: var(--kb-color-text-secondary);
+	position: relative;
+	padding: 2px 2px 2px 12px;
 }
-.kb-prose table {
-	border-collapse: collapse;
-	font-size: var(--kb-font-size-md);
-	line-height: var(--kb-line-height-md);
+.kb-prose blockquote::before {
+	content: "";
+	position: absolute;
+	inset-block: 2px;
+	inset-inline-start: 2px;
+	width: 2px;
+	border-radius: 9999px;
+	background-color: color-mix(in oklch, currentColor 24%, transparent);
 }
-.kb-prose th,
-.kb-prose td {
-	padding: var(--kb-space-4) var(--kb-space-10);
-	border-bottom: 1px solid var(--kb-color-border);
-	text-align: start;
+.kb-prose hr {
+	height: 0;
+	border: 0;
+	border-top: 1px solid color-mix(in oklch, currentColor 12%, transparent);
 }
-.kb-prose th {
-	color: var(--kb-color-text-secondary);
-	font-weight: var(--kb-font-weight-medium);
-}
-/* A code block: a header with its language and Copy over the code. A table: its copy buttons in a quiet row under
-   it. The buttons stay visible, so nothing appears or moves on hover. */
+/* A code block: a header with its language and Copy over the code. */
 .kb-codeblock {
 	min-width: 0;
 	overflow: hidden;
 	border-radius: var(--kb-radius-md);
-	background-color: var(--kb-color-fill);
+	background-color: color-mix(in oklch, currentColor 4%, transparent);
 }
 .kb-prose .kb-codeblock pre {
 	margin: 0;
@@ -481,22 +533,74 @@
 .kb-codeblock__bar .kb-copy {
 	margin-inline-start: auto;
 }
+/* A table is a card on the surface answer cards use: a header band over rows split by hairlines, as wide as its
+   columns need. Figures line up on the right. Its copy buttons wait in a gutter beside it, shown on hover or focus
+   (always on touch screens), so they never cover a column and leave no gap under it. */
 .kb-table {
+	position: relative;
 	display: flex;
-	flex-direction: column;
 	align-items: flex-start;
-	gap: var(--kb-space-2);
+	gap: var(--kb-space-4);
 	min-width: 0;
 	max-width: 100%;
+}
+.kb-table__card {
+	min-width: min(100%, 18rem);
+	max-width: 100%;
+	overflow: hidden;
+	border: 1px solid var(--kb-color-border-faint);
+	border-radius: var(--kb-radius-menu);
+	box-shadow: var(--kb-shadow-bubble);
+	background-color: var(--kb-color-surface);
+	color: var(--kb-color-text);
 }
 .kb-table__scroll {
 	max-width: 100%;
 	overflow-x: auto;
 }
-.kb-table__bar {
+.kb-prose .kb-table table {
+	width: 100%;
+	border-collapse: separate;
+	border-spacing: 0;
+	font-size: var(--kb-font-size-md);
+	line-height: var(--kb-line-height-md);
+	font-variant-numeric: tabular-nums;
+}
+.kb-prose .kb-table th,
+.kb-prose .kb-table td {
+	padding: 9px 14px;
+	border: 0;
+	text-align: start;
+	vertical-align: top;
+}
+.kb-prose .kb-table th {
+	padding-block: 7px;
+	background-color: color-mix(in oklch, var(--kb-color-text) 4%, var(--kb-color-surface));
+	color: var(--kb-color-text-secondary);
+	font-size: var(--kb-font-size-sm);
+	font-weight: var(--kb-font-weight-medium);
+	vertical-align: bottom;
+	white-space: nowrap;
+}
+.kb-prose .kb-table td {
+	border-top: 1px solid var(--kb-color-border-faint);
+}
+.kb-table__tools {
 	display: flex;
+	flex: none;
+	flex-direction: column;
 	gap: var(--kb-space-2);
-	margin-inline-start: calc(var(--kb-space-6) * -1);
+	padding-top: var(--kb-space-2);
+}
+@media (hover: hover) {
+	.kb-table__tools {
+		opacity: 0;
+		transition: opacity 150ms ease;
+	}
+	.kb-table:hover .kb-table__tools,
+	.kb-table:focus-within .kb-table__tools {
+		opacity: 1;
+	}
 }
 .kb-copy {
 	display: inline-flex;
@@ -527,6 +631,13 @@
 }
 .kb-copy[data-copied] {
 	color: var(--kb-color-text);
+}
+.kb-copy--icon {
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	border-radius: var(--kb-radius-sm);
 }
 .kb-prose a {
 	color: inherit;
@@ -753,7 +864,49 @@
 	border-radius: var(--kb-radius-composer);
 	background-color: var(--kb-color-surface);
 	box-shadow: var(--kb-shadow-composer);
-	transition: border-color var(--kb-duration-hover);
+	/* The bar's spring: its height and its rounding ease on it as a draft grows or a reply strip opens. */
+	--kb-composer-spring: linear(
+		0,
+		0.01588 2%,
+		0.05618 4%,
+		0.11201 6%,
+		0.1768 8%,
+		0.2458 10%,
+		0.31562 12%,
+		0.38392 14%,
+		0.44914 16%,
+		0.51029 18%,
+		0.56683 20%,
+		0.61852 22%,
+		0.66534 24%,
+		0.70743 26%,
+		0.74501 28%,
+		0.77838 30%,
+		0.80788 32%,
+		0.83383 34%,
+		0.85658 36%,
+		0.87645 38%,
+		0.89376 40%,
+		0.92183 44%,
+		0.94282 48%,
+		0.95838 52%,
+		0.96984 56%,
+		0.97823 60%,
+		0.98435 64%,
+		0.98878 68%,
+		0.99198 72%,
+		0.99594 80%,
+		0.99829 90%,
+		1 100%
+	);
+	transition:
+		border-color var(--kb-duration-hover),
+		border-radius 300ms var(--kb-composer-spring);
+}
+@media (prefers-reduced-motion: reduce) {
+	.kb-composer {
+		transition: border-color var(--kb-duration-hover);
+	}
 }
 /* The transcript scrolls under the dock: from the composer's middle down it is blank page, not messages. Starting at
    the middle keeps the top corners open, so messages show around the curve (as the reference does) instead of being
@@ -795,7 +948,7 @@
 	flex-direction: column;
 	justify-content: flex-end;
 	overflow: clip;
-	transition: height var(--kb-duration-pane) var(--kb-ease-spring);
+	transition: height 300ms var(--kb-composer-spring);
 }
 @media (prefers-reduced-motion: reduce) {
 	.kb-composer__frame {
@@ -818,7 +971,8 @@
 .kb-composer__field {
 	flex: 1;
 	min-height: 20px;
-	max-height: 240px;
+	/* About seven lines, then the draft scrolls inside the bar. */
+	max-height: 9rem;
 	margin: 11px 0;
 	padding: 0;
 	overflow-y: auto;
@@ -892,8 +1046,11 @@
 	background: var(--kb-color-surface-hover, rgb(127 127 127 / 0.12));
 	color: var(--kb-color-text);
 }
+/* The bar's round buttons: the small controls (the +, the mic beside Send, Discard) are a faint fill with
+   a hairline ring; the one in Send's place is solid. A press eases them a little smaller. */
 .kb-composer-button {
 	display: inline-flex;
+	flex: none;
 	align-items: center;
 	justify-content: center;
 	width: 28px;
@@ -901,38 +1058,82 @@
 	padding: 0;
 	border: 0;
 	border-radius: var(--kb-radius-full);
-	background-color: var(--kb-color-fill);
-	box-shadow: var(--kb-shadow-control);
-	color: var(--kb-color-text-tertiary);
+	background-color: color-mix(in srgb, var(--kb-color-text) 6%, transparent);
+	box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--kb-color-text) 8%, transparent);
+	color: color-mix(in srgb, var(--kb-color-text) 56%, transparent);
 	font-size: var(--kb-font-size-root);
 	cursor: pointer;
 	transition:
-		color var(--kb-duration-fast),
-		background-color var(--kb-duration-fast),
-		transform var(--kb-duration-press) var(--kb-ease-out);
+		color 100ms ease,
+		background-color 100ms ease,
+		filter 100ms ease,
+		transform 50ms cubic-bezier(0.165, 0.84, 0.44, 1);
 }
-.kb-composer-button:hover {
+.kb-composer-button:hover:not(:disabled) {
+	background-color: color-mix(in srgb, var(--kb-color-text) 10%, transparent);
 	color: var(--kb-color-text);
 }
-.kb-composer-button:active {
-	transform: scale(0.94);
+.kb-composer-button:active:not(:disabled) {
+	transform: scale(0.98);
+}
+.kb-composer-button[data-composer-send]:active:not(:disabled) {
+	transform: scale(0.96);
 }
 .kb-composer-button--primary {
 	background-color: var(--kb-color-inverse);
 	box-shadow: none;
 	color: var(--kb-color-text-inverted);
 }
-.kb-composer-button--primary:hover {
+.kb-composer-button--primary:hover:not(:disabled) {
+	background-color: var(--kb-color-inverse);
 	color: var(--kb-color-text-inverted);
+	filter: brightness(0.88);
 }
-/* Nothing to send yet: Send recedes to a quiet fill, so it does not look ready before there is a message. */
-.kb-composer-button--primary:disabled {
-	background-color: var(--kb-color-fill-strong);
-	color: var(--kb-color-text-disabled);
+/* Done while listening: the ink itself, so it reads as the end of talking rather than as Send. */
+.kb-composer-button--ink,
+.kb-composer-button--ink:hover:not(:disabled) {
+	background-color: var(--kb-color-text);
+	box-shadow: none;
+	color: var(--kb-color-page);
+}
+.kb-composer-button--ink:hover:not(:disabled) {
+	background-color: color-mix(in srgb, var(--kb-color-text) 88.5%, var(--kb-color-surface));
+}
+.kb-composer-button:disabled {
+	opacity: 0.4;
 	cursor: default;
 }
-.kb-composer-button:disabled:active {
-	transform: none;
+/* Stop's square, small and softly cornered. */
+.kb-composer-stop {
+	display: block;
+	width: 10px;
+	height: 10px;
+	border-radius: 2.5px;
+	background-color: currentColor;
+}
+/* The glyph in Send's place springs in when it changes (the mic for Send and back, Stop, Done). */
+[data-glyph-swap] .kb-composer-glyph {
+	animation: kb-composer-glyph-in 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes kb-composer-glyph-in {
+	from {
+		opacity: 0;
+		transform: scale(0.5);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.kb-composer-button:active:not(:disabled),
+	.kb-composer-button[data-composer-send]:active:not(:disabled) {
+		transform: none;
+	}
+	[data-glyph-swap] .kb-composer-glyph {
+		animation-name: kb-composer-glyph-fade;
+	}
+}
+@keyframes kb-composer-glyph-fade {
+	from {
+		opacity: 0;
+	}
 }
 /* On touch screens the 28px circles keep their look but take a 44px-tall target; sideways only 4px each way, since
    neighbouring buttons sit 8px apart and their targets must not overlap. */
@@ -1086,12 +1287,12 @@
 	}
 }
 
-/* Replying: the strip tops the field, the field spans the card, and the controls drop to their own row. */
-/* Replying, the composer is a little taller and rounder (measured: radius 18, 114px). */
-.kb-composer--replying {
+/* A long draft, a reply or a quote: the field spans the bar, the buttons drop to a row of their own below it, and the
+   bar rounds less (18px). */
+.kb-composer--stacked {
 	border-radius: var(--kb-radius-bubble);
 }
-.kb-composer--replying .kb-composer__pad {
+.kb-composer--stacked .kb-composer__pad {
 	padding: 0 12px 32.9px;
 }
 .kb-composer--replying .kb-composer__context {
@@ -2074,6 +2275,22 @@
 .kb-video--loading {
 	aspect-ratio: 16 / 10;
 }
+/* A voice note: the browser's own player, as wide as a short message. */
+.kb-audio {
+	width: min(320px, 100%);
+	margin: var(--kb-space-4) 0;
+}
+.kb-audio audio {
+	display: block;
+	width: 100%;
+	height: 40px;
+}
+.kb-audio__loading {
+	display: block;
+	height: 40px;
+	border-radius: var(--kb-radius-full);
+	background: var(--kb-color-fill);
+}
 .kb-preview video {
 	display: block;
 	width: 100%;
@@ -2756,7 +2973,7 @@
 	border: 0;
 	font: inherit;
 	font-size: var(--kb-font-size-lg);
-	line-height: var(--kb-line-height-lg);
+	line-height: var(--kb-line-height-md);
 	text-align: start;
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
@@ -2815,7 +3032,7 @@
 	scale: 1;
 	filter: none;
 }
-/* Secondary beside Send: a ghost, so the filled Send is the only weight in the corner and neither reads as smaller. */
+/* The history button (off the bar for now): a ghost beside Send. */
 .kb-composer-button--history {
 	background-color: transparent;
 	box-shadow: none;
@@ -2825,9 +3042,35 @@
 .kb-composer-button--history[aria-expanded="true"] {
 	background-color: var(--kb-color-fill);
 }
-.kb-composer-button--history:disabled {
+
+/* Talking to the box: the voice scrolls in from the right as bars in the text's
+   colour, with "Listening…" or "Transcribing…" at the end, in the field's place and on its line. */
+.kb-voice-strip {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: var(--kb-space-12);
+	min-width: 0;
+	height: 20px;
+	margin: 11px 0;
+}
+.kb-voice-wave {
+	flex: 1;
+	min-width: 0;
+	height: 20px;
+	color: var(--kb-color-text);
+	/* The oldest bars fade out at the left rather than being cut. */
+	mask-image: linear-gradient(to right, transparent, #000 48px);
+}
+.kb-voice-strip[data-voice="finishing"] .kb-voice-wave {
 	opacity: 0.4;
-	cursor: default;
+	transition: opacity 200ms ease;
+}
+.kb-voice-strip__said {
+	flex: none;
+	color: var(--kb-color-text-secondary);
+	font-size: var(--kb-font-size-sm);
+	font-variant-numeric: tabular-nums;
 }
 /* Prepared work behind a nudge: the full draft as written, wrapped. */
 .kb-prepared__draft {
@@ -2916,6 +3159,26 @@
 }
 .kb-entry__pieces > .kb-acard {
 	width: min(480px, 80%);
+}
+/* A reply's table, on its own: as wide as its columns, up to the transcript's width less the gutter its copy buttons
+   and the message actions need. */
+.kb-entry__pieces > .kb-reply-table {
+	max-width: calc(100% - 44px);
+}
+.kb-bubble.kb-bubble--bare:has(> .kb-reply-table) {
+	width: fit-content;
+	max-width: calc(100% - 82px);
+}
+/* One to three emoji and nothing else: large, with no bubble round them. */
+.kb-bubble.kb-bubble--emoji {
+	padding: 0;
+	background: none;
+	box-shadow: none;
+	font-size: 40px;
+	line-height: 48px;
+}
+.kb-bubble--emoji .kb-prose {
+	line-height: inherit;
 }
 .kb-bubble.kb-bubble--bare {
 	display: flex;
@@ -3633,4 +3896,237 @@ a.kb-acard__item:active,
 }
 .kb-card-actions:not(.kb-secret-form) .kb-secret-buttons {
 	flex: none;
+}
+
+/* A voice call: a pill in the message box's place, with the bot's face, the voice, what is
+   happening now, mute and hang up; what the owner said last sits above it. */
+.kb-call {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--kb-space-8);
+}
+.kb-call__heard {
+	max-width: min(var(--kb-layout-transcript), 100%);
+	margin: 0;
+	padding: var(--kb-space-4) var(--kb-space-12);
+	border-radius: var(--kb-radius-full);
+	background: var(--kb-color-surface);
+	color: var(--kb-color-text-secondary);
+	font-size: var(--kb-font-size-sm);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.kb-call__heard-label {
+	color: var(--kb-color-text-tertiary);
+}
+.kb-call__pill {
+	display: flex;
+	align-items: center;
+	gap: var(--kb-space-12);
+	width: 100%;
+	max-width: var(--kb-layout-transcript);
+	min-height: 58px;
+	padding: var(--kb-space-8) var(--kb-space-8) var(--kb-space-8) var(--kb-space-12);
+	border: 1px solid var(--kb-color-border);
+	border-radius: var(--kb-radius-composer);
+	background-color: var(--kb-color-surface);
+	box-shadow: var(--kb-shadow-composer);
+}
+.kb-call__wave {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	min-width: 0;
+	height: 28px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+}
+.kb-call__wave:not(:disabled) {
+	cursor: pointer;
+}
+.kb-call__wave .kb-voice-wave {
+	height: 24px;
+}
+.kb-call[data-phase="thinking"] .kb-voice-wave,
+.kb-call[data-phase="hearing"] .kb-voice-wave {
+	opacity: 0.4;
+}
+.kb-call__status {
+	flex: none;
+	max-width: 40%;
+	overflow: hidden;
+	color: var(--kb-color-text-secondary);
+	font-size: var(--kb-font-size-sm);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.kb-call[data-phase="error"] .kb-call__status {
+	flex: 1;
+	max-width: none;
+	color: var(--kb-color-danger, #d64545);
+	white-space: normal;
+}
+/* Hang up: the handset turned down, on red. */
+.kb-composer-button.kb-call__end {
+	background-color: var(--kb-color-danger, #d64545);
+	box-shadow: none;
+	color: #fff;
+}
+.kb-composer-button.kb-call__end:hover {
+	color: #fff;
+	filter: brightness(0.92);
+}
+.kb-call__end svg {
+	transform: rotate(135deg);
+}
+
+/* The mic and Send wear the bot's colour, as the owner's bubbles in its chat do; a group chat keeps the ink. */
+.kb-composer[data-bot-color="brown"] .kb-composer-button--primary:not(:disabled) {
+	background-color: var(--kb-bubble-user-brown);
+	color: var(--kb-bubble-user-text);
+}
+.kb-composer[data-bot-color="red"] .kb-composer-button--primary:not(:disabled) {
+	background-color: var(--kb-bubble-user-red);
+	color: var(--kb-bubble-user-text);
+}
+.kb-composer[data-bot-color="orange"] .kb-composer-button--primary:not(:disabled) {
+	background-color: var(--kb-bubble-user-orange);
+	color: var(--kb-bubble-user-text);
+}
+.kb-composer[data-bot-color="yellow"] .kb-composer-button--primary:not(:disabled) {
+	background-color: var(--kb-bubble-user-yellow);
+	color: var(--kb-bubble-user-text);
+}
+.kb-composer[data-bot-color="green"] .kb-composer-button--primary:not(:disabled) {
+	background-color: var(--kb-bubble-user-green);
+	color: var(--kb-bubble-user-text);
+}
+.kb-composer[data-bot-color="cyan"] .kb-composer-button--primary:not(:disabled) {
+	background-color: var(--kb-bubble-user-cyan);
+	color: var(--kb-bubble-user-text);
+}
+.kb-composer[data-bot-color="blue"] .kb-composer-button--primary:not(:disabled) {
+	background-color: var(--kb-bubble-user-blue);
+	color: var(--kb-bubble-user-text);
+}
+.kb-composer[data-bot-color="violet"] .kb-composer-button--primary:not(:disabled) {
+	background-color: var(--kb-bubble-user-violet);
+	color: var(--kb-bubble-user-text);
+}
+.kb-composer[data-bot-color="magenta"] .kb-composer-button--primary:not(:disabled) {
+	background-color: var(--kb-bubble-user-magenta);
+	color: var(--kb-bubble-user-text);
+}
+
+/* A new bot's first question: the question card's look, with a close button beside its title. */
+.kb-setup-card {
+	margin-top: var(--kb-space-8);
+	margin-left: calc(32px + var(--kb-space-10));
+}
+.kb-setup-card__head {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--kb-space-8);
+	padding: 14px var(--kb-space-12) var(--kb-space-4) var(--kb-space-16);
+}
+.kb-setup-card__head .kb-msg-card__question {
+	flex: 1;
+	min-width: 0;
+	font-weight: var(--kb-font-weight-semibold);
+}
+.kb-setup-card__close {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 24px;
+	border: 0;
+	border-radius: var(--kb-radius-full, 999px);
+	background: none;
+	color: var(--kb-color-text-secondary);
+	cursor: pointer;
+}
+@media (hover: hover) {
+	.kb-setup-card__close:hover {
+		background-color: var(--kb-color-fill);
+		color: var(--kb-color-text);
+	}
+	.kb-setup-card .kb-answer:not(:disabled):hover {
+		background-color: var(--kb-color-fill);
+	}
+}
+.kb-setup-card .kb-answer:disabled {
+	cursor: default;
+}
+.kb-setup-card .kb-answer:disabled:not([aria-pressed="true"]) {
+	color: var(--kb-color-text-secondary);
+}
+.kb-intro__bot--more {
+	margin-top: var(--kb-space-8);
+	margin-left: calc(32px + var(--kb-space-10));
+}
+
+/* The owner chose a neutral colour for their own messages (Settings, General), whatever the bot's colour. */
+:root[data-bubbles="neutral"] .kb-entry--user .kb-bubble[data-bot-color] {
+	background-color: var(--kb-bubble-user-default);
+}
+
+/* A notice about this chat, as a strip above the message box (ChatNotice): the paused bar's look, a mark in the
+   notice's tone, the headline and its detail on one line, and a close button. */
+.kb-chat-notice {
+	padding-right: var(--kb-space-8);
+}
+.kb-chat-notice__mark {
+	display: flex;
+	flex: none;
+	color: var(--kb-color-text-tertiary);
+}
+.kb-chat-notice[data-tone="warning"] .kb-chat-notice__mark {
+	color: #aa6300;
+}
+.kb-chat-notice[data-tone="error"] .kb-chat-notice__mark {
+	color: var(--kb-color-danger);
+}
+.kb-chat-notice[data-tone="success"] .kb-chat-notice__mark {
+	color: #00854a;
+}
+.kb-chat-notice__text {
+	flex: 1;
+	min-width: 0;
+}
+.kb-chat-notice__title {
+	color: var(--kb-color-text);
+}
+.kb-chat-notice__detail {
+	margin-left: var(--kb-space-6);
+	color: var(--kb-color-text-tertiary);
+}
+.kb-chat-notice__action,
+.kb-chat-notice__close {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	height: 26px;
+	padding: 0 var(--kb-space-8);
+	border: 0;
+	border-radius: var(--kb-radius-full);
+	background: transparent;
+	color: var(--kb-color-text-secondary);
+	font: inherit;
+	cursor: pointer;
+}
+.kb-chat-notice__close {
+	width: 26px;
+	padding: 0;
+}
+.kb-chat-notice__action:hover,
+.kb-chat-notice__close:hover {
+	background-color: color-mix(in srgb, var(--kb-color-text) 6%, transparent);
+	color: var(--kb-color-text);
 }

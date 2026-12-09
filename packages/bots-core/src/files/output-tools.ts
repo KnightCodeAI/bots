@@ -18,8 +18,11 @@ export function botOutput(store: FileStore, accountId: string, botId: string): S
 		putFile(store, accountId, { name, ...(mime ? { mime } : {}), kind: "bot-output", botId }, bytes);
 }
 
-/** Puts saved files in the chat, as the bot's message with them attached. */
-export type PostFiles = (text: string, files: FileRef[]) => Promise<void>;
+/**
+ * Puts saved files in the chat, as the bot's message with them attached. `from` names the conversation whose run posts
+ * them, where the caller knows it.
+ */
+export type PostFiles = (text: string, files: FileRef[], from?: { conversationId: string }) => Promise<void>;
 
 const say = (value: string, isError = false) => ({
 	output: [{ type: "text" as const, text: value }],
@@ -116,6 +119,43 @@ export function shareFileTool(input: {
 			return say(
 				`Shared ${files.map((file) => file.name).join(", ")} in the chat. Do not repeat their contents unless asked.`,
 			);
+		},
+	}) as ToolRegistration;
+}
+
+/** The longest voice note, in characters of what is said. */
+export const VOICE_NOTE_MAX = 1_000;
+
+/**
+ * send_voice_note: a short spoken message in the owner's chosen voice, saved to their files and
+ * posted in the chat, where it plays in place. `speak` gives MP3 bytes, or why it cannot.
+ */
+export function voiceNoteTool(input: {
+	speak(text: string): Promise<Uint8Array | { error: string }>;
+	save: SaveOutput;
+	post: PostFiles;
+}): ToolRegistration {
+	return defineTool({
+		name: "send_voice_note",
+		description:
+			"Send the owner a voice note: a short spoken message in their chosen voice, posted in the chat. Write it as words to be said, exactly as they should sound, with no lists, links or formatting meant for screens; do not repeat them in your reply. Use it when the owner asks for one, or for warmth or tone a written line cannot carry; use text otherwise.",
+		deferred: true,
+		parameters: obj({ text: str({ description: `What to say, at most ${VOICE_NOTE_MAX} characters` }) }),
+		execute: async ({ text }, api) => {
+			const said = text.trim();
+			if (!said) return say("Give the words to say.", true);
+			if (said.length > VOICE_NOTE_MAX)
+				return say(`A voice note says at most ${VOICE_NOTE_MAX} characters; make it shorter.`, true);
+			const spoken = await input.speak(said);
+			if ("error" in spoken) return say(`No voice note was sent: ${spoken.error} Answer in text.`, true);
+			const file = await input.save({
+				name: `Voice note ${new Date().toISOString().slice(0, 16).replace("T", " ")}.mp3`,
+				mime: "audio/mpeg",
+				bytes: spoken,
+			});
+			// Which run said it decides which chat app hears it, so the note names its conversation.
+			await input.post("", [file], { conversationId: String(api.conversationId) });
+			return say("Sent: it plays in the chat. Do not write its words out again.");
 		},
 	}) as ToolRegistration;
 }

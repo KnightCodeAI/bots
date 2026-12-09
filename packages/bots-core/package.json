@@ -37,6 +37,7 @@
 		"./skills": "./src/skills/index.ts",
 		"./threads": "./src/threads/index.ts",
 		"./vault": "./src/vault/index.ts",
+		"./voice": "./src/voice/index.ts",
 		"./web": "./src/web/index.ts"
 	},
 	"dependencies": {

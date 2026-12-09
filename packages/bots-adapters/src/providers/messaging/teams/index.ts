@@ -9,6 +9,7 @@ import {
 	type ChannelSender,
 	type ChatAppMessage,
 	chatAddress,
+	type InboundAttachment,
 	splitMarkdown,
 } from "@knightcode/bots-core/channels";
 import type { Database } from "@knightcode/bots-ports";
@@ -36,7 +37,33 @@ type Activity = {
 	conversation: { id: string; conversationType?: string; name?: string; tenantId?: string };
 	entities?: { type: string; mentioned?: { id: string } }[];
 	channelData?: { team?: { name?: string }; channel?: { name?: string } };
+	attachments?: {
+		contentType: string;
+		contentUrl?: string;
+		name?: string;
+		/** A file sent in a personal chat: a download address that needs no token. */
+		content?: { downloadUrl?: string; fileType?: string };
+	}[];
 };
+
+/** The file type a name or Teams' file type suggests. */
+const MIMES: Record<string, string> = {
+	pdf: "application/pdf",
+	png: "image/png",
+	jpg: "image/jpeg",
+	jpeg: "image/jpeg",
+	gif: "image/gif",
+	txt: "text/plain",
+	csv: "text/csv",
+	docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+	xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+	pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+	mp3: "audio/mpeg",
+	m4a: "audio/mp4",
+	wav: "audio/wav",
+};
+const mimeOf = (name: string, type?: string) =>
+	MIMES[(type ?? name.split(".").pop() ?? "").toLowerCase()] ?? "application/octet-stream";
 
 export function teams(config: TeamsConfig, database: Database) {
 	const openIdUrl = config.openIdUrl ?? "https://login.botframework.com/v1/.well-known/openidconfiguration";
@@ -108,12 +135,69 @@ export function teams(config: TeamsConfig, database: Database) {
 							},
 						],
 					}).catch(() => undefined);
+				// Teams bots cannot attach sound inline: a voice note is said in words.
+				let missed = 0;
+				for (const audio of message.audio ?? []) {
+					const said = await post(link.externalChat, { text: audio.fallback }).catch(() => undefined);
+					if (!said?.ok) missed++;
+				}
+				if (missed && !message.text.trim() && !message.images?.length)
+					return { ok: false, error: "the voice note did not get through", retryable: true };
 			} catch (error) {
 				return { ok: false, error: error instanceof Error ? error.message : String(error), retryable: true };
 			}
 			return { ok: true, ...(first ? { messageId: first } : {}) };
 		},
 	};
+
+	/**
+	 * A message's files: one sent in a personal chat comes with its own download address; a picture pasted into the
+	 * message is fetched with the app's token, which goes only to the Teams service the message came from.
+	 */
+	const filesOf = (activity: Activity): InboundAttachment[] =>
+		(activity.attachments ?? []).flatMap((attachment): InboundAttachment[] => {
+			const download = attachment.content?.downloadUrl;
+			if (attachment.contentType === "application/vnd.microsoft.teams.file.download.info" && download) {
+				const name = attachment.name ?? "Teams file";
+				return [
+					{
+						name,
+						mime: mimeOf(name, attachment.content?.fileType),
+						load: async () => {
+							const response = await fetch(download, { signal: AbortSignal.timeout(60_000) });
+							if (!response.ok) throw new Error(`Teams answered ${response.status}`);
+							return new Uint8Array(await response.arrayBuffer());
+						},
+					},
+				];
+			}
+			const url = attachment.contentUrl;
+			if (!url || !/^(image|audio|video)\//.test(attachment.contentType)) return [];
+			const sameService = (() => {
+				try {
+					return new URL(url).origin === new URL(activity.serviceUrl).origin;
+				} catch {
+					return false;
+				}
+			})();
+			if (!sameService && !url.startsWith("https://")) return [];
+			return [
+				{
+					name:
+						attachment.name ??
+						`Teams ${attachment.contentType.split("/")[0]}.${attachment.contentType.split("/")[1] ?? "bin"}`,
+					mime: attachment.contentType,
+					load: async () => {
+						const response = await fetch(url, {
+							...(sameService ? { headers: { authorization: `Bearer ${await token()}` } } : {}),
+							signal: AbortSignal.timeout(60_000),
+						});
+						if (!response.ok) throw new Error(`Teams answered ${response.status}`);
+						return new Uint8Array(await response.arrayBuffer());
+					},
+				},
+			];
+		});
 
 	return {
 		sender,
@@ -136,7 +220,8 @@ export function teams(config: TeamsConfig, database: Database) {
 					String(claims.serviceurl).replace(/\/$/, "") !== activity.serviceUrl?.replace(/\/$/, ""))
 			)
 				return undefined;
-			if (activity.type !== "message" || !activity.text) return [];
+			const files = filesOf(activity);
+			if (activity.type !== "message" || (!activity.text && !files.length)) return [];
 			const group =
 				activity.conversation.conversationType !== undefined && activity.conversation.conversationType !== "personal";
 			const person = `user:${activity.from.aadObjectId ?? activity.from.id}`;
@@ -150,10 +235,11 @@ export function teams(config: TeamsConfig, database: Database) {
 					channel: "teams",
 					externalChat: group ? conversationId : person,
 					externalUser: person,
-					text: activity.text
+					text: (activity.text ?? "")
 						.replace(/<at>[^<]*<\/at>/g, "")
 						.replace(/<[^>]+>/g, "")
 						.trim(),
+					...(files.length ? { attachments: files } : {}),
 					messageId: activity.id,
 					group,
 					directChat: person,

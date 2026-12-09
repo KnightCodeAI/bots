@@ -13,6 +13,7 @@ import {
 	type WebSocketLike,
 } from "@knightcode/bots-protocol";
 import { applyImmutable } from "@knightcode/chord/delta";
+import { getPrefs } from "../prefs.ts";
 
 /** A thread: a bot's chat or a group chat. */
 export type ThreadTarget = { botId: string } | { groupId: string };
@@ -47,6 +48,7 @@ export class ThreadSocket {
 	private readonly watches = new Map<string, Watch>();
 	private readonly eventListeners = new Set<(event: ServerEvent) => void>();
 	private readonly readyListeners = new Set<(resumed: boolean) => void>();
+	private readonly downListeners = new Set<() => void>();
 	/** The socket was ready once: a later ready is a reconnect, after which events may have been missed. */
 	private wasReady = false;
 	private readonly errorListeners = new Set<(code: string, message: string) => void>();
@@ -87,6 +89,12 @@ export class ThreadSocket {
 		return () => this.eventListeners.delete(listener);
 	}
 
+	/** Calls `listener` each time the connection drops (it is opened again by itself). */
+	onDisconnect(listener: () => void): () => void {
+		this.downListeners.add(listener);
+		return () => this.downListeners.delete(listener);
+	}
+
 	/** Calls `listener` each time the socket is ready; `resumed` after a reconnect (events may have been missed). */
 	onReady(listener: (resumed: boolean) => void): () => void {
 		this.readyListeners.add(listener);
@@ -98,14 +106,21 @@ export class ThreadSocket {
 		return () => this.errorListeners.delete(listener);
 	}
 
-	/** Sends a message; while a run is going it steers that run. */
+	/** Sends a message; while a run is going it steers that run, or waits for it when the owner chose that. */
 	submit(
 		target: ThreadTarget,
 		text: string,
-		extra: { attachments?: string[]; replyTo?: string; quote?: string; routineId?: string } = {},
+		extra: { attachments?: string[]; replyTo?: string; quote?: string; routineId?: string; setup?: boolean } = {},
 	): string {
 		const requestId = crypto.randomUUID();
-		this.send({ type: "submit", ...target, text, requestId, ...extra });
+		this.send({
+			type: "submit",
+			...target,
+			text,
+			requestId,
+			...extra,
+			...(getPrefs().waitWhileBusy ? { later: true } : {}),
+		});
 		return requestId;
 	}
 
@@ -185,6 +200,7 @@ export class ThreadSocket {
 		if (this.closed || socket !== this.socket) return;
 		this.socket = undefined;
 		this.ready = false;
+		for (const listener of this.downListeners) listener();
 		const delay = RECONNECT_MS[Math.min(this.attempts++, RECONNECT_MS.length - 1)];
 		setTimeout(() => {
 			if (this.closed) return;

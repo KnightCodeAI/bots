@@ -10,6 +10,7 @@ import {
 	continueNote,
 	FINISH_CHECK_MAX,
 	FINISH_CHECK_SYSTEM,
+	endsWithQuestion,
 	finishCheckInput,
 	finishEventText,
 	messageSource,
@@ -79,6 +80,8 @@ export async function checkFinished(config: FinishCheckConfig, bot: RunningBot, 
 	const { database } = config;
 	const { accountId, botId } = bot;
 	if (!run.reply?.trim() || run.stopReason !== "stop") return false;
+	// A bot that ended on a question to the owner is waiting on them: nothing to send it on with.
+	if (endsWithQuestion(run.reply)) return false;
 	const state = await database.account(accountId, async (sql) => ({
 		on: (await new SettingsStore(sql, accountId, botId).read()).finishCheck !== false,
 		others: await isOutside(sql, botId, OTHERS_KEY),

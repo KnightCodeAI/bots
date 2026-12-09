@@ -9,6 +9,7 @@ import {
 	type ChannelSender,
 	type ChatAppMessage,
 	chatAddress,
+	type InboundAttachment,
 	splitMarkdown,
 } from "@knightcode/bots-core/channels";
 import type { Database } from "@knightcode/bots-ports";
@@ -34,7 +35,35 @@ type DiscordMessage = {
 	content: string;
 	mentions?: { id: string }[];
 	referenced_message?: { author?: { id: string } } | null;
+	attachments?: { filename: string; url: string; size?: number; content_type?: string }[];
+	/** IS_VOICE_MESSAGE (1 << 13): a voice message recorded in Discord. */
+	flags?: number;
 };
+
+/**
+ * A message's files, on Discord's file host (their addresses are signed, so they need no token); `apiOrigin` is the
+ * emulator's in tests.
+ */
+function discordFiles(message: DiscordMessage, apiOrigin?: string): InboundAttachment[] {
+	const voice = ((message.flags ?? 0) & (1 << 13)) !== 0;
+	return (message.attachments ?? [])
+		.filter(
+			(file) =>
+				/^https:\/\/(?:cdn|media)\.discordapp\.(?:com|net)\//.test(file.url) ||
+				(apiOrigin !== undefined && file.url.startsWith(`${apiOrigin}/`)),
+		)
+		.map((file) => ({
+			name: file.filename,
+			mime: file.content_type ?? "application/octet-stream",
+			...(file.size ? { size: file.size } : {}),
+			...(voice && (file.content_type ?? "").startsWith("audio/") ? { voice: true } : {}),
+			load: async () => {
+				const response = await fetch(file.url, { signal: AbortSignal.timeout(60_000) });
+				if (!response.ok) throw new Error(`Discord answered ${response.status}`);
+				return new Uint8Array(await response.arrayBuffer());
+			},
+		}));
+}
 
 export function discord(config: DiscordConfig, database: Database) {
 	const api = config.apiUrl ?? "https://discord.com/api/v10";
@@ -101,13 +130,34 @@ export function discord(config: DiscordConfig, database: Database) {
 						() => undefined,
 					);
 			}
+			// A voice note goes as a sound file, which Discord plays in place.
+			let missed = 0;
+			for (const audio of message.audio ?? []) {
+				const form = new FormData();
+				form.set("payload_json", JSON.stringify({ allowed_mentions: { parse: [] } }));
+				form.set("files[0]", new Blob([audio.bytes as BlobPart], { type: audio.mime }), audio.name);
+				const sent = await fetch(`${api}/channels/${channel}/messages`, {
+					method: "POST",
+					headers: { authorization: headers.authorization },
+					body: form,
+				}).catch(() => undefined);
+				if (sent?.ok) continue;
+				const said = await post(channel, {
+					content: audio.fallback.slice(0, LIMIT),
+					allowed_mentions: { parse: [] },
+				}).catch(() => undefined);
+				if (!said?.ok) missed++;
+			}
+			if (missed && !message.text.trim() && !message.images?.length)
+				return { ok: false, error: "the voice note did not get through", retryable: true };
 			return { ok: true, ...(first ? { messageId: first } : {}) };
 		},
 	};
 
 	/** One gateway message as a chat app message; undefined for the app's own or another bot's unaddressed ones. */
 	const inbound = (message: DiscordMessage): ChatAppMessage | undefined => {
-		if (!message.content || message.author.id === self) return undefined;
+		const files = discordFiles(message, config.apiUrl ? new URL(config.apiUrl).origin : undefined);
+		if ((!message.content && !files.length) || message.author.id === self) return undefined;
 		const group = Boolean(message.guild_id);
 		const mentioned =
 			(message.mentions ?? []).some((user) => user.id === self) || message.referenced_message?.author?.id === self;
@@ -120,6 +170,7 @@ export function discord(config: DiscordConfig, database: Database) {
 			externalUser: message.author.id,
 			text: self ? message.content.replaceAll(`<@${self}>`, "").replaceAll(`<@!${self}>`, "").trim() : message.content,
 			messageId: message.id,
+			...(files.length ? { attachments: files } : {}),
 			group,
 			directChat: dm,
 			...(group ? { mentioned } : { address: { channelId: message.channel_id } }),

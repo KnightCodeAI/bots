@@ -270,6 +270,23 @@ export async function onComputer<T>(
 }
 
 /** Drives the bot's Chrome; the bot must hold the computer. */
+/**
+ * A quiet look at the bot's page (no step shown to the owner), for watching a page behind a takeover card: undefined
+ * when the computer is not running for the bot or has no browser.
+ */
+export async function computerLook(
+	config: BotComputersConfig,
+	computer: string,
+	botId: string,
+): Promise<BrowserResult | undefined> {
+	const provider = config.provider(computer);
+	if (!provider.browser || !(await holds(config, computer, botId))) return undefined;
+	const { pointer: _pointer, ...result } = await provider.browser(computer, await botUserFor(botId), {
+		action: "snapshot",
+	});
+	return result.error ? undefined : result;
+}
+
 export async function computerBrowser(
 	config: BotComputersConfig,
 	computer: string,
@@ -390,8 +407,22 @@ export async function computerFillLogin(
 	const busy = await screenBusy(config, computer, botId);
 	if (busy) return { error: busy };
 	const page = await provider.browser(computer, botUser, { action: "location" });
-	if (!page.url || !originMatches(page.url, item.origin))
-		return { error: `This page is not ${item.origin ?? "the login's site"}; the login was not filled.` };
+	if (!page.url || !originMatches(page.url, item.origin, item.alsoOrigins ?? [])) {
+		const here = (() => {
+			try {
+				return new URL(page.url ?? "").origin;
+			} catch {
+				return undefined;
+			}
+		})();
+		return {
+			error: `This page is not ${item.origin ?? "the login's site"}; the login was not filled.${
+				here && /^https:/.test(here)
+					? ` If ${item.origin} signs in through ${here} (single sign-on), ask the owner to allow it with allow_login_site (login "${item.name}", site ${here}); never fill it anywhere else.`
+					: ""
+			}`,
+		};
+	}
 	const revealed = await inAccount(config, accountId, (sql) =>
 		vaultReveal(sql, config.kek, accountId, input.itemId, "fill"),
 	);

@@ -25,6 +25,8 @@ export interface TakeoverCardProps {
 
 export function TakeoverCard({ card, onTakeControl, onOpenComputer, onAnswer }: TakeoverCardProps) {
 	const open = card.state === "requested" || card.state === "active";
+	// A check that went away by itself handed the screen back without the owner.
+	const title = card.cleared ? "Check cleared" : TITLE[card.state];
 	const [expanded, setExpanded] = useState(false);
 	const icon = (
 		<span className="kb-takeover__icon" aria-hidden="true">
@@ -33,7 +35,7 @@ export function TakeoverCard({ card, onTakeControl, onOpenComputer, onAnswer }: 
 	);
 	const body = (
 		<div className="kb-takeover__body">
-			<p className="kb-takeover__title">{TITLE[card.state]}</p>
+			<p className="kb-takeover__title">{title}</p>
 			<div className="kb-takeover__reason">{card.reason}</div>
 		</div>
 	);
@@ -51,7 +53,7 @@ export function TakeoverCard({ card, onTakeControl, onOpenComputer, onAnswer }: 
 						<span className="kb-takeover__line">
 							<span className="kb-takeover__kind">Computer</span>
 							<span className="kb-takeover__summary">
-								{TITLE[card.state]} · {card.reason}
+								{title} · {card.reason}
 							</span>
 						</span>
 						<span className="kb-takeover__chevron" aria-hidden="true">

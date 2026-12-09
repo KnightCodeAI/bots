@@ -235,8 +235,9 @@ matters now, and Open for the full result.
 - Answer with the buttons (Done, Not interested, Later, Useful) or in your own
   words in the chat. Only your own messages close or snooze a matter.
 - Settings → Preparation pauses it for every bot, sets quiet hours (nudges wait
-  until they end unless something important is due first) and the monthly
-  allowance it may spend ($5 by default).
+  until they end unless something important is due first; a routine's report
+  arrives in its chat without a notification, while questions, approvals and
+  failures still notify) and the monthly allowance it may spend ($5 by default).
 - Closed drafts are deleted after 30 days. Disconnecting an app deletes what was
   prepared from it.
 `,
@@ -276,6 +277,14 @@ A routine can stop on its own: give it a last day, or an outcome it runs until
 ("until the parcel is delivered"); the bot ends it once that happens and says so
 in the chat. Turn on "Only tell me what it finds" for a routine that should only
 report: every action it tries asks you first.
+
+Routines can work together, across your bots. A routine can read other
+routines' latest reports each time it runs, run after another routine finishes
+with something to say (with no schedule of its own), or hand its report to
+another bot, which tells you what matters in it. A report is passed on as data,
+never as your instructions, a chain goes at most three routines deep, and links
+that would loop are refused. Ask a bot to set this up, such as "after the news
+routine, have Writer summarise it".
 `,
 	skills: `# Skills
 

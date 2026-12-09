@@ -281,6 +281,9 @@ const failure = (error: unknown) => ({
  * `entered` runs when web text reaches the run: from then on the run carries the outside mark. `computer`: the bot has
  * a computer, whose browser can search when web search is blocked (asked of the owner first).
  */
+/** How long a search's results answer the same query again. */
+export const SEARCH_REUSE_MS = 10 * 60_000;
+
 export const webTools = (entered: () => Promise<void> = async () => {}, computer = false, access: WebAccess = {}) => {
 	const outside = async <T>(result: T) => {
 		await entered();
@@ -297,13 +300,28 @@ export const webTools = (entered: () => Promise<void> = async () => {}, computer
 		error instanceof SearchUnavailable && computer
 			? { output: [{ type: "text" as const, text: SEARCH_UNAVAILABLE_WITH_COMPUTER }], isError: true }
 			: failure(error);
+	// The same query again within a few minutes (models often repeat one within a task) is answered from the first
+	// search, and one asked while the same search runs shares it: each search is paid. A failure is never kept. One
+	// bot's tools hold their own answers, so nothing crosses between bots or accounts.
+	const searches = new Map<string, { at: number; results: ReturnType<typeof webSearch> }>();
+	const search = (query: string) => {
+		const key = query.trim().replace(/\s+/g, " ").toLowerCase();
+		const now = Date.now();
+		for (const [stale, kept] of searches) if (now - kept.at > SEARCH_REUSE_MS) searches.delete(stale);
+		const kept = searches.get(key);
+		if (kept) return kept.results;
+		const results = webSearch(query, access);
+		searches.set(key, { at: now, results });
+		results.catch(() => searches.delete(key));
+		return results;
+	};
 	return [
 		defineTool({
 			name: "web_search",
 			description: "Search the web. Returns titles, links and snippets.",
 			parameters: obj({ query: str() }),
 			execute: async ({ query }) =>
-				webSearch(query, access).then((results) => {
+				search(query).then((results) => {
 					access.checkSite?.trust?.(results.map((result) => result.url));
 					return outside(results);
 				}, searchFailed),

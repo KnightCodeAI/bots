@@ -1,5 +1,7 @@
 // An emulated Telegram Bot API: sendMessage and sendPhoto are recorded, and GET /test/sent and /test/photos list what
-// was sent (per test, filter by chat id). Updates are posted by the tests to the API's webhook, as Telegram would.
+// was sent (per test, filter by chat id). Updates are posted by the tests to the API's webhook, as Telegram would. Files
+// an update carries are put here first (POST /test/file) and fetched through getFile; /audio/transcriptions stands in
+// for speech to text.
 import { createServer, type IncomingMessage } from "node:http";
 
 export const TELEGRAM_TEST_TOKEN = "123456:test-token";
@@ -22,11 +24,48 @@ const read = (request: IncomingMessage) =>
 export async function startTelegram(): Promise<{ url: string; close(): Promise<void> }> {
 	const sent: { chat_id: string | number; text: string; reply_parameters?: { message_id: number } }[] = [];
 	const photos: { chat_id: string; caption: string; name: string; bytes: number; png: boolean }[] = [];
+	const voices: { chat_id: string; name: string; mime: string; body: string }[] = [];
 	let nextId = 1000;
+	/** Files a test put here for its updates to carry (by file id), and the speech-to-text calls made. */
+	const files = new Map<string, Buffer>();
+	const transcriptions: { auth: string | undefined; bytes: number }[] = [];
 	const server = createServer(async (request, response) => {
 		const json = (status: number, body: unknown) => response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
 		const url = new URL(request.url ?? "/", "http://telegram");
 		if (request.method === "GET" && url.pathname === "/test/sent") return json(200, sent);
+		if (request.method === "GET" && url.pathname === "/test/transcriptions") return json(200, transcriptions);
+		if (request.method === "POST" && url.pathname === "/test/file") {
+			const { id, base64 } = JSON.parse(await read(request)) as { id: string; base64: string };
+			files.set(id, Buffer.from(base64, "base64"));
+			return json(200, { ok: true });
+		}
+		if (url.pathname === `/bot${TELEGRAM_TEST_TOKEN}/getFile`) {
+			const id = url.searchParams.get("file_id") ?? "";
+			return files.has(id) ? json(200, { ok: true, result: { file_id: id, file_path: `files/${id}` } }) : json(400, { ok: false, description: "Bad Request: wrong file_id" });
+		}
+		const download = new RegExp(`^/file/bot${TELEGRAM_TEST_TOKEN}/files/(.+)$`).exec(url.pathname);
+		if (request.method === "GET" && download) {
+			const bytes = files.get(decodeURIComponent(download[1]!));
+			return bytes ? response.writeHead(200, { "content-type": "application/octet-stream" }).end(bytes) : json(404, { ok: false });
+		}
+		// The speech-to-text API (OpenAI's shape), so the API's transcription points here in tests.
+		if (request.method === "POST" && url.pathname === "/audio/transcriptions") {
+			transcriptions.push({ auth: request.headers.authorization, bytes: (await readBytes(request)).length });
+			return json(200, { text: "Remind me to call Dana at five." });
+		}
+		// Text to speech (OpenAI's shape), for a bot's voice notes.
+		if (request.method === "POST" && url.pathname === "/audio/speech") {
+			await readBytes(request);
+			return void response.writeHead(200, { "content-type": "audio/mpeg" }).end(Buffer.from("ID3 fake mp3"));
+		}
+		if (request.method === "GET" && url.pathname === "/test/voices") return json(200, voices);
+		if (request.method === "POST" && url.pathname === `/bot${TELEGRAM_TEST_TOKEN}/sendVoice`) {
+			const text = new TextDecoder("latin1").decode(await readBytes(request));
+			const chat = /name="chat_id"\r\n\r\n([^\r]*)/.exec(text)?.[1] ?? "";
+			const part = /name="voice"; filename="([^"]*)"\r\nContent-Type: ([^\r]*)\r\n\r\n([\s\S]*?)\r\n--/.exec(text);
+			voices.push({ chat_id: chat, name: part?.[1] ?? "", mime: part?.[2] ?? "", body: part?.[3] ?? "" });
+			return json(200, { ok: true, result: { message_id: nextId++, chat: { id: chat } } });
+		}
 		if (request.method === "GET" && url.pathname === "/test/photos") return json(200, photos);
 		if (url.pathname === `/bot${TELEGRAM_TEST_TOKEN}/getMe`) return json(200, { ok: true, result: { id: 123456, is_bot: true, username: "KC_Test_Bot" } });
 		if (request.method === "POST" && url.pathname === `/bot${TELEGRAM_TEST_TOKEN}/sendPhoto`) {

@@ -3,13 +3,7 @@
 // user's direct messages with the app to one bot. The app's bot token for a workspace is kept with the account's
 // credentials as "slack:<team>".
 import { hmac, hmacVerify, randomToken } from "@knightcode/bots-core/auth";
-import type {
-	ChannelDelivery,
-	ChannelLink,
-	ChannelOutbound,
-	ChannelSender,
-	OutboundImage,
-} from "@knightcode/bots-core/channels";
+import type { ChannelDelivery, ChannelLink, ChannelOutbound, ChannelSender } from "@knightcode/bots-core/channels";
 import { speakerLine, splitMarkdown, toSlackMrkdwn } from "@knightcode/bots-core/channels";
 
 /** The Slack app (SLACK_CLIENT_ID, SLACK_CLIENT_SECRET, SLACK_SIGNING_SECRET), and in tests the emulator. */
@@ -90,13 +84,46 @@ export function slack(config: SlackConfig) {
 			}
 			for (const image of message.images ?? [])
 				// An app installed before pictures were sent lacks the files:write permission: the data goes as text.
-				if (!(await upload(api, token, target, image).catch(() => false))) await post(image.fallback);
+				if (
+					!(await upload(api, token, target, { name: image.name, bytes: image.png, title: image.alt }).catch(
+						() => false,
+					))
+				)
+					await post(image.fallback);
+			// A voice note goes as a sound file, which Slack plays in place.
+			let missed = 0;
+			for (const audio of message.audio ?? []) {
+				if (
+					await upload(api, token, target, { name: audio.name, bytes: audio.bytes, title: "Voice note" }).catch(
+						() => false,
+					)
+				)
+					continue;
+				const said = await post(audio.fallback).catch(() => undefined);
+				if (!said?.body.ok) missed++;
+			}
+			if (missed && !message.text.trim() && !message.images?.length)
+				return { ok: false, error: "the voice note did not get through", retryable: true };
 			return { ok: true, ...(ts ? { messageId: ts } : {}) };
 		},
 	};
 
 	return {
 		sender,
+		/** A file someone shared with the app, fetched with the app's token for the workspace it was shared in. */
+		async download(accountId: string, team: string, url: string): Promise<Uint8Array> {
+			// Only Slack's own file host gets the workspace's token.
+			if (!/^https:\/\/files\.slack\.com\//.test(url) && !(config.apiUrl && url.startsWith(config.apiUrl)))
+				throw new Error("not a Slack file");
+			const token = await config.token(accountId, team);
+			if (!token) throw new Error("the Slack app is not installed for this workspace");
+			const response = await fetch(url, {
+				headers: { authorization: `Bearer ${token}` },
+				signal: AbortSignal.timeout(60_000),
+			});
+			if (!response.ok) throw new Error(`Slack answered ${response.status}`);
+			return new Uint8Array(await response.arrayBuffer());
+		},
 		/** A channel's name for Settings; undefined when the app may not read it (installed before channels:read). */
 		async channelName(accountId: string, externalChat: string): Promise<string | undefined> {
 			const [team, channel] = externalChat.split(":");
@@ -164,25 +191,30 @@ export function slack(config: SlackConfig) {
 export type Slack = ReturnType<typeof slack>;
 
 /** Slack's upload in three steps: ask for an upload address, send the bytes there, then share the file in the conversation. */
-async function upload(api: string, token: string, channel: string, image: OutboundImage): Promise<boolean> {
+async function upload(
+	api: string,
+	token: string,
+	channel: string,
+	file: { name: string; bytes: Uint8Array; title: string },
+): Promise<boolean> {
 	const headers = { authorization: `Bearer ${token}` };
 	const asked = await fetch(`${api}/files.getUploadURLExternal`, {
 		method: "POST",
 		headers: { ...headers, "content-type": "application/x-www-form-urlencoded" },
-		body: new URLSearchParams({ filename: image.name, length: String(image.png.length) }),
+		body: new URLSearchParams({ filename: file.name, length: String(file.bytes.length) }),
 	});
 	const slot = (await asked.json().catch(() => ({}))) as { ok?: boolean; upload_url?: string; file_id?: string };
 	if (!slot.ok || !slot.upload_url || !slot.file_id) return false;
 	const stored = await fetch(slot.upload_url, {
 		method: "POST",
 		headers: { "content-type": "application/octet-stream" },
-		body: image.png as BodyInit,
+		body: file.bytes as BodyInit,
 	});
 	if (!stored.ok) return false;
 	const shared = await fetch(`${api}/files.completeUploadExternal`, {
 		method: "POST",
 		headers: { ...headers, "content-type": "application/json; charset=utf-8" },
-		body: JSON.stringify({ files: [{ id: slot.file_id, title: image.alt.slice(0, 200) }], channel_id: channel }),
+		body: JSON.stringify({ files: [{ id: slot.file_id, title: file.title.slice(0, 200) }], channel_id: channel }),
 	});
 	return ((await shared.json().catch(() => ({}))) as { ok?: boolean }).ok === true;
 }

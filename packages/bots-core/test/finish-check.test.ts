@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	cardAnswerNote,
 	continueNote,
+	endsWithQuestion,
 	finishCheckInput,
 	finishEventText,
 	messageSource,
@@ -65,5 +66,12 @@ describe("the finish check", () => {
 		expect(worthChecking("hello there")).toBe(false);
 		expect(worthChecking("go")).toBe(false);
 		expect(worthChecking("ok now email the report to Sam")).toBe(true);
+	});
+
+	it("treats an answer that ends by asking the owner as waiting on them", () => {
+		expect(endsWithQuestion("What should I mainly help you with?")).toBe(true);
+		expect(endsWithQuestion("Which one do you want: **A** or **B**?**")).toBe(true);
+		expect(endsWithQuestion("Shall I send it? (It goes to Sam.)")).toBe(false);
+		expect(endsWithQuestion("I'll check the other two sites next.")).toBe(false);
 	});
 });

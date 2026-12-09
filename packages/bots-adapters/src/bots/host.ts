@@ -6,7 +6,8 @@
 // to chat apps and mail, sent when its work ends. The holder does all of it, so a bot behaves the same on any process.
 import type { AssistantMessage } from "@knightcode/ai";
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
-import { encodeFrame, previewLine, type ServerFrame } from "@knightcode/bots-protocol";
+import { type ConversationView, encodeFrame, previewLine, type ServerFrame } from "@knightcode/bots-protocol";
+import { modelHelper } from "@knightcode/bots-core/memory";
 import {
 	type BotAgent,
 	botExtensions,
@@ -18,18 +19,22 @@ import {
 	noteActivity,
 	noteBotSaid,
 	noteCurrentTime,
+	quickToAnswer,
+	talkingStyleOf,
 	setBotStatus,
 	setMeta,
 	SettingsStore,
 	updateBotTool,
 } from "@knightcode/bots-core/bots";
-import { progressLine } from "@knightcode/bots-core/channels";
+import { AccountState } from "@knightcode/bots-core/account";
+import { pendingReplies, progressLine } from "@knightcode/bots-core/channels";
 import type { WebAccess } from "@knightcode/bots-core/web";
 import { markOutside } from "@knightcode/bots-core/approvals";
 import { actionsTool, recentActions } from "@knightcode/bots-core/actions";
 import { publicOnlyFetch } from "../network/public-fetch.ts";
 import { updateOwnSettings } from "./self-settings.ts";
-import { fallBack, returnToOwnModel } from "./backup-models.ts";
+import { backupModels, fallBack, returnToOwnModel } from "./backup-models.ts";
+import { watchQuickUpdates } from "./quick-updates.ts";
 import { accountModelsWithLocal } from "../desktop/local-models.ts";
 import { desktopExec } from "../desktop/desktop.ts";
 import type { DesktopRelay } from "../desktop/relay.ts";
@@ -43,7 +48,9 @@ import {
 	getFile,
 	imageTool,
 	readFileTool,
+	voiceNoteTool,
 } from "@knightcode/bots-core/files";
+import { type BotsVoice, NoVoiceKey } from "../voice/index.ts";
 import { accountCredentials, scrub, vaultDelete, vaultMaskValues } from "@knightcode/bots-core/vault";
 import {
 	approvalSettings,
@@ -65,11 +72,11 @@ import {
 	financeAvailable,
 	paymentsAvailable,
 } from "@knightcode/bots-core/payments";
-import { addCard, patchCard } from "@knightcode/bots-core/threads";
+import { addCard, addHostEntry, patchCard } from "@knightcode/bots-core/threads";
 import { pageTools, refreshRoutineWidgets } from "@knightcode/bots-core/pages";
 import { myRoutinesTool } from "@knightcode/bots-core/routines";
 import { boardTool, dispatchReady, ticketPrompt } from "@knightcode/bots-core/board";
-import { ALONGSIDE, resumeAlongside, startAlongside } from "./alongside.ts";
+import { ALONGSIDE, type AlongsideConfig, resumeAlongside, startAlongside } from "./alongside.ts";
 import { meetingsTool } from "@knightcode/bots-core/meetings";
 import { type BotMeetingsConfig, transcribeFile } from "../meetings/index.ts";
 import { wakeRun } from "../runs/wake.ts";
@@ -124,6 +131,7 @@ import { type BotComputer, botComputer, checkedComputerTool, computerAllowed } f
 import type { BotComputersConfig } from "./computers.ts";
 import {
 	type BotRoutinesConfig,
+	chainedReport,
 	rearmBot,
 	routinesChanged,
 	routineInputAdmitted,
@@ -167,6 +175,16 @@ interface Hosted {
 	quiet?: boolean;
 	/** This run's provider responses, whose usage is recorded when its work ends. */
 	responses: AssistantMessage[];
+	/** The chat as sockets see it, for the quick updates. */
+	view?: () => ConversationView;
+	/** Stops this run's quick updates. */
+	stopUpdates?: () => void;
+	/** How many runs have ended (or the bot closed), so updates started for one run never outlive it. */
+	runsEnded?: number;
+	/** The owner's message the quick updates were started for, so it gets them once. */
+	updatesFor?: string;
+	/** The stock acks this chat heard lately. */
+	recentAcks: string[];
 }
 
 /** What the bots run with besides the database: the account's models, the file store's object storage and key. */
@@ -211,6 +229,8 @@ export interface BotHostConfig {
 	web?: Pick<WebAccess, "transport" | "resolve" | "fetch">;
 	/** Meetings: the meeting-bot service (joining calls) and where recordings are transcribed. */
 	meetings?: BotMeetingsConfig;
+	/** Speech with the owner's own AI keys: send_voice_note. Without it, no voice notes. */
+	voice?: BotsVoice;
 }
 
 /** The host over `pool`. */
@@ -255,6 +275,13 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 				}
 			: {}),
 	};
+	// A routine beside the chat: its report sets off the routines chained to it, as one in the chat does.
+	const alongsideFor = (accountId: string): AlongsideConfig => ({
+		pool,
+		database,
+		runner: config.runner,
+		reported: (sql, store, routineId, report) => chainedReport(routines, sql, accountId, store, routineId, report),
+	});
 	const memoryConfig: BotMemoryConfig = { database, models: config.models, kek: config.kek };
 	const nudges: BotNudgesConfig = {
 		pool,
@@ -299,6 +326,68 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 	const choices = new Map<string, { name: string; description: string }[]>();
 	// When each bot last sent a progress line to its waiting chats.
 	const progressAt = new Map<string, number>();
+	/**
+	 * The chat apps' requests the bot's chat run is answering right now (their submissions are in its active run). A run
+	 * in another conversation (a routine's, a helper's) answers none of them.
+	 */
+	const answeringRequests = async (
+		accountId: string,
+		botId: string,
+		from?: { conversationId: string },
+	): Promise<string[]> => {
+		const harness = config.runner().held(botId)?.harness;
+		if (!harness || !from) return [];
+		if (String((await harness.root(context)).id) !== from.conversationId) return [];
+		const pending = await database.account(accountId, (sql) => pendingReplies(sql, botId));
+		const answers: string[] = [];
+		for (const row of pending) {
+			const submission = await harness.submission(row.submissionId as never, context);
+			if (submission && (await submission.status(context)).status === "placed") answers.push(row.requestId);
+		}
+		return answers;
+	};
+	/** Starts a run's quick updates when the owner wants them and the run answers the owner's own new message. */
+	const startQuickUpdates = async (entry: Hosted, accountId: string, botId: string) => {
+		const view = entry.view!;
+		const newest = [...view().entries].reverse().find((item) => item.kind === "message" && item.role === "user");
+		// Only a message the owner just sent: a run that started some other way gets no ack.
+		if (!newest || Date.now() - newest.createdAt > 60_000) return;
+		// One set of updates per message, claimed before anything is awaited: two wakes close together, or a run sent
+		// on for the same message, would each start their own and the chat would hear two acks.
+		if (entry.updatesFor === newest.id) return;
+		entry.updatesFor = newest.id;
+		const run = entry.runsEnded ?? 0;
+		const setup = await database.account(accountId, async (sql) => {
+			const profile = await new AccountState(sql, accountId).profile();
+			if (profile.quickUpdates === false) return undefined;
+			if (await meta(sql, botId, "routine_input")) return undefined;
+			const settings = await new SettingsStore(sql, accountId, botId).read();
+			const model = profile.helperModels.updates ?? settings.model;
+			return model ? { model, name: settings.name, purpose: settings.purpose } : undefined;
+		});
+		if (!setup || (await chainHop(database, accountId, botId)) > 0) return;
+		// The run ended (or the bot closed) while those were read: its updates would talk over the next one.
+		if ((entry.runsEnded ?? 0) !== run || entry.stopUpdates) return;
+		const helper = modelHelper(
+			accountModels(config.models, accountCredentials(database, config.kek, accountId)),
+			setup.model,
+		);
+		entry.stopUpdates = watchQuickUpdates({
+			name: setup.name,
+			...(setup.purpose ? { purpose: setup.purpose } : {}),
+			view,
+			write: (prompt) => helper(prompt, "Write the message."),
+			post: async (id, text) => {
+				await database.account(accountId, (sql) =>
+					addHostEntry(sql, accountId, botId, { kind: "message", id, role: "assistant", text, createdAt: Date.now() }),
+				);
+				await cardsChanged(pool, botId);
+			},
+			recentAcks: entry.recentAcks,
+		});
+	};
+	/** The model each bot was last said to be slow to start answering, so the chat says it once in a row. */
+	const slowSaid = new Map<string, string>();
 	// When each bot last stored that its model answered.
 	const aliveAt = new Map<string, number>();
 	// Each bot's computer, while this process holds the bot.
@@ -405,6 +494,10 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 			...(apps ? { apps } : {}),
 			settings: () => settingsOf(botId, accountId),
 			computer: settings.computerAccess && config.computers !== undefined,
+			talk: async () => {
+				const profile = await database.account(accountId, (sql) => new AccountState(sql, accountId).profile());
+				return { style: talkingStyleOf(profile.talkingStyle), quickUpdates: profile.quickUpdates !== false };
+			},
 			web: {
 				transport: publicOnlyFetch(),
 				...(config.searchKey ? { searchKey: config.searchKey } : {}),
@@ -629,6 +722,31 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 				// The management tools, offered in the owner's own runs (offerFleet).
 				...(fleetTools(fleetDeps(actions, accountId, botId)) as ToolRegistration[]),
 				...money,
+				// A spoken note in the chat, with the owner's OpenAI key.
+				...(config.voice
+					? [
+							voiceNoteTool({
+								speak: async (text) => {
+									try {
+										return (
+											(await config.voice!.speak(accountId, text))?.bytes ?? {
+												error: "There was nothing in it to say.",
+											}
+										);
+									} catch (error) {
+										return {
+											error:
+												error instanceof NoVoiceKey
+													? "voice notes use the owner's own OpenAI key, and none is added (Settings, AI providers)."
+													: "the speech service did not answer.",
+										};
+									}
+								},
+								save: botOutput(files, accountId, botId),
+								post: postFiles(actions, accountId, botId, (from) => answeringRequests(accountId, botId, from)),
+							}),
+						]
+					: []),
 				...(images.length > 0
 					? [
 							imageTool({
@@ -749,7 +867,7 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 			// A routine due while the chat is busy runs beside it, with the chat's own tools.
 			alongside: async (bot, input) => {
 				const extensions = opening.get(bot.botId)?.extensions ?? (await extensionsOf(bot.botId, bot.accountId));
-				await startAlongside({ pool, database, runner: config.runner }, bot, input, extensions);
+				await startAlongside(alongsideFor(bot.accountId), bot, input, extensions);
 			},
 			onAdmitted: async (bot, input, id) => {
 				await channelInputAdmitted(database, bot, input, id);
@@ -789,7 +907,32 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 			);
 			// The account's own provider credentials: a connected provider answers, an OAuth sign-in refreshes as needed.
 			return {
-				models,
+				// A model that sends nothing for a while goes to a backup when there is one; else the chat says it is slow.
+				models: quickToAnswer(models, {
+					onSilent: async (model, waitedMs) => {
+						const next = await database.account(accountId, async (sql) => {
+							const tried = JSON.parse((await meta(sql, botId, "backup_tried")) || "[]") as string[];
+							return (await backupModels(sql, accountId)).find(
+								(backup) =>
+									`${backup.provider}/${backup.modelId}` !== `${model.provider}/${model.id}` &&
+									!tried.includes(`${backup.provider}/${backup.modelId}`),
+							);
+						});
+						if (next) return "switch";
+						if (slowSaid.get(botId) === model.id) return "wait";
+						slowSaid.set(botId, model.id);
+						await database.account(accountId, (sql) =>
+							addHostEntry(sql, accountId, botId, {
+								kind: "event",
+								id: `event-${crypto.randomUUID()}`,
+								text: `${model.name} has sent nothing for ${Math.round(waitedMs / 1000)} seconds; still waiting. A backup model (Settings, Models) would take over next time.`,
+								createdAt: Date.now(),
+							}),
+						);
+						await cardsChanged(pool, botId);
+						return "wait";
+					},
+				}),
 				registry,
 				// Shell and file tools run on the bot's computer, as its own OS user, when it has access.
 				env: async () =>
@@ -806,7 +949,7 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 				console.error(`bot ${botId}: preparation check`, error),
 			);
 			// So is a routine that was running beside the chat.
-			void resumeAlongside({ pool, database, runner: config.runner }, bot).catch((error: unknown) =>
+			void resumeAlongside(alongsideFor(bot.accountId), bot).catch((error: unknown) =>
 				console.error(`bot ${botId}: routine beside the chat`, error),
 			);
 			const model = await database.account(accountId, (sql) => botModel(sql, botId));
@@ -843,6 +986,8 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 				stopTools: () => undefined,
 				writing: Promise.resolve(),
 				responses: [],
+				view: () => live.view,
+				recentAcks: [],
 			};
 			hosted.set(botId, entry);
 			const write = (frame: ServerFrame & { version: number }, kind: "view" | "ops") => {
@@ -903,7 +1048,16 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 			if (entry && !wake.active) {
 				entry.lastReply = undefined;
 				entry.quiet = false;
+				entry.stopUpdates?.();
+				entry.stopUpdates = undefined;
+				entry.runsEnded = (entry.runsEnded ?? 0) + 1;
 			}
+			// Work starting on the owner's message: quick updates in the bot's name while it runs (not for a routine's
+			// run, bots talking, or when the owner turned them off).
+			if (entry && wake.active && !entry.stopUpdates && entry.view)
+				await startQuickUpdates(entry, accountId, botId).catch((error: unknown) =>
+					console.error(`bot ${botId}: quick updates`, error),
+				);
 			if (preview && reply) {
 				const at = Date.now();
 				await database.account(accountId, async (sql) => {
@@ -985,7 +1139,7 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 				})
 				.then(async (continued) => {
 					if (continued) return { continued };
-					const routineId = await routineOutcome(routines, bot);
+					const routineId = await routineOutcome(routines, bot, reply);
 					byRoutine = routineId !== undefined;
 					// A task the owner gave that ended with work left goes on, once the check says so (not a routine's run,
 					// nor bots talking).
@@ -1064,6 +1218,9 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 			const entry = hosted.get(bot.botId);
 			hosted.delete(bot.botId);
 			if (!entry) return;
+			entry.stopUpdates?.();
+			entry.stopUpdates = undefined;
+			entry.runsEnded = (entry.runsEnded ?? 0) + 1;
 			entry.stopCards();
 			entry.stopTools();
 			await entry.stopWatch();

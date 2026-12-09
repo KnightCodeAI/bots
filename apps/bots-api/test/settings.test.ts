@@ -27,7 +27,7 @@ describe.skipIf(!testServerUrl)("settings", () => {
 	const model = (path: string, body?: unknown) =>
 		fetch(`${harness.models.url.replace(/\/v1$/, "")}${path}`, body === undefined ? {} : { method: "POST", body: JSON.stringify(body) });
 	const requests = async (bot: string) =>
-		((await (await model("/__requests")).json()) as { requests: { bot?: string; model: string }[] }).requests.filter((request) => request.bot === bot);
+		((await (await model("/__requests")).json()) as { requests: { bot?: string; model: string; system: string }[] }).requests.filter((request) => request.bot === bot);
 	/** The rows the owner sees for `text`'s run, once it ends with `last` shown. */
 	const run = async (client: Parameters<typeof socketTicket>[0], botId: string, text: string, last: string) => {
 		const socket = await uiSocket(front, await socketTicket(client));
@@ -98,6 +98,46 @@ describe.skipIf(!testServerUrl)("settings", () => {
 		expect((await requests("Faller")).at(-1)!.model).toBe("fake-model");
 		await expect.poll(async () => (await rests())["fake/fake-model"], { timeout: 10_000 }).toBeUndefined();
 	}, 120_000);
+
+	it("sends quick updates in the bot's name while it works, and none once the owner turns them off", async () => {
+		const { client, bot } = await accountWithBot(front, "Updater");
+		await model("/__script", {
+			forBot: { Updater: [{ tool: "set_status", args: { status: "Comparing the plans" }, delayMs: 2_000 }, { text: "Northwind is cheapest.", delayMs: 17_000 }] },
+			// A stock ack, then the line on what they will get (after an ack that names the goal there is no second line).
+			beatsFor: { Updater: ["GENERAL", "A short table of price and classes"] },
+		});
+		const rows = await run(client, bot.id, "Compare the three gym plans", "Northwind is cheapest.");
+		expect(rows).toEqual([
+			"message:Compare the three gym plans",
+			"message:One sec",
+			"message:A short table of price and classes",
+			"message:Northwind is cheapest.",
+		]);
+		const prompts = ((await (await model("/__beats")).json()) as { prompts: { bot: string; prompt: string }[] }).prompts.filter((item) => item.bot === "Updater");
+		expect(prompts[1]!.prompt).toContain("Comparing the plans");
+		// The bot's prompt says the app sends them, in the owner's talking style.
+		expect((await requests("Updater")).at(-1)!.system).toContain("the app sends a short ack in your name");
+
+		expect((await client.patch("/api/account", { quickUpdates: false, talkingStyle: "casual" })).status).toBe(200);
+		await model("/__script", {
+			forBot: { Updater: [{ tool: "set_status", args: { status: "Comparing again" }, delayMs: 2_000 }, { text: "Still Northwind.", delayMs: 6_000 }] },
+			beatsFor: { Updater: ["I'll compare them again"] },
+		});
+		const quiet = await run(client, bot.id, "Compare them again", "Still Northwind.");
+		expect(quiet.slice(-2)).toEqual(["message:Compare them again", "message:Still Northwind."]);
+		const system = (await requests("Updater")).at(-1)!.system;
+		expect(system).not.toContain("the app sends a short ack in your name");
+		expect(system).toContain("relaxed, quick, a little playful");
+	}, 90_000);
+
+	it("moves to the backup when the model sends nothing for 20 seconds", async () => {
+		const { client, bot } = await accountWithBot(front, "Silent");
+		await client.put("/api/settings/backup-models", { models: [{ provider: "fake", modelId: "fake-fast" }] });
+		await model("/__script", { forBot: { Silent: [{ text: "Too late.", delayMs: 40_000 }, "From the backup."] } });
+		const rows = await run(client, bot.id, "hello", "From the backup.");
+		expect(rows).toEqual(["message:hello", "event:fake-model did not answer. Carrying on with fake-fast.", "message:From the backup."]);
+		expect((await requests("Silent")).at(-1)!.model).toBe("fake-fast");
+	}, 90_000);
 
 	it("offers Try again on the note that ends a failed run, and runs it again once", async () => {
 		const { client, bot } = await accountWithBot(front, "Retrier");

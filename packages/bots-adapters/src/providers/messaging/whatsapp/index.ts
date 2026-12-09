@@ -8,6 +8,7 @@ import {
 	type ChannelOutbound,
 	type ChannelSender,
 	type ChatAppMessage,
+	type InboundAttachment,
 	splitMarkdown,
 } from "@knightcode/bots-core/channels";
 
@@ -22,11 +23,22 @@ export interface WhatsAppConfig {
 
 const LIMIT = 4_096;
 
+type Media = { id: string; mime_type?: string; caption?: string };
+
 type Delivery = {
 	entry?: {
 		changes?: {
 			value?: {
-				messages?: { from: string; id: string; type: string; text?: { body?: string } }[];
+				messages?: {
+					from: string;
+					id: string;
+					type: string;
+					text?: { body?: string };
+					audio?: Media & { voice?: boolean };
+					image?: Media;
+					document?: Media & { filename?: string };
+					video?: Media;
+				}[];
 				contacts?: { wa_id: string; profile?: { name?: string } }[];
 			};
 		}[];
@@ -45,7 +57,8 @@ export function toWhatsApp(markdown: string): string {
 }
 
 export function whatsapp(config: WhatsAppConfig) {
-	const api = `${config.apiUrl ?? "https://graph.facebook.com/v21.0"}/${config.phoneNumberId}/messages`;
+	const graph = config.apiUrl ?? "https://graph.facebook.com/v21.0";
+	const api = `${graph}/${config.phoneNumberId}/messages`;
 	const send = (to: string, body: Record<string, unknown>) =>
 		fetch(api, {
 			method: "POST",
@@ -82,8 +95,59 @@ export function whatsapp(config: WhatsAppConfig) {
 				await send(link.externalChat, { type: "text", text: { body: image.fallback.slice(0, LIMIT) } }).catch(
 					() => undefined,
 				);
+			// A voice note is uploaded first, then sent by its media id; one that cannot go is said in words.
+			let missed = 0;
+			for (const audio of message.audio ?? []) {
+				const form = new FormData();
+				form.set("messaging_product", "whatsapp");
+				form.set("type", audio.mime);
+				form.set("file", new Blob([audio.bytes as BlobPart], { type: audio.mime }), audio.name);
+				const uploaded = await fetch(`${graph}/${config.phoneNumberId}/media`, {
+					method: "POST",
+					headers: { authorization: `Bearer ${config.accessToken}` },
+					body: form,
+				}).catch(() => undefined);
+				const id = uploaded?.ok ? ((await uploaded.json()) as { id?: string }).id : undefined;
+				const sent = id
+					? await send(link.externalChat, { type: "audio", audio: { id } }).catch(() => undefined)
+					: undefined;
+				if (sent?.ok) continue;
+				const said = await send(link.externalChat, {
+					type: "text",
+					text: { body: audio.fallback.slice(0, LIMIT) },
+				}).catch(() => undefined);
+				if (!said?.ok) missed++;
+			}
+			if (missed && !message.text.trim() && !message.images?.length)
+				return { ok: false, error: "the voice note did not get through", retryable: true };
 			return { ok: true, ...(first ? { messageId: first } : {}) };
 		},
+	};
+
+	/** A media message's file: its address is asked of the Graph API by id, then fetched, both with the access token. */
+	const mediaFile = (type: string, media: Media & { filename?: string; voice?: boolean }): InboundAttachment => {
+		const mime = media.mime_type?.split(";")[0]?.trim() || "application/octet-stream";
+		const extension = mime.split("/")[1] ?? "bin";
+		return {
+			name:
+				media.filename ??
+				(type === "audio" && media.voice ? `Voice note.${extension}` : `WhatsApp ${type}.${extension}`),
+			mime,
+			...(type === "audio" && media.voice ? { voice: true } : {}),
+			load: async () => {
+				const auth = { authorization: `Bearer ${config.accessToken}` };
+				const found = (await (
+					await fetch(`${graph}/${encodeURIComponent(media.id)}`, {
+						headers: auth,
+						signal: AbortSignal.timeout(15_000),
+					})
+				).json()) as { url?: string };
+				if (!found.url) throw new Error("WhatsApp did not give the file");
+				const response = await fetch(found.url, { headers: auth, signal: AbortSignal.timeout(60_000) });
+				if (!response.ok) throw new Error(`WhatsApp answered ${response.status}`);
+				return new Uint8Array(await response.arrayBuffer());
+			},
+		};
 	};
 
 	return {
@@ -107,12 +171,21 @@ export function whatsapp(config: WhatsAppConfig) {
 			for (const entry of delivery.entry ?? [])
 				for (const change of entry.changes ?? [])
 					for (const message of change.value?.messages ?? []) {
-						if (message.type !== "text" || !message.text?.body) continue;
+						const media =
+							message.type === "audio" ||
+							message.type === "image" ||
+							message.type === "document" ||
+							message.type === "video"
+								? message[message.type]
+								: undefined;
+						const text = message.text?.body ?? media?.caption ?? "";
+						if (!text && !media) continue;
 						messages.push({
 							channel: "whatsapp",
 							externalChat: message.from,
 							externalUser: message.from,
-							text: message.text.body,
+							text,
+							...(media ? { attachments: [mediaFile(message.type, media)] } : {}),
 							messageId: message.id,
 							group: false,
 							directChat: message.from,

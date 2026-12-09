@@ -28,6 +28,8 @@ export interface WaitingReply {
 	replyTo?: string;
 	references?: string[];
 	subject?: string;
+	/** When the chat's message arrived. */
+	createdAt?: number;
 }
 
 /** The request id of a chat's message: a channel's resent delivery is the same request. */
@@ -149,8 +151,9 @@ export async function pendingReplies(sql: Sql, botId: string): Promise<WaitingRe
 		reply_to: string | null;
 		refs: string[] | null;
 		subject: string | null;
+		created_at: string;
 	}>(
-		"SELECT request_id, submission_id, link, reply_to, refs, subject FROM channel_replies WHERE bot_id = $1 AND submission_id IS NOT NULL AND NOT after_card ORDER BY created_at",
+		"SELECT request_id, submission_id, link, reply_to, refs, subject, created_at FROM channel_replies WHERE bot_id = $1 AND submission_id IS NOT NULL AND NOT after_card ORDER BY created_at",
 		[botId],
 	);
 	return rows.map((row) => ({
@@ -160,7 +163,26 @@ export async function pendingReplies(sql: Sql, botId: string): Promise<WaitingRe
 		...(row.reply_to ? { replyTo: row.reply_to } : {}),
 		...(row.refs ? { references: row.refs } : {}),
 		...(row.subject ? { subject: row.subject } : {}),
+		createdAt: Number(row.created_at),
 	}));
+}
+
+/**
+ * The voice notes the bot posted in its chat while answering the chat app's request `requestId` (posted since `since`,
+ * when it arrived): the run answering it sends them there too. A note is tied to the requests its run was answering
+ * when it was made, never picked by time alone, so one chat's note never reaches another chat.
+ */
+export async function voiceNotesAnswering(
+	sql: Sql,
+	botId: string,
+	requestId: string,
+	since: number,
+): Promise<{ id: string; name: string; mime: string }[]> {
+	const { rows } = await sql.query<{ entry: { attachments?: { id: string; name: string; mime: string }[] } }>(
+		"SELECT entry FROM host_entries WHERE bot_id = $1 AND created_at >= $2 AND id LIKE 'files-%' AND entry -> 'answers' @> jsonb_build_array($3::text) ORDER BY created_at, id",
+		[botId, since, requestId],
+	);
+	return rows.flatMap((row) => (row.entry.attachments ?? []).filter((file) => file.mime.startsWith("audio/")));
 }
 
 /** The chat apps (not email) waiting on this bot's answer, each once. */

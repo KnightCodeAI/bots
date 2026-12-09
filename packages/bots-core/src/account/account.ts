@@ -34,6 +34,8 @@ export async function readAccount(sql: Sql, accountId: string): Promise<Account>
 		favoriteModels: profile.favoriteModels ?? [],
 		...(profile.keptOutApps?.length ? { keptOutApps: profile.keptOutApps } : {}),
 		...(profile.usageCaps ? { usageCaps: profile.usageCaps } : {}),
+		...(profile.talkingStyle ? { talkingStyle: profile.talkingStyle } : {}),
+		...(profile.quickUpdates !== undefined ? { quickUpdates: profile.quickUpdates } : {}),
 		createdAt: Number(row?.created_at ?? 0),
 	};
 }
@@ -45,7 +47,15 @@ export async function updateAccount(
 	patch: Partial<
 		Pick<
 			Account,
-			"name" | "timeZone" | "defaultModel" | "helperModels" | "favoriteModels" | "keptOutApps" | "usageCaps"
+			| "name"
+			| "timeZone"
+			| "defaultModel"
+			| "helperModels"
+			| "favoriteModels"
+			| "keptOutApps"
+			| "usageCaps"
+			| "talkingStyle"
+			| "quickUpdates"
 		>
 	>,
 ): Promise<Account> {

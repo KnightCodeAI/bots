@@ -48,7 +48,9 @@ import {
 	PreparationSettingsSchema,
 	PreparedWorkSchema,
 	ProviderConnectionSchema,
+	RoutineChainSchema,
 	RoutineSchema,
+	RoutineWatchSchema,
 	ServerAuthSchema,
 	CodingSettingsSchema,
 	LocalModelsSchema,
@@ -149,6 +151,10 @@ const RoutineFields = {
 	/** Null clears an end date or an outcome on update. */
 	endsAt: Opt(Type.Union([Type.Number(), Type.Null()])),
 	until: Opt(Type.Union([Type.String({ maxLength: 500 }), Type.Null()])),
+	/** Its links to other routines and bots; null clears them. */
+	chain: Opt(Type.Union([RoutineChainSchema, Type.Null()])),
+	/** What it watches; null stops watching. */
+	watch: Opt(Type.Union([RoutineWatchSchema, Type.Null()])),
 };
 const SkillFields = {
 	name: Type.String({ minLength: 1 }),
@@ -157,6 +163,18 @@ const SkillFields = {
 	ownerOnly: Opt(Type.Boolean()),
 };
 const Selection = Type.Array(Type.Number());
+
+/** The speech services a bot may speak with (and some hear with), each with the owner's own key. */
+export const SpeechProviderSchema = Type.Union([
+	Type.Literal("openai"),
+	Type.Literal("elevenlabs"),
+	Type.Literal("deepgram"),
+	Type.Literal("cartesia"),
+	Type.Literal("gemini"),
+	Type.Literal("grok"),
+	Type.Literal("fish"),
+]);
+export type SpeechProviderName = Static<typeof SpeechProviderSchema>;
 
 export const ROUTES = [
 	// Account, session, onboarding, search
@@ -173,6 +191,8 @@ export const ROUTES = [
 			favoriteModels: Opt(AccountSchema.properties.favoriteModels),
 			keptOutApps: AccountSchema.properties.keptOutApps,
 			usageCaps: AccountSchema.properties.usageCaps,
+			talkingStyle: AccountSchema.properties.talkingStyle,
+			quickUpdates: AccountSchema.properties.quickUpdates,
 		}),
 		AccountSchema,
 	),
@@ -614,6 +634,94 @@ export const ROUTES = [
 			image: Opt(Type.String()),
 			site: Opt(Type.String()),
 		}),
+	),
+	// Voice: whether the account can be heard (an OpenAI, Groq or OpenRouter key) and can hear its bots (an OpenAI
+	// key), one spoken clip's words, and a reply as speech (MP3, base64; none when nothing in it is worth saying).
+	route(
+		"voiceStatus",
+		"GET",
+		"/api/voice",
+		Obj({}),
+		Obj({
+			hears: Type.Boolean(),
+			speaks: Type.Boolean(),
+			voices: Type.Array(Type.String()),
+			/** Each speech service: whether the owner's key for it is added, and its voices. */
+			providers: Opt(
+				Type.Array(
+					Obj({
+						id: SpeechProviderSchema,
+						name: Type.String(),
+						connected: Type.Boolean(),
+						voices: Type.Array(Obj({ id: Type.String(), name: Type.String() })),
+					}),
+				),
+			),
+		}),
+	),
+	route(
+		"connectSpeechProvider",
+		"PUT",
+		"/api/voice/providers/:provider",
+		Obj({ provider: SpeechProviderSchema, apiKey: Type.String({ maxLength: 300 }) }),
+		Ok,
+	),
+	route(
+		"disconnectSpeechProvider",
+		"DELETE",
+		"/api/voice/providers/:provider",
+		Obj({ provider: SpeechProviderSchema }),
+		Ok,
+	),
+	route(
+		"transcribeVoice",
+		"POST",
+		"/api/voice/transcribe",
+		Obj({ /** Base64 audio. */ audio: Type.String(), mime: Type.String(), language: Opt(Type.String()) }),
+		Obj({ text: Type.String() }),
+	),
+	route(
+		"speakText",
+		"POST",
+		"/api/voice/speak",
+		Obj({
+			text: Type.String(),
+			voice: Opt(Type.String()),
+			speed: Opt(Type.Number()),
+			provider: Opt(SpeechProviderSchema),
+		}),
+		Obj({ /** Base64 audio (MP3, or WAV from Gemini). */ audio: Opt(Type.String()), mime: Opt(Type.String()) }),
+	),
+	// A live call: the browser's WebRTC offer goes in, the session's answer comes back; the owner's OpenAI key stays on
+	// the server, which hands what the owner says to the bot and its answers to the voice.
+	route(
+		"startLiveCall",
+		"POST",
+		"/api/bots/:botId/live-call",
+		Obj({ botId: Id, sdp: Type.String({ maxLength: 65_536 }), voice: Opt(Type.String({ maxLength: 40 })) }),
+		Obj({ callId: Type.String(), sdp: Type.String() }),
+	),
+	route(
+		"endLiveCall",
+		"POST",
+		"/api/live-call/end",
+		Obj({ callId: Type.String({ maxLength: 120 }) }),
+		Obj({ ended: Type.Boolean() }),
+	),
+	/** A finished voice call's record in the chat: how long it was, the owner's turns, and approvals answered by voice. */
+	route(
+		"recordCall",
+		"POST",
+		"/api/bots/:botId/calls",
+		Obj({
+			botId: Id,
+			startedAt: Type.Number(),
+			endedAt: Type.Number(),
+			turns: Type.Integer({ minimum: 0, maximum: 10_000 }),
+			approvals: Type.Integer({ minimum: 0, maximum: 1_000 }),
+			live: Opt(Type.Boolean()),
+		}),
+		Obj({ recorded: Type.Boolean() }),
 	),
 	route(
 		"uploadFile",

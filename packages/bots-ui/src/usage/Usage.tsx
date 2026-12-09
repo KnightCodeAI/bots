@@ -10,6 +10,7 @@ import { SettingsSection } from "../settings/parts.tsx";
 import { navigate } from "../shell/routes.ts";
 import { useBots, useResource, useStore } from "../state/store.ts";
 import { ModelUse } from "./ModelUse.tsx";
+import { UsageChart } from "./UsageChart.tsx";
 import { around, paceOf, utcMonth } from "./pace.ts";
 import { PaceMark } from "./PaceMark.tsx";
 
@@ -210,6 +211,7 @@ export function Usage() {
 	return (
 		<>
 			<PlanCard />
+			<UsageChart rows={usage?.rows ?? []} />
 			<SettingsSection
 				title="Computer"
 				hint={
