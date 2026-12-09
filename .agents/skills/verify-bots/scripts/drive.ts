@@ -102,8 +102,8 @@ const evidence = (file: string) => {
 	return path;
 };
 
-// A recording is a background process (`recorder`) that copies the page's screencast into ffmpeg, 25 frames a
-// second, until `record stop` leaves `recordStop` for it.
+// A recording is a background process (`recorder`) that screenshots the page into ffmpeg, 25 frames a second,
+// until `record stop` leaves `recordStop` for it.
 const recordingPath = join(runDir, "recording.json");
 const recordReady = join(runDir, "recording.ready");
 const recordStop = join(runDir, "recording.stop");
@@ -183,6 +183,7 @@ async function main() {
 				join(profile, "Default", "Preferences"),
 				JSON.stringify({ browser: { theme: { color_scheme: 1, color_scheme2: 1 } } }),
 			);
+			const browserLog = openSync(join(runDir, "browser.log"), "w");
 			const browser = spawn(
 				chromium.executablePath(),
 				[
@@ -191,9 +192,12 @@ async function main() {
 					"--headless=new",
 					"--no-first-run",
 					"--window-size=1440,900",
+					// Ubuntu 23.10 and later refuse Chrome's sandbox to unprivileged users, as on CI runners. Playwright
+					// turns it off for the same reason; this browser only ever opens the app the driver started.
+					...(process.platform === "linux" ? ["--no-sandbox"] : []),
 					"about:blank",
 				],
-				{ detached: true, stdio: "ignore", windowsHide: true },
+				{ detached: true, stdio: ["ignore", browserLog, browserLog], windowsHide: true },
 			);
 			browser.unref();
 			const browserPid = browser.pid ?? fail("Could not start the browser; run: bunx playwright install chromium");
@@ -202,7 +206,11 @@ async function main() {
 				JSON.stringify({ appPid, appUrl, browserPid, cdpPort, profile, backend } satisfies Session, null, "\t"),
 			);
 			await waitFor(`the app at ${appUrl} (log: .verify/app.log)`, () => answers(appUrl), 90_000);
-			await waitFor("the browser", () => answers(`http://127.0.0.1:${cdpPort}/json/version`), 30_000);
+			await waitFor(
+				"the browser (log: .verify/browser.log)",
+				() => answers(`http://127.0.0.1:${cdpPort}/json/version`),
+				30_000,
+			);
 			const p = await page();
 			await p.goto(`${appUrl}${appPath(flags.get("path"))}`);
 			await rendered(p);
