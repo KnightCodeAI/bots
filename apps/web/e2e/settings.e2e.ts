@@ -19,6 +19,15 @@ test("onboarding checklist items disappear when done", async ({ page }) => {
 	await expect(page.getByRole("list", { name: "Get started" }).getByRole("listitem")).toHaveCount(5);
 	// KnightCode's own baseline of the checklist (the reference has no onboarding screen).
 	await expect(page.getByRole("list", { name: "Get started" })).toHaveScreenshot("onboarding-checklist.png");
+	await page.getByRole("button", { name: /^Choose when bots ask for approval/ }).click();
+	const review = page.getByRole("switch", { name: "Auto-Review" });
+	const reviewed = await review.isChecked();
+	await review.click();
+	await expect(review).toBeChecked({ checked: !reviewed });
+	await page.goBack();
+	const steps = page.getByRole("list", { name: "Get started" }).getByRole("listitem");
+	await expect(steps).toHaveCount(4);
+	await expect(steps.filter({ hasText: "Choose when bots ask for approval" })).toHaveCount(0);
 });
 for (const screen of ["settings-account", "settings-approvals", "settings-vault", "settings-payments", "settings-channels", "settings-billing", "onboarding"])
 	test(`${screen} matches the reference`, async ({ page }) => compareToReference(page, screen));
