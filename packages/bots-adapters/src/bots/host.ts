@@ -27,7 +27,7 @@ import {
 	updateBotTool,
 } from "@knightcode/bots-core/bots";
 import { AccountState } from "@knightcode/bots-core/account";
-import { progressLine } from "@knightcode/bots-core/channels";
+import { pendingReplies, progressLine } from "@knightcode/bots-core/channels";
 import type { WebAccess } from "@knightcode/bots-core/web";
 import { markOutside } from "@knightcode/bots-core/approvals";
 import { actionsTool, recentActions } from "@knightcode/bots-core/actions";
@@ -179,6 +179,8 @@ interface Hosted {
 	view?: () => ConversationView;
 	/** Stops this run's quick updates. */
 	stopUpdates?: () => void;
+	/** How many runs have ended (or the bot closed), so updates started for one run never outlive it. */
+	runsEnded?: number;
 	/** The owner's message the quick updates were started for, so it gets them once. */
 	updatesFor?: string;
 	/** The stock acks this chat heard lately. */
@@ -324,6 +326,26 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 	const choices = new Map<string, { name: string; description: string }[]>();
 	// When each bot last sent a progress line to its waiting chats.
 	const progressAt = new Map<string, number>();
+	/**
+	 * The chat apps' requests the bot's chat run is answering right now (their submissions are in its active run). A run
+	 * in another conversation (a routine's, a helper's) answers none of them.
+	 */
+	const answeringRequests = async (
+		accountId: string,
+		botId: string,
+		from?: { conversationId: string },
+	): Promise<string[]> => {
+		const harness = config.runner().held(botId)?.harness;
+		if (!harness || !from) return [];
+		if (String((await harness.root(context)).id) !== from.conversationId) return [];
+		const pending = await database.account(accountId, (sql) => pendingReplies(sql, botId));
+		const answers: string[] = [];
+		for (const row of pending) {
+			const submission = await harness.submission(row.submissionId as never, context);
+			if (submission && (await submission.status(context)).status === "placed") answers.push(row.requestId);
+		}
+		return answers;
+	};
 	/** Starts a run's quick updates when the owner wants them and the run answers the owner's own new message. */
 	const startQuickUpdates = async (entry: Hosted, accountId: string, botId: string) => {
 		const view = entry.view!;
@@ -334,6 +356,7 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 		// on for the same message, would each start their own and the chat would hear two acks.
 		if (entry.updatesFor === newest.id) return;
 		entry.updatesFor = newest.id;
+		const run = entry.runsEnded ?? 0;
 		const setup = await database.account(accountId, async (sql) => {
 			const profile = await new AccountState(sql, accountId).profile();
 			if (profile.quickUpdates === false) return undefined;
@@ -343,6 +366,8 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 			return model ? { model, name: settings.name, purpose: settings.purpose } : undefined;
 		});
 		if (!setup || (await chainHop(database, accountId, botId)) > 0) return;
+		// The run ended (or the bot closed) while those were read: its updates would talk over the next one.
+		if ((entry.runsEnded ?? 0) !== run || entry.stopUpdates) return;
 		const helper = modelHelper(
 			accountModels(config.models, accountCredentials(database, config.kek, accountId)),
 			setup.model,
@@ -718,7 +743,7 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 									}
 								},
 								save: botOutput(files, accountId, botId),
-								post: postFiles(actions, accountId, botId),
+								post: postFiles(actions, accountId, botId, (from) => answeringRequests(accountId, botId, from)),
 							}),
 						]
 					: []),
@@ -1025,6 +1050,7 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 				entry.quiet = false;
 				entry.stopUpdates?.();
 				entry.stopUpdates = undefined;
+				entry.runsEnded = (entry.runsEnded ?? 0) + 1;
 			}
 			// Work starting on the owner's message: quick updates in the bot's name while it runs (not for a routine's
 			// run, bots talking, or when the owner turned them off).
@@ -1192,6 +1218,9 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 			const entry = hosted.get(bot.botId);
 			hosted.delete(bot.botId);
 			if (!entry) return;
+			entry.stopUpdates?.();
+			entry.stopUpdates = undefined;
+			entry.runsEnded = (entry.runsEnded ?? 0) + 1;
 			entry.stopCards();
 			entry.stopTools();
 			await entry.stopWatch();

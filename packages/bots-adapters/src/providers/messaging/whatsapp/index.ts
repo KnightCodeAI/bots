@@ -96,6 +96,7 @@ export function whatsapp(config: WhatsAppConfig) {
 					() => undefined,
 				);
 			// A voice note is uploaded first, then sent by its media id; one that cannot go is said in words.
+			let missed = 0;
 			for (const audio of message.audio ?? []) {
 				const form = new FormData();
 				form.set("messaging_product", "whatsapp");
@@ -110,11 +111,15 @@ export function whatsapp(config: WhatsAppConfig) {
 				const sent = id
 					? await send(link.externalChat, { type: "audio", audio: { id } }).catch(() => undefined)
 					: undefined;
-				if (!sent?.ok)
-					await send(link.externalChat, { type: "text", text: { body: audio.fallback.slice(0, LIMIT) } }).catch(
-						() => undefined,
-					);
+				if (sent?.ok) continue;
+				const said = await send(link.externalChat, {
+					type: "text",
+					text: { body: audio.fallback.slice(0, LIMIT) },
+				}).catch(() => undefined);
+				if (!said?.ok) missed++;
 			}
+			if (missed && !message.text.trim() && !message.images?.length)
+				return { ok: false, error: "the voice note did not get through", retryable: true };
 			return { ok: true, ...(first ? { messageId: first } : {}) };
 		},
 	};

@@ -64,6 +64,8 @@ interface Call {
 	accountId: string;
 	socket: LiveSocket | null;
 	heard: string;
+	/** The voice spoke since the owner's last words: what they say next is a new turn, not more of `heard`. */
+	turnOver: boolean;
 	activeDelegation: string | null;
 	goodbye: boolean;
 	startedAt: number;
@@ -85,6 +87,8 @@ const openWithKey = (url: string, key: string) =>
 export class LiveCalls {
 	readonly #deps: LiveCallsDeps;
 	readonly #calls = new Map<string, Call>();
+	/** Accounts whose call is being set up, so a second start at the same time is refused, not made beside it. */
+	readonly #starting = new Set<string>();
 
 	constructor(deps: LiveCallsDeps) {
 		this.#deps = deps;
@@ -106,7 +110,19 @@ export class LiveCalls {
 		sdp: string;
 	}> {
 		const held = this.#calls.get(input.accountId);
-		if (held && held.state.status !== "ended") throw new LiveCallBusy();
+		if ((held && held.state.status !== "ended") || this.#starting.has(input.accountId)) throw new LiveCallBusy();
+		this.#starting.add(input.accountId);
+		try {
+			return await this.#open(input);
+		} finally {
+			this.#starting.delete(input.accountId);
+		}
+	}
+
+	async #open(input: { accountId: string; botId: string; sdp: string; voice?: string }): Promise<{
+		call: LiveCallState;
+		sdp: string;
+	}> {
 		const key = await this.#deps.key(input.accountId);
 		if (!key) throw new LiveSessionError(LIVE_NEEDS_KEY, 409);
 		const about = await this.#deps.bot(input.accountId, input.botId);
@@ -125,6 +141,7 @@ export class LiveCalls {
 			accountId: input.accountId,
 			socket: null,
 			heard: "",
+			turnOver: false,
 			activeDelegation: null,
 			goodbye: false,
 			startedAt: this.#now(),
@@ -173,10 +190,16 @@ export class LiveCalls {
 				call.state.status = "live";
 				return;
 			case "session.input_transcript.delta":
+				// Words after the voice answered start a new turn: one the voice answered itself is not carried into it.
+				if (call.turnOver) {
+					call.heard = "";
+					call.turnOver = false;
+				}
 				call.heard += String(event.delta ?? "");
 				call.lastActivityAt = this.#now();
 				return;
 			case "session.output_transcript.delta":
+				if (call.heard) call.turnOver = true;
 				call.lastActivityAt = this.#now();
 				return;
 			case "session.delegation.created": {
@@ -199,6 +222,7 @@ export class LiveCalls {
 		if (call.state.status === "ended" || call.goodbye) return;
 		const said = call.heard.replace(/\s+/g, " ").trim();
 		call.heard = "";
+		call.turnOver = false;
 		if (said && spokenHangUp(said)) {
 			call.goodbye = true;
 			this.#append(call, "instructions", LIVE_COPY.goodbye, id);

@@ -564,6 +564,11 @@ export async function ownerTexts(sql: Sql, botId: string, now = Date.now()): Pro
 		.map((word) => word.text);
 }
 
+/** When the owner last wrote to this bot (in its chat or a chat app), if ever: where their current task starts. */
+export async function ownerSpokeAt(sql: Sql, botId: string): Promise<number | undefined> {
+	return ownerWordList(await meta(sql, botId, "owner_words")).at(-1)?.at;
+}
+
 function ownerWordList(stored: string | undefined): OwnerWord[] {
 	try {
 		const parsed = JSON.parse(stored || "[]") as unknown;

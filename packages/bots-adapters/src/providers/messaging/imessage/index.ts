@@ -84,8 +84,13 @@ export function imessage(edges: {
 				}
 				for (const image of message.images ?? [])
 					await sendText(link.accountId, guidOf(link.externalChat), image.fallback).catch(() => undefined);
-				for (const audio of message.audio ?? [])
-					await sendText(link.accountId, guidOf(link.externalChat), audio.fallback).catch(() => undefined);
+				let missed = 0;
+				for (const audio of message.audio ?? []) {
+					const said = await sendText(link.accountId, guidOf(link.externalChat), audio.fallback).catch(() => undefined);
+					if (!said?.ok) missed++;
+				}
+				if (missed && !message.text.trim() && !message.images?.length)
+					return { ok: false, error: "the voice note did not get through", retryable: true };
 				return { ok: true };
 			} catch (error) {
 				return { ok: false, error: error instanceof Error ? error.message : String(error), retryable: true };

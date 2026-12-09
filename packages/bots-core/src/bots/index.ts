@@ -23,6 +23,7 @@ export {
 	isArchived,
 	isPaused,
 	pausedText,
+	ownerSpokeAt,
 	ownerTexts,
 	type OwnerWords,
 	ownerWords,

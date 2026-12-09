@@ -303,7 +303,9 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		},
 		ask: async (accountId, botId, text) => {
 			const before = Date.now();
-			await botFrame(work, { accountId }, botId, { type: "submit", botId, text, requestId: `live-${crypto.randomUUID()}` });
+			const taken = await botFrame(work, { accountId }, botId, { type: "submit", botId, text, requestId: `live-${crypto.randomUUID()}` });
+			// A paused bot, or one a usage cap stops, takes no message: say so now rather than wait for an answer.
+			if (!taken) throw new Error("The bot did not take it: it is paused, or a usage cap is reached.");
 			// The answer: the bot's messages after these words, once its run is over; none when it stopped for the owner.
 			let ran = false;
 			for (const deadline = before + 10 * 60_000; Date.now() < deadline; ) {
@@ -428,7 +430,9 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 							approvals: (link, decision) => answerFromChat(link.accountId, link.botId, decision),
 							files: channelFiles(work, composition.meetings?.transcribeUrl),
 						}),
-					telegramNotice: async (chatId, text) => channels.telegram?.notice(chatId, text),
+					telegramNotice: async (chatId, text) => {
+						await channels.telegram?.notice(chatId, text);
+					},
 					slack: channels.senders.slack,
 					slackChannelName: (accountId, externalChat) => channels.slack.channelName(accountId, externalChat),
 					mailRoutines: (botId, mail) => dispatchEvent(routines, mailEvent(mail, botId)),
@@ -513,7 +517,9 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 	const stopDiscord = channels.discord ? holdDiscordGateway(pool, channels.discord, chatRouting) : undefined;
 	const hub = new SocketHub(composition.fanout);
 	const socketTicket = (ticket: string) => verifyTicket(composition.sessionSecret, database, ticket, "socket");
-	const handle = (principal: { accountId: string }, botId: string, frame: Parameters<typeof botFrame>[3]) => botFrame(work, principal, botId, frame);
+	const handle = async (principal: { accountId: string }, botId: string, frame: Parameters<typeof botFrame>[3]) => {
+		await botFrame(work, principal, botId, frame);
+	};
 	const open = async ({ accountId }: { accountId: string }, botId: string) => {
 		const { rows } = await database.account(accountId, (sql) => sql.query("SELECT 1 FROM bots WHERE id = $1", [botId]));
 		if (rows.length > 0) await runner.wake(botId, accountId);

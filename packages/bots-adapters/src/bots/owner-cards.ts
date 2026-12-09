@@ -3,7 +3,7 @@
 // either socket (or a typed reply to an open question), which clears the inbox item, lets the computer go and tells the
 // bot. A takeover's hold lasts as long as the request does. A takeover is refused for a site that blocks bots and for a
 // second ask about one site in a task; one for a security check hands the screen back by itself once the check is gone.
-import { meta, setMeta } from "@knightcode/bots-core/bots";
+import { meta, ownerSpokeAt, setMeta } from "@knightcode/bots-core/bots";
 import { blockedAdvice, otherRoutesHint } from "@knightcode/bots-core/computers";
 import { answeredCard, answerNote, ownerCardTools } from "@knightcode/bots-core/inbox";
 import { cardAnswerNote, hostEntries, patchCard } from "@knightcode/bots-core/threads";
@@ -85,11 +85,17 @@ async function lookBeforeTakeover(
 	if (!site) return {};
 	if (page?.blocked)
 		return { refused: `Not asked: ${site} refuses automated visitors (${page.blocked}). ${blockedAdvice(page.url)}` };
-	const entries = await database.account(accountId, (sql) => hostEntries(sql, botId));
+	// The task began with the owner's latest message, which lives in the transcript, not among these entries: its time
+	// is the boundary.
+	const { entries, since } = await database.account(accountId, async (sql) => ({
+		entries: await hostEntries(sql, botId),
+		since: await ownerSpokeAt(sql, botId),
+	}));
 	let asked = false;
 	for (let index = entries.length - 1; index >= 0; index--) {
 		const entry = entries[index]!;
 		if (entry.kind === "message" && entry.role === "user") break;
+		if (since !== undefined && entry.createdAt < since) break;
 		if (entry.kind === "card" && entry.card.type === "takeover" && entry.card.site === site) {
 			asked = true;
 			break;

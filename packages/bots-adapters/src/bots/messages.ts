@@ -66,24 +66,6 @@ export async function sendBotMessage(
 	/** Reads a file from the sender's computer; undefined when it has none. */
 	readFile?: (path: string) => Promise<{ name: string; bytes: Uint8Array } | { error: string }>,
 ): Promise<SendResult> {
-	const files: NonNullable<BotMessage["files"]> = [];
-	for (const path of message.paths ?? []) {
-		if (!readFile || !config.files)
-			return {
-				ok: false,
-				reason: "Nothing was sent: you have no computer to send files from. Send the message without files.",
-			};
-		const read = await readFile(path);
-		if ("error" in read) return { ok: false, reason: `Nothing was sent. ${read.error}` };
-		// The copy is the recipient's: it shows in that bot's Library.
-		const ref = await putFile(
-			config.files,
-			accountId,
-			{ name: read.name, kind: "bot-output", botId: message.toBot },
-			read.bytes,
-		);
-		files.push({ id: ref.id, name: ref.name, size: ref.size });
-	}
 	// An archived bot is put away: it takes nothing, and the sender is not told it still exists to work around that.
 	const archived = await config.database.account(accountId, (sql) => isArchived(sql, accountId, message.toBot));
 	if (archived)
@@ -116,6 +98,24 @@ export async function sendBotMessage(
 		// The note shows in the recipient's chat even while it is open nowhere.
 		if (capped.noted) await wakeBot(config.pool, config.runner(), accountId, message.toBot);
 		return { ok: false, reason: capped.reason };
+	}
+	const files: NonNullable<BotMessage["files"]> = [];
+	for (const path of message.paths ?? []) {
+		if (!readFile || !config.files)
+			return {
+				ok: false,
+				reason: "Nothing was sent: you have no computer to send files from. Send the message without files.",
+			};
+		const read = await readFile(path);
+		if ("error" in read) return { ok: false, reason: `Nothing was sent. ${read.error}` };
+		// The copy is the recipient's: it shows in that bot's Library. Made only once the recipient takes the message.
+		const ref = await putFile(
+			config.files,
+			accountId,
+			{ name: read.name, kind: "bot-output", botId: message.toBot },
+			read.bytes,
+		);
+		files.push({ id: ref.id, name: ref.name, size: ref.size });
 	}
 	const hop = (await chainHop(config.database, accountId, fromBot)) + 1;
 	const fromName = await config.database.account(

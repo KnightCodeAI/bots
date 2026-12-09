@@ -131,6 +131,7 @@ export function discord(config: DiscordConfig, database: Database) {
 					);
 			}
 			// A voice note goes as a sound file, which Discord plays in place.
+			let missed = 0;
 			for (const audio of message.audio ?? []) {
 				const form = new FormData();
 				form.set("payload_json", JSON.stringify({ allowed_mentions: { parse: [] } }));
@@ -140,11 +141,15 @@ export function discord(config: DiscordConfig, database: Database) {
 					headers: { authorization: headers.authorization },
 					body: form,
 				}).catch(() => undefined);
-				if (!sent?.ok)
-					await post(channel, { content: audio.fallback.slice(0, LIMIT), allowed_mentions: { parse: [] } }).catch(
-						() => undefined,
-					);
+				if (sent?.ok) continue;
+				const said = await post(channel, {
+					content: audio.fallback.slice(0, LIMIT),
+					allowed_mentions: { parse: [] },
+				}).catch(() => undefined);
+				if (!said?.ok) missed++;
 			}
+			if (missed && !message.text.trim() && !message.images?.length)
+				return { ok: false, error: "the voice note did not get through", retryable: true };
 			return { ok: true, ...(first ? { messageId: first } : {}) };
 		},
 	};

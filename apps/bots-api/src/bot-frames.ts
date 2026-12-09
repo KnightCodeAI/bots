@@ -56,11 +56,12 @@ export async function botFrame(
 	principal: Pick<Principal, "accountId">,
 	botId: string,
 	frame: Extract<ClientFrame, { botId: string }>,
-): Promise<void> {
+): Promise<boolean> {
 	const { accountId } = principal;
 	await work.database.account(accountId, (sql) => ownedBot(sql, botId));
-	if (frame.type === "submit" && (await pausedNote(work, accountId, botId))) return;
-	if (frame.type === "submit" && (await cappedNote(work, accountId, botId))) return;
+	// False when a message was held (the bot is paused, or a cap stops it); the chat says why.
+	if (frame.type === "submit" && (await pausedNote(work, accountId, botId))) return false;
+	if (frame.type === "submit" && (await cappedNote(work, accountId, botId))) return false;
 	if (frame.type === "submit") {
 		// What the person answered travels with the message, so the model reads it and the transcript shows it.
 		const shown = frame.replyTo || frame.routineId ? viewOfFrames(await framesSince(work.pool, accountId, botId, undefined)) : undefined;
@@ -101,6 +102,7 @@ export async function botFrame(
 	} else if (frame.type === "stop") await wakeRun(work.pool, work.runner, accountId, botId, { kind: "stop", requestId: crypto.randomUUID() });
 	else if (frame.type === "answer") await answerOwnerCard(work.cards, accountId, botId, frame.entryId, frame.value);
 	else if (frame.type === "retry") await retryRun(work, accountId, botId, frame.entryId);
+	return true;
 }
 
 /** A paused bot takes no message: the chat says so, once while it stays paused. True when it is paused. */

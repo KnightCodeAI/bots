@@ -156,6 +156,7 @@ export function telegram(config: TelegramConfig) {
 				await notice(link.externalChat, image.fallback.slice(0, LIMIT)).catch(() => undefined);
 			}
 			// A voice note plays as one (Telegram takes MP3 as a voice message); one that cannot go is said in words.
+			let missed = 0;
 			for (const audio of message.audio ?? []) {
 				const form = new FormData();
 				form.set("chat_id", link.externalChat);
@@ -165,20 +166,22 @@ export function telegram(config: TelegramConfig) {
 					first ??= String(((await sent.json()) as { result?: { message_id?: number } }).result?.message_id ?? "");
 					continue;
 				}
-				await notice(link.externalChat, audio.fallback.slice(0, LIMIT)).catch(() => undefined);
+				const said = await notice(link.externalChat, audio.fallback.slice(0, LIMIT)).catch(() => undefined);
+				if (!said?.ok) missed++;
 			}
+			if (missed && !message.text.trim() && !message.images?.length)
+				return { ok: false, error: "the voice note did not get through", retryable: true };
 			return { ok: true, ...(first ? { messageId: first } : {}) };
 		},
 	};
 
 	/** Tells a chat something outside a bot's thread (link confirmations, "send your code"). */
-	const notice = async (chatId: string, text: string): Promise<void> => {
-		await fetch(api("sendMessage"), {
+	const notice = async (chatId: string, text: string): Promise<Response> =>
+		fetch(api("sendMessage"), {
 			method: "POST",
 			headers: { "content-type": "application/json" },
 			body: JSON.stringify({ chat_id: chatId, text }),
 		});
-	};
 
 	return {
 		sender,

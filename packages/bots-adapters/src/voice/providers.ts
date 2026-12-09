@@ -75,6 +75,29 @@ async function audioOf(service: string, response: Response, mime = "audio/mpeg")
 	return { bytes, mime };
 }
 
+/** The most text Deepgram says in one request. */
+const DEEPGRAM_MAX_CHARS = 2_000;
+
+/** `text` in parts of at most `max` characters, each ending at a sentence (or else a space) where one is near. */
+export function pieces(text: string, max: number): string[] {
+	const out: string[] = [];
+	let rest = text.trim();
+	while (rest.length > max) {
+		const head = rest.slice(0, max);
+		const sentence = Math.max(
+			head.lastIndexOf(". "),
+			head.lastIndexOf("! "),
+			head.lastIndexOf("? "),
+			head.lastIndexOf("\n"),
+		);
+		const cut = sentence > max / 2 ? sentence + 1 : head.lastIndexOf(" ") > max / 2 ? head.lastIndexOf(" ") : max;
+		out.push(rest.slice(0, cut).trim());
+		rest = rest.slice(cut).trim();
+	}
+	if (rest) out.push(rest);
+	return out;
+}
+
 async function textOf(service: string, response: Response, pick: (body: unknown) => unknown): Promise<string> {
 	if (!response.ok) {
 		await response.body?.cancel();
@@ -280,19 +303,31 @@ export function speechProviders(bases: SpeechBases = {}): Record<SpeechProviderI
 			// Deepgram answers 403 for a genuine key whose role cannot read its own details: only 401 is a wrong key.
 			check: (key) => verify("Deepgram", `${deepgram}/auth/token`, { authorization: `Token ${key}` }, [403]),
 			voices: async () => DEEPGRAM_VOICES.map((name) => ({ id: `aura-2-${name}-en`, name: titled(name) })),
-			speak: async (key, text, voice) =>
-				audioOf(
-					"Deepgram",
-					await fetch(
-						`${deepgram}/speak?model=${encodeURIComponent(voice && /^aura-(?:2-)?[a-z]+-[a-z]{2}$/.test(voice) ? voice : "aura-2-thalia-en")}`,
-						{
-							method: "POST",
-							headers: { authorization: `Token ${key}`, "content-type": "application/json", accept: "audio/mpeg" },
-							body: JSON.stringify({ text }),
-							signal: AbortSignal.timeout(TIMEOUT),
-						},
-					),
-				),
+			// Deepgram takes at most 2,000 characters a request: a longer text is said in parts, whose MP3s play as one.
+			speak: async (key, text, voice) => {
+				const model = voice && /^aura-(?:2-)?[a-z]+-[a-z]{2}$/.test(voice) ? voice : "aura-2-thalia-en";
+				const parts: SpokenAudio[] = [];
+				for (const piece of pieces(text, DEEPGRAM_MAX_CHARS))
+					parts.push(
+						await audioOf(
+							"Deepgram",
+							await fetch(`${deepgram}/speak?model=${encodeURIComponent(model)}`, {
+								method: "POST",
+								headers: { authorization: `Token ${key}`, "content-type": "application/json", accept: "audio/mpeg" },
+								body: JSON.stringify({ text: piece }),
+								signal: AbortSignal.timeout(TIMEOUT),
+							}),
+						),
+					);
+				if (parts.length === 1) return parts[0]!;
+				const bytes = new Uint8Array(parts.reduce((size, part) => size + part.bytes.byteLength, 0));
+				let at = 0;
+				for (const part of parts) {
+					bytes.set(part.bytes, at);
+					at += part.bytes.byteLength;
+				}
+				return { bytes, mime: "audio/mpeg" };
+			},
 			hear: async (key, audio, mime, tag) => {
 				const query = new URLSearchParams({ model: "nova-3", smart_format: "true", punctuate: "true" });
 				if (language(tag)) query.set("language", language(tag)!);

@@ -23,7 +23,7 @@ import {
 	type InboundMessage,
 	type OutboundAudio,
 	pendingReplies,
-	voiceNotesSince,
+	voiceNotesAnswering,
 	recordChannelReply,
 	replyAdmitted,
 	replyAfterCard,
@@ -165,19 +165,23 @@ export async function channelToBot(
 					kept: [],
 				}
 		: undefined;
+	const kept = received?.kept ?? [];
+	// Someone else's files are named, never opened for the model, as mail's are. Their names are theirs too, so they go
+	// inside the same fence as their words.
+	const named =
+		options.outside && kept.length
+			? [`Attached files (library ids): ${kept.map((file) => `${file.name} (${file.id})`).join(", ")}`]
+			: [];
 	const said = received
-		? { ...inbound, text: [inbound.text, ...received.heard].filter(Boolean).join("\n\n") }
+		? { ...inbound, text: [inbound.text, ...received.heard, ...named].filter(Boolean).join("\n\n") }
 		: inbound;
 	if (!options.outside) await ownerSpoke(database, accountId, botId, said.text);
 	const text = channelInputText(link, said, options.outside, rules);
-	const kept = received?.kept ?? [];
 	await wakeRun(pool, runner, accountId, botId, {
 		requestId,
-		content: !kept.length
-			? text
-			: options.outside
-				? // Someone else's files are named, never opened for the model, as mail's are.
-					`${text}\n\nAttached files (library ids): ${kept.map((file) => `${file.name} (${file.id})`).join(", ")}`
+		content:
+			!kept.length || options.outside
+				? text
 				: await commands!.files!.content(
 						accountId,
 						botId,
@@ -282,7 +286,7 @@ export async function deliverReplies(database: Database, config: BotChannelsConf
 	if (pending.length === 0) return;
 	const root = await harness.root(context);
 	let again = false;
-	for (const [index, row] of pending.entries()) {
+	for (const row of pending) {
 		const submission = await harness.submission(row.submissionId as never, context);
 		const record = submission ? await submission.status(context) : undefined;
 		if (record && record.status !== "done" && record.status !== "unanswered") continue;
@@ -296,7 +300,7 @@ export async function deliverReplies(database: Database, config: BotChannelsConf
 			.map((block) => block.text)
 			.join("");
 		// Voice notes the bot made while answering go to the chat too, as sound where the app takes it.
-		const audio = answer ? await voiceNotesFor(database, config, bot, row, pending[index + 1]?.createdAt) : [];
+		const audio = answer ? await voiceNotesFor(database, config, bot, row) : [];
 		// A run that ended without words stopped for the owner (a card): the chat hears the answer of the run their
 		// answer starts. One that answered with a voice note alone did answer.
 		if (answer && !text && audio.length === 0) {
@@ -346,12 +350,13 @@ async function voiceNotesFor(
 	database: Database,
 	config: BotChannelsConfig,
 	bot: RunningBot,
-	row: { createdAt?: number },
-	until: number | undefined,
+	row: { requestId: string; createdAt?: number },
 ): Promise<OutboundAudio[]> {
 	if (!config.voiceNotes || row.createdAt === undefined) return [];
 	const { accountId, botId } = bot;
-	const notes = await database.account(accountId, (sql) => voiceNotesSince(sql, botId, row.createdAt!, until));
+	const notes = await database.account(accountId, (sql) =>
+		voiceNotesAnswering(sql, botId, row.requestId, row.createdAt!),
+	);
 	const where = `${config.appOrigin}/bots/${encodeURIComponent(botId)}`;
 	const audio: OutboundAudio[] = [];
 	for (const note of notes) {

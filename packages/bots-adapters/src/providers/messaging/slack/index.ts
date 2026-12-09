@@ -91,13 +91,19 @@ export function slack(config: SlackConfig) {
 				)
 					await post(image.fallback);
 			// A voice note goes as a sound file, which Slack plays in place.
-			for (const audio of message.audio ?? [])
+			let missed = 0;
+			for (const audio of message.audio ?? []) {
 				if (
-					!(await upload(api, token, target, { name: audio.name, bytes: audio.bytes, title: "Voice note" }).catch(
+					await upload(api, token, target, { name: audio.name, bytes: audio.bytes, title: "Voice note" }).catch(
 						() => false,
-					))
+					)
 				)
-					await post(audio.fallback);
+					continue;
+				const said = await post(audio.fallback).catch(() => undefined);
+				if (!said?.body.ok) missed++;
+			}
+			if (missed && !message.text.trim() && !message.images?.length)
+				return { ok: false, error: "the voice note did not get through", retryable: true };
 			return { ok: true, ...(ts ? { messageId: ts } : {}) };
 		},
 	};

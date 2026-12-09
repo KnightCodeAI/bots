@@ -338,13 +338,18 @@ export function cardsChanged(pool: pg.Pool, botId: string): Promise<void> {
 	return publish(pool, { topic: topics.botCards(botId) });
 }
 
-/** Posts files in the bot's chat as its own message, with `text` beside them. */
+/**
+ * Posts files in the bot's chat as its own message, with `text` beside them. `answering` names the chat apps' requests
+ * the posting run answers (kept as `answers`), so a voice note goes to those chats and no others.
+ */
 export function postFiles(
 	config: Pick<BotActionsConfig, "pool" | "database">,
 	accountId: string,
 	botId: string,
+	answering?: (from?: { conversationId: string }) => Promise<string[]>,
 ): PostFiles {
-	return async (text, attachments) => {
+	return async (text, attachments, from) => {
+		const answers = answering ? await answering(from) : [];
 		await config.database.account(accountId, (sql) =>
 			addHostEntry(sql, accountId, botId, {
 				kind: "message",
@@ -353,6 +358,7 @@ export function postFiles(
 				text,
 				createdAt: Date.now(),
 				attachments,
+				...(answers.length ? { answers } : {}),
 			}),
 		);
 		await cardsChanged(config.pool, botId);

@@ -70,7 +70,7 @@ export {
 	channelRequestId,
 	CHANNEL_TITLES,
 	pendingReplies,
-	voiceNotesSince,
+	voiceNotesAnswering,
 	progressLine,
 	recordChannelReply,
 	replyAdmitted,

@@ -168,18 +168,19 @@ export async function pendingReplies(sql: Sql, botId: string): Promise<WaitingRe
 }
 
 /**
- * The voice notes the bot posted in its chat from `since` until `until` (the next chat message waiting, if any): the
- * run answering a chat app's message sends them there too.
+ * The voice notes the bot posted in its chat while answering the chat app's request `requestId` (posted since `since`,
+ * when it arrived): the run answering it sends them there too. A note is tied to the requests its run was answering
+ * when it was made, never picked by time alone, so one chat's note never reaches another chat.
  */
-export async function voiceNotesSince(
+export async function voiceNotesAnswering(
 	sql: Sql,
 	botId: string,
+	requestId: string,
 	since: number,
-	until = Number.MAX_SAFE_INTEGER,
 ): Promise<{ id: string; name: string; mime: string }[]> {
 	const { rows } = await sql.query<{ entry: { attachments?: { id: string; name: string; mime: string }[] } }>(
-		"SELECT entry FROM host_entries WHERE bot_id = $1 AND created_at >= $2 AND created_at < $3 AND id LIKE 'files-%' ORDER BY created_at, id",
-		[botId, since, until],
+		"SELECT entry FROM host_entries WHERE bot_id = $1 AND created_at >= $2 AND id LIKE 'files-%' AND entry -> 'answers' @> jsonb_build_array($3::text) ORDER BY created_at, id",
+		[botId, since, requestId],
 	);
 	return rows.flatMap((row) => (row.entry.attachments ?? []).filter((file) => file.mime.startsWith("audio/")));
 }
