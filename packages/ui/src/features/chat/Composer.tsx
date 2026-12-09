@@ -164,7 +164,7 @@ export function Composer({
 
 	// A reply, a quote or a draft handed to the box: taken in as it arrives, then the box has focus with the caret at
 	// the end of the text.
-	const [takenContext, setTakenContext] = useState(context);
+	const [takenContext, setTakenContext] = useState<typeof context>(undefined);
 	if (context !== takenContext) {
 		setTakenContext(context);
 		if (context?.replyTo) setReplyTo(context.replyTo);
