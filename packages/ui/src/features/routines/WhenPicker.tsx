@@ -6,6 +6,7 @@ import { Input } from "../../primitives/Input.tsx";
 import { Select } from "../../primitives/Select.tsx";
 import { dayOf } from "./RoutineEditor.tsx";
 import { triggerWords } from "../../framework/schedule-words.ts";
+import { useState } from "react";
 
 type Schedule = Extract<Trigger, { kind: "schedule" }>;
 export type WhenPreset = "daily" | "weekdays" | "weekly" | "hourly" | "once" | "never" | "keep";
@@ -83,6 +84,7 @@ const PRESETS: { value: WhenPreset; label: string }[] = [
 
 /** The When row: a preset, then the day, date or time it needs. Changes the routine's triggers through `onChange`. */
 export function WhenPicker({ triggers, onChange }: { triggers: Trigger[]; onChange: (next: Trigger[]) => void }) {
+	const [today] = useState(() => dayOf(Date.now()));
 	const at = mainSchedule(triggers);
 	const kept = at === -1 ? undefined : (triggers[at] as Schedule);
 	const when = whenOf(kept);
@@ -120,7 +122,7 @@ export function WhenPicker({ triggers, onChange }: { triggers: Trigger[]; onChan
 					type="date"
 					aria-label="Date"
 					className="kb-when__date"
-					min={dayOf(Date.now())}
+					min={today}
 					value={when.date}
 					onChange={(e) => e.target.value && pick({ date: e.target.value })}
 				/>

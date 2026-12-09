@@ -351,30 +351,6 @@
 	"packages/ui/src/features/pages/Library.tsx": {
 		"react(globals)": 1
 	},
-	"packages/ui/src/features/routines/RoutineCalendar.tsx": {
-		"bots(no-raw-effects)": 11,
-		"react(purity)": 1,
-		"react(refs)": 1,
-		"react(set-state-in-effect)": 2
-	},
-	"packages/ui/src/features/routines/RoutineCard.tsx": {
-		"bots(no-raw-effects)": 1
-	},
-	"packages/ui/src/features/routines/RoutineEditor.tsx": {
-		"bots(no-raw-effects)": 2,
-		"react-hooks(exhaustive-deps)": 1,
-		"react(purity)": 1,
-		"react(refs)": 2,
-		"react(set-state-in-effect)": 1
-	},
-	"packages/ui/src/features/routines/TriggerPicker.tsx": {
-		"bots(no-raw-effects)": 2,
-		"react-hooks(exhaustive-deps)": 2,
-		"react(set-state-in-effect)": 2
-	},
-	"packages/ui/src/features/routines/WhenPicker.tsx": {
-		"react(purity)": 1
-	},
 	"packages/ui/src/shared/rich/copy-text.ts": {
 		"unicorn(prefer-string-starts-ends-with)": 1
 	},

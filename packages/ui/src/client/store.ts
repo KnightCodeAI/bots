@@ -231,6 +231,17 @@ export interface Resource<T> {
 	reload: () => void;
 }
 
+/** Reads again, when a screen opens, every loaded key starting with one of `prefixes`: copies loaded earlier may
+ * predate a change made since. Changing the prefixes reads again for the new ones. */
+export function useReloadOnOpen(prefixes: readonly string[]): void {
+	const store = useStore();
+	// The list's text stands for it, so a new array naming the same prefixes does not read again.
+	const key = JSON.stringify(prefixes);
+	useEffect(() => {
+		for (const prefix of JSON.parse(key) as string[]) store.reloadAll(prefix);
+	}, [store, key]);
+}
+
 /** A cached API read; `key` null skips it. */
 export function useResource<T>(key: string | null, loader: (api: ApiClient) => Promise<T>): Resource<T> {
 	const store = useStore();

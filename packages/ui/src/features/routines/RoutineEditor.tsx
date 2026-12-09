@@ -13,7 +13,7 @@ import {
 	type RoutineWatch,
 	type Trigger,
 } from "@bots/protocol";
-import { type CSSProperties, type MutableRefObject, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useRef, useState, type Ref, useImperativeHandle } from "react";
 import { createPortal } from "react-dom";
 import { ModelPicker } from "../../shared/models/ModelPicker.tsx";
 import { Button } from "../../primitives/Button.tsx";
@@ -22,7 +22,7 @@ import { Input, Textarea } from "../../primitives/Input.tsx";
 import { Toggle } from "../../primitives/Toggle.tsx";
 import { useToast } from "../../primitives/Toast.tsx";
 import { useViewParam } from "../../framework/routes.ts";
-import { useResource, useStore } from "../../client/store.ts";
+import { useResource, useStore, useReloadOnOpen } from "../../client/store.ts";
 import { GrantEditor } from "./GrantEditor.tsx";
 import { RunHistory } from "../../shared/routines/RunHistory.tsx";
 import { AddTrigger, TriggerCard } from "./TriggerPicker.tsx";
@@ -91,17 +91,14 @@ export function RoutineEditor({ bot, routineId, onClose }: { bot: Bot; routineId
 	const { data: existing } = useResource(`routine:${routineId ?? "new"}`, (api) =>
 		routineId ? api.getRoutine({ id: routineId }) : Promise.resolve(undefined),
 	);
-	const store = useStore();
 	// Opening a routine always reads it again: a copy loaded earlier may be older than the one saved since.
-	useEffect(() => {
-		if (routineId) store.reload(`routine:${routineId}`);
-	}, [store, routineId]);
+	useReloadOnOpen(routineId ? [`routine:${routineId}`] : []);
 	// The sheet's foot, where the editor puts its actions (Delete, Test run, Save) so they stay in reach.
 	const [footer, setFooter] = useState<HTMLDivElement | null>(null);
 	// Unsaved changes ask before the sheet closes over them.
-	const dirty = useRef(false);
+	const editor = useRef<EditorHandle>(null);
 	const [leaving, setLeaving] = useState(false);
-	const close = () => (dirty.current ? setLeaving(true) : onClose());
+	const close = () => (editor.current?.dirty ? setLeaving(true) : onClose());
 	const ready = !routineId || existing !== undefined;
 	return (
 		<Sheet
@@ -121,7 +118,7 @@ export function RoutineEditor({ bot, routineId, onClose }: { bot: Bot; routineId
 					bot={bot}
 					routine={existing}
 					footer={footer}
-					dirtyRef={dirty}
+					handle={editor}
 					onClose={onClose}
 				/>
 			)}
@@ -164,17 +161,23 @@ function formOf(routine: Routine | undefined, bot: Bot, skill: string | null) {
 const localZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 type Form = ReturnType<typeof formOf>;
 
+/** What the sheet reads from its editor: whether the fields hold unsaved changes. */
+interface EditorHandle {
+	dirty: boolean;
+}
+
 function Editor({
 	bot,
 	routine,
 	footer,
-	dirtyRef,
+	handle,
 	onClose,
 }: {
 	bot: Bot;
 	routine?: Routine;
 	footer: HTMLDivElement | null;
-	dirtyRef: MutableRefObject<boolean>;
+	/** What the sheet asks of the editor before it closes. */
+	handle: Ref<EditorHandle>;
 	onClose: () => void;
 }) {
 	const store = useStore();
@@ -212,9 +215,11 @@ function Editor({
 		color ?? freeRoutineColor((everyRoutine?.routines ?? []).filter((r) => r.id !== routine?.id).map((r) => r.color));
 	const [busy, setBusy] = useState(false);
 	const [deleting, setDeleting] = useState(false);
+	const [today] = useState(() => dayOf(Date.now()));
 	// The copy this editor started from: a save from it is refused once the routine changed elsewhere.
 	const [version, setVersion] = useState(routine?.updatedAt);
-	const base = useRef<Form>(start);
+	// The fields as last loaded or saved: what "changed" is measured against.
+	const [base, setBase] = useState<Form>(start);
 	// A newer copy saved elsewhere (another tab, the bot, a run) while the owner has unsaved changes here: theirs stay,
 	// and the owner picks.
 	const [newer, setNewer] = useState<Routine>();
@@ -238,12 +243,12 @@ function Editor({
 		watching,
 		watch,
 	};
-	const dirty = JSON.stringify(current) !== JSON.stringify(base.current);
-	dirtyRef.current = dirty;
+	const dirty = JSON.stringify(current) !== JSON.stringify(base);
+	useImperativeHandle(handle, () => ({ dirty }), [dirty]);
 	/** Starts the fields over from `next`, as if the editor had just opened it. */
 	const take = (next: Routine) => {
 		const form = formOf(next, bot, skill);
-		base.current = form;
+		setBase(form);
 		setName(form.name);
 		setPrompt(form.prompt);
 		setTriggers(form.triggers);
@@ -262,12 +267,15 @@ function Editor({
 		setNewer(undefined);
 	};
 	// A copy newer than the one the fields came from: taken in at once when nothing was changed here, else offered.
-	useEffect(() => {
-		if (!routine || routine.updatedAt === undefined || routine.updatedAt === version) return;
-		if (dirty) setNewer(routine);
-		else take(routine);
-		// Only a new copy from the server starts this, not each keystroke.
-	}, [routine?.updatedAt]);
+	// Only a new copy from the server starts this, not each keystroke.
+	const [seenAt, setSeenAt] = useState<number>();
+	if (routine?.updatedAt !== undefined && routine.updatedAt !== seenAt) {
+		setSeenAt(routine.updatedAt);
+		if (routine.updatedAt !== version) {
+			if (dirty) setNewer(routine);
+			else take(routine);
+		}
+	}
 
 	const scheduled = mainSchedule(triggers) !== -1;
 	const watchOn = watching && scheduled;
@@ -301,7 +309,7 @@ function Editor({
 					...(seen === undefined ? {} : { ifUpdatedAt: seen }),
 				});
 				// What was saved is now the copy the fields stand for.
-				base.current = current;
+				setBase(current);
 				setVersion(saved.updatedAt);
 				setNewer(undefined);
 				store.reload(`routine:${routine.id}`);
@@ -315,7 +323,6 @@ function Editor({
 			store.reloadAll("runs:");
 			toast({ text: `Saved "${fields.name}"`, tone: "success", bot, mood: "approving" });
 			// Saved: the sheet closes, back to the bot's details, where the routine's row shows the change.
-			dirtyRef.current = false;
 			onClose();
 		} catch (error) {
 			if (!(error instanceof ApiError && error.status === 409) || !routine) throw error;
@@ -439,7 +446,7 @@ function Editor({
 								type="date"
 								aria-label="Last day"
 								className="kb-routine__date"
-								min={dayOf(Date.now())}
+								min={today}
 								value={endDate}
 								onChange={(e) => setEndDate(e.target.value)}
 							/>
