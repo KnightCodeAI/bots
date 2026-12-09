@@ -19,10 +19,10 @@ export function RoutineCard({ card }: { card: Extract<Card, { type: "routine" }>
 	// The list may have been read before the bot made this routine: read it again once, and only then call it removed.
 	const fresh =
 		usePromise(
-			() =>
+			(signal) =>
 				store.api.listRoutines({ botId: card.botId }).then(
 					(list) => {
-						store.set(key, () => list);
+						if (!signal.aborted) store.set(key, () => list);
 						return true;
 					},
 					() => true,
