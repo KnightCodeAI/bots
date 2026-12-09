@@ -1,8 +1,8 @@
 // Drives the Bots web app the way a user does, one command per call, against one app and browser it started itself.
 // Usage, from the repository root: node .agents/skills/verify-bots/scripts/drive.ts <command> [options]
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { chromium, type Locator, type Page } from "playwright-core";
 
@@ -102,6 +102,51 @@ const evidence = (file: string) => {
 	return path;
 };
 
+// A recording is a background process (`recorder`) that copies the page's screencast into ffmpeg, 25 frames a
+// second, until `record stop` leaves `recordStop` for it.
+const recordingPath = join(runDir, "recording.json");
+const recordReady = join(runDir, "recording.ready");
+const recordStop = join(runDir, "recording.stop");
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+/** While recording, a pause around each action, so a viewer sees what was clicked before the screen changes. */
+const paced = async (action: () => Promise<unknown>) => {
+	const recording = existsSync(recordingPath);
+	if (recording) await sleep(600);
+	await action();
+	if (recording) await sleep(900);
+};
+
+/** The ffmpeg that `playwright install` puts beside the browsers. */
+function ffmpeg(): string {
+	const cache =
+		process.env.PLAYWRIGHT_BROWSERS_PATH ||
+		(process.platform === "win32"
+			? join(process.env.LOCALAPPDATA ?? homedir(), "ms-playwright")
+			: process.platform === "darwin"
+				? join(homedir(), "Library", "Caches", "ms-playwright")
+				: join(homedir(), ".cache", "ms-playwright"));
+	const binary = { win32: "ffmpeg-win64.exe", darwin: "ffmpeg-mac" }[process.platform as string] ?? "ffmpeg-linux";
+	const found = (existsSync(cache) ? readdirSync(cache) : [])
+		.filter((dir) => dir.startsWith("ffmpeg-"))
+		.sort()
+		.reverse()
+		.map((dir) => join(cache, dir, binary))
+		.find((path) => existsSync(path));
+	return found ?? fail("No ffmpeg to record with. In apps/web run: bunx playwright install ffmpeg");
+}
+
+async function stopRecording(): Promise<string | undefined> {
+	if (!existsSync(recordingPath)) return undefined;
+	const { pid, file } = JSON.parse(readFileSync(recordingPath, "utf8")) as { pid: number; file: string };
+	writeFileSync(recordStop, "");
+	const until = Date.now() + 60_000;
+	while (alive(pid) && Date.now() < until) await sleep(200);
+	if (alive(pid)) killTree(pid);
+	rmSync(recordingPath, { force: true });
+	rmSync(recordStop, { force: true });
+	return file;
+}
+
 async function main() {
 	switch (command) {
 		case "start": {
@@ -113,6 +158,8 @@ async function main() {
 			const appUrl = `http://localhost:${port}`;
 			if (await answers(appUrl))
 				fail(`Something already answers on ${appUrl}. Pick another --port; never drive an app you did not start.`);
+			if (await answers(`http://127.0.0.1:${cdpPort}/json/version`))
+				fail(`A browser already answers on CDP port ${cdpPort}. Pick another --cdp-port, or stop the stray browser.`);
 			mkdirSync(runDir, { recursive: true });
 			const log = openSync(join(runDir, "app.log"), "w");
 			const app = spawn(
@@ -129,6 +176,13 @@ async function main() {
 			app.unref();
 			const appPid = app.pid ?? fail("Could not start the app; is vite installed (bun install)?");
 			const profile = join(tmpdir(), `bots-verify-${Date.now()}`);
+			// Chrome's appearance set to Light, as Playwright shows pages while a command runs. Otherwise the page follows
+			// the machine between commands, and a recording, which watches between commands, turns dark on a dark machine.
+			mkdirSync(join(profile, "Default"), { recursive: true });
+			writeFileSync(
+				join(profile, "Default", "Preferences"),
+				JSON.stringify({ browser: { theme: { color_scheme: 1, color_scheme2: 1 } } }),
+			);
 			const browser = spawn(
 				chromium.executablePath(),
 				[
@@ -176,15 +230,105 @@ async function main() {
 			console.log(p.url());
 			break;
 		}
-		case "click":
-			await target(await page()).click();
+		case "click": {
+			const element = target(await page());
+			await paced(() => element.click());
 			break;
-		case "fill":
-			await target(await page()).fill(flags.get("value") ?? fail("--value is required."));
+		}
+		case "fill": {
+			const element = target(await page());
+			const value = flags.get("value") ?? fail("--value is required.");
+			// Typed key by key while recording, so the video shows the text arriving.
+			await paced(() =>
+				existsSync(recordingPath)
+					? element.fill("").then(() => element.pressSequentially(value, { delay: 40 }))
+					: element.fill(value),
+			);
 			break;
-		case "press":
-			await (await page()).keyboard.press(positional[0] ?? fail("Name the key, such as Enter."));
+		}
+		case "press": {
+			const p = await page();
+			const key = positional[0] ?? fail("Name the key, such as Enter.");
+			await paced(() => p.keyboard.press(key));
 			break;
+		}
+		case "record": {
+			if (positional[0] === "stop") {
+				const file = await stopRecording();
+				console.log(file ? `Recorded ${file}` : "Nothing is recording.");
+				break;
+			}
+			if (positional[0] !== "start") fail("record start <file.webm> | record stop");
+			readSession();
+			if (existsSync(recordingPath)) fail("Already recording. Run `drive.ts record stop` first.");
+			const file = evidence(positional[1] ?? fail("Name the file, such as .verify/evidence/chat/send.webm."));
+			if (!file.endsWith(".webm")) fail("Record to a .webm file.");
+			ffmpeg();
+			rmSync(recordReady, { force: true });
+			rmSync(recordStop, { force: true });
+			const log = openSync(join(runDir, "recorder.log"), "w");
+			const recorder = spawn(process.execPath, [import.meta.filename, "recorder", file], {
+				detached: true,
+				stdio: ["ignore", log, log],
+				windowsHide: true,
+			});
+			recorder.unref();
+			const pid = recorder.pid ?? fail("Could not start the recorder.");
+			writeFileSync(recordingPath, JSON.stringify({ pid, file }));
+			await waitFor("the recorder (log: .verify/recorder.log)", async () => existsSync(recordReady), 20_000);
+			console.log(`Recording to ${file}. Drive the journey, then: drive.ts record stop`);
+			break;
+		}
+		// The background half of `record start`; not for direct use.
+		case "recorder": {
+			const file = positional[0] ?? fail("recorder needs a file.");
+			const p = await page();
+			const { width, height } = await p.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+			const [w, h] = [width - (width % 2), height - (height % 2)];
+			const encoder = spawn(
+				ffmpeg(),
+				// VP9 in WebM: every ffmpeg build Playwright ships has it, and GitHub and browsers play it.
+				["-loglevel", "error", "-f", "image2pipe", "-framerate", "25", "-c:v", "mjpeg", "-i", "pipe:0", "-y", "-an"]
+					.concat(["-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8", "-row-mt", "1", "-crf", "32"])
+					.concat([
+						"-b:v",
+						"2M",
+						"-pix_fmt",
+						"yuv420p",
+						"-vf",
+						`scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:0:0:gray`,
+					])
+					.concat([file]),
+				{ stdio: ["pipe", "inherit", "inherit"], windowsHide: true },
+			);
+			// Screenshots, not Chrome's screencast: the screencast draws the app's translucent surfaces over black.
+			const cdp = await p.context().newCDPSession(p);
+			let frame: Buffer | undefined;
+			let done = false;
+			const until = Date.now() + 15 * 60_000;
+			const stopped = () => done || existsSync(recordStop) || Date.now() > until;
+			const capture = (async () => {
+				while (!stopped()) {
+					const shot = await cdp
+						.send("Page.captureScreenshot", { format: "jpeg", quality: 85, optimizeForSpeed: true })
+						.catch(() => undefined);
+					if (shot) frame = Buffer.from(shot.data, "base64");
+					else await sleep(100);
+				}
+			})();
+			while (!frame && !stopped()) await sleep(20);
+			writeFileSync(recordReady, "");
+			// A screenshot takes longer than a frame; the clock repeats the latest one in between.
+			while (!stopped()) {
+				if (frame) encoder.stdin.write(frame);
+				await sleep(40);
+			}
+			done = true;
+			await capture;
+			encoder.stdin.end();
+			await new Promise((done) => encoder.on("close", done));
+			break;
+		}
 		case "wait":
 			await target(await page()).waitFor({
 				state: flags.has("gone") ? "hidden" : "visible",
@@ -209,6 +353,8 @@ async function main() {
 		}
 		case "stop": {
 			if (!existsSync(statePath)) return console.log("No session to stop.");
+			const recorded = await stopRecording();
+			if (recorded) console.log(`Recorded ${recorded}`);
 			const session = readSession();
 			killTree(session.browserPid);
 			killTree(session.appPid);
@@ -228,6 +374,7 @@ async function main() {
   wait   (same target) [--gone] [--timeout ms]
   snapshot [--within <css>] [--out <file>]          the accessibility tree, as a user's screen reader sees it
   screenshot <file> [--full]
+  record start <file.webm> | record stop            a video of what you drive in between
   stop                                              stop what start started; evidence is kept`);
 	}
 }

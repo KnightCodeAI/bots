@@ -11,3 +11,9 @@
 ## Verification
 
 <!-- Evidence a reviewer checks instead of rereading the code: commands and their output, screenshots, recordings. -->
+
+## Video
+
+<!-- For a change a user can see: a recording of the journey, made with the record-evidence skill. Drag the .webm or
+.mp4 here (GitHub plays it inline). The verify-driver CI job also uploads one of the chat journey. Delete this section
+when nothing visible changed. -->

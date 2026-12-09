@@ -222,12 +222,13 @@ jobs:
 
       - name: Install Chromium
         working-directory: apps/web
-        run: bunx playwright install --with-deps chromium
+        run: bunx playwright install --with-deps chromium ffmpeg
 
       - name: Drive the chat journey
         run: |
           drive() { node .agents/skills/verify-bots/scripts/drive.ts "$@"; }
           drive start
+          drive record start .verify/evidence/chat/journey.webm
           drive goto bots/reviewer
           drive fill --role textbox --name Message --value "Review PR 12"
           drive press Enter
@@ -235,6 +236,8 @@ jobs:
           drive wait --role button --name Stop --exact --gone --timeout 30000
           drive snapshot --within main --out .verify/evidence/chat/replied.aria.txt
           drive screenshot .verify/evidence/chat/replied.png
+          drive record stop
+          test -s .verify/evidence/chat/journey.webm
           grep -q "Review PR 12" .verify/evidence/chat/replied.aria.txt
 
       - name: Stop the driver
@@ -248,6 +251,64 @@ jobs:
           name: verify-driver
           path: .verify/
           include-hidden-files: true
+          retention-days: 7
+
+  # Property-based testing of the web app (apps/web/bombadil): Bombadil clicks, types and navigates at random on the
+  # fake backend for five minutes and fails on the first state that breaks a property, with the trace that led there.
+  bombadil:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.3.3
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Hydrate model data
+        run: bun run hydrate:model-data
+
+      - name: Build the web app on the fake backend
+        working-directory: apps/web
+        env:
+          VITE_FAKE: "1"
+        run: bun run build
+
+      - name: Serve it
+        working-directory: apps/web
+        run: |
+          nohup bunx vite preview --port 4173 --strictPort > "$RUNNER_TEMP/preview.log" 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:4173/ > /dev/null && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/preview.log"
+          exit 1
+
+      - name: Explore it with Bombadil
+        uses: antithesishq/bombadil-action@d4f3fa478dfd54605f544d2c0d5f0fcfdeeec893 # v3
+        with:
+          version: 0.8.1
+          origin: http://localhost:4173/
+          specification: ./apps/web/bombadil/specification.ts
+          time-limit: 5m
+          exit-on-violation: true
+          width: 1440
+          height: 900
+          output-path: bombadil-output
+
+      - name: Upload the trace
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: bombadil
+          path: bombadil-output*
           retention-days: 7
 
   # The Bots desktop app: its renderer's types, its build, and Playwright driving the built app (in-memory backend).
