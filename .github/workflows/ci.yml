@@ -286,7 +286,7 @@ jobs:
 
       - name: End-to-end tests
         working-directory: apps/desktop
-        run: xvfb-run -a bun run e2e
+        run: xvfb-run -a bun run e2e -- --repeat-each=20
 
       - name: Upload the end-to-end results
         if: failure()
