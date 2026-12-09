@@ -2,10 +2,11 @@
 // The device's switch shows where the web app registered its service worker; iPhones need the app on the home screen
 // first. What you are notified about, by kind, applies to every device and shows everywhere.
 import type { NotificationChoices } from "@bots/protocol";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Toggle } from "../../primitives/Toggle.tsx";
 import { useResource, useStore } from "../../client/store.ts";
 import { SettingsCard, SettingsRow, SettingsSection } from "../../primitives/settings-parts.tsx";
+import { usePromise } from "../../framework/hooks.ts";
 
 /** The kinds the owner chooses between, in the order Settings lists them. */
 const KINDS: { key: keyof NotificationChoices; title: string; hint: string }[] = [
@@ -73,9 +74,10 @@ const HINTS: Record<Exclude<State, "unsupported">, string> = {
 
 export function DevicePush() {
 	const store = useStore();
-	const [state, setState] = useState<State>();
+	const [chosen, setState] = useState<State>();
+	const initial = usePromise(currentState, []).data;
+	const state = chosen ?? initial;
 	const [failed, setFailed] = useState(false);
-	useEffect(() => void currentState().then(setState), []);
 	const device = state !== undefined && state !== "unsupported";
 	const turn = async (on: boolean) => {
 		setFailed(false);

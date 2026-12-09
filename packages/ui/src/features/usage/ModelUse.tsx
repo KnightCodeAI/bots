@@ -2,7 +2,7 @@
 // A row says what the bot used and its caps in a few words; the cap closest to its end shows as a bar. Caps are
 // edited one row at a time, in a small panel that opens under the row, instead of four fields on every row.
 import type { Bot, CapLimits, CapState, UsageCaps as Caps, UsageRow } from "@bots/protocol";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { BotAvatarView } from "../../primitives/avatar/BotAvatarView.tsx";
 import { Users } from "../../primitives/icons/index.ts";
 import { Button } from "../../primitives/Button.tsx";
@@ -13,6 +13,7 @@ import { BOTS, type BotList, useResource, useStore } from "../../client/store.ts
 import { around, capPeriod, paceOf } from "./pace.ts";
 import { PaceMark } from "./PaceMark.tsx";
 import { limitsOf } from "../../shared/UsageCaps.tsx";
+import { useLayoutMeasure } from "../../framework/hooks.ts";
 
 type Field = keyof CapLimits;
 type Draft = Record<Field, string>;
@@ -206,10 +207,14 @@ function UseRow({
 	const trigger = useRef<HTMLButtonElement>(null);
 	const wasOpen = useRef(open);
 	// Closing hands focus back to the button that opened the editor.
-	useEffect(() => {
-		if (wasOpen.current && !open) trigger.current?.focus();
-		wasOpen.current = open;
-	}, [open]);
+	useLayoutMeasure(
+		trigger,
+		(button) => {
+			if (wasOpen.current && !open) button.focus();
+			wasOpen.current = open;
+		},
+		[open],
+	);
 	const nearest = [...states].sort((a, b) => b.percent - a.percent)[0];
 	const used = totals && totals.runs > 0;
 	const avatar = who.kind === "account" ? undefined : who.kind === "bot" ? who.bot : who.bot;
@@ -290,7 +295,8 @@ function CapMeter({ cap }: { cap: CapState }) {
 	const tone = cap.reached ? "reached" : cap.warn ? "close" : undefined;
 	const width = Math.min(100, cap.percent);
 	const when = cap.period === "day" ? "today" : "this month";
-	const pace = paceOf({ ...capPeriod(cap.period, cap.resetsAt), now: Date.now(), used: cap.used, total: cap.limit });
+	const [now] = useState(Date.now);
+	const pace = paceOf({ ...capPeriod(cap.period, cap.resetsAt), now, used: cap.used, total: cap.limit });
 	return (
 		<div className="kb-use__meter" data-tone={tone} data-ref="usage-cap">
 			<div
@@ -340,7 +346,7 @@ function CapEditor({
 	const first = useRef<HTMLInputElement>(null);
 	const inputs = useRef<Partial<Record<Field, HTMLInputElement | null>>>({});
 	const problemId = useId();
-	useEffect(() => first.current?.focus(), []);
+	useLayoutMeasure(first, (field) => field.focus(), []);
 	const hasCaps = capsInWords(limits).length > 0;
 	const commit = async (next: CapLimits) => {
 		setSaving(true);

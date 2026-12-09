@@ -6,7 +6,7 @@ import { ArrowUpRight, ChevronRight, CircleAlert, Plus } from "../../primitives/
 import { useState } from "react";
 import { BotAvatarView } from "../../primitives/avatar/BotAvatarView.tsx";
 import { AppTile, BrowserDialog, Chips, Row, SearchRow, Section } from "../../primitives/browser.tsx";
-import { navigate, setViewParam, useViewParam } from "../../framework/routes.ts";
+import { navigate, setViewParam, useViewParam, currentHref } from "../../framework/routes.ts";
 import { useResource } from "../../client/store.ts";
 import { AddServer } from "./AddServer.tsx";
 import { ConnectorPage } from "./ConnectorPage.tsx";
@@ -94,9 +94,12 @@ export function catalogSections(
 	].filter((section) => section.entries.length > 0);
 }
 
-/** The catalog as last shown (search and filter), for an app page's back button. */
+/** The catalog as it was when an app was opened from it (search and filter), for that app page's back button. */
 let lastCatalog = "/connectors";
 export const catalogHref = () => lastCatalog;
+const rememberCatalog = () => {
+	lastCatalog = currentHref();
+};
 
 function CatalogBrowser({ entries }: { entries: CatalogEntry[] }) {
 	// The search and filter live in the address, so going back from an app's page (or the browser's Back) returns to them.
@@ -115,8 +118,6 @@ function CatalogBrowser({ entries }: { entries: CatalogEntry[] }) {
 		view === "connected" || view === "recommended" || categories.includes(view as CatalogCategory)
 			? (view as Filter)
 			: "all";
-	const params = new URLSearchParams({ ...(query && { q: query }), ...(filter !== "all" && { view: filter }) });
-	lastCatalog = `/connectors${params.size ? `?${params}` : ""}`;
 	const found = entries.filter(matches);
 	// A search in All shows one list of matches: "Recommended for you" over search results would mislabel them.
 	const sections =
@@ -221,11 +222,15 @@ function AppRow({ entry }: { entry: CatalogEntry }) {
 							(oneLine(entry.description) ?? (entry.maker !== entry.name ? entry.maker : undefined))
 			}
 			href={href}
+			onOpen={rememberCatalog}
 			action={
 				<button
 					type="button"
 					className="kb-pill"
-					onClick={() => navigate(state === "connected" ? href : `${href}?connect=1`)}
+					onClick={() => {
+						rememberCatalog();
+						navigate(state === "connected" ? href : `${href}?connect=1`);
+					}}
 					aria-label={`${state === "connected" ? "Manage" : state === "reconnect" ? "Reconnect" : "Connect"} ${entry.name}`}
 				>
 					{state === "connected" ? "Manage" : state === "reconnect" ? "Reconnect" : "Connect"}

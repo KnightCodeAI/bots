@@ -3,7 +3,7 @@
 // preview of what happens to an action. A rule being added shows what it would have changed over the last 30 days.
 import { type ApprovalSettings, type Rule, ruleApplies, ruleText } from "@bots/protocol";
 import { Plus, X } from "../../primitives/icons/index.ts";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ModelPicker, useModels } from "../../shared/models/ModelPicker.tsx";
 import { Button } from "../../primitives/Button.tsx";
 import { Input } from "../../primitives/Input.tsx";
@@ -16,6 +16,8 @@ import {
 	SettingsRow,
 	SettingsSection,
 } from "../../primitives/settings-parts.tsx";
+import { usePromise } from "../../framework/hooks.ts";
+import { delay } from "../../framework/time.ts";
 
 /** What happens to `target` (a tool name or a site) under `settings`, in words. */
 export function previewAction(
@@ -203,34 +205,27 @@ function useReplay(
 	botName: (id: string) => string,
 ): string | undefined {
 	const store = useStore();
-	const [said, setSaid] = useState<string>();
-	useEffect(() => {
-		const trimmed = value.trim();
-		setSaid(undefined);
-		if (!trimmed) return;
-		const timer = setTimeout(() => {
+	const trimmed = value.trim();
+	const replay = usePromise(
+		async (signal) => {
+			await delay(400, signal);
 			const kind = /^https?:\/\//.test(trimmed) ? "site" : "tool";
-			void store.api
-				.replayApprovalRule({ list, rule: { kind, value: trimmed } })
-				.then(({ checked, total, changed }) => {
-					if (checked === 0) return setSaid("No actions in the last 30 days to check it against.");
-					if (total === 0) return setSaid(`It would not have changed any of the last ${checked} actions.`);
-					const shown = changed
-						.slice(0, 3)
-						.map(
-							(item) =>
-								`"${item.title}" (${botName(item.botId)}): ${PLACE_WORDS[item.before]} → ${PLACE_WORDS[item.after]}`,
-						)
-						.join("; ");
-					setSaid(
-						`Over the last 30 days it would have changed ${total} of ${checked} actions: ${shown}${total > 3 ? "; and more" : ""}.`,
-					);
-				})
-				.catch(() => setSaid(undefined));
-		}, 400);
-		return () => clearTimeout(timer);
-	}, [store, list, value, botName]);
-	return said;
+			const { checked, total, changed } = await store.api.replayApprovalRule({ list, rule: { kind, value: trimmed } });
+			if (checked === 0) return "No actions in the last 30 days to check it against.";
+			if (total === 0) return `It would not have changed any of the last ${checked} actions.`;
+			const shown = changed
+				.slice(0, 3)
+				.map(
+					(item) =>
+						`"${item.title}" (${botName(item.botId)}): ${PLACE_WORDS[item.before]} → ${PLACE_WORDS[item.after]}`,
+				)
+				.join("; ");
+			return `Over the last 30 days it would have changed ${total} of ${checked} actions: ${shown}${total > 3 ? "; and more" : ""}.`;
+		},
+		trimmed ? [store, list, trimmed] : null,
+	);
+	// Said only for what is typed now: nothing while the next answer is on its way, or once it failed.
+	return trimmed && !replay.loading && replay.error === undefined ? replay.data : undefined;
 }
 
 function RuleList({

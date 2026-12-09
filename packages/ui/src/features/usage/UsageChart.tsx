@@ -4,8 +4,9 @@
 // before; rounded bars grow in, the rest fade while one is pointed at, over faint dashed guides. Arrow keys move
 // along the days too.
 import type { UsageRow } from "@bots/protocol";
-import { type KeyboardEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type RefObject, useRef, useState } from "react";
 import { SettingsSection } from "../../primitives/settings-parts.tsx";
+import { useAnimationFrame, useLayoutMeasure, useResizeObserver } from "../../framework/hooks.ts";
 
 const DAYS = 14;
 const DAY_MS = 86_400_000;
@@ -78,14 +79,8 @@ const dateOf = (day: string, weekday = false) =>
 function useWidth<T extends HTMLElement>(): [RefObject<T | null>, number] {
 	const ref = useRef<T>(null);
 	const [width, setWidth] = useState(0);
-	useLayoutEffect(() => {
-		const element = ref.current;
-		if (!element) return;
-		setWidth(element.clientWidth);
-		const observer = new ResizeObserver(() => setWidth(element.clientWidth));
-		observer.observe(element);
-		return () => observer.disconnect();
-	}, []);
+	useLayoutMeasure(ref, (element) => setWidth(element.clientWidth), []);
+	useResizeObserver(ref, (entry) => setWidth((entry.target as HTMLElement).clientWidth));
 	return [ref, width];
 }
 
@@ -98,11 +93,13 @@ export function UsageChart({ rows }: { rows: readonly UsageRow[] }) {
 	const [frame, width] = useWidth<HTMLDivElement>();
 	// The bars grow in once the card is laid out (at once with reduced motion).
 	const [grown, setGrown] = useState(false);
-	useEffect(() => {
-		if (width === 0 || grown) return;
-		const id = requestAnimationFrame(() => setGrown(true));
-		return () => cancelAnimationFrame(id);
-	}, [width, grown]);
+	useAnimationFrame(
+		() => {
+			setGrown(true);
+			return false;
+		},
+		width > 0 && !grown,
+	);
 
 	const most = Math.max(...days.map((day) => day.cost));
 	const step = guideStep(most);

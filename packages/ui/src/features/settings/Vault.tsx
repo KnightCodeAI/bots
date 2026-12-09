@@ -191,7 +191,7 @@ function VaultEditor({ initialKind, onClose }: { initialKind: VaultItem["kind"];
 	const valid =
 		name.trim() &&
 		(login ? fieldsValid : value) &&
-		(!needsOrigin || /^https:\/\//.test(origin.trim())) &&
+		(!needsOrigin || origin.trim().startsWith("https://")) &&
 		(kind !== "api" || injection !== "header" || header.trim());
 	const save = async () => {
 		setProblem(undefined);

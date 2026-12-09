@@ -1,7 +1,7 @@
 // A group's details pane, with its shared files and directly editable membership.
 import type { Group } from "@bots/protocol";
 import { Plus, X } from "../../primitives/icons/index.ts";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { BotAvatar } from "../../primitives/avatar/BotAvatar.tsx";
 import { FileList } from "../../shared/files/FilePreview.tsx";
 import { IconButton } from "../../primitives/IconButton.tsx";
@@ -12,6 +12,7 @@ import { type GroupPaneView, navigate } from "../../framework/routes.ts";
 import { BOTS, type BotList, useBots, useConversation, useResource, useStore } from "../../client/store.ts";
 import { GroupAvatar } from "./GroupAvatar.tsx";
 import { MAX_MEMBERS, MIN_MEMBERS } from "./CreateGroup.tsx";
+import { useDerivedState } from "../../framework/hooks.ts";
 
 type GroupPatch = Partial<Pick<Group, "name" | "leadId" | "turnBudget" | "memberIds" | "autoAnswer">>;
 
@@ -65,9 +66,8 @@ export function GroupPane({ group, view }: { group: Group; view: GroupPaneView |
 }
 
 function GroupName({ group }: { group: Group }) {
-	const [name, setName] = useState(group.name);
+	const [name, setName] = useDerivedState(group.name);
 	const { update, saving, error } = useGroupUpdate(group);
-	useEffect(() => setName(group.name), [group.name]);
 	const save = () => {
 		const trimmed = name.trim();
 		if (!trimmed || trimmed === group.name) return setName(group.name);

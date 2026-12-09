@@ -21,6 +21,7 @@ import {
 import { describeError } from "./CreateBot.tsx";
 import { cleanRecipe, defaultSelection, RecipePreview, type RecipeSelection } from "./RecipePreview.tsx";
 import { TeamPreview } from "./TeamPreview.tsx";
+import { useMoment } from "../../framework/hooks.ts";
 
 /** The prompt the user sends to the assistant they are leaving. It asks for exactly the recipe format. */
 export const COPY_PROMPT = `I'm moving you to KnightCode Bots. Write yourself out as one JSON block in exactly this shape, and nothing else:
@@ -51,7 +52,7 @@ export function ImportAgent({ tabs, onCancel }: { tabs: ReactNode; onCancel: () 
 	const [selection, setSelection] = useState<RecipeSelection>();
 	const [problem, setProblem] = useState<string>();
 	const [own, setOwn] = useState(false);
-	const [copied, setCopied] = useState(false);
+	const [copied, tick] = useMoment(1500);
 	const [busy, setBusy] = useState(false);
 	const file = useRef<HTMLInputElement>(null);
 	const folder = useRef<HTMLInputElement>(null);
@@ -141,8 +142,7 @@ export function ImportAgent({ tabs, onCancel }: { tabs: ReactNode; onCancel: () 
 	const copy = async () => {
 		await navigator.clipboard?.writeText(COPY_PROMPT).catch(() => undefined);
 		setOwn(true);
-		setCopied(true);
-		setTimeout(() => setCopied(false), 1500);
+		tick();
 	};
 	const addTeam = async () => {
 		if (!team || teamBots.length === 0) return;

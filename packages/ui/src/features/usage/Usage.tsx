@@ -1,7 +1,7 @@
 // Usage: the plan, this month's computer hours against what the plan includes, the spending limit for credits, and what
 // each bot used. Model costs are the providers' own; the user pays them directly.
 import type { Billing } from "@bots/protocol";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { BotAvatarView } from "../../primitives/avatar/BotAvatarView.tsx";
 import { Button } from "../../primitives/Button.tsx";
 import { Input } from "../../primitives/Input.tsx";
@@ -13,6 +13,7 @@ import { ModelUse } from "./ModelUse.tsx";
 import { UsageChart } from "./UsageChart.tsx";
 import { around, paceOf, utcMonth } from "./pace.ts";
 import { PaceMark } from "./PaceMark.tsx";
+import { flushSync } from "react-dom";
 
 const LIMITS = [
 	{ value: "none", label: "None" },
@@ -35,13 +36,6 @@ function SpendingLimit({ value }: { value: number | null }) {
 	const [typing, setTyping] = useState<string>();
 	const [problem, setProblem] = useState<string>();
 	const field = useRef<HTMLInputElement>(null);
-	const open = typing !== undefined;
-	// The list hands focus back to itself as it closes, after this renders: the field takes it once that is done.
-	useEffect(() => {
-		if (!open) return;
-		const timer = setTimeout(() => field.current?.focus(), 0);
-		return () => clearTimeout(timer);
-	}, [open]);
 	const current = value == null ? "none" : String(value);
 	const options = [
 		...(LIMITS.some((l) => l.value === current)
@@ -103,6 +97,12 @@ function SpendingLimit({ value }: { value: number | null }) {
 				<Select
 					label="Spending limit"
 					value={typing !== undefined ? CUSTOM : current}
+					// Choosing Custom shows the field: it takes focus instead of the list's button.
+					onCloseAutoFocus={(event) => {
+						if (!field.current) return;
+						event.preventDefault();
+						field.current.focus();
+					}}
 					options={options}
 					onValueChange={(next) => {
 						if (next === CUSTOM) return setTyping(value == null ? "" : String(value));
@@ -151,8 +151,8 @@ export function PlanCard() {
 					className="kb-plan-card__button"
 					data-ref="kit-button"
 					onClick={() => {
-						navigate({ name: "settings", section: "billing" });
-						requestAnimationFrame(showBilling);
+						flushSync(() => navigate({ name: "settings", section: "billing" }));
+						showBilling();
 					}}
 				>
 					{subscribed ? "Manage plan" : "Get started"}
@@ -178,6 +178,8 @@ export function Usage() {
 	} = useResource("billing", (api) => api.getBilling({}));
 	const { data: usage } = useResource("usage", (api) => api.listUsage({ from: Date.now() - 30 * DAY }));
 	const { data: bots } = useBots();
+	// The server counts computer time per calendar month (UTC), from the moment this page opened.
+	const [now] = useState(() => new Date());
 	// Usage also covers archived bots, which the live list leaves out (the sidebar's archive request, shared).
 	const { data: archived } = useResource("bots:archived", (api) => api.listBots({ archived: true }));
 	// Only the plan card until billing loads: zero hours and $0.00 in credits would read as the account's real state.
@@ -199,7 +201,6 @@ export function Usage() {
 	const included = billing?.computerHours.included ?? 0;
 	const percent = included ? Math.min(100, Math.round((used / included) * 100)) : 0;
 	// The server counts computer time per calendar month (UTC): it starts again on the 1st.
-	const now = new Date();
 	const resets = Math.max(
 		1,
 		Math.ceil((Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1) - now.getTime()) / DAY),

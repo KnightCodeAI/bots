@@ -236,26 +236,6 @@
 		"react-hooks(exhaustive-deps)": 1,
 		"react(set-state-in-effect)": 1
 	},
-	"packages/ui/src/features/activity/Activity.tsx": {
-		"bots(no-raw-effects)": 1,
-		"react(purity)": 1
-	},
-	"packages/ui/src/features/board/BoardPage.tsx": {
-		"bots(no-raw-effects)": 2
-	},
-	"packages/ui/src/features/bot/AvatarEditor.tsx": {
-		"bots(no-raw-effects)": 1
-	},
-	"packages/ui/src/features/bot/BotSettings.tsx": {
-		"bots(no-raw-effects)": 1,
-		"react(set-state-in-effect)": 1
-	},
-	"packages/ui/src/features/bot/CreateBot.tsx": {
-		"bots(no-raw-effects)": 1
-	},
-	"packages/ui/src/features/bot/ImportAgent.tsx": {
-		"bots(no-raw-effects)": 1
-	},
 	"packages/ui/src/features/chat/BotIntro.tsx": {
 		"bots(no-raw-effects)": 3,
 		"react(set-state-in-effect)": 2
@@ -368,23 +348,6 @@
 		"bots(no-raw-effects)": 2,
 		"react(purity)": 1
 	},
-	"packages/ui/src/features/connectors/AppAccounts.tsx": {
-		"bots(no-raw-effects)": 1
-	},
-	"packages/ui/src/features/connectors/Catalog.tsx": {
-		"react(globals)": 1
-	},
-	"packages/ui/src/features/connectors/ConnectorPage.tsx": {
-		"bots(no-raw-effects)": 2,
-		"react(set-state-in-effect)": 1
-	},
-	"packages/ui/src/features/groups/CreateGroup.tsx": {
-		"bots(no-raw-effects)": 3
-	},
-	"packages/ui/src/features/groups/GroupPane.tsx": {
-		"bots(no-raw-effects)": 1,
-		"react(set-state-in-effect)": 1
-	},
 	"packages/ui/src/features/pages/Library.tsx": {
 		"react(globals)": 1
 	},
@@ -411,52 +374,6 @@
 	},
 	"packages/ui/src/features/routines/WhenPicker.tsx": {
 		"react(purity)": 1
-	},
-	"packages/ui/src/features/settings/Account.tsx": {
-		"bots(no-raw-effects)": 1,
-		"react(set-state-in-effect)": 1
-	},
-	"packages/ui/src/features/settings/Approvals.tsx": {
-		"bots(no-raw-effects)": 2,
-		"react(set-state-in-effect)": 1
-	},
-	"packages/ui/src/features/settings/Coding.tsx": {
-		"bots(no-raw-effects)": 1
-	},
-	"packages/ui/src/features/settings/ConnectProviders.tsx": {
-		"bots(no-raw-effects)": 2,
-		"react-hooks(exhaustive-deps)": 1
-	},
-	"packages/ui/src/features/settings/DevicePush.tsx": {
-		"bots(no-raw-effects)": 1
-	},
-	"packages/ui/src/features/settings/Payments.tsx": {
-		"bots(no-raw-effects)": 1,
-		"react(set-state-in-effect)": 1
-	},
-	"packages/ui/src/features/settings/ThisComputer.tsx": {
-		"bots(no-raw-effects)": 1
-	},
-	"packages/ui/src/features/settings/Vault.tsx": {
-		"unicorn(prefer-string-starts-ends-with)": 1
-	},
-	"packages/ui/src/features/skills/SkillFileView.tsx": {
-		"bots(no-raw-effects)": 4,
-		"react(set-state-in-effect)": 2
-	},
-	"packages/ui/src/features/skills/SkillHistory.tsx": {
-		"bots(no-raw-effects)": 1
-	},
-	"packages/ui/src/features/usage/ModelUse.tsx": {
-		"bots(no-raw-effects)": 2,
-		"react(purity)": 1
-	},
-	"packages/ui/src/features/usage/Usage.tsx": {
-		"bots(no-raw-effects)": 3,
-		"react(purity)": 1
-	},
-	"packages/ui/src/features/usage/UsageChart.tsx": {
-		"bots(no-raw-effects)": 3
 	},
 	"packages/ui/src/shared/rich/copy-text.ts": {
 		"unicorn(prefer-string-starts-ends-with)": 1
