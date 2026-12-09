@@ -1,0 +1,294 @@
+// Conversations: messages, runs, files and what a thread shows.
+import { ApprovalSchema } from "./approvals.ts";
+import { SkillDraftSchema } from "./connectors.ts";
+import type { Trigger } from "./routines.ts";
+import { FileRefSchema, Id, Lit, Opt, Time } from "./shared.ts";
+import { type Static, Type } from "typebox";
+
+// ─── Conversations ──────────────────────────────────────────────────────────
+
+export const ReactionSchema = Type.Object({ emoji: Type.String(), count: Type.Number(), mine: Type.Boolean() });
+
+export const CardSchema = Type.Union([
+	Type.Object({
+		type: Type.Literal("question"),
+		question: Type.String(),
+		choices: Type.Array(Type.String()),
+		allowOther: Type.Boolean(),
+		/** What the decision is about (a draft, a list, a diff), in Markdown, shown above the choices. */
+		content: Opt(Type.String()),
+		answer: Opt(Type.String()),
+	}),
+	Type.Object({ type: Type.Literal("approval"), approval: ApprovalSchema }),
+	/**
+	 * A coding task KnightCode runs on the bot's computer: it clones the repository, makes the change, and the bot opens
+	 * a pull request under its own name. `opened` carries the pull request.
+	 */
+	Type.Object({
+		type: Type.Literal("coding"),
+		runId: Id,
+		repo: Type.String(),
+		task: Type.String(),
+		state: Lit(["starting", "running", "opened", "no_changes", "failed", "stopped"] as const),
+		branch: Opt(Type.String()),
+		base: Opt(Type.String()),
+		prUrl: Opt(Type.String()),
+		prNumber: Opt(Type.Number()),
+		/** What became of the opened pull request on GitHub, once it is no longer open. */
+		prState: Opt(Lit(["merged", "closed"] as const)),
+		/** KnightCode's own closing summary. */
+		summary: Opt(Type.String()),
+		error: Opt(Type.String()),
+		startedAt: Time,
+		finishedAt: Opt(Time),
+	}),
+	Type.Object({
+		type: Type.Literal("takeover"),
+		reason: Type.String(),
+		/** `released`: the owner is done with the screen; `skipped`: they declined. */
+		state: Lit(["requested", "active", "released", "skipped"] as const),
+		/** The site the bot's page was on when it asked (one ask per site in a task). */
+		site: Opt(Type.String()),
+		/** The page showed a security check; the card hands the screen back by itself once it is gone. */
+		check: Opt(Type.Boolean()),
+		/** Released because the check cleared, not by the owner. */
+		cleared: Opt(Type.Boolean()),
+	}),
+	Type.Object({
+		/** Work the bot prepared on its own, worth the owner's attention now; the full result is behind its link. */
+		type: Type.Literal("nudge"),
+		matterId: Id,
+		title: Type.String(),
+		summary: Type.String(),
+		state: Lit(["offered", "resolved", "dismissed"] as const),
+	}),
+	Type.Object({
+		type: Type.Literal("helper"),
+		title: Type.String(),
+		state: Lit(["running", "completed", "failed"] as const),
+		result: Opt(Type.String()),
+	}),
+	Type.Object({
+		type: Type.Literal("skill-draft"),
+		draft: SkillDraftSchema,
+		state: Lit(["draft", "saved", "discarded"] as const),
+		/** The bot wrote it while outside text was in its run: the owner reads the steps before it is kept. */
+		outside: Opt(Type.Boolean()),
+		/**
+		 * Proposed from the bot's recent work (its "Suggest skills" setting): why, and the bot's own skill it improves
+		 * (saving then changes that skill rather than adding one).
+		 */
+		proposed: Opt(Type.Object({ why: Type.String(), updates: Opt(Id), updatesName: Opt(Type.String()) })),
+	}),
+	/** A routine the bot scheduled: the chat shows its live state with Edit, Pause or Resume, and Undo. */
+	Type.Object({ type: Type.Literal("routine"), routineId: Id, botId: Id, name: Type.String() }),
+	Type.Object({
+		type: Type.Literal("settings-change"),
+		field: Type.String(),
+		before: Type.String(),
+		after: Type.String(),
+		undone: Type.Boolean(),
+	}),
+	Type.Object({
+		type: Type.Literal("secret-request"),
+		name: Type.String(),
+		origin: Type.String(),
+		/** `login`: a sign-in form (username and password); `code`: a one-time code the site sent the owner. */
+		kind: Lit(["api", "login", "env", "code"] as const),
+		/**
+		 * `once`: kept for the task it was asked for, then deleted; `chosen`: the owner picked a login already saved;
+		 * `myself`: the owner signs in on the bot's screen by hand.
+		 */
+		state: Lit(["open", "saved", "once", "dismissed", "chosen", "myself"] as const),
+		/** Logins already saved for the site (names only), which the owner may pick instead of typing one. */
+		saved: Opt(Type.Array(Type.Object({ id: Id, name: Type.String() }))),
+		/** The saved login the owner picked. */
+		chose: Opt(Type.String()),
+	}),
+	Type.Object({ type: Type.Literal("run-setup"), skill: Type.String() }),
+	/** An offer to connect an app, with a one-line promise under it. */
+	Type.Object({
+		type: Type.Literal("connect-app"),
+		appId: Id,
+		name: Type.String(),
+		description: Type.String(),
+		verified: Opt(Type.Boolean()),
+		footnote: Opt(Type.String()),
+	}),
+	/**
+	 * An interactive panel from an MCP server (MCP Apps), drawn under the tool call that made it and served from the
+	 * sandbox origin; its address comes from `getPanelUrl`. `input` and `result` are the call's arguments and
+	 * `CallToolResult` as JSON text, sent to the panel; left out when too large.
+	 */
+	Type.Object({
+		type: Type.Literal("app-panel"),
+		appId: Id,
+		title: Type.String(),
+		tool: Type.String(),
+		resource: Type.String(),
+		input: Opt(Type.String()),
+		result: Opt(Type.String()),
+	}),
+	/** A page the bot made or changed: a live preview that opens the page. */
+	Type.Object({
+		type: Type.Literal("page"),
+		pageId: Id,
+		title: Type.String(),
+		icon: Opt(Type.String()),
+		version: Type.Number(),
+	}),
+]);
+
+export type Card = Static<typeof CardSchema>;
+
+/** What started a routine's run: its schedule, a reminder's time, an event of one kind, or the owner's Test run. */
+export const ROUTINE_RUN_SOURCES = [
+	"schedule",
+	"reminder",
+	"email",
+	"webhook",
+	"slack",
+	"github",
+	"app",
+	"test",
+] as const;
+
+export type RoutineRunSource = (typeof ROUTINE_RUN_SOURCES)[number];
+
+/** One visible row of a thread. Internal runs and tool lifecycle are not entries. */
+export const EntrySchema = Type.Union([
+	Type.Object({
+		kind: Type.Literal("message"),
+		id: Id,
+		role: Lit(["user", "assistant"] as const),
+		/** The speaking bot, in group chats. */
+		botId: Opt(Id),
+		text: Type.String(),
+		createdAt: Time,
+		streaming: Opt(Type.Boolean()),
+		attachments: Opt(Type.Array(FileRefSchema)),
+		replyTo: Opt(Id),
+		quote: Opt(Type.String()),
+		reactions: Opt(Type.Array(ReactionSchema)),
+		/** Present only when the bot's "Show tools used" setting is on. */
+		tools: Opt(Type.Array(Type.String())),
+		/** The model provider's id for the response that wrote this reply ("Copy request ID"), when it gave one. */
+		requestId: Opt(Type.String()),
+		/** Written in this routine's conversation (or the bot's answer there): it shows there, not in the chat. */
+		routineId: Opt(Id),
+	}),
+	Type.Object({ kind: Type.Literal("card"), id: Id, botId: Opt(Id), createdAt: Time, card: CardSchema }),
+	/** "Messaged <bot>" or "Message from <bot>"; opening it shows the exchange read-only. */
+	Type.Object({
+		kind: Type.Literal("bot-message"),
+		id: Id,
+		direction: Lit(["to", "from"] as const),
+		peerBotId: Id,
+		intent: Lit(["request", "question", "status", "result"] as const),
+		text: Type.String(),
+		createdAt: Time,
+	}),
+	/** A group turn a bot passed on. */
+	Type.Object({
+		kind: Type.Literal("turn"),
+		id: Id,
+		botId: Id,
+		outcome: Lit(["pass", "timeout"] as const),
+		createdAt: Time,
+	}),
+	Type.Object({
+		kind: Type.Literal("event"),
+		id: Id,
+		text: Type.String(),
+		createdAt: Time,
+		/** The run this note ends failed, and the owner may try it again: offered while the note is the chat's latest. */
+		retry: Opt(Type.Boolean()),
+	}),
+	/**
+	 * A routine's run: what started it and the bot's words in it. Nobody typed it, so the chat shows one row ("Inbox
+	 * triage · Received an email from …") that opens to the run, never a bubble of the owner's.
+	 */
+	Type.Object({
+		kind: Type.Literal("routine-run"),
+		id: Id,
+		createdAt: Time,
+		/** Absent on runs from before routines were named on their runs: the screen finds the routine by its name. */
+		routineId: Opt(Id),
+		name: Type.String(),
+		source: Lit(ROUTINE_RUN_SOURCES),
+		/** The app whose event started it (its logo), for an app event. */
+		appId: Opt(Type.String()),
+		/** What started it, in a few words: "Received an email from ada@example.com". */
+		title: Type.String(),
+		/** What the run does, in the bot's own few words ("Reviewing PR #13"): its first status. */
+		label: Opt(Type.String()),
+		/** The routine's instruction as it ran. */
+		prompt: Type.String(),
+		/** The event as it arrived (outside text): the email, the webhook's body, the post. */
+		event: Opt(Type.String()),
+		status: Lit(["running", "done", "quiet", "failed"] as const),
+		/** Handed to the work under way: that turn's answer, in the chat, is its answer too. */
+		joined: Opt(Type.Boolean()),
+		/** The bot's words during the run, in order. */
+		messages: Type.Array(
+			Type.Object({
+				id: Id,
+				text: Type.String(),
+				createdAt: Time,
+				streaming: Opt(Type.Boolean()),
+			}),
+		),
+	}),
+]);
+
+export type Entry = Static<typeof EntrySchema>;
+
+export type RoutineRunEntry = Extract<Entry, { kind: "routine-run" }>;
+
+/** The live state of one thread: what `view` frames carry and `ops` frames patch. */
+export const ConversationViewSchema = Type.Object({
+	entries: Type.Array(EntrySchema),
+	running: Type.Boolean(),
+	/** What the bot is doing right now, in a few words ("Searching the web for Rust"); absent when nothing specific. */
+	activity: Opt(Type.String()),
+	/** Entries before the first one here exist and are paged through the history route. */
+	hasEarlier: Type.Boolean(),
+});
+
+export type ConversationView = Static<typeof ConversationViewSchema>;
+
+export const SearchHitSchema = Type.Object({
+	kind: Lit(["bot", "group", "message", "page", "skill"] as const),
+	id: Id,
+	botId: Opt(Id),
+	groupId: Opt(Id),
+	title: Type.String(),
+	snippet: Opt(Type.String()),
+});
+
+export type SearchHit = Static<typeof SearchHitSchema>;
+
+/** A reminder: only one-off schedule triggers, so the routine ends after its run. */
+export const isReminder = (triggers: readonly Trigger[]): boolean =>
+	triggers.length > 0 && triggers.every((t) => t.kind === "schedule" && !t.cron && t.at !== undefined);
+
+/** The GitHub events a routine can listen for: the API's event names, with the label the editor shows. */
+export const GITHUB_EVENTS: readonly (readonly [string, string])[] = [
+	["pr.opened", "PR opened"],
+	["pr.pushed", "PR pushed"],
+	["pr.merged", "PR merged"],
+	["pr.closed", "PR closed"],
+	["pr.review_requested", "Review requested"],
+	["pr.approved", "Review approved"],
+	["pr.changes_requested", "Changes requested"],
+	["pr.reviewed", "Review commented"],
+	["pr.comment", "PR comment"],
+	["pr.inline_comment", "Inline review comment"],
+	["pr.thread_resolved", "Review thread resolved"],
+	["pr.thread_unresolved", "Review thread unresolved"],
+	["issue.opened", "Issue opened"],
+	["issue.assigned", "Issue assigned"],
+	["issue.comment", "Issue comment"],
+	["ci.passed", "CI passed"],
+	["ci.failed", "CI failed"],
+];

@@ -5,11 +5,10 @@
 // library), and the provider's registrations of the app events routines listen for (`syncAppTriggers`). Connections are
 // `integration_accounts` rows, and the provider's catalog is one stored copy (`integration-catalog`, refreshed after
 // ten minutes) that every process reads.
-import type { CatalogEntry, ServerAuth, SecurityEvent, SkillFileUpload } from "@bots/protocol";
+import type { CatalogEntry, ServerAuth, SecurityEvent } from "@bots/protocol";
 import type { CredentialStore } from "@knightcode/ai";
 import type { Database, IntegrationProvider, ObjectStorage, Sql } from "@bots/ports";
 import { markOnboarding } from "../account/account.ts";
-import { isDeleted } from "../auth/accounts.ts";
 import { recordSecurityEvent } from "../account/audit.ts";
 import { readDoc, updateDoc, writeDoc } from "../account/docs.ts";
 import {
@@ -27,7 +26,10 @@ import { REGISTRY_QUERY, type RegistryServer, registrySearchUrl, registryServers
 import { capped, panelKey, panelResource } from "./mcp-apps.ts";
 import { McpServers, type ServerKind, type ServerTool } from "./mcp-servers.ts";
 import { DEFAULT_PERMISSIONS, permissionFor } from "./permissions.ts";
-import { fetchPluginPart, fetchPluginSkillFiles, pluginEntries, pluginParts } from "./plugin-index.ts";
+import { latestIntegrationAccounts, syncAccountAppTriggers } from "./app-triggers.ts";
+import { CATALOG_CACHE, integrationEntries, readGlobal } from "./catalog-cache.ts";
+import { addAppSkills, addPluginParts, HELPER_PRESETS, type HelperPreset } from "./plugin-parts.ts";
+import { pluginEntries, pluginParts } from "./plugin-index.ts";
 import { SkillLibrary } from "../skills/library.ts";
 import { giveAppToBots } from "../bots/bots.ts";
 
@@ -85,10 +87,9 @@ export interface AppAccount {
 	status: "connected" | "pending" | "reconnect";
 }
 const CUSTOM = "custom-servers";
-const CATALOG_CACHE = "integration-catalog";
-/** The provider's whole catalog is refreshed this often; a stale copy answers meanwhile. */
-const CATALOG_TTL_MS = 10 * 60_000;
 const CUSTOM_MAX = 50;
+/** An app's event list is asked of the provider once a day. */
+const APP_EVENTS_TTL_MS = 24 * 60 * 60_000;
 
 /** The account's connectors over `config`. */
 export class AccountConnectors {
@@ -139,29 +140,12 @@ export class AccountConnectors {
 		);
 	}
 
-	/**
-	 * The provider's apps from the stored copy; a copy older than ten minutes is refreshed (behind the caller when one
-	 * exists, since every bot asks for its apps while opening). The catalog works without them when the provider is down.
-	 */
-	async #integrationEntries(): Promise<CatalogEntry[]> {
-		const provider = this.#config.integration;
-		if (!provider) return [];
-		const cached = await this.#config.database.system("integration catalog: read", (sql) =>
-			readGlobal<{ at: number; entries: CatalogEntry[] }>(sql, CATALOG_CACHE),
-		);
-		if (cached && Date.now() - cached.at < CATALOG_TTL_MS) return cached.entries;
-		const fetched = refreshCatalog(this.#config.database, provider);
-		if (!cached) return fetched;
-		void fetched.catch(() => undefined);
-		return cached.entries;
-	}
-
 	async #sources(): Promise<CatalogSource[]> {
 		const plugins = await this.#scope((sql) => pluginEntries(sql)).catch(() => [] as CatalogEntry[]);
 		return [
 			{ kind: "curated", entries: curatedEntries() },
 			{ kind: "plugins", entries: plugins },
-			{ kind: "composio", entries: await this.#integrationEntries() },
+			{ kind: "composio", entries: await integrationEntries(this.#config) },
 		];
 	}
 
@@ -304,7 +288,7 @@ export class AccountConnectors {
 		const server = source === "composio" ? undefined : await this.servers().config(appId);
 		if (server) {
 			const connected = await this.#connectServer(appId, server.auth, options);
-			await this.#addAppSkills(connected.entry, options.skills);
+			await addAppSkills(this.#config, this.#accountId, connected.entry, options.skills);
 			return connected;
 		}
 		// A provider-backed app: the user signs in on the provider's page, or gives the app's API key when it runs no
@@ -348,8 +332,8 @@ export class AccountConnectors {
 			if (!authorizeUrl) await markOnboarding(sql, this.#accountId, "app");
 		});
 		// A plugin brings its own commands, skills and helper presets; other apps get the skills written for them.
-		if (!(source === "plugins" && options.skills && (await this.#addPluginParts(appId))))
-			await this.#addAppSkills(entry, options.skills);
+		if (!(source === "plugins" && options.skills && (await addPluginParts(this.#config, this.#accountId, appId))))
+			await addAppSkills(this.#config, this.#accountId, entry, options.skills);
 		return { entry: (await this.#entry(appId))!, ...(authorizeUrl ? { authorizeUrl } : {}) };
 	}
 
@@ -893,88 +877,6 @@ export class AccountConnectors {
 		return this.#scope((sql) => readDoc(sql, this.#accountId, HELPER_PRESETS, () => [] as HelperPreset[]));
 	}
 
-	/** The skills written for an app, added once each when the owner asks for them. */
-	async #addAppSkills(entry: CatalogEntry, wanted: boolean): Promise<void> {
-		if (!wanted || entry.skills.length === 0) return;
-		await this.#scope(async (sql) => {
-			const library = new SkillLibrary(sql, this.#accountId);
-			const existing = (await library.list({ scope: "app" })).filter((skill) => skill.appId === entry.id);
-			for (const skill of entry.skills)
-				if (!existing.some((have) => have.name === skill.name))
-					await library.add({
-						name: skill.name,
-						description: skill.description,
-						content: skill.description,
-						scope: "app",
-						appId: entry.id,
-					});
-		});
-	}
-
-	/**
-	 * A connected plugin's own files, read from its marketplace: command files and skills become skills the owner runs
-	 * with "/", agent files become helper presets. False when the plugin has none. The files are read before the
-	 * transaction that stores them, so no request holds a pooled connection.
-	 */
-	async #addPluginParts(appId: string): Promise<boolean> {
-		const plugin = await this.#scope((sql) => pluginParts(sql, appId));
-		if (!plugin || plugin.parts.length === 0) return false;
-		const fetcher = this.#config.transport ? (url: string) => this.#config.transport!(new URL(url), {}) : undefined;
-		const read: { kind: string; name: string; description: string; content: string; uploads?: SkillFileUpload[] }[] =
-			[];
-		// Each file read is a request: one connect brings at most this many skill files.
-		let budget = PLUGIN_SKILL_FILES_MAX;
-		for (const part of plugin.parts) {
-			const file = await fetchPluginPart(plugin.repo, part, fetcher).catch(() => undefined);
-			if (!file?.content) continue;
-			const brought =
-				part.kind !== "agent" && part.files?.length
-					? await fetchPluginSkillFiles(plugin.repo, part, budget, fetcher).catch(() => undefined)
-					: undefined;
-			budget -= brought?.uploads.length ?? 0;
-			read.push({
-				kind: part.kind,
-				name: file.name,
-				description: file.description,
-				content: file.content.slice(0, PLUGIN_TEXT_MAX),
-				...(brought ? { uploads: brought.uploads } : {}),
-			});
-		}
-		await this.#scope(async (sql) => {
-			const library = new SkillLibrary(sql, this.#accountId);
-			const mine = (await library.list({ scope: "app" })).filter((skill) => skill.appId === appId);
-			const presets = (await readDoc(sql, this.#accountId, HELPER_PRESETS, () => [] as HelperPreset[])).filter(
-				(preset) => preset.appId !== appId,
-			);
-			for (const file of read) {
-				if (file.kind === "agent") {
-					presets.push({ name: file.name, description: file.description, instructions: file.content, appId });
-					continue;
-				}
-				const description = file.description || (file.kind === "command" ? `The /${file.name} command` : "");
-				const old = mine.find((skill) => skill.name === file.name);
-				const skill = old
-					? await library.update(old.id, { description, content: file.content })
-					: await library.add({ name: file.name, description, content: file.content, scope: "app", appId });
-				// Files that do not fit a skill's limits are left behind; the skill's steps still arrive.
-				if (file.uploads || old?.files?.length)
-					await library
-						.replaceFiles(skill.id, file.uploads ?? [])
-						.catch((error: unknown) =>
-							console.warn("plugin skill files", appId, file.name, error instanceof Error ? error.message : error),
-						);
-			}
-			await updateDoc(
-				sql,
-				this.#accountId,
-				HELPER_PRESETS,
-				() => [] as HelperPreset[],
-				() => presets.slice(0, HELPER_PRESETS_MAX),
-			);
-		});
-		return true;
-	}
-
 	// ─── App events ─────────────────────────────────────────
 
 	/**
@@ -1022,93 +924,9 @@ export class AccountConnectors {
 		return `${app}: ${events?.events.find((event) => event.id === slug)?.name ?? slug}`;
 	}
 
-	/**
-	 * Makes the provider's trigger instances for this account match the app-event routing rows. When anything failed,
-	 * `retryAppTriggers` (the worker's job) tries again. One reconcile at a time per account in this process: a change
-	 * during a reconcile is picked up by one more pass.
-	 */
+	/** Makes the provider's trigger instances for this account match its routines' app events (syncAccountAppTriggers). */
 	syncAppTriggers(): Promise<boolean> {
-		const running = syncing.get(this.#accountId);
-		if (running) {
-			running.again = true;
-			return running.done;
-		}
-		const entry: { again: boolean; done: Promise<boolean> } = { again: false, done: Promise.resolve(true) };
-		entry.done = (async () => {
-			try {
-				let ok: boolean;
-				do {
-					entry.again = false;
-					ok = await this.#reconcileAppTriggers().catch(
-						(error: unknown) => (console.error("app triggers", error), false),
-					);
-				} while (entry.again);
-				if (!ok) await this.#config.retryAppTriggers?.(this.#accountId);
-				return ok;
-			} finally {
-				syncing.delete(this.#accountId);
-			}
-		})();
-		syncing.set(this.#accountId, entry);
-		return entry.done;
-	}
-
-	async #reconcileAppTriggers(): Promise<boolean> {
-		const provider = this.#config.integration;
-		// A deleted account registers nothing: its deletion removes what it had, and routing rows may outlive that briefly.
-		if (
-			!provider ||
-			(await this.#config.database.system("app triggers: deleted?", (sql) => isDeleted(sql, this.#accountId)))
-		)
-			return true;
-		// Wanted: every event some routine of the account listens for, as "<app>:<SLUG>".
-		const prefix = `${this.#accountId}:`;
-		const { wanted, held } = await this.#scope(async (sql) => {
-			const { rows } = await sql.query<{ route_key: string }>(
-				"SELECT DISTINCT route_key FROM routine_triggers WHERE kind = 'composio'",
-			);
-			return {
-				wanted: new Set(
-					rows.flatMap((row) =>
-						row.route_key.startsWith(prefix) && row.route_key.slice(prefix.length).includes(":")
-							? [row.route_key.slice(prefix.length)]
-							: [],
-					),
-				),
-				// Each connected app's latest connection is the only one that may hold its events.
-				held: await latestIntegrationAccounts(sql),
-			};
-		});
-		// Nothing wanted and nothing connected through the provider: no instance can exist, so it is not asked.
-		if (wanted.size === 0 && held.length === 0) return true;
-		const connections = await this.connections();
-		const accounts = held.filter((row) => connections[row.app_id]?.status === "connected");
-		const appOf = new Map(accounts.map((row) => [row.connected_account_id, row.app_id.toLowerCase()]));
-		let ok = true;
-		const have = new Set<string>();
-		for (const instance of await provider.triggerInstances(this.#accountId)) {
-			const app = appOf.get(instance.connectedAccountId);
-			const key = `${app}:${instance.slug.toUpperCase()}`;
-			if (app && wanted.has(key) && !have.has(key)) {
-				// One the provider turned off is registered again below, since it is still wanted.
-				if (!instance.disabled) have.add(key);
-			} else if (!(await provider.deleteTrigger(instance.id).catch(() => false))) ok = false;
-		}
-		for (const row of accounts)
-			for (const key of wanted) {
-				const app = row.app_id.toLowerCase();
-				if (!key.startsWith(`${app}:`) || have.has(key)) continue;
-				await provider
-					.upsertTrigger(key.slice(app.length + 1), {
-						connectedAccountId: row.connected_account_id,
-						userId: this.#accountId,
-					})
-					.catch((error: unknown) => {
-						console.error("app trigger", key, error);
-						ok = false;
-					});
-			}
-		return ok;
+		return syncAccountAppTriggers(this.#config, this.#accountId, () => this.connections());
 	}
 
 	/**
@@ -1135,69 +953,6 @@ export class AccountConnectors {
 		await this.#setConnection(appId, "reconnect");
 		return true;
 	}
-}
-
-/** A role a bot can give a helper: when to use it and the instructions the helper follows; from a plugin's agent file. */
-export interface HelperPreset {
-	name: string;
-	description: string;
-	instructions: string;
-	/** The plugin it came with. */
-	appId: string;
-}
-
-const HELPER_PRESETS = "helper-presets";
-const HELPER_PRESETS_MAX = 100;
-const PLUGIN_TEXT_MAX = 40_000;
-const PLUGIN_SKILL_FILES_MAX = 200;
-
-/** The app-event reconcile running for each account in this process. */
-const syncing = new Map<string, { again: boolean; done: Promise<boolean> }>();
-/** An app's event list is asked of the provider once a day. */
-const APP_EVENTS_TTL_MS = 24 * 60 * 60_000;
-
-/** Each app's newest provider connection. Runs in the account's scope. */
-async function latestIntegrationAccounts(sql: Sql): Promise<{ connected_account_id: string; app_id: string }[]> {
-	const { rows } = await sql.query<{ connected_account_id: string; app_id: string }>(
-		"SELECT DISTINCT ON (app_id) connected_account_id, app_id FROM integration_accounts WHERE NOT extra ORDER BY app_id, seq DESC",
-	);
-	return rows;
-}
-
-/** One provider catalog refresh at a time per process; a failure leaves the stored copy as it was. */
-const refreshing = new WeakMap<IntegrationProvider, Promise<CatalogEntry[]>>();
-
-function refreshCatalog(database: Database, provider: IntegrationProvider): Promise<CatalogEntry[]> {
-	const running = refreshing.get(provider);
-	if (running) return running;
-	const fetch = provider
-		.catalog()
-		.then(async (entries) => {
-			await database
-				.system("integration catalog: store", (sql) => writeGlobal(sql, CATALOG_CACHE, { at: Date.now(), entries }))
-				.catch((error: unknown) => console.error("integration catalog store", error));
-			return entries;
-		})
-		.catch((error: unknown) => {
-			console.error("integration catalog", error);
-			return [] as CatalogEntry[];
-		})
-		.finally(() => refreshing.delete(provider));
-	refreshing.set(provider, fetch);
-	return fetch;
-}
-
-/** A document shared by every account (the provider's catalog), in `global_docs`; read and written in the system scope. */
-async function readGlobal<T>(sql: Sql, key: string): Promise<T | undefined> {
-	const { rows } = await sql.query<{ value: T }>("SELECT value FROM global_docs WHERE key = $1", [key]);
-	return rows[0]?.value;
-}
-
-async function writeGlobal<T>(sql: Sql, key: string, value: T): Promise<void> {
-	await sql.query(
-		"INSERT INTO global_docs (key, value) VALUES ($1, $2::jsonb) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-		[key, JSON.stringify(value)],
-	);
 }
 
 /** How long a revoke the provider did not answer waits before the next try. */
