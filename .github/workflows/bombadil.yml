@@ -62,22 +62,37 @@ jobs:
           cat "$RUNNER_TEMP/preview.log"
           exit 1
 
-      # The runner's Google Chrome, which Bombadil finds by itself. Exit code 2 means a property broke.
+      # The runner's Google Chrome, which Bombadil finds by itself. Its exit code is 2 when a property broke: a finding,
+      # filed as an issue at night and shown in the summary on a pull request, never a failed job (the app may hold a
+      # bug the pull request did not cause). Any other failure is Bombadil itself breaking, and fails the job.
       - name: Explore
         id: explore
         env:
           MINUTES: ${{ github.event_name == 'pull_request' && '5' || inputs.minutes || '20' }}
         run: |
           [[ $MINUTES =~ ^[0-9]+$ ]] && (( MINUTES >= 1 && MINUTES <= 60 )) || { echo "minutes must be 1 to 60" >&2; exit 1; }
-          status=0
+          set +e
           npx -y @antithesishq/bombadil@0.8.1 browser test http://localhost:4173/ apps/web/bombadil/specification.ts \
             --headless --no-sandbox --width 1440 --height 900 --time-limit "${MINUTES}m" --exit-on-violation \
-            --output-path bombadil-output 2>&1 | tee bombadil.log || status=$?
-          if grep -qE '^[A-Za-z0-9_]+ was violated:' bombadil.log; then echo "violated=true" >> "$GITHUB_OUTPUT"; fi
+            --output-path bombadil-output 2>&1 | tee bombadil.log
+          status=${PIPESTATUS[0]}
+          set -e
+          if [[ $status == 2 ]] && grep -qE '^[A-Za-z0-9_]+ was violated:' bombadil.log; then
+            echo "violated=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "### A property broke"
+              echo '```'
+              sed -n '/ was violated:/,/^Test finished/p' bombadil.log | head -c 20000
+              echo '```'
+              echo "The \`bombadil\` artifact holds the trace. On a schedule this is filed as an issue."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning title=Bombadil::$(grep -oE '^[A-Za-z0-9_]+ was violated' bombadil.log | head -1); see the job summary"
+            exit 0
+          fi
           exit "$status"
 
       - name: Upload the trace
-        if: ${{ !cancelled() && steps.explore.outcome == 'failure' }}
+        if: ${{ !cancelled() && (steps.explore.outputs.violated == 'true' || steps.explore.outcome == 'failure') }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: bombadil
