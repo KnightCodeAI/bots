@@ -3,7 +3,7 @@ name: PR video
 # Records the journey a PR names in a ```journey block under `## Video` (see the record-evidence skill), so the video
 # shows only what the PR changed, and shows it in a comment on the PR: a GIF that plays in place, and the .webm.
 # Editing the description records it again. `record` runs the PR's code and can only read; `publish` runs none of it
-# and holds the write access.
+# and holds the write access. A PR that changes nothing the web app shows records nothing, journey or not.
 on:
   pull_request:
     branches: [main]
@@ -20,6 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      pull-requests: read
     outputs:
       artifact-id: ${{ steps.upload.outputs.artifact-id }}
       artifact-url: ${{ steps.upload.outputs.artifact-url }}
@@ -28,10 +29,20 @@ jobs:
       - name: Find the journey
         id: journey
         env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
           printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body.md"
-          if grep -q '^```journey' "$RUNNER_TEMP/pr-body.md"; then echo "found=true" >> "$GITHUB_OUTPUT"; fi
+          grep -q '^```journey' "$RUNNER_TEMP/pr-body.md" || { echo "No journey block under ## Video; nothing to record."; exit 0; }
+          # What the web app shows: its source, the UI package and the fake backend's data, tests aside.
+          if ! gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '.[].filename' |
+            grep -E '^(apps/web/(src/|public/|index\.html$)|packages/ui/src/|packages/protocol/src/fake/)' |
+            grep -Evq '\.(test|spec)\.[cm]?[jt]sx?$'; then
+            echo "Nothing the web app shows changed; nothing to record."
+            exit 0
+          fi
+          echo "found=true" >> "$GITHUB_OUTPUT"
 
       - name: Checkout
         if: steps.journey.outputs.found

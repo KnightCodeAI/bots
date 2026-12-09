@@ -26,6 +26,7 @@ its `features/` map for the roles and names). A first `goto` opens the app on th
 The `pr-video` workflow (`.github/workflows/pr-video.yml`) records exactly these steps on the fake backend and
 comments on the PR with a GIF of them that plays in place (kept on the `pr-videos` branch) and a link to the full
 `.webm`. Editing the description records it again. A PR from a fork gets the video in the run, without the comment.
+A PR that changes nothing the web app shows (`apps/web/src`, `packages/ui/src`, the fake backend) records nothing.
 
 ## See the same video before you push
 

@@ -5,9 +5,16 @@ it clicks, types, scrolls and navigates at random and checks, after every step, 
 `specification.ts` still holds. Its own properties ride along: no uncaught exceptions, unhandled promise
 rejections, console errors or HTTP errors. A violation comes with the trace that led to it.
 
-CI runs it for five minutes on the fake backend (`bombadil` in `.github/workflows/ci.yml`) and uploads the trace when
-it fails. Add a property when a bug could have been stated as one ("a reply always finishes", "a click never lands
-on Nothing here"); keep scripted proof of a single journey in the `verify-bots` skill.
+Random exploration takes a different path every run, so a failure is rarely about the pull request in front of it.
+It never gates one: `.github/workflows/bombadil.yml` runs it nightly for 20 minutes on the fake backend and files one
+issue per broken property (label `bombadil`), or comments on the open one, with the run's trace attached. A pull
+request that changes this folder or that workflow runs it for five minutes, so a new property is seen working before
+it merges. Run it by hand from the Actions tab (`workflow_dispatch`, up to 60 minutes).
+
+Add a property when a bug could have been stated as one ("a reply always finishes", "a click never takes a real page
+to Nothing here"). State what a step must not cause, not what a screen must never show: a reload resets the fake
+backend, so a screen can be right to show Nothing here. Keep scripted proof of a single journey in the `verify-bots`
+skill, which is deterministic and does gate pull requests.
 
 ## Running it yourself
 
@@ -25,5 +32,7 @@ npx @antithesishq/bombadil@0.8.1 browser inspect /tmp/bombadil-run
 On Windows, run the Linux binary in a container that has Chrome, with the app reached as `localhost` inside it: the
 app needs a secure context, which `host.docker.internal` is not.
 
-To replay a failure from CI, download the `bombadil` artifact and run the same `browser test` command with
-`--reproduce <trace>` in place of `--time-limit` and `--exit-on-violation`.
+To replay a failure, download the run's `bombadil` artifact and run the same `browser test` command with
+`--reproduce <trace>` in place of `--time-limit` and `--exit-on-violation`. A replay only matches on the same build,
+browser and fonts as the run (the Linux runner); elsewhere it reports that the runs diverged, and the actions listed in
+the artifact's `bombadil.log` are the way to reach the state by hand.
