@@ -1630,9 +1630,9 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			const { title, blocks } = pageVersion(id, version);
 			return savePage(find(state.pages, id, "page"), { title, blocks: structuredClone(blocks) });
 		},
-		// Only versions the fake holds, newest first, as the API lists only stored ones (found by Bombadil: inventing
-		// versions 1 to N for a seeded page listed ones getPageVersion could not return). The oldest held is the bot's;
-		// every later one came from an edit or restore here, the owner's. Authors are "user" or a bot id, as in the API.
+		// Only versions the fake holds, newest first, as the API lists only stored ones (inventing versions 1 to N for a
+		// seeded page listed ones getPageVersion could not return). The oldest held is the bot's; every later one came
+		// from an edit or restore here, the owner's. Authors are "user" or a bot id, as in the API.
 		listPageVersions: ({ id }) => {
 			const page = find(state.pages, id, "page");
 			const held = [page, ...[...(pageHistory.get(id) ?? [])].reverse()];
