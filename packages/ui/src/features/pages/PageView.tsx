@@ -8,10 +8,9 @@ import { IconButton } from "../../primitives/IconButton.tsx";
 import { Menu, MenuItem } from "../../primitives/Menu.tsx";
 import { navigate } from "../../framework/routes.ts";
 import { useBots, useResource, useStore } from "../../client/store.ts";
-import { ErrorBoundary } from "../../primitives/ErrorBoundary.tsx";
 import { useToast } from "../../primitives/Toast.tsx";
 import { pageIcon, pagesHref } from "./Library.tsx";
-import { BlockView } from "./blocks/BlockView.tsx";
+import { PageBlocks } from "../../shared/pages/blocks/PageBlocks.tsx";
 import { PageFrame, pageCode } from "../../shared/pages/PageFrame.tsx";
 
 /** The previewed version, but only on the page it came from. */
@@ -134,16 +133,7 @@ export function PageView({ pageId }: { pageId: string }) {
 				{pageCode(shown) ? (
 					<PageFrame page={shown} className="kb-page__frame" />
 				) : (
-					<div className="kb-page__blocks">
-						{shown.blocks.map((block) => (
-							<ErrorBoundary
-								key={block.id}
-								fallback={<p className="kb-settings__hint">This block could not be shown.</p>}
-							>
-								<BlockView block={block} pageId={page.id} botId={page.ownerBotId} />
-							</ErrorBoundary>
-						))}
-					</div>
+					<PageBlocks blocks={shown.blocks} pageId={page.id} botId={page.ownerBotId} />
 				)}
 			</div>
 		</div>

@@ -566,6 +566,13 @@
 	color: inherit;
 	font: inherit;
 }
+.kb-page-stage__blocks {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	/* Room for the composer floating at the foot. */
+	margin-bottom: 104px;
+}
 .kb-page-stage__frame {
 	flex: 1;
 	width: 100%;

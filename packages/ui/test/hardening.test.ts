@@ -5,7 +5,7 @@ import { cleanRecipe, defaultSelection } from "../src/features/bot/RecipePreview
 import { PANEL_SANDBOX } from "../src/features/chat/McpAppFrame.tsx";
 import { approvalDecisions, confirmSpend } from "../src/client/spend.ts";
 import { stayPinned } from "../src/features/chat/Transcript.tsx";
-import { isChartSpec, tableRows } from "../src/features/pages/blocks/WidgetBlock.tsx";
+import { isChartSpec, tableRows } from "../src/shared/pages/blocks/WidgetBlock.tsx";
 import { shownVersion } from "../src/features/pages/PageView.tsx";
 import { ThreadSocket } from "../src/client/socket.ts";
 

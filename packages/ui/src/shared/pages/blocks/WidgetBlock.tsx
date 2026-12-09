@@ -1,7 +1,7 @@
 // A live widget: data the bot's source refreshed (a routine's output, a connector read, a file), shown as a number,
 // list, table or chart. Refreshes read data directly; no model runs.
 import { type ChartSpec, ChartSpecSchema, type PageBlock, parse } from "@bots/protocol";
-import { Chart } from "../../../shared/rich/Chart.tsx";
+import { Chart } from "../../rich/Chart.tsx";
 import { formatDay } from "../../../framework/time.ts";
 import { cellText } from "./TableBlock.tsx";
 
