@@ -14,13 +14,6 @@
 
 ## Video
 
-<!-- For a change a user can see: the steps that show it, as verify-bots driver commands in a journey block. Open the
-page the change is on, then do only what is new. The pr-video workflow records exactly these steps and comments with
-the video's link. Delete this section when nothing visible changed. See the record-evidence skill. For example:
-
-    ```journey
-    goto bots/analyst
-    click --role button --name "Connect apps"
-    fill --role searchbox --value "git"
-    ```
--->
+<!-- For a change a user can see: drag a recording of it into this section (.mp4, .mov or .webm); GitHub plays it in
+place. Show only what changed. Record it with any screen recorder, or have an agent make one with the record-evidence
+skill. Delete this section when nothing visible changed. -->
