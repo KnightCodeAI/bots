@@ -1,0 +1,89 @@
+name: PR video
+
+# Records the journey a PR names in a ```journey block under `## Video` (see the record-evidence skill), so the video
+# shows only what the PR changed, and links it in a comment on the PR. Editing the description records it again.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited]
+
+concurrency:
+  group: pr-video-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Find the journey
+        id: journey
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body.md"
+          if grep -q '^```journey' "$RUNNER_TEMP/pr-body.md"; then echo "found=true" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Checkout
+        if: steps.journey.outputs.found
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - name: Setup Bun
+        if: steps.journey.outputs.found
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.3.3
+
+      # The driver runs TypeScript as is, which needs Node 22.18 or later.
+      - name: Setup Node
+        if: steps.journey.outputs.found
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        if: steps.journey.outputs.found
+        run: |
+          bun install --frozen-lockfile
+          bun run hydrate:model-data
+          cd apps/web && bunx playwright install --with-deps chromium ffmpeg
+
+      - name: Record the journey
+        if: steps.journey.outputs.found
+        run: node .agents/skills/record-evidence/scripts/journey.ts "$RUNNER_TEMP/pr-body.md" .verify/evidence/pr/journey.webm
+
+      # One file, not zipped, so the link opens the video itself.
+      - name: Upload the video
+        id: upload
+        if: ${{ !cancelled() && steps.journey.outputs.found && hashFiles('.verify/evidence/pr/journey.webm') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: .verify/evidence/pr/journey.webm
+          archive: false
+          retention-days: 30
+
+      # ponytail: a fork's PR gets a read-only token, so it has the video in the run but no comment. A workflow_run
+      # workflow that comments from the base repository covers forks once outside PRs arrive.
+      - name: Link the video on the PR
+        if: ${{ !cancelled() && steps.upload.outputs.artifact-url && github.event.pull_request.head.repo.full_name == github.repository }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          URL: ${{ steps.upload.outputs.artifact-url }}
+          OUTCOME: ${{ job.status }}
+        run: |
+          note=""
+          if [ "$OUTCOME" != "success" ]; then note=" The journey failed partway; the video ends where it stopped."; fi
+          body="**Video of this PR's journey** at ${SHA:0:7}: [journey.webm]($URL) (opens for anyone signed in with access to this repository).${note}
+
+          Recorded from the \`journey\` block under \`## Video\`; edit the description to record it again."
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --edit-last --create-if-none --body "$body"
+          echo "Video: $URL" >> "$GITHUB_STEP_SUMMARY"

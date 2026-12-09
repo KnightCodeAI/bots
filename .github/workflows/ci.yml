@@ -222,13 +222,12 @@ jobs:
 
       - name: Install Chromium
         working-directory: apps/web
-        run: bunx playwright install --with-deps chromium ffmpeg
+        run: bunx playwright install --with-deps chromium
 
       - name: Drive the chat journey
         run: |
           drive() { node .agents/skills/verify-bots/scripts/drive.ts "$@"; }
           drive start
-          drive record start .verify/evidence/chat/journey.webm
           drive goto bots/reviewer
           drive fill --role textbox --name Message --value "Review PR 12"
           drive press Enter
@@ -236,8 +235,6 @@ jobs:
           drive wait --role button --name Stop --exact --gone --timeout 30000
           drive snapshot --within main --out .verify/evidence/chat/replied.aria.txt
           drive screenshot .verify/evidence/chat/replied.png
-          drive record stop
-          test -s .verify/evidence/chat/journey.webm
           grep -q "Review PR 12" .verify/evidence/chat/replied.aria.txt
 
       - name: Stop the driver

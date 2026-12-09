@@ -14,6 +14,13 @@
 
 ## Video
 
-<!-- For a change a user can see: a recording of the journey, made with the record-evidence skill. Drag the .webm or
-.mp4 here (GitHub plays it inline). The verify-driver CI job also uploads one of the chat journey. Delete this section
-when nothing visible changed. -->
+<!-- For a change a user can see: the steps that show it, as verify-bots driver commands in a journey block. Open the
+page the change is on, then do only what is new. The pr-video workflow records exactly these steps and comments with
+the video's link. Delete this section when nothing visible changed. See the record-evidence skill. For example:
+
+    ```journey
+    goto bots/analyst
+    click --role button --name "Connect apps"
+    fill --role searchbox --value "git"
+    ```
+-->
