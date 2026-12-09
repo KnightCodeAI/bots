@@ -63,7 +63,7 @@ import { signOut } from "../client/sign-out.ts";
 import { useToast } from "../primitives/Toast.tsx";
 import { BOTS, type BotList, useBots, useConversation, useResource, useStore } from "../client/store.ts";
 import { chatMarkdown, exportFileName } from "../features/chat/export-markdown.ts";
-import { navigate, type Route } from "../framework/routes.ts";
+import { navigate, type Route, useRoute } from "../framework/routes.ts";
 import { type DropArea, type PinDrag, type PinDragHandlers, usePinDrag } from "./usePinDrag.tsx";
 
 /** The archived bots, fetched while the archive is open. */
@@ -669,6 +669,7 @@ function BotMenu({
 }) {
 	const store = useStore();
 	const toast = useToast();
+	const route = useRoute();
 	/** Applies a change to the bot; if it fails, says so with the bot's sad face and gives back nothing. */
 	const patch = async (update: Promise<Bot>, failed: string): Promise<Bot | undefined> => {
 		let next: Bot;
@@ -868,6 +869,8 @@ function BotMenu({
 						icon={<Archive size={14} />}
 						onSelect={async () => {
 							if (!(await patch(store.api.archiveBot({ botId: bot.id }), `${bot.name} was not archived`))) return;
+							// An archived bot has no page: leave its chat rather than stay on one that is gone.
+							if (route.name === "bot" && route.botId === bot.id) navigate("/");
 							toast({
 								text: `${bot.name} archived`,
 								bot,
