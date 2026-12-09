@@ -1,18 +1,16 @@
 // Talking to the message box: the mic opens, what is said is heard with the owner's own key, and the words land in the
 // box to read over before sending. Esc drops it; Ctrl/⌘+Shift+D starts and finishes it from anywhere in the chat.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { micProblem, record, type Recording } from "./recorder.ts";
+import { useEventListener, useLatest, useUnmount, pageWindow } from "../../../framework/hooks.ts";
+import { withTimeout } from "../../../framework/time.ts";
 
 /** The longest a clip may take to be heard before the owner is told it failed. */
 export const HEAR_LIMIT_MS = 60_000;
 
 /** `promise`, or a failure once `ms` pass first. */
 export function withinTime<T>(promise: Promise<T>, ms: number): Promise<T> {
-	let timer: ReturnType<typeof setTimeout> | undefined;
-	const late = new Promise<never>((_, reject) => {
-		timer = setTimeout(() => reject(new Error("Hearing that took too long. Try again, or try a shorter message.")), ms);
-	});
-	return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+	return withTimeout(promise, ms, () => new Error("Hearing that took too long. Try again, or try a shorter message."));
 }
 
 export type DictationPhase = "idle" | "listening" | "finishing";
@@ -37,8 +35,7 @@ export function useDictation(options: {
 	const [levels, setLevels] = useState<Levels>();
 	const recording = useRef<Recording | undefined>(undefined);
 	const opening = useRef(false);
-	const latest = useRef(options);
-	latest.current = options;
+	const latest = useLatest(options);
 
 	const start = useCallback(async () => {
 		if (!dictate || recording.current || opening.current) return;
@@ -53,7 +50,7 @@ export function useDictation(options: {
 		} finally {
 			opening.current = false;
 		}
-	}, [dictate]);
+	}, [dictate, latest]);
 
 	/** Stops listening and hears what was said; resolves to the words ("" when nothing was), or undefined on a problem. */
 	const finish = useCallback(async (): Promise<string | undefined> => {
@@ -78,7 +75,7 @@ export function useDictation(options: {
 			setLevels(undefined);
 			setPhase("idle");
 		}
-	}, [dictate]);
+	}, [dictate, latest]);
 
 	const cancel = useCallback(() => {
 		recording.current?.cancel();
@@ -93,23 +90,18 @@ export function useDictation(options: {
 	}, [finish, start]);
 
 	// The shortcut works wherever the chat is; Esc drops what is being heard.
-	useEffect(() => {
-		if (!dictate) return;
-		const onKey = (event: KeyboardEvent) => {
-			if (event.key.toLowerCase() === "d" && event.shiftKey && (mac() ? event.metaKey : event.ctrlKey)) {
-				event.preventDefault();
-				toggle();
-			} else if (event.key === "Escape" && recording.current) {
-				event.preventDefault();
-				cancel();
-			}
-		};
-		window.addEventListener("keydown", onKey);
-		return () => window.removeEventListener("keydown", onKey);
-	}, [dictate, toggle, cancel]);
+	useEventListener<KeyboardEvent>(dictate ? pageWindow : null, "keydown", (event) => {
+		if (event.key.toLowerCase() === "d" && event.shiftKey && (mac() ? event.metaKey : event.ctrlKey)) {
+			event.preventDefault();
+			toggle();
+		} else if (event.key === "Escape" && recording.current) {
+			event.preventDefault();
+			cancel();
+		}
+	});
 
 	// Leaving the chat closes the microphone.
-	useEffect(() => () => recording.current?.cancel(), []);
+	useUnmount(() => recording.current?.cancel());
 
 	return { available: Boolean(dictate), phase, levels, start, finish, cancel, toggle };
 }

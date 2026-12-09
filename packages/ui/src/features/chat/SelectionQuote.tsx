@@ -1,8 +1,9 @@
 // A Quote button that floats over text selected inside one message, so a part of a reply can be quoted directly.
-import { type RefObject, useEffect, useState } from "react";
+import { type RefObject, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Quote } from "../../primitives/icons/index.ts";
 import { useLayer } from "../../framework/layer.tsx";
+import { useEventListener, pageDocument } from "../../framework/hooks.ts";
 
 type Shown = { text: string; x: number; y: number; below: boolean };
 
@@ -16,30 +17,19 @@ export function SelectionQuote({
 }) {
 	const layer = useLayer();
 	const [shown, setShown] = useState<Shown>();
-	useEffect(() => {
-		// Hidden while a pointer drags the selection out, so the button does not chase the cursor.
-		let dragging = false;
-		const update = () => setShown(dragging ? undefined : measure(scroller.current));
-		const down = () => {
-			dragging = true;
-			setShown(undefined);
-		};
-		const up = () => {
-			dragging = false;
-			update();
-		};
-		const el = scroller.current;
-		document.addEventListener("selectionchange", update);
-		el?.addEventListener("pointerdown", down);
-		document.addEventListener("pointerup", up);
-		el?.addEventListener("scroll", update, { passive: true });
-		return () => {
-			document.removeEventListener("selectionchange", update);
-			el?.removeEventListener("pointerdown", down);
-			document.removeEventListener("pointerup", up);
-			el?.removeEventListener("scroll", update);
-		};
-	}, [scroller]);
+	// Hidden while a pointer drags the selection out, so the button does not chase the cursor.
+	const dragging = useRef(false);
+	const update = () => setShown(dragging.current ? undefined : measure(scroller.current));
+	useEventListener(pageDocument, "selectionchange", update);
+	useEventListener(scroller, "pointerdown", () => {
+		dragging.current = true;
+		setShown(undefined);
+	});
+	useEventListener(pageDocument, "pointerup", () => {
+		dragging.current = false;
+		update();
+	});
+	useEventListener(scroller, "scroll", update, { passive: true });
 	if (!shown) return null;
 	return createPortal(
 		<button

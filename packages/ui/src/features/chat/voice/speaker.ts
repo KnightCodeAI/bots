@@ -2,6 +2,7 @@
 // can see what is being read now. The audio is MP3 from the API (the owner's OpenAI or ElevenLabs key), or this
 // computer's own voice, through the browser, which needs no key.
 import { useSyncExternalStore } from "react";
+import { delay } from "../../../framework/time.ts";
 
 /** What is being read: the message's id (or a call's turn), and whether its audio is still on its way. */
 export type Speaking = { id: string; loading: boolean } | undefined;
@@ -162,7 +163,7 @@ export async function speakWithComputer(
 			reject(new Error("This computer's voice could not read it."));
 		};
 		// A beat after any cancel, which Chrome otherwise applies to this line too.
-		setTimeout(() => utterance === line && speechSynthesis.speak(line), 50);
+		void delay(50).then(() => utterance === line && speechSynthesis.speak(line));
 	});
 	return true;
 }

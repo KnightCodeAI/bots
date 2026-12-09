@@ -2,7 +2,7 @@
 // socket (send, stop, answer) and the API (approvals, reactions, files, cards).
 import type { ThreadTarget } from "../../client/socket.ts";
 import { confirmSpend } from "../../client/spend.ts";
-import { BOTS, INBOX, useBots, useResource, useStore } from "../../client/store.ts";
+import { BOTS, INBOX, useBots, useResource, useStore, useSocketErrors } from "../../client/store.ts";
 import { uploadPicked } from "../../client/upload.ts";
 import { getPrefs, usePref } from "../../framework/prefs.ts";
 import { navigate, setViewParam, useViewParam } from "../../framework/routes.ts";
@@ -38,7 +38,9 @@ import { clipToBase64 } from "./voice/recorder.ts";
 import { sayAloud } from "./voice/say.ts";
 import { VoiceCallBar } from "./voice/VoiceCallBar.tsx";
 import { type Bot, type ConversationView, previewLine } from "@bots/protocol";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
+import { useDerivedState, usePromise } from "../../framework/hooks.ts";
+import { delay } from "../../framework/time.ts";
 
 /** The transcript and composer of any thread; group chats reuse it. */
 export function Thread({
@@ -133,27 +135,23 @@ export function Thread({
 		nonce: number;
 	}>();
 	// After Something else on a new bot's first question, the next message is the answer it sets itself up for.
-	const [setupNext, setSetupNext] = useState(false);
-	useEffect(() => setSetupNext(false), [botId]);
+	const [setupNext, setSetupNext] = useDerivedState(false, [botId]);
 	const entry = useViewParam("entry");
 	// Pins are a bot chat's own; a group chat has none.
 	const pinIds = new Set(usePins(botId && "botId" in target ? botId : undefined).map((pin) => pin.entryId));
 	const pin = usePinAction(botId && "botId" in target ? botId : undefined);
 	// A page open over the chat (from a page card); the composer stays, so changes can be asked for while it shows.
 	const openPage = useViewParam("page");
-	const [pageOpenedAt, setPageOpenedAt] = useState(0);
-	useEffect(() => setPageOpenedAt(Date.now()), [openPage]);
+	// When the page was opened: the reply line under it shows only what came after.
+	const pageOpenedAt = usePromise(async () => Date.now(), [openPage]).data ?? 0;
 	const transcript = useRef<HTMLDivElement>(null);
-	const [historyOpen, setHistoryOpen] = useState(false);
+	const [historyOpen, setHistoryOpen] = useDerivedState(false, [botId]);
 	// On a voice call with this chat's bot: the call bar stands in for the message box.
 	const [calling, setCalling] = useState(false);
 	// A bot set to live calls rings live, unless the owner chose to take turns for this call (no OpenAI key).
 	const liveCalls = useVoicePrefs(botId).call === "live";
 	const [turnsThisCall, setTurnsThisCall] = useState(false);
-	useEffect(() => {
-		if (!calling) setTurnsThisCall(false);
-	}, [calling]);
-	useEffect(() => setHistoryOpen(false), [botId]);
+	if (!calling && turnsThisCall) setTurnsThisCall(false);
 	const [atBottom, setAtBottom] = useState(true);
 	const jumpToLatest = () =>
 		transcript.current?.scrollTo({
@@ -253,16 +251,17 @@ export function Thread({
 			if ("botId" in target) void store.api.react({ botId: target.botId, entryId, emoji });
 			else void store.api.reactInGroup({ groupId: target.groupId, entryId, emoji });
 		},
-		reply: (entry) => setContext({ replyTo: { id: entry.id, text: previewLine(entry.text, 300) }, nonce: Date.now() }),
-		quote: (text) => setContext({ quote: text.slice(0, 500), nonce: Date.now() }),
-		draft: (text) => setContext({ text, nonce: Date.now() }),
+		reply: (entry) =>
+			setContext((was) => ({ replyTo: { id: entry.id, text: previewLine(entry.text, 300) }, nonce: next(was) })),
+		quote: (text) => setContext((was) => ({ quote: text.slice(0, 500), nonce: next(was) })),
+		draft: (text) => setContext((was) => ({ text, nonce: next(was) })),
 		...("botId" in target && !routineId
 			? {
 					setup: (text?: string) => {
 						if (text === undefined) {
 							// The message box takes focus for the answer.
 							setSetupNext(true);
-							return setContext({ nonce: Date.now() });
+							return setContext((was) => ({ nonce: next(was) }));
 						}
 						// A built-in command goes to the bot as the words it stands for.
 						if (botId && "botId" in target) text = commandWords(text) ?? text;
@@ -353,11 +352,9 @@ export function Thread({
 	// Sent messages the server has not written yet: the nth new user message in the view confirms the nth one sent.
 	const [pending, setPending] = useState<PendingSends>();
 	const unconfirmed = pending ? unconfirmedSends(sent, pending) : [];
-	useEffect(() => {
-		if (pending && unconfirmed.length === 0) setPending(undefined);
-	}, [pending, unconfirmed.length]);
+	if (pending && unconfirmed.length === 0) setPending(undefined);
 	// A refused message never arrives.
-	useEffect(() => store.socket.onError(() => setPending(undefined)), [store]);
+	useSocketErrors(() => setPending(undefined));
 	const shown: ConversationView | undefined =
 		view && unconfirmed.length
 			? {
@@ -421,7 +418,6 @@ export function Thread({
 				) : calling && callBot ? (
 					<VoiceCallBar
 						bot={callBot}
-						view={view}
 						onSend={(words) => void send(words, { files: [] })}
 						onEnd={() => setCalling(false)}
 					/>
@@ -538,6 +534,9 @@ function PageActivity({ view, since, bot }: { view: ConversationView | undefined
 	);
 }
 
+/** A context's next nonce: each one handed to the message box is new, so it is taken in even when it repeats. */
+const next = (was: { nonce: number } | undefined) => (was?.nonce ?? 0) + 1;
+
 /** What the reference says before there is anything to name; one is drawn per run. */
 const THINKING = ["Thinking it through", "Mulling it over", "Putting it together"];
 const pickThinking = () => THINKING[Math.floor(Math.random() * THINKING.length)]!;
@@ -548,19 +547,17 @@ const pickThinking = () => THINKING[Math.floor(Math.random() * THINKING.length)]
  */
 function useHeldText(text: string, live: boolean, hold = 1200): string {
 	const [shown, setShown] = useState(text);
-	const since = useRef(performance.now());
+	// When the shown value last changed: the next one waits until it has stood `hold` ms.
+	const [since, setSince] = useState(() => performance.now());
 	if (!live && shown !== text) setShown(text);
-	useEffect(() => {
-		if (text === shown) return;
-		const timer = setTimeout(
-			() => {
-				since.current = performance.now();
+	usePromise(
+		(signal) =>
+			delay(Math.max(0, since + hold - performance.now()), signal).then(() => {
+				setSince(performance.now());
 				setShown(text);
-			},
-			Math.max(0, since.current + hold - performance.now()),
-		);
-		return () => clearTimeout(timer);
-	}, [text, shown, hold]);
+			}),
+		text === shown ? null : [text, shown, hold, since],
+	);
 	return shown;
 }
 
@@ -573,27 +570,28 @@ export const SLOW_START_MS = 20_000;
  */
 function useSlowStart(view: ConversationView | undefined): boolean {
 	const running = view?.running ?? false;
-	const startedAt = useRef<number | undefined>(undefined);
-	const seen = useRef(0);
-	if (!running) startedAt.current = undefined;
-	else if (startedAt.current === undefined) {
-		startedAt.current = Date.now();
-		seen.current = view?.entries.length ?? 0;
+	// The run going now, and how many entries the chat held as it began.
+	const [run, setRun] = useState<{ seen: number }>();
+	let current = run;
+	if (!running && run) {
+		current = undefined;
+		setRun(undefined);
+	} else if (running && !run) {
+		current = { seen: view?.entries.length ?? 0 };
+		setRun(current);
 	}
 	// Anything after the run began that is not the owner's own message is the model at work.
 	const answered =
 		Boolean(view?.activity) ||
-		(view?.entries ?? []).slice(seen.current).some((entry) => !(entry.kind === "message" && entry.role === "user"));
-	const [slow, setSlow] = useState(false);
-	useEffect(() => {
-		if (!running || answered) {
-			setSlow(false);
-			return;
-		}
-		const timer = setTimeout(() => setSlow(true), Math.max(0, startedAt.current! + SLOW_START_MS - Date.now()));
-		return () => clearTimeout(timer);
-	}, [running, answered]);
-	return running && !answered && slow;
+		(view?.entries ?? [])
+			.slice(current?.seen ?? 0)
+			.some((entry) => !(entry.kind === "message" && entry.role === "user"));
+	// The count starts with the run.
+	const waited = usePromise(
+		(signal) => delay(SLOW_START_MS, signal).then(() => true),
+		running && !answered && current ? [current] : null,
+	);
+	return running && !answered && !waited.loading && waited.data === true;
 }
 
 /** While the bot works and its reply has not started streaming (tools, the computer): its avatar and what it is doing. */
@@ -607,16 +605,15 @@ function Working({ view, bot, onStop }: { view: ConversationView | undefined; bo
 				?.name ?? bot.model.modelId)
 		: "The model";
 	// One phrase per run, drawn while idle so the next run opens on it.
-	const [thinking, setThinking] = useState(pickThinking);
-	useEffect(() => {
-		if (!running) setThinking(pickThinking());
-	}, [running]);
+	const drawn = usePromise(async () => pickThinking(), running ? null : [running]).data;
+	const [first] = useState(pickThinking);
+	const thinking = drawn ?? first;
 	// The status the bot set, else what its tool is doing, else thinking (the reference's phrases). Between tool
 	// calls the last named activity stays, so the line doesn't flip back to thinking after every call.
-	const named = useRef<string | undefined>(undefined);
-	if (!running) named.current = undefined;
-	else if (view?.activity) named.current = view.activity;
-	const label = useHeldText(named.current ?? thinking, running);
+	const [named, setNamed] = useState<string>();
+	const naming = running ? (view?.activity ?? named) : undefined;
+	if (naming !== named) setNamed(naming);
+	const label = useHeldText(naming ?? thinking, running);
 	if (!view?.running || (last?.kind === "message" && last.streaming && getPrefs().streamReplies)) return null;
 	// A routine's run already says this on its row, with its dots; a later step ("Reading the diff") still shows here.
 	if (last?.kind === "routine-run" && last.status === "running" && last.label === label) return null;

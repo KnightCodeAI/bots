@@ -1,16 +1,26 @@
 // The message box: Enter sends (or steers a running reply), Shift+Enter breaks the line, Stop ends a run. Typing "@"
 // lists what can be mentioned, "/" lists skills, and files attach from the "+" menu or by dropping them. With voice,
 // the empty box offers the mic where Send will be: the owner talks, and the words land in the box.
-import { onShareSent, takeDraftFor } from "../../framework/share.ts";
+import { takeDraftFor, useShareSent } from "../../framework/share.ts";
 import { getPrefs } from "../../framework/prefs.ts";
 import { Check, FileText, History, Paperclip, RecordMark, X } from "../../primitives/icons/index.ts";
-import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 import { Menu, MenuItem } from "../../primitives/Menu.tsx";
 import { useToast } from "../../primitives/Toast.tsx";
 import { dictationShortcut, useDictation } from "./voice/useDictation.ts";
 import { VoiceStrip } from "./voice/VoiceStrip.tsx";
 import { useSlideOnChange, useStackedField } from "./composer-wrap.ts";
 import { BarGlyph, WaveGlyph } from "./ComposerGlyphs.tsx";
+import {
+	useDerivedState,
+	useEventListener,
+	useInterval,
+	useLayoutMeasure,
+	useMediaQuery,
+	useResizeObserver,
+	pageWindow,
+} from "../../framework/hooks.ts";
+import { flushSync } from "react-dom";
 
 /**
  * The "Your messages" button beside Send is off the bar for now; its code
@@ -75,6 +85,19 @@ const SUGGESTION_MS = 4000;
 type Trigger = { char: "@" | "/"; start: number; query: string };
 
 /** The composer at the foot of a chat. */
+/** Holds the box's frame at its content's height, which it eases to (a transition cannot run between auto heights). */
+function fitHeight(frame: HTMLElement | null, height: number): void {
+	if (frame) frame.style.height = `${height}px`;
+}
+
+/** Anchors the suggestion list to the composer's top-left corner, on whole pixels. */
+function placeAbove(list: HTMLElement | null, anchor: HTMLElement | null): void {
+	if (!list || !anchor) return;
+	const rect = anchor.getBoundingClientRect();
+	list.style.left = `${Math.round(rect.left + 28)}px`;
+	list.style.bottom = `${window.innerHeight - Math.round(rect.top + 7)}px`;
+}
+
 export function Composer({
 	placeholder,
 	running,
@@ -100,32 +123,25 @@ export function Composer({
 	const dictation = useDictation({
 		dictate,
 		onWords: (words) => {
-			setText((current) => (current.trim() ? `${current.replace(/\s+$/, "")} ${words}` : words));
+			flushSync(() => setText((current) => (current.trim() ? `${current.replace(/\s+$/, "")} ${words}` : words)));
 			onType?.();
-			requestAnimationFrame(() => {
-				const element = field.current;
-				if (!element) return;
-				element.focus();
-				element.setSelectionRange(element.value.length, element.value.length);
-			});
+			const element = field.current;
+			if (!element) return;
+			element.focus();
+			element.setSelectionRange(element.value.length, element.value.length);
 		},
 		onProblem: (message) => toast({ text: "Couldn’t hear that", detail: message, tone: "warning" }),
 	});
 	const listening = dictation.phase !== "idle";
 	// Shared while this chat was already open: added to what is typed, not sent.
-	useEffect(
-		() =>
-			onShareSent(() => {
-				const shared = takeDraftFor(shareFor);
-				if (shared !== undefined) setText((current) => (current ? `${current}\n${shared}` : shared));
-			}),
-		[shareFor],
-	);
+	useShareSent(() => {
+		const shared = takeDraftFor(shareFor);
+		if (shared !== undefined) setText((current) => (current ? `${current}\n${shared}` : shared));
+	});
 	const [files, setFiles] = useState<File[]>([]);
 	const [replyTo, setReplyTo] = useState<Draft["replyTo"]>();
 	const [quote, setQuote] = useState<string>();
 	const [caret, setCaret] = useState(0);
-	const [selected, setSelected] = useState(0);
 	const [dismissed, setDismissed] = useState<number | undefined>();
 	// A long paste waiting for the choice between text in the message and an attached file.
 	const [bigPaste, setBigPaste] = useState<{ text: string; start: number; end: number }>();
@@ -139,53 +155,40 @@ export function Composer({
 
 	// The box eases to its content's height rather than jumping a line at a time: the frame holds a pixel height (a
 	// transition cannot run between two automatic heights) that follows the content as it is measured.
-	useLayoutEffect(() => {
-		const outer = frame.current;
-		const inner = body.current;
-		if (!outer || !inner) return;
-		const observer = new ResizeObserver(() => {
-			outer.style.height = `${inner.getBoundingClientRect().height}px`;
-		});
-		observer.observe(inner);
-		return () => observer.disconnect();
-	}, []);
+	useResizeObserver(body, (entry) => fitHeight(frame.current, entry.target.getBoundingClientRect().height));
 
 	// The text stays clear of the buttons beside Send, however many there are and however long the model's name.
-	useLayoutEffect(() => {
-		const outer = form.current;
-		const end = trailing.current;
-		if (!outer || !end) return;
-		const observer = new ResizeObserver(() => {
-			outer.style.setProperty("--kb-composer-end", `${end.offsetWidth + 16}px`);
-		});
-		observer.observe(end);
-		return () => observer.disconnect();
-	}, []);
+	useResizeObserver(trailing, (entry) =>
+		form.current?.style.setProperty("--kb-composer-end", `${(entry.target as HTMLElement).offsetWidth + 16}px`),
+	);
 
-	useEffect(() => {
-		if (!context) return;
-		if (context.replyTo) setReplyTo(context.replyTo);
-		if (context.quote) setQuote(context.quote);
-		if (context.text !== undefined) {
+	// A reply, a quote or a draft handed to the box: taken in as it arrives, then the box has focus with the caret at
+	// the end of the text.
+	const [takenContext, setTakenContext] = useState(context);
+	if (context !== takenContext) {
+		setTakenContext(context);
+		if (context?.replyTo) setReplyTo(context.replyTo);
+		if (context?.quote) setQuote(context.quote);
+		if (context?.text !== undefined) {
 			setText(context.text);
 			setCaret(context.text.length);
 		}
-		field.current?.focus();
-		if (context.text !== undefined) {
-			const end = context.text.length;
-			requestAnimationFrame(() => field.current?.setSelectionRange(end, end));
-		}
-	}, [context]);
+	}
+	useLayoutMeasure(
+		field,
+		(element) => {
+			if (!context) return;
+			element.focus();
+			if (context.text !== undefined) element.setSelectionRange(context.text.length, context.text.length);
+		},
+		[context],
+	);
 
 	// The suggestion the empty box shows, moving on every few seconds (not with reduced motion).
 	const [suggested, setSuggested] = useState(0);
 	const offered = !text && !replyTo && suggestions?.length ? suggestions[suggested % suggestions.length] : undefined;
-	useEffect(() => {
-		if (!suggestions?.length || text) return;
-		if (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-		const timer = window.setInterval(() => setSuggested((index) => index + 1), SUGGESTION_MS);
-		return () => window.clearInterval(timer);
-	}, [suggestions, text]);
+	const still = useMediaQuery("(prefers-reduced-motion: reduce)");
+	useInterval(() => setSuggested((index) => index + 1), suggestions?.length && !text && !still ? SUGGESTION_MS : null);
 
 	const trigger = useMemo(() => findTrigger(text, caret), [text, caret]);
 	const open = trigger && trigger.start !== dismissed ? trigger : undefined;
@@ -195,19 +198,19 @@ export function Composer({
 		const needle = open.query.toLowerCase();
 		return pool.filter((s) => s.label.toLowerCase().includes(needle)).slice(0, 8);
 	}, [open, mentions, skills]);
-	useEffect(() => setSelected(0), [open?.char, open?.query]);
+	const [selected, setSelected] = useDerivedState(0, [open?.char, open?.query]);
 
 	const pick = (option: Suggestion) => {
 		if (!open) return;
 		const before = text.slice(0, open.start);
 		const after = text.slice(caret).replace(/^\s/, "");
 		const position = before.length + option.insert.length + 1;
-		setText(`${before}${option.insert} ${after}`);
-		setCaret(position);
-		requestAnimationFrame(() => {
-			field.current?.focus();
-			field.current?.setSelectionRange(position, position);
+		flushSync(() => {
+			setText(`${before}${option.insert} ${after}`);
+			setCaret(position);
 		});
+		field.current?.focus();
+		field.current?.setSelectionRange(position, position);
 	};
 	const filled = text.trim() !== "" || files.length > 0;
 	// A draft that outgrows one row takes the bar's whole width, with the buttons on a row below; the bar rounds less.
@@ -216,10 +219,10 @@ export function Composer({
 	useSlideOnChange(() => field.current, stacked);
 	// The glyph in Send's place springs in when it changes (the mic for Send, Stop, Done), not when the bar first shows.
 	const slot = listening ? "done" : running ? "stop" : dictation.available && !filled ? "mic" : "send";
-	const lastSlot = useRef(slot);
+	const [lastSlot, setLastSlot] = useState(slot);
 	const [swapped, setSwapped] = useState(false);
-	if (lastSlot.current !== slot) {
-		lastSlot.current = slot;
+	if (lastSlot !== slot) {
+		setLastSlot(slot);
 		if (!swapped) setSwapped(true);
 	}
 	const send = () => {
@@ -241,20 +244,17 @@ export function Composer({
 
 	// The list lives in the top layer, above everything, anchored to the composer's top-left corner on whole pixels.
 	const listOpen = open !== undefined;
-	useLayoutEffect(() => {
-		const element = surface.current;
-		const anchor = form.current;
-		if (!listOpen || !element || !anchor) return;
-		const place = () => {
-			const rect = anchor.getBoundingClientRect();
-			element.style.left = `${Math.round(rect.left + 28)}px`;
-			element.style.bottom = `${window.innerHeight - Math.round(rect.top + 7)}px`;
-		};
-		place();
-		if (!element.matches(":popover-open")) element.showPopover?.();
-		window.addEventListener("resize", place);
-		return () => window.removeEventListener("resize", place);
-	}, [listOpen]);
+	const placeList = () => placeAbove(surface.current, form.current);
+	useLayoutMeasure(
+		surface,
+		(element) => {
+			if (!listOpen) return;
+			placeList();
+			if (!element.matches(":popover-open")) element.showPopover?.();
+		},
+		[listOpen],
+	);
+	useEventListener(listOpen ? pageWindow : null, "resize", placeList);
 
 	return (
 		<div className="kb-composer-dock" data-ref="composer-dock">
@@ -332,13 +332,13 @@ export function Composer({
 									onClick={() => {
 										const next = `${text.slice(0, bigPaste.start)}${bigPaste.text}${text.slice(bigPaste.end)}`;
 										const position = bigPaste.start + bigPaste.text.length;
-										setText(next);
-										setCaret(position);
-										setBigPaste(undefined);
-										requestAnimationFrame(() => {
-											field.current?.focus();
-											field.current?.setSelectionRange(position, position);
+										flushSync(() => {
+											setText(next);
+											setCaret(position);
+											setBigPaste(undefined);
 										});
+										field.current?.focus();
+										field.current?.setSelectionRange(position, position);
 									}}
 								>
 									<span className="kb-chip__label">Paste as text</span>

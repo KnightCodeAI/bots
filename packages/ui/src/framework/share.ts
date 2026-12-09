@@ -1,6 +1,7 @@
 // Text shared to the app from another app (Android's share sheet, through the web app's share target): it arrives as
 // /share?title=&text=&url=, moves off the address at startup, is taken off the history entry at once, and waits here
 // until the person picks the bot whose message box it goes into. Kept in memory only.
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { viewParam } from "./routes.ts";
 
 type Listener = (text: string) => void;
@@ -54,4 +55,13 @@ export function takeDraftFor(botId: string | undefined): string | undefined {
 export function onShareSent(listener: Listener): () => void {
 	listeners.add(listener);
 	return () => listeners.delete(listener);
+}
+
+/** Calls `listener` each time something shared goes to a bot while this is mounted (its chat already open). */
+export function useShareSent(listener: Listener): void {
+	const latest = useRef(listener);
+	useLayoutEffect(() => {
+		latest.current = listener;
+	});
+	useEffect(() => onShareSent((botId) => latest.current(botId)), []);
 }
