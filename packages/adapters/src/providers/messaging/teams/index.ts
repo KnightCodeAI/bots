@@ -1,0 +1,261 @@
+// Microsoft Teams, through the Bot Framework: one KnightCode Bots app for everyone (TEAMS_APP_ID, TEAMS_APP_PASSWORD).
+// Teams posts each message to /hooks/teams with a token the Bot Framework signed; replies go back to the
+// conversation at the service address the message came from, with the app's own token. A personal chat is keyed by
+// the person (`user:<id>`); a group chat or a team channel by its conversation, where the app hears only mentions.
+import {
+	type ChannelDelivery,
+	type ChannelLink,
+	type ChannelOutbound,
+	type ChannelSender,
+	type ChatAppMessage,
+	chatAddress,
+	type InboundAttachment,
+	splitMarkdown,
+} from "@bots/core/channels";
+import type { Database } from "@bots/ports";
+import { bearerToken, cachedToken, verifyJwt } from "../jwt.ts";
+
+export interface TeamsConfig {
+	appId: string;
+	appPassword: string;
+	/** A single-tenant app's tenant; multi-tenant apps leave it out. */
+	tenantId?: string;
+	/** Tests: the Bot Framework's OpenID configuration and token addresses. */
+	openIdUrl?: string;
+	tokenUrl?: string;
+}
+
+const LIMIT = 25_000;
+
+type Activity = {
+	type: string;
+	id: string;
+	text?: string;
+	serviceUrl: string;
+	from: { id: string; aadObjectId?: string; name?: string };
+	recipient: { id: string };
+	conversation: { id: string; conversationType?: string; name?: string; tenantId?: string };
+	entities?: { type: string; mentioned?: { id: string } }[];
+	channelData?: { team?: { name?: string }; channel?: { name?: string } };
+	attachments?: {
+		contentType: string;
+		contentUrl?: string;
+		name?: string;
+		/** A file sent in a personal chat: a download address that needs no token. */
+		content?: { downloadUrl?: string; fileType?: string };
+	}[];
+};
+
+/** The file type a name or Teams' file type suggests. */
+const MIMES: Record<string, string> = {
+	pdf: "application/pdf",
+	png: "image/png",
+	jpg: "image/jpeg",
+	jpeg: "image/jpeg",
+	gif: "image/gif",
+	txt: "text/plain",
+	csv: "text/csv",
+	docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+	xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+	pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+	mp3: "audio/mpeg",
+	m4a: "audio/mp4",
+	wav: "audio/wav",
+};
+const mimeOf = (name: string, type?: string) =>
+	MIMES[(type ?? name.split(".").pop() ?? "").toLowerCase()] ?? "application/octet-stream";
+
+export function teams(config: TeamsConfig, database: Database) {
+	const openIdUrl = config.openIdUrl ?? "https://login.botframework.com/v1/.well-known/openidconfiguration";
+	let openId: Promise<{ issuer: string; jwks_uri: string }> | undefined;
+	const discovery = () =>
+		(openId ??= fetch(openIdUrl)
+			.then((response) => response.json() as Promise<{ issuer: string; jwks_uri: string }>)
+			.catch((error: unknown) => {
+				openId = undefined;
+				throw error;
+			}));
+	const token = cachedToken(async () => {
+		const url =
+			config.tokenUrl ?? `https://login.microsoftonline.com/${config.tenantId ?? "botframework.com"}/oauth2/v2.0/token`;
+		const response = await fetch(url, {
+			method: "POST",
+			headers: { "content-type": "application/x-www-form-urlencoded" },
+			body: new URLSearchParams({
+				grant_type: "client_credentials",
+				client_id: config.appId,
+				client_secret: config.appPassword,
+				scope: "https://api.botframework.com/.default",
+			}),
+		});
+		if (!response.ok) throw new Error(`Teams sign-in answered ${response.status}`);
+		const body = (await response.json()) as { access_token: string; expires_in: number };
+		return { token: body.access_token, expiresIn: body.expires_in };
+	});
+
+	const post = async (externalChat: string, body: Record<string, unknown>) => {
+		const address = await chatAddress<{ serviceUrl: string; conversationId: string }>(database, "teams", externalChat);
+		if (!address) throw new Error("Teams has not been heard from in this chat yet");
+		return fetch(
+			`${address.serviceUrl.replace(/\/?$/, "/")}v3/conversations/${encodeURIComponent(address.conversationId)}/activities`,
+			{
+				method: "POST",
+				headers: { authorization: `Bearer ${await token()}`, "content-type": "application/json" },
+				body: JSON.stringify({ type: "message", ...body }),
+			},
+		);
+	};
+
+	const sender: ChannelSender = {
+		async send(link: ChannelLink, message: ChannelOutbound): Promise<ChannelDelivery> {
+			let first: string | undefined;
+			try {
+				for (const [index, piece] of (message.text.trim() ? splitMarkdown(message.text, LIMIT) : []).entries()) {
+					const response = await post(link.externalChat, {
+						text: piece,
+						textFormat: "markdown",
+						...(index === 0 && message.replyTo ? { replyToId: message.replyTo } : {}),
+					});
+					if (!response.ok)
+						return {
+							ok: false,
+							error: `Teams answered ${response.status}`,
+							retryable: response.status >= 500 || response.status === 429,
+						};
+					first ??= ((await response.json().catch(() => ({}))) as { id?: string }).id;
+				}
+				for (const image of message.images ?? [])
+					await post(link.externalChat, {
+						text: image.alt,
+						attachments: [
+							{
+								contentType: "image/png",
+								contentUrl: `data:image/png;base64,${Buffer.from(image.png).toString("base64")}`,
+								name: image.name,
+							},
+						],
+					}).catch(() => undefined);
+				// Teams bots cannot attach sound inline: a voice note is said in words.
+				let missed = 0;
+				for (const audio of message.audio ?? []) {
+					const said = await post(link.externalChat, { text: audio.fallback }).catch(() => undefined);
+					if (!said?.ok) missed++;
+				}
+				if (missed && !message.text.trim() && !message.images?.length)
+					return { ok: false, error: "the voice note did not get through", retryable: true };
+			} catch (error) {
+				return { ok: false, error: error instanceof Error ? error.message : String(error), retryable: true };
+			}
+			return { ok: true, ...(first ? { messageId: first } : {}) };
+		},
+	};
+
+	/**
+	 * A message's files: one sent in a personal chat comes with its own download address; a picture pasted into the
+	 * message is fetched with the app's token, which goes only to the Teams service the message came from.
+	 */
+	const filesOf = (activity: Activity): InboundAttachment[] =>
+		(activity.attachments ?? []).flatMap((attachment): InboundAttachment[] => {
+			const download = attachment.content?.downloadUrl;
+			if (attachment.contentType === "application/vnd.microsoft.teams.file.download.info" && download) {
+				const name = attachment.name ?? "Teams file";
+				return [
+					{
+						name,
+						mime: mimeOf(name, attachment.content?.fileType),
+						load: async () => {
+							const response = await fetch(download, { signal: AbortSignal.timeout(60_000) });
+							if (!response.ok) throw new Error(`Teams answered ${response.status}`);
+							return new Uint8Array(await response.arrayBuffer());
+						},
+					},
+				];
+			}
+			const url = attachment.contentUrl;
+			if (!url || !/^(image|audio|video)\//.test(attachment.contentType)) return [];
+			const sameService = (() => {
+				try {
+					return new URL(url).origin === new URL(activity.serviceUrl).origin;
+				} catch {
+					return false;
+				}
+			})();
+			if (!sameService && !url.startsWith("https://")) return [];
+			return [
+				{
+					name:
+						attachment.name ??
+						`Teams ${attachment.contentType.split("/")[0]}.${attachment.contentType.split("/")[1] ?? "bin"}`,
+					mime: attachment.contentType,
+					load: async () => {
+						const response = await fetch(url, {
+							...(sameService ? { headers: { authorization: `Bearer ${await token()}` } } : {}),
+							signal: AbortSignal.timeout(60_000),
+						});
+						if (!response.ok) throw new Error(`Teams answered ${response.status}`);
+						return new Uint8Array(await response.arrayBuffer());
+					},
+				},
+			];
+		});
+
+	return {
+		sender,
+		notice: async (externalChat: string, text: string) => {
+			await post(externalChat, { text });
+		},
+		/** The message a genuine request carries; undefined when its token is not the Bot Framework's (trust boundary). */
+		async verify(request: Request): Promise<ChatAppMessage[] | undefined> {
+			const raw = await request.text();
+			const activity = JSON.parse(raw || "{}") as Activity;
+			const claims = await verifyJwt(bearerToken(request.headers.get("authorization")), {
+				jwksUrl: async () => (await discovery()).jwks_uri,
+				issuers: [(await discovery()).issuer],
+				audiences: [config.appId],
+			});
+			// The token names the service address it may be answered at: a forged one in the body is refused.
+			if (
+				!claims ||
+				(claims.serviceurl !== undefined &&
+					String(claims.serviceurl).replace(/\/$/, "") !== activity.serviceUrl?.replace(/\/$/, ""))
+			)
+				return undefined;
+			const files = filesOf(activity);
+			if (activity.type !== "message" || (!activity.text && !files.length)) return [];
+			const group =
+				activity.conversation.conversationType !== undefined && activity.conversation.conversationType !== "personal";
+			const person = `user:${activity.from.aadObjectId ?? activity.from.id}`;
+			// A channel thread's replies share the channel's conversation.
+			const conversationId = group ? activity.conversation.id.split(";")[0]! : activity.conversation.id;
+			const mentioned = (activity.entities ?? []).some(
+				(entity) => entity.type === "mention" && entity.mentioned?.id === activity.recipient.id,
+			);
+			return [
+				{
+					channel: "teams",
+					externalChat: group ? conversationId : person,
+					externalUser: person,
+					text: (activity.text ?? "")
+						.replace(/<at>[^<]*<\/at>/g, "")
+						.replace(/<[^>]+>/g, "")
+						.trim(),
+					...(files.length ? { attachments: files } : {}),
+					messageId: activity.id,
+					group,
+					directChat: person,
+					address: { serviceUrl: activity.serviceUrl, conversationId },
+					...(group
+						? {
+								mentioned,
+								...(activity.conversation.name || activity.channelData?.channel?.name
+									? { title: activity.conversation.name ?? activity.channelData!.channel!.name! }
+									: {}),
+							}
+						: {}),
+				},
+			];
+		},
+	};
+}
+
+export type Teams = ReturnType<typeof teams>;

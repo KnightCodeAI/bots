@@ -18,14 +18,14 @@ Already cloned without `--recurse-submodules`: `git submodule update --init`.
 
 ## Layout
 
-- `apps/bots/web`, `apps/bots-api`, `apps/bots-worker`: the web app, the API and the worker.
-- `apps/bots/computer`: the user's computer image.
-- `apps/bots-desktop`: the Bots desktop app (its own app, not part of the KnightCode desktop app).
-- `apps/bots-cli`: Bots from the command line.
-- `apps/bots-evals`: evals.
-- `packages/bots-*`: core logic, adapters, ports, protocol, database, UI.
-- `infra/bots`: the server image, compose and Railway setup.
+- `apps/web`, `apps/api`, `apps/worker`: the web app, the API and the worker.
+- `apps/computer`: the user's computer image.
+- `apps/desktop`: the Bots desktop app (its own app, not part of the KnightCode desktop app).
+- `apps/cli`: Bots from the command line.
+- `apps/evals`: evals.
+- `packages/*`: core logic, adapters, ports, protocol, database, UI.
+- `infra`: the server image, compose and Railway setup.
 - `vendor/knightcode`: the KnightCode engine (`ai`, `chord`, `durable`, `env`, `mcp`, …), a submodule of the public
   `KnightCodeAI/knightcode` repository at a pinned commit. Engine changes are made there first, then the pin moves.
 
-`AGENTS.md` has the development rules, `apps/bots/DEPLOYING.md` how the service is deployed.
+`AGENTS.md` has the development rules, `docs/DEPLOYING.md` how the service is deployed.

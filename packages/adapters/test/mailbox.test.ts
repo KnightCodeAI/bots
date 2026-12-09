@@ -1,0 +1,270 @@
+// A bot's mailbox on a real Postgres (skipped without BOTS_TEST_DATABASE_URL): every mail is kept, only the owner's
+// mail, a reply from someone the account wrote to, or a routine starts the bot, and read_email / delete_email read it.
+import { receiveMail } from "@bots/core/channels";
+import { admitSend, INBOX_DAILY_LIMIT, inboxTools, keepMail } from "@bots/core/mail";
+import { scopedDatabase } from "@bots/db";
+import { createTestDatabase, type TestDatabase, testServerUrl } from "@bots/db/testing";
+import type { ChannelOutbound, ChannelSenders } from "@bots/core/channels";
+import type { Database } from "@bots/ports";
+import { emailWriteAdapter } from "../src/bots/channels.ts";
+import { getFile } from "@bots/core/files";
+import { importKek } from "@bots/core/vault";
+import { memoryObjectStorage } from "../src/testing/object-storage.ts";
+import pg from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+const ACCOUNT = "acct-mailbox";
+const OWNER = "owner@example.com";
+
+const raw = (from: string, subject: string, body: string, messageId = `<${crypto.randomUUID()}@example.com>`) =>
+	`From: ${from}\r\nSubject: ${subject}\r\nMessage-ID: ${messageId}\r\nContent-Type: text/plain\r\n\r\n${body}`;
+
+describe.skipIf(!testServerUrl)("mailbox", () => {
+	let database: TestDatabase;
+	let pool: pg.Pool;
+	let db: Database;
+	const woken: string[] = [];
+	let routinesTake = 0;
+	const routing = () => ({
+		database: db,
+		toBot: async (_link: unknown, inbound: { text: string }) => {
+			woken.push(inbound.text.trim());
+		},
+		mailRoutines: async () => routinesTake,
+	});
+	const tools = (botId: string, sleep?: (ms: number) => Promise<unknown>) =>
+		Object.fromEntries(
+			inboxTools({ database: db, accountId: ACCOUNT, botId }, sleep as never).map((tool) => [tool.name, tool]),
+		);
+	const call = async (botId: string, name: string, args: Record<string, unknown>, sleep?: () => Promise<unknown>) => {
+		const result = (await tools(botId, sleep)[name]!.execute(args as never, {} as never, undefined as never)) as {
+			output: { text: string }[];
+			isError?: boolean;
+		};
+		return { text: result.output[0]!.text, isError: result.isError };
+	};
+
+	beforeAll(async () => {
+		database = await createTestDatabase();
+		const owner = new pg.Client({ connectionString: database.ownerUrl });
+		await owner.connect();
+		await owner.query("INSERT INTO accounts (id, workspace_id, email, created_at) VALUES ($1, $1, $2, 0)", [
+			ACCOUNT,
+			"Owner@Example.com",
+		]);
+		// The account's address is its handle; each bot is reached at it tagged with its name ("box+mb@").
+		await owner.query("INSERT INTO handles (handle, account_id, created_at) VALUES ('box', $1, 0)", [ACCOUNT]);
+		for (const bot of ["mb", "flood", "other"])
+			await owner.query("INSERT INTO bots (id, account_id, name, purpose, created_at) VALUES ($1, $2, $1, '', 0)", [
+				bot,
+				ACCOUNT,
+			]);
+		await owner.end();
+		pool = new pg.Pool({ connectionString: database.runtimeUrl, max: 4 });
+		db = scopedDatabase(pool);
+	}, 120_000);
+
+	afterAll(async () => {
+		await pool?.end();
+		await database?.drop();
+	});
+
+	it("keeps a stranger's mail without starting the bot, and starts it for the owner and people it wrote to", async () => {
+		woken.length = 0;
+		await receiveMail(routing(), {
+			from: "spam@else.com",
+			to: "box+mb@bots.example",
+			raw: raw("spam@else.com", "Win", "prize"),
+		});
+		expect(woken).toEqual([]);
+		await receiveMail(routing(), { from: OWNER, to: "box+mb@bots.example", raw: raw(OWNER, "Hi", "from the owner") });
+		await db.account(ACCOUNT, (sql) => admitSend(sql, ACCOUNT, "Friend@Else.com"));
+		await receiveMail(routing(), {
+			from: "friend@else.com",
+			to: "box+mb@bots.example",
+			raw: raw("friend@else.com", "Re: x", "a reply"),
+		});
+		expect(woken).toEqual(["from the owner", "a reply"]);
+		// Writing first does not make a stranger someone the bot wrote to.
+		await receiveMail(routing(), {
+			from: "spam@else.com",
+			to: "box+mb@bots.example",
+			raw: raw("spam@else.com", "Again", "more"),
+		});
+		expect(woken).toHaveLength(2);
+
+		const listed = JSON.parse((await call("mb", "read_email", {})).text) as {
+			mails: { from: string; subject: string }[];
+		};
+		expect(listed.mails.map((mail) => mail.subject)).toEqual(["Again", "Re: x", "Hi", "Win"]);
+		// Another bot's mail is not this bot's.
+		expect(JSON.parse((await call("other", "read_email", {})).text).mails).toEqual([]);
+	});
+
+	it("leaves mail a routine takes to the routine, and keeps a redelivered mail once", async () => {
+		woken.length = 0;
+		routinesTake = 1;
+		const mail = {
+			from: "shop@else.com",
+			to: "box+other@bots.example",
+			raw: raw("shop@else.com", "Order", "shipped", "<same@x>"),
+		};
+		await receiveMail(routing(), mail);
+		await receiveMail(routing(), mail);
+		routinesTake = 0;
+		expect(woken).toEqual([]);
+		expect(JSON.parse((await call("other", "read_email", { query: "order" })).text).mails).toHaveLength(1);
+	});
+
+	it("reads one mail whole, in parts when long, and lists by query, since and before", async () => {
+		const at = Date.now();
+		const id = await db.account(ACCOUNT, (sql) =>
+			keepMail(sql, ACCOUNT, "mb", {
+				from: "long@else.com",
+				subject: "Long",
+				text: "x".repeat(25_000),
+				started: false,
+			}),
+		);
+		const first = JSON.parse((await call("mb", "read_email", { id })).text);
+		expect(first.text).toHaveLength(20_000);
+		expect(first.nextTextOffset).toBe(20_000);
+		const rest = JSON.parse((await call("mb", "read_email", { id, textOffset: 20_000 })).text);
+		expect(rest.text).toHaveLength(5_000);
+		expect(rest.nextTextOffset).toBeUndefined();
+		expect((await call("mb", "read_email", { id: "mail_nope" })).isError).toBe(true);
+
+		const since = JSON.parse((await call("mb", "read_email", { since: at - 1 })).text);
+		expect(since.mails.map((mail: { subject: string }) => mail.subject)).toEqual(["Long"]);
+		expect(since.nextSince).toBeGreaterThanOrEqual(at);
+		const before = JSON.parse((await call("mb", "read_email", { before: at - 1, query: "PRIZE" })).text);
+		expect(before.mails.map((mail: { subject: string }) => mail.subject)).toEqual(["Win"]);
+	});
+
+	it("waits for a mail to arrive, such as a sign-up code", async () => {
+		const since = Date.now();
+		let polls = 0;
+		const sleep = async () => {
+			// The code arrives while the bot waits.
+			if (++polls === 2)
+				await receiveMail(routing(), {
+					from: "noreply@site.com",
+					to: "box+mb@bots.example",
+					raw: raw("noreply@site.com", "Your code", "123456"),
+				});
+			await new Promise((resolve) => setTimeout(resolve, 5));
+		};
+		const result = JSON.parse((await call("mb", "read_email", { since, waitSeconds: 30, query: "code" }, sleep)).text);
+		expect(result.mails.map((mail: { text: string }) => mail.text.trim())).toEqual(["123456"]);
+		expect(polls).toBeGreaterThanOrEqual(2);
+	});
+
+	it("deletes the bot's own mail only", async () => {
+		const own = JSON.parse((await call("mb", "read_email", { query: "win" })).text).mails[0].id as string;
+		const others = JSON.parse((await call("other", "read_email", {})).text).mails[0].id as string;
+		expect((await call("mb", "delete_email", { ids: [own, others] })).text).toBe("Deleted 1 of 2.");
+		expect(JSON.parse((await call("mb", "read_email", { query: "win" })).text).mails).toEqual([]);
+		expect(JSON.parse((await call("other", "read_email", {})).text).mails).toHaveLength(1);
+	});
+
+	it("stops keeping a flood of mail that starts nothing, never mail that starts the bot", async () => {
+		const owner = new pg.Client({ connectionString: database.ownerUrl });
+		await owner.connect();
+		await owner.query(
+			`INSERT INTO bot_mail (id, account_id, bot_id, sender, subject, text, started, received_at)
+			 SELECT 'f' || n, $1, 'flood', 'x@else.com', 's', 't', false, $2 FROM generate_series(1, $3) AS n`,
+			[ACCOUNT, Date.now(), INBOX_DAILY_LIMIT],
+		);
+		await owner.end();
+		const kept = (started: boolean) =>
+			db.account(ACCOUNT, (sql) =>
+				keepMail(sql, ACCOUNT, "flood", { from: "y@else.com", subject: "s", text: "t", started }),
+			);
+		expect(await kept(false)).toBeUndefined();
+		expect(await kept(true)).toMatch(/^mail_/);
+	});
+
+	it("replies to an inbox mail in its thread, and refuses a reply to a mail that is not there", async () => {
+		await receiveMail(routing(), {
+			from: "jo@else.com",
+			to: "box+mb@bots.example",
+			raw: `From: jo@else.com
+Subject: Plans
+Message-ID: <m2@else.com>
+References: <m1@else.com>
+
+Lunch?`,
+		});
+		const id = JSON.parse((await call("mb", "read_email", { query: "lunch" })).text).mails[0].id as string;
+		const sent: ChannelOutbound[] = [];
+		const senders = {
+			email: { send: async (_link: unknown, message: ChannelOutbound) => (sent.push(message), { ok: true }) },
+		};
+		const adapter = emailWriteAdapter(senders as unknown as ChannelSenders, db, ACCOUNT, "mb");
+		const send = (args: Record<string, unknown>) => adapter.send({ intent: { args } } as never);
+		expect(await send({ to: "jo@else.com", subject: "Plans", body: "Yes", inReplyTo: id })).toEqual({ ok: true });
+		expect(sent[0]).toEqual({
+			text: "Yes",
+			subject: "Plans",
+			replyTo: "<m2@else.com>",
+			references: ["<m1@else.com>"],
+		});
+		// Another bot's mail is not one this bot can answer.
+		const other = emailWriteAdapter(senders as unknown as ChannelSenders, db, ACCOUNT, "other");
+		expect(
+			await other.send({ intent: { args: { to: "jo@else.com", subject: "x", body: "y", inReplyTo: id } } } as never),
+		).toMatchObject({ ok: false, retryable: false });
+		expect(sent).toHaveLength(1);
+	});
+
+	it("keeps the files of mail that starts the bot as its library files, and only names a stranger's", async () => {
+		const kek = await importKek(btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))));
+		const files = { database: db, storage: memoryObjectStorage(), kek };
+		const withFile = (from: string, subject: string) =>
+			[
+				`From: ${from}`,
+				`Subject: ${subject}`,
+				`Message-ID: <${crypto.randomUUID()}@x>`,
+				'Content-Type: multipart/mixed; boundary="b"',
+				"",
+				"--b",
+				"Content-Type: text/plain",
+				"",
+				"Here it is.",
+				"--b",
+				'Content-Type: text/plain; name="notes.txt"',
+				'Content-Disposition: attachment; filename="notes.txt"',
+				"Content-Transfer-Encoding: base64",
+				"",
+				btoa("hello notes"),
+				"--b--",
+			].join("\r\n");
+		woken.length = 0;
+		await receiveMail(
+			{ ...routing(), files },
+			{ from: OWNER, to: "box+mb@bots.example", raw: withFile(OWNER, "Notes") },
+		);
+		const listed = JSON.parse((await call("mb", "read_email", { query: "notes" })).text).mails;
+		expect(listed[0].files).toEqual(["notes.txt"]);
+		const full = JSON.parse((await call("mb", "read_email", { id: listed[0].id })).text);
+		const fileId = full.files[0].file as string;
+		expect(full.files).toEqual([{ name: "notes.txt", mime: "text/plain", size: 11, file: fileId }]);
+		const stored = await getFile(files, ACCOUNT, fileId);
+		expect(new TextDecoder().decode(stored!.body)).toBe("hello notes");
+		expect(stored!.ref).toMatchObject({ kind: "attachment", botId: "mb" });
+		// The bot is told the file's library id with the mail, and a small text file's words with it.
+		expect(woken.at(-1)).toContain(`notes.txt (${fileId})`);
+		expect(woken.at(-1)).toContain("--- Attached file notes.txt ---\nhello notes");
+		expect(full.text).toContain("hello notes");
+
+		await receiveMail(
+			{ ...routing(), files },
+			{ from: "x@else.com", to: "box+mb@bots.example", raw: withFile("x@else.com", "Spam file") },
+		);
+		const spam = JSON.parse((await call("mb", "read_email", { query: "spam file" })).text).mails[0];
+		const spamFull = JSON.parse((await call("mb", "read_email", { id: spam.id })).text);
+		expect(spamFull.files).toEqual([
+			{ name: "notes.txt", mime: "text/plain", size: 11, notKept: "only mail that starts the bot keeps its files" },
+		]);
+	});
+});

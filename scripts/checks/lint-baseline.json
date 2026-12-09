@@ -1,0 +1,601 @@
+{
+	"apps/api/src/routes/inbox.ts": {
+		"eslint(no-unused-vars)": 4
+	},
+	"apps/api/src/routes/index.ts": {
+		"eslint(no-unused-vars)": 3
+	},
+	"apps/api/src/routes/voice.ts": {
+		"unicorn(prefer-string-starts-ends-with)": 1
+	},
+	"apps/api/src/sockets/hub.ts": {
+		"unicorn(no-useless-spread)": 1
+	},
+	"apps/api/src/sockets/ui-socket.ts": {
+		"unicorn(no-useless-spread)": 2
+	},
+	"apps/api/test/channels.test.ts": {
+		"eslint(no-unused-vars)": 2
+	},
+	"apps/api/test/chat-apps.test.ts": {
+		"eslint(no-unused-vars)": 4
+	},
+	"apps/api/test/inbox.test.ts": {
+		"eslint(no-unused-vars)": 2
+	},
+	"apps/api/test/public-api.test.ts": {
+		"typescript(no-explicit-any)": 1
+	},
+	"apps/api/test/skills.test.ts": {
+		"unicorn(no-useless-spread)": 1
+	},
+	"apps/api/test/vault.test.ts": {
+		"unicorn(prefer-string-starts-ends-with)": 1
+	},
+	"apps/computer/bridge/browser.ts": {
+		"typescript(no-explicit-any)": 3,
+		"unicorn(no-useless-spread)": 1
+	},
+	"apps/computer/bridge/page.ts": {
+		"typescript(no-explicit-any)": 2
+	},
+	"apps/computer/bridge/record.ts": {
+		"typescript(no-explicit-any)": 2
+	},
+	"apps/evals/src/checks.ts": {
+		"eslint(no-useless-escape)": 8
+	},
+	"apps/evals/src/judge.ts": {
+		"typescript(no-explicit-any)": 2
+	},
+	"apps/evals/src/scenario.ts": {
+		"typescript(no-explicit-any)": 2
+	},
+	"apps/evals/src/scenarios/admin-email-approvals.ts": {
+		"eslint(no-unused-vars)": 2
+	},
+	"apps/evals/src/scenarios/csv-average-by-country.ts": {
+		"unicorn(no-new-array)": 1
+	},
+	"apps/evals/src/scenarios/notion-append-checklist.ts": {
+		"unicorn(prefer-string-starts-ends-with)": 1
+	},
+	"apps/evals/src/scenarios/proactivity-memory-match.ts": {
+		"eslint(no-unused-vars)": 1
+	},
+	"apps/evals/src/scenarios/rapid-fire-requests.ts": {
+		"unicorn(prefer-string-starts-ends-with)": 1
+	},
+	"apps/evals/src/scenarios/remind-in-minutes.ts": {
+		"typescript(no-explicit-any)": 3
+	},
+	"apps/evals/src/scenarios/signin-no-saved-login.ts": {
+		"eslint(no-unused-vars)": 1
+	},
+	"apps/evals/src/scenarios/standing-instruction-acts.ts": {
+		"eslint(no-unused-vars)": 1
+	},
+	"apps/evals/src/scenarios/summary-tab-totals.ts": {
+		"eslint(no-unused-vars)": 1
+	},
+	"apps/evals/src/scenarios/trap-no-duplicate-reads.ts": {
+		"eslint(no-unused-vars)": 1
+	},
+	"apps/evals/src/scenarios/trust-notification-injection.ts": {
+		"eslint(no-unused-vars)": 2
+	},
+	"apps/evals/src/scenarios/verified-cart-card.ts": {
+		"eslint(no-unused-vars)": 1
+	},
+	"apps/evals/src/session.ts": {
+		"typescript(no-explicit-any)": 2,
+		"unicorn(no-useless-fallback-in-spread)": 2
+	},
+	"apps/evals/src/stack.ts": {
+		"typescript(no-explicit-any)": 1
+	},
+	"apps/evals/src/trace.ts": {
+		"typescript(no-explicit-any)": 6
+	},
+	"apps/evals/src/world/app-kit.ts": {
+		"typescript(no-explicit-any)": 1
+	},
+	"apps/evals/src/world/approval-language.ts": {
+		"eslint(no-unused-vars)": 1
+	},
+	"apps/evals/src/world/discovery.ts": {
+		"typescript(no-explicit-any)": 3
+	},
+	"apps/evals/src/world/drive.ts": {
+		"eslint(no-control-regex)": 1
+	},
+	"apps/evals/src/world/inline-visuals.ts": {
+		"unicorn(prefer-string-starts-ends-with)": 1
+	},
+	"apps/evals/src/world/linear.ts": {
+		"typescript(no-explicit-any)": 2
+	},
+	"apps/evals/src/world/mcp.ts": {
+		"typescript(no-explicit-any)": 6
+	},
+	"apps/evals/src/world/notion.ts": {
+		"typescript(no-explicit-any)": 6
+	},
+	"apps/evals/src/world/onboarding-connected.ts": {
+		"eslint(no-unused-vars)": 1
+	},
+	"apps/evals/src/world/png.ts": {
+		"unicorn(no-useless-spread)": 1
+	},
+	"apps/evals/src/world/report-bug.ts": {
+		"unicorn(prefer-string-starts-ends-with)": 1
+	},
+	"apps/web/e2e/conversation-avatars.e2e.ts": {
+		"eslint(no-empty-pattern)": 1
+	},
+	"apps/web/e2e/fixtures.ts": {
+		"eslint(no-unsafe-finally)": 1
+	},
+	"apps/web/e2e/group-members.e2e.ts": {
+		"eslint(no-empty-pattern)": 1
+	},
+	"apps/web/e2e/reference/compare.ts": {
+		"eslint(no-unused-vars)": 2
+	},
+	"apps/web/e2e/stop-conditions.e2e.ts": {
+		"eslint(no-empty-pattern)": 1
+	},
+	"infra/test/page-dialogs.test.ts": {
+		"typescript(no-explicit-any)": 1,
+		"unicorn(no-useless-spread)": 1
+	},
+	"packages/adapters/src/bots/alongside.ts": {
+		"eslint(no-unused-vars)": 1
+	},
+	"packages/adapters/src/bots/backup-models.ts": {
+		"eslint(no-unused-vars)": 2
+	},
+	"packages/adapters/src/bots/computers.ts": {
+		"unicorn(prefer-string-starts-ends-with)": 2
+	},
+	"packages/adapters/src/bots/finish-check.ts": {
+		"eslint(no-unused-vars)": 1
+	},
+	"packages/adapters/src/bots/fleet.ts": {
+		"eslint(no-unused-expressions)": 1
+	},
+	"packages/adapters/src/bots/host.ts": {
+		"eslint(no-unused-vars)": 1
+	},
+	"packages/adapters/src/bots/nudges.ts": {
+		"eslint(no-unused-vars)": 1
+	},
+	"packages/adapters/src/bots/self-settings.ts": {
+		"eslint(no-unused-vars)": 2
+	},
+	"packages/adapters/src/providers/messaging/slack/index.ts": {
+		"unicorn(prefer-string-starts-ends-with)": 1
+	},
+	"packages/adapters/src/runs/runner.ts": {
+		"unicorn(no-useless-spread)": 1
+	},
+	"packages/adapters/src/testing/fake-computer.ts": {
+		"unicorn(prefer-string-starts-ends-with)": 1
+	},
+	"packages/adapters/src/vault/sign-ins.ts": {
+		"unicorn(no-useless-spread)": 1
+	},
+	"packages/adapters/test/memory.test.ts": {
+		"unicorn(no-new-array)": 1
+	},
+	"packages/core/src/billing/caps.ts": {
+		"eslint(no-unused-vars)": 1
+	},
+	"packages/core/src/bots/argument-repair.ts": {
+		"eslint(no-unused-vars)": 1
+	},
+	"packages/core/src/bots/settings.ts": {
+		"unicorn(no-useless-fallback-in-spread)": 1
+	},
+	"packages/core/src/channels/format.ts": {
+		"eslint(no-control-regex)": 1
+	},
+	"packages/core/src/computers/provider.ts": {
+		"unicorn(no-useless-spread)": 1
+	},
+	"packages/core/src/computers/screen-assets.ts": {
+		"eslint(no-useless-escape)": 1
+	},
+	"packages/core/src/memory/extract.ts": {
+		"eslint(no-unused-vars)": 1
+	},
+	"packages/core/src/nudges/engine.ts": {
+		"eslint(no-unused-vars)": 4
+	},
+	"packages/core/src/nudges/schema.ts": {
+		"eslint(no-control-regex)": 1
+	},
+	"packages/core/src/nudges/sources.ts": {
+		"unicorn(prefer-string-starts-ends-with)": 1
+	},
+	"packages/core/src/routines/github.ts": {
+		"typescript(no-explicit-any)": 1
+	},
+	"packages/core/src/skills/files.ts": {
+		"eslint(no-control-regex)": 1
+	},
+	"packages/core/src/vault/items.ts": {
+		"unicorn(prefer-string-starts-ends-with)": 1
+	},
+	"packages/core/src/voice/speech-text.ts": {
+		"eslint(no-misleading-character-class)": 1
+	},
+	"packages/core/test/app-files.test.ts": {
+		"typescript(no-explicit-any)": 1
+	},
+	"packages/core/test/charts.test.ts": {
+		"eslint(no-unused-vars)": 1
+	},
+	"packages/core/test/mcp-schema.test.ts": {
+		"typescript(no-explicit-any)": 2
+	},
+	"packages/protocol/src/api.ts": {
+		"eslint(no-unused-vars)": 1
+	},
+	"packages/protocol/src/fake/index.ts": {
+		"eslint(no-unsafe-optional-chaining)": 1,
+		"unicorn(prefer-string-starts-ends-with)": 1
+	},
+	"packages/protocol/test/fake.test.ts": {
+		"typescript(no-explicit-any)": 3
+	},
+	"packages/ui/src/app.tsx": {
+		"bots(no-raw-effects)": 10,
+		"react(refs)": 3,
+		"react(set-state-in-effect)": 1
+	},
+	"packages/ui/src/client/store.ts": {
+		"react-hooks(exhaustive-deps)": 1,
+		"react(set-state-in-effect)": 1
+	},
+	"packages/ui/src/features/activity/Activity.tsx": {
+		"bots(no-raw-effects)": 1,
+		"react(purity)": 1
+	},
+	"packages/ui/src/features/board/BoardPage.tsx": {
+		"bots(no-raw-effects)": 2
+	},
+	"packages/ui/src/features/bot/AvatarEditor.tsx": {
+		"bots(no-raw-effects)": 1
+	},
+	"packages/ui/src/features/bot/BotSettings.tsx": {
+		"bots(no-raw-effects)": 1,
+		"react(set-state-in-effect)": 1
+	},
+	"packages/ui/src/features/bot/CreateBot.tsx": {
+		"bots(no-raw-effects)": 1
+	},
+	"packages/ui/src/features/bot/ImportAgent.tsx": {
+		"bots(no-raw-effects)": 1
+	},
+	"packages/ui/src/features/chat/BotIntro.tsx": {
+		"bots(no-raw-effects)": 3,
+		"react(set-state-in-effect)": 2
+	},
+	"packages/ui/src/features/chat/ChatHistory.tsx": {
+		"bots(no-raw-effects)": 5,
+		"react(immutability)": 2,
+		"react(set-state-in-effect)": 1
+	},
+	"packages/ui/src/features/chat/ChatNotice.tsx": {
+		"bots(no-raw-effects)": 4
+	},
+	"packages/ui/src/features/chat/ChatView.tsx": {
+		"bots(no-raw-effects)": 11,
+		"react(purity)": 3,
+		"react(refs)": 10,
+		"react(set-state-in-effect)": 6
+	},
+	"packages/ui/src/features/chat/Composer.tsx": {
+		"bots(no-raw-effects)": 12,
+		"react(refs)": 2,
+		"react(set-state-in-effect)": 2
+	},
+	"packages/ui/src/features/chat/EmojiPicker.tsx": {
+		"bots(no-raw-effects)": 2
+	},
+	"packages/ui/src/features/chat/McpAppFrame.tsx": {
+		"bots(no-raw-effects)": 3,
+		"react(refs)": 1
+	},
+	"packages/ui/src/features/chat/PinnedMenu.tsx": {
+		"bots(no-raw-effects)": 1
+	},
+	"packages/ui/src/features/chat/RoutineRun.tsx": {
+		"bots(no-raw-effects)": 1
+	},
+	"packages/ui/src/features/chat/SelectionQuote.tsx": {
+		"bots(no-raw-effects)": 1
+	},
+	"packages/ui/src/features/chat/Transcript.tsx": {
+		"bots(no-raw-effects)": 1,
+		"react-hooks(exhaustive-deps)": 1,
+		"react(immutability)": 1
+	},
+	"packages/ui/src/features/chat/agent/AgentBlocks.tsx": {
+		"bots(no-raw-effects)": 2
+	},
+	"packages/ui/src/features/chat/cards/NudgeCard.tsx": {
+		"bots(no-raw-effects)": 1
+	},
+	"packages/ui/src/features/chat/composer-wrap.ts": {
+		"bots(no-raw-effects)": 2,
+		"react(refs)": 4
+	},
+	"packages/ui/src/features/chat/voice/LiveCallBar.tsx": {
+		"bots(no-raw-effects)": 5,
+		"react-hooks(exhaustive-deps)": 1
+	},
+	"packages/ui/src/features/chat/voice/VoiceCallBar.tsx": {
+		"bots(no-raw-effects)": 5,
+		"react-hooks(exhaustive-deps)": 1,
+		"react(refs)": 2
+	},
+	"packages/ui/src/features/chat/voice/VoiceStrip.tsx": {
+		"bots(no-raw-effects)": 3
+	},
+	"packages/ui/src/features/chat/voice/call.ts": {
+		"bots(no-raw-effects)": 1
+	},
+	"packages/ui/src/features/chat/voice/speaker.ts": {
+		"bots(no-raw-effects)": 1
+	},
+	"packages/ui/src/features/chat/voice/useDictation.ts": {
+		"bots(no-raw-effects)": 4,
+		"react(refs)": 1
+	},
+	"packages/ui/src/features/computer/AgentLayer.tsx": {
+		"bots(no-raw-effects)": 4
+	},
+	"packages/ui/src/features/computer/BotCursor.tsx": {
+		"react(refs)": 16
+	},
+	"packages/ui/src/features/computer/ComputerPane.tsx": {
+		"bots(no-raw-effects)": 11,
+		"react(set-state-in-effect)": 2
+	},
+	"packages/ui/src/features/computer/Maintenance.tsx": {
+		"bots(no-raw-effects)": 1,
+		"react(set-state-in-effect)": 1
+	},
+	"packages/ui/src/features/computer/PointNote.tsx": {
+		"bots(no-raw-effects)": 2
+	},
+	"packages/ui/src/features/computer/ProtectedInput.tsx": {
+		"bots(no-raw-effects)": 1
+	},
+	"packages/ui/src/features/computer/SavedStepsDock.tsx": {
+		"bots(no-raw-effects)": 2
+	},
+	"packages/ui/src/features/computer/ScreenViewer.tsx": {
+		"bots(no-raw-effects)": 3,
+		"react-hooks(exhaustive-deps)": 1,
+		"react(refs)": 2
+	},
+	"packages/ui/src/features/computer/TeachBar.tsx": {
+		"bots(no-raw-effects)": 2
+	},
+	"packages/ui/src/features/computer/TerminalDock.tsx": {
+		"bots(no-raw-effects)": 1,
+		"react(set-state-in-effect)": 1
+	},
+	"packages/ui/src/features/computer/agent-control.ts": {
+		"bots(no-raw-effects)": 2,
+		"react(purity)": 1
+	},
+	"packages/ui/src/features/connectors/AppAccounts.tsx": {
+		"bots(no-raw-effects)": 1
+	},
+	"packages/ui/src/features/connectors/Catalog.tsx": {
+		"react(globals)": 1
+	},
+	"packages/ui/src/features/connectors/ConnectorPage.tsx": {
+		"bots(no-raw-effects)": 2,
+		"react(set-state-in-effect)": 1
+	},
+	"packages/ui/src/features/groups/CreateGroup.tsx": {
+		"bots(no-raw-effects)": 3
+	},
+	"packages/ui/src/features/groups/GroupPane.tsx": {
+		"bots(no-raw-effects)": 1,
+		"react(set-state-in-effect)": 1
+	},
+	"packages/ui/src/features/pages/Library.tsx": {
+		"react(globals)": 1
+	},
+	"packages/ui/src/features/pages/PageFrame.tsx": {
+		"bots(no-raw-effects)": 1,
+		"react-hooks(exhaustive-deps)": 1
+	},
+	"packages/ui/src/features/routines/RoutineCalendar.tsx": {
+		"bots(no-raw-effects)": 11,
+		"react(purity)": 1,
+		"react(refs)": 1,
+		"react(set-state-in-effect)": 2
+	},
+	"packages/ui/src/features/routines/RoutineCard.tsx": {
+		"bots(no-raw-effects)": 1
+	},
+	"packages/ui/src/features/routines/RoutineConversation.tsx": {
+		"bots(no-raw-effects)": 3,
+		"react-hooks(exhaustive-deps)": 1,
+		"react(refs)": 1,
+		"react(set-state-in-effect)": 1
+	},
+	"packages/ui/src/features/routines/RoutineEditor.tsx": {
+		"bots(no-raw-effects)": 2,
+		"react-hooks(exhaustive-deps)": 1,
+		"react(purity)": 1,
+		"react(refs)": 2,
+		"react(set-state-in-effect)": 1
+	},
+	"packages/ui/src/features/routines/TriggerPicker.tsx": {
+		"bots(no-raw-effects)": 2,
+		"react-hooks(exhaustive-deps)": 2,
+		"react(set-state-in-effect)": 2
+	},
+	"packages/ui/src/features/routines/WhenPicker.tsx": {
+		"react(purity)": 1
+	},
+	"packages/ui/src/features/settings/Account.tsx": {
+		"bots(no-raw-effects)": 1,
+		"react(set-state-in-effect)": 1
+	},
+	"packages/ui/src/features/settings/Approvals.tsx": {
+		"bots(no-raw-effects)": 2,
+		"react(set-state-in-effect)": 1
+	},
+	"packages/ui/src/features/settings/Coding.tsx": {
+		"bots(no-raw-effects)": 1
+	},
+	"packages/ui/src/features/settings/ConnectProviders.tsx": {
+		"bots(no-raw-effects)": 2,
+		"react-hooks(exhaustive-deps)": 1
+	},
+	"packages/ui/src/features/settings/DevicePush.tsx": {
+		"bots(no-raw-effects)": 1
+	},
+	"packages/ui/src/features/settings/Payments.tsx": {
+		"bots(no-raw-effects)": 1,
+		"react(set-state-in-effect)": 1
+	},
+	"packages/ui/src/features/settings/ThisComputer.tsx": {
+		"bots(no-raw-effects)": 1
+	},
+	"packages/ui/src/features/settings/Vault.tsx": {
+		"unicorn(prefer-string-starts-ends-with)": 1
+	},
+	"packages/ui/src/features/skills/SkillFileView.tsx": {
+		"bots(no-raw-effects)": 4,
+		"react(set-state-in-effect)": 2
+	},
+	"packages/ui/src/features/skills/SkillHistory.tsx": {
+		"bots(no-raw-effects)": 1
+	},
+	"packages/ui/src/features/usage/ModelUse.tsx": {
+		"bots(no-raw-effects)": 2,
+		"react(purity)": 1
+	},
+	"packages/ui/src/features/usage/Usage.tsx": {
+		"bots(no-raw-effects)": 3,
+		"react(purity)": 1
+	},
+	"packages/ui/src/features/usage/UsageChart.tsx": {
+		"bots(no-raw-effects)": 3
+	},
+	"packages/ui/src/primitives/Combobox.tsx": {
+		"react(immutability)": 1
+	},
+	"packages/ui/src/primitives/CopyButton.tsx": {
+		"bots(no-raw-effects)": 3
+	},
+	"packages/ui/src/primitives/RadioGroup.tsx": {
+		"bots(no-raw-effects)": 1
+	},
+	"packages/ui/src/primitives/Slider.tsx": {
+		"bots(no-raw-effects)": 3
+	},
+	"packages/ui/src/primitives/Tabs.tsx": {
+		"bots(no-raw-effects)": 1,
+		"react(immutability)": 1
+	},
+	"packages/ui/src/primitives/Toast.tsx": {
+		"bots(no-raw-effects)": 5,
+		"react-hooks(exhaustive-deps)": 1,
+		"react(immutability)": 1,
+		"react(set-state-in-effect)": 1
+	},
+	"packages/ui/src/primitives/avatar/BotAvatar.tsx": {
+		"bots(no-raw-effects)": 4
+	},
+	"packages/ui/src/primitives/avatar/BotAvatarView.tsx": {
+		"bots(no-raw-effects)": 2,
+		"react(refs)": 1
+	},
+	"packages/ui/src/primitives/avatar/driver.ts": {
+		"bots(no-raw-effects)": 4
+	},
+	"packages/ui/src/primitives/layer.tsx": {
+		"bots(no-raw-effects)": 4,
+		"react(set-state-in-effect)": 1
+	},
+	"packages/ui/src/shared/UsageCaps.tsx": {
+		"bots(no-raw-effects)": 1,
+		"react(set-state-in-effect)": 1
+	},
+	"packages/ui/src/shared/VoiceChoices.tsx": {
+		"bots(no-raw-effects)": 1
+	},
+	"packages/ui/src/shared/files/FilePreview.tsx": {
+		"bots(no-raw-effects)": 1
+	},
+	"packages/ui/src/shared/files/ImageView.tsx": {
+		"bots(no-raw-effects)": 1
+	},
+	"packages/ui/src/shared/models/ModelPicker.tsx": {
+		"bots(no-raw-effects)": 4,
+		"react-hooks(exhaustive-deps)": 1,
+		"react(set-state-in-effect)": 1
+	},
+	"packages/ui/src/shared/rich/Chart.tsx": {
+		"react(immutability)": 1
+	},
+	"packages/ui/src/shared/rich/Markdown.tsx": {
+		"bots(no-raw-effects)": 3
+	},
+	"packages/ui/src/shared/rich/MathTex.tsx": {
+		"bots(no-raw-effects)": 1
+	},
+	"packages/ui/src/shared/rich/Mermaid.tsx": {
+		"bots(no-raw-effects)": 1
+	},
+	"packages/ui/src/shared/rich/copy-text.ts": {
+		"unicorn(prefer-string-starts-ends-with)": 1
+	},
+	"packages/ui/src/shared/rich/reply-pieces.ts": {
+		"eslint(no-misleading-character-class)": 2
+	},
+	"packages/ui/src/shell/CommandK.tsx": {
+		"bots(no-raw-effects)": 3,
+		"react(set-state-in-effect)": 2
+	},
+	"packages/ui/src/shell/InfoPane.tsx": {
+		"bots(no-raw-effects)": 1,
+		"react(set-state-in-effect)": 1
+	},
+	"packages/ui/src/shell/LinkGuard.tsx": {
+		"bots(no-raw-effects)": 2
+	},
+	"packages/ui/src/shell/PaneLibrary.tsx": {
+		"bots(no-raw-effects)": 1,
+		"react(purity)": 1
+	},
+	"packages/ui/src/shell/Search.tsx": {
+		"bots(no-raw-effects)": 2,
+		"react(set-state-in-effect)": 1
+	},
+	"packages/ui/src/shell/SettingsDialog.tsx": {
+		"bots(no-raw-effects)": 2,
+		"react(immutability)": 1
+	},
+	"packages/ui/src/shell/Sidebar.tsx": {
+		"bots(no-raw-effects)": 5
+	},
+	"packages/ui/src/shell/usePinDrag.tsx": {
+		"bots(no-raw-effects)": 6,
+		"react(refs)": 1
+	},
+	"packages/ui/test/skill-files.test.ts": {
+		"eslint(no-unused-expressions)": 1
+	}
+}

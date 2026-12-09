@@ -6,11 +6,17 @@ names its source in a header comment.
 ## Gravity UI icons
 
 https://github.com/gravity-ui/icons, Copyright (c) 2022 YANDEX LLC, MIT License. The message bar's glyphs in
-`packages/bots-ui/src/chat/ComposerGlyphs.tsx` use its shapes.
+`packages/ui/src/features/chat/ComposerGlyphs.tsx` use its shapes.
+
+## pstack
+
+https://github.com/cursor/plugins/tree/main/pstack, Copyright (c) 2026 Lauren Tan, MIT License. The skills
+`correct`, `blast-radius`, `create-verification-skill` and `maintain-verification-skill` under `.agents/skills` are
+its skills, with paths changed to this repository's and references to skills not copied here removed.
 
 ## bklit ui
 
 https://github.com/bklit/bklit-ui, MIT License. No code is copied. The usage card in
-`packages/bots-ui/src/usage/UsageChart.tsx` follows the look of its stat cards and bar charts: a headline that becomes
+`packages/ui/src/features/usage/UsageChart.tsx` follows the look of its stat cards and bar charts: a headline that becomes
 the day pointed at, a trend badge, rounded bars that grow in, the other bars fading while one is pointed at, and dashed
 guides.

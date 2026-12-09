@@ -1,0 +1,142 @@
+// The socket endpoints on a real node HTTP server and a real WebSocket client: an upgrade to a bot's socket path is
+// served, any other upgrade is refused (skipped without BOTS_TEST_DATABASE_URL: the bot socket reads Postgres).
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { appendAccountEvent, appendFrame, type Fanout, openFanout } from "@bots/db";
+import { createTestDatabase, type TestDatabase, testServerUrl } from "@bots/db/testing";
+import { encodeFrame } from "@bots/protocol";
+import pg from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { WebSocket } from "ws";
+import type { Screens } from "@bots/adapters";
+import { SocketHub } from "../src/sockets/hub.ts";
+import { serveSockets } from "../src/sockets/serve.ts";
+
+describe.skipIf(!testServerUrl)("socket endpoints", () => {
+	let database: TestDatabase;
+	let pool: pg.Pool;
+	let fanout: Fanout;
+	let hub: SocketHub;
+	let server: Server;
+	let closeSockets: () => void;
+	let base: string;
+
+	beforeAll(async () => {
+		database = await createTestDatabase();
+		pool = new pg.Pool({ connectionString: database.runtimeUrl, max: 3 });
+		fanout = await openFanout({ connectionString: database.runtimeUrl });
+		hub = new SocketHub(fanout);
+		server = createServer((_request, response) => response.end("http"));
+		closeSockets = serveSockets(server, {
+			// Screens have their own tests (computers.test.ts); here every screen is refused.
+			screens: noScreens,
+			// The desktop link has its own tests (desktop.test.ts); here no ticket is good for it.
+			desktop: { pool, relay: undefined as never, verifyTicket: async () => undefined, sessionLive: async () => false },
+			bot: {
+				pool,
+				hub,
+				verifyTicket: async (ticket) => (ticket === "good" ? { accountId: "acct-ws" } : undefined),
+				handle: async () => undefined,
+			},
+			ui: {
+				pool,
+				hub,
+				verifyTicket: async (ticket) => (ticket === "good" ? { accountId: "acct-ws" } : undefined),
+				handle: async () => undefined,
+				isNotFound: () => false,
+				open: async () => undefined,
+			},
+		});
+		await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+		base = `ws://127.0.0.1:${(server.address() as AddressInfo).port}`;
+	}, 120_000);
+
+	afterAll(async () => {
+		closeSockets?.();
+		hub?.close();
+		await new Promise((resolve) => server?.close(resolve));
+		await fanout?.close();
+		await pool?.end();
+		await database?.drop();
+	});
+
+	it("serves a bot socket: ticket, subscribe, then the bot's frames", async () => {
+		const ws = new WebSocket(`${base}/api/bots/wsbot/socket`);
+		const received: { type: string; version?: number }[] = [];
+		ws.on("message", (data) => received.push(JSON.parse(data.toString())));
+		await new Promise((resolve) => ws.once("open", resolve));
+		ws.send(JSON.stringify({ type: "auth", ticket: "good" }));
+		await expect.poll(() => received.map((frame) => frame.type)).toEqual(["ready"]);
+		ws.send(JSON.stringify({ type: "subscribe", botId: "wsbot" }));
+		await expect.poll(() => hub.topics()).toContain("bot:wsbot");
+		await appendFrame(pool, "acct-ws", "wsbot", {
+			version: 1,
+			kind: "view",
+			frame: encodeFrame({ type: "view", botId: "wsbot", version: 1, view: { entries: [], running: false, hasEarlier: false } }),
+		});
+		await expect.poll(() => received.map((frame) => frame.version).filter(Boolean)).toEqual([1]);
+		ws.close();
+		await expect.poll(() => hub.topics()).not.toContain("bot:wsbot");
+	});
+
+	it("serves the UI socket: ticket, then a subscribed bot's frames and the account's events", async () => {
+		const ws = new WebSocket(`${base}/api/socket`);
+		const received: { type: string; version?: number; event?: { kind: string } }[] = [];
+		ws.on("message", (data) => received.push(JSON.parse(data.toString())));
+		await new Promise((resolve) => ws.once("open", resolve));
+		ws.send(JSON.stringify({ type: "auth", ticket: "good" }));
+		await expect.poll(() => received.map((frame) => frame.type)).toEqual(["ready"]);
+		ws.send(JSON.stringify({ type: "subscribe", botId: "uibot" }));
+		await appendFrame(pool, "acct-ws", "uibot", {
+			version: 7,
+			kind: "view",
+			frame: encodeFrame({ type: "view", botId: "uibot", version: 7, view: { entries: [], running: false, hasEarlier: false } }),
+		});
+		await expect.poll(() => received.map((frame) => frame.version).filter(Boolean)).toEqual([7]);
+		await appendAccountEvent(pool, "acct-ws", { kind: "bot-status", botId: "uibot", status: "working" });
+		await expect.poll(() => received.filter((frame) => frame.type === "event").map((frame) => frame.event?.kind)).toEqual(["bot-status"]);
+		// A message the server holds is acknowledged, so the client stops keeping it to send again.
+		ws.send(JSON.stringify({ type: "submit", botId: "uibot", text: "hi", requestId: "r-acked" }));
+		await expect.poll(() => received.filter((frame) => frame.type === "ack")).toEqual([{ type: "ack", requestId: "r-acked" }]);
+		ws.close();
+		await expect.poll(() => hub.topics()).toEqual([]);
+	});
+
+	it("lets a dropped socket go: its subscription is released and the next socket is served", async () => {
+		const open = async () => {
+			const ws = new WebSocket(`${base}/api/socket`);
+			const types: string[] = [];
+			ws.on("message", (data) => types.push((JSON.parse(data.toString()) as { type: string }).type));
+			await new Promise((resolve) => ws.once("open", resolve));
+			ws.send(JSON.stringify({ type: "auth", ticket: "good" }));
+			await expect.poll(() => types).toEqual(["ready"]);
+			return ws;
+		};
+		const dropped = await open();
+		dropped.send(JSON.stringify({ type: "subscribe", botId: "dropbot" }));
+		await expect.poll(() => hub.topics().length).toBeGreaterThan(0);
+		const code = new Promise<number>((resolve) => dropped.once("close", resolve));
+		dropped.terminate();
+		expect(await code).toBe(1006);
+		await expect.poll(() => hub.topics()).toEqual([]);
+		(await open()).close();
+	});
+
+	it("refuses an upgrade to any other path", async () => {
+		const ws = new WebSocket(`${base}/api/elsewhere`);
+		const outcome = await new Promise<string>((resolve) => {
+			ws.once("open", () => resolve("open"));
+			ws.once("error", () => resolve("refused"));
+		});
+		expect(outcome).toBe("refused");
+	});
+});
+
+const noScreen = () => Promise.reject(new Error("no screens here"));
+const noScreens: Screens = {
+	issue: noScreen,
+	check: async () => undefined,
+	page: noScreen,
+	asset: noScreen,
+	open: async () => ({ status: 403, reason: "expired" }),
+};

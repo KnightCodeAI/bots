@@ -1,0 +1,486 @@
+// Recipes and exports: a bot as a recipe (its profile, notes, own skills with their files and routines' prompts), a
+// recipe imported into a new bot with the parts the owner ticked, a bot duplicated, an earlier version of its
+// instructions restored, and the whole account exported into the file store.
+import type { Principal } from "@bots/core/auth";
+import {
+	botEntity,
+	exportRecipe,
+	instructionVersions,
+	nameTaken,
+	ownedBot,
+	SettingsStore,
+	updateBot,
+} from "@bots/core/bots";
+import { getFile, listFiles } from "@bots/core/files";
+import { NotesStore, redactSecrets } from "@bots/core/memory";
+import { createGroup, groupOf } from "@bots/core/groups";
+import { PageStore } from "@bots/core/pages";
+import { parseCron, RoutineStore } from "@bots/core/routines";
+import { asUpload, SkillLibrary } from "@bots/core/skills";
+import { addCard, viewOfFrames } from "@bots/core/threads";
+import { framesSince } from "@bots/db";
+import { type Bot, type Group, type Recipe, TEAM_FORMAT, TEAM_VERSION, type TeamFile, type Trigger } from "@bots/protocol";
+import type { Sql } from "@bots/ports";
+import { putFile } from "@bots/core/files";
+import { type Handlers, HttpError, newBot, type RouteDependencies } from "./index.ts";
+import { randomToken } from "@bots/core/auth";
+import { guardedFetch } from "@bots/core/web";
+import { publicOnlyFetch } from "@bots/adapters";
+import { parseTeamFile } from "@bots/protocol";
+
+import { sharedTeam } from "../team-links.ts";
+import { readDoc, recordSecurityEvent, updateDoc, writeDoc } from "@bots/core/account";
+import { emptyShared, SHARED_MEMORY, type SharedMemory, verifySpend } from "@bots/adapters";
+
+/** The account's export challenge, issued for one export and used once. */
+const EXPORT_CHALLENGE = "export_challenge";
+const EXPORT_CHALLENGE_MS = 5 * 60_000;
+
+/** Whether the account has a passkey. Runs in the account's scope. */
+const hasPasskey = async (sql: Sql) => (await sql.query("SELECT 1 FROM passkeys LIMIT 1")).rows.length > 0;
+
+export const RECIPE_HANDLERS: Handlers = {
+	exportBot: async (deps, principal, { botId }) => (await botExport(deps, principal, botId)).recipe as never,
+	duplicateBot: async (deps, principal, { botId }) => {
+		const source = await deps.database.account(principal.accountId, async (sql) =>
+			botEntity(sql, principal.accountId, await ownedBot(sql, botId)),
+		);
+		let name = `${source.name} copy`;
+		for (let n = 2; await deps.database.account(principal.accountId, (sql) => nameTaken(sql, name)); n++)
+			name = `${source.name} copy ${n}`;
+		// A copy starts on the shared computer: a second computer is the owner's choice each time.
+		return newBot(deps, principal, {
+			name,
+			...(source.model ? { model: source.model } : {}),
+			purpose: source.purpose,
+			instructions: source.instructions,
+			avatar: source.avatar,
+			approvals: source.approvals,
+			computerAccess: source.computerAccess,
+			notify: source.notify,
+			preparation: source.preparation,
+			showTools: source.showTools,
+			appIds: source.appIds,
+			...(source.disabledTools ? { disabledTools: source.disabledTools } : {}),
+		} as never);
+	},
+	restoreInstructions: async (deps, principal, { botId, version }) => {
+		const bot = await deps.database.account(principal.accountId, async (sql) => {
+			const found = (await instructionVersions(sql, principal.accountId, await ownedBot(sql, botId))).find(
+				(candidate) => candidate.version === version,
+			);
+			if (!found) throw new HttpError(404, "not_found", `no version ${version}`);
+			return updateBot(sql, principal.accountId, botId, { instructions: found.text });
+		});
+		return bot;
+	},
+	importRecipe: async (deps, principal, request) => {
+		const { recipe } = request;
+		const bot = await newBot(deps, principal, {
+			name: recipe.profile.name,
+			...(request.model ? { model: request.model } : {}),
+			instructions: recipe.profile.description,
+		} as never);
+		const unmatchedPlugins = await importParts(deps, principal, bot.id, request);
+		// A recipe's setup skill runs at once when the importer asked; otherwise its card offers it.
+		if (recipe.gettingStarted && request.runSetup)
+			await deps.tellBot(principal.accountId, bot.id, `Run the setup skill "${recipe.gettingStarted.skill}".`, `setup:${bot.id}`);
+		const fresh = await deps.database.account(principal.accountId, (sql) =>
+			botEntity(sql, principal.accountId, bot.id),
+		);
+		return { bot: fresh, unmatchedPlugins };
+	},
+	exportTeam: async (deps, principal, { groupId }) => teamOf(deps, principal, groupId),
+	getTeamLink: async (deps, principal, { groupId }) => {
+		const { rows } = await deps.database.account(principal.accountId, (sql) =>
+			sql.query<{ token: string }>("SELECT token FROM shared_teams WHERE group_id = $1", [groupId]),
+		);
+		return rows[0] ? { url: `${deps.appOrigin}/t/${rows[0].token}` } : {};
+	},
+	shareTeamLink: async (deps, principal, { groupId }) => {
+		const { team, replaced } = await teamOf(deps, principal, groupId);
+		const accountId = principal.accountId;
+		const token = await deps.database.account(accountId, async (sql) => {
+			const now = Date.now();
+			const { rows } = await sql.query<{ token: string }>(
+				"INSERT INTO shared_teams (token, account_id, group_id, team, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $5) ON CONFLICT (account_id, group_id) DO UPDATE SET team = excluded.team, updated_at = excluded.updated_at RETURNING token",
+				[randomToken(18), accountId, groupId, JSON.stringify(team), now],
+			);
+			await recordSecurityEvent(sql, accountId, { kind: "data", text: `Shared the team "${team.name}" at a link` });
+			return rows[0]!.token;
+		});
+		return { url: `${deps.appOrigin}/t/${token}`, replaced };
+	},
+	stopTeamLink: async (deps, principal, { groupId }) => {
+		await deps.database.account(principal.accountId, async (sql) => {
+			const { rowCount } = await sql.query("DELETE FROM shared_teams WHERE group_id = $1", [groupId]);
+			if (rowCount) await recordSecurityEvent(sql, principal.accountId, { kind: "data", text: "Stopped sharing a team at a link" });
+		});
+		return { ok: true };
+	},
+	readTeamLink: async (deps, _principal, { url }) => {
+		let link: URL;
+		try {
+			link = new URL(url.trim());
+		} catch {
+			throw new HttpError(400, "bad_link", "That is not a link.");
+		}
+		const own = /^\/t\/([A-Za-z0-9_-]{16,64})$/.exec(link.pathname);
+		let json: unknown;
+		if (own && link.origin === new URL(deps.appOrigin).origin) {
+			json = await sharedTeam(deps, own[1]!);
+			if (!json) throw new HttpError(404, "not_found", "No team is shared at that link any more.");
+		} else {
+			if (link.protocol !== "https:") throw new HttpError(400, "bad_link", "Team links start with https://.");
+			// Someone else's site: public addresses only, and only so much.
+			const response = await guardedFetch(link.href, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(15_000) }, { allowPrivate: [], fetch: publicOnlyFetch() }).catch(() => undefined);
+			const text = response?.ok ? await response.text().catch(() => "") : "";
+			if (!text || text.length > 25 * 1024 * 1024) throw new HttpError(400, "bad_link", "No team file could be read at that link.");
+			json = text;
+		}
+		try {
+			return { team: parseTeamFile(json) };
+		} catch (error) {
+			throw new HttpError(400, "bad_team", error instanceof Error ? error.message : "That is not a team file.");
+		}
+	},
+
+	importTeam: async (deps, principal, { team, bots: ticked, model }) => {
+		const accountId = principal.accountId;
+		const made = new Map<string, Bot>();
+		const unmatched = new Set<string>();
+		for (const [index, entry] of team.bots.entries()) {
+			if (!ticked.includes(index)) continue;
+			const { recipe } = entry;
+			// A name already taken gets the next free number.
+			let name = recipe.profile.name.trim() || "Bot";
+			for (let n = 2; await deps.database.account(accountId, (sql) => nameTaken(sql, name)); n++) name = `${recipe.profile.name.trim()} ${n}`;
+			const bot = await newBot(deps, principal, {
+				name,
+				...(model ? { model } : {}),
+				instructions: recipe.profile.description,
+				...(entry.purpose ? { purpose: entry.purpose } : {}),
+			} as never);
+			const all = (list: readonly unknown[]) => list.map((_, i) => i);
+			const missing = await importParts(
+				deps,
+				principal,
+				bot.id,
+				{ recipe, origin: "other", memory: [], sharedMemory: [], skills: all(recipe.skills), routines: all(recipe.routines), plugins: all(recipe.plugins), runSetup: false },
+				true,
+			);
+			for (const plugin of missing) unmatched.add(plugin);
+			made.set(entry.key, bot);
+		}
+		// Each group whose bots all came in, led as the file says.
+		const groups: Group[] = [];
+		for (const group of team.groups) {
+			const members = group.members.map((key) => made.get(key)?.id);
+			if (members.some((id) => id === undefined)) continue;
+			const created = await deps.database.account(accountId, async (sql) => {
+				const id = await createGroup(sql, accountId, { name: group.name, memberIds: members as string[], leadId: made.get(group.lead)!.id });
+				return groupOf(sql, accountId, id);
+			});
+			if (created) groups.push(created);
+		}
+		const bots = await deps.database.account(accountId, async (sql) => Promise.all([...made.values()].map((bot) => botEntity(sql, accountId, bot.id))));
+		return { bots, groups, unmatchedPlugins: [...unmatched] };
+	},
+	exportChallenge: async (deps, principal) => {
+		const accountId = principal.accountId;
+		return deps.database.account(accountId, async (sql) => {
+			if (!(await hasPasskey(sql))) return {};
+			const challenge = `export:${crypto.randomUUID()}`;
+			await writeDoc(sql, accountId, EXPORT_CHALLENGE, { challenge, expiresAt: Date.now() + EXPORT_CHALLENGE_MS });
+			return { challenge };
+		});
+	},
+	exportAccount: async (deps, principal, { passkey }) => {
+		const accountId = principal.accountId;
+		// Everything the account holds leaves in this one file: an account with a passkey confirms it with one, over the
+		// challenge it was just given, used once.
+		const pending = await deps.database.account(accountId, async (sql) => {
+			if (!(await hasPasskey(sql))) return undefined;
+			const issued = await readDoc(sql, accountId, EXPORT_CHALLENGE, () => ({ challenge: "", expiresAt: 0 }));
+			await writeDoc(sql, accountId, EXPORT_CHALLENGE, { challenge: "", expiresAt: 0 });
+			return issued;
+		});
+		if (pending !== undefined) {
+			const confirmed =
+				pending.challenge !== "" &&
+				pending.expiresAt > Date.now() &&
+				passkey !== undefined &&
+				(await verifySpend(deps.database, deps.appOrigin, accountId, pending.challenge, passkey));
+			if (!confirmed)
+				throw new HttpError(403, "passkey_required", "Confirm the export with your passkey, then try again.");
+		}
+		const botIds = await deps.database.account(accountId, async (sql) =>
+			(await sql.query<{ id: string }>("SELECT id FROM bots ORDER BY created_at")).rows.map((row) => row.id),
+		);
+		const bots = [];
+		for (const botId of botIds) bots.push(await botExport(deps, principal, botId));
+		const { pages, fileRefs, skills, groups } = await deps.database.account(accountId, async (sql) => {
+			const store = new PageStore(sql, accountId);
+			const pages = [];
+			for (const summary of await store.list("")) pages.push(await store.get(summary.id));
+			const library = new SkillLibrary(sql, accountId);
+			// The owner's skills (a bot's own go with its recipe), each with its files as the recipe format carries them.
+			const skills = [];
+			for (const skill of await library.list({ scope: "user" }))
+				skills.push({
+					name: skill.name,
+					description: skill.description,
+					content: skill.content,
+					files: await skillFiles(library, skill),
+				});
+			const groups = (
+				await sql.query<{ id: string; name: string; author: string | null; text: string | null; at: string | null }>(
+					"SELECT g.id AS id, g.name AS name, m.author AS author, m.text AS text, m.at AS at FROM bot_groups g LEFT JOIN group_messages m ON m.group_id = g.id ORDER BY g.id, m.seq",
+				)
+			).rows.map((row) => ({ ...row, at: row.at === null ? null : Number(row.at) }));
+			await recordSecurityEvent(sql, accountId, { kind: "data", text: "Exported the account's data" });
+			// Earlier exports are the account's files too: carried along, each export would hold every one before it.
+			const fileRefs = (await listFiles(sql, {})).filter((ref) => !isAccountExport(ref.name, ref.botId));
+			return { pages, fileRefs, skills, groups };
+		});
+		const files = [];
+		for (const ref of fileRefs) {
+			const file = await getFile(deps.files, accountId, ref.id);
+			if (file) files.push({ ref, base64: Buffer.from(file.body).toString("base64") });
+		}
+		const data = {
+			exportedAt: new Date().toISOString(),
+			chats: bots.map((bot) => ({ botId: bot.id, name: bot.name, messages: bot.chat })),
+			groupChats: groups,
+			notes: bots.map((bot) => ({ botId: bot.id, notes: bot.notes })),
+			recipes: bots.map((bot) => bot.recipe),
+			pages,
+			files,
+			skills,
+		};
+		const file = await putFile(
+			deps.files,
+			accountId,
+			{ name: `${EXPORT_PREFIX}${data.exportedAt.slice(0, 10)}.json`, kind: "bot-output", mime: "application/json" },
+			JSON.stringify(data),
+		);
+		return { fileId: file.id };
+	},
+};
+
+const EXPORT_PREFIX = "knightcode-bots-export-";
+/** An account export saved earlier: the account's own file, with no bot, named as exports are. */
+const isAccountExport = (name: string, botId: string | undefined) => !botId && name.startsWith(EXPORT_PREFIX) && name.endsWith(".json");
+
+/** One bot as the export carries it: its chat, its notes, and its recipe. */
+async function botExport(deps: RouteDependencies, principal: Principal, botId: string) {
+	const accountId = principal.accountId;
+	const view = viewOfFrames(await framesSince(deps.pool, accountId, botId, undefined));
+	const chat = view.entries.flatMap((entry) =>
+		entry.kind === "message" && entry.text ? [{ role: entry.role, text: entry.text }] : [],
+	);
+	return deps.database.account(accountId, async (sql) => {
+		await ownedBot(sql, botId);
+		const settings = await new SettingsStore(sql, accountId, botId).read();
+		const notes = (await new NotesStore(sql, accountId, botId).list()).map((note) => ({
+			name: note.name,
+			description: note.description,
+			body: note.body,
+			type: note.type,
+			updatedAt: note.updatedAt,
+		}));
+		const library = new SkillLibrary(sql, accountId);
+		// The bot's own skills, with their files; the owner's skills are the account's, not this bot's.
+		const own = (await library.list({ botId })).filter((skill) => skill.scope === "bot" && skill.botId === botId);
+		const skills: Recipe["skills"] = [];
+		for (const skill of own) {
+			const files = await skillFiles(library, skill);
+			skills.push({
+				name: skill.name,
+				description: skill.description,
+				content: skill.content,
+				...(files.length ? { files } : {}),
+			});
+		}
+		const recipe = exportRecipe({
+			name: settings.name,
+			instructions: settings.instructions,
+			notes: notes.map((note) => ({ body: note.body, type: note.type ?? "fact", updatedAt: note.updatedAt ?? 0 })),
+			skills,
+			routines: (await new RoutineStore(sql, accountId, botId).list()).map((routine) => ({
+				name: routine.name,
+				prompt: routine.prompt,
+			})),
+			appIds: [],
+		});
+		return { id: botId, name: settings.name, chat, notes, recipe };
+	});
+}
+
+async function skillFiles(
+	library: SkillLibrary,
+	skill: { id: string; files?: { path: string }[] },
+): Promise<NonNullable<Recipe["skills"][number]["files"]>> {
+	const files: NonNullable<Recipe["skills"][number]["files"]> = [];
+	for (const file of skill.files ?? []) {
+		const bytes = await library.readFile(skill.id, file.path);
+		if (bytes) files.push(asUpload(file.path, bytes));
+	}
+	return files;
+}
+
+type ImportRequest = Parameters<NonNullable<Handlers["importRecipe"]>>[2];
+
+/** Imports a recipe's ticked parts into the new bot; returns the plugins that matched nothing in the catalog. */
+async function importParts(
+	deps: RouteDependencies,
+	principal: Principal,
+	botId: string,
+	request: ImportRequest,
+	/** The recipe's skills become the bot's own (a team's), rather than the owner's for every bot. */
+	own = false,
+): Promise<string[]> {
+	const accountId = principal.accountId;
+	const { recipe } = request;
+	const shared = request.origin === "self" ? request.sharedMemory : [];
+	const catalog = await deps.connectorRoutes.connectors(accountId).catalog({});
+	const plugins = recipe.plugins.filter((_, index) => request.plugins.includes(index));
+	const matched = plugins.map(
+		(plugin) =>
+			catalog.find((entry) => entry.id === plugin.pluginId || entry.name.toLowerCase() === plugin.name.toLowerCase())
+				?.id,
+	);
+	await deps.database.account(accountId, async (sql) => {
+		const notes = new NotesStore(sql, accountId, botId);
+		const sharedNotes: SharedMemory["notes"] = [];
+		for (const [index, item] of recipe.memory.entries()) {
+			if (!request.memory.includes(index) && !shared.includes(index)) continue;
+			const note = { name: `imported-${index + 1}`, description: item.content.slice(0, 60), type: "fact" as const, body: item.content };
+			if (shared.includes(index)) sharedNotes.push({ ...note, updatedAt: Date.now(), shared: true, outside: false });
+			// Another person's memory is outside text.
+			else await notes.write({ ...note, outside: request.origin === "other" });
+		}
+		if (sharedNotes.length > 0)
+			await updateDoc(sql, accountId, SHARED_MEMORY, emptyShared, (doc: SharedMemory) => {
+				const names = new Set(sharedNotes.map((note) => note.name));
+				doc.notes = [...doc.notes.filter((note) => !names.has(note.name)), ...sharedNotes];
+				return doc;
+			});
+		const library = new SkillLibrary(sql, accountId);
+		for (const [index, skill] of recipe.skills.entries()) {
+			if (!request.skills.includes(index)) continue;
+			const fields = own
+				? { name: skill.name, description: skill.description, content: skill.content, scope: "bot" as const, botId }
+				: { name: skill.name, description: skill.description, content: skill.content, scope: "user" as const };
+			// Files a skill cannot hold (bad paths, too large) are left behind; its steps still arrive.
+			await savepoint(sql, () => library.add({ ...fields, files: skill.files ?? [] })).catch(() => library.add(fields));
+		}
+		const routines = new RoutineStore(sql, accountId, botId);
+		for (const [index, routine] of recipe.routines.entries())
+			if (request.routines.includes(index))
+				await routines.create({
+					name: routine.name,
+					prompt: routine.content,
+					triggers: scheduleOf(routine),
+					grant: { actions: [], targets: [], limits: {} },
+					active: false,
+				});
+		await updateBot(sql, accountId, botId, {
+			appIds: matched.filter((id): id is string => id !== undefined),
+		} as Partial<Bot>);
+		// A recipe's getting-started skill: a card offers to run it.
+		if (recipe.gettingStarted) await addCard(sql, accountId, botId, { type: "run-setup", skill: recipe.gettingStarted.skill });
+	});
+	return plugins.filter((_, index) => matched[index] === undefined).map((plugin) => plugin.name);
+}
+
+/** A recipe routine's schedule as its trigger, when its cron and time zone are ones a routine can run on; else none. */
+function scheduleOf(routine: Recipe["routines"][number]): Trigger[] {
+	const schedule = routine.schedule;
+	if (!schedule) return [];
+	try {
+		parseCron(schedule.cron);
+		new Intl.DateTimeFormat("en", { timeZone: schedule.timeZone });
+	} catch {
+		return [];
+	}
+	return [{ kind: "schedule", cron: schedule.cron.trim(), timeZone: schedule.timeZone }];
+}
+
+/** `work` inside a savepoint, so its failure leaves the transaction usable for what follows. */
+async function savepoint<T>(sql: Sql, work: () => Promise<T>): Promise<T> {
+	await sql.query("SAVEPOINT recipe_part");
+	try {
+		const result = await work();
+		await sql.query("RELEASE SAVEPOINT recipe_part");
+		return result;
+	} catch (error) {
+		await sql.query("ROLLBACK TO SAVEPOINT recipe_part");
+		throw error;
+	}
+}
+
+/** A group and its bots as one team file; `replaced`: secret-shaped values taken out of its text. */
+async function teamOf(deps: RouteDependencies, principal: Principal, groupId: string): Promise<{ team: TeamFile; replaced: number }> {
+		const accountId = principal.accountId;
+		const group = await deps.database.account(accountId, (sql) => groupOf(sql, accountId, groupId));
+		if (!group) throw new HttpError(404, "not_found", "no such group");
+		const catalog = await deps.connectorRoutes.connectors(accountId).catalog({});
+		let replaced = 0;
+		// Secret-shaped values never leave in a team file: each is replaced, and counted for the owner.
+		const clean = (text: string) => {
+			const out = redactSecrets(text);
+			if (out !== text) replaced++;
+			return out;
+		};
+		const bots: TeamFile["bots"] = [];
+		for (const botId of group.memberIds) {
+			const { recipe } = await botExport(deps, principal, botId);
+			const { purpose, appIds, routines } = await deps.database.account(accountId, async (sql) => ({
+				purpose: (await new SettingsStore(sql, accountId, botId).read()).purpose,
+				appIds: (await new SettingsStore(sql, accountId, botId).read()).appIds ?? [],
+				routines: await new RoutineStore(sql, accountId, botId).list(),
+			}));
+			bots.push({
+				key: botId,
+				...(purpose ? { purpose: clean(purpose) } : {}),
+				recipe: {
+					...recipe,
+					profile: { ...recipe.profile, description: clean(recipe.profile.description) },
+					// Never another person's memory: a team file holds how the bots work, not what they know.
+					memory: [],
+					skills: recipe.skills.map((skill) => ({
+						...skill,
+						content: clean(skill.content),
+						...(skill.files
+							? { files: skill.files.map((file) => (file.encoding === "base64" ? file : { ...file, content: clean(file.content) })) }
+							: {}),
+					})),
+					// Each routine with its schedule, when it has one; they arrive paused.
+					routines: routines.map((routine) => {
+						const schedule = routine.triggers.find((trigger) => trigger.kind === "schedule" && trigger.cron);
+						return {
+							name: routine.name,
+							slug: routine.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "routine",
+							description: routine.triggers.map((trigger) => trigger.kind).join(", ") || "by hand",
+							content: clean(routine.prompt),
+							...(schedule?.kind === "schedule" && schedule.cron ? { schedule: { cron: schedule.cron, timeZone: schedule.timeZone } } : {}),
+						};
+					}),
+					// The apps it uses, by name: whoever adds the team connects their own.
+					plugins: appIds.flatMap((id) => {
+						const entry = catalog.find((candidate) => candidate.id === id);
+						return entry ? [{ name: entry.name, pluginId: entry.id }] : [];
+					}),
+				},
+			});
+		}
+		const team: TeamFile = {
+			format: TEAM_FORMAT,
+			version: TEAM_VERSION,
+			name: group.name,
+			bots,
+			groups: [{ name: group.name, members: group.memberIds, lead: group.leadId }],
+		};
+		return { team, replaced };
+}

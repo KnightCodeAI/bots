@@ -5,9 +5,9 @@ STAGED_FILES=$(git diff --cached --name-only)
 
 bun run scripts/check-lockfile-commit.ts || exit 1
 
-# Run the static checks CI runs (formatting and type checking)
-echo "Running formatting and type checking..."
-if ! bun run format --log-level warn || ! bun run check-types; then
+# Run the static checks CI runs (formatting, lint, structure, migrations and type checking)
+echo "Running formatting, lint and type checking..."
+if ! bun run format --log-level warn || ! bun run lint || ! bun run check:structure || ! bun run check:migrations || ! bun run check-types; then
   echo "Checks failed. Please fix the errors before committing."
   exit 1
 fi

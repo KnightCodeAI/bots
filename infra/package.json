@@ -1,0 +1,20 @@
+{
+	"name": "@bots/infra",
+	"version": "0.1.0",
+	"private": true,
+	"description": "KnightCode Bots' deployment: the migrate entry point, the image build, compose and the Railway template",
+	"type": "module",
+	"scripts": {
+		"build": "node build.ts",
+		"test": "vitest --run"
+	},
+	"dependencies": {
+		"@bots/adapters": "workspace:*",
+		"@bots/db": "workspace:*",
+		"@bots/core": "workspace:*"
+	},
+	"devDependencies": {
+		"ws": "8.21.3",
+		"@types/ws": "8.18.2"
+	}
+}

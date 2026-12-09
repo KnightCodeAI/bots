@@ -1,0 +1,25 @@
+{
+	"name": "@bots/evals",
+	"version": "0.1.0",
+	"private": true,
+	"description": "KnightCode Bots' capability evals: scenarios against fake apps, graded by what changed",
+	"type": "module",
+	"scripts": {
+		"evals": "node --experimental-strip-types src/cli.ts",
+		"test": "vitest --run"
+	},
+	"dependencies": {
+		"@knightcode/ai": "workspace:*",
+		"@bots/adapters": "workspace:*",
+		"@bots/core": "workspace:*",
+		"@bots/db": "workspace:*",
+		"@bots/protocol": "workspace:*",
+		"@knightcode/chord": "workspace:*",
+		"@knightcode/durable": "workspace:*",
+		"pg": "8.23.1"
+	},
+	"devDependencies": {
+		"@types/pg": "8.23.1",
+		"vitest": "4.1.12"
+	}
+}
