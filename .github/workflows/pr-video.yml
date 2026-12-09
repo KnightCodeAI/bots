@@ -1,7 +1,9 @@
 name: PR video
 
 # Records the journey a PR names in a ```journey block under `## Video` (see the record-evidence skill), so the video
-# shows only what the PR changed, and links it in a comment on the PR. Editing the description records it again.
+# shows only what the PR changed, and shows it in a comment on the PR: a GIF that plays in place, and the .webm.
+# Editing the description records it again. `record` runs the PR's code and can only read; `publish` runs none of it
+# and holds the write access.
 on:
   pull_request:
     branches: [main]
@@ -18,7 +20,10 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pull-requests: write
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      artifact-url: ${{ steps.upload.outputs.artifact-url }}
+      recorded: ${{ steps.record.outcome }}
     steps:
       - name: Find the journey
         id: journey
@@ -56,10 +61,11 @@ jobs:
           cd apps/web && bunx playwright install --with-deps chromium ffmpeg
 
       - name: Record the journey
+        id: record
         if: steps.journey.outputs.found
         run: node .agents/skills/record-evidence/scripts/journey.ts "$RUNNER_TEMP/pr-body.md" .verify/evidence/pr/journey.webm
 
-      # One file, not zipped, so the link opens the video itself.
+      # One file, not zipped. GitHub serves it as a download; the GIF below is what plays in the PR.
       - name: Upload the video
         id: upload
         if: ${{ !cancelled() && steps.journey.outputs.found && hashFiles('.verify/evidence/pr/journey.webm') != '' }}
@@ -69,21 +75,63 @@ jobs:
           archive: false
           retention-days: 30
 
-      # ponytail: a fork's PR gets a read-only token, so it has the video in the run but no comment. A workflow_run
-      # workflow that comments from the base repository covers forks once outside PRs arrive.
-      - name: Link the video on the PR
-        if: ${{ !cancelled() && steps.upload.outputs.artifact-url && github.event.pull_request.head.repo.full_name == github.repository }}
+  # ponytail: a fork's PR gets a read-only token, so it has the video in the run but no comment. A workflow_run
+  # workflow that publishes from the base repository covers forks once outside PRs arrive. The pr-videos branch only
+  # grows; delete it now and then (open PRs record again on their next push or edit).
+  publish:
+    needs: record
+    if: ${{ !cancelled() && needs.record.outputs.artifact-id && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Download the video
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.record.outputs.artifact-id }}
+          path: video
+
+      - name: Make a GIF that plays in the PR
+        run: |
+          command -v ffmpeg > /dev/null || { sudo apt-get update -q && sudo apt-get install -yq ffmpeg; }
+          webm=$(find video -name '*.webm' | head -1)
+          ffmpeg -hide_banner -loglevel error -i "$webm"             -vf "fps=12,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle"             -loop 0 journey.gif
+
+      # Each commit's GIF at its own path, so a new one never shows an old cached image.
+      - name: Push it to the pr-videos branch
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
-          URL: ${{ steps.upload.outputs.artifact-url }}
-          OUTCOME: ${{ job.status }}
+        run: |
+          git init -q pub && cd pub
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          publish() {
+            if git fetch -q --depth 1 origin pr-videos; then git checkout -q -f -B pr-videos FETCH_HEAD; else git checkout -q --orphan pr-videos; fi
+            mkdir -p "pr-$PR" && cp ../journey.gif "pr-$PR/$SHA.gif" && git add "pr-$PR/$SHA.gif"
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com"               commit -qm "chore(bots): video for #$PR at ${SHA:0:7}" || true
+            git push -q origin HEAD:pr-videos
+          }
+          # Another PR may push in between: start again from the new tip.
+          publish || publish || publish
+
+      - name: Show it on the PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          URL: ${{ needs.record.outputs.artifact-url }}
+          RECORDED: ${{ needs.record.outputs.recorded }}
         run: |
           note=""
-          if [ "$OUTCOME" != "success" ]; then note=" The journey failed partway; the video ends where it stopped."; fi
-          body="**Video of this PR's journey** at ${SHA:0:7}: [journey.webm]($URL) (opens for anyone signed in with access to this repository).${note}
+          if [ "$RECORDED" != "success" ]; then note="
 
-          Recorded from the \`journey\` block under \`## Video\`; edit the description to record it again."
+          The journey failed partway; the video ends where it stopped."; fi
+          body="**Video of this PR's journey** at ${SHA:0:7}:
+
+          ![The journey named under Video](https://github.com/${GITHUB_REPOSITORY}/blob/pr-videos/pr-${PR}/${SHA}.gif?raw=true)
+
+          Full quality: [journey.webm]($URL) (downloads). Recorded from the \`journey\` block under \`## Video\`; edit the description to record it again.${note}"
           gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --edit-last --create-if-none --body "$body"
           echo "Video: $URL" >> "$GITHUB_STEP_SUMMARY"

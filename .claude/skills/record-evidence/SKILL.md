@@ -23,9 +23,9 @@ fill --role searchbox --value "git"
 The steps are `goto`, `click`, `fill`, `press` and `wait`, with the driver's flags (see the `verify-bots` skill and
 its `features/` map for the roles and names). A first `goto` opens the app on that page before recording starts.
 
-The `pr-video` workflow (`.github/workflows/pr-video.yml`) records exactly these steps on the fake backend, uploads
-the `.webm`, and comments on the PR with its link. Editing the description records it again. A PR from a fork gets
-the video in the run, without the comment.
+The `pr-video` workflow (`.github/workflows/pr-video.yml`) records exactly these steps on the fake backend and
+comments on the PR with a GIF of them that plays in place (kept on the `pr-videos` branch) and a link to the full
+`.webm`. Editing the description records it again. A PR from a fork gets the video in the run, without the comment.
 
 ## See the same video before you push
 
