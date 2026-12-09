@@ -46,6 +46,20 @@ describe("exports", () => {
 	});
 });
 
+// Found by Bombadil: a seeded page listed versions 1 to N that the fake never held, and opening one threw.
+describe("page versions", () => {
+	it("lists only versions that open, the bot's first and the owner's after", async () => {
+		const { api } = client();
+		const page = await api.getPage({ id: "roadmap" });
+		await api.updatePage({ id: "roadmap", baseVersion: page.version, pinned: !page.pinned });
+		const { versions } = await api.listPageVersions({ id: "roadmap" });
+		expect(versions.map((v) => v.version)).toEqual([page.version + 1, page.version]);
+		expect(versions.map((v) => v.author)).toEqual(["user", page.ownerBotId]);
+		for (const { version } of versions)
+			expect((await api.getPageVersion({ id: "roadmap", version: String(version) })).version).toBe(version);
+	});
+});
+
 describe("provider enrollment", () => {
 	it("accepts an enrollment token once", async () => {
 		const { api } = client();

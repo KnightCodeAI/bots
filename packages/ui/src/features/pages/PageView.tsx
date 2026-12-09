@@ -37,24 +37,19 @@ export function PageView({ pageId }: { pageId: string }) {
 	if (!page) return <div className="kb-view" />;
 	const shown = version ?? page;
 	const owner = bots?.bots.find((b) => b.id === page.ownerBotId);
+	/** A page action that failed says so, rather than failing silently. */
+	const failed = (text: string) => (cause: unknown) =>
+		toast({ text, detail: cause instanceof Error ? cause.message : undefined, tone: "error" });
 	const save = (patch: { pinned?: boolean }) =>
 		void store.api.updatePage({ id: page.id, baseVersion: page.version, ...patch }).then((next) => {
 			store.set(key, () => next);
 			store.reload("pages");
-		});
-	const exportAs = async (format: "markdown" | "pdf") => {
-		try {
-			const { fileId } = await store.api.exportPage({ id: page.id, format });
-			const { url } = await store.api.getFile({ id: fileId });
-			window.open(url, "_blank", "noopener");
-		} catch (cause) {
-			toast({
-				text: "The page could not be exported",
-				detail: cause instanceof Error ? cause.message : undefined,
-				tone: "error",
-			});
-		}
-	};
+		}, failed("The page could not be saved"));
+	const exportAs = (format: "markdown" | "pdf") =>
+		store.api
+			.exportPage({ id: page.id, format })
+			.then(({ fileId }) => store.api.getFile({ id: fileId }))
+			.then(({ url }) => void window.open(url, "_blank", "noopener"), failed("The page could not be exported"));
 	return (
 		<div className="kb-view kb-page">
 			<div className="kb-view__inner">
@@ -87,7 +82,9 @@ export function PageView({ pageId }: { pageId: string }) {
 										onSelect={() =>
 											v.version === page.version
 												? setVersion(undefined)
-												: void store.api.getPageVersion({ id: page.id, version: String(v.version) }).then(setVersion)
+												: void store.api
+														.getPageVersion({ id: page.id, version: String(v.version) })
+														.then(setVersion, failed(`Version ${v.version} could not be opened`))
 										}
 									>
 										{/* The author is "user" or a bot's id: the menu names them. */}
@@ -118,10 +115,13 @@ export function PageView({ pageId }: { pageId: string }) {
 							type="button"
 							className="kb-link-button"
 							onClick={() =>
-								void store.api.restorePageVersion({ id: page.id, version: String(version.version) }).then((next) => {
-									store.set(key, () => next);
-									setVersion(undefined);
-								})
+								void store.api.restorePageVersion({ id: page.id, version: String(version.version) }).then(
+									(next) => {
+										store.set(key, () => next);
+										setVersion(undefined);
+									},
+									failed(`Version ${version.version} could not be restored`),
+								)
 							}
 						>
 							Restore it
