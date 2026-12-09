@@ -2,7 +2,7 @@
 // order. Bombadil (https://github.com/antithesishq/bombadil) explores the app at random and reports the first state
 // that breaks one, with the actions that led there. CI runs it (`bombadil` in .github/workflows/ci.yml); see
 // apps/web/bombadil/README.md to run it yourself. Bombadil bundles this file itself; nothing here type-checks it.
-import { always, eventually, extract, now } from "@antithesishq/bombadil";
+import { always, eventually, extract, next, now } from "@antithesishq/bombadil";
 import { isAction } from "@antithesishq/bombadil/actions";
 import { lastAction } from "@antithesishq/bombadil/browser/defaults/actions";
 
@@ -24,13 +24,15 @@ const streaming = extract((state: State) =>
 const rendered = extract((state: State) => (state.document.getElementById("root")?.childElementCount ?? 0) > 0);
 
 /**
- * Every link and button leads somewhere real: a click never lands on the not-found screen. Only clicks count: the fake
- * backend starts over on a reload, so reloading a bot made in this session finds nothing, as it should.
+ * Every link and button leads somewhere real: a click never takes a real page to the not-found screen. Only that step
+ * counts: the fake backend starts over on a reload, so a reload, or going back to a bot made before it, finds nothing,
+ * as it should, and a click on that screen did not cause it.
  */
-export const noDeadLinks = always(() => {
+const clickedIntoNothing = () => {
 	const action = lastAction.current;
-	return !(action !== null && isAction(action, "Click") && nothingHere.current);
-});
+	return action !== null && isAction(action, "Click") && nothingHere.current;
+};
+export const noDeadLinks = always(now(() => !nothingHere.current).implies(next(() => !clickedIntoNothing())));
 
 /** The app never stays blank: whatever happened, within 10 seconds it shows something again. */
 export const neverStaysBlank = always(eventually(() => rendered.current).within(10, "seconds"));
