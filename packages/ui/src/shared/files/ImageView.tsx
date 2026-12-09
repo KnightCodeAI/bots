@@ -17,8 +17,8 @@ export function useFileUrl(file: FileRef): string | undefined {
 /** A file's download URL, whether getting it failed, and a way to ask again. */
 function useFileLoad(file: FileRef): { url?: string; failed: boolean; retry: () => void } {
 	const store = useStore();
-	const { data, error, retry } = usePromise(() => store.api.getFile({ id: file.id }), [store, file.id]);
-	return { url: data?.url, failed: error !== undefined, retry };
+	const { data, error, loading, retry } = usePromise(() => store.api.getFile({ id: file.id }), [store, file.id]);
+	return { url: loading ? undefined : data?.url, failed: error !== undefined, retry };
 }
 
 /** One image, inline; pressing it opens it full screen. */
