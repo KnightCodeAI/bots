@@ -14,8 +14,22 @@ import {
 } from "../support.ts";
 
 export function connectorHandlers(ctx: FakeContext, handlers: Handlers) {
-	const { vars, state, newId, now, skillFiles, skillRevisions, fileSize, withFiles, hub, find, bot, slug, startRun } =
-		ctx;
+	const {
+		markOnboarding,
+		vars,
+		state,
+		newId,
+		now,
+		skillFiles,
+		skillRevisions,
+		fileSize,
+		withFiles,
+		hub,
+		find,
+		bot,
+		slug,
+		startRun,
+	} = ctx;
 	return {
 		// Connectors
 		listCatalog: ({ q, category }) => {
@@ -42,6 +56,7 @@ export function connectorHandlers(ctx: FakeContext, handlers: Handlers) {
 			if (entry.connection?.status !== "connected")
 				for (const one of state.bots) if (!one.appIds.includes(appId)) one.appIds = [...one.appIds, appId];
 			entry.connection = { status: "connected", connectedAt: now() };
+			markOnboarding("app");
 			if (skills)
 				for (const skill of entry.skills)
 					if (!state.skills.some((s) => s.appId === appId && s.name === skill.name))

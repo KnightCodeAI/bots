@@ -221,3 +221,17 @@ describe("creating a bot from a template", () => {
 		expect(routines.map((r) => [r.name, r.active])).toEqual([["Daily briefing", false]]);
 	});
 });
+
+describe("onboarding", () => {
+	it("ticks each step when the user does it", async () => {
+		const { api } = client();
+		const done = async () => (await api.getOnboarding({})).items.filter((item) => item.done).map((item) => item.id);
+		expect(await done()).toEqual([]);
+		await api.connectProvider({ provider: "fake", apiKey: "sk-test" });
+		await api.createBot({ name: "Helper" });
+		await api.connectApp({ appId: "sentry", skills: false });
+		await api.updateApprovalSettings({});
+		await api.linkSlackDms({});
+		expect(await done()).toEqual(["providers", "bot", "app", "approvals", "chat-app"]);
+	});
+});

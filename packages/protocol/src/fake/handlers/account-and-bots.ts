@@ -9,6 +9,7 @@ import { FakeHttpError, type Handlers, defined } from "../support.ts";
 
 export function accountHandlers(ctx: FakeContext, handlers: Handlers) {
 	const {
+		markOnboarding,
 		state,
 		enrollments,
 		newId,
@@ -158,6 +159,7 @@ export function accountHandlers(ctx: FakeContext, handlers: Handlers) {
 			const live = state.providers.find((p) => p.provider === provider);
 			if (!live) throw new FakeHttpError(404, "not_found", `no provider ${provider}`);
 			live.status = "connected";
+			markOnboarding("providers");
 			return live;
 		},
 		beginEnrollment: ({ provider }) => {
@@ -232,6 +234,7 @@ export function accountHandlers(ctx: FakeContext, handlers: Handlers) {
 					grant: { actions: [], targets: [], limits: {} },
 					active: false,
 				});
+			markOnboarding("bot");
 			return created;
 		},
 		getBot: ({ botId }) => bot(botId),
