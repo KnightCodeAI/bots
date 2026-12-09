@@ -458,84 +458,11 @@
 	"packages/ui/src/features/usage/UsageChart.tsx": {
 		"bots(no-raw-effects)": 3
 	},
-	"packages/ui/src/primitives/Combobox.tsx": {
-		"react(immutability)": 1
-	},
-	"packages/ui/src/primitives/CopyButton.tsx": {
-		"bots(no-raw-effects)": 3
-	},
-	"packages/ui/src/primitives/RadioGroup.tsx": {
-		"bots(no-raw-effects)": 1
-	},
-	"packages/ui/src/primitives/Slider.tsx": {
-		"bots(no-raw-effects)": 3
-	},
-	"packages/ui/src/primitives/Tabs.tsx": {
-		"bots(no-raw-effects)": 1,
-		"react(immutability)": 1
-	},
-	"packages/ui/src/primitives/Toast.tsx": {
-		"bots(no-raw-effects)": 5,
-		"react-hooks(exhaustive-deps)": 1,
-		"react(immutability)": 1,
-		"react(set-state-in-effect)": 1
-	},
-	"packages/ui/src/primitives/avatar/BotAvatar.tsx": {
-		"bots(no-raw-effects)": 4
-	},
-	"packages/ui/src/primitives/avatar/BotAvatarView.tsx": {
-		"bots(no-raw-effects)": 2,
-		"react(refs)": 1
-	},
-	"packages/ui/src/primitives/avatar/driver.ts": {
-		"bots(no-raw-effects)": 4
-	},
-	"packages/ui/src/primitives/layer.tsx": {
-		"bots(no-raw-effects)": 4,
-		"react(set-state-in-effect)": 1
-	},
-	"packages/ui/src/shared/UsageCaps.tsx": {
-		"bots(no-raw-effects)": 1,
-		"react(set-state-in-effect)": 1
-	},
-	"packages/ui/src/shared/VoiceChoices.tsx": {
-		"bots(no-raw-effects)": 1
-	},
-	"packages/ui/src/shared/files/FilePreview.tsx": {
-		"bots(no-raw-effects)": 1
-	},
-	"packages/ui/src/shared/files/ImageView.tsx": {
-		"bots(no-raw-effects)": 1
-	},
-	"packages/ui/src/shared/models/ModelPicker.tsx": {
-		"bots(no-raw-effects)": 4,
-		"react-hooks(exhaustive-deps)": 1,
-		"react(set-state-in-effect)": 1
-	},
-	"packages/ui/src/shared/pages/PageFrame.tsx": {
-		"bots(no-raw-effects)": 1,
-		"react-hooks(exhaustive-deps)": 1
-	},
-	"packages/ui/src/shared/rich/Chart.tsx": {
-		"react(immutability)": 1
-	},
-	"packages/ui/src/shared/rich/Markdown.tsx": {
-		"bots(no-raw-effects)": 3
-	},
-	"packages/ui/src/shared/rich/MathTex.tsx": {
-		"bots(no-raw-effects)": 1
-	},
-	"packages/ui/src/shared/rich/Mermaid.tsx": {
-		"bots(no-raw-effects)": 1
-	},
 	"packages/ui/src/shared/rich/copy-text.ts": {
 		"unicorn(prefer-string-starts-ends-with)": 1
 	},
 	"packages/ui/src/shared/rich/reply-pieces.ts": {
 		"eslint(no-misleading-character-class)": 2
-	},
-	"packages/ui/src/shared/routines/RoutineRun.tsx": {
-		"bots(no-raw-effects)": 1
 	},
 	"packages/ui/src/shell/CommandK.tsx": {
 		"bots(no-raw-effects)": 3,

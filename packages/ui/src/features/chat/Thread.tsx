@@ -8,7 +8,7 @@ import { getPrefs, usePref } from "../../framework/prefs.ts";
 import { navigate, setViewParam, useViewParam } from "../../framework/routes.ts";
 import { heardIn, useVoicePrefs } from "../../framework/voice-prefs.ts";
 import { BotAvatar, EMOJI_REACTIONS, threadState } from "../../primitives/avatar/BotAvatar.tsx";
-import type { AvatarState } from "../../primitives/avatar/sequencer.ts";
+import type { AvatarState } from "../../framework/avatar/sequencer.ts";
 import { Button } from "../../primitives/Button.tsx";
 import {
 	ArrowDown,

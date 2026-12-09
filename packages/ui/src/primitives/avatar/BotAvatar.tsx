@@ -1,10 +1,10 @@
 // Which state an avatar shows for what the app knows (a bot's status, a live thread, a computer), the reactions it
 // plays to what the user does, and the bot avatar that keeps itself current.
 import type { Bot, ComputerState, ConversationView } from "@bots/protocol";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { BotAvatarView, type BotAvatarViewProps } from "./BotAvatarView.tsx";
-import type { AvatarReaction } from "./driver.ts";
-import type { AvatarState } from "./sequencer.ts";
+import type { AvatarReaction } from "../../framework/avatar/driver.ts";
+import type { AvatarState } from "../../framework/avatar/sequencer.ts";
 
 /** A bot's own state: asleep, waiting on the user, working, or at rest. */
 export function botState(bot: Pick<Bot, "status" | "needsYou">): AvatarState {
@@ -91,19 +91,6 @@ export function useAvatarReaction(): [AvatarReaction | undefined, (state: Avatar
 	return [reaction, react];
 }
 
-/** True for `ms` after the last poke (the user typing, say); re-renders only when it turns on or off. */
-export function useMoment(ms = 1500): [boolean, () => void] {
-	const [isOn, setOn] = useState(false);
-	const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-	useEffect(() => () => clearTimeout(timer.current), []);
-	const poke = useCallback(() => {
-		setOn(true);
-		clearTimeout(timer.current);
-		timer.current = setTimeout(() => setOn(false), ms);
-	}, [ms]);
-	return [isOn, poke];
-}
-
 export interface BotAvatarProps extends Omit<BotAvatarViewProps, "shape" | "color" | "state"> {
 	bot: Bot;
 	/** Shown instead of the bot's own state (a thread's, say). */
@@ -113,11 +100,11 @@ export interface BotAvatarProps extends Omit<BotAvatarViewProps, "shape" | "colo
 /** A bot's avatar in its live state, calling out when a new message from it arrives. */
 export function BotAvatar({ bot, state, reaction, ...props }: BotAvatarProps) {
 	const [arrival, react] = useAvatarReaction();
-	const unread = useRef(bot.unread);
-	useEffect(() => {
-		if (bot.unread > unread.current) react("notifying");
-		unread.current = bot.unread;
-	}, [bot.unread, react]);
+	const [unread, setUnread] = useState(bot.unread);
+	if (bot.unread !== unread) {
+		setUnread(bot.unread);
+		if (bot.unread > unread) react("notifying");
+	}
 	const latest = reaction && (!arrival || reaction.key > arrival.key) ? reaction : arrival;
 	// An uploaded picture stands in for the drawn face (no live states).
 	if (bot.avatar.imageId)

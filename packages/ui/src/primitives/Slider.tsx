@@ -1,6 +1,7 @@
 // A horizontal slider whose thumb squashes and stretches with drag speed (up to about 1.3 x 0.85 at a quick drag) and
 // springs back round on release.
-import { type KeyboardEvent, type PointerEvent, useEffect, useRef } from "react";
+import { type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
+import { useAnimationFrame } from "../framework/hooks.ts";
 import { cx } from "./cx.ts";
 
 export interface SliderProps {
@@ -24,41 +25,44 @@ const MAX_STRETCH = 0.32;
 const STIFFNESS = 520;
 const DAMPING = 24;
 
+const stretch = (blob: HTMLElement | null, transform: string) => {
+	if (blob) blob.style.transform = transform;
+};
+
 /** Runs the squash-and-stretch spring on `blob` from the thumb's on-screen motion. */
 function useSquash(thumb: React.RefObject<HTMLDivElement | null>, blob: React.RefObject<HTMLSpanElement | null>) {
-	const state = useRef({ dragging: false, frame: 0, x: 0, t: 0, s: 0, v: 0, target: 0 });
+	const state = useRef({ dragging: false, x: 0, t: 0, s: 0, v: 0, target: 0 });
+	const [moving, setMoving] = useState(false);
 	const kick = () => {
+		if (moving) return;
 		const st = state.current;
-		if (st.frame) return;
 		st.t = performance.now();
 		st.x = thumb.current?.getBoundingClientRect().left ?? 0;
-		const tick = (now: number) => {
-			const dt = Math.min(32, now - st.t) || 16;
-			const x = thumb.current?.getBoundingClientRect().left ?? st.x;
-			const speed = Math.abs(x - st.x) / dt;
-			st.x = x;
-			st.t = now;
-			const goal = st.dragging ? Math.min(MAX_STRETCH, speed * STRETCH_PER_SPEED) : 0;
-			// Ease the goal itself so one fast frame does not jolt the thumb.
-			st.target += (goal - st.target) * 0.35;
-			const accel = STIFFNESS * (st.target - st.s) - DAMPING * st.v;
-			st.v += (accel * dt) / 1000;
-			st.s += (st.v * dt) / 1000;
-			const sx = 1 + st.s;
-			if (blob.current) blob.current.style.transform = `scale(${sx}, ${sx ** -0.65})`;
-			const resting = !st.dragging && Math.abs(st.s) < 0.002 && Math.abs(st.v) < 0.01;
-			if (resting) {
-				if (blob.current) blob.current.style.transform = "";
-				st.frame = 0;
-				st.s = 0;
-				st.v = 0;
-				return;
-			}
-			st.frame = requestAnimationFrame(tick);
-		};
-		st.frame = requestAnimationFrame(tick);
+		setMoving(true);
 	};
-	useEffect(() => () => cancelAnimationFrame(state.current.frame), []);
+	useAnimationFrame((now) => {
+		const st = state.current;
+		const dt = Math.min(32, now - st.t) || 16;
+		const x = thumb.current?.getBoundingClientRect().left ?? st.x;
+		const speed = Math.abs(x - st.x) / dt;
+		st.x = x;
+		st.t = now;
+		const goal = st.dragging ? Math.min(MAX_STRETCH, speed * STRETCH_PER_SPEED) : 0;
+		// Ease the goal itself so one fast frame does not jolt the thumb.
+		st.target += (goal - st.target) * 0.35;
+		const accel = STIFFNESS * (st.target - st.s) - DAMPING * st.v;
+		st.v += (accel * dt) / 1000;
+		st.s += (st.v * dt) / 1000;
+		const sx = 1 + st.s;
+		stretch(blob.current, `scale(${sx}, ${sx ** -0.65})`);
+		const resting = !st.dragging && Math.abs(st.s) < 0.002 && Math.abs(st.v) < 0.01;
+		if (!resting) return;
+		stretch(blob.current, "");
+		st.s = 0;
+		st.v = 0;
+		setMoving(false);
+		return false;
+	}, moving);
 	return {
 		start: () => {
 			state.current.dragging = true;

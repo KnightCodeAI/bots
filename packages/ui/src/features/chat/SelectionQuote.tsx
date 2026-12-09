@@ -2,7 +2,7 @@
 import { type RefObject, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Quote } from "../../primitives/icons/index.ts";
-import { useLayer } from "../../primitives/layer.tsx";
+import { useLayer } from "../../framework/layer.tsx";
 
 type Shown = { text: string; x: number; y: number; below: boolean };
 

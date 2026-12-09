@@ -2,7 +2,7 @@
 // computer's own voices first (the default, free, no key), then each speech service's voices once the owner added its
 // key. Each service has a row: Add key opens a field (the key is checked by the service before it is kept), Remove
 // forgets it.
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
 	ALL_BOTS,
 	ownVoicePrefs,
@@ -17,6 +17,7 @@ import { Input } from "../primitives/Input.tsx";
 import { Select } from "../primitives/Select.tsx";
 import { useToast } from "../primitives/Toast.tsx";
 import { useResource, useStore } from "../client/store.ts";
+import { useEventListener } from "../framework/hooks.ts";
 
 const SYSTEM_DEFAULT = "system";
 
@@ -25,13 +26,9 @@ function useComputerVoices(): SpeechSynthesisVoice[] {
 	const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() =>
 		typeof speechSynthesis === "undefined" ? [] : speechSynthesis.getVoices(),
 	);
-	useEffect(() => {
-		if (typeof speechSynthesis === "undefined") return;
-		const update = () => setVoices(speechSynthesis.getVoices());
-		update();
-		speechSynthesis.addEventListener("voiceschanged", update);
-		return () => speechSynthesis.removeEventListener("voiceschanged", update);
-	}, []);
+	useEventListener(typeof speechSynthesis === "undefined" ? null : speechSynthesis, "voiceschanged", () =>
+		setVoices(speechSynthesis.getVoices()),
+	);
 	return voices;
 }
 

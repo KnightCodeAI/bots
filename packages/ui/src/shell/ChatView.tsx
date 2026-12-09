@@ -1,4 +1,5 @@
 // A bot's chat screen: its header, and its thread with the exchange or routine conversation that can cover it.
+import { useMoment } from "../framework/hooks.ts";
 import { useBots, useConversation } from "../client/store.ts";
 import { Thread } from "../features/chat/Thread.tsx";
 import { ExchangeHeader, ExchangeSheet } from "../features/chat/Exchange.tsx";
@@ -6,7 +7,7 @@ import { PinnedMenu } from "../features/chat/PinnedMenu.tsx";
 import { answeringInRoutine, chatOnly, repliesAfter, runOfLastAnswer } from "../features/routines/conversation.ts";
 import { RoutineHeader, RoutineSheet, openRoutineConversation } from "./RoutineConversation.tsx";
 import { navigate, useViewParam } from "../framework/routes.ts";
-import { BotAvatar, threadState, useAvatarReaction, useMoment } from "../primitives/avatar/BotAvatar.tsx";
+import { BotAvatar, threadState, useAvatarReaction } from "../primitives/avatar/BotAvatar.tsx";
 import { ChevronRight } from "../primitives/icons/index.ts";
 import type { Bot } from "@bots/protocol";
 import { useMemo, useState } from "react";

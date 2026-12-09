@@ -2,7 +2,7 @@
 import { ChevronDown } from "./icons/index.ts";
 import { Select as SelectPrimitive } from "radix-ui";
 import { cx } from "./cx.ts";
-import { useLayer } from "./layer.tsx";
+import { useLayer } from "../framework/layer.tsx";
 
 export interface SelectOption {
 	value: string;

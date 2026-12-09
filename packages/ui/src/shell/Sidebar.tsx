@@ -53,7 +53,7 @@ import { GroupAvatar } from "../features/groups/GroupAvatar.tsx";
 import { AppTile } from "../primitives/browser.tsx";
 import { greetingLine } from "../features/chat/BotIntro.tsx";
 import { IconButton } from "../primitives/IconButton.tsx";
-import { useLayer } from "../primitives/layer.tsx";
+import { useLayer } from "../framework/layer.tsx";
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../primitives/Menu.tsx";
 import { usePlatform } from "../framework/platform.ts";
 import { MobileApp } from "./MobileApp.tsx";

@@ -1,11 +1,12 @@
 // "Create new bot": name and avatar, or start from a template, or import an agent from another app. The three views
 // share one dialog of fixed size; the tabs sit at the foot so the create form keeps its measured layout.
+import { useMoment } from "../../framework/hooks.ts";
 import { ApiError, AVATAR_COLORS, type Avatar, type Template } from "@bots/protocol";
 import { ChevronLeft } from "../../primitives/icons/index.ts";
 import { useRef, useState } from "react";
-import { useAvatarReaction, useMoment } from "../../primitives/avatar/BotAvatar.tsx";
+import { useAvatarReaction } from "../../primitives/avatar/BotAvatar.tsx";
 import { BotAvatarView } from "../../primitives/avatar/BotAvatarView.tsx";
-import { PICKER_SHAPES } from "../../primitives/avatar/shapes.ts";
+import { PICKER_SHAPES } from "../../framework/avatar/shapes.ts";
 import { Button } from "../../primitives/Button.tsx";
 import { Dialog } from "../../primitives/Dialog.tsx";
 import { Input } from "../../primitives/Input.tsx";

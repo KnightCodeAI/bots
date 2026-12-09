@@ -1,7 +1,7 @@
 // Modal surfaces live in the browser's top layer (a manual popover), above everything else on the page, as on the
 // measured app. Menus, selects, popovers and tooltips opened inside one portal into that same layer, so they stay
 // above it; elsewhere they portal to the body.
-import { createContext, useContext, useLayoutEffect, useState } from "react";
+import { createContext, useContext, useLayoutEffect, useRef, useState } from "react";
 
 const LayerContext = createContext<HTMLElement | undefined>(undefined);
 
@@ -13,17 +13,33 @@ export function useLayer(): HTMLElement | undefined {
 	return useContext(LayerContext);
 }
 
-/** A top-layer host that is shown while `open`. Undefined until it exists, so content mounts once, inside it. */
-export function useTopLayer(open: boolean): HTMLDivElement | undefined {
+/** A manual popover element with `className`, appended to the body while mounted. Undefined until it is in the body,
+ * so content mounts once, inside it. `setup` runs once on the new element and may return a cleanup. */
+export function usePopoverHost(
+	className: string,
+	setup?: (element: HTMLDivElement) => void | (() => void),
+): HTMLDivElement | undefined {
 	const [host, setHost] = useState<HTMLDivElement>();
+	const first = useRef(setup);
 	useLayoutEffect(() => {
 		const element = document.createElement("div");
-		element.className = "kb-layer";
+		element.className = className;
 		element.setAttribute("popover", "manual");
 		document.body.append(element);
+		// oxlint-disable-next-line react/set-state-in-effect -- the element is handed out only once it is in the body, so content never lays out detached
 		setHost(element);
-		return () => element.remove();
-	}, []);
+		const cleanup = first.current?.(element);
+		return () => {
+			cleanup?.();
+			element.remove();
+		};
+	}, [className]);
+	return host;
+}
+
+/** A top-layer host that is shown while `open`. Undefined until it exists, so content mounts once, inside it. */
+export function useTopLayer(open: boolean): HTMLDivElement | undefined {
+	const host = usePopoverHost("kb-layer");
 	useLayoutEffect(() => {
 		if (!host?.showPopover) return;
 		const shown = host.matches(":popover-open");

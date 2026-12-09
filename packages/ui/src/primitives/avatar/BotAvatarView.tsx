@@ -1,13 +1,14 @@
 // A bot's avatar: its shape as a little 3D body in its palette colour, with eyes, animated for the bot's state.
 import type { AvatarColorName, AvatarShape } from "@bots/protocol";
-import { useEffect, useId, useLayoutEffect, useRef } from "react";
+import { useId, useRef } from "react";
 import { useResolvedTheme } from "../../framework/theme.ts";
 import { avatarColors } from "../../framework/tokens/tokens.ts";
-import { type AvatarController, type AvatarOptions, type AvatarReaction, mountAvatar } from "./driver.ts";
-import type { Body } from "./motion.ts";
-import type { AvatarState } from "./sequencer.ts";
+import type { AvatarOptions, AvatarReaction } from "../../framework/avatar/driver.ts";
+import { useAvatarDriver } from "../../framework/avatar/use-avatar.ts";
+import type { Body } from "../../framework/avatar/motion.ts";
+import type { AvatarState } from "../../framework/avatar/sequencer.ts";
 
-export { AVATAR_STATES, type AvatarState, STATE_GROUPS } from "./sequencer.ts";
+export { AVATAR_STATES, type AvatarState, STATE_GROUPS } from "../../framework/avatar/sequencer.ts";
 
 /** The engine body each named shape draws. */
 export const SHAPE_BODIES: Record<AvatarShape, Body> = {
@@ -79,7 +80,6 @@ export function BotAvatarView({
 	const theme = useResolvedTheme();
 	const id = `kb-avatar-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
 	const host = useRef<HTMLSpanElement>(null);
-	const avatar = useRef<AvatarController | null>(null);
 	const options: AvatarOptions = {
 		id,
 		body: SHAPE_BODIES[shape],
@@ -93,22 +93,7 @@ export function BotAvatarView({
 		isInteractive,
 		hasOutline,
 	};
-	const latest = useRef(options);
-	latest.current = options;
-
-	// Mount before paint so the first frame never flashes empty; the driver owns the host's children from here.
-	useLayoutEffect(() => {
-		const mounted = mountAvatar(host.current!, latest.current);
-		avatar.current = mounted;
-		return () => {
-			mounted.destroy();
-			avatar.current = null;
-		};
-	}, []);
-
-	useEffect(() => {
-		avatar.current?.update(latest.current);
-	});
+	useAvatarDriver(host, options);
 
 	return (
 		<span

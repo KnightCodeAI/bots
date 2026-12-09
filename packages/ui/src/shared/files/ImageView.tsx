@@ -3,10 +3,11 @@
 import type { FileRef } from "@bots/protocol";
 import { Download, Maximize2, X } from "../../primitives/icons/index.ts";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { IconButton } from "../../primitives/IconButton.tsx";
-import { useTopLayer } from "../../primitives/layer.tsx";
+import { useTopLayer } from "../../framework/layer.tsx";
 import { useStore } from "../../client/store.ts";
+import { usePromise } from "../../framework/hooks.ts";
 
 /** A file's short-lived download URL. */
 export function useFileUrl(file: FileRef): string | undefined {
@@ -16,28 +17,8 @@ export function useFileUrl(file: FileRef): string | undefined {
 /** A file's download URL, whether getting it failed, and a way to ask again. */
 function useFileLoad(file: FileRef): { url?: string; failed: boolean; retry: () => void } {
 	const store = useStore();
-	const [url, setUrl] = useState<string>();
-	const [failed, setFailed] = useState(false);
-	const [attempt, setAttempt] = useState(0);
-	useEffect(() => {
-		let live = true;
-		void store.api.getFile({ id: file.id }).then(
-			(result) => live && setUrl(result.url),
-			() => live && setFailed(true),
-		);
-		return () => {
-			live = false;
-		};
-	}, [store, file.id, attempt]);
-	return {
-		url,
-		failed,
-		retry: () => {
-			setFailed(false);
-			setUrl(undefined);
-			setAttempt((n) => n + 1);
-		},
-	};
+	const { data, error, retry } = usePromise(() => store.api.getFile({ id: file.id }), [store, file.id]);
+	return { url: data?.url, failed: error !== undefined, retry };
 }
 
 /** One image, inline; pressing it opens it full screen. */

@@ -16,7 +16,7 @@ import {
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { BotAvatar } from "../primitives/avatar/BotAvatar.tsx";
-import { useTopLayer } from "../primitives/layer.tsx";
+import { useTopLayer } from "../framework/layer.tsx";
 import { SETTINGS_NAV } from "./SettingsDialog.tsx";
 import { useBots } from "../client/store.ts";
 import { navigate, type Route, useRoute } from "../framework/routes.ts";

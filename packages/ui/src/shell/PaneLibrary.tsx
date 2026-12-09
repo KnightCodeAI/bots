@@ -21,7 +21,7 @@ import { formatAge, formatStamp, libraryGroup } from "../framework/time.ts";
 import { SharePopover } from "../shared/pages/PageStage.tsx";
 import { Button } from "../primitives/Button.tsx";
 import { Dialog } from "../primitives/Dialog.tsx";
-import { useLayer } from "../primitives/layer.tsx";
+import { useLayer } from "../framework/layer.tsx";
 import { Menu, MenuItem } from "../primitives/Menu.tsx";
 import { useResource, useStore } from "../client/store.ts";
 import { setViewParam } from "../framework/routes.ts";
