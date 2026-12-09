@@ -49,19 +49,21 @@ export const test = base.extend<{ seedName: string | undefined; extendSeed: ((se
 			await context.request.post(`${process.env.BOTS_FAKE_MODEL_URL!.replace(/\/v1$/, "")}/__script`, { data: { byBot, passInGroups } });
 			// The account is deleted whatever happens (by id: the test may sign out), so the next test can load the same bot ids.
 			const { accountId } = (await session.json()) as { accountId: string };
+			// A failed test keeps its own error: a failed delete is reported only when nothing else failed.
+			let failure: { error: unknown } | undefined;
 			try {
 				const seeded = await context.request.post("/__dev/seed", { data: seed, timeout: 90_000 });
 				expect(seeded.ok(), await seeded.text()).toBe(true);
 				await use(accountId);
-			} finally {
-				// No page keeps talking to the objects being deleted: a request cut off by their reset would fail.
-				for (const open of context.pages()) await open.close().catch(() => undefined);
-				const deleted = await context.request.post("/__dev/delete", { data: { accountId }, timeout: 90_000 }).catch(() => undefined);
-				if (!deleted?.ok()) {
-					appendFileSync(LEFTOVERS, `${accountId}\n`);
-					throw new Error(`the test account was not deleted: ${await deleted?.text()}`);
-				}
+			} catch (error) {
+				failure = { error };
 			}
+			// No page keeps talking to the objects being deleted: a request cut off by their reset would fail.
+			for (const open of context.pages()) await open.close().catch(() => undefined);
+			const deleted = await context.request.post("/__dev/delete", { data: { accountId }, timeout: 90_000 }).catch(() => undefined);
+			if (!deleted?.ok()) appendFileSync(LEFTOVERS, `${accountId}\n`);
+			if (failure) throw failure.error;
+			if (!deleted?.ok()) throw new Error(`the test account was not deleted: ${await deleted?.text()}`);
 		},
 		{ auto: true },
 	],

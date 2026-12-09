@@ -408,6 +408,7 @@ test.describe("a bot with a long past", () => {
 	const DAY = 24 * 60 * 60_000;
 	test.use({
 		// A function value here would be read as a fixture, so the change is handed over by one.
+		// oxlint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from a destructured first parameter
 		extendSeed: async ({}, use) =>
 			use((seed) => {
 			const base = seed.bots[0]!;

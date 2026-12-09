@@ -6,6 +6,7 @@
 // a filled login), file uploads, downloads, a security check named as one, and a site's own sign-in prompt (HTTP
 // sign-in) filled from the vault. Tabs and recovering a stuck page are in browser.ts.
 import { readdirSync, statSync } from "node:fs";
+import type { CDPSession } from "playwright-core";
 
 /** What one step does to a ref. */
 export type ActKind =
@@ -247,7 +248,8 @@ async function pointedAt(send: Send, screenX: number, screenY: number) {
 	return { ...info, element: { ref: String(ref), role, name: name || (text ?? "").slice(0, 80), ...(selector ? { selector } : {}), ...(text ? { text } : {}) } };
 }
 
-export type Send = (method: string, params?: object) => Promise<any>;
+/** A DevTools command on the open session, typed by Chrome's protocol (as Playwright declares it; a type only). */
+export type Send = CDPSession["send"];
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -720,7 +722,7 @@ async function act(send: Send, user: string, request: Extract<BrowserRequest, { 
 			const times = request.do === "double_click" ? 2 : 1;
 			started = true;
 			for (let count = 1; count <= times; count++)
-				for (const type of ["mousePressed", "mouseReleased"])
+				for (const type of ["mousePressed", "mouseReleased"] as const)
 					await send("Input.dispatchMouseEvent", { type, x, y, button, clickCount: count });
 		}
 		await sleep(300);
@@ -745,7 +747,20 @@ async function withDownloads<T extends object>(page: T, user: string, before: Re
 export type PageDialog = { type: string; message: string };
 
 /** Subscribes to a DevTools event on the open session; the returned function unsubscribes. */
-export type On = (method: string, handler: (params: any) => void) => () => void;
+export type On = <E extends keyof DevToolsEvents>(method: E, handler: (params: DevToolsEvents[E]) => void) => () => void;
+
+/** The DevTools events the bridge listens to, with the fields of Chrome's payloads it reads. */
+export type DevToolsEvents = {
+	"Page.javascriptDialogOpening": { type: string; message: string };
+	"Page.javascriptDialogClosed": { result: boolean; userInput: string };
+	"Page.screencastFrame": { data: string; sessionId: number };
+	"Fetch.requestPaused": { requestId: string; request: { url: string; headers: Record<string, string> } };
+	"Fetch.authRequired": {
+		requestId: string;
+		request: { url: string };
+		authChallenge: { source?: "Server" | "Proxy"; origin: string; scheme: string; realm: string };
+	};
+};
 
 /** What the bot is told while a dialog blocks the page. */
 export function dialogError(dialog: PageDialog): string {

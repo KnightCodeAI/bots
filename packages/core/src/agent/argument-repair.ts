@@ -15,23 +15,6 @@ function types(schema: Json): string[] {
 	return [];
 }
 
-function accepts(schema: unknown, value: unknown): boolean {
-	if (!record(schema)) return false;
-	const allowed = types(schema);
-	if (!allowed.length) return false;
-	const kind =
-		value === null
-			? "null"
-			: Array.isArray(value)
-				? "array"
-				: typeof value === "number"
-					? Number.isInteger(value)
-						? "integer"
-						: "number"
-					: typeof value;
-	return allowed.includes(kind) || (kind === "integer" && allowed.includes("number"));
-}
-
 function parsedJson(text: string): unknown {
 	const trimmed = text.trim();
 	if (!/^[[{]/.test(trimmed)) return undefined;

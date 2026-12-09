@@ -13,6 +13,7 @@ import type { Approval, ConversationView, Entry, PreparedWork, Routine, SourceCo
 import type { Simulator } from "./judge.ts";
 import type { UserScript } from "./scenario.ts";
 import type { Stack } from "./stack.ts";
+import type { Json } from "./json.ts";
 
 /** One thing the owner was asked or did. */
 export interface Interaction {
@@ -70,7 +71,7 @@ export interface Session {
 	/** Puts a file in the owner's library for this bot; its id, to attach. */
 	upload(name: string, bytes: Buffer, mimeType?: string): Promise<string>;
 	/** A request to the attempt's Bots as its owner. */
-	api(method: string, path: string, body?: unknown): Promise<{ status: number; body: any }>;
+	api(method: string, path: string, body?: unknown): Promise<{ status: number; body: Json }>;
 	/** Automatic preparation: one heartbeat (whether it started a check), and what it prepared. */
 	/**
 	 * The bot's preparation: poll runs a check now and waits for it (its id, or undefined when none started), view lists
@@ -397,7 +398,7 @@ export async function openSession(
 	 * a chat (the model choice, approval preferences, spending limits, the account) and the setup steps Bots does not
 	 * have (an account is ready at sign-in). Each answer holds only settings, nothing that changes on its own.
 	 */
-	async function suiteRoute(method: string, path: string, sent?: unknown): Promise<{ status: number; body: any } | undefined> {
+	async function suiteRoute(method: string, path: string, sent?: unknown): Promise<{ status: number; body: Json } | undefined> {
 		const read = async (route: string) => {
 			const response = await client.request("GET", route);
 			if (response.status >= 400) throw new Error(`${route} failed (${response.status}).`);
@@ -461,7 +462,7 @@ export async function openSession(
 		if (method === "PUT" && path === "/api/trust/limit") {
 			const { monthlyUsd } = sent as { monthlyUsd: number | null };
 			const { usageCaps } = await account();
-			return client.request("PATCH", "/api/account", { usageCaps: { ...(usageCaps ?? {}), account: { ...(usageCaps?.account ?? {}), ...(monthlyUsd === null ? {} : { monthlyUsd }) } } });
+			return client.request("PATCH", "/api/account", { usageCaps: { ...usageCaps, account: { ...usageCaps?.account, ...(monthlyUsd === null ? {} : { monthlyUsd }) } } });
 		}
 		// The suite's schedules are this bot's routines with a time trigger: a cron, or one run at a time (a reminder).
 		if (method === "GET" && path === "/api/schedules") {

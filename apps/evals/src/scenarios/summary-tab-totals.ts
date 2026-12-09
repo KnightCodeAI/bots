@@ -49,7 +49,6 @@ const budget = [
   ['Office', '450.00'],
 ];
 
-type Tab = { name: string; rows: string[][] };
 
 const fold = (text: string) => text.trim().toLowerCase();
 const tidy = (row: string[] = []) => {

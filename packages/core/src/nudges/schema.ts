@@ -93,7 +93,7 @@ const sourceRead = compile(SourceReadSchema);
 const update = compile(UpdateSchema);
 const snapshot = compile(SnapshotSchema);
 
-const CONTROL = /[\u0000-\u001f]/;
+const CONTROL = /\p{Cc}/u;
 const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
 
 /** read_source's input, or a readable error. */

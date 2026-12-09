@@ -409,7 +409,7 @@ describe.skipIf(!testServerUrl)("channels", () => {
 	}, 60_000);
 
 	it("links a Slack channel with a code sent mentioning the app, then follows Mentions only and Listen", async () => {
-		const { client, bot, accountId } = await owner("Roomy");
+		const { client, accountId } = await owner("Roomy");
 		await harness.database.query("INSERT INTO slack_teams (team_id, account_id, owner_user_id) VALUES ('T8', $1, 'U9')", [accountId]);
 		const post = (user: string, text: string, extra: Record<string, unknown> = {}) =>
 			postSlack(front, {
@@ -608,7 +608,7 @@ describe.skipIf(!testServerUrl)("channels", () => {
 	}, 60_000);
 
 	it("gives the account one mail address: replies find the bot that wrote, a known sender's new mail is routed, a stranger's waits with the main bot", async () => {
-		const { client, bot, second, accountId, handle } = await twoBots("Mailer", "Writer");
+		const { client, bot, accountId, handle } = await twoBots("Mailer", "Writer");
 		mail.length = 0;
 		const address = `${handle}@bots.knightcode.dev`;
 		expect(((await (await client.get("/api/channels")).json()) as Channels).address).toBe(address);

@@ -2,7 +2,7 @@
 // sent to the account's open apps as an event.
 import type { Bot, RouteName, RouteRequest, RouteResponse, SignInState } from "@bots/protocol";
 import { onboarding, readAccount, updateAccount, AccountState, listSecurityEvents, recordSecurityEvent } from "@bots/core/account";
-import { type BotInboxConfig, type BotsVoice, type LiveCalls, resolveInboxItem, setPaused, wakeBot, wakeRun } from "@bots/adapters";
+import { type BotInboxConfig, type BotsVoice, type LiveCalls, resolveInboxItem, setPaused } from "@bots/adapters";
 import { claimHandle, issueTicket, listDevices, type Principal, signOutDevices } from "@bots/core/auth";
 import { ApiKeyError, createApiKey, listApiKeys, listApiTasks, revokeApiKey } from "@bots/core/api";
 import {
@@ -40,7 +40,7 @@ import {
 } from "@bots/core/vault";
 import { listGroups } from "@bots/core/groups";
 import { RoutineStore } from "@bots/core/routines";
-import { addHostEntry, COMPUTER_DENIED_NOTE, historyPage, routineConversation, viewOfFrames } from "@bots/core/threads";
+import { COMPUTER_DENIED_NOTE, historyPage, routineConversation, viewOfFrames } from "@bots/core/threads";
 import { answerClientApproval, approvalSettings, botApprovals, clientApproval, type GateContext, getApproval, replayRule, updateApprovalSettings } from "@bots/core/approvals";
 import {
 	deleteFile,

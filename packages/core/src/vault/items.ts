@@ -120,7 +120,7 @@ export async function vaultPut(
 	input: VaultInput,
 	localOrigins: readonly string[] = [],
 ): Promise<VaultItem> {
-	if (input.kind !== "env" && !/^https:\/\//.test(input.origin ?? "") && !localOrigins.includes(input.origin ?? ""))
+	if (input.kind !== "env" && !input.origin?.startsWith("https://") && !localOrigins.includes(input.origin ?? ""))
 		throw new VaultInputError("a credential needs an https origin");
 	validateVaultInput(input);
 	// A name is one item of its kind: saving it again replaces the old one, so a bot and its shell never have to guess

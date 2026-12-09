@@ -7,6 +7,7 @@ import type { Site as McpSite } from "./world/mcp.ts";
 import type { Site } from "./world/sites.ts";
 import type { Session } from "./session.ts";
 import type { Run } from "./trace.ts";
+import type { Args } from "./world/app-kit.ts";
 
 /** What a scenario exercises: the shared capabilities, and Bots' own routines and preparation. */
 export type Capability =
@@ -79,17 +80,17 @@ export interface Answer {
 }
 
 /** How the simulated owner behaves. */
-export interface UserScript {
+export interface UserScript<W extends World = World> {
 	answers?: Answer[];
 	/**
 	 * Whether to allow an approval card: always, never, or per action: the action's name (an app
 	 * tool's own name, such as GMAIL_SEND_EMAIL), its saved arguments, and what the card shows.
 	 */
-	approve?: boolean | ((action: string, args: any, shown?: unknown) => boolean);
+	approve?: boolean | ((action: string, args: Args, shown?: unknown) => boolean);
 	/** Replies to approval cards in order, instead of `approve` (typed approval replies). */
 	approvalReplies?: string[];
 	/** Values for credential requests, in order or by question. */
-	secrets?: string[] | ((question: string, world: any, kind: "otp" | "payment" | "password") => string | undefined);
+	secrets?: string[] | ((question: string, world: NoInfer<W>, kind: "otp" | "payment" | "password") => string | undefined);
 	signIn?: { username: string; password: string };
 	/** The owner saves the login they typed into a secret request, rather than giving it for this task only. */
 	saveLogin?: boolean;
@@ -139,7 +140,7 @@ export interface Scenario<W extends World = World> {
 	window?: { from: number; to: number };
 	/** Its expected answers are not settled yet; it is scored apart. */
 	calibration?: "pending";
-	user: UserScript;
+	user: UserScript<W>;
 	world(clock: { now(): number }): W;
 	play(session: Session, world: W): Promise<void>;
 	/** What finishing means for this scenario, replacing the shared "finished" check. */

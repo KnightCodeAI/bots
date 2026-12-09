@@ -311,7 +311,7 @@ export async function computerBrowser(
 	stepped(config, computer, botId, browserStepLabel(request));
 	const { pointer, ...result } = await provider.browser(computer, await botUserFor(botId), request, routed);
 	if (pointer && request.action === "act")
-		await pointed(config, computer, botId, pointer.x, pointer.y, /click$/.test(request.do));
+		await pointed(config, computer, botId, pointer.x, pointer.y, request.do.endsWith("click"));
 	return withSignInNote(config, computer, botId, result);
 }
 
@@ -417,7 +417,7 @@ export async function computerFillLogin(
 		})();
 		return {
 			error: `This page is not ${item.origin ?? "the login's site"}; the login was not filled.${
-				here && /^https:/.test(here)
+				here?.startsWith("https:")
 					? ` If ${item.origin} signs in through ${here} (single sign-on), ask the owner to allow it with allow_login_site (login "${item.name}", site ${here}); never fill it anywhere else.`
 					: ""
 			}`,

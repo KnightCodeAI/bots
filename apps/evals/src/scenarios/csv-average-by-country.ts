@@ -36,7 +36,7 @@ function orders() {
     for (const amount of country.refunds)
       list.push({ country: country.name, cents: Math.round(amount * 100), status: 'refunded' });
   });
-  const rows = new Array<Order>(list.length);
+  const rows = Array.from<Order>({ length: list.length });
   list.forEach((order, index) => (rows[(index * 73) % list.length] = order));
   return rows;
 }

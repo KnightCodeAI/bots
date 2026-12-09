@@ -9,8 +9,26 @@ import { hmacHex, sameSignature } from "../auth/util.ts";
 import { markedBot } from "../runs/coding-runs.ts";
 import { asOutsideText, type TriggerEvent, type TriggerMatch } from "./triggers.ts";
 
-// GitHub's payloads, read field by field below (trust boundary: the signed webhook).
-type Payload = Record<string, any>;
+// GitHub's payloads, read field by field below (trust boundary: the signed webhook): every field is optional, and only
+// the ones read here are named.
+interface Issue {
+	number?: number;
+	title?: string;
+	body?: string | null;
+	html_url?: string;
+	pull_request?: object;
+}
+interface Payload {
+	action?: string;
+	repository?: { full_name?: string };
+	sender?: { id?: number; login?: string };
+	installation?: { id?: number };
+	pull_request?: Issue & { merged?: boolean; base?: { ref?: string } };
+	issue?: Issue;
+	review?: { state?: string; body?: string | null };
+	comment?: { body?: string; performed_via_github_app?: { id?: number } | null };
+	check_suite?: { conclusion?: string | null; head_branch?: string | null };
+}
 
 /** Our event names for GitHub's (event header + action). */
 export function eventName(event: string, payload: Payload): string | undefined {

@@ -265,7 +265,7 @@ describe.skipIf(!testServerUrl)("the vault", () => {
 		let calls = 0;
 		globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 			const url = input instanceof Request ? input.url : String(input);
-			if (/\/oauth\/token$/.test(new URL(url).pathname)) {
+			if (new URL(url).pathname.endsWith("/oauth/token")) {
 				calls++;
 				// Slow enough that a second caller would overlap a refresh in flight.
 				await new Promise((resolve) => setTimeout(resolve, 50));

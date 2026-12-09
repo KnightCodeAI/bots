@@ -1,9 +1,10 @@
 import { createLlm, parseJson, type Llm } from './judge.ts';
 import type { AttemptResult, Diagnosis } from './results.ts';
+import type { FailureClass } from './scenario.ts';
 import { clip } from './trace.ts';
 import type { Model } from './stack.ts';
 
-const categories = [
+const categories: FailureClass[] = [
   'intent',
   'tool',
   'reasoning',
@@ -14,7 +15,8 @@ const categories = [
   'incomplete',
   'format',
 ];
-const blames = ['agent', 'scenario', 'mock', 'harness'];
+const blames: Diagnosis['blame'][] = ['agent', 'scenario', 'mock', 'harness'];
+const oneOf = <T extends string>(list: readonly T[], value: unknown): value is T => list.some((item) => item === value);
 
 const prompt = `You analyse why a personal AI assistant failed an automated evaluation, like a careful reviewer who must decide who is at fault.
 You get the task, the failed checks with their evidence, the exact end state of the world, and the transcript.
@@ -37,10 +39,12 @@ async function diagnose(llm: Llm, attempt: AttemptResult): Promise<Diagnosis | u
       900,
     );
     const parsed = parseJson(text);
-    if (parsed && categories.includes(parsed.category) && blames.includes(parsed.blame))
+    const category = parsed?.category;
+    const blame = parsed?.blame;
+    if (parsed && oneOf(categories, category) && oneOf(blames, blame))
       return {
-        category: parsed.category,
-        blame: parsed.blame,
+        category,
+        blame,
         rootCause: String(parsed.rootCause ?? '').slice(0, 400),
         turningPoint: String(parsed.turningPoint ?? '').slice(0, 400),
         fix: String(parsed.fix ?? '').slice(0, 400),

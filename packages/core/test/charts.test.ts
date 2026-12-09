@@ -68,11 +68,6 @@ it("draws only text the fonts hold, and never lets a label become markup", () =>
 	);
 });
 
-const size = (png: Uint8Array) => {
-	const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
-	return { signature: [...png.subarray(0, 4)], width: view.getUint32(16), height: view.getUint32(20) };
-};
-
 it("tells the bot the chart block's shape, and that shape is one the app draws", () => {
 	const line = abilitiesText(false)
 		.split("\n")

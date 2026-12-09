@@ -86,8 +86,6 @@ const AVATARS = "[data-avatar-box]";
 const HIDE_TEXT = fileURLToPath(new URL("./hide-text.css", import.meta.url));
 const TRANSCRIPT = '[data-ref="transcript"]';
 const PANE = '[data-ref="info-pane"]';
-const TABPANEL = '[data-ref="info-tabpanel"]';
-const SETTINGS_BODY = '[data-ref="settings-body"]';
 /** The open settings dialog's top-layer host: its refs, not the details pane's behind it. */
 const SETTINGS_LAYER = ".kb-layer:popover-open";
 /** Approval and takeover cards share the connect card's chrome, which is what the reference shows. */
