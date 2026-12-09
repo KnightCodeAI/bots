@@ -397,28 +397,82 @@
 	border-radius: 18px 6px 18px 18px;
 }
 
+/* A reply's prose (after dusk bot's chat bubbles; see THIRD-PARTY-NOTICES.md): 15/20 like the bubble, blocks 10px
+   apart, a heading 18px from what comes before it, lists tight with quieter markers, and code, quotes and rules drawn in
+   washes of the text's own colour, so they sit as well in the owner's coloured bubble as in a bot's grey one. */
 .kb-prose {
 	display: flex;
 	flex-direction: column;
-	gap: var(--kb-space-10);
-	line-height: var(--kb-line-height-lg);
+	line-height: var(--kb-line-height-md);
 }
 .kb-prose > * {
 	margin: 0;
+}
+.kb-prose > * + * {
+	margin-top: var(--kb-space-10);
+}
+.kb-prose :is(strong, b) {
+	font-weight: var(--kb-font-weight-semibold);
+}
+.kb-prose :is(h1, h2, h3, h4, h5, h6) {
+	font-size: inherit;
+	line-height: 22px;
+	font-weight: var(--kb-font-weight-semibold);
+}
+.kb-prose h1 {
+	font-size: 22px;
+	line-height: 28px;
+	letter-spacing: -0.012em;
+}
+.kb-prose h2 {
+	font-size: 17px;
+	line-height: 24px;
+	letter-spacing: -0.008em;
+}
+.kb-prose h6 {
+	color: var(--kb-color-text-secondary);
+}
+.kb-prose > * + :is(h2, h3, h4, h5, h6) {
+	margin-top: 18px;
 }
 .kb-prose ul,
 .kb-prose ol {
 	padding-inline-start: 20px;
 }
+.kb-prose li::marker {
+	color: color-mix(in oklch, currentColor 56%, transparent);
+}
 .kb-prose li + li {
 	margin-top: var(--kb-space-4);
 }
+/* A loose list's items and a quote hold paragraphs: they keep the list's or the prose's spacing, not a browser's. */
+.kb-prose :is(li, blockquote) > * {
+	margin: 0;
+}
+.kb-prose li > * + * {
+	margin-top: var(--kb-space-4);
+}
+.kb-prose blockquote > * + * {
+	margin-top: var(--kb-space-10);
+}
+.kb-prose li > :is(ul, ol) {
+	padding-inline-start: 16px;
+}
+.kb-prose li > ul {
+	list-style-type: circle;
+}
+.kb-prose li > input[type="checkbox"] {
+	margin: 0 6px 0 0;
+	vertical-align: -2px;
+}
 .kb-prose code {
-	padding: 1px 4px;
+	padding: 0.1em 0.35em;
 	border-radius: 4px;
-	background-color: var(--kb-color-fill-active);
+	background-color: color-mix(in oklch, currentColor 7%, transparent);
 	font-family: var(--kb-font-mono);
-	font-size: 0.9em;
+	font-size: 0.875em;
+	-webkit-box-decoration-break: clone;
+	box-decoration-break: clone;
 }
 .kb-prose pre {
 	padding: var(--kb-space-10) var(--kb-space-12);
@@ -431,34 +485,32 @@
 .kb-prose pre code {
 	padding: 0;
 	background: none;
+	font-size: inherit;
 }
 .kb-prose blockquote {
-	padding-inline-start: var(--kb-space-10);
-	border-inline-start: 2px solid var(--kb-color-border-strong);
-	color: var(--kb-color-text-secondary);
+	position: relative;
+	padding: 2px 2px 2px 12px;
 }
-.kb-prose table {
-	border-collapse: collapse;
-	font-size: var(--kb-font-size-md);
-	line-height: var(--kb-line-height-md);
+.kb-prose blockquote::before {
+	content: "";
+	position: absolute;
+	inset-block: 2px;
+	inset-inline-start: 2px;
+	width: 2px;
+	border-radius: 9999px;
+	background-color: color-mix(in oklch, currentColor 24%, transparent);
 }
-.kb-prose th,
-.kb-prose td {
-	padding: var(--kb-space-4) var(--kb-space-10);
-	border-bottom: 1px solid var(--kb-color-border);
-	text-align: start;
+.kb-prose hr {
+	height: 0;
+	border: 0;
+	border-top: 1px solid color-mix(in oklch, currentColor 12%, transparent);
 }
-.kb-prose th {
-	color: var(--kb-color-text-secondary);
-	font-weight: var(--kb-font-weight-medium);
-}
-/* A code block: a header with its language and Copy over the code. A table: its copy buttons in a quiet row under
-   it. The buttons stay visible, so nothing appears or moves on hover. */
+/* A code block: a header with its language and Copy over the code. */
 .kb-codeblock {
 	min-width: 0;
 	overflow: hidden;
 	border-radius: var(--kb-radius-md);
-	background-color: var(--kb-color-fill);
+	background-color: color-mix(in oklch, currentColor 4%, transparent);
 }
 .kb-prose .kb-codeblock pre {
 	margin: 0;
@@ -481,32 +533,72 @@
 .kb-codeblock__bar .kb-copy {
 	margin-inline-start: auto;
 }
+/* A table is a card on the surface answer cards use: a header band over rows split by hairlines, as wide as its
+   columns need. Figures line up on the right. Its copy buttons wait in a gutter beside it, shown on hover or focus
+   (always on touch screens), so they never cover a column and leave no gap under it. */
 .kb-table {
+	position: relative;
 	display: flex;
-	flex-direction: column;
 	align-items: flex-start;
-	gap: var(--kb-space-2);
+	gap: var(--kb-space-4);
 	min-width: 0;
 	max-width: 100%;
+}
+.kb-table__card {
+	min-width: min(100%, 18rem);
+	max-width: 100%;
+	overflow: hidden;
+	border: 1px solid var(--kb-color-border-faint);
+	border-radius: var(--kb-radius-menu);
+	box-shadow: var(--kb-shadow-bubble);
+	background-color: var(--kb-color-surface);
+	color: var(--kb-color-text);
 }
 .kb-table__scroll {
 	max-width: 100%;
 	overflow-x: auto;
 }
-.kb-table__bar {
-	display: flex;
-	gap: var(--kb-space-2);
-	margin-inline-start: calc(var(--kb-space-6) * -1);
+.kb-prose .kb-table table {
+	width: 100%;
+	border-collapse: separate;
+	border-spacing: 0;
+	font-size: var(--kb-font-size-md);
+	line-height: var(--kb-line-height-md);
+	font-variant-numeric: tabular-nums;
 }
-/* The copy buttons stay out of the way until the pointer is on the table or a key reaches them; touch screens, with no
-   hover, always show them. They keep their room, so nothing moves when they appear. */
+.kb-prose .kb-table th,
+.kb-prose .kb-table td {
+	padding: 9px 14px;
+	border: 0;
+	text-align: start;
+	vertical-align: top;
+}
+.kb-prose .kb-table th {
+	padding-block: 7px;
+	background-color: color-mix(in oklch, var(--kb-color-text) 4%, var(--kb-color-surface));
+	color: var(--kb-color-text-secondary);
+	font-size: var(--kb-font-size-sm);
+	font-weight: var(--kb-font-weight-medium);
+	vertical-align: bottom;
+	white-space: nowrap;
+}
+.kb-prose .kb-table td {
+	border-top: 1px solid var(--kb-color-border-faint);
+}
+.kb-table__tools {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	gap: var(--kb-space-2);
+	padding-top: var(--kb-space-2);
+}
 @media (hover: hover) {
-	.kb-table__bar {
+	.kb-table__tools {
 		opacity: 0;
 		transition: opacity 150ms ease;
 	}
-	.kb-table:hover .kb-table__bar,
-	.kb-table:focus-within .kb-table__bar {
+	.kb-table:hover .kb-table__tools,
+	.kb-table:focus-within .kb-table__tools {
 		opacity: 1;
 	}
 }
@@ -539,6 +631,13 @@
 }
 .kb-copy[data-copied] {
 	color: var(--kb-color-text);
+}
+.kb-copy--icon {
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	border-radius: var(--kb-radius-sm);
 }
 .kb-prose a {
 	color: inherit;
@@ -2874,7 +2973,7 @@
 	border: 0;
 	font: inherit;
 	font-size: var(--kb-font-size-lg);
-	line-height: var(--kb-line-height-lg);
+	line-height: var(--kb-line-height-md);
 	text-align: start;
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
@@ -3060,6 +3159,26 @@
 }
 .kb-entry__pieces > .kb-acard {
 	width: min(480px, 80%);
+}
+/* A reply's table, on its own: as wide as its columns, up to the transcript's width less the gutter its copy buttons
+   and the message actions need. */
+.kb-entry__pieces > .kb-reply-table {
+	max-width: calc(100% - 44px);
+}
+.kb-bubble.kb-bubble--bare:has(> .kb-reply-table) {
+	width: fit-content;
+	max-width: calc(100% - 82px);
+}
+/* One to three emoji and nothing else: large, with no bubble round them. */
+.kb-bubble.kb-bubble--emoji {
+	padding: 0;
+	background: none;
+	box-shadow: none;
+	font-size: 40px;
+	line-height: 48px;
+}
+.kb-bubble--emoji .kb-prose {
+	line-height: inherit;
 }
 .kb-bubble.kb-bubble--bare {
 	display: flex;

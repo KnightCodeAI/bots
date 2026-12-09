@@ -35,7 +35,7 @@ describe("copying a table", () => {
 		expect(tableCsv(table("| a |\n| - |\n| -rm |\n| @me |\n| 5% |"))).toBe("a\r\n'-rm\r\n'@me\r\n5%");
 	});
 
-	it("shows Copy on code blocks with their language, and both copy buttons under a table", () => {
+	it("shows Copy on code blocks with their language, and both copy buttons beside a table", () => {
 		const code = renderToStaticMarkup(createElement(Markdown, { text: "```ts\nconst a = 1;\n```" }));
 		expect(code).toContain('<span class="kb-codeblock__lang">ts</span>');
 		expect(code).toContain(">Copy</span>");

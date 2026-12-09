@@ -41,6 +41,8 @@ its code in KnightCode Bots, with credit. Parts adapted from it:
 | `packages/bots-ui/src/chat/composer-wrap.ts` | `src/components/composer-wrap.ts` |
 | `packages/bots-ui/src/chat/ComposerGlyphs.tsx` | `src/icons/gravity.ts` (Gravity UI icons, Copyright (c) 2022 YANDEX LLC, MIT License), `src/icons/drawn.tsx` (the soundwave) |
 | `packages/bots-ui/src/chat/chat.css` (the message bar's buttons and spring) | `src/components/composer-simple.ts`, `src/styles/composer.css` |
+| `packages/bots-ui/src/chat/rich/reply-pieces.ts` | `src/lib/formatted-reply.ts`, `src/components/chat-bubble.ts` (`emojiOnly`) |
+| `packages/bots-ui/src/chat/chat.css` (a reply's prose and its table cards) | `src/components/chat.css`, `src/components/RichTable.tsx` |
 
 The message bar's layout (a small mic beside the round button, which is the call's soundwave while the box is empty
 and Send once something is typed, and Done and Discard while listening) follows dusk bot's

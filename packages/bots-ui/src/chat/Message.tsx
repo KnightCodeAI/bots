@@ -1,12 +1,5 @@
 // One transcript row: a message bubble, a card, a bot-to-bot row, a routine's run, a passed group turn or an event.
-import {
-	type AnswerCard as AnswerCardData,
-	type Bot,
-	type Entry,
-	parseAnswerCard,
-	type RoutineRunEntry,
-	previewLine,
-} from "@knightcode/bots-protocol";
+import { type Bot, type Entry, type RoutineRunEntry, previewLine } from "@knightcode/bots-protocol";
 import { BotAvatarView } from "../avatar/BotAvatarView.tsx";
 import { Button } from "../primitives/Button.tsx";
 import { navigate } from "../shell/routes.ts";
@@ -18,6 +11,7 @@ import { firstLink, LinkPreview } from "./LinkPreview.tsx";
 import { type MessageActionHandlers, MessageActions, Reactions } from "./MessageActions.tsx";
 import { AnswerCard } from "./rich/AnswerCard.tsx";
 import { Markdown } from "./rich/Markdown.tsx";
+import { emojiOnly, type ReplyPiece, splitReply } from "./rich/reply-pieces.ts";
 import { RoutineRunRow, RunConversationLink } from "./RoutineRun.tsx";
 import { ToolActivity } from "./ToolActivity.tsx";
 
@@ -65,34 +59,11 @@ const BUBBLE_PLACE: Record<Place, string> = {
 	last: " kb-bubble--last",
 };
 
-type Piece = { text: string } | { card: AnswerCardData };
-
-/**
- * A bot's reply cut at its answer cards (complete ```card blocks that are cards), in order, so each card sits in the
- * transcript on its own rather than as a box inside the bubble. A reply with no card is one piece of text.
- */
-function splitCards(text: string): Piece[] {
-	const pieces: Piece[] = [];
-	let rest = 0;
-	for (const match of text.matchAll(/```card[^\n]*\n([\s\S]*?)```/g)) {
-		const card = parseAnswerCard(match[1]!);
-		if (!card) continue;
-		const before = text.slice(rest, match.index).trim();
-		if (before) pieces.push({ text: before });
-		pieces.push({ card });
-		rest = match.index + match[0].length;
-	}
-	if (!pieces.length) return [{ text }];
-	const after = text.slice(rest).trim();
-	if (after) pieces.push({ text: after });
-	return pieces;
-}
-
-/** A piece below the reply's first: a card on its own, or the words after a card in a bubble of their own. */
-function PieceView({ piece }: { piece: Piece }) {
-	return "card" in piece ? (
-		<AnswerCard card={piece.card} />
-	) : (
+/** A piece below the reply's first: a card or a table on its own, or the words after one in a bubble of their own. */
+function PieceView({ piece }: { piece: ReplyPiece }) {
+	if ("card" in piece) return <AnswerCard card={piece.card} />;
+	if ("table" in piece) return <Markdown className="kb-prose kb-reply-table" text={piece.table} />;
+	return (
 		<div className="kb-bubble">
 			<Markdown className="kb-prose" text={piece.text} />
 		</div>
@@ -128,12 +99,16 @@ export function Message({
 			const speakerName = entry.botId ? bots.get(entry.botId)?.name : undefined;
 			const isUser = entry.role === "user";
 			const speaker = isUser ? "your" : (speakerName ?? botName ?? "bot");
-			const pieces: Piece[] = isUser ? [{ text: entry.text }] : splitCards(entry.text);
+			const pieces: ReplyPiece[] = isUser ? [{ text: entry.text }] : splitReply(entry.text);
 			const first = pieces[0]!;
-			// A reply that opens with a card shows it where the bubble would be, keeping the bubble's reactions and actions.
-			const bare = "card" in first && !entry.quote;
+			// A reply that opens with a card or a table shows it where the bubble would be, keeping the bubble's reactions
+			// and actions.
+			const bare = !("text" in first) && !entry.quote;
 			const prose = "text" in first ? first.text : "";
 			const below = bare || "text" in first ? pieces.slice(1) : pieces;
+			// One to three emoji and nothing else are drawn large, with no bubble round them.
+			const big =
+				!entry.streaming && !entry.quote && !entry.attachments?.length && pieces.length === 1 && emojiOnly(prose);
 			const words = pieces.map((piece) => ("text" in piece ? piece.text : "")).join("\n");
 			const link = isUser || entry.streaming ? undefined : firstLink(words);
 			// In a group, a bot's run of messages: its name over the first, its face beside the last.
@@ -187,18 +162,14 @@ export function Message({
 							</span>
 						)}
 						<div
-							className={`kb-bubble${BUBBLE_PLACE[place]}${bare ? " kb-bubble--bare" : ""}`}
+							className={`kb-bubble${BUBBLE_PLACE[place]}${bare ? " kb-bubble--bare" : ""}${big ? " kb-bubble--emoji" : ""}`}
 							data-ref="message"
 							data-bot-color={isUser ? bots.get(botId ?? "")?.avatar.color : undefined}
 							data-streaming={entry.streaming ? "" : undefined}
 						>
 							<span className="kb-visually-hidden">{isUser ? "You" : (speakerName ?? botName ?? "Bot")}</span>
 							{entry.quote && <blockquote className="kb-bubble__quote">{entry.quote}</blockquote>}
-							{bare ? (
-								<AnswerCard card={(first as { card: AnswerCardData }).card} />
-							) : (
-								<Markdown className="kb-prose" text={prose} breaks={isUser} />
-							)}
+							{bare ? <PieceView piece={first} /> : <Markdown className="kb-prose" text={prose} breaks={isUser} />}
 							{!readOnly && <Reactions entry={entry} onReact={(emoji) => actions.react(entry.id, emoji)} />}
 							{entry.streaming && (
 								<span data-testid="streaming" className="kb-typing" aria-label="Replying">
