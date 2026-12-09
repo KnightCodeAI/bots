@@ -1,6 +1,3 @@
-// Tools whose results are files for the owner: generate_image, offered only when one of the account's own providers has
-// an image model (with several, the bot asks which), and share_file, files from the bot's computer. Each file is saved
-// to the owner's files as the bot's output and shown in the chat as the bot's message.
 import type { ImageApi, ImageModel as AnyImageModel, Models } from "@knightcode/ai";
 import type { FileRef } from "@bots/protocol";
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
@@ -9,19 +6,13 @@ import { type FileStore, putFile } from "./files.ts";
 
 type ImageModel = AnyImageModel<ImageApi>;
 
-/** Saves one file as the bot's output. */
 export type SaveOutput = (file: { name: string; mime?: string; bytes: Uint8Array }) => Promise<FileRef>;
 
-/** Saves files as `botId`'s output, in the owner's files. */
 export function botOutput(store: FileStore, accountId: string, botId: string): SaveOutput {
 	return ({ name, mime, bytes }) =>
 		putFile(store, accountId, { name, ...(mime ? { mime } : {}), kind: "bot-output", botId }, bytes);
 }
 
-/**
- * Puts saved files in the chat, as the bot's message with them attached. `from` names the conversation whose run posts
- * them, where the caller knows it.
- */
 export type PostFiles = (text: string, files: FileRef[], from?: { conversationId: string }) => Promise<void>;
 
 const say = (value: string, isError = false) => ({
@@ -29,7 +20,6 @@ const say = (value: string, isError = false) => ({
 	...(isError ? { isError } : {}),
 });
 
-/** The image models the account's connected providers can run now. */
 export async function availableImageModels(models: Models): Promise<ImageModel[]> {
 	try {
 		return [...(await models.getAvailableOfType("image"))] as ImageModel[];
@@ -40,7 +30,6 @@ export async function availableImageModels(models: Models): Promise<ImageModel[]
 
 const extension = (mime: string) => (mime.split("/")[1] ?? "png").replace("jpeg", "jpg");
 
-/** generate_image over `available` (not empty). */
 export function imageTool(input: {
 	models: Models;
 	available: ImageModel[];
@@ -79,7 +68,6 @@ export function imageTool(input: {
 					}),
 				);
 			}
-			// The owner sees the picture where they asked for it, not only in their files.
 			if (saved.length) await input.post("", saved);
 			const shown = saved.length
 				? " They are shown in the chat already; do not link or describe them unless asked."
@@ -89,10 +77,8 @@ export function imageTool(input: {
 	}) as ToolRegistration;
 }
 
-/** The largest file a bot sends from its computer (share_file, a file with a bot message); its read refuses more. */
 export const SHARE_FILE_MAX = 25 * 1024 * 1024;
 
-/** share_file: files read from the bot's computer (`read`), as attachments in the chat. */
 export function shareFileTool(input: {
 	read(path: string): Promise<{ name: string; bytes: Uint8Array } | { error: string }>;
 	save: SaveOutput;
@@ -123,13 +109,8 @@ export function shareFileTool(input: {
 	}) as ToolRegistration;
 }
 
-/** The longest voice note, in characters of what is said. */
 export const VOICE_NOTE_MAX = 1_000;
 
-/**
- * send_voice_note: a short spoken message in the owner's chosen voice, saved to their files and
- * posted in the chat, where it plays in place. `speak` gives MP3 bytes, or why it cannot.
- */
 export function voiceNoteTool(input: {
 	speak(text: string): Promise<Uint8Array | { error: string }>;
 	save: SaveOutput;
@@ -153,7 +134,6 @@ export function voiceNoteTool(input: {
 				mime: "audio/mpeg",
 				bytes: spoken,
 			});
-			// Which run said it decides which chat app hears it, so the note names its conversation.
 			await input.post("", [file], { conversationId: String(api.conversationId) });
 			return say("Sent: it plays in the chat. Do not write its words out again.");
 		},

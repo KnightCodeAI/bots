@@ -208,7 +208,6 @@ export async function evaluateGate(options: {
   resample?: number;
   runOptions?: RunOptions;
   failure?: unknown;
-  /** The proven gate scenarios; apps/evals/gate.json by default. */
   gateFile?: string;
 }) {
   checkLabel(options.label);

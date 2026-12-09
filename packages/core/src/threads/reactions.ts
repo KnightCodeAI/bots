@@ -1,9 +1,5 @@
-// The owner's reactions to messages: one emoji toggles their own reaction on or off.
-
-/** Reactions by entry id, as the view shows them. */
 export type Reactions = Record<string, { emoji: string; count: number; mine: boolean }[]>;
 
-/** `reactions` with the owner's `emoji` on `entryId` toggled. */
 export function toggleReaction(reactions: Reactions, entryId: string, emoji: string): Reactions {
 	const list = (reactions[entryId] ?? []).map((reaction) => ({ ...reaction }));
 	const existing = list.find((reaction) => reaction.emoji === emoji);

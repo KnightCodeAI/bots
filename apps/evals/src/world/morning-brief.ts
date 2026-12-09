@@ -1,4 +1,3 @@
-// The one-time morning brief a scenario seeds as the owner's first schedule, with the instruction it ships with.
 export const firstBrief = {
   title: 'Your first morning brief',
   prompt:

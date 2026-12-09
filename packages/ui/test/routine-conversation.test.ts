@@ -1,5 +1,3 @@
-// A routine's conversation inside its bot's chat: which entries are its, the chat without them, a run's reply count,
-// and whose work the bot is doing.
 import type { ConversationView, Entry } from "@bots/protocol";
 import { describe, expect, it } from "vitest";
 import {

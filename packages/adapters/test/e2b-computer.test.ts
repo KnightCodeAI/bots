@@ -1,6 +1,3 @@
-// The E2B provider against an in-memory E2B. A sandbox's deadline is fixed when it is set: work inside the sandbox does
-// not move it, and a sandbox that reaches it pauses. The handle is stored by the caller, so a rebuild meanwhile comes
-// from another process's provider over the same store.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { type E2BHandle, E2BComputerProvider } from "../src/providers/computer/e2b/index.ts";
 
@@ -72,7 +69,6 @@ it("a refresh that finds its sandbox gone forgets only that sandbox, not a newer
 	const e2b = e2bRuntime();
 	await e2b.provider.provision("account");
 	const old = e2b.handle()!.sandboxId;
-	// Update rebuilt the computer in another process while the refresh was on its way.
 	e2b.beforeInfo = async () => {
 		e2b.beforeInfo = undefined;
 		e2b.sandboxes.delete(old);
@@ -129,7 +125,6 @@ it("saving a large workspace keeps its sandbox awake while it streams, and no lo
 	const reader = e2b.provider.exportWorkspace("account")[Symbol.asyncIterator]();
 	send.enqueue(new Uint8Array([1]));
 	expect((await reader.next()).value).toEqual(new Uint8Array([1]));
-	// The bridge is still packing the rest.
 	const rest = reader.next();
 	await vi.advanceTimersByTimeAsync(40 * MINUTE);
 	expect(e2b.state()).toBe("running");
@@ -156,7 +151,6 @@ it("a start that fails removes the machine it made, so the next start begins cle
 	const e2b = e2bRuntime();
 	e2b.refuseBootstrap = 403;
 	await expect(e2b.provider.provision("account")).rejects.toThrow("refused its token");
-	// Nothing left running, and nothing stored for a wake to resume as if it held the workspace.
 	expect(e2b.sandboxes.size).toBe(0);
 	expect(e2b.handle()).toBeUndefined();
 	expect(await e2b.provider.resume("account")).toBe(false);
@@ -165,8 +159,6 @@ it("a start that fails removes the machine it made, so the next start begins cle
 	expect(e2b.sandboxes.size).toBe(1);
 	expect(e2b.state()).toBe("running");
 });
-
-// ─── The in-memory E2B ──────────────────────────────────────────────────────
 
 type Sandbox = { state: "running" | "paused"; deadline: number };
 
@@ -187,21 +179,15 @@ function e2bRuntime() {
 	}
 	const runtime = {
 		sandboxes,
-		/** A status the next refresh answers with after pausing its sandbox (it paused as the refresh arrived). */
 		pauseOnRefresh: undefined as number | undefined,
-		/** A status every refresh fails with while its sandbox keeps running (an E2B outage). */
 		failRefresh: undefined as number | undefined,
-		/** A status the bridge refuses its token with (a machine that never comes up properly). */
 		refuseBootstrap: undefined as number | undefined,
-		/** Runs before a sandbox's details are read. */
 		beforeInfo: undefined as (() => Promise<void>) | undefined,
 		handle: () => stored,
-		/** The stored sandbox's state, as E2B would report it now. */
 		state(): Sandbox["state"] | "gone" {
 			const sandbox = stored && sandboxes.get(stored.sandboxId);
 			return sandbox ? settle(sandbox).state : "gone";
 		},
-		/** Holds the bridge's answer to `path` until the test finishes it. */
 		hold(path: string) {
 			let finish!: (response: Response) => void;
 			const response = new Promise<Response>((resolve) => (finish = resolve));
@@ -210,7 +196,6 @@ function e2bRuntime() {
 			return entry;
 		},
 		provider: newProvider(),
-		/** A provider for the same computer in another process: the same stored handle, its own cache. */
 		otherProcess: () => newProvider(),
 	};
 	const settle = (sandbox: Sandbox) => {

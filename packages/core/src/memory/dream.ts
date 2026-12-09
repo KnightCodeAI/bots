@@ -1,13 +1,9 @@
-// Consolidation, "dream": a daily pass, once enough has changed, that converts relative dates to absolute ones, merges
-// duplicates, deletes contradicted notes and keeps the index short. The helper call runs outside any transaction:
-// `Database` gives each step its own. Its state is `memory_dream_state`, one row per bot.
 import type { Database, Sql } from "@bots/ports";
 import { type NoteInput, NotesStore, type StoredNote } from "./notes.ts";
 import type { Helper } from "./recall.ts";
 
 const DAY = 86_400_000;
 
-/** Counts a finished run toward the next consolidation. Runs in the account's scope. */
 export async function countRun(sql: Sql, accountId: string, botId: string): Promise<void> {
 	await sql.query(
 		"INSERT INTO memory_dream_state (bot_id, account_id, last_at, runs) VALUES ($1, $2, 0, 1) ON CONFLICT (bot_id) DO UPDATE SET runs = memory_dream_state.runs + 1",
@@ -17,7 +13,6 @@ export async function countRun(sql: Sql, accountId: string, botId: string): Prom
 
 const isoDay = (time: number) => new Date(time).toISOString().slice(0, 10);
 
-/** "today", "yesterday" and "tomorrow" as the dates they meant when the note was written. */
 export function absoluteDates(text: string, writtenAt: number): string {
 	return text
 		.replace(/\byesterday\b/gi, `on ${isoDay(writtenAt - DAY)}`)
@@ -38,7 +33,6 @@ function parsePlan(reply: string): Plan {
 	}
 }
 
-/** Consolidates one bot's notes when a day has passed and enough runs finished since the last pass. */
 export async function dream(
 	bot: { database: Database; accountId: string; botId: string; helper: Helper },
 	options: { minHours: number; minRuns: number; now?: number },
@@ -60,14 +54,11 @@ export async function dream(
 	const deleted: string[] = [];
 	const merged: string[] = [];
 	const notes = await inBot(async (store) => {
-		// Notes past their last day leave first.
 		await store.letGoEnded(now);
-		// Relative dates first, so the model compares like with like.
 		for (const note of await store.active(now)) {
 			const body = absoluteDates(note.body, note.updatedAt);
 			if (body !== note.body) await store.write({ ...note, body }, note.updatedAt);
 		}
-		// Exact duplicates keep the newest copy.
 		const seen = new Map<string, StoredNote>();
 		for (const note of await store.active(now)) {
 			const key = note.body.trim().toLowerCase();
@@ -111,18 +102,12 @@ export async function dream(
 		});
 	}
 	await inBot(async (store, sql) => {
-		// What was let go is deleted once the owner had 30 days to bring it back.
 		await store.purgeLetGo(now);
 		await sql.query("UPDATE memory_dream_state SET last_at = $1, runs = 0 WHERE bot_id = $2", [now, bot.botId]);
 	});
 	return { ran: true, deleted, merged };
 }
 
-/**
- * What a merged note keeps of the notes it replaces: the owner's own words it rests on (the newest quote), an end day
- * only when every one had one (the latest), the type and "does not age" when they agree, and the mark of outside text
- * when any came from it, so merging never makes a borrowed fact look like the owner's or a passing one permanent.
- */
 export function mergedKeeps(
 	sources: readonly Pick<StoredNote, "type" | "evergreen" | "endsOn" | "quote" | "outside" | "updatedAt">[],
 ): Pick<NoteInput, "type" | "evergreen" | "endsOn" | "quote" | "outside" | "pending"> {
@@ -140,7 +125,6 @@ export function mergedKeeps(
 		...(sources.every((note) => note.evergreen) ? { evergreen: true } : {}),
 		...(ends ? { endsOn: ends } : {}),
 		...(quote ? { quote } : {}),
-		// Already in the bot's sight: the merge does not ask the owner again, but keeps where the words came from.
 		...(sources.some((note) => note.outside) ? { outside: true, pending: false } : {}),
 	};
 }

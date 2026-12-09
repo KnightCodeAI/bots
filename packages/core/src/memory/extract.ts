@@ -1,12 +1,9 @@
-// Extraction: after a run, a background pass saves what the run learned as notes. Skipped when the run already wrote
-// notes itself. Notes from a run outside text started or entered are marked so.
 import { type NoteInput, noteEndDate, type NotesStore } from "./notes.ts";
 import type { NoteCheck } from "./tools.ts";
 import type { Helper } from "./recall.ts";
 
 const TYPES = new Set(["fact", "preference", "decision", "reference"]);
 
-/** The notes in a helper's JSON answer (an array of {name, description, body, type?}), ignoring anything malformed. */
 export function parseNotes(reply: string): NoteInput[] {
 	const start = reply.indexOf("[");
 	const end = reply.lastIndexOf("]");
@@ -46,13 +43,10 @@ export const NOTE_FORMAT =
 export async function extractAfterRun(run: {
 	notes: Pick<NotesStore, "indexText" | "write">;
 	helper: Helper;
-	/** The run's messages as plain text. */
 	transcript: string;
-	/** True when the run saved notes itself. */
 	wroteNotes: boolean;
 	outside: boolean;
 	now?: number;
-	/** Checks each note's quote, and whether a note from a run outside text reached waits for the owner. */
 	check?: NoteCheck;
 }): Promise<string[]> {
 	if (run.wroteNotes || !run.transcript.trim()) return [];

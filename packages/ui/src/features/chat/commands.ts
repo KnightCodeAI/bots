@@ -1,9 +1,5 @@
-// The "/" menu's built-in commands, beside the bot's own skills: /setup sets the bot up again, and /learn has it keep
-// what is worth reusing from the chat. Each goes to the bot as the owner's words, in full.
-
 export interface BuiltInCommand {
 	name: "setup" | "learn";
-	/** One line in the "/" menu. */
 	detail: string;
 }
 
@@ -12,7 +8,6 @@ export const BUILT_IN_COMMANDS: readonly BuiltInCommand[] = [
 	{ name: "learn", detail: "Keep what's worth reusing from this chat" },
 ];
 
-/** The words a built-in command sends, or undefined when `text` is not one. */
 export function commandWords(text: string): string | undefined {
 	const match = /^\/(setup|learn)(?:\s+([\s\S]*))?$/i.exec(text.trim());
 	if (!match) return undefined;

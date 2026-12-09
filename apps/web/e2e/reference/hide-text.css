@@ -1,5 +1,3 @@
-/* Hides text and icon glyphs for pixel comparisons with the reference captures, which hide them the same way.
-   Text is checked through measured element boxes instead: the open font's glyphs cannot match pixel for pixel. */
 *,
 *::before,
 *::after {

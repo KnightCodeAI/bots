@@ -1,4 +1,3 @@
-// What a bot's chat row says it is doing, and the reply and quote carried in a message.
 import { AssistantEntry, type EntryRecord, type LiveState, UserEntry } from "@knightcode/durable";
 import { describe, expect, it } from "vitest";
 import { runningActivity } from "../src/threads/live-view.ts";
@@ -8,7 +7,6 @@ describe("reply context", () => {
 	it("leaves plain text alone", () => {
 		expect(withReplyContext("hello", {})).toBe("hello");
 		expect(splitReplyContext("hello")).toEqual({ text: "hello" });
-		// Written in a routine's conversation: the model reads the routine and its report; the transcript gets its id.
 		const inRoutine = withReplyContext("make it shorter", {
 			routine: { id: "rt_1", name: 'Morning "brief"', report: "Three things today." },
 			replyTo: "e1",

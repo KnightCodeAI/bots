@@ -5,7 +5,6 @@ import { CHECK_WAIT_MS, waitOutCheck } from "../src/computers/security-check.ts"
 const CLOUDFLARE = "The site shows a Cloudflare check before the page.";
 const CAPTCHA = "The page holds a CAPTCHA.";
 
-/** A clock that moves only when waited on, and a browser whose looks answer in turn. */
 const setup = (looks: (request: BrowserRequest) => BrowserResult) => {
 	let now = 0;
 	const requests: BrowserRequest[] = [];

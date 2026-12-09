@@ -1,4 +1,3 @@
-// An in-memory KnightCode Bots backend that serves every route and frame, for UI work and tests.
 import { matchRoute, type RouteName, type RouteRequest, type RouteResponse } from "../api.ts";
 import { AVATAR_COLORS, AVATAR_SHAPES, type AvatarShape } from "../avatars.ts";
 import { freeRoutineColor } from "../routine-colors.ts";
@@ -47,18 +46,14 @@ export { defaultSeed, type FakeSeed, seedFrom } from "./seed.ts";
 export { FAKE_EPOCH, type FakeClock, manualClock, realtimeClock, WORD_MS } from "./stream.ts";
 
 export interface FakeBackend {
-	/** The seed the backend started from; the live state is a copy. */
 	readonly seed: FakeSeed;
 	readonly state: FakeSeed;
 	readonly clock: FakeClock;
-	/** Serves every route in `ROUTES`, like the API. */
 	fetch: typeof globalThis.fetch;
 	connect(): WebSocketLike;
-	/** How many times an approved action ran. */
 	executed(approvalId: string): number;
 }
 
-/** A failed request: the status and the `error` code the client sees. */
 class FakeHttpError extends Error {
 	readonly status: number;
 	readonly code: string;
@@ -85,17 +80,12 @@ const DEFAULT_REPLY = "On it. I'll work through this and report back here with w
 const FEE_RATE = 0.029;
 const FEE_FIXED = 0.3;
 const CREDIT_MARKUP = 1.1;
-/** Where a fake run points on its 1280x800 screen: [x, y, click]. */
 const POINTER_PATH: [number, number, boolean][] = [
 	[640, 400, false],
 	[420, 120, true],
 	[900, 520, true],
 ];
 
-/**
- * A run asked to use its computer works it for a while first, as a real one does: each step's words, and where its
- * pointer goes (x, y, click) when the step points at something. Asked to sign in, it then hands the screen to the owner.
- */
 const COMPUTER_TOUR: { label: string; at?: [number, number, boolean] }[] = [
 	{ label: "Opening example.com" },
 	{ label: "Reading the page" },
@@ -111,17 +101,14 @@ const TOUR_STEP_MS = 1_600;
 const WANTS_COMPUTER = /\b(browse|browser|computer|screen|website|sign in|log in)\b/i;
 const WANTS_SIGN_IN = /\b(sign in|log in)\b/i;
 
-/** The files of the fake GitHub repository's skill. */
 const GITHUB_FILES: Record<string, string> = {
 	"references/style.md": "# Release notes style\n\nOne line per change, past tense, no ticket numbers.\n",
 	"scripts/collect.py":
 		"import subprocess\n\nprint(subprocess.run(['gh', 'pr', 'list', '--state', 'merged'], capture_output=True, text=True).stdout)\n",
 };
 
-/** Builds a fake backend from a seed (the default world when omitted). */
 export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clock?: FakeClock } = {}): FakeBackend {
 	const state: FakeSeed = structuredClone(seed);
-	// A seeded bot that manages others is a Chief of Staff, as the API's dev seed marks it.
 	for (const managerId of Object.keys(state.managed)) {
 		const manager = state.bots.find((b) => b.id === managerId);
 		if (manager) manager.manager = true;
@@ -131,7 +118,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 	const enrollments = new Map<string, { provider: string; expiresAt: number }>();
 	const pageHistory = new Map<string, Page[]>();
 	let counter = 0;
-	/** Pages shared by link: page id to token. */
 	const shared = new Map<string, string>();
 	const uploads = new Map<
 		string,
@@ -139,25 +125,19 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 	>();
 	const newId = (prefix: string) => `${prefix}-${++counter}`;
 	const now = () => clock.now();
-	// An export is a file the account holds, as the API stores it, so the getFile that opens it finds it.
 	const exported = (name: string, mime: string, size: number, botId?: string) => {
 		const file = { id: newId("file"), name, mime, size, kind: "bot-output" as const, botId, createdAt: now() };
 		state.files.push(file);
 		return { fileId: file.id };
 	};
-	/** Each skill's files: path to its content as sent. */
 	const skillFiles = new Map<string, Map<string, { content: string; encoding?: "utf8" | "base64" }>>();
-	/** Each bot chat's pinned messages, newest pin first. */
 	const pins = new Map<string, PinnedMessage[]>();
-	// Browser tasks each bot saved as steps: the fake seeds none.
 	const savedSteps = new Map<string, SavedSteps[]>();
-	/** Each skill's earlier versions, newest first. */
 	const skillRevisions = new Map<string, SkillRevision[]>();
 	const fileSize = (file: { content: string; encoding?: string }) =>
 		file.encoding === "base64"
 			? Math.floor((file.content.length * 3) / 4) - (file.content.match(/=+$/)?.[0].length ?? 0)
 			: new TextEncoder().encode(file.content).length;
-	/** Adds `files` to the skill's own and lists them on it, as the API does. */
 	const withFiles = (
 		skill: Skill,
 		files: { path: string; content: string; encoding?: "utf8" | "base64" }[] = [],
@@ -174,7 +154,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 		return skill;
 	};
 
-	// The hub gets its own copy: seed objects shared with `state` must change only through ops.
 	const hub: FakeHub = new FakeHub(structuredClone(state.threads), {
 		clock,
 		accountId: state.account.id,
@@ -192,7 +171,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			bot.lastActivityAt = now();
 			hub.emit({ kind: "bot", bot });
 			const tour = state.computer.status === "awake" && WANTS_COMPUTER.test(prompt);
-			// A run on an awake computer points and clicks around its screen, so the preview draws the bot's pointer.
 			if (running && state.computer.status === "awake" && !tour)
 				POINTER_PATH.forEach(([x, y, click], index) =>
 					clock.setTimeout(() => hub.emit({ kind: "cursor", botId, x, y, click }), 300 + index * 700),
@@ -211,7 +189,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 						200 + index * TOUR_STEP_MS,
 					),
 				);
-			// Asked to sign in, it reaches the sign-in page and hands its screen to the owner.
 			if (!running && tour && WANTS_SIGN_IN.test(prompt)) {
 				const reason = "Sign in to example.com";
 				const entryId = hub.postCard(botId, { type: "takeover", reason, state: "requested" });
@@ -234,7 +211,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 		computerTime: (_botId, prompt) =>
 			state.computer.status === "awake" && WANTS_COMPUTER.test(prompt) ? COMPUTER_TOUR.length * TOUR_STEP_MS : 0,
 		onAnswered: (entryId) => {
-			// A takeover answered hands the screen it asked for back to the bot, as the real one does.
 			for (const item of state.inbox)
 				if (item.entryId === entryId && item.kind === "takeover") {
 					const screens = state.computer.screens.filter((s) => s.botId !== item.botId);
@@ -244,7 +220,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			settleInbox((item) => item.entryId === entryId);
 		},
 	});
-	// The hub owns thread views from here on; `state.threads` would go stale.
 	const threadView = (key: ThreadKey) => hub.view(key);
 
 	const find = <T extends { id: string }>(list: T[], id: string, what: string): T => {
@@ -258,7 +233,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 		return b;
 	};
 
-	/** Marks matching inbox items done, and clears needs-you on bots with nothing left to answer. */
 	function settleInbox(match: (item: InboxItem) => boolean): void {
 		for (const item of state.inbox.filter(match)) {
 			item.done = true;
@@ -275,7 +249,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 
 	let backupModels: ModelRef[] = [];
 	let computerModel: ModelRef | undefined;
-	/** When the routines calendar feed was made; undefined while it is off. */
 	let feed: number | undefined;
 	let localServers: LocalModelServer[] = [];
 	const localModels = () => ({ servers: localServers, desktopOnline: true });
@@ -306,7 +279,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 		return candidate;
 	}
 
-	/** The model a request named, else the user's chosen default; the fake never picks one itself. */
 	function chosenModel(model: Bot["model"] | undefined): Bot["model"] {
 		const chosen = model ?? state.account.defaultModel;
 		if (!chosen) throw new FakeHttpError(400, "model_required", "choose a model for this bot");
@@ -325,7 +297,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			approvals: "default",
 			computerAccess: true,
 			notify: "input",
-			// Preparation and skill suggestions are on, and every connected app is the bot's, as on the server.
 			preparation: true,
 			suggestSkills: true,
 			finishCheck: true,
@@ -384,7 +355,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 	const message = (entry: Entry) => (entry.kind === "message" ? entry : undefined);
 
 	const handlers: Handlers = {
-		// Account, session, onboarding, search
 		getAccount: () => state.account,
 		updateAccount: (request) => Object.assign(state.account, defined(request)),
 		claimHandle: ({ handle }) => {
@@ -500,14 +470,12 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 					hits.push({ kind: "skill", id: s.id, title: s.name, snippet: s.description });
 			return { hits };
 		},
-		// A throwaway public key: the fake never sends a push.
 		getPushKey: () => ({
 			publicKey: "BCcCyt1dE9dYZ5vxCiAFE9CZtZHUCyyee0do-9pNsoPa4ZmdpJCiNvHP3ktP323tej7-mj4K-UPGysK7LgP6-zM",
 		}),
 		subscribePush: () => ({ ok: true }),
 		unsubscribePush: () => ({ ok: true }),
 
-		// Model providers and models
 		listProviders: () => ({ providers: state.providers }),
 		connectProvider: ({ provider }) => {
 			const live = state.providers.find((p) => p.provider === provider);
@@ -525,7 +493,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 		},
 		completeEnrollment: ({ provider, token }) => {
 			const enrollment = enrollments.get(token);
-			// Single use: the token is gone whether or not it was still valid.
 			enrollments.delete(token);
 			if (!enrollment || enrollment.provider !== provider || now() > enrollment.expiresAt)
 				throw new FakeHttpError(410, "enrollment_expired", "start connecting again");
@@ -549,7 +516,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 		},
 		listModels: () => ({ models: state.models }),
 
-		// Bots and the sidebar
 		listBots: ({ archived }) => ({
 			bots: state.bots.filter((b) => b.archived === (archived ?? false)),
 			groups: state.groups.map((g) => {
@@ -576,7 +542,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 				name: fields.name,
 				model: chosenModel(fields.model),
 			});
-			// A template's routines arrive paused, with no trigger until the user adds one.
 			for (const routine of template?.routines ?? [])
 				state.routines.push({
 					id: newId("rt"),
@@ -698,7 +663,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 				})),
 			};
 		},
-		// A team file of the group's bots and the group, built from each bot's own export (the fake keeps no secrets).
 		exportTeam: ({ groupId }) => {
 			const group = find(state.groups, groupId, "group");
 			return {
@@ -749,7 +713,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			);
 			return { bots: [...made.values()], groups, unmatchedPlugins: unmatched };
 		},
-		// The board, in memory: tickets oldest first, numbered T-1, T-2...
 		getBoard: () => ({ tickets: (state.board ??= []), dispatch: (state.boardDispatch ??= []) }),
 		setBoardDispatch: ({ botIds }) => {
 			state.boardDispatch = botIds;
@@ -792,7 +755,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			hub.emit({ kind: "board" });
 			return { ok: true };
 		},
-		// The fake keeps no action history to replay.
 		replayApprovalRule: () => ({ checked: 0, total: 0, changed: [] }),
 		importRecipe: (request) => {
 			const { recipe } = request;
@@ -801,13 +763,11 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 				name: recipe.profile.name,
 				model: chosenModel(request.model),
 				instructions: recipe.profile.description,
-				// Recipes carry any CSS colour; only a palette name survives, otherwise the default blue.
 				...(shape
 					? { avatar: { shape, color: AVATAR_COLORS.find((c) => c === recipe.profile.avatarColor) ?? "blue" } }
 					: {}),
 			});
 			const ticked = <T>(list: T[], indexes: number[]) => list.filter((_, index) => indexes.includes(index));
-			// Another person's memory never reaches shared memory.
 			const shared = request.origin === "self" ? request.sharedMemory : [];
 			for (const [index, item] of recipe.memory.entries()) {
 				if (!request.memory.includes(index) && !shared.includes(index)) continue;
@@ -875,7 +835,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			return { bots: botIds.map(bot) };
 		},
 
-		// Conversations, files, approvals
 		getHistory: ({ botId, before, limit, routineId }) => {
 			if (!routineId) return history(`bot:${bot(botId).id}`, before, limit);
 			const routine = find(state.routines, routineId, "routine");
@@ -899,7 +858,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			const entries = threadView(`bot:${bot(botId).id}`).entries;
 			const row = entries.find((e) => e.id === entryId);
 			if (row?.kind !== "bot-message") throw new FakeHttpError(404, "not_found", `no bot message ${entryId}`);
-			// Every message between the two bots, oldest first.
 			const messages = entries.flatMap((e) =>
 				e.kind === "bot-message" && e.peerBotId === row.peerBotId
 					? [
@@ -924,7 +882,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			const panel = threadView(`bot:${bot(botId).id}`).entries.find((e) => e.id === entryId);
 			if (panel?.kind !== "card" || panel.card.type !== "app-panel")
 				throw new FakeHttpError(404, "not_found", `no app panel ${entryId}`);
-			// App actions take the same approval path as the model's own actions.
 			const approval: Approval = {
 				id: newId("appr"),
 				botId,
@@ -965,7 +922,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 					...(chosen ? ([["s", ["entries", index, "card", "chose"], chosen.name]] as const) : []),
 				],
 			);
-			// The value is discarded here; the real backend seals it and never returns it.
 			if (answered === "saved")
 				state.vault.push({ id: newId("v"), kind: kind === "code" ? "login" : kind, name, origin, createdAt: now() });
 			return { ok: true };
@@ -1020,8 +976,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			const host = safeHost(url);
 			return { title: host ?? url, site: host, description: `A page on ${host ?? "the web"}` };
 		},
-		// Voice in the fake: a clip is heard as a fixed line, and there is no voice to speak with.
-		// Speech services: a key "bad" is refused; any other is taken, and the service then lists two voices.
 		voiceStatus: () => ({
 			hears: true,
 			speaks: speechKeys.size > 0,
@@ -1049,7 +1003,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			speechKeys.delete(provider);
 			return { ok: true };
 		},
-		// The fake has no voice service: a live call is refused as without a key.
 		startLiveCall: () => {
 			throw new FakeHttpError(
 				409,
@@ -1107,10 +1060,8 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 		answerApproval: ({ id, decision }) => {
 			const approval = find(state.approvals, id, "approval");
 			expireDue();
-			// Checked and consumed in one synchronous step, so two answers cannot both run the action.
 			if (approval.state !== "pending") return { result: approval.state === "expired" ? "expired" : "used", approval };
 			if (decision !== "deny") executions.set(id, (executions.get(id) ?? 0) + 1);
-			// As the server: narrowed to this bot and the action's target, and never for a card nothing would lift.
 			if (decision === "always" && !["always", "list", "tell", "spend"].includes(approval.why?.kind ?? ""))
 				state.approvalSettings.allow.push({
 					id: newId("rule"),
@@ -1131,7 +1082,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			return found;
 		},
 
-		// Memory
 		listNotes: ({ botId }) => ({ notes: state.notes[bot(botId).id] ?? [] }),
 		getNote: ({ botId, name }) => {
 			const note = (state.notes[botId] ?? []).find((n) => n.name === name);
@@ -1157,7 +1107,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 		},
 		shareNotes: ({ botId, names }) => {
 			const notes = (state.notes[botId] ?? []).filter((n) => names.includes(n.name));
-			// Notes that look private, or that outside text wrote, stay with the bot.
 			const keep = notes.filter((n) => n.outside || /password|salary|address|phone|health/i.test(n.body));
 			const move = notes.filter((n) => !keep.includes(n));
 			state.notes[botId] = (state.notes[botId] ?? []).filter((n) => !move.includes(n));
@@ -1178,10 +1127,8 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			return { ok: true };
 		},
 
-		// The computer
 		getComputer: () => state.computer,
 		getScreen: ({ botId, mode }) => {
-			// Opening a screen wakes an asleep computer, as the real one does: starting, then awake a moment later.
 			if (
 				state.computer.status === "off" ||
 				state.computer.status === "sleeping" ||
@@ -1248,7 +1195,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 				content:
 					"1. Open the CRM and sign in with the saved login.\n2. Filter contacts by this week.\n3. Export as CSV.\n4. Save it to shared/exports/.",
 			};
-			// The draft lands in the chat as a card to save, test or discard, as the real backend posts it.
 			const thread = `bot:${bot(botId).id}` as const;
 			const card = { type: "skill-draft" as const, draft, state: "draft" as const };
 			const entry = { kind: "card" as const, id: newId("card"), createdAt: now(), card };
@@ -1257,7 +1203,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 		},
 		discardTeaching: () => ({ ok: true }),
 
-		// Connectors
 		listCatalog: ({ q, category }) => {
 			const needle = q?.toLowerCase();
 			return {
@@ -1278,7 +1223,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 		listAppEvents: ({ appId }) => ({ events: APP_EVENTS[find(state.catalog, appId, "app").id] ?? [] }),
 		connectApp: ({ appId, skills }) => {
 			const entry = find(state.catalog, appId, "app");
-			// Connected for the first time: every bot gets it, as on the server.
 			if (entry.connection?.status !== "connected")
 				for (const one of state.bots) if (!one.appIds.includes(appId)) one.appIds = [...one.appIds, appId];
 			entry.connection = { status: "connected", connectedAt: now() };
@@ -1324,7 +1268,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			state.catalog.push(entry);
 			return entry;
 		},
-		// A stand-in server: any https address answers with two tools, except hosts that say otherwise by name.
 		searchServerRegistry: ({ q }) => ({
 			servers: [
 				{
@@ -1357,7 +1300,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			return { ok: true };
 		},
 
-		// Skills
 		listHelperPresets: () => ({ presets: [] }),
 		listSkills: ({ scope, botId, q }) => {
 			const needle = q?.toLowerCase();
@@ -1464,8 +1406,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			return { skills: added };
 		},
 
-		// Routines, runs, usage
-		// Each cap that is set, measured against the seeded usage: all of it counts as this month, a twelfth as today.
 		usageCaps: () => {
 			const caps: CapState[] = [];
 			const at = new Date(now());
@@ -1504,7 +1444,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			return { caps };
 		},
 		listRoutines: ({ botId }) => ({ routines: state.routines.filter((r) => botId === undefined || r.botId === botId) }),
-		// The fake keeps no schedules: each active routine's next run, when it falls in the span.
 		routineCalendar: ({ from, to }) => ({
 			runs: state.routines
 				.filter((r) => r.active && r.nextRunAt !== undefined && r.nextRunAt >= from && r.nextRunAt < to)
@@ -1528,12 +1467,10 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			return routine;
 		},
 		updateRoutine: ({ id, ifUpdatedAt, endsAt, until, chain, watch, ...patch }) => {
-			// As the server: a save from a copy older than the stored one is refused.
 			const stored = find(state.routines, id, "routine");
 			if (ifUpdatedAt !== undefined && stored.updatedAt !== undefined && stored.updatedAt !== ifUpdatedAt)
 				throw new FakeHttpError(409, "conflict", "This routine changed since you opened it.");
 			const routine = Object.assign(stored, defined(patch), { updatedAt: Date.now() });
-			// As the server: null clears an end or an outcome, and a later end (or turning it on) un-ends it.
 			if (endsAt === null) delete routine.endsAt;
 			else if (endsAt !== undefined) routine.endsAt = endsAt;
 			if (until === null) delete routine.until;
@@ -1582,7 +1519,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 		},
 		estimateWatch: ({ trigger }) => {
 			if (trigger.kind !== "watch" || trigger.target === "connector") return { computerHoursPerMonth: 0 };
-			// Checks that need the computer run at most hourly while it sleeps; each keeps it up for its 10-minute idle time.
 			const checksPerMonth = (30 * 24 * 60) / Math.max(60, trigger.everyMinutes);
 			return { computerHoursPerMonth: Math.round(((checksPerMonth * 10) / 60) * 10) / 10 };
 		},
@@ -1599,7 +1535,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 		stopRun: ({ id }) => Object.assign(find(state.runs, id, "run"), { status: "stopped" as const, endedAt: now() }),
 		listUsage: () => ({ rows: state.usage }),
 
-		// Pages
 		listPages: ({ q }) => ({
 			pages: state.pages
 				.filter((p) => !q || p.title.toLowerCase().includes(q.toLowerCase()))
@@ -1630,9 +1565,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			const { title, blocks } = pageVersion(id, version);
 			return savePage(find(state.pages, id, "page"), { title, blocks: structuredClone(blocks) });
 		},
-		// Only versions the fake holds, newest first, as the API lists only stored ones (inventing versions 1 to N for a
-		// seeded page listed ones getPageVersion could not return). The oldest held is the bot's; every later one came
-		// from an edit or restore here, the owner's. Authors are "user" or a bot id, as in the API.
 		listPageVersions: ({ id }) => {
 			const page = find(state.pages, id, "page");
 			const held = [page, ...[...(pageHistory.get(id) ?? [])].reverse()];
@@ -1675,7 +1607,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			return shared.has(id) ? { access: "link", url: `https://fake/p/${shared.get(id)}` } : { access: "private" };
 		},
 
-		// Inbox and tasks
 		listInbox: () => ({ items: state.inbox, tasks: state.tasks }),
 		markInboxRead: () => {
 			const unread = state.inbox.filter((item) => !item.read);
@@ -1697,7 +1628,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 		},
 		updateTask: ({ id, ...patch }) => Object.assign(find(state.tasks, id, "task"), defined(patch)),
 
-		// Group chats
 		createGroup: ({ name, memberIds, leadId }) => {
 			for (const id of memberIds) bot(id);
 			if (!memberIds.includes(leadId)) throw new FakeHttpError(400, "invalid", "the lead must be a member");
@@ -1727,7 +1657,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			return { ok: true };
 		},
 
-		// Settings
 		getApprovalSettings: () => state.approvalSettings,
 		updateApprovalSettings: (patch) => Object.assign(state.approvalSettings, defined(patch)),
 		listSecurityEvents: () => ({
@@ -1788,7 +1717,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 		},
 		listVault: () => ({ items: state.vault }),
 		putVault: ({ value: _value, ...meta }) => {
-			// The value is discarded here; the real backend seals it and never returns it.
 			const item = {
 				id: newId("v"),
 				...meta,
@@ -1848,7 +1776,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 		joinTailscale: ({ exitNode }) => Object.assign(state.tailscale, { joined: true, hasKey: true, exitNode }),
 		leaveTailscale: () => Object.assign(state.tailscale, { joined: false, exitNode: undefined }),
 
-		// Channels
 		getChannels: () => state.channels,
 		createTelegramCode: () => ({
 			code: `KC-ALL-${String(4821 + counter++).padStart(4, "0")}`,
@@ -1872,7 +1799,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 		},
 		updateChannelLink: ({ id, botId, ...patch }) => {
 			const link = Object.assign(find(state.channels.links, id, "channel link"), defined(patch));
-			// A pin to a bot, or null: shared by every bot again.
 			if (botId === null) delete link.botId;
 			else if (botId !== undefined) link.botId = botId;
 			return link;
@@ -1882,7 +1808,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			return { ok: true };
 		},
 
-		// Billing
 		getBilling: () => state.billing,
 		subscribe: () => ({ url: "/__fake/checkout?plan=monthly" }),
 		cancelSubscription: () => Object.assign(state.billing, { renewsAt: undefined }),
@@ -1897,7 +1822,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 		setAutoTopUp: (autoTopUp) => Object.assign(state.billing, { autoTopUp }),
 	};
 
-	/** Moves an approval out of pending: the card, the inbox item and every client hear about it. */
 	function settleApproval(approval: Approval, outcome: "allowed" | "denied" | "expired"): void {
 		approval.state = outcome;
 		hub.patchCards(
@@ -1908,7 +1832,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 		hub.emit({ kind: "approval", approval });
 	}
 
-	/** Expires every pending approval whose time is up. Checked whenever approvals are read or answered. */
 	function expireDue(): void {
 		for (const approval of state.approvals)
 			if (approval.state === "pending" && now() > approval.expiresAt) settleApproval(approval, "expired");
@@ -1935,7 +1858,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 		return { ok: true };
 	}
 
-	/** Keeps the version being replaced, then writes the patch as the next version. */
 	function savePage(page: Page, patch: Partial<Page>): Page {
 		const versions = pageHistory.get(page.id) ?? [];
 		versions.push(structuredClone(page));
@@ -1971,7 +1893,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 		if (!match) return Response.json({ error: "not_found" }, { status: 404 });
 		const { route, params } = match;
 		try {
-			// A GET has only path params; every other field is the JSON body (a DELETE may send none).
 			const text = route.method === "GET" ? "" : await request.text();
 			const body: unknown =
 				text === ""
@@ -1986,10 +1907,8 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			if (typeof body !== "object" || body === null || Array.isArray(body))
 				throw new FakeHttpError(400, "invalid", "expected a JSON object");
 			const input = parse(route.request, { ...body, ...params });
-			// The matcher pairs each route with its own handler; TypeScript cannot correlate the two unions.
 			const handler = handlers[route.name] as (request: unknown) => unknown;
 			const result = await handler(input);
-			// Checked as the client will see it: JSON drops undefined fields. A bad response is the fake's bug, not the caller's.
 			const json: unknown = JSON.parse(JSON.stringify(result ?? null));
 			try {
 				return Response.json(parse(route.response, json));
@@ -2018,7 +1937,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 	};
 }
 
-/** The request's fields without the undefined ones, so `Object.assign` never clears a field by accident. */
 function defined<T extends object>(value: T): Partial<T> {
 	return Object.fromEntries(Object.entries(value).filter(([, field]) => field !== undefined)) as Partial<T>;
 }

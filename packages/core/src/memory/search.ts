@@ -1,9 +1,5 @@
-// Note search: keyword matches from FTS5, plus meaning-based scores when the user picked an embedding model, weighted
-// toward recent notes unless a note is evergreen. Without embeddings it is keyword search only. Keyword scores are
-// Postgres ranks (higher is better), so the best match scores 1 and the rest their share of it.
 import type { NotesStore, StoredNote } from "./notes.ts";
 
-/** Turns texts into vectors with the embedding model the user chose; `model` names it, so vectors are kept per model. */
 export interface Embedder {
 	model: string;
 	embed(texts: string[]): Promise<number[][]>;
@@ -18,7 +14,6 @@ export interface NoteHit {
 }
 
 const DAY = 86_400_000;
-/** Below this cosine similarity a note is not a meaning-based candidate. */
 const MIN_SIMILARITY = 0.35;
 
 function cosine(a: number[], b: number[]): number {
@@ -33,11 +28,9 @@ function cosine(a: number[], b: number[]): number {
 	return na && nb ? dot / Math.sqrt(na * nb) : 0;
 }
 
-/** Up to 1.5x for a note changed today, fading to 1x over about two months; evergreen notes stay at 1x. */
 const recency = (note: StoredNote, now: number) =>
 	note.evergreen ? 1 : 1 + 0.5 * Math.exp(-Math.max(0, now - note.updatedAt) / (30 * DAY));
 
-/** Vectors for every note's current version, embedding only the ones missing. */
 async function vectorsFor(store: NotesStore, notes: StoredNote[], embedder: Embedder): Promise<Map<string, number[]>> {
 	const vectors = new Map<string, number[]>();
 	const missing: StoredNote[] = [];
@@ -66,7 +59,6 @@ export async function searchNotes(
 	const now = options.now ?? Date.now();
 	const notes = new Map((await store.active()).map((note) => [note.name, note]));
 	const scores = new Map<string, number>();
-	// The best match scores 1 and the rest by their share of it.
 	const keyword = await store.keywordMatches(query, Math.max(options.limit * 4, 20));
 	const best = keyword[0]?.rank;
 	for (const { name, rank } of keyword) scores.set(name, best ? rank / best : 1);
@@ -79,9 +71,7 @@ export async function searchNotes(
 					const similarity = cosine(queryVector, vector);
 					if (similarity >= MIN_SIMILARITY) scores.set(name, (scores.get(name) ?? 0) + similarity);
 				}
-		} catch {
-			// The embedding provider failed: keyword results still stand.
-		}
+		} catch {}
 	}
 	return [...scores]
 		.map(([name, score]) => {
@@ -99,7 +89,6 @@ export async function searchNotes(
 		.slice(0, options.limit);
 }
 
-/** The user's chosen embedding model on an OpenAI-compatible `/embeddings` endpoint, with their API key. */
 export function openAiCompatibleEmbedder(input: { baseUrl: string; apiKey: string; modelId: string }): Embedder {
 	return {
 		model: input.modelId,

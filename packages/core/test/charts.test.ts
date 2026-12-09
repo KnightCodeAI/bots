@@ -1,5 +1,3 @@
-// Chart blocks: the spec read from a reply, its SVG, and the shape the bot is told to write. The PNG and the chat apps'
-// cases are bots-adapters' charts.test.ts and bots-api's channels.test.ts.
 import { expect, it } from "vitest";
 import { abilitiesText } from "../src/bots/agent.ts";
 import { chartSvg, chartText, drawable, extractCharts, parseChart } from "../src/channels/chart-svg.ts";
@@ -48,7 +46,6 @@ it("draws only text the fonts hold, and never lets a label become markup", () =>
 	expect(svg).not.toContain("<script");
 	expect(svg).toContain("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;");
 	expect(svg).toContain("a&amp;b");
-	// Every kind draws, with a legend for several series and for a pie's slices.
 	for (const kind of ["bar", "line", "area", "pie"] as const) {
 		const drawn = chartSvg({
 			kind,

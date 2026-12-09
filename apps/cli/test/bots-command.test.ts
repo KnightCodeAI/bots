@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { type BotsCommandIo, runBotsCommand } from "../src/bots-command.ts";
 
-/** A fake Bots server: each request answered by `answer`, every request kept. */
 function io(
 	answer: (method: string, path: string, body: unknown) => { status?: number; json: unknown },
 	env: Record<string, string> = {},

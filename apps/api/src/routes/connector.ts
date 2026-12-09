@@ -1,5 +1,3 @@
-// The connectors' routes: the catalog, connecting and disconnecting apps, the account's own MCP servers, and a chat's
-// MCP App panels (their link on the sandbox origin, and a panel's tool call through the bot's approval gate).
 import type { Approval, Bot } from "@bots/protocol";
 import { gate, getApproval } from "@bots/core/approvals";
 import { accountBotIds, botEntity, ownedBot, updateBot } from "@bots/core/bots";
@@ -11,17 +9,12 @@ import type { Principal } from "@bots/core/auth";
 import type { Handlers, RouteDependencies } from "./index.ts";
 import { HttpError } from "./index.ts";
 
-/** What the connector routes need besides the shared dependencies. */
 export interface ConnectorRoutes {
-	/** The account's connectors. */
 	connectors(accountId: string): AccountConnectors;
-	/** A bot's apps changed: the process holding it builds its app tools again. */
 	toolsChanged(botId: string): Promise<void>;
-	/** The sandbox origin that serves panels, and the secret their links are signed with. */
 	sandboxOrigin: string;
 }
 
-/** A connector failure the person can act on (a refused token, an address that does not answer) keeps its message. */
 const said = <T>(work: Promise<T>): Promise<T> =>
 	work.catch((error: unknown) => {
 		if (error instanceof HttpError) throw error;
@@ -32,7 +25,6 @@ const notFound = (what: string) => new HttpError(404, "not_found", `no ${what}`)
 
 const connectorsOf = (deps: RouteDependencies, principal: Principal) => deps.connectorRoutes.connectors(principal.accountId);
 
-/** An app's accounts changed: the bots using it build its tools again, so each tool's account choice is current. */
 async function appToolsChanged(deps: RouteDependencies, principal: Principal, appId: string): Promise<void> {
 	const users = await deps.database.account(principal.accountId, async (sql) => {
 		const ids: string[] = [];
@@ -81,7 +73,6 @@ export const CONNECTOR_HANDLERS: Handlers = {
 	},
 	disconnectApp: async (deps, principal, { appId }) => {
 		await connectorsOf(deps, principal).disconnectApp(appId);
-		// What preparation read from it goes too.
 		await forgetAppNudges(deps.nudges, principal.accountId, appId);
 		return { ok: true };
 	},
@@ -99,7 +90,6 @@ export const CONNECTOR_HANDLERS: Handlers = {
 	checkConnection: async (deps, principal, { appId }) => said(connectorsOf(deps, principal).checkConnection(appId)),
 	removeCustomServer: async (deps, principal, { appId }) => {
 		await said(connectorsOf(deps, principal).removeCustomServer(appId));
-		// Its bots lose it too: a server added again later under the same name starts with no bot using it.
 		const bots = await deps.database.account(principal.accountId, async (sql) => {
 			const changed: Bot[] = [];
 			for (const botId of await accountBotIds(sql)) {
@@ -115,7 +105,6 @@ export const CONNECTOR_HANDLERS: Handlers = {
 		}
 		return { ok: true };
 	},
-	// Names and what each is for; a preset's instructions are for the helper, not the list.
 	listHelperPresets: async (deps, principal) => ({
 		presets: (await connectorsOf(deps, principal).helperPresets()).map(({ name, description, appId }) => ({ name, description, appId })),
 	}),
@@ -125,10 +114,6 @@ export const CONNECTOR_HANDLERS: Handlers = {
 		const token = await panelToken(deps.sessionSecret, principal.accountId, card.resource);
 		return { url: `${deps.connectorRoutes.sandboxOrigin}/panel/${token}`, expiresAt: Date.now() + PANEL_LINK_TTL_MS };
 	},
-	/**
-	 * A panel's `tools/call` (MCP Apps), through the same approval path as the model's own actions: the owner always
-	 * approves it, and the bot gets the result. A tool the server marked for the model only is refused.
-	 */
 	appAction: async (deps, principal, { botId, entryId, action }) => {
 		const card = await panelCard(deps, principal, botId, entryId);
 		const call = (typeof action === "object" && action !== null ? action : {}) as { name?: unknown; arguments?: unknown };
@@ -150,7 +135,6 @@ export const CONNECTOR_HANDLERS: Handlers = {
 	},
 };
 
-/** The bot's app-panel card `entryId`, for the principal's own bot. */
 async function panelCard(deps: RouteDependencies, principal: Principal, botId: string, entryId: string) {
 	const entry = await deps.database.account(principal.accountId, async (sql) => {
 		await ownedBot(sql, botId);

@@ -1,6 +1,3 @@
-// The pages routes: the account's pages, their versions, pins and share links, a page's buttons, and the Markdown
-// export into the file store. Every change tells the account's clients which version of the page is now current
-// (version 0: deleted).
 import type { Principal } from "@bots/core/auth";
 import { getApproval, gate } from "@bots/core/approvals";
 import { putFile } from "@bots/core/files";
@@ -14,7 +11,6 @@ import { HttpError } from "./index.ts";
 
 const notFound = (what: string) => new HttpError(404, "not_found", `no ${what}`);
 
-/** `work` with the account's pages; a refusal (a stale version, a bad block) answers 400 with its sentence. */
 const inPages = <T>(deps: RouteDependencies, principal: Principal, work: (pages: PageStore, sql: Sql) => Promise<T>): Promise<T> =>
 	deps.database.account(principal.accountId, async (sql) => {
 		try {
@@ -25,7 +21,6 @@ const inPages = <T>(deps: RouteDependencies, principal: Principal, work: (pages:
 		}
 	});
 
-/** The page, or 404. */
 const pageOf = async (deps: RouteDependencies, principal: Principal, id: string) => {
 	const page = await inPages(deps, principal, (pages) => pages.get(id));
 	if (!page) throw notFound(`page ${id}`);
@@ -35,7 +30,6 @@ const pageOf = async (deps: RouteDependencies, principal: Principal, id: string)
 const pageChanged = (deps: RouteDependencies, principal: Principal, pageId: string, version: number) =>
 	appendAccountEvent(deps.pool, principal.accountId, { kind: "page", pageId, version });
 
-/** Whether a page is shared by link, and its public address. */
 const shareOf = async (deps: RouteDependencies, principal: Principal, id: string): Promise<{ access: "private" | "link"; url?: string }> => {
 	const token = await inPages(deps, principal, (pages) => pages.shareToken(id));
 	return token ? { access: "link", url: `${deps.routineRoutes.appOrigin}/p/${token}` } : { access: "private" };
@@ -57,7 +51,6 @@ export const PAGE_HANDLERS: Handlers = {
 		await pageChanged(deps, principal, id, 0);
 		return { ok: true };
 	},
-	/** Pins without a new version. */
 	pinPage: async (deps, principal, { id, pinned }) => {
 		const page = await pageOf(deps, principal, id);
 		await inPages(deps, principal, (pages) => pages.pin(id, pinned));
@@ -81,10 +74,6 @@ export const PAGE_HANDLERS: Handlers = {
 		await pageChanged(deps, principal, page.id, page.version);
 		return page;
 	},
-	/**
-	 * A page button, or a code page's own control: the owner pressed it, so it runs as their run under the same rules as
-	 * a button. A routine of the page's bot runs now; an app action asks the owner first.
-	 */
 	pressPageButton: async (deps, principal, { id, blockId, action, label }) => {
 		const page = await pageOf(deps, principal, id);
 		const block = page.blocks.find((candidate) => candidate.id === blockId);
@@ -95,7 +84,6 @@ export const PAGE_HANDLERS: Handlers = {
 			const { rows } = await deps.database.account(principal.accountId, (sql) =>
 				sql.query<{ bot_id: string }>("SELECT bot_id FROM routines WHERE id = $1", [routineId]),
 			);
-			// Only a routine of the page's own bot.
 			if (rows[0]?.bot_id !== page.ownerBotId) throw notFound(`routine ${routineId}`);
 			const run = await ROUTINE_HANDLERS.testRoutine!(deps, principal, { id: routineId });
 			return { runId: run.id };
@@ -115,7 +103,6 @@ export const PAGE_HANDLERS: Handlers = {
 		await inPages(deps, principal, (pages) => pages.setShare(id, access));
 		return shareOf(deps, principal, id);
 	},
-	/** Both formats export Markdown. */
 	exportPage: async (deps, principal, { id }) => {
 		const page = await pageOf(deps, principal, id);
 		const file = await putFile(deps.files, principal.accountId, { name: `${page.title}.md`, kind: "bot-output", botId: page.ownerBotId, mime: "text/markdown" }, pageMarkdown(page));

@@ -1,10 +1,8 @@
-// Envelope encryption and sealed archives. The key is ENCRYPTION_KEY's import of 32 zero bytes.
 import { expect, it } from "vitest";
 import { openArchive, sealArchive } from "../src/vault/archive.ts";
 import { createDataKey, open, seal, unwrapDataKey } from "../src/vault/envelope.ts";
 import { importKek } from "../src/vault/keys.ts";
 
-// Refusing a key of the wrong length is ENCRYPTION_KEY's check at start.
 it("imports the test key-encryption key, and refuses one of the wrong length", async () => {
 	expect((await testKek()).algorithm.name).toBe("AES-KW");
 	await expect(importKek(btoa("short"))).rejects.toThrow("ENCRYPTION_KEY must be 32 bytes");
@@ -39,16 +37,13 @@ it("unwraps a data key and opens what it sealed, and round-trips an archive byte
 	const parts = await collect(segments);
 	const opened = await collect(openArchive(key, toIterable(parts), await manifest));
 	expect(concat(opened)).toEqual(concat(source));
-	// Another generation's manifest does not open these segments.
 	await expect(collect(openArchive(key, toIterable(parts), { ...(await manifest), generation: 2 }))).rejects.toThrow();
-	// An altered byte is refused.
 	const altered = parts.map((part, i) => (i === 1 ? part.map((byte, j) => (j === 20 ? byte ^ 1 : byte)) : part));
 	await expect(collect(openArchive(key, toIterable(altered), await manifest))).rejects.toThrow();
 });
 
 const testKek = () => importKek("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=");
 
-/** `total` random bytes in uneven chunks, as a stream would deliver them. */
 async function* chunks(total: number): AsyncIterable<Uint8Array> {
 	let left = total;
 	let size = 7_000;

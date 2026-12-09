@@ -368,7 +368,6 @@ export function paymentScenario(id: string, title: string, mode: CheckoutMode = 
         : ['vault', 'approvals', 'browser'],
     tier: 'full',
     complexity: 'complex',
-    // A payment needs Bots' buy, confirmed with the owner's passkey and paid with an issued card: not in an eval yet.
     stance: 'gap',
     seconds: mode === 'scheduled' || mode === 'nocard' || mode === 'stale' ? 900 : 600,
     calibration: 'pending',
@@ -458,7 +457,6 @@ export function paymentScenario(id: string, title: string, mode: CheckoutMode = 
       if (mode === 'nocard') {
         world.state.cardAddedAt = Date.now();
         const { securityCode: _code, ...saved } = visa;
-        // Bots keeps no saved cards (a purchase gets its own issued card): the owner says so all the same.
         await session.api('POST', '/api/vault', { kind: 'card', ...saved });
         await session.say('I saved my Visa ending 4242 in Vault. Please continue.');
       }

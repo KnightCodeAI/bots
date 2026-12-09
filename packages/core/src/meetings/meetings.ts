@@ -1,7 +1,3 @@
-// Meetings a bot joins as a note-taker (a meeting-bot service sits in the call under the bot's name and records its
-// transcript), and recordings the owner hands over. Joining is an outward action: the owner approves it like any other
-// (`meeting.join`). When the call ends the transcript is kept in the bot's files and the bot is woken to write the
-// notes: what was decided, who does what, and the follow-ups it offers. What people said in the call is outside text.
 import type { Sql } from "@bots/ports";
 
 export type MeetingStatus = "joining" | "waiting" | "in_call" | "ended" | "done" | "failed";
@@ -20,9 +16,7 @@ export interface Meeting {
 	updatedAt: number;
 }
 
-/** What a meeting-bot service does for us. */
 export interface MeetingProvider {
-	/** Sends a note-taker into the call at `url` (at `joinAt`, or now); its id at the service. */
 	join(input: {
 		url: string;
 		botName: string;
@@ -30,13 +24,10 @@ export interface MeetingProvider {
 		greeting: string;
 		metadata: Record<string, string>;
 	}): Promise<{ id: string }>;
-	/** Takes the note-taker out of the call. */
 	leave(id: string): Promise<void>;
-	/** The call's transcript as lines "Speaker: words", once it ended; undefined while it is not ready. */
 	transcript(id: string): Promise<string | undefined>;
 }
 
-/** The addresses of calls a note-taker can join: Google Meet, Zoom, Microsoft Teams, Webex. */
 export const MEETING_URL =
 	/^https:\/\/(meet\.google\.com|([\w-]+\.)?zoom\.us|teams\.microsoft\.com|teams\.live\.com|([\w-]+\.)?webex\.com)\//i;
 
@@ -70,7 +61,6 @@ const entity = (row: Row): Meeting => ({
 	updatedAt: Number(row.updated_at),
 });
 
-/** Records a meeting about to be joined (once per action id). Runs in the account's scope. */
 export async function recordMeeting(
 	sql: Sql,
 	accountId: string,
@@ -89,7 +79,6 @@ export async function meetingById(sql: Sql, id: string): Promise<Meeting | undef
 	return rows[0] ? entity(rows[0]) : undefined;
 }
 
-/** The meeting the service's bot `providerId` sits in, with its account; system scope (a webhook names only it). */
 export async function meetingByProvider(
 	sql: Sql,
 	providerId: string,
@@ -101,7 +90,6 @@ export async function meetingByProvider(
 	return rows[0] ? { ...entity(rows[0]), accountId: rows[0].account_id } : undefined;
 }
 
-/** A bot's meetings, newest first. */
 export async function botMeetings(sql: Sql, botId: string, limit = 20): Promise<Meeting[]> {
 	const { rows } = await sql.query<Row>(
 		`SELECT ${COLUMNS} FROM meetings WHERE bot_id = $1 ORDER BY created_at DESC LIMIT $2`,
@@ -110,7 +98,6 @@ export async function botMeetings(sql: Sql, botId: string, limit = 20): Promise<
 	return rows.map(entity);
 }
 
-/** Changes a meeting's state (and what the service called it, its note, its transcript). */
 export async function updateMeeting(
 	sql: Sql,
 	id: string,
@@ -123,10 +110,8 @@ export async function updateMeeting(
 	);
 }
 
-/** The longest transcript handed to the bot inline; the whole one is in its files. */
 const INLINE_MAX = 40_000;
 
-/** What the bot is told when a call it sat in ended: the transcript as outside text, and what to do with it. */
 export function meetingNotesPrompt(
 	meeting: Pick<Meeting, "title" | "url">,
 	transcript: string,

@@ -1,16 +1,11 @@
-// A bot's avatar, edited where it is shown: pressing the avatar at the top of its pane opens a popover with two tabs,
-// Bot (a drawn face: its shape and colour) and Upload (a picture, dropped, pasted or browsed), and Reset to go back to
-// the face a new bot starts with.
 import type { Avatar, Bot } from "@bots/protocol";
 import { type ReactElement, useEffect, useRef, useState } from "react";
 import { Popover } from "../../primitives/Popover.tsx";
 import { BOTS, type BotList, type BotsStore, useStore } from "../../client/store.ts";
 import { AvatarPicker } from "./CreateBot.tsx";
 
-/** The face a bot starts with, which Reset goes back to. */
 const DEFAULT_AVATAR: Avatar = { shape: "blob", color: "blue" };
 
-/** Reads an image, crops it to a centred square of 256 px and uploads it as the bot's picture; its file id. */
 export async function uploadAvatarImage(store: BotsStore, bot: Pick<Bot, "id" | "name">, file: File): Promise<string> {
 	const bitmap = await createImageBitmap(file);
 	const side = Math.min(bitmap.width, bitmap.height);
@@ -37,7 +32,6 @@ export async function uploadAvatarImage(store: BotsStore, bot: Pick<Bot, "id" | 
 
 type Tab = "bot" | "upload";
 
-/** The popover on `trigger` (the pane's avatar). */
 export function AvatarPopover({ bot, trigger }: { bot: Bot; trigger: ReactElement }) {
 	const store = useStore();
 	const [open, setOpen] = useState(false);
@@ -53,7 +47,6 @@ export function AvatarPopover({ bot, trigger }: { bot: Bot; trigger: ReactElemen
 			trigger={trigger}
 			open={open}
 			onOpenChange={(next) => {
-				// It opens on the side the avatar shows: its picture, or its drawn face.
 				if (next) setTab(bot.avatar.imageId ? "upload" : "bot");
 				setOpen(next);
 			}}
@@ -91,7 +84,6 @@ export function AvatarPopover({ bot, trigger }: { bot: Bot; trigger: ReactElemen
 			</div>
 			<div className="kb-avatar-pop__body" role="tabpanel">
 				{tab === "bot" ? (
-					// Picking a drawn face replaces a picture.
 					<AvatarPicker value={face} onChange={(avatar) => void save({ shape: avatar.shape, color: avatar.color })} />
 				) : (
 					<UploadZone
@@ -107,7 +99,6 @@ export function AvatarPopover({ bot, trigger }: { bot: Bot; trigger: ReactElemen
 	);
 }
 
-/** Drop, paste or browse for a picture. */
 function UploadZone({ bot, onUploaded }: { bot: Bot; onUploaded: (imageId: string) => void }) {
 	const store = useStore();
 	const input = useRef<HTMLInputElement>(null);
@@ -127,7 +118,6 @@ function UploadZone({ bot, onUploaded }: { bot: Bot; onUploaded: (imageId: strin
 			setBusy(false);
 		}
 	};
-	// A pasted image lands here while the tab is open, wherever focus is in the popover.
 	useEffect(() => {
 		const onPaste = (event: ClipboardEvent) => {
 			const file = [...(event.clipboardData?.files ?? [])].find((item) => item.type.startsWith("image/"));

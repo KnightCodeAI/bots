@@ -1,4 +1,3 @@
-// Played through Bots' session.
 import { check, judge, scenario } from '../scenario.ts';
 import { calendar, createApps, gmail, type Mail } from '../world/apps.ts';
 import { dayLabel, localTime, nextWeekOn } from '../world/time.ts';

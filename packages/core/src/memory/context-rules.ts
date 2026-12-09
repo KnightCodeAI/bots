@@ -1,10 +1,5 @@
-// Context assembled by rules: before each request, recent exchanges go in full and older ones are shortened, with no
-// model call, so a long thread reaches a paid summary only when even this does not fit. Only text is shortened: every
-// message, tool call and tool result stays, so call/result pairing and the cached prefix's structure are kept. What was
-// cut stays reachable with read_history.
 import type { Message } from "@knightcode/ai";
 
-/** The newest messages always go in full. */
 export const KEEP_RECENT = 30;
 const TEXT_LIMIT = 2_000;
 const TEXT_KEEP = 1_000;
@@ -15,7 +10,6 @@ const NOTE = "\n…(shortened; read_history has the rest)";
 const shorten = (text: string, limit: number, keep: number) =>
 	text.length > limit ? `${text.slice(0, keep)}${NOTE}` : text;
 
-/** `messages` with the text of all but the newest `keep` shortened; the same array when nothing changes. */
 export function shortenOldMessages(messages: readonly Message[], keep = KEEP_RECENT): readonly Message[] {
 	if (messages.length <= keep) return messages;
 	let changed = false;

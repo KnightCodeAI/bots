@@ -1,5 +1,3 @@
-// The mail topic: the account's address on the mail domain, shared by its bots, mail read as text, and sending within
-// the account's limits through the mail port.
 export {
 	accountAddress,
 	botAddress,

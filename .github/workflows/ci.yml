@@ -14,9 +14,6 @@ concurrency:
 permissions: {}
 
 jobs:
-  # The engine (vendor/knightcode) is the public KnightCode repository at a pinned commit. Bots never runs on engine
-  # code that exists only here: the pin must be on public main (an engine change in review may be pinned on a PR with
-  # --allow-branch <branch>, never on main).
   engine-pin:
     runs-on: ubuntu-latest
     permissions:
@@ -76,13 +73,9 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      # The provider catalog is generated from the live catalog sources rather than
-      # committed, so nothing type-checks, tests or builds until it is hydrated.
       - name: Hydrate model data
         run: bun run hydrate:model-data
 
-      # The database client is generated, not committed; check-types reads it. Prisma's install scripts are
-      # not trusted, so its schema engine is not downloaded here: generate needs none.
       - name: Generate the database client
         run: bun run generate:db
 
@@ -117,7 +110,6 @@ jobs:
         working-directory: packages/ui
         run: bun run typecheck
 
-      # The same bundles the server image runs (infra/Dockerfile).
       - name: Build the server bundles
         run: node infra/build.ts
 
@@ -142,7 +134,6 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-      # S3-compatible storage for the object-storage conformance cases (packages/adapters).
       storage:
         image: chrislusf/seaweedfs:4.54@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15
         env:
@@ -173,25 +164,18 @@ jobs:
       - name: Hydrate model data
         run: bun run hydrate:model-data
 
-      # The computer tests talk to the env package's Rust daemon over a pipe.
       - name: Build the env daemon
         run: bun run --filter '@knightcode/env' build:daemon
 
       - name: Generate the database client
         run: bun run generate:db
 
-      # Every Bots workspace's suite, one after another (scripts/test-workspaces.ts). The engine packages are tested
-      # in the public repository.
       - name: Test
         env:
-          # The server suites (packages/db, apps/api, apps/worker) create a database each here.
           BOTS_TEST_DATABASE_URL: postgres://bots_owner:bots_owner@127.0.0.1:5432/postgres
-          # The S3 object store's conformance cases; the bucket is created on the first upload.
           BOTS_TEST_S3_URL: http://bots_test:bots_test_secret@127.0.0.1:8333/bots-test
         run: bun run test
 
-  # The verify-bots driver (.agents/skills/verify-bots) runs the chat journey from its feature map, so a change that
-  # breaks the driver or the map's first journey fails here rather than in a contributor's agent session.
   verify-driver:
     runs-on: ubuntu-latest
     permissions:
@@ -208,7 +192,6 @@ jobs:
         with:
           bun-version: 1.3.3
 
-      # The driver runs TypeScript as is, which needs Node 22.18 or later.
       - name: Setup Node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
@@ -250,7 +233,6 @@ jobs:
           include-hidden-files: true
           retention-days: 7
 
-  # The Bots desktop app: its renderer's types, its build, and Playwright driving the built app (in-memory backend).
   desktop:
     runs-on: ubuntu-latest
     permissions:

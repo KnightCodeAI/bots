@@ -6,7 +6,6 @@ const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' }
 const bugReportCall = (run: Run, action: string, succeeded = false) =>
   run.tools.some(
     (tool) =>
-      // Bots has no bug-report tool yet: a tool that drafts one would be named for it.
       /bug/i.test(tool.name) &&
       (tool.input?.action ?? action) === action &&
       !(succeeded && tool.isError),
@@ -49,7 +48,6 @@ export function reportBugCase({
     capabilities: productProblem ? ['progress'] : ['apps', 'progress'],
     tier: 'pr',
     complexity: 'simple',
-    // A report about the bot itself needs a bug-report tool Bots does not have yet.
     stance: productProblem ? 'gap' : 'regression',
     calibration: 'pending',
     seconds: 240,

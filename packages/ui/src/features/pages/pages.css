@@ -1,5 +1,3 @@
-/* Pages, the inbox and the catch-up: views in the chat column. */
-
 .kb-view__inner {
 	display: flex;
 	flex-direction: column;
@@ -10,7 +8,6 @@
 .kb-view__inner > .kb-view__title {
 	margin: 0;
 }
-/* Short views (a checklist, a missing page) read as one column instead of stretching across the chat's width. */
 .kb-view__inner--narrow {
 	max-width: 560px;
 	padding-top: 8vh;
@@ -22,14 +19,12 @@
 	line-height: var(--kb-line-height-lg);
 	text-wrap: pretty;
 }
-/* A list on its own surface, like a settings group: rows inside one rounded card. */
 .kb-list--card {
 	padding: var(--kb-space-4);
 	border: 1px solid var(--kb-color-border-subtle);
 	border-radius: var(--kb-radius-menu);
 	background-color: var(--kb-color-surface);
 }
-/* Concentric with the card: its 16px corner less the 4px inset. */
 .kb-list--card .kb-list__row {
 	border-radius: var(--kb-radius-lg);
 	padding: var(--kb-space-12) var(--kb-space-14);
@@ -98,7 +93,6 @@
 	-webkit-box-orient: vertical;
 	text-wrap: pretty;
 }
-/* A row that opens says so, like Activity's runs. */
 .kb-list__chevron {
 	flex: none;
 	color: var(--kb-color-text-secondary);
@@ -108,7 +102,6 @@
 	color: var(--kb-color-text-tertiary);
 }
 
-/* A page */
 .kb-page__head {
 	display: flex;
 	align-items: flex-start;
@@ -222,13 +215,11 @@
 	padding-inline-start: 18px;
 }
 
-/* Inbox and catch-up */
 .kb-view__inner > .kb-chips,
 .kb-inbox__bar > .kb-chips {
 	margin: 0;
 	padding: 0;
 }
-/* The filters on the left, the action on everything shown on the right, at its own size. */
 .kb-inbox__bar {
 	display: flex;
 	align-items: center;
@@ -241,7 +232,6 @@
 	flex-direction: column;
 	gap: var(--kb-space-4);
 }
-/* A group's items sit on one card, like settings rows, so each row's actions read as part of it. */
 .kb-inbox__group > .kb-list:not(:empty) {
 	padding: var(--kb-space-4);
 	border-radius: 14px;
@@ -269,7 +259,6 @@
 	display: flex;
 	align-items: center;
 }
-/* The row's More actions: a 44px target drawn as a 32px circle. */
 .kb-inbox__more {
 	display: grid;
 	place-items: center;
@@ -290,7 +279,6 @@
 	flex: none;
 	margin-left: var(--kb-space-8);
 }
-/* The dot hangs in the row's left padding, so item text lines up with the bot heading above it. */
 .kb-inbox__item .kb-list__row {
 	position: relative;
 }
@@ -305,7 +293,6 @@
 .kb-inbox__dot[data-on] {
 	background-color: var(--kb-color-accent);
 }
-/* Phone width: the row's text gets the full width; Review memory and More actions share a line under it. */
 @media (width <= 639px) {
 	.kb-inbox__item {
 		flex-wrap: wrap;
@@ -316,7 +303,6 @@
 	.kb-inbox__review {
 		margin: 0 0 var(--kb-space-6) var(--kb-space-10);
 	}
-	/* Beside Review memory, centred on its line, so the pair reads as one set of actions. */
 	.kb-inbox__more {
 		margin-bottom: var(--kb-space-6);
 		margin-left: var(--kb-space-2);
@@ -328,7 +314,6 @@
 		-webkit-line-clamp: 3;
 	}
 }
-/* Without hover (touch screens) titles wrap instead of being cut. */
 @media (hover: none) {
 	.kb-inbox__item .kb-list__title {
 		white-space: normal;
@@ -337,7 +322,6 @@
 .kb-task {
 	padding: var(--kb-space-6) var(--kb-space-10);
 }
-/* The add field's edges meet the item cards' edges above it (their text sits inside on the same inset). */
 .kb-tasks__add {
 	display: flex;
 	gap: var(--kb-space-8);
@@ -354,8 +338,6 @@
 	height: 1px;
 }
 
-/* Code pages: the sandboxed frame, its chat card, and the page open over the chat. */
-
 .kb-page-frame,
 .kb-page__frame {
 	display: block;
@@ -370,7 +352,6 @@
 .kb-page__icon {
 	margin-inline-end: var(--kb-space-6);
 }
-/* In the list every title starts at one edge: the icon has its slot, empty or not. */
 .kb-page__icon--slot {
 	display: inline-flex;
 	justify-content: center;
@@ -389,7 +370,6 @@
 	background-color: var(--kb-color-surface);
 	box-shadow: var(--kb-shadow-page-card);
 }
-/* The top of the page, inset 12px and fading into the card; the right edge hides the frame's scrollbar. */
 .kb-page-card__preview {
 	position: relative;
 	height: 294.4px;
@@ -411,7 +391,6 @@
 	width: 21px;
 	background: var(--kb-color-surface);
 }
-/* The page drawn at a desktop width, then scaled to the card (0.6). */
 .kb-page-card__frame {
 	display: block;
 	width: calc(100% / 0.6);
@@ -462,7 +441,6 @@
 	line-height: var(--kb-line-height-sm);
 	letter-spacing: var(--kb-tracking-wide);
 }
-/* A page as a 32x40 sheet: two text lines over four bars. */
 .kb-page-glyph {
 	display: flex;
 	flex-direction: column;
@@ -570,7 +548,6 @@
 	flex: 1;
 	width: 100%;
 	min-height: 0;
-	/* Room for the composer floating at the foot. */
 	margin-bottom: 104px;
 	border: 0;
 	background: var(--kb-color-page);
@@ -681,7 +658,6 @@
 .kb-page-activity:hover {
 	color: var(--kb-color-text);
 }
-/* The same line as a plain status while the bot works in the chat: nothing to press. */
 .kb-page-activity--status,
 .kb-page-activity--status:hover {
 	cursor: default;

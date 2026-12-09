@@ -1,4 +1,3 @@
-// A checkbox whose tick draws itself in (350ms) and wipes back out (150ms) while the box fills.
 import { Checkbox as CheckboxPrimitive } from "radix-ui";
 import { type ReactNode, useId } from "react";
 import { cx } from "./cx.ts";
@@ -6,14 +5,12 @@ import { cx } from "./cx.ts";
 export interface CheckboxProps {
 	checked: boolean;
 	onCheckedChange: (checked: boolean) => void;
-	/** Shown beside the box; also the accessible name. Pass `ariaLabel` instead for a bare box. */
 	label?: ReactNode;
 	ariaLabel?: string;
 	disabled?: boolean;
 	className?: string;
 }
 
-/** The tick, drawn with a stroke dash so it can draw in. Shared by the multi-select rows. */
 export function CheckMark() {
 	return (
 		<svg className="kb-checkbox__mark" viewBox="0 0 16 16" aria-hidden>
@@ -22,7 +19,6 @@ export function CheckMark() {
 	);
 }
 
-/** A checkbox with an optional label; the label row extends the hit area. */
 export function Checkbox({ checked, onCheckedChange, label, ariaLabel, disabled, className }: CheckboxProps) {
 	const id = useId();
 	const box = (

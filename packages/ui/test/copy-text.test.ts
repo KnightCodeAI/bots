@@ -1,5 +1,3 @@
-// A reply's table copied as Markdown (aligned columns, alignment kept) or CSV (plain text, quoted where needed, and
-// never a cell a spreadsheet would run as a formula); code blocks and tables render with their copy buttons.
 import { lexer, type Tokens } from "marked";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";

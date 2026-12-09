@@ -1,5 +1,3 @@
-// The pieces every settings page is built from, as measured: a section with a small heading, a card, and rows with a
-// title, an optional hint, and a control on the right. Titles carry a "copy link" button that shows on hover.
 import { CircleAlert, Link } from "./icons/index.ts";
 import type { CSSProperties, ReactNode } from "react";
 import { Button } from "./Button.tsx";
@@ -7,14 +5,12 @@ import { CopyButton } from "./CopyButton.tsx";
 import { Alert } from "./Feedback.tsx";
 import { Textarea } from "./Input.tsx";
 
-/** A stable anchor id for a title. */
 export const anchorOf = (text: string) =>
 	text
 		.toLowerCase()
 		.replace(/[^a-z0-9]+/g, "-")
 		.replace(/^-|-$/g, "");
 
-/** Copies a link to this setting (the page with its anchor); the link icon morphs into a tick for a moment. */
 export function CopyLink({ anchor, label }: { anchor: string; label: string }) {
 	return (
 		<CopyButton
@@ -26,7 +22,6 @@ export function CopyLink({ anchor, label }: { anchor: string; label: string }) {
 	);
 }
 
-/** A titled group; `action` sits at the right of the heading (Add rule). */
 export function SettingsSection({
 	title,
 	hint,
@@ -59,11 +54,6 @@ export function SettingsSection({
 	);
 }
 
-/**
- * A setting written in your own words: the card is the field, so there is no box inside a box. It grows with what is
- * written. Save sits at the card's foot, off until the words change, so the card never jumps when typing starts;
- * Ctrl or Cmd+Enter saves too. Near the length limit the foot counts the characters.
- */
 export function SettingsNote({
 	label,
 	value,
@@ -119,12 +109,10 @@ export function SettingsNote({
 	);
 }
 
-/** The rounded card rows sit in. */
 export function SettingsCard({ children }: { children: ReactNode }) {
 	return <div className="kb-set-card">{children}</div>;
 }
 
-/** One row. The first row on a page carries the measured refs. */
 export function SettingsRow({
 	title,
 	hint,
@@ -155,10 +143,6 @@ export function SettingsRow({
 	);
 }
 
-/**
- * What a page shows before its data is there: nothing while it loads (a fast load should not flash a skeleton), and
- * once loading failed, what went wrong and a way to try again, instead of a blank page.
- */
 export function NotLoaded({ error, onRetry }: { error: unknown; onRetry: () => void }) {
 	if (!error) return null;
 	return (

@@ -1,11 +1,8 @@
-// The computer's terminal, docked under the screen: the same screen capability opened on its terminal. Typing needs
-// control, like the screen itself.
 import { useEffect, useState } from "react";
 import { Button } from "../../primitives/Button.tsx";
 import { useStore } from "../../client/store.ts";
 import { ScreenViewer } from "./ScreenViewer.tsx";
 
-/** Shows the terminal while the user has control; otherwise offers to take it. */
 export function TerminalDock({
 	botId,
 	controlling,

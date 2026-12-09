@@ -1,5 +1,3 @@
-// For checks by hand on the live stack (live-stack.ts): gives an account a trial plan and credits, so its computer can
-// start. Usage: bun e2e/live-plan.ts <accountId>. Uses the newest test database on the test server.
 import { applyBilling, grantCredits, setCountry } from "@bots/core/billing";
 import { scopedDatabase } from "@bots/db";
 import pg from "pg";

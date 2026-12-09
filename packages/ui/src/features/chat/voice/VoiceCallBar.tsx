@@ -1,5 +1,3 @@
-// The call bar: while the owner is on a call with a bot it takes the message box's place, with the bot's face, the voice
-// as a waveform, what is happening now, mute and hang up. What the owner said last shows above it. Esc hangs up.
 import type { Bot, ConversationView } from "@bots/protocol";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { BotAvatar } from "../../../primitives/avatar/BotAvatar.tsx";
@@ -16,16 +14,10 @@ import { stopSpeaking } from "./speaker.ts";
 import { VoiceWaveform } from "./VoiceStrip.tsx";
 import { HEAR_LIMIT_MS, withinTime } from "./useDictation.ts";
 
-/** The longest the call waits for an answer before listening again. */
 const ANSWER_WAIT_MS = 5 * 60_000;
-/** How often, at most, the call says what the bot is doing while it works, and how long into the work it starts. */
 const NARRATE_GAP_MS = 8_000;
 const NARRATE_AFTER_MS = 3_000;
 
-/**
- * One turn of the owner's: the microphone, with the browser's own recognizer alongside where it has one, so the turn
- * ends by how finished the words sound rather than after a fixed quiet.
- */
 async function listenForTurn(lang: string | undefined): Promise<Recording> {
 	const words = liveWords(lang);
 	try {
@@ -68,14 +60,12 @@ export function VoiceCallBar({
 }: {
 	bot: Bot;
 	view: ConversationView | undefined;
-	/** Sends what was said as a message in this chat. */
 	onSend: (words: string) => void;
 	onEnd: () => void;
 }) {
 	const store = useStore();
 	const viewRef = useRef(view);
 	viewRef.current = view;
-	// The answer being waited for: what was in the chat before, whether the bot was seen working, and where it goes.
 	const waiting = useRef<
 		{ before: Set<string>; sawRunning: boolean; resolve: (answer: string | undefined) => void } | undefined
 	>(undefined);
@@ -83,12 +73,9 @@ export function VoiceCallBar({
 	sendRef.current = onSend;
 
 	const [session, setSession] = useState<CallSession>();
-	// Approvals the call already read out, so each is asked once.
 	const askedApprovals = useRef(new Set<string>());
-	// A session per mount (a development double mount hangs the first one up and starts another).
 	useEffect(() => {
 		const startedAt = Date.now();
-		// The answer to what was sent (or to an approval answered), once the bot is done with it.
 		const answer = (send?: string) =>
 			new Promise<string | undefined>((resolve) => {
 				const timer = window.setTimeout(() => settle(undefined), ANSWER_WAIT_MS);
@@ -116,7 +103,6 @@ export function VoiceCallBar({
 				for (const entry of [...(viewRef.current?.entries ?? [])].reverse()) {
 					if (entry.kind !== "card" || entry.card.type !== "approval") continue;
 					const approval = entry.card.approval;
-					// A purchase needs the owner's passkey: it stays on the screen.
 					if (approval.state !== "pending" || approval.action.spend || askedApprovals.current.has(approval.id))
 						continue;
 					askedApprovals.current.add(approval.id);
@@ -148,7 +134,6 @@ export function VoiceCallBar({
 		void next.run();
 		return () => {
 			next.hangUp();
-			// The call's record in the chat, once something was said on it.
 			if (next.counts.turns > 0)
 				void store.api
 					.recordCall({ botId: bot.id, startedAt, endedAt: Date.now(), ...next.counts })
@@ -160,7 +145,6 @@ export function VoiceCallBar({
 		() => session?.state ?? IDLE,
 	);
 
-	// The bot's answer arrives through the chat as it always does; the call takes it from there once it is complete.
 	useEffect(() => {
 		const pending = waiting.current;
 		if (!pending || !view) return;
@@ -169,7 +153,6 @@ export function VoiceCallBar({
 		if (answer.done) pending.resolve(answer.text || undefined);
 	}, [view]);
 
-	// While the bot works on what was said, the call says now and then what it is doing ("Searching the web").
 	const narrated = useRef({ text: "", at: 0, thinkingSince: 0 });
 	useEffect(() => {
 		const said = narrated.current;

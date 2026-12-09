@@ -47,7 +47,6 @@ describe("routes", () => {
 });
 
 describe("the address", () => {
-	/** A browser's address and history, enough for routes.ts: entries hold a path and a state. */
 	function fakeBrowser(start: string) {
 		const first = new URL(start, "http://local");
 		const entries: { path: string; search: string; state: unknown }[] = [

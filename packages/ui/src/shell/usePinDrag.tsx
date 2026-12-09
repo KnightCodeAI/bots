@@ -1,5 +1,3 @@
-// Drag a bot or group onto the sidebar's pinned area to pin it at a spot, within the area to reorder it, or back into
-// the list to unpin it.
 import type { Bot, Group } from "@bots/protocol";
 import {
 	type PointerEvent as ReactPointerEvent,
@@ -13,43 +11,31 @@ import { createPortal } from "react-dom";
 
 export type SidebarItem = Bot | Group;
 
-/** The two places an item can be dropped: the pinned area or the rest of the sidebar. */
 export type DropArea = "pins" | "list";
 
-/** The drag in progress: what is held, where it came from, and the area under the pointer. */
 export interface PinDrag {
 	item: SidebarItem;
 	from: DropArea;
 	over: DropArea | undefined;
-	/** Over the pinned area: where among the other pinned items it would go. */
 	index: number;
 }
 
-/** What an item's element spreads to become draggable. */
 export interface PinDragHandlers {
 	onPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
 	onDragStart: (event: { preventDefault: () => void }) => void;
 }
 
-/** Pixels the pointer travels before a press becomes a drag, so a click stays a click. */
 const THRESHOLD = 5;
-/** How close to the list's top or bottom edge the pointer scrolls it, and how fast. */
 const EDGE = 48;
 const SCROLL_STEP = 10;
 const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
 
-/**
- * Pointer-driven drag for the sidebar. `drop` gets the final drag when the item is released over the sidebar; the
- * ghost then flies to the item's new place (or back home on a cancel) and lands on its avatar. Mouse and pen only:
- * touch keeps scrolling.
- */
 export function usePinDrag(
 	list: RefObject<HTMLElement | null>,
 	drop: (drag: PinDrag) => void,
 	renderGhost: (item: SidebarItem) => ReactNode,
 ) {
 	const [drag, setDrag] = useState<PinDrag>();
-	// A drag outlives the render that started it; it drops with the sidebar's latest state.
 	const dropRef = useRef(drop);
 	dropRef.current = drop;
 	const [ghost, setGhost] = useState<{ item: SidebarItem; landing: boolean }>();
@@ -63,17 +49,14 @@ export function usePinDrag(
 		element.style.transform = `translate3d(${x - element.offsetWidth / 2}px, ${y - element.offsetHeight / 2}px, 0)`;
 	};
 
-	// The first frame of a new ghost, before paint, so it never flashes at the corner.
 	useLayoutEffect(() => {
 		if (ghost && !ghost.landing) place();
 	}, [ghost]);
 
-	// Land after the drop has re-rendered the list, so the item's new element can be measured.
 	useLayoutEffect(() => {
 		if (!ghost?.landing) return;
 		const element = ghostRef.current;
 		if (!element) return;
-		// Only this landing's ghost: a drag started meanwhile has a ghost of its own.
 		const done = () => setGhost((current) => (current === ghost ? undefined : current));
 		// Animations only finish on rendered frames; a tab hidden mid-flight must not keep the ghost up.
 		const fallback = setTimeout(done, 600);
@@ -87,7 +70,6 @@ export function usePinDrag(
 			return stop;
 		}
 		const box = element.getBoundingClientRect();
-		// Scale about the ghost's avatar so the avatar is what lands, at the target avatar's size.
 		const originX = from.left + from.width / 2 - box.left;
 		const originY = from.top + from.height / 2 - box.top;
 		const toX = target.left + target.width / 2 - originX;
@@ -106,7 +88,6 @@ export function usePinDrag(
 	}, [ghost, list]);
 
 	const bind = (item: SidebarItem, from: DropArea): PinDragHandlers => ({
-		// Links drag natively (their address); the pointer drag replaces that.
 		onDragStart: (event) => event.preventDefault(),
 		onPointerDown: (event) => {
 			if (event.button !== 0 || event.pointerType === "touch" || event.ctrlKey || event.metaKey) return;
@@ -137,7 +118,6 @@ export function usePinDrag(
 				place();
 				const over = areaAt(e.clientX, e.clientY);
 				const index = over === "pins" ? pinIndex(e.clientX, e.clientY, item.id, list.current) : 0;
-				// Re-render only when the area or the spot changes; the ghost itself moves outside React.
 				if (over !== current.over || index !== current.index) current = { item, from, over, index };
 				setDrag(current);
 			};
@@ -177,21 +157,15 @@ export function usePinDrag(
 			)
 		: null;
 
-	/** The item whose ghost is flying to it: its avatar stays hidden until the ghost lands there. */
 	const landing = ghost?.landing ? ghost.item.id : undefined;
 	return { drag, landing, bind, ghostLayer };
 }
 
-/** The drop area under a point: the pinned area, anywhere else in the sidebar, or outside it. */
 function areaAt(x: number, y: number): DropArea | undefined {
 	const area = document.elementFromPoint(x, y)?.closest("[data-pin-drop]")?.getAttribute("data-pin-drop");
 	return area === "pins" || area === "list" ? area : undefined;
 }
 
-/**
- * Where a point falls among the pinned items other than `id`, in reading order: before the first one whose middle it
- * has not passed. Layout positions, not drawn ones, so items gliding to their new places don't make it flicker.
- */
 function pinIndex(x: number, y: number, id: string, list: HTMLElement | null): number {
 	const pins = list?.querySelector<HTMLElement>('[data-pin-drop="pins"]');
 	if (!pins) return 0;
@@ -208,7 +182,6 @@ function pinIndex(x: number, y: number, id: string, list: HTMLElement | null): n
 	return at < 0 ? others.length : at;
 }
 
-/** The avatar the ghost lands on, when the item's element is in view in the list; otherwise it just fades. */
 function landingSpot(id: string, list: HTMLElement | null): DOMRect | undefined {
 	const avatar = list
 		?.querySelector(`[data-item-id="${CSS.escape(id)}"]`)
@@ -219,13 +192,11 @@ function landingSpot(id: string, list: HTMLElement | null): DOMRect | undefined 
 	return avatar;
 }
 
-/** The click a drag's release fires on the element under it must not open that bot. */
 function swallowNextClick(): void {
 	const swallow = (event: MouseEvent) => {
 		event.preventDefault();
 		event.stopPropagation();
 	};
 	window.addEventListener("click", swallow, { capture: true, once: true });
-	// No click comes when the release lands somewhere else; drop the listener so the next real click works.
 	setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 0);
 }

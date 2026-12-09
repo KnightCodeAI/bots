@@ -1,4 +1,3 @@
-// Create a group inline by choosing recipients, then pressing Enter.
 import { X } from "../../primitives/icons/index.ts";
 import { useEffect, useId, useRef, useState } from "react";
 import { BotAvatar } from "../../primitives/avatar/BotAvatar.tsx";
@@ -8,7 +7,6 @@ import { BOTS, type BotList, useBots, useStore } from "../../client/store.ts";
 export const MIN_MEMBERS = 2;
 export const MAX_MEMBERS = 10;
 
-/** Problems with a member list, in words; undefined when it is fine. */
 export function membersProblem(memberIds: string[], leadId: string): string | undefined {
 	if (memberIds.length < MIN_MEMBERS) return `Choose at least ${MIN_MEMBERS} bots.`;
 	if (memberIds.length > MAX_MEMBERS) return `A group holds at most ${MAX_MEMBERS} bots.`;
@@ -16,7 +14,6 @@ export function membersProblem(memberIds: string[], leadId: string): string | un
 	return undefined;
 }
 
-/** Creates a group named after its recipients; ?with=<botId> preselects that bot. */
 export function CreateGroup({ onClose }: { onClose: () => void }) {
 	const store = useStore();
 	const { data, loading, error: loadError } = useBots();
@@ -37,7 +34,6 @@ export function CreateGroup({ onClose }: { onClose: () => void }) {
 	const highlighted = active === null ? undefined : choices[active];
 
 	useEffect(() => {
-		// A menu or command palette may restore focus as it closes; focus the new field after that restoration.
 		const frame = requestAnimationFrame(() => input.current?.focus());
 		return () => cancelAnimationFrame(frame);
 	}, []);
@@ -77,7 +73,6 @@ export function CreateGroup({ onClose }: { onClose: () => void }) {
 				members.map((bot) => bot.name),
 			);
 			const saved = await store.api.createGroup({ name, memberIds: ids, leadId });
-			// Publish the response before navigating, rather than waiting for the sidebar reload or socket event.
 			store.set<BotList>(
 				BOTS,
 				(list) => list && { ...list, groups: [...list.groups.filter((group) => group.id !== saved.id), saved] },

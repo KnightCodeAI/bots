@@ -1,8 +1,6 @@
-// Files the bot made on its computer and saved to the user's file store, each opening a preview.
 import { useResource } from "../../client/store.ts";
 import { FileList } from "../../shared/files/FilePreview.tsx";
 
-/** The list, newest first. */
 export function FilesDock({ botId, onClose }: { botId: string; onClose: () => void }) {
 	const { data } = useResource(`files:${botId}:bot-output`, (api) => api.listFiles({ botId, kind: "bot-output" }));
 	const files = data?.files ?? [];

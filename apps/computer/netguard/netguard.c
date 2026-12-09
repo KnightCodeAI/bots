@@ -1,10 +1,3 @@
-// netguard: loaded into every process through /etc/ld.so.preload, it checks each connect() against the computer's
-// abuse rules (packages/core/src/computers/abuse.ts, written to /etc/netguard.conf by the bridge at start):
-//   - blocked ports (SMTP and mining pool ports) are refused for everyone;
-//   - a loopback port listed in /etc/netguard-ports (a bot's Chrome debugging or VNC port) only accepts its own bot
-//     user and root, so one bot cannot drive or watch another bot's browser;
-//   - new outbound TCP connections are limited per process per second.
-// It covers dynamically linked programs (the shells, Chrome, Python, Node); it is a guard, not a sandbox.
 #define _GNU_SOURCE
 #include <arpa/inet.h>
 #include <dlfcn.h>
@@ -41,7 +34,6 @@ static void load(void) {
 	fclose(file);
 }
 
-/** The bot user that owns a loopback port, or -1. Read each time: ports are added as bots start. */
 static long port_owner(int port) {
 	FILE *file = fopen("/etc/netguard-ports", "r");
 	if (!file) return -1;

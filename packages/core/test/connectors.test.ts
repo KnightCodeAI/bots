@@ -1,6 +1,3 @@
-// The connectors' pure parts: the guarded fetch's hops, the merged catalog, the plugin index's trust checks,
-// permissions, the panel policy, and where a plugin's parts sit (one listing per marketplace). The cases that need an
-// account (connect, disconnect, revoke) are in apps/api/test/connectors.test.ts.
 import type { CatalogEntry } from "@bots/protocol";
 import { afterEach, expect, it } from "vitest";
 import { type CatalogSource, curatedEntries, mergeCatalog } from "../src/connectors/catalog.ts";
@@ -18,7 +15,6 @@ it("blocks a redirect from OAuth discovery to a private address", async () => {
 	const { url, policy, fetched } = emulatorRedirectTo("http://169.254.169.254/");
 	await expect(guardedFetch(url, {}, policy)).rejects.toThrow(/private/);
 	expect(fetched).toEqual(["https://auth.example/.well-known/oauth-authorization-server"]);
-	// A name that resolves to a private address is refused before any request.
 	await expect(
 		guardedFetch("https://internal.example/", {}, { allowPrivate: [], resolve: async () => ["10.0.0.5"] }),
 	).rejects.toThrow(/private/);
@@ -28,7 +24,6 @@ it("does not forward a token to another origin on redirect", async () => {
 	const seen = await fetchThroughRedirectWithBearer("https://b.example/next");
 	expect(seen.firstHop.authorization).toBe("Bearer secret-token");
 	expect(seen.secondHop.authorization).toBeUndefined();
-	// A redirect within the issuing origin keeps it.
 	const same = await fetchThroughRedirectWithBearer("https://a.example/next");
 	expect(same.secondHop.authorization).toBe("Bearer secret-token");
 });
@@ -57,9 +52,7 @@ it("merges sources into one entry per app with no source label", () => {
 	const entries = mergeCatalog([curated(["gmail"]), plugins(["gmail", "linear"]), composio(["gmail", "workday"])]);
 	expect(entries.map((e) => e.id).sort()).toEqual(["gmail", "linear", "workday"]);
 	expect(JSON.stringify(entries)).not.toMatch(/"source"/);
-	// The curated copy wins.
 	expect(entries.find((e) => e.id === "gmail")?.description).toBe("from curated");
-	// The shipped curated list is valid catalog data.
 	expect(curatedEntries().length).toBeGreaterThan(3);
 	expect(curatedEntries().every((e) => e.id && e.name && e.category)).toBe(true);
 });
@@ -106,7 +99,6 @@ it("gates connector tools by their permission and keeps MCP App panels offline",
 	]).toEqual(["auto", "approval", "approval"]);
 	const tuned = { ...DEFAULT_PERMISSIONS, tools: { list_issues: "blocked" as const } };
 	expect(connectorGate(permissionFor(tuned, read))).toBe("refuse");
-	// With writes running on their own, a write that deletes still asks, unless the tool's own setting says otherwise.
 	const open = { ...DEFAULT_PERMISSIONS, writes: "auto" as const };
 	const marked = { name: "wipe_board_cards", annotations: { readOnlyHint: false, destructiveHint: true } };
 	const named = { name: "GMAIL_DELETE_MESSAGE" };
@@ -116,7 +108,6 @@ it("gates connector tools by their permission and keeps MCP App panels offline",
 		"approval",
 	]);
 	expect(permissionFor({ ...open, tools: { GMAIL_DELETE_MESSAGE: "auto" } }, named, "gmail")).toBe("auto");
-	// A read named like a delete is still a read.
 	expect(permissionFor(open, { name: "delete_preview", annotations: { readOnlyHint: true } })).toBe("auto");
 	expect(panelPolicy("https://bots.knightcode.dev")).toMatch(/connect-src 'none'/);
 	expect(panelPolicy("https://bots.knightcode.dev")).toMatch(/frame-ancestors https:\/\/bots\.knightcode\.dev/);
@@ -143,7 +134,6 @@ it("finds a plugin's commands, agents and skills by where they sit, with safe na
 	expect(partsOf("plugins/pr-tools", PATHS)).toEqual([
 		{ kind: "command", name: "review", path: "plugins/pr-tools/commands/review.md" },
 		{ kind: "agent", name: "test-writer", path: "plugins/pr-tools/agents/test-writer.md" },
-		// A skill lists the other files of its folder.
 		{
 			kind: "skill",
 			name: "changelog",
@@ -151,7 +141,6 @@ it("finds a plugin's commands, agents and skills by where they sit, with safe na
 			files: [{ path: "run.sh", size: 0 }],
 		},
 	]);
-	// Bounded: at most twenty of a kind.
 	const many = Array.from({ length: 30 }, (_unused, index) => `p/commands/c${index}.md`);
 	expect(partsOf("p", many)).toHaveLength(20);
 });
@@ -183,14 +172,10 @@ it("indexes the parts from one listing of the repository, and a plugin with no s
 		],
 	});
 	expect(plugin!.skills.map((part) => part.kind)).toEqual(["command", "agent", "skill"]);
-	// The listing is asked for once, and no part's file is read while indexing.
 	expect(asked.filter((url) => url.startsWith("https://api.github.com/"))).toHaveLength(1);
 	expect(asked.some((url) => url.includes("/commands/"))).toBe(false);
 });
 
-// ─── Helpers ────────────────────────────────────────────────────────────────
-
-/** OAuth discovery on a public host that redirects to `target`; records every request that reaches the network. */
 function emulatorRedirectTo(target: string) {
 	const fetched: string[] = [];
 	globalThis.fetch = (async (input: RequestInfo | URL) => {
@@ -205,7 +190,6 @@ function emulatorRedirectTo(target: string) {
 	};
 }
 
-/** A request with a bearer token to https://a.example/start, redirected to `next`; the headers each hop saw. */
 async function fetchThroughRedirectWithBearer(next: string) {
 	const seen: Record<string, Record<string, string>> = {};
 	globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {

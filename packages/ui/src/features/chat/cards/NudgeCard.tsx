@@ -1,6 +1,3 @@
-// Work the bot prepared on its own (a nudge): the finding and why it matters now, with the full result behind Open.
-// The dialog shows the complete draft, what could not be confirmed and the records it rests on, and takes the owner's
-// answers: done, not interested, a snooze, or feedback. Sending the draft is asked for in the chat, in words.
 import type { Card, PreparedWork } from "@bots/protocol";
 import type { PreparedActions } from "../../../shared/cards.ts";
 import { useEffect, useState } from "react";
@@ -16,7 +13,6 @@ const SNOOZES = [
 	{ label: "Next week", minutes: 10_080 },
 ];
 
-/** The nudge in the chat; Open shows the prepared result. */
 export function NudgeCard({ card, actions }: { card: NudgeData; actions: PreparedActions }) {
 	const [open, setOpen] = useState(false);
 	const closed = card.state !== "offered";
@@ -52,7 +48,6 @@ export function NudgeCard({ card, actions }: { card: NudgeData; actions: Prepare
 	);
 }
 
-/** One matter's full result and the owner's answers to it. */
 export function PreparedDialog({
 	id,
 	actions,
@@ -73,7 +68,6 @@ export function PreparedDialog({
 		return () => {
 			current = false;
 		};
-		// Loaded once per matter: the chat re-renders with every frame, and its actions object with it.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [id]);
 	const answer = (action: Parameters<PreparedActions["control"]>[1], minutes?: number) =>

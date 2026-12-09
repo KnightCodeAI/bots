@@ -1,6 +1,3 @@
-// Quick updates: an ack once real work is under way, a line on what the owner will get past fifteen seconds, and
-// milestones on a long job; never once the bot spoke itself, and never for small talk. A writer's stock or rambling
-// line becomes a short ack from the rotation.
 import { describe, expect, it } from "vitest";
 import { talkText } from "../src/bots/talking.ts";
 import { cleanBeat, dueBeat, generalAck, GENERAL_ACKS, repeats } from "../src/threads/quick-updates.ts";
@@ -20,7 +17,6 @@ describe("when a quick update goes out", () => {
 		expect(dueBeat({ ...base, elapsedMs: 4_000, working: true })).toBe("ack");
 		expect(dueBeat({ ...base, elapsedMs: 6_000 })).toBe("ack");
 		expect(dueBeat({ ...base, elapsedMs: 16_000, working: true, sent: ["ack"] })).toBe("plan");
-		// An ack that named the goal is not followed by a second line saying it again.
 		expect(dueBeat({ ...base, elapsedMs: 16_000, working: true, sent: ["ack"], ackSaidGoal: true })).toBeUndefined();
 		expect(dueBeat({ ...base, elapsedMs: 90_000, quietMs: 61_000, working: true, sent: ["ack", "plan"] })).toBe(
 			"milestone",

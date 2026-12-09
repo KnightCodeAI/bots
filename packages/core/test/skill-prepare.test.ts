@@ -1,5 +1,3 @@
-// A skill a bot saves is rewritten without anything personal: the rewrite is kept, "nothing reusable" refuses it, and
-// an answer that is not one, or still holds a secret, is never taken.
 import { expect, it } from "vitest";
 import { PREPARE_INSTRUCTIONS, prepareSkill } from "../src/skills/prepare.ts";
 

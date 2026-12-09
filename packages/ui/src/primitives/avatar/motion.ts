@@ -1,4 +1,3 @@
-// The motion engine: plays keyframed clips, bridges between them, and layers looks, pokes, gaze and blinks on top.
 import {
 	createFace,
 	type Expression,
@@ -33,7 +32,6 @@ import {
 } from "./math.ts";
 import { createMorphs, type MorphSnapshot, type MorphTarget } from "./morphs.ts";
 
-/** The engine's internal body names (the user-facing shape names map onto these). */
 export const BODIES = [
 	"sphere",
 	"cloud",
@@ -77,11 +75,7 @@ function toBody(name: string): Body {
 	return BODIES.some((b) => b === resolved) ? (resolved as Body) : "sphere";
 }
 
-// ─── Clips ──────────────────────────────────────────────────────────────────
-
-/** A keyframe as stored: time, value and its timing curve. */
 type KeySource = [t: number, v: number[], ease: number[]];
-/** An expression cue as stored: time, expression name (or "blink"), and `false` to cut through a blink. */
 type CueSource = [t: number, name: string, cut?: boolean];
 
 export interface ClipSource {
@@ -89,7 +83,6 @@ export interface ClipSource {
 	duration: number;
 	body?: string;
 	squashAnchor?: number;
-	/** Where the clip's resting pose sits, in seconds. */
 	rest?: number;
 	inspect?: { bias?: number; follow?: boolean };
 	tracks: {
@@ -123,7 +116,6 @@ interface Clip {
 }
 
 const BRIDGE_EASE: Curve = [0.4, 0, 0.2, 1];
-/** The camera zoom at rest; sizes and the canvas scale derive from it. */
 export const BASE_ZOOM = 0.6;
 const REST_DEGREES: Vec3 = (() => {
 	const [x, y, z] = quatToEuler(REST_ROTATION);
@@ -152,7 +144,6 @@ const toKey = ([t, v, ease]: KeySource): Key => ({
 	ease: ease != null && ease.length === 4 ? ease : EASE_STANDARD,
 });
 
-/** The three lid keys of a scripted blink starting at `t`. */
 const blinkKeys = (t: number): Key[] => [
 	{ t, v: [0], ease: EASE_STANDARD },
 	{ t: t + BLINK_SECONDS * 0.45, v: [1], ease: EASE_STANDARD },
@@ -214,7 +205,6 @@ interface Pose {
 	squashAnchor: number;
 }
 
-/** A clip's resting pose: where a bridge into it lands. */
 function restPose(clip: Clip): Pose {
 	const t = clip.restTime;
 	const rot = sample(clip.rotation, t);
@@ -242,7 +232,6 @@ function restPose(clip: Clip): Pose {
 	};
 }
 
-/** `angle` moved by whole turns to sit nearest `near`. */
 const unwrapNear = (angle: number, near: number): number => angle + 360 * Math.round((near - angle) / 360);
 const angleGap = (a: number, b: number): number => Math.abs(((((a - b) % 360) + 540) % 360) - 180);
 
@@ -260,7 +249,6 @@ function posesClose(a: Pose, b: Pose): boolean {
 	);
 }
 
-/** A short clip easing from one pose to another. */
 function bridgeClip(from: Pose, to: Pose): Clip {
 	const keys = (a: number[], b: number[]): Key[] => [
 		{ t: 0, v: a, ease: BRIDGE_EASE },
@@ -282,8 +270,6 @@ function bridgeClip(from: Pose, to: Pose): Clip {
 		lids: from.lids === 0 && to.lids === 0 ? [] : keys([from.lids], [to.lids]),
 	};
 }
-
-// ─── Looks, pokes and gaze ──────────────────────────────────────────────────
 
 export const LOOKS = {
 	left: { rot: [0, -20, 0], pos: [-0.1, 0] },
@@ -317,7 +303,6 @@ function pokeSeconds({ poke, turns }: { poke: Poke; turns: number }): number {
 	}
 }
 
-/** A sin² bump over [start, end]. */
 function bump(t: number, start: number, end: number): number {
 	return t <= start || t >= end ? 0 : Math.sin((Math.PI * (t - start)) / (end - start)) ** 2;
 }
@@ -356,7 +341,6 @@ const GAZE_SOFTNESS: Partial<Record<Body, number>> = { heartChubby: 0.6, wedge: 
 
 const gazeFollow = (dt: number): number => 1 - 0.86 ** (dt / FRAME);
 
-/** How far the head turns and shifts toward a gaze point in [-1, 1]². */
 function gazePose(body: Body, x: number, y: number) {
 	const isShape = body !== "sphere";
 	const soft = GAZE_SOFTNESS[body] ?? 1;
@@ -368,7 +352,6 @@ function gazePose(body: Body, x: number, y: number) {
 	};
 }
 
-/** The gaze point for a pointer, in [-1, 1]² around an element, reaching full turn `reach` widths away. */
 export function pointerGaze(
 	rect: { left: number; top: number; width: number; height: number },
 	point: { x: number; y: number },
@@ -382,14 +365,11 @@ export function pointerGaze(
 	];
 }
 
-// ─── The engine ─────────────────────────────────────────────────────────────
-
 export interface BodyWeight {
 	body: Body;
 	weight: number;
 }
 
-/** Everything the renderer needs for one frame. */
 export interface Frame {
 	body: Body;
 	quat: Quat;
@@ -406,7 +386,6 @@ export interface Frame {
 export interface LoadOptions {
 	isPlaying?: boolean;
 	transition?: "bridge" | "cut";
-	/** Start this far into the clip, as a fraction of its length. */
 	phase?: number;
 }
 
@@ -444,7 +423,6 @@ interface Loaded {
 const MAX_STEP = 0.1;
 const BODY_BLEND_OMEGA = 10;
 const MIN_BODY_WEIGHT = 1e-4;
-/** Past this much morph, the face hides behind the overlay. */
 const FACE_HIDES_AT = 0.5;
 const GAZE_SNAP = 1e-3;
 
@@ -500,7 +478,6 @@ export function createEngine(options: { body?: Body; zoomMul?: number; isGazeAlw
 		if (z) zoom = Math.min(2.5, Math.max(0.25, z[0]!)) * zoomMul;
 	};
 
-	/** Runs `action` now, or once the eyes reopen. */
 	const whenOpen = (action: () => void) => {
 		if ((face.blinkAmount() ?? lids()) > 0) deferred = action;
 		else {
@@ -573,7 +550,6 @@ export function createEngine(options: { body?: Body; zoomMul?: number; isGazeAlw
 		if (heldFace == null && from.expr !== to.expr) whenOpen(() => face.morph(to.expr));
 	};
 
-	/** At a loop's end, bridges back to the clip's rest when the pose has drifted from it. */
 	const rebridge = (): boolean => {
 		if (pending != null || current == null || posesClose(pose(), restPose(current.clip))) return false;
 		bridgeTo({ ...current, isPlaying: true, phase: 0, isRest: false });

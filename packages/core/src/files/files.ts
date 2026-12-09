@@ -1,7 +1,3 @@
-// The file store: attachments, bots' outputs and knowledge files, each body kept in object storage sealed with the
-// account's data key and the file's id as AAD; the index is the `files` table. A body is uploaded outside any
-// transaction, then indexed, so a slow upload never holds a database connection; an upload whose index row never lands
-// leaves an object no file names, and account deletion removes it with the rest.
 import type { FileKind, FileRef } from "@bots/protocol";
 import type { Database, ObjectStorage, Sql } from "@bots/ports";
 import { openBytes, sealBytes } from "../vault/envelope.ts";
@@ -14,7 +10,6 @@ export interface FileMeta {
 	mime?: string;
 }
 
-/** What the file store runs on: the database, the object store and the key-encryption key. */
 export interface FileStore {
 	database: Database;
 	storage: ObjectStorage;
@@ -48,8 +43,6 @@ const mimeOf = (name: string) => MIME[name.split(".").pop()?.toLowerCase() ?? ""
 const aad = (id: string) => `file:${id}`;
 const objectKey = (accountId: string, id: string) => `files/${accountId}/${id}`;
 
-/** The object-storage folders that hold an account's data: its files and its computers' saves. */
-/** Where an account's stored objects live: its files, its computers' saves, its MCP App panels. */
 export const accountPrefixes = (accountId: string) => [
 	`files/${accountId}/`,
 	`computers/${accountId}/`,
@@ -78,7 +71,6 @@ const toRef = (row: Row): FileRef => ({
 	...(row.pinned ? { pinned: true } : {}),
 });
 
-/** Seals and stores `body` as a new file of the account, and indexes it. */
 export async function putFile(
 	store: FileStore,
 	accountId: string,
@@ -98,7 +90,6 @@ export async function putFile(
 		id,
 		name: meta.name,
 		size: bytes.length,
-		// A browser sends no type for many files (a .log): then the name says what it is, so the bot can read it as text.
 		mime: meta.mime && meta.mime !== "application/octet-stream" ? meta.mime : mimeOf(meta.name),
 		kind: meta.kind,
 		bot_id: meta.botId ?? null,
@@ -114,7 +105,6 @@ export async function putFile(
 	return toRef(row);
 }
 
-/** The file's reference and contents, or undefined when the account has no such file. */
 export async function getFile(
 	store: FileStore,
 	accountId: string,
@@ -130,18 +120,15 @@ export async function getFile(
 	return { ref: found.ref, body: await openBytes(found.key, await collect(object), aad(id)) };
 }
 
-/** The file's reference, or undefined when there is none. Runs in the account's scope. */
 export async function fileRef(sql: Sql, id: string): Promise<FileRef | undefined> {
 	const { rows } = await sql.query<Row>("SELECT * FROM files WHERE id = $1", [id]);
 	return rows[0] && toRef(rows[0]);
 }
 
-/** Where the signed-in user downloads a file: bots-api serves it after checking the session. */
 export function fileUrl(id: string): string {
 	return `/api/files/${encodeURIComponent(id)}/content`;
 }
 
-/** The account's files, oldest first, optionally of one bot or one kind. Runs in the account's scope. */
 export async function listFiles(sql: Sql, filter: { botId?: string; kind?: FileKind }): Promise<FileRef[]> {
 	const where: string[] = [];
 	const values: string[] = [];
@@ -158,19 +145,16 @@ export async function listFiles(sql: Sql, filter: { botId?: string; kind?: FileK
 	return rows.map(toRef);
 }
 
-/** Pins or unpins a file in its bot's Library; undefined when there is no such file. Runs in the account's scope. */
 export async function pinFile(sql: Sql, id: string, pinned: boolean): Promise<FileRef | undefined> {
 	await sql.query("UPDATE files SET pinned = $1 WHERE id = $2", [pinned, id]);
 	return fileRef(sql, id);
 }
 
-/** Deletes the file's index row, then its body. */
 export async function deleteFile(store: FileStore, accountId: string, id: string): Promise<void> {
 	await store.database.account(accountId, (sql) => sql.query("DELETE FROM files WHERE id = $1", [id]));
 	await store.storage.delete([objectKey(accountId, id)]);
 }
 
-/** Removes every stored object of the account (files and computer saves); the number removed. */
 export async function deleteAccountObjects(storage: ObjectStorage, accountId: string): Promise<number> {
 	let removed = 0;
 	for (const prefix of accountPrefixes(accountId)) {

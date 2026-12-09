@@ -1,6 +1,3 @@
-// The board, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL): the owner's tickets through the routes
-// (made, handed to a bot, commented, moved, deleted), the bot a ticket is handed to hearing of it, and a bot's my_tickets
-// tool listing, opening, creating for another bot and finishing a ticket.
 import { boardTool } from "@bots/core/board";
 import { scopedDatabase } from "@bots/db";
 import { testServerUrl } from "@bots/db/testing";
@@ -38,13 +35,11 @@ describe.skipIf(!testServerUrl)("board", () => {
 	it("keeps the owner's tickets, hands one to a bot (which hears of it), and lets a bot work the board", async () => {
 		await fetch(`${models()}/__script`, { method: "POST", body: JSON.stringify({ byBot: { Planner: "On it.", Runner: "On it." } }) });
 		const { client, accountId, bot: planner } = await accountWithBot(front, "Planner");
-		// Another tab with the board open: it hears each change, to read the board again.
 		const tab = await uiSocket(front, await socketTicket(client));
 		const boardEvents = () => tab.events.filter((event) => event.kind === "board").length;
 		const runner = await json<Bot>(await client.post("/api/bots", { name: "Runner" }));
 		const first = await json<Ticket>(await client.post("/api/board/tickets", { title: "Draft the launch post", description: "Two paragraphs.", assigneeBotId: planner.id }));
 		expect(first).toMatchObject({ ref: "T-1", status: "todo", assigneeBotId: planner.id, createdBy: { kind: "owner" } });
-		// The bot it was handed to starts on it.
 		await expect.poll(async () => (await heard("Planner")).some((text) => text.includes('The owner assigned you ticket T-1 on the board: "Draft the launch post".')), { timeout: 30_000 }).toBe(true);
 		const second = await json<Ticket>(await client.post("/api/board/tickets", { title: "Book the venue" }));
 		expect(second).toMatchObject({ ref: "T-2" });
@@ -57,12 +52,10 @@ describe.skipIf(!testServerUrl)("board", () => {
 		expect(commented.comments).toEqual([expect.objectContaining({ author: { kind: "owner" }, text: "Anywhere central." })]);
 		const moved = await json<Ticket>(await client.patch(`/api/board/tickets/${second.id}`, { status: "blocked" }));
 		expect(moved.status).toBe("blocked");
-		// A bot of another account cannot be handed a ticket.
 		const stranger = await accountWithBot(front, "Stranger");
 		expect((await client.patch(`/api/board/tickets/${second.id}`, { assigneeBotId: stranger.bot.id })).status).toBe(404);
 		expect((await client.patch("/api/board/tickets/T-99", { status: "done" })).status).toBe(404);
 
-		// The bot's own tool: its tickets, one opened, a new one for another bot (which hears of it), and its own finished.
 		const db = scopedDatabase(pool);
 		const handed: string[] = [];
 		const tool = boardTool({
@@ -101,18 +94,14 @@ describe.skipIf(!testServerUrl)("board", () => {
 		const design = await json<Ticket>(await client.post("/api/board/tickets", { title: "Design the page" }));
 		const build = await json<Ticket>(await client.post("/api/board/tickets", { title: "Build the page", assigneeBotId: builder.id, waitsOn: [design.ref], priority: "high" }));
 		expect(build).toMatchObject({ waitsOn: [design.ref], priority: "high" });
-		// Waiting on T-1: Builder is not told yet.
 		await new Promise((resolve) => setTimeout(resolve, 1500));
 		expect((await heard("Builder")).some((text) => text.includes("Build the page"))).toBe(false);
-		// A loop is refused.
 		expect((await client.patch(`/api/board/tickets/${design.id}`, { waitsOn: [build.ref] })).status).toBe(400);
-		// T-1 done: Builder hears of T-2, told it waited on T-1.
 		await json<Ticket>(await client.patch(`/api/board/tickets/${design.id}`, { status: "done", result: "Mockups in Figma." }));
 		await expect
 			.poll(async () => (await heard("Builder")).find((text) => text.includes('ticket T-2 on the board: "Build the page" (high priority)')), { timeout: 30_000 })
 			.toMatch(/It waited on T-1, which are done/);
 
-		// Hand out: Helper is free; of two ready tickets with nobody on them, the high one goes first.
 		const low = await json<Ticket>(await client.post("/api/board/tickets", { title: "Tidy the footer", priority: "low" }));
 		const high = await json<Ticket>(await client.post("/api/board/tickets", { title: "Fix the checkout bug", priority: "high" }));
 		expect((await client.put("/api/board/dispatch", { botIds: [helper.id] })).status).toBe(200);
@@ -121,7 +110,6 @@ describe.skipIf(!testServerUrl)("board", () => {
 		await expect.poll(async () => (await board()).tickets.find((ticket) => ticket.id === high.id)?.assigneeBotId, { timeout: 15_000 }).toBe(helper.id);
 		expect((await board()).tickets.find((ticket) => ticket.id === low.id)?.assigneeBotId).toBeUndefined();
 		await expect.poll(async () => (await heard("Helper")).some((text) => text.includes('The board assigned you ticket') && text.includes("Fix the checkout bug")), { timeout: 30_000 }).toBe(true);
-		// Helper finishes it: the next ready ticket goes to it.
 		await json<Ticket>(await client.patch(`/api/board/tickets/${high.id}`, { status: "done" }));
 		await expect.poll(async () => (await board()).tickets.find((ticket) => ticket.id === low.id)?.assigneeBotId, { timeout: 30_000 }).toBe(helper.id);
 	}, 90_000);

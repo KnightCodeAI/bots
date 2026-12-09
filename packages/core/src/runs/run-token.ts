@@ -1,18 +1,13 @@
-// The token a coding run on the computer carries: it may fetch the sign-ins of the providers named in it and report the
-// run's progress, for that one run only, until it expires. Signed, stateless; the bot's host also checks that the run
-// is still going, so a finished or stopped run's token is useless at once.
 import { base64url, fromBase64url, hmac, hmacVerify } from "../auth/util.ts";
 
 export interface RunClaims {
 	accountId: string;
 	botId: string;
 	runId: string;
-	/** Providers whose sign-in the run may use. */
 	providers: string[];
 	expiresAt: number;
 }
 
-/** Longer than any run lasts (they are stopped at two hours). */
 export const RUN_TOKEN_TTL_MS = 3 * 60 * 60_000;
 
 const encoder = new TextEncoder();
@@ -30,7 +25,6 @@ export async function signRunToken(
 	return `${payload}.${await hmac(secret, `${PREFIX}${payload}`)}`;
 }
 
-/** The claims of a genuine, unexpired token; undefined for anything else. */
 export async function verifyRunToken(secret: string, token: string): Promise<RunClaims | undefined> {
 	const [payload, signature, extra] = token.split(".");
 	if (!payload || !signature || extra !== undefined) return undefined;
@@ -43,5 +37,4 @@ export async function verifyRunToken(secret: string, token: string): Promise<Run
 	}
 }
 
-/** The bearer token of a request, if it has one. */
 export const bearer = (request: Request) => /^Bearer (\S+)$/.exec(request.headers.get("authorization") ?? "")?.[1];

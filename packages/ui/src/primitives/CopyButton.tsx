@@ -1,26 +1,16 @@
-// A small icon button that copies text: its icon morphs into a tick for a moment once the text is on the clipboard,
-// and a screen reader hears "Copied". Both icons stay in the button so the swap is a cross-fade, not a jump.
 import { Check, Copy } from "./icons/index.ts";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 export interface CopyButtonProps {
-	/** What goes on the clipboard; a function is read at the moment of the click. */
 	text: string | (() => string);
-	/** The button's accessible name, starting with a verb: "Copy email address". */
 	label: string;
-	/** A tooltip on hover; none by default. */
 	title?: string;
-	/** The resting icon; the copy icon by default. */
 	icon?: ReactNode;
-	/** Icon size in px. */
 	size?: number;
-	/** The button's class, in place of the default small icon-button look. */
 	className?: string;
-	/** Called when the browser refused the clipboard write. */
 	onBlocked?: () => void;
 }
 
-/** How long the tick stays before the icon turns back. */
 const TICK_MS = 1500;
 
 export function CopyButton({

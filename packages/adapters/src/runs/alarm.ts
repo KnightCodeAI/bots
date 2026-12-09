@@ -1,14 +1,9 @@
-// A bot's alarm as one job: the earliest of its harness's sleep, a recovery heartbeat while it works, and its other
-// deadlines (routines). Replaced on every change, so one job per bot, earliest wins; removed when nothing is due. The
-// worker's handler wakes the bot, which resumes due work and re-arms.
 import type { Wake } from "@knightcode/durable";
 import { jobKeys } from "@bots/ports";
 import type { JobAdder } from "../providers/jobs/graphile/index.ts";
 
-/** How often a working bot's alarm fires as a recovery heartbeat: a process that dies mid-run is noticed this soon. */
 export const HEARTBEAT_MS = 60_000;
 
-/** When the alarm should fire: the earliest deadline, or nothing. `deadlines` are the bot's other due times. */
 export function nextAlarm(
 	wake: Wake,
 	deadlines: readonly number[],
@@ -20,7 +15,6 @@ export function nextAlarm(
 	return times.length ? Math.min(...times) : undefined;
 }
 
-/** Arms (or removes) the bot's alarm job for `wake`. */
 export async function armBotAlarm(
 	jobs: Pick<JobAdder, "add" | "remove">,
 	bot: { botId: string; accountId: string },

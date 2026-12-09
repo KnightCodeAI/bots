@@ -1,4 +1,3 @@
-// Global focus rings are a fallback; menus and text fields provide their own focus feedback.
 import { expect, test } from "./fixtures.ts";
 
 for (const colorScheme of ["light", "dark"] as const) {
@@ -57,7 +56,6 @@ for (const colorScheme of ["light", "dark"] as const) {
 			await expect(trigger).toBeFocused();
 			await expect(trigger).toHaveCSS("outline-style", "none");
 			await page.keyboard.press("Tab");
-			// The next control (the mic beside Send) takes focus with a ring.
 			const next = page.getByRole("button", { name: "Start dictation", exact: true });
 			await expect(next).toBeFocused();
 			await expect(next).toHaveCSS("outline-style", "solid");

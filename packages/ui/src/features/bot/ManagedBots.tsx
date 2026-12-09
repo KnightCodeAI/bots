@@ -1,11 +1,8 @@
-// The bots this bot manages (a Chief of Staff): it may edit their profiles, instructions and models, always through an
-// approval card showing the full change. It manages only bots it created or that the user assigns here.
 import type { Bot } from "@bots/protocol";
 import { BotAvatar } from "../../primitives/avatar/BotAvatar.tsx";
 import { useBots, useResource, useStore } from "../../client/store.ts";
 import { Checkbox } from "../../primitives/Checkbox.tsx";
 
-/** Checkboxes for the user's other bots. */
 export function ManagedBots({ bot }: { bot: Bot }) {
 	const store = useStore();
 	const key = `managed:${bot.id}`;

@@ -1,5 +1,3 @@
-// The API's routes, each a call into bots-core in the account's row-level-security scope. A change to a bot is also
-// sent to the account's open apps as an event.
 import type { Bot, RouteName, RouteRequest, RouteResponse, SignInState } from "@bots/protocol";
 import { onboarding, readAccount, updateAccount, AccountState, listSecurityEvents, recordSecurityEvent } from "@bots/core/account";
 import { type BotInboxConfig, type BotsVoice, type LiveCalls, resolveInboxItem, setPaused, wakeBot, wakeRun } from "@bots/adapters";
@@ -80,7 +78,6 @@ import { THREAD_HANDLERS } from "./thread.ts";
 import type { BrowserResult } from "@bots/core/computers";
 import { SETTINGS_HANDLERS } from "./settings.ts";
 
-/** The local model servers' config for the principal's account: the relay, when this server has one. */
 export const localModelsConfig = (deps: RouteDependencies): LocalModelsConfig => ({
 	pool: deps.pool,
 	database: deps.database,
@@ -89,10 +86,6 @@ export const localModelsConfig = (deps: RouteDependencies): LocalModelsConfig =>
 	...(deps.desktop ? { relay: deps.desktop } : {}),
 });
 
-/**
- * A bot's model is one a catalog has: built in, the account's own servers, or its local ones. Saved, an id no catalog
- * knows fails only later, in a run or the memory work after it.
- */
 async function refuseUnknownModel(deps: RouteDependencies, principal: Principal, model: Bot["model"] | undefined): Promise<void> {
 	if (!model) return;
 	const models = await accountModelsWithLocal(localModelsConfig(deps), principal.accountId);
@@ -101,59 +94,34 @@ async function refuseUnknownModel(deps: RouteDependencies, principal: Principal,
 	throw new HttpError(400, "invalid", "Unknown model for that provider.");
 }
 
-/** What the handlers run on. */
 export interface RouteDependencies {
-	/** Talking to bots and hearing them: speech heard and spoken with the account's own AI keys. */
 	voice?: BotsVoice;
-	/** Live calls this process holds (WebRTC to the voice model, the bot doing the work). */
 	liveCalls?: LiveCalls;
 	pool: pg.Pool;
 	database: Database;
 	sessionSecret: string;
-	/** The site's own origin (APP_ORIGIN): passkeys are bound to its host. */
 	appOrigin: string;
 	models: ModelsConfig;
-	/** File bodies and the key that seals them. */
 	files: FileStore;
-	/** The bot's model or thinking changed: the run that holds the bot uses it from its next request. */
 	modelChanged(principal: Principal, botId: string, model: Bot["model"]): Promise<void>;
-	/** The account's provider credentials. */
 	credentials(accountId: string): AccountCredentials;
-	/** The key-encryption key: vault values are sealed under the account's data key, which it wraps. */
 	kek: CryptoKey;
-	/** Development servers only: local origins a vault credential may name over plain HTTP. */
 	devVaultOrigins: readonly string[];
-	/** The approval gate of one of the account's bots, for answering its approvals from any process. */
 	gateContext(principal: Principal, botId: string): GateContext;
-	/** A bot's cards changed: the process holding it shows the change, and a bot open nowhere is opened to show it. */
 	cardsChanged(accountId: string, botId: string): Promise<void>;
-	/** The inbox's edges: the needs-you events, the owner's pushes and their flush job. */
 	inbox: BotInboxConfig;
-	/** Hands a bot a note for the model only (a card's answer); it starts the bot again, or waits behind its run. */
 	tellBot(accountId: string, botId: string, note: string, requestId: string): Promise<void>;
-	/** Ends a bot's tab video and posts it in its chat (the owner's Stop). */
 	finishRecording(accountId: string, botId: string): Promise<void>;
-	/** The element on the bot's page at a spot the owner pointed at on its screen. */
 	pointAt(accountId: string, botId: string, x: number, y: number): Promise<BrowserResult>;
-	/** The connectors' routes: the account's connectors, the signal that a bot's apps changed, the panels' origin. */
 	connectorRoutes: ConnectorRoutes;
-	/** The channels' routes: the mail domain, Slack's install. */
 	channelRoutes: ChannelRoutes;
-	/** The routines' routes: firing them, and the site's origin for webhook URLs. */
 	routineRoutes: RoutineRoutes;
-	/** The billing, payments and finance routes: Stripe, bank data, the site's origin. */
 	billingRoutes: BillingRoutes;
-	/** The coding runs' routes: the runs' config, with the GitHub App when this server has one. */
 	codingRoutes: CodingRoutes;
-	/** The computer's routes: the computers. */
 	computerRoutes: ComputerRoutes;
-	/** The owner's desktop app, through the relay: local models and the desktop's view of home routing. */
 	desktop?: DesktopRelay;
-	/** Automatic preparation: the bots' prepared work and their nudges heartbeat. */
 	nudges: BotNudgesConfig;
-	/** The bot's tools for its settings screen, each on or off. */
 	toolChoices(accountId: string, botId: string): Promise<{ name: string; description: string; enabled: boolean }[]>;
-	/** Website sign-ins: the login runs where the page's begin landed; any replica reads and answers it. */
 	signIns: {
 		begin(principal: Principal, provider: string): Promise<SignInState>;
 		read(principal: Principal, provider: string): Promise<SignInState>;
@@ -165,7 +133,6 @@ export interface RouteDependencies {
 export type Handler<N extends RouteName> = (deps: RouteDependencies, principal: Principal, request: RouteRequest<N>) => Promise<RouteResponse<N>>;
 export type Handlers = { [N in RouteName]?: Handler<N> };
 
-/** An answer with a status and code the client acts on. */
 export class HttpError extends Error {
 	readonly status: number;
 	readonly code: string;
@@ -179,22 +146,18 @@ export class HttpError extends Error {
 
 const notFound = (what: string) => new HttpError(404, "not_found", `no ${what}`);
 
-/** The request's fields without the undefined ones, so a spread never clears a field by accident. */
 function defined<T extends object>(value: T): Partial<T> {
 	return Object.fromEntries(Object.entries(value).filter(([, field]) => field !== undefined)) as Partial<T>;
 }
 
-/** Runs `work` in the principal's account scope. */
 const inAccount = <T>(deps: RouteDependencies, principal: Principal, work: (sql: Sql) => Promise<T>): Promise<T> =>
 	deps.database.account(principal.accountId, work);
 
-/** The bot as it is now, also sent to the account's open apps. */
 async function changed(deps: RouteDependencies, principal: Principal, bot: Bot): Promise<Bot> {
 	await appendAccountEvent(deps.pool, principal.accountId, { kind: "bot", bot });
 	return bot;
 }
 
-/** Runs a bots-core call, turning its refusals into HTTP answers. */
 async function botCall<T>(work: () => Promise<T>): Promise<T> {
 	try {
 		return await work();
@@ -204,7 +167,6 @@ async function botCall<T>(work: () => Promise<T>): Promise<T> {
 	}
 }
 
-/** Runs an upload step, turning its refusals (too large, a wrong part, an ended upload) into 400s. */
 async function uploadStep<T>(work: () => Promise<T>): Promise<T> {
 	try {
 		return await work();
@@ -214,7 +176,6 @@ async function uploadStep<T>(work: () => Promise<T>): Promise<T> {
 	}
 }
 
-/** Runs a provider call, turning its refusals (a missing or malformed setting) into HTTP answers. */
 async function providerCall<T>(work: () => Promise<T>): Promise<T> {
 	try {
 		return await work();
@@ -224,26 +185,22 @@ async function providerCall<T>(work: () => Promise<T>): Promise<T> {
 	}
 }
 
-/** What connecting a provider runs on, for the principal's account. */
 const providerAccess = (deps: RouteDependencies, principal: Principal): ProviderAccess => ({
 	database: deps.database,
 	models: deps.models,
 	credentials: deps.credentials(principal.accountId),
 	accountId: principal.accountId,
-	// A pasted key is tried before it is kept, except where the fake model server stands in for every provider.
 	checkKey: !deps.models.devModel,
 });
 
 const TICKET_TTL_MS = 60_000;
 
-/** Creates a bot (from a template or not), with its address and the template's routines; the bot as the client sees it. */
 export async function newBot(deps: RouteDependencies, principal: Principal, { templateId, ...fields }: RouteRequest<"createBot">): Promise<Bot> {
 	const template = templateId ? TEMPLATES.find((candidate) => candidate.id === templateId) : undefined;
 	if (templateId && !template) throw notFound(`template ${templateId}`);
 	if (await inAccount(deps, principal, (sql) => nameTaken(sql, fields.name)))
 		throw new HttpError(409, "name_taken", `You already have a bot called ${fields.name.trim()}. Give this one another name.`);
 	await refuseUnknownModel(deps, principal, fields.model);
-	// Without an account default, the first connected provider with a listed default model gives one.
 	const model = fields.model ?? (await fillDefaultModel(providerAccess(deps, principal)));
 	const bot = await botCall(() =>
 		inAccount(deps, principal, async (sql) => {
@@ -261,18 +218,15 @@ export async function newBot(deps: RouteDependencies, principal: Principal, { te
 				...(model ? { model } : {}),
 				name: fields.name,
 			});
-			// A Chief of Staff is the template that uses the management tools.
 			if (template?.manager) {
 				const store = new SettingsStore(sql, principal.accountId, created.id);
 				await store.write({ ...(await store.read()), manager: true });
 			}
-			// A template's routines arrive paused, with no trigger until the user adds one.
 			for (const routine of template?.routines ?? [])
 				await new RoutineStore(sql, principal.accountId, created.id).create({ name: routine.name, prompt: routine.prompt, triggers: [], grant: { actions: [], targets: [], limits: {} }, active: false });
 			return botEntity(sql, principal.accountId, created.id);
 		}),
 	);
-	// Preparation is on unless turned off: its heartbeat starts now.
 	if (bot.preparation) await preparationChanged(deps.nudges, principal.accountId, bot.id, true);
 	return changed(deps, principal, bot);
 }
@@ -397,17 +351,12 @@ export const HANDLERS: Handlers = {
 		return { approvals };
 	},
 	answerApproval: async (deps, principal, { id, decision, passkey }) => {
-		// Row-level security finds it among the account's bots; another account's approval is none at all.
 		const approval = await inAccount(deps, principal, (sql) => getApproval(sql, id));
 		if (!approval) throw notFound(`approval ${id}`);
-		// A purchase is allowed only with the owner's passkey for this approval.
 		const answered = await answerClientApproval(deps.gateContext(principal, approval.botId), id, decision, passkey);
-		// Not answered (the Always allow list is full): the card and its inbox item still wait.
 		if (answered.result === "full") return answered;
-		// The computer card told the bot it would hear the answer: a no is an answer too, or it waits for ever.
 		if (decision === "deny" && approval.action.tool === "computer.use")
 			await deps.tellBot(principal.accountId, approval.botId, COMPUTER_DENIED_NOTE, `computer-denied:${id}`);
-		// Answered anywhere, its inbox item is done.
 		await resolveInboxItem(deps.inbox, principal.accountId, { approvalId: id });
 		await deps.cardsChanged(principal.accountId, approval.botId);
 		return answered;
@@ -418,7 +367,6 @@ export const HANDLERS: Handlers = {
 		try {
 			return await inAccount(deps, principal, (sql) => vaultPut(sql, deps.kek, principal.accountId, item, deps.devVaultOrigins));
 		} catch (error) {
-			// What is wrong with the item (a blocked variable name, too many fields) is for the person to fix.
 			if (error instanceof VaultInputError) throw new HttpError(400, "invalid", error.message.slice(0, 200));
 			throw error;
 		}
@@ -464,10 +412,8 @@ export const HANDLERS: Handlers = {
 			inAccount(deps, principal, (sql) => updateBot(sql, principal.accountId, botId, defined(patch) as Partial<Bot>)),
 		);
 		if (patch.model !== undefined) await deps.modelChanged(principal, botId, bot.model);
-		// Its tools follow its powers and the owner's switches, from its next request.
 		if (patch.computerAccess !== undefined || patch.disabledTools !== undefined || patch.approvals !== undefined)
 			await deps.connectorRoutes.toolsChanged(botId);
-		// Automatic preparation turned on starts its heartbeat now; turned off stops it.
 		if (patch.preparation !== undefined) await preparationChanged(deps.nudges, principal.accountId, botId, patch.preparation);
 		return changed(deps, principal, bot);
 	},
@@ -477,7 +423,6 @@ export const HANDLERS: Handlers = {
 	},
 	setBotApps: async (deps, principal, { botId, appIds }) => {
 		const bot = await botCall(() => inAccount(deps, principal, (sql) => updateBot(sql, principal.accountId, botId, { appIds })));
-		// Its app tools follow its apps, from its next request.
 		await deps.connectorRoutes.toolsChanged(botId);
 		return changed(deps, principal, bot);
 	},
@@ -485,7 +430,6 @@ export const HANDLERS: Handlers = {
 		changed(deps, principal, await botCall(() => inAccount(deps, principal, (sql) => setBotFlags(sql, principal.accountId, botId, { archived: true, pinned: false })))),
 	restoreBot: async (deps, principal, { botId }) =>
 		changed(deps, principal, await botCall(() => inAccount(deps, principal, (sql) => setBotFlags(sql, principal.accountId, botId, { archived: false })))),
-	// Pause: what the bot is doing stops, as Stop does, and nothing new starts until Resume. Everything is kept.
 	pauseBot: async (deps, principal, { botId }) => {
 		const bot = await botCall(() => setPaused(deps.pool, deps.database, deps.routineRoutes.config.runner(), principal.accountId, botId, true));
 		await deps.cardsChanged(principal.accountId, botId);

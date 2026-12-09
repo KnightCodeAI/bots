@@ -31,7 +31,6 @@ describe("settings", () => {
 			title: "Connected · a@example.com",
 			connect: false,
 		});
-		// Still loading: no button yet.
 		expect(onePasswordRow(undefined).connect).toBe(false);
 	});
 	it("says which signed-in device is this one, and when each other one was last used", () => {

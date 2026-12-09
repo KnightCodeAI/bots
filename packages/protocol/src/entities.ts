@@ -1,4 +1,3 @@
-// The records every KnightCode Bots client and the API exchange, as TypeBox schemas.
 import { type Static, type TSchema, Type } from "typebox";
 import { AvatarSchema } from "./avatars.ts";
 import { RoutineColorSchema } from "./routine-colors.ts";
@@ -9,8 +8,6 @@ const Time = Type.Number();
 const Json = Type.Unknown();
 const Opt = <T extends TSchema>(schema: T) => Type.Optional(schema);
 const Lit = <const V extends string[]>(values: readonly [...V]) => Type.Enum(values);
-
-// ─── Shared values ──────────────────────────────────────────────────────────
 
 /** A model chosen by the user: provider id, model id and an optional thinking level. Never a constant. */
 export const ModelRefSchema = Type.Object({ provider: Id, modelId: Id, thinking: Opt(Type.String()) });
@@ -44,8 +41,6 @@ export const FileRefSchema = Type.Object({
 	pinned: Opt(Type.Boolean()),
 });
 export type FileRef = Static<typeof FileRefSchema>;
-
-// ─── Account ────────────────────────────────────────────────────────────────
 
 export const PlanStateSchema = Lit(["none", "trial", "active", "lapsed"] as const);
 export type PlanState = Static<typeof PlanStateSchema>;
@@ -287,8 +282,6 @@ export const OnboardingItemSchema = Type.Object({
 export const OnboardingSchema = Type.Object({ items: Type.Array(OnboardingItemSchema) });
 export type Onboarding = Static<typeof OnboardingSchema>;
 
-// ─── Bots and groups ────────────────────────────────────────────────────────
-
 export const BotStatusSchema = Lit(["idle", "working", "sleeping"] as const);
 export type BotStatus = Static<typeof BotStatusSchema>;
 
@@ -398,8 +391,6 @@ export const GroupSchema = Type.Object({
 });
 export type Group = Static<typeof GroupSchema>;
 
-// ─── The board ───────────────────────────────────────────────────────────────
-
 export const TICKET_STATUSES = ["todo", "doing", "blocked", "done"] as const;
 export const TicketStatusSchema = Lit(TICKET_STATUSES);
 export type TicketStatus = Static<typeof TicketStatusSchema>;
@@ -472,8 +463,6 @@ export const TemplateSchema = Type.Object({
 });
 export type Template = Static<typeof TemplateSchema>;
 
-// ─── Memory ─────────────────────────────────────────────────────────────────
-
 /** A note the bot no longer sees, kept 30 days so the owner can bring it back, and why it was let go. */
 export const NoteLetGoSchema = Type.Object({
 	at: Time,
@@ -522,8 +511,6 @@ export const PINS_MAX = 20;
 
 export const OpenWorkItemSchema = Type.Object({ id: Id, text: Type.String(), done: Type.Boolean(), createdAt: Time });
 export type OpenWorkItem = Static<typeof OpenWorkItemSchema>;
-
-// ─── Routines, triggers and grants ──────────────────────────────────────────
 
 /** What a routine may do when outside text starts its run. */
 export const GrantSchema = Type.Object({
@@ -686,8 +673,6 @@ export const RunSchema = Type.Object({
 	late: Opt(Type.Boolean()),
 });
 export type Run = Static<typeof RunSchema>;
-
-// ─── Connectors and skills ──────────────────────────────────────────────────
 
 export const CATALOG_CATEGORIES = [
 	"developer",
@@ -885,8 +870,6 @@ export const SkillDraftSchema = Type.Object({
 });
 export type SkillDraft = Static<typeof SkillDraftSchema>;
 
-// ─── Pages ──────────────────────────────────────────────────────────────────
-
 /** A declarative chart the client renders; never code. */
 export const ChartSpecSchema = Type.Object({
 	kind: Lit(["line", "bar", "area", "pie"] as const),
@@ -958,8 +941,6 @@ export const PageSchema = Type.Object({
 });
 export type Page = Static<typeof PageSchema>;
 
-// ─── Inbox and tasks ────────────────────────────────────────────────────────
-
 export const InboxKindSchema = Lit(["approval", "question", "takeover", "review", "failure", "task", "nudge"] as const);
 export type InboxKind = Static<typeof InboxKindSchema>;
 
@@ -999,8 +980,6 @@ export const CatchUpSchema = Type.Object({
 	failed: Type.Array(InboxItemSchema),
 });
 export type CatchUp = Static<typeof CatchUpSchema>;
-
-// ─── Approvals ──────────────────────────────────────────────────────────────
 
 export const ApprovalStateSchema = Lit(["pending", "allowed", "denied", "expired"] as const);
 export type ApprovalState = Static<typeof ApprovalStateSchema>;
@@ -1078,8 +1057,6 @@ export const ApprovalSettingsSchema = Type.Object({
 });
 export type ApprovalSettings = Static<typeof ApprovalSettingsSchema>;
 
-// ─── Automatic preparation (nudges) ─────────────────────────────────────────
-
 /** The account's automatic preparation settings: pause, the notification rule, quiet hours and the monthly allowance. */
 export const PreparationSettingsSchema = Type.Object({
 	/** "Pause preparation": no source checks, nudges or new checks while true. */
@@ -1145,8 +1122,6 @@ export const PreparedControlSchema = Type.Union([
 	Type.Object({ action: Type.Literal("snooze"), minutes: Type.Integer({ minimum: 15, maximum: 10080 }) }),
 ]);
 export type PreparedControl = Static<typeof PreparedControlSchema>;
-
-// ─── Vault, usage, computer, channels ───────────────────────────────────────
 
 /** Vault metadata. The value is write-only and appears in no response. */
 export const VaultItemSchema = Type.Object({
@@ -1220,8 +1195,6 @@ export const ChannelsSchema = Type.Object({
 	address: Opt(Type.String()),
 });
 export type Channels = Static<typeof ChannelsSchema>;
-
-// ─── Billing, payments, finance, routing ────────────────────────────────────
 
 export const ReceiptSchema = Type.Object({
 	id: Id,
@@ -1367,8 +1340,6 @@ export const OnePasswordSchema = Type.Object({
 	available: Opt(Type.Boolean()),
 });
 export type OnePassword = Static<typeof OnePasswordSchema>;
-
-// ─── Conversations ──────────────────────────────────────────────────────────
 
 export const ReactionSchema = Type.Object({ emoji: Type.String(), count: Type.Number(), mine: Type.Boolean() });
 

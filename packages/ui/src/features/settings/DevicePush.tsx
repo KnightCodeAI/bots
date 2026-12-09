@@ -1,13 +1,9 @@
-// Notifications on this device: Web Push for approvals, questions and replies, sent once you are away from every app.
-// The device's switch shows where the web app registered its service worker; iPhones need the app on the home screen
-// first. What you are notified about, by kind, applies to every device and shows everywhere.
 import type { NotificationChoices } from "@bots/protocol";
 import { useEffect, useState } from "react";
 import { Toggle } from "../../primitives/Toggle.tsx";
 import { useResource, useStore } from "../../client/store.ts";
 import { SettingsCard, SettingsRow, SettingsSection } from "../../primitives/settings-parts.tsx";
 
-/** The kinds the owner chooses between, in the order Settings lists them. */
 const KINDS: { key: keyof NotificationChoices; title: string; hint: string }[] = [
 	{ key: "needsYou", title: "When a bot needs you", hint: "Approvals, questions and sign-ins." },
 	{ key: "replies", title: "Replies", hint: "A bot finished what you asked." },
@@ -21,7 +17,6 @@ const KINDS: { key: keyof NotificationChoices; title: string; hint: string }[] =
 	},
 ];
 
-/** What every device is told about, by kind; each bot's own notification setting still applies. */
 function NotificationKinds() {
 	const store = useStore();
 	const { data } = useResource("notification-choices", (api) => api.getNotificationChoices({}));
@@ -46,11 +41,9 @@ function NotificationKinds() {
 
 type State = "unsupported" | "install" | "blocked" | "off" | "on";
 
-/** A base64url VAPID key as the bytes pushManager.subscribe takes. */
 const keyBytes = (key: string) =>
 	Uint8Array.from(atob(key.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 
-/** The web app's worker once it is active; it never settles where none registers (the desktop app), hiding the row. */
 async function registration(): Promise<ServiceWorkerRegistration | undefined> {
 	return "serviceWorker" in navigator ? navigator.serviceWorker.ready : undefined;
 }

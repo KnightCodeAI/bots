@@ -1,5 +1,3 @@
-// The computers topic: each account's shared computer and each bot's own, their holds and blocks of time, saves,
-// screens, maintenance, the provider layer and the bot's browser and desktop tools.
 export { BLOCKED_HOSTS, BLOCKED_PORTS, CONNECTIONS_PER_SECOND, hostsBlock, netguardConfig } from "./abuse.ts";
 export {
 	browserOutput,

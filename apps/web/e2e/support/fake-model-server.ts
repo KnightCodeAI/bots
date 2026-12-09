@@ -1,21 +1,3 @@
-// An OpenAI-compatible chat-completions server with scripted replies, for running the real Worker in the browser tests
-// without billing a provider. Replies stream as server-sent events; words stream WORD_MS apart.
-//
-// POST /__script scripts what comes next:
-//   { forBot: { [botName]: Reply[] } }  the next replies of one bot, known by the "You are <name>" line of its prompt
-//   { replies: Reply[] }                 the next replies of any request
-//   { byBot: { [botName]: string } }     what a bot answers whenever nothing else is scripted
-//   { passInGroups: string[] }           bots that pass on their group turns
-//   { finishFor: { [text]: string } }   the finish check's answer, once, for the run whose request holds <text>;
-//                                        unscripted it answers done. Its requests are listed at GET /__finish, not
-//                                        /__requests.
-// A Reply is text, { tool, args } for a tool call, { fail, status } for a request the provider refuses (an HTTP error
-// with that message, 400 unless given), or { delay, text } (or { delay, tool, args }) for a model that sends nothing for `delay` ms, then the text (or the call); an argument "{{last.<field>}}" takes that field of the previous tool result (JSON). With nothing scripted the server answers "You said: <message>" (its first 300 characters: a
-// compaction request carries a whole transcript).
-// GET /__echo answers with the request's own headers (a service that reflects what it was sent).
-// GET /__seen?text=<t> counts the requests whose body held <t>.
-// GET /__requests lists what each request asked (bot, last user text, the last few messages, tool result, tools offered)
-// and when it ran, for tests to check.
 import { createServer, type IncomingMessage, type Server } from "node:http";
 
 export const FAKE_MODELS = ["fake-model", "fake-fast"];
@@ -40,7 +22,6 @@ type Message = { role: string; content?: string | { type: string; text?: string 
 const textOf = (message: Message | undefined) =>
 	typeof message?.content === "string" ? message.content : (message?.content ?? []).map((part) => part.text ?? "").join("");
 
-/** Arguments with "{{last.<field>}}" replaced by that field of the previous tool result. */
 function fill(args: Record<string, unknown>, previous: Message | undefined): Record<string, unknown> {
 	let result: Record<string, unknown> = {};
 	try {
@@ -58,13 +39,10 @@ export async function startFakeModelServer(port = 0): Promise<{ url: string; ser
 	const scripted: Reply[] = [];
 	const forBot = new Map<string, Reply[]>();
 	const byBot = new Map<string, string>();
-	// The answer, once, to the request whose latest user message holds the text.
 	const forText = new Map<string, string>();
 	const passing = new Set<string>();
-	// The finish check's answers, by text of the request it checks, and what each check was asked.
 	const finishFor = new Map<string, string>();
 	const finishChecks: { input: string; answer: string }[] = [];
-	/** Every chat request's body, as sent. */
 	const bodies: string[] = [];
 	const requests: { bot?: string; user: string; recent: string; system: string; tool?: string; tools: string[]; start: number; end?: number }[] = [];
 	const server = createServer(async (request, response) => {
@@ -102,7 +80,6 @@ export async function startFakeModelServer(port = 0): Promise<{ url: string; ser
 		const lastUser = [...body.messages].reverse().find((message) => message.role === "user");
 		const last = body.messages.at(-1);
 		const system = body.messages.filter((message) => message.role === "system" || message.role === "developer").map(textOf).join("\n");
-		// The finish check: answered from its scripts (done unless scripted), and kept apart from the bots' requests.
 		if (system.startsWith("You check whether an assistant finished")) {
 			const input = textOf(lastUser);
 			const key = [...finishFor.keys()].find((text) => input.includes(text));
@@ -125,7 +102,6 @@ export async function startFakeModelServer(port = 0): Promise<{ url: string; ser
 		response.on("finish", () => (logged.end = Date.now()));
 		const inGroup = system.includes("You are in the group chat");
 		let reply: Reply;
-		// The skill preparer (a bot saving a skill), unless scripted: the draft back as it was.
 		const preparing = system.startsWith("You are the skill preparer") && !(bot && forBot.get(bot)?.length);
 		if (preparing) reply = (() => {
 				try {
@@ -146,9 +122,7 @@ export async function startFakeModelServer(port = 0): Promise<{ url: string; ser
 		const id = `chatcmpl-${Date.now()}`;
 		const usage = { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 };
 		if (typeof reply !== "string" && "fail" in reply) return json(reply.status ?? 400, { error: { message: reply.fail } });
-		// A model slow to start: nothing at all for `delay` ms, then an ordinary reply.
 		if (typeof reply !== "string" && "delay" in reply) {
-			// Read before the callback: `reply` is reassigned, so its narrowing does not reach inside it.
 			const delay = reply.delay;
 			await new Promise((resolve) => setTimeout(resolve, delay));
 			reply = "text" in reply ? reply.text : { tool: reply.tool, args: reply.args };
@@ -168,7 +142,6 @@ export async function startFakeModelServer(port = 0): Promise<{ url: string; ser
 			return json(200, { id, object: "chat.completion", model: body.model, choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: reply } }], usage });
 		response.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
 		const send = (chunk: unknown) => response.write(`data: ${JSON.stringify(chunk)}\n\n`);
-		// Small chunks, so the client sees the reply stream in.
 		for (const word of reply.split(/(?<=\s)/)) {
 			send({ id, object: "chat.completion.chunk", model: body.model, choices: [{ index: 0, delta: { content: word }, finish_reason: null }] });
 			await new Promise((resolve) => setTimeout(resolve, WORD_MS));
@@ -181,7 +154,6 @@ export async function startFakeModelServer(port = 0): Promise<{ url: string; ser
 	return { url: `http://127.0.0.1:${bound}/v1`, server, close: () => new Promise<void>((resolve) => server.close(() => resolve())) };
 }
 
-// Run directly: `bun test/fake-model-server.ts [port]` serves until stopped.
 if (import.meta.main) {
 	const running = await startFakeModelServer(Number(process.argv[2] ?? 0));
 	console.log(`fake model server at ${running.url}`);

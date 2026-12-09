@@ -1,5 +1,3 @@
-// The browsing layout of the apps catalog and the skills library, and the app tile shown wherever an app is named:
-// a page-sized dialog, a search row, filter chips, titled sections of rows.
 import type { CatalogEntry } from "@bots/protocol";
 import { type ReactNode, useState } from "react";
 import { ChevronDown, Search } from "./icons/index.ts";
@@ -7,13 +5,10 @@ import { Dialog } from "./Dialog.tsx";
 import { Menu, MenuItem } from "./Menu.tsx";
 import { navigate } from "../framework/routes.ts";
 
-/** Categories shown as chips before the rest go under More. */
 const VISIBLE_CHIPS = 5;
 
-/** The app's tile: its logo, or its initial if the logo is missing or cannot load. */
 export function AppTile({ entry, size = 40 }: { entry: Pick<CatalogEntry, "name" | "icon">; size?: number }) {
 	const [failedIcon, setFailedIcon] = useState<string>();
-	// Marked like an avatar so screenshot comparisons leave the artwork out.
 	return (
 		<span
 			className="kb-app-tile"
@@ -40,7 +35,6 @@ export function AppTile({ entry, size = 40 }: { entry: Pick<CatalogEntry, "name"
 	);
 }
 
-/** The 900 x 702 browsing dialog: a title row with a side button, then the caller's content. */
 export function BrowserDialog({
 	title,
 	side,
@@ -63,7 +57,6 @@ export function BrowserDialog({
 			className="kb-browser"
 			dataRef="dialog"
 		>
-			{/* A page-sized browser: while open it is the page's main content (everything behind it is inert). */}
 			<div className="kb-browser__body" role="main">
 				<div className="kb-browser__head">
 					<h2 className="kb-browser__title" data-ref="dialog-title">
@@ -77,7 +70,6 @@ export function BrowserDialog({
 	);
 }
 
-/** The search field and an action beside it. */
 export function SearchRow(props: {
 	label: string;
 	placeholder: string;
@@ -103,7 +95,6 @@ export function SearchRow(props: {
 	);
 }
 
-/** Filter chips; past five, the rest go under More. */
 export function Chips({
 	label,
 	value,
@@ -117,7 +108,6 @@ export function Chips({
 }) {
 	const shown = items.slice(0, VISIBLE_CHIPS + 1);
 	const rest = items.slice(VISIBLE_CHIPS + 1);
-	// The first inactive chip is marked for the screenshot tests.
 	const firstInactive = shown.findIndex((item) => item.value !== value);
 	return (
 		<div className="kb-chips" role="group" aria-label={label}>
@@ -157,7 +147,6 @@ export function Chips({
 	);
 }
 
-/** A titled group of rows, two to a line, with View all when there are more. */
 export function Section({
 	title,
 	more,
@@ -192,7 +181,6 @@ export function Section({
 	);
 }
 
-/** One row: an icon and name that open the item, and an action on the right. */
 export function Row({
 	icon,
 	title,
@@ -204,7 +192,6 @@ export function Row({
 }: {
 	icon: ReactNode;
 	title: string;
-	/** A short qualifier after the title (a skill's owner), kept out of the detail so truncation never hides it. */
 	tag?: string;
 	detail?: string;
 	href?: string;

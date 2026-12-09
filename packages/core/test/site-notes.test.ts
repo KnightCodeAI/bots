@@ -1,5 +1,3 @@
-// Site notes come back when the bot opens the site: the browser tools put the bot's notes about a site above the
-// page the first time it lands there, and again only after a while; a site with no notes adds nothing.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	type BrowserResult,

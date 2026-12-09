@@ -1,5 +1,3 @@
-// Billing, below usage: the plan and trial, credits and top-ups ($5 minimum, $5 / $15 / $25 or any amount), automatic
-// top-up, and receipts showing the payment fee taken before credits are converted.
 import { useState } from "react";
 import { formatDay } from "../../framework/time.ts";
 import { Button } from "../../primitives/Button.tsx";
@@ -13,10 +11,8 @@ const PRESETS = [5, 15, 25];
 
 const money = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n);
 
-/** True when `amount` can be charged as a top-up. */
 export const validTopUp = (amount: number) => Number.isFinite(amount) && amount >= MIN_TOP_UP;
 
-/** The billing part of the Usage & billing page. */
 export function Billing() {
 	const store = useStore();
 	const { data: billing } = useResource("billing", (api) => api.getBilling({}));
@@ -28,7 +24,6 @@ export function Billing() {
 		const { url } = await store.api.topUp({ amount: dollars });
 		window.open(url, "_blank", "noopener");
 	};
-	// Nothing until it loads: a balance of $0.00 and "No payments yet" would read as the account's real state.
 	if (!billing) return null;
 	const plan = billing.plan;
 	const shown = {
@@ -95,7 +90,6 @@ export function Billing() {
 				hint={`Balance ${money(billing?.credits ?? 0)}. Credits pay for computer time past your plan and pass-through services.`}
 			>
 				<SettingsCard>
-					{/* Pick an amount (or type one), then pay: a preset never opens checkout on its own. */}
 					<form
 						className="kb-topup"
 						onSubmit={(event) => {
@@ -156,7 +150,6 @@ export function Billing() {
 							/>
 						}
 					/>
-					{/* The rule as a sentence, so each field says what it is; a change saves once the field is left. */}
 					<div className="kb-topup__auto">
 						<span>When the balance falls below</span>
 						<span className="kb-caps__input" data-unit="usd">

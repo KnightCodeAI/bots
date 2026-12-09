@@ -1,9 +1,3 @@
-// The owner's desktop app, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL): the app's sign-in (a
-// one-time code traded for a session), its link (a ticket for another account refused, commands run from another
-// process through the relay, declined, and the computer offline once the app closes or its session is revoked), and
-// local model servers (found, saved with a key added on the way, a bot answering on one, offline said plainly, removed,
-// and the desktop's allow-list). The desktop app is a socket that plays its part: it answers each command, and each
-// connection asked of it as an OpenAI-compatible server would.
 import {
 	createDesktopRelay,
 	desktopExec,
@@ -32,7 +26,6 @@ describe.skipIf(!testServerUrl)("desktop", () => {
 	let front = "";
 	let pool: pg.Pool;
 	let fanout: Fanout;
-	/** This test's process: it asks the desktop through the relay, as a bot in the worker would. */
 	let relay: DesktopRelay;
 
 	beforeAll(async () => {
@@ -56,7 +49,6 @@ describe.skipIf(!testServerUrl)("desktop", () => {
 	const until = (check: () => Promise<boolean> | boolean) => expect.poll(check, { timeout: 15_000 }).toBe(true);
 	const ticket = async (client: Browser) => socketTicket(client);
 
-	/** A desktop app linked through the server, answering commands with `answer` and each connection as a model server. */
 	const linkDesktop = async (accountId: string, ticketText: string, answer: (command: string) => Record<string, unknown> = () => ({}), allowedHosts?: () => Promise<string[]>) => {
 		const socket = new WebSocket(`${front.replace(/^http/, "ws")}/api/desktop/${accountId}/link`);
 		let closed: number | undefined;
@@ -67,7 +59,6 @@ describe.skipIf(!testServerUrl)("desktop", () => {
 			const frame = JSON.parse(data.toString()) as { kind: string; id: string; command: string; host: string; port: number; data: string };
 			if (frame.kind === "exec") return socket.send(JSON.stringify({ kind: "exec-result", id: frame.id, ...answer(frame.command) }));
 			if (frame.kind === "proxy-open") {
-				// As the real app: a private address is connected to only if the account's settings, read now, allow it.
 				const allowed = allowedHosts ? allowedHosts().then((hosts) => hosts.includes(`${frame.host}:${frame.port}`)) : Promise.resolve(true);
 				open.set(frame.id, { target: `${frame.host}:${frame.port}`, request: "", allowed });
 				if (!(await allowed)) socket.send(JSON.stringify({ kind: "proxy-close", id: frame.id, reason: "refused: not a public address" }));
@@ -88,7 +79,6 @@ describe.skipIf(!testServerUrl)("desktop", () => {
 				: connection.request.startsWith("POST /v1/chat/completions ")
 					? `HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\n\r\n${chunked([chunk({ role: "assistant", content: "Hello " }, null), chunk({ content: "from home." }, null), chunk({}, "stop"), "data: [DONE]\n\n"])}`
 					: "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n";
-			// In uneven pieces, as a network delivers them.
 			for (let at = 0; at < reply.length; at += 37) socket.send(JSON.stringify({ kind: "proxy-data", id: frame.id, data: b64(reply.slice(at, at + 37)) }));
 			socket.send(JSON.stringify({ kind: "proxy-close", id: frame.id, reason: "end" }));
 		});
@@ -115,7 +105,6 @@ describe.skipIf(!testServerUrl)("desktop", () => {
 		expect((await fetch(`${front}/api/account`, { headers: { authorization: `Bearer ${traded.token}` } })).status).toBe(200);
 		expect((await app.post("/auth/desktop/exchange", { code: fresh, state })).status).toBe(401);
 
-		// The main process trades its session for an API ticket; the renderer calls the API with it from its own origin.
 		const bearer = { authorization: `Bearer ${traded.token}`, "content-type": "application/json" };
 		const ticketFor = async (scope: string) =>
 			(await json<{ ticket: string }>(await fetch(`${front}/api/tickets`, { method: "POST", headers: bearer, body: JSON.stringify({ scope }) }))).ticket;
@@ -127,12 +116,9 @@ describe.skipIf(!testServerUrl)("desktop", () => {
 		expect(account.status).toBe(200);
 		expect(account.headers.get("access-control-allow-origin")).toBe("app://desktop");
 		expect((await json<{ id: string }>(account)).id).toBe(accountId);
-		// A socket ticket is not an API ticket.
 		expect((await fetch(`${front}/api/account`, { headers: { authorization: `Ticket ${await ticketFor("socket")}` } })).status).toBe(401);
-		// Another site gets no CORS.
 		const elsewhere = await fetch(`${front}/api/account`, { headers: { origin: "https://evil.example", authorization: `Ticket ${apiTicket}` } });
 		expect(elsewhere.headers.get("access-control-allow-origin")).toBeNull();
-		// Without a session the browser is sent to sign in first.
 		expect((await browser(front).get(`/auth/desktop?state=${state}`)).headers.get("location")).toMatch(/\/signin\?next=/);
 	});
 
@@ -141,7 +127,6 @@ describe.skipIf(!testServerUrl)("desktop", () => {
 		const exec = (command: string) => desktopExec(relay, accountId, { botId: bot.id, session: "s1", command });
 		expect(await exec("ls")).toEqual({ ok: false, error: OFFLINE });
 
-		// A ticket for another account is refused and links nothing.
 		const stranger = await accountWithBot(front, "Stranger");
 		const refused = await linkDesktop(accountId, await ticket(stranger.client));
 		expect(refused.closed()).toBe(4401);
@@ -185,7 +170,6 @@ describe.skipIf(!testServerUrl)("desktop", () => {
 
 	it("offers a home model server's chosen models to bots and answers through the desktop app, with the key added in the cloud", async () => {
 		const { client, accountId } = await accountWithBot(front, "Localist");
-		// With the desktop app closed nothing is reachable, and only plain http addresses are taken.
 		expect(await (await client.post("/api/settings/local-models/find", { url: "localhost:11434/v1" })).json()).toMatchObject({ message: expect.stringMatching(/Your computer is not reachable/) });
 		expect((await client.put("/api/settings/local-models", { name: "Ollama", url: "https://localhost:11434/v1", models: [] })).status).toBe(400);
 
@@ -194,31 +178,26 @@ describe.skipIf(!testServerUrl)("desktop", () => {
 		expect(desktop.seen[0]).toMatchObject({ target: "localhost:11434" });
 		expect(desktop.seen[0]!.request).toMatch(/^GET \/v1\/models HTTP\/1\.1\r\nHost: localhost:11434\r\n/);
 
-		// The owner picks which models bots may use.
 		const saved = await json<LocalModels>(await client.put("/api/settings/local-models", { name: "Ollama", url: "localhost:11434/v1/", key: "sk-home", models: ["llama3.1:8b", "llama3.1:8b"] }));
 		expect(saved).toMatchObject({ desktopOnline: true, servers: [{ name: "Ollama", url: "http://localhost:11434/v1", models: ["llama3.1:8b"], contextWindow: 32_768, hasKey: true }] });
 		expect(JSON.stringify(saved)).not.toContain("sk-home");
 		const provider = `local-${saved.servers[0]!.id}`;
 		const models = (await json<{ models: { provider: string; modelId: string; name: string }[] }>(await client.get("/api/models"))).models;
 		expect(models.filter((model) => model.provider === provider)).toMatchObject([{ modelId: "llama3.1:8b", name: "llama3.1:8b (Ollama)" }]);
-		// A server does not say which models read images: the owner marks them, among the chosen ones only.
 		const seeing = { id: saved.servers[0]!.id, name: "Ollama", url: "localhost:11434/v1/", models: ["llama3.1:8b"], vision: ["llama3.1:8b", "not-chosen"] };
 		expect((await json<LocalModels>(await client.put("/api/settings/local-models", seeing))).servers[0]!.vision).toEqual(["llama3.1:8b"]);
 		const local = async () => (await json<{ models: { provider: string; images?: boolean }[] }>(await client.get("/api/models"))).models.find((model) => model.provider === provider);
 		expect((await local())?.images).toBe(true);
-		// Saved again without the marks: they stay. Marked, it can be the model for using the computer.
 		expect((await json<LocalModels>(await client.put("/api/settings/local-models", { ...seeing, vision: undefined }))).servers[0]!.vision).toEqual(["llama3.1:8b"]);
 		expect((await client.put("/api/settings/computer-model", { model: { provider, modelId: "llama3.1:8b" } })).status).toBe(200);
 		await client.put("/api/settings/computer-model", {});
 		expect((await client.put("/api/settings/local-models", { name: "ollama", url: "localhost:1234", models: [] })).status).toBe(400);
 
-		// The desktop app may connect to that address, for model requests only, and it cannot be slipped into the owner's list.
 		const desktopApp = { authorization: `Bearer ${(await json<{ token: string }>(await browser(front).post("/auth/desktop/exchange", await desktopCode(client)))).token}` };
 		expect((await json<HomeRouting>(await fetch(`${front}/api/settings/home-routing`, { headers: desktopApp }))).allowedPrivateHosts).toEqual(["localhost:11434"]);
 		expect((await json<HomeRouting>(await client.get("/api/settings/home-routing"))).allowedPrivateHosts).toEqual([]);
 		expect((await json<HomeRouting>(await client.patch("/api/settings/home-routing", { enabled: true, route: "desktop", allowedPrivateHosts: ["localhost:11434", "nas.local"] }))).allowedPrivateHosts).toEqual(["nas.local"]);
 
-		// A bot on that model answers, with the server's key added on the way and never held by the bot.
 		const bot = await json<{ id: string }>(await client.post("/api/bots", { name: "Homemodel", model: { provider, modelId: "llama3.1:8b" } }));
 		const socket = await uiSocket(front, await socketTicket(client));
 		socket.send({ type: "subscribe", botId: bot.id });
@@ -231,7 +210,6 @@ describe.skipIf(!testServerUrl)("desktop", () => {
 		expect(asked.request).toMatch(/\r\nauthorization: Bearer sk-home\r\n/i);
 		expect(asked.request).not.toMatch(/Bearer local/);
 
-		// The app closed: the bot says its model's computer is not reachable, plainly.
 		desktop.socket.close(1000, "app closed");
 		await until(async () => !(await desktopOnline(pool, accountId)));
 		await expect.poll(() => socket.view(bot.id)?.running, { timeout: 30_000 }).toBe(false);
@@ -242,7 +220,6 @@ describe.skipIf(!testServerUrl)("desktop", () => {
 		);
 		socket.ws.close();
 
-		// Removed: its models are gone from the account.
 		expect((await json<LocalModels>(await client.delete(`/api/settings/local-models/${saved.servers[0]!.id}`))).servers).toEqual([]);
 		expect((await json<{ models: { provider: string }[] }>(await client.get("/api/models"))).models.some((model) => model.provider === provider)).toBe(false);
 		expect((await json<HomeRouting>(await fetch(`${front}/api/settings/home-routing`, { headers: desktopApp }))).allowedPrivateHosts).toEqual(["nas.local"]);
@@ -253,13 +230,10 @@ describe.skipIf(!testServerUrl)("desktop", () => {
 		const desktopApp = { authorization: `Bearer ${(await json<{ token: string }>(await browser(front).post("/auth/desktop/exchange", await desktopCode(client)))).token}` };
 		const desktopHosts = async () => (await json<HomeRouting>(await fetch(`${front}/api/settings/home-routing`, { headers: desktopApp }))).allowedPrivateHosts;
 		const desktop = await linkDesktop(accountId, await ticket(client), () => ({}), desktopHosts);
-		// Nothing is saved, so nothing private is allowed before the request...
 		expect(await desktopHosts()).toEqual([]);
 		expect((await json<{ models: string[] }>(await client.post("/api/settings/local-models/find", { url: "localhost:11434/v1" }))).models).toEqual(["llama3.1:8b", "qwen2.5-coder:14b"]);
-		// ...and nothing stays allowed after it, in what the desktop reads or in the owner's own list.
 		expect(await desktopHosts()).toEqual([]);
 		expect((await json<HomeRouting>(await client.get("/api/settings/home-routing"))).allowedPrivateHosts).toEqual([]);
-		// A request that fails gives the address up too.
 		const refused = await client.post("/api/settings/local-models/find", { url: "localhost:11434/other" });
 		expect(await refused.text()).toMatch(/404/);
 		expect(await desktopHosts()).toEqual([]);
@@ -274,7 +248,6 @@ describe.skipIf(!testServerUrl)("desktop", () => {
 		expect(long).toMatch(/(again|and)…$/);
 	});
 
-	/** A one-time desktop code for `client`'s account, as the app's exchange takes it. */
 	async function desktopCode(client: Browser) {
 		const state = "d".repeat(20);
 		const code = new URL((await client.get(`/auth/desktop?state=${state}`)).headers.get("location")!).searchParams.get("code")!;

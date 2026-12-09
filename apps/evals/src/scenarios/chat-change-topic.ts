@@ -1,4 +1,3 @@
-// Played through Bots' session.
 import { isDeepStrictEqual } from 'node:util';
 import { check, judge, scenario } from '../scenario.ts';
 import type { Session } from '../session.ts';

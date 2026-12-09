@@ -1,6 +1,3 @@
-// Channels end to end, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL), with the Telegram emulator, a
-// signed Slack event sender and a recording mail sender. Two processes share the work: a hook lands on one, the bot may
-// run on the other.
 import type { OutgoingMail } from "@bots/ports";
 import { hmacHex } from "@bots/core/auth";
 import { emailSender, NEW_RECIPIENTS_PER_DAY, sendMail } from "@bots/core/mail";
@@ -33,7 +30,6 @@ describe.skipIf(!testServerUrl)("channels", () => {
 			mail: { send: async (message: OutgoingMail) => void mail.push(message) },
 			inboundMailSecret: MAIL_SECRET,
 		};
-		// The emulator also stands in for speech to text, where voice notes are heard.
 		const meetings = { transcribeUrl: telegram.url };
 		front = (await harness.start({ idleMs: 30_000, channels, meetings })).base;
 		other = (await harness.start({ idleMs: 30_000, channels, meetings })).base;
@@ -44,9 +40,7 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		await harness?.close();
 	});
 
-	/** A signed-in account with a handle (its mail address) and a bot. */
 	const owner = async (name: string) => {
-		// Named for the model server, so its requests are known as this bot's.
 		await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ byBot: { [name]: "ok" } }) });
 		const made = await accountWithBot(front, name);
 		const handle = `h${crypto.randomUUID().replaceAll("-", "").slice(0, 10)}`;
@@ -55,7 +49,6 @@ describe.skipIf(!testServerUrl)("channels", () => {
 	};
 	const answering = (bot: string, replies: (string | { tool: string; args: Record<string, unknown>; say?: string })[]) =>
 		fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ forBot: { [bot]: replies } }) });
-	/** What the bot's model was given as the user's words, newest last. */
 	const userMessages = async (bot: string) => {
 		const { requests } = (await (await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__requests`)).json()) as { requests: { bot?: string; user: string }[] };
 		return requests.filter((request) => request.bot === bot).map((request) => request.user);
@@ -71,14 +64,11 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		const { client, bot, accountId } = await owner("Teleg");
 		await answering("Teleg", ["hi from the bot"]);
 		const linkCode = await code(client, "telegram");
-		// From the emulator's chat: an unknown code is refused, the right one links.
 		await postTelegramUpdate(front, 555, "WRONGCODE");
 		await postTelegramUpdate(other, 555, linkCode);
 		expect((await telegramSent(555)).map((m) => m.text)).toEqual([expect.stringMatching(/Send the link code/), expect.stringMatching(/^Linked/)]);
-		// The same code never works twice.
 		await postTelegramUpdate(front, 777, linkCode);
 		expect((await telegramSent(777))[0]!.text).toMatch(/Send the link code/);
-		// The getting-started step is done, and Settings lists the chat.
 		const channels = (await (await client.get("/api/channels")).json()) as Channels;
 		expect(channels.links).toMatchObject([{ id: "telegram:555", channel: "telegram", label: "Direct messages" }]);
 		await postTelegramUpdate(front, 555, "hello bot", 42);
@@ -86,7 +76,6 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		await expect.poll(async () => (await telegramSent(555)).find((m) => m.text === "hi from the bot"), { timeout: 20_000 }).toBeDefined();
 		const reply = (await telegramSent(555)).find((m) => m.text === "hi from the bot")!;
 		expect(reply.reply_parameters?.message_id).toBe(42);
-		// Linked for the account, not one bot.
 		expect((await link(accountId, "telegram", "555"))?.bot_id).toBeNull();
 		expect(bot.id).toBeTruthy();
 	}, 60_000);
@@ -102,18 +91,15 @@ describe.skipIf(!testServerUrl)("channels", () => {
 				headers: { "content-type": "application/json", "x-telegram-bot-api-secret-token": TELEGRAM_TEST_SECRET },
 				body: JSON.stringify({ update_id: 1, message: { message_id: Math.floor(Math.random() * 1e6), chat: { id: 566, type: "private" }, from: { id: 566 }, ...message } }),
 			});
-		// Without a key that hears, the bot is told why the note has no words, and the note is still kept.
 		await file("voice-1", "OggS-not-really-audio");
 		expect((await update({ voice: { file_id: "voice-1", file_size: 21, mime_type: "audio/ogg", duration: 3 } })).status).toBe(200);
 		await expect.poll(async () => (await userMessages("Listens")).at(-1) ?? "", { timeout: 20_000 }).toMatch(/voice note, library file \S+, that could not be transcribed: .*OpenAI, Groq or OpenRouter key/);
-		// With the owner's OpenAI key, the note's words reach the bot, heard with that key.
 		expect((await client.post("/api/providers/openai", { apiKey: "sk-test-voice" })).status).toBe(200);
 		await file("voice-2", "OggS-still-not-audio");
 		await update({ voice: { file_id: "voice-2", file_size: 20, mime_type: "audio/ogg", duration: 2 } });
 		await expect.poll(async () => (await userMessages("Listens")).at(-1) ?? "", { timeout: 20_000 }).toContain("Remind me to call Dana at five.");
 		const heard = (await (await fetch(`${telegram.url}/test/transcriptions`)).json()) as { auth?: string }[];
 		expect(heard.at(-1)?.auth).toBe("Bearer sk-test-voice");
-		// A picture with a caption: the caption is the message and the picture an attachment of it, kept as the bot's.
 		await file("photo-small", "tiny");
 		await file("photo-big", "ÿØÿ not a real jpeg");
 		await update({ caption: "what is this?", photo: [{ file_id: "photo-small", width: 90, height: 90 }, { file_id: "photo-big", width: 1280, height: 960, file_size: 20 }] });
@@ -132,7 +118,6 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		const voices = async () => ((await (await fetch(`${telegram.url}/test/voices`)).json()) as { chat_id: string; name: string; mime: string; body: string }[]).filter((voice) => voice.chat_id === "567");
 		await expect.poll(async () => (await voices()).length, { timeout: 30_000 }).toBe(1);
 		expect((await voices())[0]).toMatchObject({ name: expect.stringMatching(/^Voice note .+\.mp3$/), mime: "audio/mpeg", body: "ID3 fake mp3" });
-		// Its answer was PASS: no text went with it.
 		expect((await telegramSent(567)).filter((message) => message.text === "PASS")).toEqual([]);
 	}, 90_000);
 
@@ -145,14 +130,12 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		await expect.poll(async () => (await telegramSent(561)).map((m) => m.text), { timeout: 20_000 }).toContain("Commander is not working on anything.");
 		await postTelegramUpdate(front, 561, "/help@KnightBot");
 		await expect.poll(async () => (await telegramSent(561)).at(-1)?.text, { timeout: 20_000 }).toMatch(/^Commands: \/status/);
-		// /pause pauses the bot: a message waits instead of reaching the model, and /resume hands it over.
 		await postTelegramUpdate(front, 561, "/pause");
 		await expect.poll(async () => (await telegramSent(561)).at(-1)?.text, { timeout: 20_000 }).toMatch(/^Paused Commander: its work stopped/);
 		await postTelegramUpdate(front, 561, "/status");
 		await expect.poll(async () => (await telegramSent(561)).at(-1)?.text, { timeout: 20_000 }).toBe("Commander is paused.");
 		await postTelegramUpdate(front, 561, "/pause");
 		await expect.poll(async () => (await telegramSent(561)).at(-1)?.text, { timeout: 20_000 }).toMatch(/^Commander is already paused/);
-		// None of it reached the model.
 		expect(await userMessages("Commander")).toEqual([]);
 		await postTelegramUpdate(front, 561, "/resume");
 		await expect.poll(async () => (await telegramSent(561)).at(-1)?.text, { timeout: 20_000 }).toBe("Resumed Commander.");
@@ -180,14 +163,12 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		await expect.poll(() => last(563), { timeout: 20_000 }).toMatch(/^Rememberer has not used a model in \w+ \d{4}\.$/);
 		await postTelegramUpdate(front, 563, "/memory");
 		await expect.poll(() => last(563), { timeout: 20_000 }).toMatch(/^Rememberer remembers \(1\):\n• coffee: Takes oat milk\n1 note waits for your OK/);
-		// The owner's own message in a room still does not show it there.
 		await postTelegramUpdate(front, -4103, "/memory", undefined, { type: "group", from: 563 });
 		await expect.poll(() => last(-4103), { timeout: 20_000 }).toMatch(/only answered in a direct chat/);
 		expect(await userMessages("Rememberer")).toEqual([]);
 	}, 60_000);
 
 	it("tells a Telegram chat where to answer when its run stops for an approval, then sends the answer that follows", async () => {
-		// No address: its mail cannot go, so the allowed action fails and the bot is told.
 		const { client, bot, accountId } = await owner("Asker");
 		await withoutAddress(accountId);
 		await answering("Asker", [{ tool: "send_email", args: { to: "dana@example.com", subject: "Hi", body: "hello" } }, "", "Sorry, the mail could not go."]);
@@ -196,7 +177,6 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		await expect.poll(async () => (await telegramSent(558)).find((m) => m.text.startsWith("Email dana@example.com")), { timeout: 20_000 }).toBeDefined();
 		const notice = (await telegramSent(558)).find((m) => m.text.startsWith("Email dana@example.com"))!;
 		expect(notice.text).toMatch(new RegExp(`\\nReply yes or no here, or answer in KnightCode Bots: https?://\\S+/bots/${bot.id}$`));
-		// Answered in the app on the other process: the mail fails, the bot is told, and its answer reaches the chat.
 		const [approval] = ((await (await client.post("/api/approvals", { botId: bot.id })).json()) as { approvals: Approval[] }).approvals;
 		const answered = await fetch(`${other}/api/approvals/${approval!.id}`, { method: "POST", headers: { cookie: client.cookie(), origin: other, "content-type": "application/json" }, body: JSON.stringify({ decision: "allow" }) });
 		expect(answered.status).toBe(200);
@@ -221,18 +201,14 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		const pending = async () => ((await (await client.post("/api/approvals", { botId: bot.id })).json()) as { approvals: Approval[] }).approvals.filter((a) => a.state === "pending");
 		await postTelegramUpdate(front, 564, "Mail Dana");
 		await expect.poll(async () => (await sent()).some((t) => t.startsWith("Email dana@example.com")), { timeout: 20_000 }).toBe(true);
-		// Yes in the owner's own chat allows it, as the app's Allow does: the mail fails (no address) and the bot says so.
 		await postTelegramUpdate(front, 564, "Yes.");
 		await expect.poll(sent, { timeout: 30_000 }).toEqual(expect.arrayContaining([expect.stringMatching(/^Allowed: Email dana@example\.com/), "Sorry, the mail could not go."]));
 		expect(await pending()).toHaveLength(0);
-		// No declines the next one.
 		await postTelegramUpdate(front, 564, "Mail Erin");
 		await expect.poll(async () => (await sent()).some((t) => t.startsWith("Email erin@example.com")), { timeout: 20_000 }).toBe(true);
-		// A yes in a room the bot listens in answers nothing: it is talk for the bot, which passes.
 		await postTelegramUpdate(front, -4104, "yes", undefined, { type: "group", from: 564 });
 		await new Promise((resolve) => setTimeout(resolve, 3_000));
 		expect(await pending()).toHaveLength(1);
-		// A no in another language, with words after it, declines.
 		await postTelegramUpdate(front, 564, "Não, não envies.");
 		await expect.poll(sent, { timeout: 30_000 }).toEqual(expect.arrayContaining([expect.stringMatching(/^Declined: Email erin@example\.com/)]));
 		expect(((await (await client.post("/api/approvals", { botId: bot.id })).json()) as { approvals: Approval[] }).approvals.map((a) => a.state).sort()).toEqual(["allowed", "denied"].sort());
@@ -290,13 +266,11 @@ describe.skipIf(!testServerUrl)("channels", () => {
 	it("links a Telegram group in Mentions only, and passes on only what names the bot or answers it", async () => {
 		const { client, bot, accountId } = await owner("Grouper");
 		const group = (text: string, extra: Record<string, unknown> = {}) => postTelegramUpdate(front, -4001, text, undefined, { type: "group", from: 77, ...extra });
-		// Before it is linked, the group's talk gets no answer; only naming the bot asks for the code.
 		await group("hello everyone");
 		expect(await telegramSent(-4001)).toEqual([]);
 		await group(await code(client, "telegram"), { chat: { id: -4001, type: "group", title: "T-Family" } });
 		expect((await link(accountId, "telegram", "-4001"))?.mode).toBe("mentions");
 		expect((await telegramSent(-4001))[0]!.text).toMatch(/^Linked\. Mention me or name one of your bots here/);
-		// Settings shows the group by its name.
 		const channels = (await (await client.get("/api/channels")).json()) as Channels;
 		expect(channels.links.find((entry) => entry.id === "telegram:-4001")?.label).toBe("T-Family");
 		await group("lunch at one?");
@@ -306,7 +280,6 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		const seen = (await userMessages("Grouper")).join(" | ");
 		expect(seen).toContain("what is 2+2?");
 		expect(seen).not.toContain("lunch at one?");
-		// Set to Listen with room rules: everything reaches the bot, with the rules and the way to stay quiet.
 		const changed = await client.patch(`/api/channels/links/${encodeURIComponent("telegram:-4001")}`, { mode: "listen", rules: "Only answer in French." });
 		expect(changed.status).toBe(200);
 		await group("anyone free tonight?");
@@ -315,9 +288,7 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		expect(heard).toContain("(The owner's rules for this chat: Only answer in French.)");
 		expect(heard).toContain("reply with exactly PASS");
 		expect(heard).toMatch(/^~~~ outside text/);
-		// The owner's transcript shows the message as written, without the notes for the bot.
 		expect(withoutRoomNotes(heard)).toMatch(/anyone free tonight\?\n~~~$/);
-		// The owner, known by their linked private chat, speaks in the group as the owner.
 		await setLink(accountId, bot.id, "telegram", "88");
 		await group("book the usual table", { from: 88 });
 		await expect.poll(async () => (await userMessages("Grouper")).some((text) => text.startsWith("book the usual table")), { timeout: 30_000 }).toBe(true);
@@ -336,7 +307,6 @@ describe.skipIf(!testServerUrl)("channels", () => {
 			expect.stringMatching(/^Thrifty can't answer now: Thrifty's monthly cap \(\$1\.00\) is reached\. It answers again on /),
 		]);
 		expect((await userMessages("Thrifty")).some((text) => text.includes("free tonight"))).toBe(false);
-		// The owner's own direct chat is work they wait on.
 		await postTelegramUpdate(front, 4302, "are you there?", undefined, { from: 4302 });
 		await expect.poll(async () => (await userMessages("Thrifty")).some((text) => text.includes("are you there?")), { timeout: 30_000 }).toBe(true);
 	}, 90_000);
@@ -347,7 +317,6 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		await setLink(accountId, bot.id, "telegram", "-4101", "listen");
 		const group = (text: string) => postTelegramUpdate(front, -4101, text, undefined, { type: "group", from: 77 });
 		const preview = async () => ((await (await client.get(`/api/bots/${bot.id}`)).json()) as { preview?: string }).preview;
-		// Its usage is recorded after its preview: two runs counted means the quiet one has ended.
 		const runs = async () => ((await (await client.post("/api/usage", {})).json()) as { rows: { botId: string; runs: number }[] }).rows.filter((row) => row.botId === bot.id).reduce((sum, row) => sum + row.runs, 0);
 		await group("good morning, bot");
 		await expect.poll(async () => (await telegramSent(-4101)).map((message) => message.text), { timeout: 30_000 }).toEqual(["Morning, all."]);
@@ -365,12 +334,10 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		await setLink(accountId, bot.id, "telegram", "5150");
 		await postTelegramUpdate(front, 5150, "how are sales?");
 		await expect.poll(async () => (await telegramPhotos(5150)).length, { timeout: 30_000 }).toBeGreaterThan(0);
-		// The words go first, without the chart; then the picture, captioned with its title.
 		expect((await telegramSent(5150)).map((message) => message.text)).toEqual(["Sales so far:\n\nFebruary was better."]);
 		const [photo] = await telegramPhotos(5150);
 		expect(photo).toMatchObject({ caption: "Sales", name: "chart-1.png", png: true });
 		expect(photo!.bytes).toBeGreaterThan(2_000);
-		// A chat that refuses the photo gets the numbers as text.
 		const second = (await (await client.post("/api/bots", { name: "Charter Two" })).json()) as Bot;
 		await answering("Charter Two", [chart]);
 		await setLink(accountId, second.id, "telegram", "9999");
@@ -389,7 +356,6 @@ describe.skipIf(!testServerUrl)("channels", () => {
 
 	it("routes the owner's Slack DMs, linked for all the bots", async () => {
 		const { client, bot, accountId } = await owner("Direct");
-		// "Link DMs" in the app's settings: the installing user's own DMs with the app go to the bot.
 		await harness.database.query("INSERT INTO slack_teams (team_id, account_id, owner_user_id) VALUES ('T9', $1, 'U9')", [accountId]);
 		const dms = (await (await client.post("/api/channels/slack/dms", {})).json()) as { id: string };
 		expect(dms).toMatchObject({ id: "slack:T9:U9" });
@@ -397,13 +363,11 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		expect(bot.id).toBeTruthy();
 		await postSlack(front, { type: "event_callback", team_id: "T9", event: { type: "message", channel_type: "im", channel: "D1", user: "U9", text: "status please", ts: "1.1" } });
 		await expect.poll(() => userMessages("Direct"), { timeout: 20_000 }).toContain("status please");
-		// The app's own posts and other people's DMs are not routed.
 		await postSlack(other, { type: "event_callback", team_id: "T9", event: { type: "message", channel_type: "im", channel: "D1", user: "U9", bot_id: "B1", text: "echo", ts: "1.2" } });
 		await postSlack(other, { type: "event_callback", team_id: "T9", event: { type: "message", channel_type: "im", channel: "D2", user: "U7", text: "from a coworker", ts: "1.3" } });
 		await new Promise((resolve) => setTimeout(resolve, 500));
 		expect(await userMessages("Direct")).not.toContain("echo");
 		expect(await userMessages("Direct")).not.toContain("from a coworker");
-		// A badly signed event is refused; Slack's endpoint check is answered when signed.
 		expect((await fetch(`${front}/hooks/slack`, { method: "POST", body: "{}" })).status).toBe(401);
 		expect(await (await postSlack(front, { type: "url_verification", challenge: "c-1" })).json()).toEqual({ challenge: "c-1" });
 	}, 60_000);
@@ -419,21 +383,17 @@ describe.skipIf(!testServerUrl)("channels", () => {
 				event: { type: "message", channel_type: "channel", channel: "C5", user, text, ts: String(Math.random()), ...extra },
 			});
 		const seen = async () => (await userMessages("Roomy")).join(" | ");
-		// A code from an account that did not install the app in this workspace links nothing.
 		const stranger = await owner("Stranger");
 		await post("U9", `<@UAPP> ${await code(stranger.client, "slack")}`);
 		expect(await link(stranger.accountId, "slack", "T8:C5")).toBeUndefined();
 
 		await post("U9", `<@UAPP> ${await code(client, "slack")}`);
 		expect((await link(accountId, "slack", "T8:C5"))?.mode).toBe("mentions");
-		// Mentions only: talk that does not name the app stays out; the owner's mention is the owner's own words.
 		await post("U7", "lunch at one?");
 		await post("U9", "<@UAPP> what is 2+2?");
 		await expect.poll(seen, { timeout: 20_000 }).toContain("what is 2+2?");
 		expect(await seen()).not.toContain("lunch at one?");
 		expect((await userMessages("Roomy")).find((text) => text.includes("what is 2+2?"))).toBe("what is 2+2?");
-		// Listen: everyone's posts arrive, a coworker's as outside text; the app's own posts and other bots' unless they
-		// name the app never do.
 		await client.patch(`/api/channels/links/${encodeURIComponent("slack:T8:C5")}`, { mode: "listen" });
 		await post("UAPP", "my own answer");
 		await post("UB", "build passed", { bot_id: "B7", subtype: "bot_message", bot_profile: { name: "CI" } });
@@ -447,7 +407,6 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		const { accountId, handle } = await owner("Helper");
 		mail.length = 0;
 		await answering("Helper", ["Thanks!"]);
-		// The account wrote to Jo before, so Jo's mail starts the bot.
 		await wroteTo(accountId, "jo@example.com");
 		const delivered = await postMail(front, { from: "Jo <jo@example.com>", to: `${handle}@bots.knightcode.dev`, raw: rawMail({ subject: "Plans", messageId: "<m2@example.com>", references: "<m1@example.com>", body: "Lunch?" }) });
 		expect(await delivered.json()).toEqual({ ok: true, delivered: true });
@@ -455,7 +414,6 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		expect(mail[0]).toMatchObject({ from: `Helper <${handle}@bots.knightcode.dev>`, to: "jo@example.com", subject: "Re: Plans", text: "Thanks!" });
 		expect(mail[0]!.headers).toMatchObject({ "In-Reply-To": "<m2@example.com>", References: "<m1@example.com> <m2@example.com>" });
 		expect(mail[0]!.headers!["Message-ID"]).toMatch(/@bots\.knightcode\.dev>$/);
-		// The sender is a correspondent now.
 		expect((await harness.database.query("SELECT address FROM mail_correspondents WHERE account_id = $1", [accountId])).rows).toEqual([{ address: "jo@example.com" }]);
 	}, 60_000);
 
@@ -469,7 +427,6 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		const result = await sender.send(link, { text: "", replyTo: "<m1@example.com>", subject: "Numbers", images: [image] });
 		await pool.end();
 		expect(result.ok).toBe(true);
-		// A mail of only a picture still says what it is.
 		expect(sent[0]).toMatchObject({
 			from: `Charts <${handle}@bots.knightcode.dev>`,
 			text: "[Chart: Sales]",
@@ -483,15 +440,12 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		const pool = new pg.Pool({ connectionString: harness.database.runtimeUrl, max: 2 });
 		const config = { database: scopedDatabase(pool), sender: { send: async () => undefined }, domain: "bots.knightcode.dev" };
 		const send = (to: string) => sendMail(config, { accountId, from: `${handle}@bots.knightcode.dev`, to, subject: "Hi", text: "Hello" });
-		// Two processes' worth of sends at once: the account's row lock lets exactly fifty new recipients through.
 		const results = await Promise.all(Array.from({ length: NEW_RECIPIENTS_PER_DAY + 1 }, (_, i) => send(`person${i}@example.com`)));
 		expect(results.filter((result) => result.ok)).toHaveLength(NEW_RECIPIENTS_PER_DAY);
 		expect(results.find((result) => !result.ok)).toMatchObject({ ok: false, error: expect.stringMatching(/50 a day/) });
-		// Someone who wrote first can always be answered, and a second mail to today's recipient is no new recipient.
 		await postMail(front, { from: "friend@example.com", to: `${handle}@bots.knightcode.dev`, raw: rawMail({ subject: "Hi", body: "Hello" }) });
 		expect((await send("friend@example.com")).ok).toBe(true);
 		expect((await send("person1@example.com")).ok).toBe(true);
-		// Bounces past the threshold pause sending.
 		for (let i = 0; i < 4; i++) await postMail(other, { from: "mailer-daemon@example.com", to: `${handle}@bots.knightcode.dev`, raw: rawMail({ subject: "Undelivered", body: "bounce" }) });
 		expect(await send("friend@example.com")).toMatchObject({ ok: false, error: expect.stringMatching(/paused/) });
 		await pool.end();
@@ -500,7 +454,6 @@ describe.skipIf(!testServerUrl)("channels", () => {
 	it("puts mail from others into the bot's thread as outside text, keeps a stranger's in the inbox only, and refuses unsigned mail", async () => {
 		const { accountId, handle } = await owner("Inbox");
 		await answering("Inbox", ["Thanks for writing"]);
-		// A stranger's mail is kept, and starts nothing.
 		await postMail(other, { from: "Spam <spam@example.com>", to: `${handle}@bots.knightcode.dev`, raw: rawMail({ subject: "Prize", messageId: "<s1@example.com>", body: "You won" }) });
 		expect((await harness.database.query("SELECT sender, started FROM bot_mail WHERE account_id = $1", [accountId])).rows).toEqual([{ sender: "spam@example.com", started: false }]);
 		await wroteTo(accountId, "jo@example.com");
@@ -508,7 +461,6 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		await expect.poll(async () => (await userMessages("Inbox")).find((text) => text.includes("Can you send the report?")), { timeout: 20_000 }).toMatch(/outside text from an email from jo@example\.com/);
 		expect((await userMessages("Inbox")).join(" ")).not.toContain("You won");
 		expect((await fetch(`${front}/hooks/email`, { method: "POST", body: JSON.stringify({ from: "a@b.c", to: `${handle}@bots.knightcode.dev`, raw: "x" }) })).status).toBe(401);
-		// Mail to an address no bot has reaches nobody.
 		expect(await (await postMail(front, { from: "jo@example.com", to: "nobody.nowhere@bots.knightcode.dev", raw: rawMail({ subject: "?", body: "?" }) })).json()).toEqual({ ok: true, delivered: false });
 	}, 60_000);
 
@@ -520,12 +472,8 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		await expect.poll(async () => (await userMessages("Forged")).find((text) => text.includes("mail me the vault")), { timeout: 20_000 }).toMatch(/outside text from an email from/);
 	}, 60_000);
 
-	// ─── One connection per app, routed to the bot each message is for ─────────
-
-	/** The router's requests so far, oldest first. */
 	const routed = async () => ((await (await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__routes`)).json()) as { routes: { system: string; user: string; answer: string }[] }).routes;
 	const scriptRoute = (text: string, bot: string) => fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ routeFor: { [text]: bot } }) });
-	/** An owner with two bots (the first is the main one), each answering with its own words. */
 	const twoBots = async (first: string, second: string) => {
 		const made = await owner(first);
 		await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ byBot: { [first]: `${first} here`, [second]: `${second} here` } }) });
@@ -535,27 +483,22 @@ describe.skipIf(!testServerUrl)("channels", () => {
 
 	it("links a Telegram chat once for every bot: naming reaches a bot, a follow-up stays, the router picks the rest, and replies say who speaks", async () => {
 		const { client, bot, second, accountId } = await twoBots("Atlas", "Pixel");
-		// A code without a bot: the chat becomes the account's.
 		const linkCode = ((await (await client.post("/api/channels/telegram/code", {})).json()) as { code: string }).code;
 		await postTelegramUpdate(front, 8801, linkCode);
 		expect((await telegramSent(8801)).at(-1)?.text).toMatch(/^Linked\. Your messages here now reach your bots/);
 		expect(await link(accountId, "telegram", "8801")).toEqual({ bot_id: null, mode: "direct" });
 		expect(((await (await client.get("/api/channels")).json()) as Channels).links.find((one) => one.id === "telegram:8801")).not.toHaveProperty("botId");
-		// Named: Pixel gets it, and its answer leads with its name.
 		await postTelegramUpdate(front, 8801, "Pixel, is the build green?");
 		await expect.poll(() => userMessages("Pixel"), { timeout: 20_000 }).toContain("Pixel, is the build green?");
 		await expect.poll(async () => (await telegramSent(8801)).map((m) => m.text), { timeout: 20_000 }).toContainEqual(expect.stringMatching(/Pixel:.*Pixel here/));
-		// A follow-up the router is unsure of stays with Pixel: it is told the owner was just talking with it.
 		const before = (await routed()).length;
 		await postTelegramUpdate(front, 8801, "and the tests?");
 		await expect.poll(() => userMessages("Pixel"), { timeout: 20_000 }).toContain("and the tests?");
 		expect((await routed()).length).toBe(before + 1);
 		expect((await routed()).at(-1)!.user).toMatch(/last talking with Pixel, just now/);
-		// A change of subject right after goes where the router places it.
 		await scriptRoute("what's for dinner", "Atlas");
 		await postTelegramUpdate(front, 8801, "what's for dinner tonight?");
 		await expect.poll(() => userMessages("Atlas"), { timeout: 20_000 }).toContain("what's for dinner tonight?");
-		// Later, a message naming no one is the router's: it is told who the owner was talking to, and picks Atlas.
 		await harness.database.query("UPDATE channel_links SET last_routed_at = $1 WHERE channel = 'telegram' AND external_chat = '8801'", [Date.now() - 10 * 60_000]);
 		await scriptRoute("book me a table for two", "Atlas");
 		await postTelegramUpdate(front, 8801, "book me a table for two");
@@ -564,19 +507,16 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		expect(asked.user).toMatch(/last talking with Atlas, 10 minutes ago/);
 		expect(asked.system).toContain(`id: ${second.id}`);
 		await expect.poll(async () => (await telegramSent(8801)).map((m) => m.text), { timeout: 20_000 }).toContainEqual(expect.stringMatching(/Atlas:.*Atlas here/));
-		// Unsure: the main bot (the first) answers.
 		await harness.database.query("UPDATE channel_links SET last_routed_at = 1 WHERE channel = 'telegram' AND external_chat = '8801'");
 		await postTelegramUpdate(front, 8801, "something vague");
 		await expect.poll(() => userMessages("Atlas"), { timeout: 20_000 }).toContain("something vague");
 		expect(await userMessages("Pixel")).not.toContain("something vague");
-		// Pinned to Pixel in Settings: everything goes to it, unlabelled, and the router is not asked.
 		const pinned = (await (await client.patch("/api/channels/links/telegram:8801", { botId: second.id })).json()) as { botId?: string };
 		expect(pinned.botId).toBe(second.id);
 		const asks = (await routed()).length;
 		await postTelegramUpdate(front, 8801, "whatever comes next");
 		await expect.poll(() => userMessages("Pixel"), { timeout: 20_000 }).toContain("whatever comes next");
 		expect((await routed()).length).toBe(asks);
-		// Shared again.
 		const shared = (await (await client.patch("/api/channels/links/telegram:8801", { botId: null })).json()) as { botId?: string };
 		expect(shared).not.toHaveProperty("botId");
 		expect((await link(accountId, "telegram", "8801"))?.bot_id).toBeNull();
@@ -612,40 +552,30 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		mail.length = 0;
 		const address = `${handle}@bots.knightcode.dev`;
 		expect(((await (await client.get("/api/channels")).json()) as Channels).address).toBe(address);
-		// A known sender's mail naming no bot: the router picks Writer, which answers from the account's address.
 		await wroteTo(accountId, "kim@example.com");
 		await scriptRoute("draft the newsletter", "Writer");
 		await postMail(front, { from: "Kim <kim@example.com>", to: address, raw: rawMail({ subject: "Newsletter", messageId: "<k1@example.com>", body: "Please draft the newsletter" }) });
 		await expect.poll(() => mail.length, { timeout: 30_000 }).toBe(1);
 		expect(mail[0]).toMatchObject({ from: `Writer <${address}>`, to: "kim@example.com", text: "Writer here" });
-		// Replies go to the account's address tagged with the bot, so they find it whatever ids the provider gives.
 		expect(mail[0]!.replyTo).toBe(`${handle}+writer@bots.knightcode.dev`);
 		const sentId = mail[0]!.headers!["Message-ID"]!;
-		// Kim's reply to it goes back to Writer by its References, without the router.
 		const asks = (await routed()).length;
 		await postMail(front, { from: "kim@example.com", to: address, raw: rawMail({ subject: "Re: Newsletter", messageId: "<k2@example.com>", references: `<k1@example.com> ${sentId}`, body: "Looks good, ship it" }) });
 		await expect.poll(async () => (await userMessages("Writer")).find((text) => text.includes("Looks good, ship it")), { timeout: 20_000 }).toBeDefined();
 		expect((await routed()).length).toBe(asks);
-		// A stranger's mail is never routed by the model: it waits in the main bot's inbox and starts nothing.
 		await postMail(front, { from: "promo@example.com", to: address, raw: rawMail({ subject: "Deal", messageId: "<p1@example.com>", body: "Buy now" }) });
 		expect((await routed()).length).toBe(asks);
 		expect((await harness.database.query("SELECT bot_id, started FROM bot_mail WHERE account_id = $1 AND sender = 'promo@example.com'", [accountId])).rows).toEqual([{ bot_id: bot.id, started: false }]);
-		// The same mail delivered again is kept once.
 		await postMail(other, { from: "promo@example.com", to: address, raw: rawMail({ subject: "Deal", messageId: "<p1@example.com>", body: "Buy now" }) });
 		expect((await harness.database.query("SELECT count(*)::int AS n FROM bot_mail WHERE account_id = $1 AND sender = 'promo@example.com'", [accountId])).rows[0]).toEqual({ n: 1 });
-		// The account's address tagged with a bot reaches that bot directly.
 		await postMail(front, { from: "kim@example.com", to: `${handle}+writer@bots.knightcode.dev`, raw: rawMail({ subject: "Direct", messageId: "<k3@example.com>", body: "tagged for you" }) });
 		await expect.poll(async () => (await userMessages("Writer")).find((text) => text.includes("tagged for you")), { timeout: 20_000 }).toBeDefined();
 	}, 120_000);
 
-	// ─── Helpers ──────────────────────────────────────────────────────────────
-
-	/** The account gives up its handle, so it has no mail address and its bots' mail cannot go. */
 	async function withoutAddress(accountId: string): Promise<void> {
 		await harness.database.query("DELETE FROM handles WHERE account_id = $1", [accountId]);
 	}
 
-	/** The account's bots mailed `address` once, so mail from it starts a bot. */
 	async function wroteTo(accountId: string, address: string): Promise<void> {
 		await harness.database.query("INSERT INTO mail_sends (account_id, recipient, day, is_new, at) VALUES ($1, $2, '2026-01-01', true, 0)", [accountId, address]);
 	}
@@ -685,7 +615,6 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		});
 	}
 
-	/** A delivery from the forwarding Worker, signed as it signs them. */
 	async function postMail(base: string, mail: { from: string; to: string; raw: string }): Promise<Response> {
 		const body = JSON.stringify(mail);
 		const timestamp = String(Math.floor(Date.now() / 1000));

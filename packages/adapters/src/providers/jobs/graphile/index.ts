@@ -1,5 +1,3 @@
-// The job queue on graphile-worker: the worker's runner over the registered handlers, and the adder any process uses
-// to queue a job. Jobs run in the worker; adding one is a row in Postgres, so the adder needs no worker running.
 import {
 	type AddJobFunction,
 	makeWorkerUtils,
@@ -12,28 +10,21 @@ import {
 import pg from "pg";
 import type { JobName, JobPayloads } from "@bots/ports";
 
-/** A handler per job name, given the job's payload. */
 export type JobHandlers = { [N in JobName]: (payload: JobPayloads[N]) => Promise<void> };
 
-/** How to add a job: `jobKey` keeps one pending job per key (a later add replaces it), `runAt` delays it. */
 export interface AddJobOptions {
 	jobKey?: string;
 	runAt?: Date;
-	/** Jobs in one queue run one at a time, in order. */
 	queue?: string;
-	/** A pending job with the same key keeps its time (only its payload is replaced); without one, this one is added. */
 	keepRunAt?: boolean;
 }
 
-/** Adds and removes jobs from any process. */
 export interface JobAdder {
 	add<N extends JobName>(name: N, payload: JobPayloads[N], options?: AddJobOptions): Promise<void>;
-	/** Removes the pending job with `jobKey`; a job already running finishes. */
 	remove(jobKey: string): Promise<void>;
 	close(): Promise<void>;
 }
 
-/** Opens an adder over its own small pool. */
 export async function openJobAdder(connectionString: string): Promise<JobAdder> {
 	const pool = ownedPool(connectionString, 2);
 	const utils: WorkerUtils = await makeWorkerUtils({ pgPool: pool });
@@ -52,9 +43,7 @@ export async function openJobAdder(connectionString: string): Promise<JobAdder> 
 export interface WorkerOptions {
 	connectionString: string;
 	handlers: JobHandlers;
-	/** Jobs run at once in this process; 4 by default. */
 	concurrency?: number;
-	/** Recurring jobs, in graphile's crontab format (`<minute> <hour> <day> <month> <weekday> <job name>`). */
 	crontab?: string;
 }
 
@@ -71,21 +60,18 @@ function ownedPool(connectionString: string, max: number): pg.Pool {
 	return pool;
 }
 
-/** Starts the worker. It stops on `runner.stop()`, which also ends its pool; the caller owns the process's signals. */
 export async function startWorker(options: WorkerOptions): Promise<Runner> {
 	const taskList: TaskList = {};
 	for (const [name, handler] of Object.entries(options.handlers) as [JobName, (payload: never) => Promise<void>][]) {
 		const task: Task = (payload) => handler(payload as never);
 		taskList[name] = task;
 	}
-	// graphile's own default size.
 	const pool = ownedPool(options.connectionString, 10);
 	const runner = await run({
 		pgPool: pool,
 		concurrency: options.concurrency ?? 4,
 		taskList,
 		...(options.crontab ? { crontab: options.crontab } : {}),
-		// The worker's main handles SIGTERM and SIGINT itself, so it can drain before the runner stops.
 		noHandleSignals: true,
 	});
 	const stop = runner.stop.bind(runner);
@@ -102,7 +88,6 @@ async function addJob<N extends JobName>(
 	payload: JobPayloads[N],
 	options: AddJobOptions = {},
 ): Promise<void> {
-	// The name is passed as a plain string: JobPayloads types the payload, not graphile-worker's global task registry.
 	await add<string>(name, payload, {
 		...(options.jobKey
 			? { jobKey: options.jobKey, jobKeyMode: options.keepRunAt ? ("preserve_run_at" as const) : ("replace" as const) }

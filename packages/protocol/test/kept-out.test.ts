@@ -1,4 +1,3 @@
-// The apps the owner keeps bots out of: each name is held as its Windows process name, in lower case without ".exe".
 import { expect, it } from "vitest";
 import { keptOutAppName } from "../src/entities.ts";
 

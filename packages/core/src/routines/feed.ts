@@ -1,20 +1,13 @@
-// The account's routines as a calendar feed: a secret URL a calendar app (Google Calendar, Apple Calendar, Outlook)
-// subscribes to, listing each scheduled run of the next 30 days at the time the scheduler fires it. Only the token's
-// hash is kept, so the URL is shown once; a new one replaces it and turning it off deletes it. The feed names each
-// routine and its bot, never what the routine does: a calendar service fetches it from its own servers.
 import type { Routine } from "@bots/protocol";
 import type { Sql } from "@bots/ports";
 import { randomToken, sha256 } from "../auth/util.ts";
 import { routineCalendar } from "./store.ts";
 
-/** How far ahead the feed lists runs. */
 export const FEED_DAYS = 30;
-/** How long a run lasts on the calendar: long enough to see, as no run has a known length. */
 const EVENT_MINUTES = 15;
 
 export type FeedState = { createdAt: number; lastReadAt?: number };
 
-/** A new feed URL, replacing any earlier one (which stops working). Runs in the account's scope. */
 export async function mintFeed(
 	sql: Sql,
 	accountId: string,
@@ -44,7 +37,6 @@ export async function stopFeed(sql: Sql, accountId: string): Promise<void> {
 	await sql.query("DELETE FROM routine_feeds WHERE account_id = $1", [accountId]);
 }
 
-/** The account a feed token belongs to, noting that it was read. Runs in the system scope: the URL names no account. */
 export async function feedAccount(sql: Sql, token: string, now = Date.now()): Promise<string | undefined> {
 	if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) return undefined;
 	const { rows } = await sql.query<{ account_id: string }>(
@@ -54,11 +46,9 @@ export async function feedAccount(sql: Sql, token: string, now = Date.now()): Pr
 	return rows[0]?.account_id;
 }
 
-/** Text as iCalendar keeps it: backslashes, commas, semicolons and line breaks escaped. */
 const escaped = (text: string) =>
 	text.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 
-/** A UTC time as iCalendar writes it (20260105T090000Z). */
 const stamp = (at: number) =>
 	new Date(at)
 		.toISOString()
@@ -86,7 +76,6 @@ function folded(line: string): string {
 	return parts.join("\r\n ");
 }
 
-/** The feed: every scheduled run of the account's active routines from `now` for FEED_DAYS days. */
 export function routineFeed(input: {
 	routines: readonly Routine[];
 	botNames: ReadonlyMap<string, string>;

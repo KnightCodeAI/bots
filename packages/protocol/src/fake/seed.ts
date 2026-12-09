@@ -1,4 +1,3 @@
-// The fake backend's starting world: the bots, threads and records every UI screen is built against.
 import type {
 	Ticket,
 	Account,
@@ -46,7 +45,6 @@ import type {
 } from "../entities.ts";
 import { FAKE_EPOCH } from "./stream.ts";
 
-/** Everything the fake serves. Plain JSON, so a seed can also be loaded from a file. */
 export interface FakeSeed {
 	account: Account;
 	signIn: { methods: SignInMethod[]; passkeys: Passkey[] };
@@ -57,20 +55,15 @@ export interface FakeSeed {
 	models: ModelOption[];
 	bots: Bot[];
 	groups: Group[];
-	/** The board's tickets; absent, an empty board. */
 	board?: Ticket[];
 	boardDispatch?: string[];
 	sections: Section[];
-	/** The pinned items' order (see `listBots`). */
 	pins?: string[];
-	/** Keyed `bot:<id>` or `group:<id>`. */
 	threads: Record<string, ConversationView>;
-	/** What each bot streams when messaged; others get a generic reply. */
 	replies: Record<string, string>;
 	instructionVersions: Record<string, InstructionsVersion[]>;
 	managed: Record<string, string[]>;
 	notes: Record<string, Note[]>;
-	/** Development seeding only: messages already in a bot's own conversation, for long-chat tests. */
 	history?: Record<string, { role: "user" | "assistant"; text: string; at: number }[]>;
 	sharedMemory: { notes: Note[]; summary: string };
 	openWork: Record<string, OpenWorkItem[]>;
@@ -107,7 +100,6 @@ const minutes = (n: number) => FAKE_EPOCH - n * 60_000;
 const hours = (n: number) => minutes(n * 60);
 const days = (n: number) => hours(n * 24);
 
-/** Model ids used by fixtures. They are deliberately not in any provider's catalog. */
 const FAKE_MODEL = { provider: "fake", modelId: "fake-model", thinking: "medium" };
 
 function bot(fields: Pick<Bot, "id" | "name" | "purpose" | "instructions" | "avatar"> & Partial<Bot>): Bot {
@@ -165,7 +157,6 @@ function app(
 	};
 }
 
-/** The default world: seven bots, groups of three, four and seven, and records of every kind. */
 export function defaultSeed(): FakeSeed {
 	const inboxApproval: Approval = {
 		id: "appr-dana",
@@ -1134,10 +1125,6 @@ export function defaultSeed(): FakeSeed {
 	};
 }
 
-/**
- * A seed from a partial one (a JSON file, say): the fields it leaves out come from the default seed, and a bot or the
- * account written before a field existed gets that field's default, so an older seed file still loads.
- */
 export function seedFrom(fields: Partial<FakeSeed>): FakeSeed {
 	const defaults = defaultSeed();
 	return {

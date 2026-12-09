@@ -1,4 +1,3 @@
-// Morphs: the body shrinks into a small mark while an overlay (dots, rings, a pencil, ...) shows what the bot is doing.
 import {
 	clamp,
 	easeInOutCubic,
@@ -14,7 +13,6 @@ import {
 } from "./math.ts";
 import { CENTRE, teardropOutline } from "./outlines.ts";
 
-/** The states that morph, and the overlay each shows. */
 export const MORPH_FOR_STATE = {
 	thinking: "dots",
 	orbit: "orbit",
@@ -33,7 +31,6 @@ export const MORPH_FOR_STATE = {
 export type MorphTarget = keyof typeof MORPH_FOR_STATE;
 export type MorphKind = (typeof MORPH_FOR_STATE)[MorphTarget];
 
-/** Overlays that play as timed shots: shown for a while, then hidden for a pause, then again. */
 const SHOT_SECONDS: Partial<Record<MorphTarget, number>> = { progress: 2.5, spawning: 2 };
 const SHOT_PAUSE_SECONDS = 1.5;
 export const shotSeconds = (target: MorphTarget): number => SHOT_SECONDS[target] ?? 2.5;
@@ -41,21 +38,15 @@ const MAX_STEP = 0.1;
 const DEFAULT_SEED = 2654435769;
 
 export interface MorphClock {
-	/** Seconds since this overlay appeared. */
 	stateTime: number;
-	/** Seconds since the current shot began. */
 	shotTime: number;
 }
 
 export interface MorphSnapshot {
-	/** How far the body has turned into the mark, 0 to 1. */
 	amount: number;
-	/** Extra yaw, in radians, the head spins while morphing. */
 	spin: number;
 	kind: MorphKind | null;
-	/** The overlay fading out while `kind` fades in. */
 	outgoing: MorphKind | null;
-	/** How far `kind` has replaced `outgoing`. */
 	swap: number;
 	clock: MorphClock;
 	outgoingClock: MorphClock;
@@ -188,17 +179,12 @@ export function createMorphs(options: { isReducedMotion?: boolean; seed?: number
 	};
 }
 
-// ─── Overlays ───────────────────────────────────────────────────────────────
-// Overlay parts are drawn in the same 228.541 box as the outlines, centred on `CENTRE`.
-
 const L = CENTRE;
 const TAU = Math.PI * 2;
-/** Where the overlay zoom pivots, slightly below centre. */
 export const MARK_PIVOT = 114.5;
 const ROUND_BY = 0.62;
 const RING_POINTS = 96;
 
-/** The radius the body shrinks to for each overlay, in box units. */
 const CORE_RADIUS: Record<MorphKind, number> = {
 	dots: 22,
 	orbit: 19,
@@ -214,7 +200,6 @@ const CORE_RADIUS: Record<MorphKind, number> = {
 	bang: 13,
 	standby: 13,
 };
-/** How far the whole avatar zooms in while each overlay shows. */
 const OVERLAY_ZOOM: Record<MorphKind, number> = {
 	dots: 1.5,
 	orbit: 1.14,
@@ -251,7 +236,6 @@ const WAVE_BARS = [-2, -1, 1, 2];
 
 const fraction = (value: number): number => ((value % 1) + 1) % 1;
 
-/** Rotates a closed ring of points by `shift` slots, keeping it the same shape. */
 const rotateRing = (ring: Vec2[], shift: number): Vec2[] => {
 	const count = ring.length;
 	const angle = (shift / count) * Math.PI * 2;
@@ -271,7 +255,6 @@ const CIRCLE: Vec2[] = Array.from({ length: RING_POINTS }, (_, i) => {
 });
 
 let pencilRing: Vec2[] | null = null;
-/** The pencil's mark is a teardrop pointing down. */
 const ringFor = (kind: MorphKind | null): Vec2[] => {
 	if (kind !== "pencil") return CIRCLE;
 	if (pencilRing == null) {
@@ -351,7 +334,6 @@ const stroke = (key: string, d: string, width: number, opacity: number): Overlay
 
 const STILL_DOT = { lift: 0, pop: 1, tone: 1 };
 
-/** A thinking dot's hop: each of three slots peaks in turn. */
 function dotHop(clock: MorphClock, slot: number, presence: number, isReduced: boolean) {
 	const phase = fraction((clock.stateTime * 1e3) / DOTS_PERIOD + 0.119);
 	const distance = Math.abs(phase - slot / 3);
@@ -371,7 +353,6 @@ const barLevel = (ms: number, bar: number): number =>
 	voiceLevel(ms) * (0.55 + 0.45 * Math.sin(ms * 0.012 - Math.abs(bar) * 1.05));
 const arrivalAngle = (index: number): number => -Math.PI * 1.25 + random(index)() * Math.PI * 1.5;
 
-/** The ball's height: a drop under gravity, then bounces. */
 function ballHeight(seconds: number): number {
 	const period = 0.62;
 	const gravity = 416 / (period * period);
@@ -381,7 +362,6 @@ function ballHeight(seconds: number): number {
 	return 40 - 208 * t * (1 - t);
 }
 
-/** The pencil: writes left to right, then lifts back. */
 function pencilAt(ms: number) {
 	const t = fraction(ms / PENCIL_PERIOD);
 	if (t < PENCIL_DRAW_SHARE) {
@@ -419,7 +399,6 @@ function trailPoints() {
 	return pencilTrail;
 }
 
-/** The ink line drawn so far this cycle, fading from its start once the pencil lifts. */
 function inkTrail(ms: number): Vec2[] {
 	const t = fraction(ms / PENCIL_PERIOD) * PENCIL_PERIOD;
 	const drawn = Math.min(t, PENCIL_DRAW_MS);
@@ -727,7 +706,6 @@ function partsFor(
 	}
 }
 
-/** The shrunken body: how it is placed, and the ring outline it rounds toward. */
 export interface Core {
 	scale: number;
 	dx: number;
@@ -745,7 +723,6 @@ export interface Overlay {
 	parts: OverlayPart[];
 }
 
-/** The overlay for a morph snapshot at a display size in CSS pixels. */
 export function overlayFor(morph: MorphSnapshot, displaySize: number): Overlay {
 	const { kind, isReducedMotion: isReduced } = morph;
 	const amount = clamp(morph.amount, 0, 1);

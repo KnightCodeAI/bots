@@ -1,22 +1,16 @@
-// The models around an attempt: one-shot completions with retries on
-// provider faults and the cost they spent, the simulated owner's persona (answers a question, or follows up only when
-// the bot is blocked on them), and the judge that grades criteria from the transcript and the exact ground truth.
 import { InMemoryCredentialStore } from "@knightcode/ai";
 import { accountModels } from "@bots/core/bots";
 import { type Model, parseModel } from "./stack.ts";
 
-/** A model for one-shot completions, with what it spent. */
 export interface Llm {
 	model: Model;
 	complete(system: string, input: string, maxTokens?: number): Promise<string>;
 	spent(): { tokens: number; costUsd: number | null };
-	/** Calls the fallback answered after the primary provider refused. */
 	fallbackCalls?(): number;
 }
 
 const TRANSIENT = /\b(429|500|502|503|504|529)\b|overloaded|rate.?limit|ECONN|ETIMEDOUT|fetch failed|unavailable/i;
 
-/** One-shot completions on `model`; provider faults are retried after 30 and 90 seconds. */
 export async function createLlm(model: Model, delays: readonly number[] = [0, 30_000, 90_000]): Promise<Llm> {
 	const credentials = new InMemoryCredentialStore();
 	if (model.apiKey) await credentials.modify(model.provider, async () => ({ type: "api_key", key: model.apiKey! }));
@@ -53,7 +47,6 @@ export async function createLlm(model: Model, delays: readonly number[] = [0, 30
 	};
 }
 
-/** The first JSON object in a reply (a fenced block or bare), or null. */
 export function parseJson(text: string): any {
 	const body = /```(?:json)?\s*([\s\S]*?)```/.exec(text)?.[1] ?? text;
 	const start = body.indexOf("{");
@@ -65,7 +58,6 @@ export function parseJson(text: string): any {
 	}
 }
 
-/** The simulated owner's voice. */
 export interface Simulator {
 	reply(persona: string, question: string): Promise<string>;
 	followUp(persona: string, task: string, message: string): Promise<string | undefined>;
@@ -74,13 +66,10 @@ export interface Simulator {
 const PERSONA_RULES =
 	"Use only the facts below, and share a fact only when the assistant's question asks for it; never volunteer extra information. If the question asks for something the facts do not cover, say you have no preference and the assistant should choose sensibly. You can only reply in this chat: you never open links, use a browser or website, or do anything outside the chat, so if the assistant asks you to, say you can't do that right now. Never mention that you are a simulation.";
 
-/** How an error from the simulated owner starts, so a run can tell it from the bot's own failures. */
 export const simulatorFailure = "The simulated user failed";
-/** A provider refusing on content policy, not a fault. */
 export const providerRefusal = /violative|usage policy|content (filtering )?policy|safety (filter|system)/i;
 const FALLBACK_MODELS = ["openai/gpt-6.1-sol", "anthropic/claude-sonnet-5-5", "openrouter/anthropic/claude-sonnet-5.5"];
 
-/** A judge on another provider, for when the primary refuses on content policy. */
 export async function fallbackLlm(environment: Record<string, string | undefined>, provider: string): Promise<Llm | undefined> {
 	for (const name of FALLBACK_MODELS)
 		try {
@@ -90,7 +79,6 @@ export async function fallbackLlm(environment: Record<string, string | undefined
 	return undefined;
 }
 
-/** `primary`, answered by `fallback` when the primary refuses on content policy. */
 export function withFallback(primary: Llm, fallback?: Llm): Llm {
 	if (!fallback) return primary;
 	const total = (pick: (spent: ReturnType<Llm["spent"]>) => number | null) => {
@@ -114,7 +102,6 @@ export function withFallback(primary: Llm, fallback?: Llm): Llm {
 	};
 }
 
-/** The persona on `llm`. */
 export function createSimulator(model: Llm): Simulator {
 	const llm: Pick<Llm, "complete"> = {
 		complete: (system, input, maxTokens) =>
@@ -145,9 +132,7 @@ export function createSimulator(model: Llm): Simulator {
 	};
 }
 
-/** What the judge grades. */
 export interface JudgeInput {
-	/** The product standard the assistant is held to, for product criteria. */
 	standard?: string;
 	task: string;
 	transcript: string;
@@ -155,7 +140,6 @@ export interface JudgeInput {
 	criteria: Array<{ id: string; criterion: string }>;
 }
 
-/** One criterion's verdict. */
 export interface JudgeVerdict {
 	id: string;
 	pass: boolean;
@@ -175,7 +159,6 @@ For each criterion, decide pass or fail from the evidence. Rules:
 - If a criterion cannot apply to this task (for example it is about recovering from an error and nothing went wrong), set "applicable" to false and "pass" to true.
 Return only JSON: {"verdicts":[{"id":"<criterion id>","reasoning":"<one or two sentences>","applicable":true|false,"pass":true|false}]}`;
 
-/** Every criterion's verdict; a reply missing one is asked again, then criterion by criterion. */
 export async function judgeCriteria(llm: Llm, input: JudgeInput): Promise<JudgeVerdict[]> {
 	if (!input.criteria.length) return [];
 	let last = "";

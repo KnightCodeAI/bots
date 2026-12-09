@@ -1,5 +1,3 @@
-// The details pane's Library tab: what the bot made (pages, images, files), pinned items first, then Today, This
-// week and Older, five at a time. Hovering a row shows its age, a preview card and "···" with its actions.
 import type { Bot, FileRef, PageSummary } from "@bots/protocol";
 import {
 	FileText,
@@ -39,7 +37,6 @@ export function PaneLibrary({ bot }: { bot: Bot }) {
 	const { data: pages } = useResource("pages", (api) => api.listPages({}));
 	const filesKey = `files:${bot.id}:bot-output`;
 	const { data: files, reload } = useResource(filesKey, (api) => api.listFiles({ botId: bot.id, kind: "bot-output" }));
-	// What the bot posted since the tab was last open.
 	useEffect(() => {
 		reload();
 	}, [reload]);
@@ -49,7 +46,6 @@ export function PaneLibrary({ bot }: { bot: Bot }) {
 			.map((page) => ({ key: page.id, at: page.updatedAt, pinned: page.pinned, page })),
 		...(files?.files ?? []).map((file) => ({ key: file.id, at: file.createdAt, pinned: file.pinned ?? false, file })),
 	].sort((a, b) => b.at - a.at);
-	// Nothing until both lists arrive: "show up here" while they load says the bot made nothing.
 	if (pages === undefined || files === undefined) return null;
 	if (items.length === 0) return <p className="kb-pane__empty">Pages, files, and apps this bot makes show up here</p>;
 	const now = Date.now();
@@ -114,7 +110,6 @@ function PageRow({ page, bot }: { page: PageSummary; bot: Bot }) {
 			lead={<PageMark />}
 			accessory={
 				share?.access === "link" && (
-					// An icon draws no hover text of its own: the span carries the name for pointers.
 					<span title="Anyone with the link" className="kb-library__globe">
 						<Globe size={14} aria-label="Anyone with the link" />
 					</span>
@@ -145,7 +140,6 @@ function PageRow({ page, bot }: { page: PageSummary; bot: Bot }) {
 				</>
 			}
 		>
-			{/* The share panel hangs off the row's right edge. */}
 			<SharePopover
 				page={page}
 				open={sharing}
@@ -200,7 +194,6 @@ function FileRow({ file, bot, now }: { file: FileRef; bot: Bot; now: number }) {
 	const url = useFileUrl(file);
 	const [viewing, setViewing] = useState(false);
 	const image = file.mime.startsWith("image/");
-	// A screenshot's name is its caption; the extension is the store's, not the bot's words.
 	const title = image ? file.name.replace(/\.[a-z0-9]+$/i, "") : file.name;
 	const pin = async () => {
 		const next = await store.api.pinFile({ id: file.id, pinned: !file.pinned });
@@ -232,7 +225,6 @@ function FileRow({ file, bot, now }: { file: FileRef; bot: Bot; now: number }) {
 			}
 			actions={<PinItem pinned={file.pinned ?? false} onSelect={() => void pin()} />}
 		>
-			{/* Other files open in the same preview as in the chat (PDF, text, CSV), not a blank new tab. */}
 			{viewing && image && url && (
 				<ImageLightbox url={url} name={file.name} caption={title} onClose={() => setViewing(false)} />
 			)}
@@ -241,7 +233,6 @@ function FileRow({ file, bot, now }: { file: FileRef; bot: Bot; now: number }) {
 	);
 }
 
-/** One Library row: the item (pressing it opens it, hovering shows the preview card) and its "···" menu. */
 function Row({
 	title,
 	age,
@@ -260,7 +251,6 @@ function Row({
 	card: ReactNode;
 	actions: ReactNode;
 	onOpen: () => void;
-	/** An action opened a panel of its own: focus stays there instead of returning to "···". */
 	keepFocus?: boolean;
 	children?: ReactNode;
 }) {
@@ -323,7 +313,6 @@ function PinItem({ pinned, onSelect }: { pinned: boolean; onSelect: () => void }
 	);
 }
 
-/** The preview over a hovered row: an image's picture, the kind and title, then the bot, when, and who can open it. */
 function LibraryCard({
 	kind,
 	title,
@@ -369,7 +358,6 @@ function LibraryCard({
 	);
 }
 
-/** The Library's page mark: a sheet with two lines of text over a small bar chart. */
 function PageMark() {
 	return (
 		<svg width="24" height="24" viewBox="-0.6 -0.6 19.2 19.2" className="kb-page-mark">

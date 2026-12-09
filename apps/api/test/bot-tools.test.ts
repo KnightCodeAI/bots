@@ -1,6 +1,3 @@
-// The bot's own tools, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL) and the fake model server: a
-// reply lists the tools its run called (set_status), update_bot renames the bot and refuses widening its powers, and
-// the owner's tool switches reach the settings screen and the model.
 import { testServerUrl } from "@bots/db/testing";
 import type { Bot } from "@bots/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -25,7 +22,6 @@ describe.skipIf(!testServerUrl)("bot tools", () => {
 		((await (await model("/__requests")).json()) as { requests: { bot?: string; user: string; recent: string; tool?: string; tools: string[]; toolBytes: number }[] }).requests.filter(
 			(request) => request.bot === bot,
 		);
-	/** The bot's run for `text`, to its end; the socket stays open for the view. */
 	const run = async (client: Parameters<typeof socketTicket>[0], botId: string, text: string, requestId: string) => {
 		const socket = await uiSocket(front, await socketTicket(client));
 		socket.send({ type: "subscribe", botId });
@@ -45,7 +41,6 @@ describe.skipIf(!testServerUrl)("bot tools", () => {
 		(await run(client, bot.id, "hello", "r-budget-1")).ws.close();
 		const first = (await requests("Budgeter")).at(-1) !;
 		expect(first.tools).toEqual(expect.arrayContaining(["show_screen", "save_page", "browser_navigate", "tool_search"]));
-		// Deferred tools cost nothing until tool_search loads them.
 		expect(first.tools).not.toContain("share_file");
 		expect(first.toolBytes).toBeGreaterThan(0);
 		expect(first.toolBytes).toBeLessThan(TOOL_BUDGET_BYTES);
@@ -67,7 +62,6 @@ describe.skipIf(!testServerUrl)("bot tools", () => {
 		const [checked, talked] = replies(socket, bot.id);
 		expect(checked).toMatchObject({ tools: ["set_status"] });
 		expect(talked!.tools).toBeUndefined();
-		// Each input came with the present moment for the model, which the chat does not show.
 		expect((await requests("Shower")).at(-1)!.recent).toContain("Current date and time");
 		expect(JSON.stringify(socket.view(bot.id)!.entries)).not.toContain("Current date and time");
 		socket.ws.close();
@@ -95,8 +89,6 @@ describe.skipIf(!testServerUrl)("bot tools", () => {
 		const before = await listed();
 		expect(before.map((tool) => tool.name)).toEqual(expect.arrayContaining(["set_status", "web_fetch", "web_search", "help"]));
 		expect(before.some((tool) => tool.name === "update_bot")).toBe(false);
-		// The cards that wait for the owner, and share_file with the computer the bot has by default; no image tool
-		// without an image model.
 		expect(before.map((tool) => tool.name)).toEqual(expect.arrayContaining(["ask_owner", "request_takeover", "share_file"]));
 		expect(before.some((tool) => tool.name === "generate_image")).toBe(false);
 		expect(before.every((tool) => tool.enabled)).toBe(true);

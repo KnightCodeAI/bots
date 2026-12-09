@@ -1,5 +1,3 @@
-// A SKILL.md marked disable-model-invocation is one only a person starts: imported, it is the owner's to start, and
-// bots use it only when the owner names it.
 import { describe, expect, it } from "vitest";
 import { parseSkillFile } from "../src/skills/index.ts";
 

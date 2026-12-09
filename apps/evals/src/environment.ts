@@ -1,6 +1,3 @@
-// The machine an eval runs on: the database attempts create theirs on (BOTS_TEST_DATABASE_URL, or a disposable
-// Postgres container this starts), the model catalog and the keys. `doctor` checks them, `cleanup` removes what a
-// crashed run left behind.
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -17,7 +14,6 @@ import {
 
 export const container = 'bots-evals-postgres';
 export const port = 55439;
-/** The disposable container listens on this machine only; its data is thrown away with it. */
 const containerUrl = `postgres://bots_owner:bots_evals@127.0.0.1:${port}/postgres`;
 
 const docker = (...args: string[]) =>
@@ -35,7 +31,6 @@ async function reachable(url: string) {
   }
 }
 
-/** The server attempts create their databases on; with `provision`, starts the disposable container when needed. */
 export async function ensureDatabase(
   environment: Record<string, string | undefined>,
   provision: boolean,
@@ -76,7 +71,6 @@ export async function ensureDatabase(
   );
 }
 
-/** The model a run uses without --model: the first provider with a key. */
 export function defaultModel(environment: Record<string, string | undefined>) {
   if (environment.OPENAI_API_KEY?.trim()) return 'openai/gpt-6.1-sol';
   if (environment.ANTHROPIC_API_KEY?.trim()) return 'anthropic/claude-sonnet-5-5';
@@ -84,7 +78,6 @@ export function defaultModel(environment: Record<string, string | undefined>) {
   throw new Error('Set OPENAI_API_KEY, ANTHROPIC_API_KEY or OPENROUTER_API_KEY, or name a model with --model.');
 }
 
-/** The judge without --judge: kept fixed so runs stay comparable, or the bot's own model without its key. */
 export function defaultJudgeFor(environment: Record<string, string | undefined>, model: string) {
   if (environment.ANTHROPIC_API_KEY?.trim()) return 'anthropic/claude-sonnet-5-5';
   if (environment.OPENROUTER_API_KEY?.trim()) return 'openrouter/anthropic/claude-sonnet-5.5';
@@ -128,7 +121,6 @@ export async function doctor(fix: boolean): Promise<Check[]> {
       fix: 'Run: bun run evals doctor --fix',
     });
   }
-  // The browser and computer scenarios run the bot's real computer: the image, and the supervisor that starts it.
   if (engine) {
     let image = await hasComputerImage();
     if (!image && fix) {
@@ -189,7 +181,6 @@ export function printChecks(checks: Check[]) {
   return checks.every((check) => check.ok);
 }
 
-/** Drops the databases and logins attempts left behind on the test server; the eval's own only. */
 export async function cleanup() {
   const environment = await loadEnvironment();
   const { url } = await ensureDatabase(environment, false);
@@ -204,7 +195,6 @@ export async function cleanup() {
       await client.query<{ name: string }>("SELECT rolname AS name FROM pg_roles WHERE rolname LIKE 'bots\\_test\\_rt\\_%'")
     ).rows;
     for (const { name } of roles) await client.query(`DROP ROLE IF EXISTS "${name}"`);
-    // The owner's computers an attempt that crashed left behind.
     const homes = docker('ps', '-aq', '--filter', 'name=bots-evals-home-').split(/\s+/).filter(Boolean);
     if (homes.length) docker('rm', '-f', ...homes);
     return { databases: databases.length, roles: roles.length, homes: homes.length };

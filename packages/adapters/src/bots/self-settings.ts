@@ -1,7 +1,3 @@
-// A bot's own settings change (update_bot) and its Undo, in any process: the change is applied in the account's scope,
-// then what follows it: a new model or thinking level reaches the conversation from its next request, a power turned
-// off takes its tools at once, a new name brings its mail address (the old one keeps delivering), and a change from
-// chat shows as one card with Undo.
 import { getSupportedThinkingLevels } from "@knightcode/ai/models";
 import { isOutside } from "@bots/core/approvals";
 import {
@@ -30,11 +26,9 @@ export interface SelfSettingsConfig {
 	database: Database;
 	models: ModelsConfig;
 	kek: CryptoKey;
-	/** The desktop relay, so a model on a local server counts as the owner's. */
 	relay?: DesktopRelay;
 }
 
-/** Applies the bot's own change and what follows it, with its card in the chat; the settings after. */
 export async function updateOwnSettings(
 	config: SelfSettingsConfig,
 	accountId: string,
@@ -60,7 +54,6 @@ export async function updateOwnSettings(
 		return { before, next };
 	});
 	await announced(config, accountId, botId, before, next);
-	// A new model: what the bot's last 30 days would have cost on it, so the owner hears the effect before it adds up.
 	const changed =
 		next.model && (next.model.provider !== before.model?.provider || next.model.modelId !== before.model?.modelId);
 	if (!changed) return next;
@@ -80,7 +73,6 @@ export async function updateOwnSettings(
 	return cost ? { ...next, cost } : next;
 }
 
-/** Undoes the bot's newest settings change (from chat or the settings screen); undefined when there is none. */
 export async function undoOwnSettings(
 	config: SelfSettingsConfig,
 	accountId: string,
@@ -99,7 +91,6 @@ export async function undoOwnSettings(
 	return changed.restored;
 }
 
-/** In the change's transaction: the new model queued for the run. */
 async function applied(
 	config: SelfSettingsConfig,
 	sql: Sql,
@@ -120,7 +111,6 @@ async function applied(
 		});
 }
 
-/** After it commits: the run told of a new model, the tools rebuilt for a power changed, the cards and bot list shown. */
 async function announced(
 	config: SelfSettingsConfig,
 	accountId: string,
@@ -150,7 +140,6 @@ const LABEL = {
 	sites: "sites",
 } as const;
 
-/** One card in the chat showing what the bot changed, with Undo; none when nothing shown changed. */
 async function changeCard(sql: Sql, accountId: string, botId: string, before: BotSettings, next: BotSettings) {
 	const sitesShown = (sites: BotSettings["sites"]) =>
 		[

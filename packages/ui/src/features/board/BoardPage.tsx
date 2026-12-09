@@ -1,7 +1,3 @@
-// The board: the account's tickets in four columns (To do, Doing, Blocked, Done), a form for a new one, and a ticket's
-// own dialog to change its status, bot, priority and what it waits on, comment, or delete it. Handing a ticket to a bot
-// wakes that bot with it once what it waits on is done; the bots chosen under "Hand out" get ready tickets with nobody
-// on them as they come free. Bots move tickets with their own tool, so the board reads itself again every few seconds.
 import { type Bot, TICKET_STATUSES, type Ticket, type TicketStatus } from "@bots/protocol";
 import { useEffect, useState } from "react";
 import { Checkbox } from "../../primitives/Checkbox.tsx";
@@ -26,13 +22,11 @@ const PRIORITIES = [
 	{ value: "normal", label: "Normal" },
 	{ value: "low", label: "Low" },
 ];
-/** "T-2, T-5" as refs. */
 const refsOf = (text: string) =>
 	text
 		.split(/[\s,]+/)
 		.map((ref) => ref.trim().toUpperCase())
 		.filter(Boolean);
-/** Whether a ticket still waits on one not done. */
 const waiting = (ticket: Ticket, tickets: readonly Ticket[]) =>
 	(ticket.waitsOn ?? []).some((ref) => tickets.some((other) => other.ref === ref && other.status !== "done"));
 
@@ -120,7 +114,6 @@ export function BoardPage({ onClose }: { onClose: () => void }) {
 	);
 }
 
-/** The new-ticket form, above the columns. */
 function NewTicket({ bots, onDone }: { bots: readonly Bot[]; onDone: () => void }) {
 	const store = useStore();
 	const [title, setTitle] = useState("");
@@ -206,7 +199,6 @@ function NewTicket({ bots, onDone }: { bots: readonly Bot[]; onDone: () => void 
 	);
 }
 
-/** One ticket: its status and bot, its details, result and comments, a comment box, and Delete. */
 function TicketDialog({
 	ticket,
 	tickets,
@@ -376,7 +368,6 @@ function TicketDialog({
 	);
 }
 
-/** Which bots get ready tickets with nobody on them, each when it is free (highest priority first). */
 function HandOut({ bots, chosen, onClose }: { bots: readonly Bot[]; chosen: readonly string[]; onClose: () => void }) {
 	const store = useStore();
 	const [picked, setPicked] = useState<string[]>([...chosen]);

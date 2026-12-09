@@ -1,23 +1,17 @@
-// A bot's mailbox: every mail to its address is kept, and the bot reads it with read_email (a list, one mail, or a wait
-// for one to arrive, such as a sign-up code) and removes it with delete_email. Mail is outside text: the tool's result is
-// fenced as data like any page. Only mail that may start the bot does; the rest waits here.
 import { defineTool } from "@knightcode/durable";
 import type { Database, Sql } from "@bots/ports";
 import { arr, num, obj, opt, str } from "@knightcode/schema";
 import { botAddress } from "./addresses.ts";
 
-/** One mail as the inbox keeps it. */
 export interface StoredMail {
 	id: string;
 	from: string;
 	subject: string;
 	text: string;
 	receivedAt: number;
-	/** Its attachments: kept ones have a library `file` id; others are only named (not kept, and why). */
 	files: MailFile[];
 }
 
-/** One attachment of a kept mail. */
 export interface MailFile {
 	name: string;
 	mime: string;
@@ -26,17 +20,14 @@ export interface MailFile {
 	notKept?: string;
 }
 
-/** Whether this mail (by its Message-ID) is kept already: a redelivered mail changes nothing. */
 export async function mailKept(sql: Sql, botId: string, messageId: string): Promise<boolean> {
 	const { rows } = await sql.query("SELECT 1 FROM bot_mail WHERE bot_id = $1 AND message_id = $2", [botId, messageId]);
 	return rows.length > 0;
 }
 
-/** Mail one bot keeps a day; past it, a flood of mail that starts nothing stops being kept. */
 export const INBOX_DAILY_LIMIT = 500;
 const DAY_MS = 24 * 60 * 60_000;
 
-/** Keeps a mail in the bot's inbox once (a redelivered Message-ID is the same mail); its id, or undefined when full. */
 export async function keepMail(
 	sql: Sql,
 	accountId: string,
@@ -86,7 +77,6 @@ export async function keepMail(
 	return id;
 }
 
-/** Whether mail from `sender` may start the bot: the owner's own address, or someone the account's bots wrote to. */
 export async function mayStartBot(sql: Sql, accountId: string, sender: string): Promise<boolean> {
 	const { rows } = await sql.query(
 		`SELECT 1 FROM accounts WHERE id = $1 AND lower(email) = $2
@@ -98,7 +88,6 @@ export async function mayStartBot(sql: Sql, accountId: string, sender: string): 
 	return rows.length > 0;
 }
 
-/** What a reply to a kept mail needs: who wrote, its subject, and its Message-ID and References for the thread. */
 export async function mailThread(
 	sql: Sql,
 	botId: string,
@@ -130,19 +119,15 @@ const asMail = (row: Row): StoredMail => ({
 
 const LIST_MAX = 20;
 const EXCERPT = 300;
-/** The most of one mail's text a read returns; `textOffset` reads on. */
 const READ_MAX = 20_000;
 const WAIT_MAX_SECONDS = 120;
 const POLL_MS = 2_000;
 
-/** The inbox's two tools for one bot. `sleep` is for tests. */
 export function inboxTools(
-	/** With `mailDomain`, listing the inbox also says the bot's own address. */
 	deps: { database: Database; accountId: string; botId: string; mailDomain?: string },
 	sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms)),
 ) {
 	const { database, accountId, botId } = deps;
-	/** The account's address tagged with the bot ("raghav+ada@domain"): mail to it always reaches this bot. */
 	const ownAddress = async () => {
 		if (!deps.mailDomain) return undefined;
 		const domain = deps.mailDomain;
@@ -171,7 +156,6 @@ export function inboxTools(
 				params.push(args.before);
 				where.push(`received_at < $${params.length}`);
 			}
-			// After `since`, oldest first, so reading on misses nothing; otherwise the newest.
 			const order = args.since !== undefined ? "ASC" : "DESC";
 			const { rows } = await sql.query<Row>(
 				`SELECT id, sender, subject, text, received_at, files FROM bot_mail WHERE ${where.join(" AND ")} ORDER BY received_at ${order}, id LIMIT ${LIST_MAX}`,
@@ -214,7 +198,6 @@ export function inboxTools(
 				}
 				const deadline = Date.now() + Math.min(Math.max(args.waitSeconds ?? 0, 0), WAIT_MAX_SECONDS) * 1000;
 				let mails = await list(args);
-				// ponytail: polls every 2 s while waiting; a NOTIFY on arrival if waits become common.
 				while (mails.length === 0 && Date.now() < deadline) {
 					await sleep(Math.min(POLL_MS, deadline - Date.now()));
 					mails = await list(args);

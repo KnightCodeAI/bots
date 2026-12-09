@@ -1,8 +1,3 @@
-// Routines: a prompt on a bot plus triggers, any of which fires it, with a standing grant for what it may do when
-// outside text starts it. Kept with their run history; their routing keys are indexed in `routine_triggers` so inbound
-// events find them. Schedules are run by the bot's alarm; missed firings become one catch-up run that is told it is
-// late. One-off reminders are schedules that fire once. A routine can end: on a date (no run starts after it, and it
-// turns itself off) or when the bot reaches the outcome it runs until.
 import {
 	freeRoutineColor,
 	isReminder,
@@ -20,7 +15,6 @@ import type { WatchState } from "./watch.ts";
 import { nextFire } from "./schedule.ts";
 
 let clock: () => number = () => Date.now();
-/** Tests only: the routines' clock (`undefined` restores the real one). */
 export function setRoutineClock(next: (() => number) | undefined): void {
 	clock = next ?? (() => Date.now());
 }
@@ -32,19 +26,13 @@ export interface RoutineInput {
 	triggers: Trigger[];
 	grant: Grant;
 	active?: boolean;
-	/** Its calendar colour; a new routine without one takes the account's least-used colour. */
 	color?: RoutineColor;
 	model?: ModelRef;
-	/** No run starts after this time; null clears it. */
 	endsAt?: number | null;
-	/** The outcome it runs until; null clears it. */
 	until?: string | null;
 	tellOnly?: boolean;
-	/** When it comes due while the bot is busy: run beside the chat (the default) or wait behind its work. */
 	whenBusy?: "alongside" | "wait";
-	/** Its links to other routines and bots; null clears them. */
 	chain?: RoutineChain | null;
-	/** What it watches before a scheduled run wakes the bot; null stops watching. */
 	watch?: RoutineWatch | null;
 }
 
@@ -55,19 +43,12 @@ export interface RoutineRun {
 	title: string;
 	startedBy: "routine" | "email" | "webhook" | "channel";
 	lateMs: number;
-	/** The run failed: it ended without an answer (the model failed, the run broke), or the bot said its task failed. */
 	failed?: boolean;
-	/** Why, when the bot said its task could not be done. */
 	failReason?: string;
-	/** When the run ended; unset while it runs. */
 	endedAt?: number;
-	/** The owner stopped it. */
 	stopped?: boolean;
-	/** It found nothing the owner needed to hear. */
 	quiet?: boolean;
-	/** What it reported, once it ended with something to say: routines chained to it read it. */
 	report?: string;
-	/** How far down a chain of `after` links it ran (0: it started on its own). */
 	chainHops?: number;
 }
 
@@ -120,7 +101,6 @@ const toRoutine = (row: Row): Routine => ({
 	...(row.watch ? { watch: row.watch } : {}),
 });
 
-/** The next firing, unless it falls after the routine's end. */
 export function nextRunBefore(
 	triggers: Trigger[],
 	after: number,
@@ -130,15 +110,9 @@ export function nextRunBefore(
 	return next !== undefined && (endsAt == null || next < endsAt) ? next : undefined;
 }
 
-/** The longest stretch the calendar lays out at once, and the most runs it returns. */
 export const CALENDAR_SPAN_MS = 42 * 24 * 60 * 60 * 1000;
 export const CALENDAR_RUNS_MAX = 1_000;
 
-/**
- * The runs the account's active routines have scheduled from `from` (inclusive) to `to` (exclusive), in time order: the
- * same times the scheduler fires them at, stopping at each routine's end date. Event triggers have no time, so a routine
- * with only those has none.
- */
 export function routineCalendar(
 	routines: readonly Routine[],
 	from: number,
@@ -157,13 +131,11 @@ export function routineCalendar(
 	return runs.sort((a, b) => a.at - b.at).slice(0, CALENDAR_RUNS_MAX);
 }
 
-/** Why a routine ended once its end date passed (the app shows the date in the owner's own time zone). */
 export const END_DATE_PASSED = "Its end date passed";
 export const endedOn = (_endsAt: number) => END_DATE_PASSED;
 
 const cleanUntil = (until: string | null | undefined) => until?.trim().slice(0, 500) || null;
 
-/** The next time any schedule trigger of `triggers` fires after `after`, or undefined. */
 export function nextScheduledAt(triggers: Trigger[], after: number): number | undefined {
 	const times = triggers.flatMap((trigger) => {
 		if (trigger.kind !== "schedule") return [];
@@ -176,7 +148,6 @@ export function nextScheduledAt(triggers: Trigger[], after: number): number | un
 	return times.length ? Math.min(...times) : undefined;
 }
 
-/** A save from a copy older than the stored routine; `current` is what is stored now. */
 export class RoutineConflict extends Error {
 	readonly current: Routine;
 	constructor(current: Routine) {
@@ -185,7 +156,6 @@ export class RoutineConflict extends Error {
 	}
 }
 
-/** One bot's routines, in the account's scope. */
 export class RoutineStore {
 	readonly #sql: Sql;
 	readonly #accountId: string;
@@ -215,7 +185,6 @@ export class RoutineStore {
 	async create(input: RoutineInput, options: { madeByBot?: boolean } = {}): Promise<Routine> {
 		const id = `rt_${crypto.randomUUID()}`;
 		const now = routineNow();
-		// Each routine its own colour while the palette lasts: the least-used one across the account's routines.
 		const color =
 			input.color ??
 			freeRoutineColor(
@@ -252,9 +221,7 @@ export class RoutineStore {
 		return (await this.get(id))!;
 	}
 
-	/** Changes a routine; with `ifUpdatedAt`, only when nobody changed it since that copy was read (else a conflict). */
 	async update(id: string, patch: Partial<RoutineInput>, ifUpdatedAt?: number): Promise<Routine> {
-		// Locked: two saves of one routine apply one after the other, so the conflict check sees the first.
 		const { rows } = await this.#sql.query<Row>("SELECT * FROM routines WHERE id = $1 AND bot_id = $2 FOR UPDATE", [
 			id,
 			this.#botId,
@@ -265,7 +232,6 @@ export class RoutineStore {
 		const next = { ...current, ...patch };
 		const endsAt = "endsAt" in patch ? (patch.endsAt ?? null) : (current.endsAt ?? null);
 		const until = "until" in patch ? cleanUntil(patch.until) : (current.until ?? null);
-		// Turned on again, or given a later end: it is no longer ended.
 		const ended =
 			patch.active === true || ("endsAt" in patch && (endsAt === null || endsAt > routineNow()))
 				? null
@@ -280,7 +246,6 @@ export class RoutineStore {
 				next.active,
 				next.model ? JSON.stringify(next.model) : null,
 				nextRunBefore(next.triggers, routineNow(), endsAt) ?? null,
-				// Strictly later than the copy it replaces, even within one millisecond.
 				Math.max(routineNow(), (current.updatedAt ?? 0) + 1),
 				id,
 				endsAt,
@@ -308,7 +273,6 @@ export class RoutineStore {
 		return (await this.get(id))!;
 	}
 
-	/** Ends a routine: turned off, with why (its end date passed, or its outcome was reached). */
 	async end(id: string, why: string): Promise<Routine | undefined> {
 		await this.#sql.query(
 			"UPDATE routines SET active = false, next_at = NULL, ended = $1, updated_at = $2 WHERE id = $3 AND bot_id = $4",
@@ -317,7 +281,6 @@ export class RoutineStore {
 		return this.get(id);
 	}
 
-	/** Saves what a run checked, for the next run to compare with. */
 	async recordCheck(id: string, check: NonNullable<Routine["lastCheck"]>): Promise<void> {
 		await this.#sql.query("UPDATE routines SET last_check = $1 WHERE id = $2 AND bot_id = $3", [
 			JSON.stringify(check),
@@ -326,12 +289,10 @@ export class RoutineStore {
 		]);
 	}
 
-	/** Deletes a routine with its runs, retry and routing rows (they refer to it). */
 	async delete(id: string): Promise<void> {
 		await this.#sql.query("DELETE FROM routines WHERE id = $1 AND bot_id = $2", [id, this.#botId]);
 	}
 
-	/** Whether `routineId` started fewer than `perMinute` runs in the minute before `now`. */
 	async underRate(routineId: string, now: number, perMinute: number): Promise<boolean> {
 		const { rows } = await this.#sql.query<{ n: string }>(
 			"SELECT COUNT(*) AS n FROM routine_runs WHERE routine_id = $1 AND fired_at > $2",
@@ -340,10 +301,6 @@ export class RoutineStore {
 		return Number(rows[0]!.n) < perMinute;
 	}
 
-	/**
-	 * Records a firing and moves the schedule past `now`: every missed firing is covered by this one run. A reminder
-	 * turns itself off after its run.
-	 */
 	async recordRun(
 		routine: Routine,
 		run: Omit<RoutineRun, "id" | "routineId"> & { delivery?: string | undefined },
@@ -365,8 +322,6 @@ export class RoutineStore {
 			],
 		);
 		const next = nextRunBefore(routine.triggers, routineNow(), routine.endsAt);
-		// A schedule with no firing left before its end date ends with this run; a routine with other triggers stays on,
-		// and its end date stops it when an event comes after it.
 		const lastBeforeEnd =
 			routine.endsAt !== undefined &&
 			next === undefined &&
@@ -382,7 +337,6 @@ export class RoutineStore {
 		return { id, routineId: routine.id, ...recorded };
 	}
 
-	/** Whether this routine already ran for the delivery its sender named (a retry of it runs nothing). */
 	async ranDelivery(routineId: string, delivery: string): Promise<boolean> {
 		const { rows } = await this.#sql.query("SELECT 1 FROM routine_runs WHERE routine_id = $1 AND delivery = $2", [
 			routineId,
@@ -391,7 +345,6 @@ export class RoutineStore {
 		return rows.length > 0;
 	}
 
-	/** Marks the routine's newest run as failed, with the reason the bot gave when it said its task failed. */
 	async markFailed(routineId: string, reason?: string): Promise<void> {
 		await this.#sql.query(
 			"UPDATE routine_runs SET failed = true, fail_reason = COALESCE($2, fail_reason) WHERE id = (SELECT id FROM routine_runs WHERE routine_id = $1 ORDER BY fired_at DESC LIMIT 1)",
@@ -399,7 +352,6 @@ export class RoutineStore {
 		);
 	}
 
-	/** Marks the routine's newest unfinished run as ended now, stopped by the owner or not, quiet or not. */
 	async markEnded(routineId: string, stopped: boolean, at = Date.now(), quiet = false): Promise<void> {
 		await this.#sql.query(
 			"UPDATE routine_runs SET ended_at = $1, stopped = $2, quiet = $4 WHERE id = (SELECT id FROM routine_runs WHERE routine_id = $3 AND ended_at IS NULL ORDER BY fired_at DESC LIMIT 1)",
@@ -407,7 +359,6 @@ export class RoutineStore {
 		);
 	}
 
-	/** What the routine's watch read at its last check. */
 	async watchState(id: string): Promise<WatchState | undefined> {
 		const { rows } = await this.#sql.query<{ watch_state: WatchState | null }>(
 			"SELECT watch_state FROM routines WHERE id = $1 AND bot_id = $2",
@@ -416,7 +367,6 @@ export class RoutineStore {
 		return rows[0]?.watch_state ?? undefined;
 	}
 
-	/** Keeps what the watch read, for the next check to compare with. */
 	async setWatchState(id: string, state: WatchState): Promise<void> {
 		await this.#sql.query("UPDATE routines SET watch_state = $1 WHERE id = $2 AND bot_id = $3", [
 			JSON.stringify(state),
@@ -425,7 +375,6 @@ export class RoutineStore {
 		]);
 	}
 
-	/** Moves a scheduled routine past now without a run: its watch found nothing new, or could not read. */
 	async skipRun(routine: Routine): Promise<void> {
 		await this.#sql.query("UPDATE routines SET next_at = $1 WHERE id = $2 AND bot_id = $3", [
 			nextRunBefore(routine.triggers, routineNow(), routine.endsAt) ?? null,
@@ -434,7 +383,6 @@ export class RoutineStore {
 		]);
 	}
 
-	/** Keeps what the routine's newest ended run reported, for the routines chained to it; returns that run. */
 	async recordReport(routineId: string, report: string): Promise<RoutineRun | undefined> {
 		const { rows } = await this.#sql.query<{ id: string }>(
 			"UPDATE routine_runs SET report = $1 WHERE id = (SELECT id FROM routine_runs WHERE routine_id = $2 AND bot_id = $3 AND ended_at IS NOT NULL ORDER BY fired_at DESC LIMIT 1) RETURNING id",
@@ -443,10 +391,6 @@ export class RoutineStore {
 		return rows[0] ? (await this.runs(routineId)).find((run) => run.id === rows[0]!.id) : undefined;
 	}
 
-	/**
-	 * How the routine's latest runs went, newest first, for the bot to tell a quiet routine from a broken one: each ok,
-	 * quiet, failed (with why), stopped, or running, and when it last had something to say.
-	 */
 	async health(routineId: string, count = 5): Promise<string> {
 		const runs = (await this.runs(routineId)).slice(0, count);
 		if (!runs.length) return "no runs yet";
@@ -464,10 +408,6 @@ export class RoutineStore {
 		return `last runs: ${runs.map(word).join(", ")}${said ? `; last report ${new Date(said.firedAt).toISOString()}` : "; no report among them"}`;
 	}
 
-	/**
-	 * Ends every run still open: called once the bot has gone idle, when none can still be going. A run whose event came
-	 * while another was running (the bot tracks one routine input at a time) would otherwise stay open for ever.
-	 */
 	async closeOpen(at = Date.now()): Promise<void> {
 		await this.#sql.query(
 			"UPDATE routine_runs SET ended_at = $1 WHERE bot_id = $2 AND ended_at IS NULL AND fired_at <= $1",
@@ -512,16 +452,10 @@ export class RoutineStore {
 	}
 }
 
-/** How long a routine waits behind the run under way before it is handed to that run. */
 export const HANDOVER_MS = 5 * 60_000;
-/** The bot_meta keys of a routine waiting to be handed over: when, and which input. */
 export const HANDOVER_AT = "routine_handover_at";
 export const HANDOVER = "routine_handover";
 
-/**
- * The bot's earliest due time: an active routine's schedule, a retry, or a waiting routine's handover. Runs in the
- * account's scope.
- */
 export async function routineDeadline(sql: Sql, botId: string): Promise<number | undefined> {
 	const { rows } = await sql.query<{ at: string | null }>(
 		`SELECT LEAST((SELECT MIN(next_at) FROM routines WHERE bot_id = $1 AND active AND next_at IS NOT NULL), (SELECT MIN(due_at) FROM routine_retries WHERE bot_id = $1 AND due_at IS NOT NULL), (SELECT NULLIF(value, '')::bigint FROM bot_meta WHERE bot_id = $1 AND key = '${HANDOVER_AT}')) AS at`,
@@ -530,7 +464,6 @@ export async function routineDeadline(sql: Sql, botId: string): Promise<number |
 	return rows[0]?.at ? Number(rows[0].at) : undefined;
 }
 
-/** Every routine of the account, as the chain checks see them: links run between any of the owner's bots. */
 export async function accountRoutines(sql: Sql, accountId: string): Promise<ChainRoutine[]> {
 	const { rows } = await sql.query<{
 		id: string;
@@ -548,7 +481,6 @@ export async function accountRoutines(sql: Sql, accountId: string): Promise<Chai
 	}));
 }
 
-/** The latest report of each of these routines that has one, in the order named; a quiet or failed run keeps none. */
 export async function latestReports(sql: Sql, accountId: string, routineIds: readonly string[]): Promise<ChainRead[]> {
 	if (!routineIds.length) return [];
 	const { rows } = await sql.query<{ routine_id: string; name: string; report: string; ended_at: string }>(

@@ -1,5 +1,3 @@
-// Tool arguments in a shape the schema would refuse or misread are repaired to what they plainly mean, then validated
-// by the engine as before; anything whose meaning is not plain is left for the schema to refuse.
 import { validateToolArguments } from "@knightcode/ai";
 import { arr, bool, obj, opt, str } from "@knightcode/schema";
 import { describe, expect, it } from "vitest";
@@ -48,13 +46,10 @@ describe("argument repair", () => {
 
 	it("leaves alone what is already right, and what has no plain meaning", () => {
 		expect(repairToolArguments(search, { queries: ["a"] })).toEqual({ args: { queries: ["a"] }, repairs: [] });
-		// A string where text goes stays text, even when it looks like JSON.
 		const note = obj({ text: str() });
 		expect(repairToolArguments(note, { text: "[1, 2]" })?.args).toEqual({ text: "[1, 2]" });
-		// Not JSON at all: left for the schema.
 		expect(repairToolArguments(search, { queries: "[not json" })?.args).toEqual({ queries: "[not json" });
 		expect(repairToolArguments(withMode, { mode: "quick" })?.args).toEqual({ mode: "quick" });
-		// The whole arguments as a JSON string.
 		expect(repairToolArguments(search, '{"queries": ["b"]}')?.args).toEqual({ queries: ["b"] });
 		expect(repairToolArguments(search, "not an object")).toBeUndefined();
 	});

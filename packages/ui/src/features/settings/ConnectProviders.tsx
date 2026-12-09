@@ -1,5 +1,3 @@
-// AI providers: the models your bots use come from your own accounts. Sign-ins run in the desktop app (it signs in
-// again for the cloud, never copying local tokens); API keys are entered here and stored in the vault.
 import type { ProviderConnection, SignInState } from "@bots/protocol";
 import { providerMark } from "../../shared/models/provider-marks.ts";
 import { Search } from "../../primitives/icons/index.ts";
@@ -19,7 +17,6 @@ const STATUS: Record<ProviderConnection["status"], string> = {
 	unavailable: "Not available yet",
 };
 
-/** What each provider is, in a line. Providers missing here (new ones, dev models) show no line. */
 const ABOUT: Record<string, string> = {
 	agentrouter: "A gateway: one key for models from several labs.",
 	"amazon-bedrock": "Models from several labs through your AWS account.",
@@ -65,7 +62,6 @@ const ABOUT: Record<string, string> = {
 	"zai-coding-cn": "Z.AI's GLM models on a coding plan, China endpoint.",
 };
 
-/** Whether coding runs can use this provider: they take sign-ins only, never API keys. */
 function codingNote(provider: ProviderConnection, signedIn: Set<string>): string | undefined {
 	if (signedIn.has(provider.provider)) return "Used by your bots and their coding runs.";
 	if (provider.status === "connected")
@@ -76,7 +72,6 @@ function codingNote(provider: ProviderConnection, signedIn: Set<string>): string
 	return undefined;
 }
 
-/** The Providers page: how connecting works, then the providers in groups, with a search. */
 export function ConnectProviders() {
 	const store = useStore();
 	const { data } = useResource("providers", (api) => api.listProviders({}));
@@ -86,10 +81,8 @@ export function ConnectProviders() {
 		store.reload("providers");
 		store.reload("models");
 		store.reload("coding-settings");
-		// Connecting a provider can fill the account's default model.
 		store.reload("account");
 	};
-	// Until coding settings load, say nothing about coding rather than guess.
 	const signedIn = coding && new Set(coding.signedIn);
 	const needle = query.trim().toLowerCase();
 	const shown = (data?.providers ?? []).filter(
@@ -144,7 +137,6 @@ export function ConnectProviders() {
 						</SettingsSection>
 					),
 			)}
-			{/* The details come after the list: the page is for connecting, and these answer questions afterwards. */}
 			<SettingsSection title="How providers work">
 				<SettingsCard>
 					<SettingsRow
@@ -170,7 +162,6 @@ export function ConnectProviders() {
 	);
 }
 
-/** A provider's tile: its logo where there is one, else its initial. */
 function ProviderTile({ provider, name }: { provider: string; name: string }) {
 	const mark = providerMark(provider);
 	return (
@@ -215,9 +206,7 @@ function ProviderRow({
 	const [key, setKey] = useState("");
 	const [settings, setSettings] = useState<Record<string, string>>({});
 	const [signingIn, setSigningIn] = useState(false);
-	// The key field opens on Add key, so a long list of providers is names and buttons until one is picked.
 	const [adding, setAdding] = useState(false);
-	// Disconnecting reaches every bot at once, so it is confirmed first.
 	const [confirming, setConfirming] = useState(false);
 	const [step, setStep] = useState<SignInState>();
 	const [code, setCode] = useState("");
@@ -225,7 +214,6 @@ function ProviderRow({
 		setStep(next.status === "waiting" ? next : undefined);
 		if (next.status === "connected") onChange();
 		if (next.status === "failed") failed(new Error(next.error ?? "the sign-in did not finish"));
-		// The cloud no longer holds it (a restart, or it timed out): say so rather than quietly resetting the row.
 		if (next.status === "idle") failed(new Error("the sign-in stopped, so start it again"));
 	};
 	const waiting = step !== undefined;
@@ -243,7 +231,6 @@ function ProviderRow({
 	const fields = provider.fields ?? [];
 	const ready = key && fields.every((field) => field.optional || settings[field.name]);
 	const canSignIn = provider.signIn && (desktop || provider.webSignIn);
-	// A sign-in only the desktop app can open: said in a line, since there is no button for it here.
 	const desktopOnly = provider.signIn && !canSignIn && !connected;
 	const takesKey = provider.kind === "api_key" && !connected && provider.status !== "unavailable";
 	const closeKey = () => {

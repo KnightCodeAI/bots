@@ -1,5 +1,3 @@
-// An MCP sign-in survives two renewals at once: a renewal refused because another one already used the refresh token
-// keeps the tokens that other renewal saved.
 import type { McpOAuthState } from "@knightcode/mcp/oauth";
 import { expect, it } from "vitest";
 import { RotationSafeProvider } from "../src/connectors/mcp-servers.ts";
@@ -21,7 +19,6 @@ it("keeps tokens another renewal saved after this one read the old refresh token
 	const state = { value: { serverUrl: SERVER, tokens: tokens("r1") } as McpOAuthState };
 	const late = provider(state);
 	expect((await late.tokens())?.refresh_token).toBe("r1");
-	// Another caller renewed meanwhile: r1 is spent and r2 is stored.
 	state.value = { serverUrl: SERVER, tokens: tokens("r2") };
 	await late.invalidateCredentials("tokens");
 	expect(state.value.tokens?.refresh_token).toBe("r2");

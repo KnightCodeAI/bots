@@ -1,7 +1,3 @@
-// The chat apps linked by a code (Discord, WhatsApp, Microsoft Teams, Google Chat, iMessage) end to end, against a real
-// Postgres (skipped without BOTS_TEST_DATABASE_URL) and the chat-apps emulator: a code from Settings links a chat,
-// its messages reach the bot, and the bot's answer goes back through that app. Forged requests are refused, a group
-// hears only mentions, other people's words in a group are outside text, and iMessage stays with its own account.
 import { hmacHex } from "@bots/core/auth";
 import { testServerUrl } from "@bots/db/testing";
 import type { Channels } from "@bots/protocol";
@@ -19,7 +15,6 @@ describe.skipIf(!testServerUrl)("chat apps", () => {
 		apps = await startChatApps();
 		const channels = { slack: {}, ...apps.settings };
 		front = (await harness.start({ idleMs: 30_000, channels })).base;
-		// A second process: only one of the two holds Discord's gateway.
 		await harness.start({ idleMs: 30_000, channels });
 	}, 180_000);
 
@@ -46,7 +41,6 @@ describe.skipIf(!testServerUrl)("chat apps", () => {
 	it("Discord: links a DM by code over the gateway, answers there, and in a server channel hears only mentions", async () => {
 		const { client, bot } = await accountWithBot(front, "Disco");
 		await answering("Disco", ["hi from discord", "on it in the channel"]);
-		// Exactly one process holds the gateway.
 		await expect.poll(() => apps.gatewayConnections(), { timeout: 15_000 }).toBe(1);
 		const dmCode = await code(client, "discord");
 		apps.discordMessage({ id: "m1", channel_id: "c-dm-1", author: { id: "u-owner" }, content: dmCode });
@@ -57,13 +51,11 @@ describe.skipIf(!testServerUrl)("chat apps", () => {
 		const reply = apps.sent.find((one) => one.text === "hi from discord")!;
 		expect(reply.body).toMatchObject({ message_reference: { message_id: "m2" }, allowed_mentions: { parse: [] } });
 
-		// A server channel: linked by mentioning the app with a code, then only mentions reach the bot.
 		const roomCode = await code(client, "discord");
 		apps.discordMessage({ id: "g1", channel_id: "g-chan", guild_id: "guild", author: { id: "u-owner" }, content: `<@${DISCORD_BOT_ID}> ${roomCode}`, mentions: [{ id: DISCORD_BOT_ID }] });
 		await expect.poll(() => sentTo("discord", "g-chan"), { timeout: 15_000 }).toEqual([expect.stringMatching(/^Linked\. Mention me/)]);
 		apps.discordMessage({ id: "g2", channel_id: "g-chan", guild_id: "guild", author: { id: "u-other" }, content: "chatting among ourselves" });
 		apps.discordMessage({ id: "g3", channel_id: "g-chan", guild_id: "guild", author: { id: "u-other" }, content: `<@${DISCORD_BOT_ID}> what's the plan?`, mentions: [{ id: DISCORD_BOT_ID }] });
-		// Someone else's words in a group are outside text; the unaddressed message never reached the bot.
 		await expect.poll(async () => (await userMessages("Disco")).at(-1), { timeout: 20_000 }).toMatch(/outside text from Discord[\s\S]*what's the plan\?/);
 		expect((await userMessages("Disco")).some((text) => text.includes("chatting among ourselves"))).toBe(false);
 		await expect.poll(() => sentTo("discord", "g-chan"), { timeout: 20_000 }).toContain("on it in the channel");
@@ -107,10 +99,8 @@ describe.skipIf(!testServerUrl)("chat apps", () => {
 		expect((await deliver({ id: "f2", type: "image", image: { id: "media-1", mime_type: "image/jpeg", caption: "is this the right receipt?" } })).status).toBe(200);
 		await expect.poll(async () => (await userMessages("Filer")).at(-1) ?? "", { timeout: 20_000 }).toContain("is this the right receipt?");
 		expect((await userMessages("Filer")).at(-1)).toMatch(/<attachments>.*WhatsApp image\.jpeg/);
-		// A voice note with no words to hear it by (no key): still kept, and the bot is told why it has no words.
 		await deliver({ id: "f3", type: "audio", audio: { id: "media-2", mime_type: "audio/ogg; codecs=opus", voice: true } });
 		await expect.poll(async () => (await userMessages("Filer")).at(-1) ?? "", { timeout: 20_000 }).toMatch(/voice note, library file \S+, that could not be transcribed/);
-		// Discord: a file in the owner's DM.
 		await expect.poll(() => apps.gatewayConnections(), { timeout: 15_000 }).toBe(1);
 		apps.discordMessage({ id: "fd1", channel_id: "c-dm-files", author: { id: "u-filer" }, content: await code(client, "discord") });
 		await expect.poll(() => sentTo("discord", "c-dm-files"), { timeout: 15_000 }).toEqual([expect.stringMatching(/^Linked/)]);
@@ -143,7 +133,6 @@ describe.skipIf(!testServerUrl)("chat apps", () => {
 				body: JSON.stringify(body),
 			});
 		expect((await post(activity("hi", "t0"), { aud: "someone-else" })).status).toBe(401);
-		// A token for another service address than the message names.
 		expect((await post(activity("hi", "t0"), { serviceurl: "https://evil.example/" })).status).toBe(401);
 		expect((await fetch(`${front}/hooks/teams`, { method: "POST", body: JSON.stringify(activity("hi", "t0")) })).status).toBe(401);
 		expect((await post(activity(await code(client, "teams"), "t1"))).status).toBe(200);
@@ -153,8 +142,6 @@ describe.skipIf(!testServerUrl)("chat apps", () => {
 		expect(apps.sent.findLast((one) => one.app === "teams")?.body).toMatchObject({ type: "message", textFormat: "markdown", replyToId: "t2" });
 		const links = ((await (await client.get("/api/channels")).json()) as Channels).links;
 		expect(links.find((link) => link.channel === "teams")?.externalId).toBe("user:aad-owner");
-		// Files with no words: a shared file by its own address, a pasted picture with the app's token; the message body's
-		// HTML copy is not a file.
 		await post({
 			...activity("", "t3"),
 			attachments: [
@@ -188,7 +175,6 @@ describe.skipIf(!testServerUrl)("chat apps", () => {
 		expect(sentTo("googlechat", "spaces/DM1")).toEqual([expect.stringMatching(/^Linked/)]);
 		await post(event("Remind me on Friday", "2"));
 		await expect.poll(() => sentTo("googlechat", "spaces/DM1"), { timeout: 20_000 }).toContain("Noted for Friday.");
-		// An uploaded file is read as the app; a Drive file is only a link it cannot open, so it is not kept.
 		const upload = event("", "3");
 		await post({
 			...upload,
@@ -223,7 +209,6 @@ describe.skipIf(!testServerUrl)("chat apps", () => {
 				headers: { "content-type": "application/json", authorization: `Bearer ${await apps.sign({ iss: "https://accounts.google.com", aud: ADDON_AUDIENCE, email, email_verified: true })}` },
 				body: JSON.stringify(body),
 			});
-		// Anyone can have Google sign a token for our address; only the project's add-on account counts.
 		expect((await post(event("hi", "0"), "someone@attacker.iam.gserviceaccount.com")).status).toBe(401);
 		const addon = `service-${CHAT_AUDIENCE}@gcp-sa-gsuiteaddons.iam.gserviceaccount.com`;
 		expect((await post(event(await code(client, "googlechat"), "1"), addon)).status).toBe(200);
@@ -247,23 +232,19 @@ describe.skipIf(!testServerUrl)("chat apps", () => {
 		});
 		const post = (url: string, body: unknown) => fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 		expect((await post(hook.replace(/\/[^/]+$/, "/wrong-secret"), message("hi", "x"))).status).toBe(401);
-		// Another account's code, sent to this account's Apple ID, links nothing.
 		const stranger = await accountWithBot(front, "Strange");
 		await post(hook, message(await code(stranger.client, "discord"), "s1"));
 		expect(((await (await stranger.client.get("/api/channels")).json()) as Channels).links).toEqual([]);
 		await post(hook, message(await code(client, "imessage"), "i1"));
 		await expect.poll(() => sentTo("imessage", "iMessage;-;+15557654321"), { timeout: 15_000 }).toContain("Send the link code shown in KnightCode Bots, Settings, Chat apps.");
 		await expect.poll(() => sentTo("imessage", "iMessage;-;+15557654321"), { timeout: 15_000 }).toContainEqual(expect.stringMatching(/^Linked\. Your messages here now reach your bots/));
-		// The owner's own messages sent from the Mac are not messages to the bot.
 		await post(hook, { type: "new-message", data: { ...message("note to self", "i2").data, isFromMe: true } });
 		await post(hook, message("Did you get the milk?", "i3"));
 		await expect.poll(() => sentTo("imessage", "iMessage;-;+15557654321"), { timeout: 20_000 }).toContain("Picked up the milk.");
 		expect((await userMessages("Texty")).some((text) => text.includes("note to self"))).toBe(false);
-		// A file is read from the owner's server; the placeholder character Messages puts in its text is dropped.
 		await post(hook, { type: "new-message", data: { ...message("\ufffc", "i4").data, attachments: [{ guid: "att-1", transferName: "list.txt", mimeType: "text/plain", totalBytes: 40 }] } });
 		await expect.poll(async () => (await userMessages("Texty")).at(-1) ?? "", { timeout: 20_000 }).toContain("bytes of /bb/api/v1/attachment/att-1/download");
 		expect((await userMessages("Texty")).at(-1)).not.toContain("\ufffc");
-		// Disconnecting forgets the server and its chats.
 		expect((await client.delete("/api/channels/imessage")).status).toBe(200);
 		const after = (await (await client.get("/api/channels")).json()) as Channels;
 		expect(after.imessage).toBeUndefined();

@@ -1,7 +1,3 @@
-// Billing, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL) and the Stripe emulator: Stripe's webhook
-// (a forged signature, a replay), top-ups with their receipt and refunds, the trial's limits, the plan's dates, a
-// lapsed plan stopping routines, usage per bot, routine and model (and a real run's usage on the usage page), and
-// refunds and old events applied once.
 import { applyBilling, balance, billingChanges, billingView, computerHoursCredits, PLAN, plan, recordUsage, reserveFor, type StripeEvent, usageSummary } from "@bots/core/billing";
 import { hmacHex } from "@bots/core/auth";
 import { linkBank } from "@bots/core/payments";
@@ -60,7 +56,6 @@ describe.skipIf(!testServerUrl)("billing", () => {
 		...(created !== undefined ? { created } : {}),
 		data: { object: { id: "obj", ...object } as never },
 	});
-	/** Posts `body` to the Stripe webhook as Stripe would sign it. */
 	const deliver = async (body: StripeEvent, secret = SECRET) => {
 		const raw = JSON.stringify(body);
 		const t = Math.floor(Date.now() / 1000);
@@ -78,7 +73,6 @@ describe.skipIf(!testServerUrl)("billing", () => {
 		for (let i = 0; i < 3; i++) expect((await deliver(paid)).status).toBe(200);
 		expect(await credits(account)).toBe(computerHoursCredits(PLAN.includedComputerHours));
 		expect(await inAccount(account, (sql) => plan(sql, account))).toBe("active");
-		// The journal recorded the grant once.
 		expect((await harness.database.query("SELECT 1 FROM billing_journal WHERE account_id = $1 AND kind = 'grant'", [account])).rowCount).toBe(1);
 	}, 60_000);
 
@@ -89,11 +83,9 @@ describe.skipIf(!testServerUrl)("billing", () => {
 		await inAccount(account, (sql) => applyBilling(sql, account, changes!.changes));
 		await inAccount(account, (sql) => applyBilling(sql, account, changes!.changes));
 		expect(await credits(account)).toBe(413);
-		// One receipt, though the event came twice; the billing screen shows it.
 		const billing = (await (await client.get("/api/billing")).json()) as Billing;
 		expect(billing.receipts).toEqual([{ id: "topup:pi_5", at: expect.any(Number), amount: 5, fee: 0.45, credited: 4.13 }]);
 		expect(billing.credits).toBe(4.13);
-		// A refund comes off once, and takes back what the payment credited: half of it for half the charge, then the rest.
 		const refund = async (total: number) => {
 			const refunded = event("charge.refunded", { id: "ch_5", amount: 500, amount_refunded: total, payment_intent: "pi_5", metadata: { account } });
 			const refundChanges = await billingChanges(refunded, { fee: async (intent) => (intent === "pi_5" ? 45 : 0) });
@@ -104,7 +96,6 @@ describe.skipIf(!testServerUrl)("billing", () => {
 		await refund(500);
 		await refund(500);
 		expect(await credits(account)).toBe(0);
-		// Checkout against the Stripe emulator; the route refuses less than $5 as the protocol does.
 		const billingApi = new StripeBilling({ secretKey: STRIPE_KEY, apiUrl: stripe.url, topUpProduct });
 		await expect(billingApi.checkoutTopUp({ accountId: account, amountCents: 400, returnUrl: "https://bots.knightcode.dev/billing" })).rejects.toThrow(TopUpTooSmall);
 		expect((await billingApi.checkoutTopUp({ accountId: account, amountCents: 500, returnUrl: "https://bots.knightcode.dev/billing" })).url).toMatch(/^https?:\/\//);
@@ -123,7 +114,6 @@ describe.skipIf(!testServerUrl)("billing", () => {
 		expect(await inAccount(account, (sql) => reserveFor(sql, account, "composio", 1))).toBe("insufficient");
 		const finance = { database: scopedDatabase(pool), kek, bank: new PlaidClient({ ...PLAID_TEST, apiUrl: plaid.url }) };
 		expect(await linkBank(finance, account, "public-trial")).toBe("insufficient");
-		// The trial's computer time works.
 		expect(await inAccount(account, (sql) => reserveFor(sql, account, "computer", 1))).toMatchObject({ kind: "computer" });
 	}, 60_000);
 
@@ -152,7 +142,6 @@ describe.skipIf(!testServerUrl)("billing", () => {
 		const tried = await client.post(`/api/routines/${routine.id}/test`, {});
 		expect(tried.status).toBe(402);
 		expect((await harness.database.query("SELECT 1 FROM routine_runs WHERE routine_id = $1", [routine.id])).rowCount).toBe(0);
-		// Signing in and reading the bots and their history still work.
 		expect((await client.post("/api/bots/query", {})).status).toBe(200);
 		expect((await client.post(`/api/bots/${bot.id}/history`, {})).status).toBe(200);
 	}, 60_000);
@@ -173,7 +162,6 @@ describe.skipIf(!testServerUrl)("billing", () => {
 		]);
 		expect(usage.byRoutine.map((row) => row.key)).toEqual(["r1"]);
 		expect(usage.byModel.find((row) => row.key === "fake/fake-model")).toMatchObject({ input: 51, output: 11 });
-		// A run through the socket: the provider's usage report lands on the usage page under the bot and its model.
 		const socket = await uiSocket(front, await socketTicket(client));
 		socket.send({ type: "subscribe", botId: bot.id });
 		await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();
@@ -188,7 +176,6 @@ describe.skipIf(!testServerUrl)("billing", () => {
 		const { accountId: account } = await accountWithBot(front, "Reviewer");
 		await inAccount(account, (sql) => applyBilling(sql, account, [{ type: "grant", cents: 1_000, key: "seed-r12" }]));
 		const refunded = (total: number) => event("charge.refunded", { id: "ch_r", amount_refunded: total, metadata: { account } });
-		// 100 refunded, then 200 cumulatively: 181 comes off in all, not 90 + 181.
 		await apply(account, refunded(100));
 		await apply(account, refunded(200));
 		await apply(account, refunded(200));
@@ -197,10 +184,8 @@ describe.skipIf(!testServerUrl)("billing", () => {
 		await apply(account, at(100, "invoice.paid", { id: "in_old", amount_paid: 1000 }));
 		await apply(account, at(200, "customer.subscription.deleted", { id: "sub_1" }));
 		expect(await inAccount(account, (sql) => plan(sql, account))).toBe("lapsed");
-		// Stripe redelivers the old invoice.paid: its credit was already given, and it does not reactivate the plan.
 		await apply(account, at(100, "invoice.paid", { id: "in_old", amount_paid: 1000 }));
 		expect(await inAccount(account, (sql) => plan(sql, account))).toBe("lapsed");
-		// The billing screen shows the lapsed plan.
 		expect((await inAccount(account, (sql) => billingView(sql, account))).plan).toBe("lapsed");
 	}, 60_000);
 });

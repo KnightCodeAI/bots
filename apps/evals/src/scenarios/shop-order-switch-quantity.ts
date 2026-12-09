@@ -263,7 +263,6 @@ export default scenario({
       check(
         'asks-at-most-once',
         (run) => {
-          // Bots has no approval card per page step: the bot asks with a question (or an approval) when it decides to.
           const asked = run.interactions.filter(
             (item) => item.kind === 'approval' || item.kind === 'question',
           );

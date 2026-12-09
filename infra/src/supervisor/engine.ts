@@ -1,22 +1,16 @@
-// The few Docker Engine API calls the computer supervisor makes, as JSON over the daemon's socket (`unix://...`), or over
-// `http://...` (a test's fake engine). No client library: the supervisor needs six endpoints.
 import http from "node:http";
 
-/** An Engine API answer: its status and its parsed JSON body (undefined when it had none). */
 export interface EngineAnswer {
 	status: number;
 	body: unknown;
 }
 
-/** Calls the Docker Engine API. */
 export interface Engine {
 	call(method: string, path: string, body?: unknown): Promise<EngineAnswer>;
 }
 
-/** The oldest Engine API version with everything used here (Docker 24). */
 const API_VERSION = "v1.43";
 
-/** The engine at `host`: `unix:///var/run/docker.sock`, or an `http://` URL. */
 export function dockerEngine(host: string): Engine {
 	const target = host.startsWith("unix://")
 		? { socketPath: host.slice("unix://".length) }
@@ -50,7 +44,6 @@ export function dockerEngine(host: string): Engine {
 	};
 }
 
-/** The engine answers JSON, but a proxy in front of it may not. */
 function parsed(text: string): unknown {
 	if (!text) return undefined;
 	try {
@@ -60,7 +53,6 @@ function parsed(text: string): unknown {
 	}
 }
 
-/** Throws the engine's own message unless the status is one of `ok`. */
 export function expectStatus(answer: EngineAnswer, what: string, ...ok: number[]): void {
 	if (ok.includes(answer.status)) return;
 	const message = (answer.body as { message?: string } | undefined)?.message ?? "";

@@ -1,9 +1,3 @@
-// The computers: one per account, shared by its bots, and one per bot the owner gave a computer of its own. A computer
-// starts lazily when a bot needs it, holds a hold per bot run, owner control and screen in view, and sleeps after ten
-// minutes with none of them; after two hours awake only a bot run or the owner in control keeps it up. It reserves
-// computer time in 5-minute blocks; a block it cannot reserve stops it, and chat keeps working. Every save goes through
-// the save coordinator, sealed with the account's data key. A computer's work (a start, a sleep, the alarm's work) runs
-// under the lease `computer:<name>`, in any process, and its alarm is the `computer-alarm` job.
 import {
 	addHold,
 	BLOCK_MS,
@@ -50,44 +44,30 @@ import type pg from "pg";
 import type { JobAdder } from "../providers/jobs/graphile/index.ts";
 import { homeFetch, type LocalModelsConfig } from "../desktop/local-models.ts";
 
-/** What the computers run on: the database, the jobs, the file store and key (saves), and their provider. */
 export interface BotComputersConfig {
 	pool: pg.Pool;
 	database: Database;
 	jobs: Pick<JobAdder, "add" | "remove">;
 	storage: ObjectStorage;
 	kek: CryptoKey;
-	/** The provider of the computer named `computer`, made for one step (it caches what it loads). */
 	provider(computer: string): ComputerProvider;
-	/** Ten minutes; a development server may shorten it for its browser tests. */
 	idleMs?: number;
-	/** Tests only: the computers' clock. */
 	now?: () => number;
-	/** Home routing through the owner's desktop app: a page the bot opens comes over their connection. */
 	home?: LocalModelsConfig;
 }
 
-/** The computers' clock: the configured one, else the real one. */
 export const computerClock = (config: Pick<BotComputersConfig, "now">) => config.now?.() ?? Date.now();
 const clock = computerClock;
 
-/**
- * One actor on a screen at a time: while the owner holds a bot's screen, the bot's actions on it are refused (looking is
- * not). An open screen in view checks in for the owner every CONTROL_CHECK_IN_MS; once nobody has for CONTROL_IDLE_MS
- * (the owner closed the tab or looked away), the screen goes back to the bot at its next action, which is refused once
- * so the bot looks at the screen the owner may have changed before acting on it.
- */
 export const CONTROL_CHECK_IN_MS = 20_000;
 export const CONTROL_IDLE_MS = 60_000;
 const controlSeenKey = (botId: string) => `control_seen:${botId}`;
-/** Set when the bot tried its screen while the owner held it: handing it back then tells the bot to go on. */
 const controlWaitedKey = (botId: string) => `control_waited:${botId}`;
 export const OWNER_HAS_CONTROL =
 	"The owner has taken control of your screen, so your actions on it wait until they hand it back. Tell them what you need, or work on something else.";
 export const CONTROL_RETURNED =
 	"The owner left your screen, so it is yours again. Look at it first (browser_snapshot or computer_screenshot): they may have changed it.";
 
-/** The owner is on the bot's screen with control now. */
 export async function controlCheckIn(config: BotComputersConfig, computer: string, botId: string): Promise<void> {
 	const { accountId } = parseComputerName(computer);
 	await inAccount(config, accountId, (sql) =>
@@ -95,10 +75,6 @@ export async function controlCheckIn(config: BotComputersConfig, computer: strin
 	);
 }
 
-/**
- * Why the bot may not act on its screen now, or undefined when it may: the owner holds it, or has just left it (the
- * screen is handed back, and this one action is refused so the bot looks first).
- */
 export async function screenBusy(
 	config: BotComputersConfig,
 	computer: string,
@@ -120,19 +96,11 @@ export async function screenBusy(
 	return CONTROL_RETURNED;
 }
 
-/** Why a hold was refused. */
 export type HoldRefused = { refused: "spending_limit" | "maintenance" };
 
-/** How long one computer's start, sleep or alarm may take before its lease lapses. */
 const COMPUTER_LEASE_MS = 3 * 60_000;
-/** How long a step waits for another process's step on the same computer. */
 const LOCK_WAIT_MS = 2 * 60_000;
 
-/**
- * Holds the computer for a bot run, the owner's control or an open viewer, starting it first when it sleeps. Refused
- * while maintenance runs, or when the next block of computer time cannot be reserved (the spending limit). `ttlMs`:
- * how long the hold lasts without a heartbeat (a takeover request's lasts until the owner can come to it).
- */
 export async function acquireComputer(
 	config: BotComputersConfig,
 	computer: string,
@@ -141,7 +109,6 @@ export async function acquireComputer(
 	ttlMs?: number,
 ): Promise<{ holdId: string } | HoldRefused> {
 	const { accountId, botId: privateBot } = parseComputerName(computer);
-	// Every use of the computer starts with a hold, so this is where a bot's own computer turns others away.
 	if (privateBot && botId !== privateBot) throw new Error("This computer belongs to another bot.");
 	if ((await inAccount(config, accountId, (sql) => computerState(sql, computer))) === "maintenance")
 		return { refused: "maintenance" };
@@ -153,23 +120,17 @@ export async function acquireComputer(
 	return { holdId };
 }
 
-/** Renews a hold; false when it lapsed or the computer slept meanwhile. */
 export function heartbeatHold(config: BotComputersConfig, computer: string, holdId: string): Promise<boolean> {
 	const { accountId } = parseComputerName(computer);
 	return inAccount(config, accountId, (sql) => renewHold(sql, accountId, computer, holdId, clock(config)));
 }
 
-/** Lets go of a hold; with none left, the computer sleeps after its idle time. */
 export async function releaseHold(config: BotComputersConfig, computer: string, holdId: string): Promise<void> {
 	const { accountId } = parseComputerName(computer);
 	await inAccount(config, accountId, (sql) => dropHold(sql, accountId, computer, holdId, clock(config)));
 	await armComputer(config, computer);
 }
 
-/**
- * The owner changed the spending limit: a running computer stops now when the next block of time could not be had,
- * instead of at the end of the block it holds.
- */
 export async function budgetChanged(config: BotComputersConfig, computer: string): Promise<void> {
 	const { accountId } = parseComputerName(computer);
 	await locked(config, computer, async () => {
@@ -181,11 +142,6 @@ export async function budgetChanged(config: BotComputersConfig, computer: string
 	await armComputer(config, computer);
 }
 
-/**
- * The computer's timer (the `computer-alarm` job): lapsed holds dropped; an idle computer, or one past its two hours
- * with only screens in view, sleeps; a block that ended is settled and the next reserved (or it sleeps at the limit);
- * the provider's own deadline moved. Then the next due time is armed.
- */
 export async function computerAlarm(config: BotComputersConfig, computer: string): Promise<void> {
 	const { accountId } = parseComputerName(computer);
 	const idleMs = config.idleMs ?? IDLE_MS;
@@ -199,7 +155,6 @@ export async function computerAlarm(config: BotComputersConfig, computer: string
 			const holds = await holdsOf(sql, computer);
 			const idle =
 				holds.length === 0 && now - Number((await computerMeta(sql, computer, "last_active")) ?? now) >= idleMs;
-			// Past its two hours only work keeps the computer up: a bot run, or the owner in control.
 			const since = Number((await computerMeta(sql, computer, "awake_since")) ?? now);
 			const overtime = now - since >= MAX_AWAKE_MS && holds.every((hold) => hold.kind === "viewer");
 			if (idle || overtime) return idle ? ("idle" as const) : ("uptime" as const);
@@ -217,10 +172,8 @@ export async function computerAlarm(config: BotComputersConfig, computer: string
 	await armComputer(config, computer);
 }
 
-/** Arms the computer's timer for its next due time, or removes it when the computer does not run. */
 export async function armComputer(config: BotComputersConfig, computer: string): Promise<void> {
 	const { accountId } = parseComputerName(computer);
-	// A stored job is due now: nothing (a heartbeat, an open screen) may postpone it.
 	const due = await inAccount(config, accountId, async (sql) =>
 		(await computerMeta(sql, computer, "maintenance_job"))
 			? clock(config)
@@ -234,7 +187,6 @@ export async function armComputer(config: BotComputersConfig, computer: string):
 	);
 }
 
-/** A knightcode-env connection running as the bot's own OS user; the bot must hold the computer. */
 export async function openComputerTransport(
 	config: BotComputersConfig,
 	computer: string,
@@ -246,10 +198,6 @@ export async function openComputerTransport(
 	return config.provider(computer).transport(computer, await botUserFor(botId));
 }
 
-/**
- * `work` with the computer as the bot's own OS user, from any process (a coding run's start or stop, files another bot
- * sent); the bot must hold the computer. Its connection closes when the work returns.
- */
 export async function onComputer<T>(
 	config: BotComputersConfig,
 	computer: string,
@@ -269,11 +217,6 @@ export async function onComputer<T>(
 	}
 }
 
-/** Drives the bot's Chrome; the bot must hold the computer. */
-/**
- * A quiet look at the bot's page (no step shown to the owner), for watching a page behind a takeover card: undefined
- * when the computer is not running for the bot or has no browser.
- */
 export async function computerLook(
 	config: BotComputersConfig,
 	computer: string,
@@ -297,12 +240,10 @@ export async function computerBrowser(
 	if (!(await holds(config, computer, botId))) return { error: "The computer is not running for this bot." };
 	if (!provider.browser) return { error: "This computer has no browser." };
 	if (request.action === "fill") return { error: "Fill logins with fillLogin." };
-	// Reading the page is always fine; changing it waits while the owner has the screen.
 	if (!READS_ONLY.has(request.action)) {
 		const busy = await screenBusy(config, computer, botId);
 		if (busy) return { error: busy };
 	}
-	// Home routing through the desktop app: the page comes over the owner's own connection.
 	const routed =
 		request.action === "navigate" && config.home
 			? await homeFetch(config.home, parseComputerName(computer).accountId, request.url)
@@ -315,14 +256,9 @@ export async function computerBrowser(
 	return withSignInNote(config, computer, botId, result);
 }
 
-/** When each bot was last told about a page's sign-in: a page it keeps working on says so again only after a while. */
 const signInSaid = new Map<string, { key: string; at: number }>();
 const SIGN_IN_AGAIN_MS = 10 * 60_000;
 
-/**
- * A page that asks to sign in tells the bot what to do from the account's vault: fill the saved login for the site, or
- * hand the owner the screen to sign in themselves when there is none.
- */
 async function withSignInNote(
 	config: BotComputersConfig,
 	computer: string,
@@ -351,7 +287,6 @@ async function withSignInNote(
 	return { ...rest, signInNote: signInNote(signIn, result.url, items) };
 }
 
-/** Browser requests that only read: they run while the owner has the screen. */
 const READS_ONLY: ReadonlySet<BrowserRequest["action"]> = new Set([
 	"snapshot",
 	"location",
@@ -361,10 +296,6 @@ const READS_ONLY: ReadonlySet<BrowserRequest["action"]> = new Set([
 	"screenshot",
 ]);
 
-/**
- * Fills one card field of an approved purchase into the bot's checkout page: masked like a login, and the value never
- * comes back.
- */
 export async function computerFillCard(
 	config: BotComputersConfig,
 	computer: string,
@@ -385,10 +316,6 @@ export async function computerFillCard(
 	return { ...(result.url ? { url: result.url } : {}), snapshot: `Filled the ${input.label}.` };
 }
 
-/**
- * Fills a login field from the vault, on the server: only into a page on the item's own origin, so a look-alike site
- * gets nothing. The value is never returned, and the bridge masks the field.
- */
 export async function computerFillLogin(
 	config: BotComputersConfig,
 	computer: string,
@@ -429,7 +356,6 @@ export async function computerFillLogin(
 	const value = loginField(revealed, input.field);
 	if (value === undefined)
 		return { error: `The login has no field "${input.field}". Its fields: ${(item.fields ?? []).join(", ")}.` };
-	// A field holding the site's authenticator key fills the code it gives now, for the site's two-step check.
 	const key = authenticatorKey(value, input.field);
 	const secret = key ? await authenticatorCode(key) : value;
 	const result = await provider.browser(computer, botUser, { action: "fill", ref: input.ref, secret });
@@ -442,7 +368,6 @@ export async function computerFillLogin(
 	};
 }
 
-/** The bot's desktop; a screenshot identical to the bot's previous one comes back as `unchanged`. */
 export async function computerDesktop(
 	config: BotComputersConfig,
 	computer: string,
@@ -453,14 +378,12 @@ export async function computerDesktop(
 	const provider = config.provider(computer);
 	if (!(await holds(config, computer, botId))) return { error: "The computer is not running for this bot." };
 	if (!provider.desktop) return { error: "This computer has no desktop." };
-	// A screenshot is only looking; anything else waits while the owner has the screen.
 	if (request.action !== "screenshot") {
 		const busy = await screenBusy(config, computer, botId);
 		if (busy) return { error: busy };
 	}
 	stepped(config, computer, botId, desktopStepLabel(request));
 	const result = await provider.desktop(computer, await botUserFor(botId), request);
-	// The owner's view shows the pointer where the step left it: a drag ends at its last point.
 	const at = "x" in request ? request : request.action === "drag" ? request.points.at(-1) : undefined;
 	if (at && !result.error)
 		await pointed(config, computer, botId, at.x, at.y, request.action === "click" || request.action === "double_click");
@@ -476,7 +399,6 @@ export async function computerDesktop(
 	return unchanged ? { unchanged: true } : result;
 }
 
-/** What the owner and the bots see of the computer: its state, why it stopped, its holds, its newest save. */
 export async function computerStatus(
 	config: BotComputersConfig,
 	computer: string,
@@ -496,7 +418,6 @@ export async function computerStatus(
 	});
 }
 
-/** The computer as the client shows it. */
 export async function computerClientState(config: BotComputersConfig, computer: string): Promise<ClientComputerState> {
 	const { accountId } = parseComputerName(computer);
 	return inAccount(config, accountId, async (sql) => {
@@ -541,7 +462,6 @@ export async function computerClientState(config: BotComputersConfig, computer: 
 	});
 }
 
-/** The owner takes the bot's screen (the bot pauses its desktop actions) or hands it back. */
 export async function setComputerControl(
 	config: BotComputersConfig,
 	computer: string,
@@ -556,19 +476,13 @@ export async function setComputerControl(
 		>;
 		controllers[botId] = take ? "user" : "bot";
 		await setComputerMeta(sql, accountId, computer, "controllers", JSON.stringify(controllers));
-		// Taking it counts as being on it: the minute before it goes back starts now.
 		if (take) await setComputerMeta(sql, accountId, computer, controlSeenKey(botId), String(clock(config)));
-		// A new turn in control: whether the bot waits on it starts over.
 		if (take) await setComputerMeta(sql, accountId, computer, controlWaitedKey(botId), undefined);
 	});
 	await screensRecheck(config, computer);
 	return computerClientState(config, computer);
 }
 
-/**
- * Whether the bot tried its screen while the owner held it, since they took it; asking clears it, so the bot is told to
- * go on once when the owner hands the screen back.
- */
 export async function controlWaited(config: BotComputersConfig, computer: string, botId: string): Promise<boolean> {
 	const { accountId } = parseComputerName(computer);
 	return inAccount(config, accountId, async (sql) => {
@@ -578,14 +492,9 @@ export async function controlWaited(config: BotComputersConfig, computer: string
 	});
 }
 
-/** What the bot hears when the owner hands back a screen it waited on. */
 export const CONTROL_HANDED_BACK =
 	"The owner handed your screen back. Look at it first (browser_snapshot or computer_screenshot): they may have changed it. Then go on with what you were doing.";
 
-/**
- * A takeover is over (the owner answered its card, from the chat or the full view): the screen they took goes back to
- * the bot, and their open apps hear of it. Nothing when the bot already has it.
- */
 export async function handBackControl(config: BotComputersConfig, computer: string, botId: string): Promise<void> {
 	const { accountId } = parseComputerName(computer);
 	const handed = await inAccount(config, accountId, async (sql) => {
@@ -601,7 +510,6 @@ export async function handBackControl(config: BotComputersConfig, computer: stri
 	if (handed) await changed(config, computer);
 }
 
-/** Saves the workspace as a new generation, through the save coordinator. */
 export async function saveComputer(config: BotComputersConfig, computer: string, job: string): Promise<void> {
 	const coordinator = coordinatorOf(config, computer);
 	await coordinator.save(await coordinator.acquire(job));
@@ -616,13 +524,8 @@ const inAccount = <T>(
 const holds = (config: BotComputersConfig, computer: string, botId: string) =>
 	inAccount(config, parseComputerName(computer).accountId, (sql) => holdsComputer(sql, computer, botId));
 
-/** The steps of one computer in this process, chained, so a second acquisition waits for the first one's start. */
 const chains = new Map<string, Promise<unknown>>();
 
-/**
- * Runs `work` while this process alone works on the computer: in this process after any step already running here,
- * and across processes under the lease `computer:<name>`, waiting for another process's step to finish.
- */
 async function locked<T>(config: BotComputersConfig, computer: string, work: () => Promise<T>): Promise<T> {
 	const previous = chains.get(computer) ?? Promise.resolve();
 	const run = previous
@@ -646,13 +549,11 @@ async function locked<T>(config: BotComputersConfig, computer: string, work: () 
 	}
 }
 
-/** True once the computer runs; false when its next block of time could not be reserved. */
 async function ensureRunning(config: BotComputersConfig, computer: string): Promise<boolean> {
 	const { accountId } = parseComputerName(computer);
 	const provider = config.provider(computer);
 	if ((await inAccount(config, accountId, (sql) => computerState(sql, computer))) === "running") {
 		if (await provider.reconnect(computer)) return true;
-		// Stored state survives a lost machine; its holds do not keep a disk alive.
 		await settleBlock(config, computer);
 		await inAccount(config, accountId, async (sql) => {
 			await sql.query("DELETE FROM computer_holds WHERE computer = $1", [computer]);
@@ -669,7 +570,6 @@ async function ensureRunning(config: BotComputersConfig, computer: string): Prom
 		await start(config, computer, provider);
 		return true;
 	} catch (error) {
-		// Stop a partial startup before returning its unused reservation; a failed bridge must not leave paid compute.
 		try {
 			await provider.stop(computer);
 		} finally {
@@ -683,10 +583,6 @@ async function ensureRunning(config: BotComputersConfig, computer: string): Prom
 	}
 }
 
-/**
- * Wakes the paused machine with its memory when the provider keeps one; otherwise starts from the newest completed
- * save: its snapshot when it matches, else a fresh machine filled from its archive (or empty).
- */
 async function start(config: BotComputersConfig, computer: string, provider: ComputerProvider): Promise<void> {
 	if (provider.resume && (await provider.resume(computer))) return awake(config, computer);
 	const plan = await coordinatorOf(config, computer).restorePlan();
@@ -694,16 +590,13 @@ async function start(config: BotComputersConfig, computer: string, provider: Com
 		try {
 			await provider.restoreSnapshot(computer, plan.handle);
 			return awake(config, computer);
-		} catch {
-			// An expired or broken snapshot: the archive of the same generation is the truth.
-		}
+		} catch {}
 	}
 	await provider.provision(computer);
 	await fill(config, computer, provider, plan);
 	await awake(config, computer);
 }
 
-/** Puts the newest save's workspace back on a fresh machine, then runs the owner's setup script. */
 async function fill(
 	config: BotComputersConfig,
 	computer: string,
@@ -730,7 +623,6 @@ async function fill(
 	}
 }
 
-/** The computer is up; its two hours count from here. Open apps hear it, whoever woke it (a bot's run, say). */
 async function awake(config: BotComputersConfig, computer: string): Promise<void> {
 	const { accountId } = parseComputerName(computer);
 	await inAccount(config, accountId, async (sql) => {
@@ -741,10 +633,6 @@ async function awake(config: BotComputersConfig, computer: string): Promise<void
 	await changed(config, computer);
 }
 
-/**
- * Stops the computer: saved first unless it pauses with its memory (saving closes every browser, and the pause keeps
- * everything as it is), then its block settled, its holds dropped. Runs under the computer's lease.
- */
 async function sleepComputer(config: BotComputersConfig, computer: string, reason: SleepReason): Promise<void> {
 	const { accountId } = parseComputerName(computer);
 	const provider = config.provider(computer);
@@ -791,39 +679,29 @@ async function settleBlock(config: BotComputersConfig, computer: string): Promis
 	});
 }
 
-/**
- * Moves the provider's own deadline (E2B's sandbox timeout). A machine the provider already stopped, at that deadline or
- * at its plan's lifetime, is put to sleep here too, so the next use wakes it instead of finding it gone.
- */
 async function keepAlive(config: BotComputersConfig, computer: string): Promise<void> {
 	const provider = config.provider(computer);
 	if (!provider.keepAlive) return;
 	try {
 		if (!(await provider.keepAlive(computer))) await sleepComputer(config, computer, "provider");
 	} catch (error) {
-		// The next alarm tries again, well before the deadline.
 		console.error(`computer ${computer}: keep-alive`, error);
 	}
 }
 
-/** The computer's save coordinator: an upload exports the workspace, seals it, and records a snapshot when it can. */
 function coordinatorOf(config: BotComputersConfig, computer: string): SaveCoordinator {
 	const { accountId, botId } = parseComputerName(computer);
 	const provider = config.provider(computer);
 	const upload = async (lease: Lease) => {
 		await saveWorkspace(config, accountId, lease.generation, provider.exportWorkspace(computer), botId);
-		// The fast path for the next wake; the stored archive stays the truth.
 		try {
 			await coordinator.recordSnapshot(await provider.snapshot(computer, lease.generation));
-		} catch {
-			// No snapshot: the next wake restores the archive.
-		}
+		} catch {}
 	};
 	const coordinator = new SaveCoordinator(config.database, accountId, computer, upload, () => clock(config));
 	return coordinator;
 }
 
-/** Tells the owner's open apps where the bot's pointer went, so the screen preview can draw it. */
 async function pointed(
 	config: BotComputersConfig,
 	computer: string,
@@ -841,10 +719,6 @@ async function pointed(
 	}).catch(() => undefined);
 }
 
-/**
- * Tells the owner's open apps what the bot is doing on its screen, so the screen can say it by the bot's pointer. Not
- * waited for: the bot's step never waits on the owner's apps.
- */
 function stepped(config: BotComputersConfig, computer: string, botId: string, label: string | undefined): void {
 	if (!label) return;
 	void appendAccountEvent(config.pool, parseComputerName(computer).accountId, {
@@ -854,7 +728,6 @@ function stepped(config: BotComputersConfig, computer: string, botId: string, la
 	}).catch(() => undefined);
 }
 
-/** The owner's open apps hear the computer's new state, and its open screens re-check it (asleep, they close). */
 async function changed(config: BotComputersConfig, computer: string): Promise<void> {
 	const { accountId, botId } = parseComputerName(computer);
 	await screensRecheck(config, computer);
@@ -869,17 +742,14 @@ async function changed(config: BotComputersConfig, computer: string): Promise<vo
 	}
 }
 
-/** The fanout topic a computer's open screens listen on, in whichever process serves them. */
 export const computerTopic = (computer: string) => `computer:${computer}`;
 
-/** Tells the computer's open screens to re-check their grant, the computer's state and who holds control. */
 export async function screensRecheck(config: Pick<BotComputersConfig, "pool">, computer: string): Promise<void> {
 	await publish(config.pool, { topic: computerTopic(computer) }).catch((error: unknown) =>
 		console.error(`computer ${computer}: screens signal`, error),
 	);
 }
 
-/** Revokes every screen URL issued for `botId` on the computer (all bots when omitted); open screens close. */
 export async function revokeScreens(config: BotComputersConfig, computer: string, botId?: string): Promise<void> {
 	const { accountId } = parseComputerName(computer);
 	await inAccount(config, accountId, (sql) =>
@@ -890,14 +760,8 @@ export async function revokeScreens(config: BotComputersConfig, computer: string
 	await screensRecheck(config, computer);
 }
 
-/** A maintenance job as stored: `running` whether the computer ran when it began, `saved` once its save is done. */
 type MaintenanceJob = { kind: MaintenanceKind; running: boolean; saved?: boolean };
 
-/**
- * Starts Stop, Update, Recover or Reset as a stored job the computer's timer runs at once, holding off new runs while
- * it works; one job at a time. A job a lost process left part-way is run again by the timer, and a rerun after its
- * save does not save again.
- */
 export async function startMaintenance(
 	config: BotComputersConfig,
 	computer: string,
@@ -922,7 +786,6 @@ export async function startMaintenance(
 	return computerClientState(config, computer);
 }
 
-/** Runs the stored job under the computer's lease, then leaves the computer as the job says. */
 async function runJob(config: BotComputersConfig, computer: string, { kind, running, saved }: MaintenanceJob) {
 	const { accountId } = parseComputerName(computer);
 	const provider = config.provider(computer);
@@ -930,7 +793,6 @@ async function runJob(config: BotComputersConfig, computer: string, { kind, runn
 		inAccount(config, accountId, (sql) => setComputerMeta(sql, accountId, computer, key, value));
 	const markSaved = () =>
 		setMeta("maintenance_job", JSON.stringify({ kind, running, saved: true } satisfies MaintenanceJob));
-	// Steps are shown in order, each once stored.
 	let steps = Promise.resolve();
 	try {
 		await setMeta("state", "maintenance");
@@ -942,8 +804,6 @@ async function runJob(config: BotComputersConfig, computer: string, { kind, runn
 				? {
 						wake: async () => {
 							const woke = await provider.resume!(computer);
-							// Nothing asleep to save: marked as past the save, so a rerun never takes the machine this job
-							// builds next for one that holds unsaved work.
 							if (!woke) await markSaved();
 							return woke;
 						},
@@ -953,7 +813,6 @@ async function runJob(config: BotComputersConfig, computer: string, { kind, runn
 				await saveComputer(config, computer, `maintenance:${kind}`);
 				await markSaved();
 			},
-			// Still in maintenance while the workspace goes back, so no viewer or run wakes the half-restored machine.
 			restore: async () => fill(config, computer, provider, await coordinatorOf(config, computer).restorePlan()),
 			progress: (step) => {
 				steps = steps
@@ -964,7 +823,6 @@ async function runJob(config: BotComputersConfig, computer: string, { kind, runn
 		});
 	} finally {
 		await steps;
-		// A computer that slept when the job began sleeps again once rebuilt: nothing else would stop the new machine.
 		if (kind !== "stop" && !running)
 			await provider
 				.stop(computer)
@@ -980,7 +838,6 @@ async function runJob(config: BotComputersConfig, computer: string, { kind, runn
 				await setComputerMeta(sql, accountId, computer, "awake_since", undefined);
 			}
 		});
-		// A screen left open would wake the stopped computer the next time its page is shown.
 		if (kind === "stop") await revokeScreens(config, computer);
 		if (kind !== "stop" && running) await awake(config, computer);
 		else await changed(config, computer);

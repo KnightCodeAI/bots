@@ -1,27 +1,17 @@
-// A routine that watches something: before a scheduled run wakes the bot, plain code reads one public page (or part of
-// it), feed or price. The same reading as last time is nothing new and wakes no model; a change becomes one run, told
-// what changed. The first good reading is the baseline. A read that fails is never "nothing new": after a few in a row
-// the owner is told, once per streak. What is kept per routine is a hash or a price and a feed's newest item ids.
 import type { RoutineWatch } from "@bots/protocol";
 
-/** Failed reads in a row before the owner hears of it, once per streak. */
 export const WATCH_STUCK_AFTER = 3;
 const EXCERPT = 4_000;
 const FEED_ITEMS = 30;
 
-/** What the routine keeps between checks. */
 export interface WatchState {
-	/** Where it read from (a new address or part starts over). */
 	source: string;
-	/** What is compared: a hash of the words, a price, or a feed's newest ids. */
 	value?: string;
 	price?: string;
 	seen?: string[];
-	/** Failed reads in a row. */
 	fails?: number;
 }
 
-/** One reading of the watched thing. */
 export interface WatchReading {
 	value: string;
 	text?: string;
@@ -45,7 +35,6 @@ function decodeEntities(text: string): string {
 const HIDDEN_OPEN = /<(script|style)(?!\w)/iy;
 const HIDDEN_CLOSE: Record<string, RegExp> = { script: /<\/script[\s/>]/gi, style: /<\/style[\s/>]/gi };
 
-/** Where the markup starting at `open` ends, or -1 when that `<` is text. */
 function markupEnd(body: string, open: number): number {
 	if (body.startsWith("<!--", open)) {
 		const close = body.indexOf("-->", open + 2);
@@ -63,7 +52,6 @@ function markupEnd(body: string, open: number): number {
 	return after === -1 ? body.length : after + 1;
 }
 
-/** A page's words: tags, comments, scripts and styles out, entities decoded, spaces collapsed, in one linear pass. */
 export function pageText(body: string): string {
 	const words: string[] = [];
 	for (let at = 0; at < body.length;) {
@@ -89,7 +77,6 @@ const tag = (block: string, name: string): string | undefined => {
 	return match ? unescape(match[1]!) : undefined;
 };
 
-/** A feed's newest items, RSS or Atom: each by its guid, id or link. */
 export function feedItems(xml: string): NonNullable<WatchReading["items"]> {
 	const items: NonNullable<WatchReading["items"]> = [];
 	for (const match of xml.matchAll(/<(item|entry)(?:\s[^>]*)?>([\s\S]*?)<\/\1>/gi)) {
@@ -108,8 +95,6 @@ export function feedItems(xml: string): NonNullable<WatchReading["items"]> {
 	return items;
 }
 
-/** The page's price: its structured data first (JSON-LD, microdata, Open Graph), else the first amount with a currency
- * sign in its words. Undefined when there is none. */
 export function pagePrice(html: string, text: string): string | undefined {
 	const structured =
 		/"price"\s*:\s*"?(\d[\d,]*(?:\.\d+)?)"?/.exec(html)?.[1] ??
@@ -138,7 +123,6 @@ const VOID = new Set([
 ]);
 const escapeRe = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** The inside of the first element `selector` (#id, .class, tag, tag#id, tag.class) names; undefined when none does. */
 export function sectionOf(html: string, selector: string): string | undefined {
 	const parts = /^([a-z][a-z0-9-]*)?(?:([#.])([\w-]+))?$/i.exec(selector.trim());
 	if (!parts || (!parts[1] && !parts[3])) return undefined;
@@ -168,7 +152,6 @@ export function sectionOf(html: string, selector: string): string | undefined {
 	return undefined;
 }
 
-/** A short, stable fingerprint of some text (FNV-1a, 64 bits as two 32-bit halves): enough to tell a change. */
 export function fingerprint(text: string): string {
 	let a = 0x811c9dc5;
 	let b = 0x01000193;
@@ -180,11 +163,9 @@ export function fingerprint(text: string): string {
 	return `${a.toString(16).padStart(8, "0")}${b.toString(16).padStart(8, "0")}`;
 }
 
-/** Where a watch reads from, as kept: its address with its part. */
 export const watchSource = (watch: RoutineWatch) =>
 	`${watch.kind} ${watch.url}${watch.selector ? ` ${watch.selector}` : ""}`;
 
-/** One page's reading for the watch, or why it gives none. */
 export function readingOf(watch: RoutineWatch, html: string): WatchReading | { error: string } {
 	const body = watch.selector ? sectionOf(html, watch.selector) : html;
 	if (body === undefined) return { error: `nothing on the page matches ${watch.selector}` };
@@ -210,13 +191,11 @@ const host = (url: string) => {
 	}
 };
 
-/** What one check decided: run the bot (with what changed), stay quiet, or tell the owner the check keeps failing. */
 export type WatchStep =
 	| { kind: "run"; state: WatchState; change: string; title: string }
 	| { kind: "quiet"; state: WatchState }
 	| { kind: "failed"; state: WatchState; tell?: string };
 
-/** The next step from the last kept state and this check's reading (or its failure). */
 export function watchStep(
 	watch: RoutineWatch,
 	kept: WatchState | undefined,
@@ -239,7 +218,6 @@ export function watchStep(
 		...(reading.price ? { price: reading.price } : {}),
 		...(seen ? { seen } : {}),
 	};
-	// The first good reading is the baseline: nothing to compare yet.
 	if (!last?.value) return { kind: "quiet", state };
 	const fresh = reading.items?.filter((item) => !last.seen?.includes(item.id)) ?? [];
 	const changed = watch.kind === "feed" ? fresh.length > 0 : reading.value !== last.value;

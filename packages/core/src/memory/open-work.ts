@@ -1,9 +1,6 @@
-// Open work: a short list of things the bot started and has not finished. The bot and the user can add, complete or
-// remove items; the open ones are shown to the bot with its memory.
 import type { OpenWorkItem } from "@bots/protocol";
 import type { Sql } from "@bots/ports";
 
-/** One bot's open work. */
 export class OpenWork {
 	readonly #sql: Sql;
 	readonly #accountId: string;
@@ -32,7 +29,6 @@ export class OpenWork {
 		return item;
 	}
 
-	/** Changes an item's text, or marks it done; the item as it is now. */
 	async update(id: string, patch: { text?: string; done?: boolean }): Promise<OpenWorkItem | undefined> {
 		if (patch.text !== undefined)
 			await this.#sql.query("UPDATE open_work SET text = $1 WHERE id = $2 AND bot_id = $3", [

@@ -1,7 +1,3 @@
-// The WebSocket endpoints of bots-api on the node HTTP server: an upgrade to a path that names a socket is handed to
-// `ws` and served; any other upgrade is refused. The UI's socket (`/api/socket`), a bot's own socket
-// (`/api/bots/<id>/socket`) a computer screen (`/api/computer/screen/<token>`, binary VNC frames) and the desktop app's
-// link (`/api/desktop/<account>/link`) are served here.
 import type { IncomingMessage, Server } from "node:http";
 import type { Duplex } from "node:stream";
 import { type DesktopLinkDeps, desktopLink, type Screens } from "@bots/adapters";
@@ -9,7 +5,6 @@ import { WebSocketServer, type WebSocket } from "ws";
 import { type BotSocketDependencies, botSocket, type ServerSocket } from "./bot-socket.ts";
 import { type UiSocketDependencies, uiSocket } from "./ui-socket.ts";
 
-/** A browser's frames are small JSON; a larger one is refused rather than buffered. */
 const MAX_FRAME_BYTES = 1024 * 1024;
 
 export interface SocketDependencies {
@@ -21,14 +16,12 @@ export interface SocketDependencies {
 
 type Served = { message(text: string): Promise<void>; closed(): void };
 
-/** Serves the socket endpoints on `server`. Returns a function that closes every open socket. */
 export function serveSockets(server: Server, dependencies: SocketDependencies): () => void {
 	const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME_BYTES });
 	server.on("upgrade", (request: IncomingMessage, socket: Duplex, head: Buffer) => {
 		const path = (request.url ?? "").split("?")[0]!;
 		const screen = /^\/api\/computer\/screen\/([^/]+)$/.exec(path);
 		if (screen) return void serveScreen(wss, dependencies.screens, screen[1]!, request, socket, head);
-		// The desktop app's computer link: its ticket comes in the first frame and must name this account.
 		const desktop = /^\/api\/desktop\/([^/]+)\/link$/.exec(path);
 		if (desktop) {
 			const accountId = decodeURIComponent(desktop[1]!);
@@ -57,7 +50,6 @@ export function serveSockets(server: Server, dependencies: SocketDependencies): 
 		const start = serve;
 		wss.handleUpgrade(request, socket, head, (ws: WebSocket) => {
 			const served = start({ send: (text) => ws.send(text), close: (code, reason) => ws.close(code, reason) });
-			// Frames are handled one at a time, in order, as the protocol expects (a submit after its subscribe).
 			let queue = Promise.resolve();
 			ws.on("message", (data, isBinary) => {
 				if (isBinary) return;
@@ -74,7 +66,6 @@ export function serveSockets(server: Server, dependencies: SocketDependencies): 
 	};
 }
 
-/** A computer screen: its token is checked and its hold taken before the upgrade, so a refusal is a plain status. */
 function serveScreen(
 	wss: WebSocketServer,
 	screens: Screens,

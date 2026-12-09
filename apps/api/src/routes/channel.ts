@@ -1,5 +1,3 @@
-// The channels' routes: Settings' chat apps (links, codes, Slack's install and DMs, each for all the account's bots)
-// and its mail address.
 import { BotError, ownedBot } from "@bots/core/bots";
 import {
 	CHAT_APP_HOW,
@@ -17,15 +15,10 @@ import type { Principal } from "@bots/core/auth";
 import type { Handlers, RouteDependencies } from "./index.ts";
 import { HttpError } from "./index.ts";
 
-/** What the channel routes need besides the shared dependencies. */
 export interface ChannelRoutes {
-	/** The bots' mail domain (MAIL_DOMAIN). */
 	mailDomain: string;
-	/** Where "Add to Slack" sends the browser; undefined when the Slack app is not set up. */
 	slackInstallUrl?(accountId: string): Promise<string>;
-	/** The chat apps set up on this site (iMessage is always offered: it runs on the owner's Mac). */
 	chatApps: readonly ChatAppId[];
-	/** The owner's own iMessage server. */
 	imessage: {
 		connect(accountId: string, input: { url: string; password: string }): Promise<{ webhookUrl: string }>;
 		disconnect(accountId: string): Promise<void>;

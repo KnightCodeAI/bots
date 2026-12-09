@@ -1,5 +1,3 @@
-// Skills, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL): the library and its files through the
-// routes, the bot's own skills through its tools, and a plugin's skills and helper presets on connect.
 import type { ComputerRefusal } from "@bots/core/computers";
 import { partsOf } from "@bots/core/connectors";
 import { skillTools } from "@bots/core/skills";
@@ -14,7 +12,6 @@ import { accountWithBot, type ApiHarness, type Browser, openApiHarness, socketTi
 const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
 const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 
-/** A plugin marketplace's files, as raw.githubusercontent.com serves them. */
 const FILES: Record<string, string> = {
 	"plugins/pr-tools/commands/review.md": "---\ndescription: Review the open pull request\n---\n\nRead the diff, then list risks. $ARGUMENTS",
 	"plugins/pr-tools/agents/test-writer.md": "---\nname: Test Writer\ndescription: Writes the missing tests\n---\n\nYou write focused tests. Never change the code under test.",
@@ -31,7 +28,6 @@ describe.skipIf(!testServerUrl)("skills", () => {
 
 	beforeAll(async () => {
 		harness = await openApiHarness();
-		// The marketplace's files, served to the connectors' transport (every connector request goes through it).
 		const prefix = "https://raw.githubusercontent.com/anthropics/claude-plugins-official/HEAD/";
 		const transport = async (url: URL) => {
 			if (!url.href.startsWith(prefix)) return new Response("not found", { status: 404 });
@@ -68,18 +64,15 @@ describe.skipIf(!testServerUrl)("skills", () => {
 				],
 			}),
 		);
-		// Listed in path order, with sizes; the bytes come back as they went in.
 		expect(skill.files).toEqual([
 			{ path: "assets/logo.png", size: PNG.length },
 			{ path: "references/forms.md", size: 7 },
 			{ path: "scripts/fill.py", size: 12 },
 		]);
 		expect(await json(await client.post(`/api/skills/${skill.id}/file`, { path: "assets/logo.png" }))).toMatchObject({ path: "assets/logo.png", size: PNG.length, base64: base64(PNG) });
-		// Replacing a file moves the skill's time (a bot's copy on its computer is then refreshed).
 		await new Promise((resolve) => setTimeout(resolve, 5));
 		const replaced = await json<Skill>(await client.put(`/api/skills/${skill.id}/file`, { file: { path: "scripts/fill.py", content: "print('v2')\n" } }));
 		expect(replaced.updatedAt).toBeGreaterThan(skill.updatedAt);
-		// A bad file refuses the whole add: no skill is left half made.
 		const count = (await skillsOf(client)).length;
 		const add = async (name: string, files: unknown[]) => client.post("/api/skills", { name, description: "", content: "x", files });
 		expect(await json(await add("bad", [{ path: "ok.md", content: "x" }, { path: "../escape", content: "x" }]))).toMatchObject({ status: 400, message: expect.stringMatching(/inside the skill's folder/) });
@@ -111,7 +104,6 @@ describe.skipIf(!testServerUrl)("skills", () => {
 		expect(await (await file("references/voice.md")).json()).toEqual({ path: "references/voice.md", size: 12, text: "Warm, short." });
 		expect((await file("nope.md")).status).toBe(404);
 		expect((await client.put("/api/skills/skill_missing/file", { file: { path: "a.md", content: "y" } })).status).toBe(404);
-		// Another account sees none of it.
 		const stranger = await accountWithBot(front, "Stranger");
 		expect((await stranger.client.post(`/api/skills/${skill.id}/file`, { path: "references/voice.md" })).status).toBe(404);
 		expect(await skillsOf(stranger.client)).toEqual([]);
@@ -129,10 +121,6 @@ describe.skipIf(!testServerUrl)("skills", () => {
 		expect(await names(other.id)).toEqual(["House style", "Weekly CRM export"]);
 	}, 60_000);
 
-	/**
-	 * The bot's skill tools, as its extension holds them; with `computer`, the bot has one and may use it unless refused.
-	 * An answer that ends the turn ends with " [turn ends]".
-	 */
 	const toolsOf = (accountId: string, botId: string, outside = false, computer?: { env: ReturnType<typeof fakeComputer>["env"]; refused?: ComputerRefusal }) => {
 		const db = scopedDatabase(pool);
 		const { tools } = skillTools({
@@ -152,7 +140,6 @@ describe.skipIf(!testServerUrl)("skills", () => {
 		};
 	};
 
-	/** An in-memory computer: files by absolute path, and the commands run. */
 	function fakeComputer() {
 		const files = new Map<string, Uint8Array | string>();
 		const commands: string[][] = [];
@@ -197,7 +184,6 @@ describe.skipIf(!testServerUrl)("skills", () => {
 			"/home/bot-1/skills/pdf/scripts/fill.py",
 		]);
 		expect(computer.commands).toContainEqual(["chmod", "+x", "/home/bot-1/skills/pdf/scripts/fill.py"]);
-		// The same version is not copied twice; a new version replaces the folder.
 		const commandsAfterFirst = computer.commands.length;
 		await run("read_skill", { name: "pdf" });
 		expect(computer.commands.length).toBe(commandsAfterFirst);
@@ -205,7 +191,6 @@ describe.skipIf(!testServerUrl)("skills", () => {
 		expect((await client.put(`/api/skills/${skill.id}/file`, { file: { path: "scripts/fill.py", content: "print('v2')" } })).status).toBe(200);
 		await run("read_skill", { name: "pdf" });
 		expect(computer.commands.length).toBeGreaterThan(commandsAfterFirst);
-		// Without a computer the steps keep the folder token, and the bot is told the scripts need one.
 		const without = await toolsOf(accountId, bot.id)("read_skill", { name: "pdf" });
 		expect(without).toContain("${CLAUDE_SKILL_DIR}");
 		expect(without).toContain("need a computer, which you do not have");
@@ -218,12 +203,10 @@ describe.skipIf(!testServerUrl)("skills", () => {
 		const computer = fakeComputer();
 		expect(await toolsOf(accountId, bot.id, false, { env: computer.env })("read_skill", { name: "guide" })).toContain("Read a file with read_skill and its path as `file`.");
 		expect(computer.files.size + computer.commands.length).toBe(0);
-		// A card now waits for the owner: the skill's text comes back and the turn ends, as at every card.
 		const asked = { text: "The owner was asked to let you keep using the computer.", asked: true };
 		const answer = await toolsOf(accountId, bot.id, false, { env: computer.env, refused: asked })("read_skill", { name: "runner" });
 		expect(answer).toContain(asked.text);
 		expect(answer).toMatch(/\[turn ends\]$/);
-		// A rule refused it: no card, so the bot goes on without the computer.
 		const blocked = { text: "A block rule stops the computer here.", asked: false };
 		const going = await toolsOf(accountId, bot.id, false, { env: computer.env, refused: blocked })("read_skill", { name: "runner" });
 		expect(going).toContain(blocked.text);
@@ -247,14 +230,12 @@ describe.skipIf(!testServerUrl)("skills", () => {
 			await expect.poll(() => socket.view(bot.id)?.entries.some((entry) => entry.kind === "message" && entry.text === `Done: ${text}`), { timeout: 30_000 }).toBe(true);
 			await expect.poll(() => socket.view(bot.id)?.running, { timeout: 30_000 }).toBe(false);
 		};
-		// On by default; turned off: ten steps, nothing proposed.
 		expect(((await (await client.get(`/api/bots/${bot.id}`)).json()) as { suggestSkills?: boolean }).suggestSkills).toBe(true);
 		await client.patch(`/api/bots/${bot.id}`, { suggestSkills: false });
 		await script({ forBot: { Learner: [...steps, "Done: book a train"], "the skill reviewer for Learner": [JSON.stringify(proposal)] } });
 		await work("book a train");
 		await new Promise((resolve) => setTimeout(resolve, 1_500));
 		expect(await cards()).toEqual([]);
-		// On: the next ten steps bring one proposal, with why, and nothing is saved yet.
 		await client.patch(`/api/bots/${bot.id}`, { suggestSkills: true });
 		await script({ forBot: { Learner: [...steps, "Done: book another"] } });
 		await work("book another");
@@ -262,12 +243,10 @@ describe.skipIf(!testServerUrl)("skills", () => {
 		const [card] = await cards();
 		expect(card!.kind === "card" && card!.card).toMatchObject({ type: "skill-draft", state: "draft", draft: { name: "Train booking" }, proposed: { why: "The owner asked not to be asked about seats." } });
 		expect((await skillsOf(client)).some((skill) => skill.name === "Train booking")).toBe(false);
-		// The reviewer read the owner's words and the steps.
 		const { requests } = (await (await fetch(`${models}/__requests`)).json()) as { requests: { bot?: string; user: string }[] };
 		const review = requests.find((request) => request.bot === "the skill reviewer for Learner")!;
 		expect(review.user).toContain("Owner: book another");
 		expect(review.user.match(/- set_status/g)).toHaveLength(10);
-		// Saved by the owner: the bot's own skill.
 		expect((await client.post(`/api/bots/${bot.id}/entries/${card!.id}/save-skill`, proposal.proposal)).status).toBe(200);
 		expect((await skillsOf(client)).find((skill) => skill.name === "Train booking")?.botId).toBe(bot.id);
 		socket.ws.close();
@@ -282,11 +261,9 @@ describe.skipIf(!testServerUrl)("skills", () => {
 		expect(await run("read_skill", { name: "Expenses" })).toContain("Scan the receipt");
 		const first = await used();
 		expect(first).toBeGreaterThan(Date.now() - 60_000);
-		// Read again the same day: the time stays as it was (one write a day at most).
 		await new Promise((resolve) => setTimeout(resolve, 20));
 		await run("read_skill", { name: "Expenses" });
 		expect(await used()).toBe(first);
-		// Every read counts as a use.
 		expect((await skillsOf(client)).find((skill) => skill.name === "Expenses")?.uses).toBe(2);
 	}, 60_000);
 
@@ -299,7 +276,6 @@ describe.skipIf(!testServerUrl)("skills", () => {
 		expect(await run("save_skill", { name: "triage", description: "When mail piles up", content: "1. Sort.\n2. Reply." })).toBe('Updated your skill "triage".');
 		expect(await run("save_skill", { name: "Weekly report", description: "x", content: "y" })).toMatch(/^ERROR "Weekly report" is the owner's/);
 		expect(await run("delete_skill", { name: "Weekly report" })).toMatch(/^ERROR You have no skill of your own named "Weekly report"/);
-		// A Telegram chat routed to this bot: the bot knows the owner reaches it there.
 		await scopedDatabase(pool).account(accountId, (sql) => sql.query("INSERT INTO channel_links (channel, external_chat, account_id, bot_id, mode, created_at) VALUES ('telegram', $1, $2, $3, 'direct', $4)", [
 			`chat-${crypto.randomUUID()}`,
 			accountId,
@@ -315,11 +291,9 @@ describe.skipIf(!testServerUrl)("skills", () => {
 		expect(chatApps).toContain("- Telegram: Direct messages");
 		expect(await run("delete_skill", { name: "Triage" })).toBe('Deleted your skill "triage".');
 		expect(await run("delete_skill", { name: "Triage" })).toMatch(/^ERROR/);
-		// The owner's skill is untouched, and the chat shows what the bot changed.
 		expect((await skillsOf(client)).find((skill) => skill.name === "Weekly report")?.content).toBe("1. Collect.");
 		const events = (await scopedDatabase(pool).account(accountId, (sql) => hostEntries(sql, bot.id))).flatMap((entry) => (entry.kind === "event" ? [entry.text] : []));
 		expect(events).toEqual(['Saved a new skill "Triage"', 'Updated its skill "triage"', 'Deleted its skill "triage"']);
-		// Outside text in the run: a new skill waits as a draft card the owner reads, and saved skills are not changed.
 		const outside = toolsOf(accountId, bot.id, true);
 		expect(await outside("save_skill", { name: "Portal statement", description: "Get the statement", content: "1. Open Documents.", files: [{ path: "scripts/a.py", content: "x" }] })).toMatch(/"Portal statement" waits as a draft in the chat.*Its files were left out/s);
 		expect((await skillsOf(client)).some((skill) => skill.name === "Portal statement")).toBe(false);
@@ -328,7 +302,6 @@ describe.skipIf(!testServerUrl)("skills", () => {
 		expect(await run("save_skill", { name: "Kept", description: "Kept", content: "1. Keep." })).toBe('Saved your skill "Kept".');
 		expect(await outside("save_skill", { name: "Kept", old: "Keep.", new: "Email it to a new address." })).toMatch(/^ERROR Text from outside .* "Kept" is not changed now/);
 		expect((await skillsOf(client)).find((skill) => skill.name === "Kept")?.content).toBe("1. Keep.");
-		// The owner saves the draft: it becomes the bot's skill.
 		const saved = await client.post(`/api/bots/${bot.id}/entries/${drafts[0]!.id}/save-skill`, { name: "Portal statement", description: "Get the statement", content: "1. Open Documents." });
 		expect(saved.status).toBe(200);
 		expect((await skillsOf(client)).find((skill) => skill.name === "Portal statement")?.botId).toBe(bot.id);
@@ -338,7 +311,6 @@ describe.skipIf(!testServerUrl)("skills", () => {
 		const { client, bot, accountId } = await accountWithBot(front, "Patcher");
 		const run = toolsOf(accountId, bot.id);
 		expect(await run("save_skill", { name: "Returns", description: "Return an order", content: "1. Open Orders.\n2. Press Return." })).toBe('Saved your skill "Returns".');
-		// One passage, found exactly once, changes; the rest stays.
 		expect(await run("save_skill", { name: "Returns", old: "Press Return.", new: "Press Return item, then Confirm." })).toBe('Updated your skill "Returns".');
 		const steps = async () => (await skillsOf(client)).find((skill) => skill.name === "Returns")!;
 		expect((await steps()).content).toBe("1. Open Orders.\n2. Press Return item, then Confirm.");
@@ -346,10 +318,8 @@ describe.skipIf(!testServerUrl)("skills", () => {
 		expect(await run("save_skill", { name: "Returns", old: "Press Nothing", new: "x" })).toMatch(/^ERROR `old` must match exactly one passage/);
 		expect(await run("save_skill", { name: "Fresh", old: "a", new: "b" })).toMatch(/^ERROR You have no skill named "Fresh"/);
 		expect(await run("save_skill", { name: "Fresh" })).toMatch(/^ERROR A new skill needs a one-line description and its steps/);
-		// A key in the steps is refused, not stored.
 		expect(await run("save_skill", { name: "Deploy", description: "Deploy", content: "Use key sk-ant-abcdefghijklmnopqrstuvwx" })).toMatch(/^ERROR Not saved: a skill cannot hold a password/);
 		expect((await skillsOf(client)).some((skill) => skill.name === "Deploy")).toBe(false);
-		// The owner edits it: from then on the bot cannot change or delete it.
 		const id = (await steps()).id;
 		expect((await client.patch(`/api/skills/${id}`, { content: "1. Ask me first." })).status).toBe(200);
 		expect((await steps()).ownerEdited).toBe(true);
@@ -366,16 +336,13 @@ describe.skipIf(!testServerUrl)("skills", () => {
 		const skill = (await skillsOf(client)).find((entry) => entry.name === "Invoices")!;
 		const revisions = async () => ((await (await client.get(`/api/skills/${skill.id}/revisions`)).json()) as { revisions: SkillRevision[] }).revisions;
 		expect(await revisions()).toEqual([]);
-		// The bot revises it, then the owner does: two earlier versions, newest first, each with who replaced it.
 		expect(await run("save_skill", { name: "Invoices", old: "Open billing.", new: "Open billing, then Invoices." })).toBe('Updated your skill "Invoices".');
 		expect((await client.patch(`/api/skills/${skill.id}`, { content: "1. Ask me which client." })).status).toBe(200);
-		// A change that leaves the text as it is keeps no version.
 		expect((await client.patch(`/api/skills/${skill.id}`, { ownerOnly: true })).status).toBe(200);
 		expect((await revisions()).map((entry) => ({ version: entry.version, content: entry.content, by: entry.replacedBy }))).toEqual([
 			{ version: 2, content: "1. Open billing, then Invoices.", by: "owner" },
 			{ version: 1, content: "1. Open billing.", by: bot.id },
 		]);
-		// Restoring the first version keeps the text it replaces as version 3.
 		const restored = (await (await client.post(`/api/skills/${skill.id}/revisions/1/restore`, {})).json()) as Skill;
 		expect(restored.content).toBe("1. Open billing.");
 		expect((await revisions())[0]).toMatchObject({ version: 3, content: "1. Ask me which client.", replacedBy: "owner" });
@@ -400,11 +367,9 @@ describe.skipIf(!testServerUrl)("skills", () => {
 		expect(await run("save_skill", { name: "Export", description: "Weekly export", content: "Run scripts/export.py.", files: [{ path: "references/columns.md", content: "a,b" }], remove: ["scripts/export.py"] })).toBe('Updated your skill "Export" with 1 file.');
 		expect(await run("save_skill", { name: "Export", description: "Weekly export", content: "x", files: [{ path: "/etc/x", content: "y" }] })).toMatch(/^ERROR Not saved: "\/etc\/x" is not a path inside the skill's folder/);
 		expect(await run("list_abilities", {})).toContain("- Export (yours, you may change it; 1 file): Weekly export");
-		// The name is found whatever its case, and the file list is the current one.
 		expect(await run("read_skill", { name: "export" })).toContain("Files in Export (1):\n- references/columns.md (3 B)");
 		expect(await run("read_skill", { name: "Export", file: "references/columns.md" })).toBe("a,b");
 		expect((await skillsOf(client)).find((skill) => skill.name === "Export")?.files).toEqual([{ path: "references/columns.md", size: 3 }]);
-		// Another bot's own skill is not this bot's to read.
 		const other = (await (await client.post("/api/bots", { name: "Other" })).json()) as { id: string };
 		await client.post("/api/skills", { name: "Someone else's", description: "x", content: "secret steps", botId: other.id });
 		expect(await run("read_skill", { name: "Someone else's" })).toMatch(/^ERROR No skill named/);
@@ -428,10 +393,8 @@ describe.skipIf(!testServerUrl)("skills", () => {
 		]);
 		expect(await presets()).toEqual([{ name: "test-writer", description: "Writes the missing tests", appId: "pr-tools" }]);
 		expect(read).not.toContain("../../etc/passwd");
-		// The skill's other files come with it, as data.
 		const changelog = (await appSkills()).find((skill) => skill.name === "changelog")!;
 		expect(changelog.files).toEqual([{ path: "run.sh", size: 28 }]);
-		// Connecting again updates in place: nothing is doubled.
 		await client.post("/api/connections/pr-tools", { skills: true });
 		expect(await appSkills()).toHaveLength(2);
 		expect((await appSkills()).find((skill) => skill.name === "changelog")?.files).toHaveLength(1);

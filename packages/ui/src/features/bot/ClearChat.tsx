@@ -1,5 +1,3 @@
-// Clear conversation: a fresh start for one bot. The chat empties and the bot's context begins again; what it has
-// learned (notes, skills, files) and how it is set up stay.
 import type { Bot } from "@bots/protocol";
 import { useState } from "react";
 import { Button } from "../../primitives/Button.tsx";

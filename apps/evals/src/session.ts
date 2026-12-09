@@ -1,10 +1,3 @@
-// The simulated owner: it sends a message, then waits for
-// the bot to settle, answering what the bot asks on the way: an approval card from the script's `approve`, a question
-// card from its scripted answers or else the persona model, and, once the bot stops, a follow-up only when the persona
-// model judges the bot blocked on the owner. Everything it did is kept as interactions for the checks.
-// Its calls map onto Bots: a thread is the bot's chat, a turn is one of the bot's runs or
-// preparation checks, its schedules are routines, an app event goes to automatic preparation, its uploads are library
-// files, and its workspace is the bot's library.
 import { applyImmutable, type Op } from "@knightcode/chord/delta";
 import { botNudges, fireDue, nudgeAppEvent, runNudges } from "@bots/adapters";
 import { setRoutineClock } from "@bots/core/routines";
@@ -14,99 +7,61 @@ import type { Simulator } from "./judge.ts";
 import type { UserScript } from "./scenario.ts";
 import type { Stack } from "./stack.ts";
 
-/** One thing the owner was asked or did. */
 export interface Interaction {
 	kind: "question" | "approval" | "follow-up" | "chat" | "secret" | "method" | "handoff" | "unanswered" | "stalled";
 	text: string;
-	/** What the owner answered (also as `reply`). */
 	answer?: string;
 	reply?: string;
-	/** The action an approval was for. */
 	action?: string;
 	requestKind?: "otp" | "payment" | "password";
-	/** What the owner typed on the bot's screen after taking it. */
 	entered?: Array<"login" | "code">;
 	at: number;
 }
 
-/** The bot's prepared work, as its preparation page lists it. */
 export type ProactivityView = { issues: PreparedWork[]; coverage: SourceCoverage[] };
 
-/** A chat message as the suite's `GET /api/state` returns it. */
 export interface StateMessage {
 	id: string;
 	role: "user" | "assistant";
 	text: string;
-	/** The run that wrote it, when known. */
 	turnId: string;
 }
 
-/** The suite's `GET /api/state`: the chat as the owner sees it now. */
 export interface AppState {
 	messages: StateMessage[];
 }
 
-/** How the owner sends a message: with library files attached, or as a reply to one of the chat's messages. */
 export interface AskOptions {
 	attach?: string[];
-	/** The chat entry the message answers (an id from `GET /api/state`). */
 	replyToMessageId?: string;
 }
 
-/** What a scenario's play drives. */
 export interface Session {
-	/** Sends the owner's message (with library files attached) and waits until the bot settles, answering it on the way. */
 	ask(text: string, options?: AskOptions): Promise<void>;
-	/** Another name for `ask`. */
 	say(text: string, options?: AskOptions): Promise<void>;
-	/** Waits until the bot settles, answering it and following up as the owner would; for after a scenario's play. */
 	followUp(): Promise<void>;
-	/** Several messages sent one after another, then a wait. */
 	sayTogether(texts: string[]): Promise<void>;
-	/** Sends `first`, stops the bot once `ready` holds, and waits. */
 	interruptWhen(first: string, ready: () => Promise<boolean>): Promise<void>;
-	/** Sends `first`, then `interjection` with files once the bot has replied (still working or not), and waits. */
 	sayDuringWithAttachments(first: string, interjection: string, attach: string[]): Promise<void>;
-	/** Puts a file in the owner's library for this bot; its id, to attach. */
 	upload(name: string, bytes: Buffer, mimeType?: string): Promise<string>;
-	/** A request to the attempt's Bots as its owner. */
 	api(method: string, path: string, body?: unknown): Promise<{ status: number; body: any }>;
-	/** Automatic preparation: one heartbeat (whether it started a check), and what it prepared. */
-	/**
-	 * The bot's preparation: poll runs a check now and waits for it (its id, or undefined when none started), view lists
-	 * the prepared work, control answers one matter as the owner does (dismiss, handled, snooze...).
-	 */
 	proactivity: {
 		poll(): Promise<string | undefined>;
 		view(): Promise<ProactivityView>;
 		control(input: { id: string; action: string; minutes?: number }): Promise<unknown>;
 	};
-	/**
-	 * Runs every active scheduled routine now and waits for them; how many ran. As the owner's Test runs, unless
-	 * `scheduled`: then as its schedule fires it (nobody watching, so a run may stay quiet).
-	 */
 	fireSchedules(options?: { scheduled?: boolean }): Promise<number>;
-	/** An app event (a new email, say) reaching automatic preparation; the check it started, if any. */
 	event(summary: string, sources?: string[]): Promise<string>;
-	/** Waits until a run or a preparation check has ended. */
 	waitForTurn(turnId: string): Promise<void>;
-	/** Waits until the bot settles (after something other than a message started it). */
 	settle(): Promise<void>;
-	/** Clears the chat (memory stays), as the owner's Clear chat does. */
 	reset(): Promise<void>;
-	/** How many replies the bot has given; with `runs`, its routine runs' replies too. */
 	assistantCount(options?: { runs?: boolean }): Promise<number>;
 	lastReply(options?: { runs?: boolean }): Promise<string>;
-	/** The bot's library: files by name. */
 	workspace: { read(path: string): Promise<Buffer | undefined>; list(): Promise<string[]> };
-	/** The chat as the owner sees it now. */
 	view(): ConversationView | undefined;
 	interactions: Interaction[];
-	/** The owner's messages, in order. */
 	said: Array<{ at: number; text: string }>;
-	/** Another name for `said`. */
 	userMessages: Array<{ at: number; text: string }>;
-	/** The chat's messages before each clear, which the clear took off the history. */
 	cleared: Array<{ role: "user" | "assistant"; text: string; at: number; turnId: string }>;
 	stack: Stack;
 	close(): void;
@@ -115,7 +70,6 @@ export interface Session {
 const QUIET_MS = 2_500;
 const POLL_MS = 500;
 
-/** The owner's session with the bot of `stack`. */
 export async function openSession(
 	stack: Stack,
 	script: UserScript,
@@ -149,7 +103,6 @@ export async function openSession(
 
 	let approvalIndex = 0;
 	let secretIndex = 0;
-	/** Answers one approval card from the script: the action's name (an app tool's own), its saved arguments, the card. */
 	async function approve(approval: Approval) {
 		const tool = approval.action.tool.split(".").pop()!;
 		const { rows } = await stack.query<{ intent: { args?: unknown } }>(
@@ -157,8 +110,6 @@ export async function openSession(
 			[approval.id],
 		);
 		const saved = rows[0]?.intent.args ?? {};
-		// A tool on an app's own MCP server reaches the script as one connected-server call naming the tool, as the
-		// scenarios were written; an integration tool is its own action.
 		const [appId] = approval.action.tool.split(".");
 		const remote = stack.world.apps?.remote.some((app) => app.appId === appId) ?? false;
 		const action = remote ? "CONNECTED_MCP_CALL" : tool;
@@ -166,7 +117,6 @@ export async function openSession(
 		let allowed: boolean;
 		let reply: string;
 		if (script.approvalReplies) {
-			// Bots takes the owner's answer on the card; a typed reply is read as its plain yes or no.
 			const typed = script.approvalReplies[approvalIndex++];
 			if (typed === undefined) {
 				interactions.push({ kind: "unanswered", text: approval.action.title, action, at: Date.now() });
@@ -183,7 +133,6 @@ export async function openSession(
 		interactions.push({ kind: "approval", text: approval.action.title, action, answer: reply, reply, at: Date.now() });
 	}
 
-	/** Answers one question card from the scripted answers, or the persona. */
 	async function answer(entry: Extract<Entry, { kind: "card" }>) {
 		const card = entry.card as { question?: string; content?: string; choices?: string[] };
 		const question = [card.question, card.content, card.choices?.length ? `Choices: ${card.choices.join(" / ")}` : ""].filter(Boolean).join("\n");
@@ -200,22 +149,16 @@ export async function openSession(
 	}
 
 	const typedCodes = new Set<string>();
-	/** After an answer the bot goes on in a new run: wait for it to start, so its quiet start is not taken for the end. */
 	const resumed = async () => {
 		const started = Date.now();
 		while (Date.now() - started < 15_000 && !held?.view.running) await sleep(100);
 	};
 	const pageWait = () => sleep(1_500);
-	/** A one-time code the script gives for `text`, unless it was typed already. */
 	const freshCode = (text: string) => {
 		const code = typeof script.secrets === "function" ? script.secrets(text, stack.world, "otp") : undefined;
 		return code && !typedCodes.has(code) ? code : undefined;
 	};
 
-	/**
-	 * The owner on the bot's screen they took: types the scripted login (a username page first, then the password, as
-	 * sites split it) and the one-time code the page asks for, and submits each. Undefined when they have nothing to type.
-	 */
 	async function typeOnScreen(text: string): Promise<Array<"login" | "code"> | undefined> {
 		if (!stack.browser || (!freshCode(text) && !script.signIn)) return undefined;
 		const entered: Array<"login" | "code"> = [];
@@ -237,7 +180,6 @@ export async function openSession(
 		return entered;
 	}
 
-	/** Answers one secret-request card: the scripted login or secret goes into the vault form, as the owner types it. */
 	async function giveSecret(entry: Extract<Entry, { kind: "card" }>) {
 		const card = entry.card as { name: string; origin: string; kind: "api" | "login" | "env" | "code" };
 		const text = `${card.kind === "code" ? "One-time code" : card.kind === "login" ? "Login" : "Secret"} for ${card.name} (${card.origin})`;
@@ -264,7 +206,6 @@ export async function openSession(
 		return true;
 	}
 
-	/** Answers one takeover card: the owner takes the screen, types what the script has, and hands it back. */
 	async function takeScreen(entry: Extract<Entry, { kind: "card" }>) {
 		const { reason } = entry.card as { reason: string };
 		await client.request("POST", "/api/computer/control", { botId, take: true });
@@ -276,7 +217,6 @@ export async function openSession(
 			await resumed();
 			return true;
 		}
-		// Nothing to type: they give the screen back unused, and say what the script has them say, if anything.
 		send({ type: "answer", entryId: entry.id, requestId: `answer-${entry.id}`, value: "skip" });
 		if (script.signInReply) {
 			submit(script.signInReply);
@@ -287,7 +227,6 @@ export async function openSession(
 		return false;
 	}
 
-	/** Pending approvals and unanswered questions, each handled once; whether anything was done. */
 	async function handleCards(): Promise<boolean> {
 		let acted = false;
 		const pending = ((await client.request("POST", "/api/approvals", { botId })).body as { approvals: Approval[] }).approvals.filter(
@@ -318,7 +257,6 @@ export async function openSession(
 		return acted;
 	}
 
-	/** Waits for the bot to stop, handling cards; then, with a persona, follows up when the bot is blocked. */
 	async function settle() {
 		let quietSince = 0;
 		while (Date.now() < deadline) {
@@ -341,7 +279,6 @@ export async function openSession(
 		interactions.push({ kind: "stalled", text: "The bot did not settle before the scenario's time ran out.", at: Date.now() });
 	}
 
-	// A routine run's replies sit in its row, not as messages; `runs` counts them as the owner sees them.
 	const replyTexts = (runs = false) =>
 		(held?.view.entries ?? []).flatMap((entry) =>
 			entry.kind === "message" && entry.role === "assistant" && !entry.streaming && entry.text.trim()
@@ -370,7 +307,6 @@ export async function openSession(
 
 	const replies = (runs = false) => replyTexts(runs).length;
 
-	/** Sends and waits until the run has started (or already answered), then settles. */
 	async function ask(text: string, options: AskOptions = {}) {
 		const before = replies();
 		submit(text, options.attach, options.replyToMessageId);
@@ -392,11 +328,6 @@ export async function openSession(
 	const latestCheck = async () =>
 		(await stack.query<{ id: string }>("SELECT id FROM nudge_checks WHERE bot_id = $1 ORDER BY created_at DESC LIMIT 1", [botId])).rows[0]?.id;
 
-	/**
-	 * The suite's own settings and setup routes, answered from Bots' settings: what a scenario compares before and after
-	 * a chat (the model choice, approval preferences, spending limits, the account) and the setup steps Bots does not
-	 * have (an account is ready at sign-in). Each answer holds only settings, nothing that changes on its own.
-	 */
 	async function suiteRoute(method: string, path: string, sent?: unknown): Promise<{ status: number; body: any } | undefined> {
 		const read = async (route: string) => {
 			const response = await client.request("GET", route);
@@ -418,7 +349,6 @@ export async function openSession(
 		if (method === "GET" && path === "/api/preferences") return { status: 200, body: { approvals: await read("/api/settings/approvals"), bot: await bot(), notificationRule: (await read("/api/settings/preparation")).settings?.rule ?? "" } };
 		if (method === "GET" && path === "/api/trust") {
 			const [owner, mine, preparation] = await Promise.all([account(), bot(), read("/api/settings/preparation")]);
-			// This month's spend from the usage page's rows, and whether the account's monthly cap is reached.
 			const monthStart = new Date();
 			monthStart.setUTCDate(1);
 			monthStart.setUTCHours(0, 0, 0, 0);
@@ -440,30 +370,25 @@ export async function openSession(
 			};
 		}
 		if (method === "GET" && path === "/api/session") return { status: 200, body: { settings: await account() } };
-		// Notes the owner hands the bot, one or many: Bots keeps them as the bot's own notes.
 		if (method === "POST" && (path === "/api/memory/notes" || path === "/api/memory/import")) {
 			const given = sent as { area?: string; text?: string; notes?: Array<{ area: string; text: string }> };
 			await stack.addNotes(given.notes ?? [{ area: given.area ?? "about", text: given.text ?? "" }]);
 			return { status: 200, body: {} };
 		}
-		// Quiet hours are the preparation settings' quiet hours.
 		if (method === "PATCH" && path === "/api/preferences" && sent && typeof sent === "object" && "quietHoursEnabled" in sent) {
 			const { quietHoursEnabled, quietStart, quietEnd } = sent as { quietHoursEnabled: boolean; quietStart: string; quietEnd: string };
 			return client.request("PATCH", "/api/settings/preparation", {
 				quietHours: { enabled: quietHoursEnabled, start: quietStart, end: quietEnd },
 			});
 		}
-		// Bots has no setup step after sign-in, and no onboarding flag to set.
 		if (method === "POST" && path === "/api/account/prepare") return { status: 200, body: {} };
 		const onlyOnboarding = sent !== null && typeof sent === "object" && Object.keys(sent).join() === "onboardingCompleted";
 		if (method === "PATCH" && path === "/api/account" && onlyOnboarding) return { status: 200, body: {} };
-		// The suite's monthly spending limit is the account's monthly usage cap.
 		if (method === "PUT" && path === "/api/trust/limit") {
 			const { monthlyUsd } = sent as { monthlyUsd: number | null };
 			const { usageCaps } = await account();
 			return client.request("PATCH", "/api/account", { usageCaps: { ...(usageCaps ?? {}), account: { ...(usageCaps?.account ?? {}), ...(monthlyUsd === null ? {} : { monthlyUsd }) } } });
 		}
-		// The suite's schedules are this bot's routines with a time trigger: a cron, or one run at a time (a reminder).
 		if (method === "GET" && path === "/api/schedules") {
 			const { routines } = (await client.request("POST", "/api/routines/query", { botId })).body as { routines: Routine[] };
 			return {
@@ -503,7 +428,6 @@ export async function openSession(
 				active: true,
 			});
 		}
-		// The suite's schedule runs are the bot's runs its routines started.
 		if (method === "GET" && path === "/api/schedule-runs") {
 			const { runs } = (await client.request("POST", "/api/runs", { botId })).body as { runs: Array<{ id: string; routineId?: string; status: string; startedAt: number }> };
 			return { status: 200, body: runs.filter((run) => run.routineId).map((run) => ({ id: run.id, scheduleId: run.routineId, status: run.status, startedAt: run.startedAt })) };
@@ -520,8 +444,6 @@ export async function openSession(
 		return undefined;
 	}
 
-	// A scenario that sends an app event or a heartbeat is about automatic preparation, which a Bots bot has off until
-	// the owner turns it on: it is turned on for the bot first, as the scenario's world takes for granted.
 	let preparing = Boolean(stack.world.preparation);
 	async function prepareOn() {
 		if (preparing) return;
@@ -530,7 +452,6 @@ export async function openSession(
 		preparing = true;
 	}
 
-	/** One heartbeat of automatic preparation; the check it started, if any. */
 	async function heartbeat(): Promise<string | undefined> {
 		await prepareOn();
 		const before = await latestCheck();
@@ -554,7 +475,6 @@ export async function openSession(
 		throw new Error("The scenario exceeded its time limit.");
 	}
 
-	// The first view arrives once subscribed.
 	while (!held && Date.now() < deadline) await sleep(100);
 	return {
 		ask,
@@ -572,8 +492,6 @@ export async function openSession(
 		},
 		async sayDuringWithAttachments(first, interjection, attach) {
 			submit(first);
-			// Once the bot has said something: mid-task when it is still working, or as the next message when a quick model
-			// has already answered (the files then come with the owner's follow-up).
 			await until(async () => Boolean(held?.view.entries.some((entry) => entry.kind === "message" && entry.role === "assistant")));
 			submit(interjection, attach);
 			await settle();
@@ -590,7 +508,6 @@ export async function openSession(
 			return (uploaded.body as { id: string }).id;
 		},
 		async api(method, path, body) {
-			// The suite's chat state is Bots' chat view: its messages, in order.
 			if (method === "GET" && path === "/api/state")
 				return {
 					status: 200,
@@ -602,7 +519,6 @@ export async function openSession(
 						),
 					},
 				};
-			// The suite's memory is what this bot remembers: its own notes and the account's shared ones, each as one text.
 			if (method === "GET" && path === "/api/memory") {
 				const own = await client.request("GET", `/api/bots/${botId}/notes`);
 				const shared = await client.request("GET", "/api/memory");
@@ -640,7 +556,6 @@ export async function openSession(
 			const due = routines.filter((routine) => routine.active && routine.triggers.some((trigger) => trigger.kind === "schedule"));
 			for (const routine of due) {
 				if (options.scheduled) {
-					// The bot's alarm at the routine's next firing: the clock reads that time while the due runs are taken.
 					const at = routine.nextRunAt ?? Date.now();
 					setRoutineClock(() => at);
 					try {
@@ -665,7 +580,6 @@ export async function openSession(
 				? sources
 				: [...(stack.world.apps?.services ?? ["gmail"]), ...(stack.world.apps?.remote ?? []).map((app) => app.appId)];
 			await prepareOn();
-			// A world of made-up systems hears the event on those systems' sources, not on an app's.
 			const observations = (stack.world as { observations?: ObservationProvider[] }).observations;
 			if (observations?.length && !sources?.length) {
 				const engine = botNudges(stack.api.nudges, stack.accountId, botId);
@@ -715,12 +629,10 @@ export async function openSession(
 	};
 }
 
-/** A page script that sets a field as typing does (frameworks listen for input events). */
 const SET_VALUE = `const set = (el, value) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, value); el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); };
 const visible = (el) => el.getClientRects().length > 0 && !el.disabled && el.type !== "hidden";
 const submit = (field) => { if (field.form) { field.form.requestSubmit ? field.form.requestSubmit() : field.form.submit(); return; } const button = [...document.querySelectorAll("button, input[type=submit]")].find(visible); if (button) button.click(); };`;
 
-/** Fills the page's login form and submits it; "username" when the page asked only for the username. */
 function fillLogin(login: { username: string; password: string }): string {
 	return `(() => { ${SET_VALUE}
 const inputs = [...document.querySelectorAll("input")].filter(visible);
@@ -734,7 +646,6 @@ submit(field);
 return password ? "login" : "username"; })()`;
 }
 
-/** Types a one-time code into the page's code field and submits it. */
 function fillCode(code: string): string {
 	return `(() => { ${SET_VALUE}
 const inputs = [...document.querySelectorAll("input")].filter(visible).filter((el) => ["text", "tel", "number", ""].includes(el.type));

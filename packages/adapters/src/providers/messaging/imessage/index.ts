@@ -1,7 +1,3 @@
-// iMessage, through a BlueBubbles server on the owner's own Mac (an Apple ID signed in to Messages there, ideally one
-// kept for the bots). Settings, Chat apps keeps the server's address and password with the account's credentials and
-// registers a webhook carrying a secret only this account knows; messages to that Apple ID arrive there, and replies
-// go out through the same server. Its chats belong to the account alone: `<account>/<chat guid>`.
 import { randomToken, sha256 } from "@bots/core/auth";
 import {
 	type ChannelDelivery,
@@ -15,11 +11,9 @@ import {
 } from "@bots/core/channels";
 import type { CredentialStore } from "@knightcode/ai";
 
-/** What an account keeps (sealed, as `imessage`). */
 export interface IMessageServer {
 	url: string;
 	password: string;
-	/** The webhook's secret, as its SHA-256. */
 	hookHash: string;
 }
 
@@ -35,12 +29,10 @@ type BlueBubblesEvent = {
 		handle?: { address?: string } | null;
 		chats?: { guid: string; displayName?: string; style?: number }[];
 		attachments?: { guid: string; transferName?: string; mimeType?: string | null; totalBytes?: number }[];
-		/** Set on a voice message recorded in Messages. */
 		isAudioMessage?: boolean;
 	};
 };
 
-/** The server's address with its password, for one API path. */
 const endpoint = (server: { url: string; password: string }, path: string) => {
 	const url = new URL(`${server.url.replace(/\/$/, "")}/api/v1/${path}`);
 	url.searchParams.set("password", server.password);
@@ -53,7 +45,6 @@ export function imessage(edges: {
 	fetch?: typeof fetch;
 }) {
 	const call = edges.fetch ?? fetch;
-	// Kept as a key-type credential whose key is the server's settings, sealed like every other credential.
 	const serverOf = async (accountId: string): Promise<IMessageServer | undefined> => {
 		const stored = (await edges.credentials(accountId).read(KEY)) as { key?: string } | undefined;
 		return stored?.key ? (JSON.parse(stored.key) as IMessageServer) : undefined;
@@ -104,10 +95,6 @@ export function imessage(edges: {
 			const accountId = externalChat.slice(0, externalChat.indexOf("/"));
 			await sendText(accountId, guidOf(externalChat), text);
 		},
-		/**
-		 * Keeps the account's server after checking it answers, and registers the webhook messages arrive at. The
-		 * webhook's address, which holds its secret.
-		 */
 		async connect(accountId: string, input: { url: string; password: string }): Promise<{ webhookUrl: string }> {
 			const url = new URL(input.url.trim());
 			if (url.protocol !== "https:" && url.protocol !== "http:")
@@ -131,20 +118,16 @@ export function imessage(edges: {
 			await edges.credentials(accountId).modify(KEY, async () => ({ type: "api_key", key: JSON.stringify(kept) }));
 			return { webhookUrl };
 		},
-		/** Forgets the account's server. */
 		disconnect: (accountId: string) => edges.credentials(accountId).delete(KEY),
-		/** Whether the account has a server, and its address. */
 		status: async (accountId: string) => {
 			const server = await serverOf(accountId);
 			return server ? { url: server.url } : undefined;
 		},
-		/** The messages a genuine delivery for `accountId` carries; undefined when the secret is wrong (trust boundary). */
 		async verify(accountId: string, secret: string, request: Request): Promise<ChatAppMessage[] | undefined> {
 			const server = await serverOf(accountId).catch(() => undefined);
 			if (!server || server.hookHash !== (await sha256(secret))) return undefined;
 			const event = (await request.json().catch(() => ({}))) as BlueBubblesEvent;
 			const data = event.data;
-			// The server sends each file's details; the file itself is read from it when the bot takes the message.
 			const files = (data?.attachments ?? []).map((attachment): InboundAttachment => ({
 				name: attachment.transferName ?? "iMessage file",
 				mime: attachment.mimeType ?? "application/octet-stream",
@@ -163,7 +146,6 @@ export function imessage(edges: {
 				return [];
 			const chat = data.chats?.[0];
 			if (!chat) return [];
-			// Style 43 is a group; anything else is a one-to-one chat.
 			const group = chat.style === 43;
 			const service = chat.guid.split(";")[0] ?? "iMessage";
 			return [
@@ -176,7 +158,6 @@ export function imessage(edges: {
 					...(data.guid ? { messageId: data.guid } : {}),
 					group,
 					directChat: `${accountId}/${service};-;${data.handle.address}`,
-					// iMessage has no mentions: in a group, "@" anywhere is taken as calling the bot.
 					...(group ? { mentioned: text.includes("@"), ...(chat.displayName ? { title: chat.displayName } : {}) } : {}),
 				},
 			];

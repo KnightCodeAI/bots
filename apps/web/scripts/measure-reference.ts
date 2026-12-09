@@ -1,6 +1,3 @@
-// Measures a running reference UI over its DevTools port: one screenshot plus element boxes and computed styles per
-// screen, theme and viewport. It reads the live DOM only, never the app's files.
-//
 // Run with Node, which strips the types (Bun's WebSocket cannot complete the DevTools handshake):
 //   node apps/web/scripts/measure-reference.ts <capture.json> <out-dir> [cdp-url] [screen-id ...]
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -8,7 +5,6 @@ import { join } from "node:path";
 import { type CDPSession, chromium, type Page } from "@playwright/test";
 import { MASK_COLOR, type MaskBox, type MaskTarget, paintMasksInPage } from "../e2e/reference/masks.ts";
 
-/** One UI action on the running app. Selectors are Playwright locators. */
 export type Step =
 	| { click: string; nth?: number }
 	| { hover: string; nth?: number }
@@ -19,27 +15,20 @@ export type Step =
 
 export type Theme = "dark" | "light";
 
-/** A measured element: a locator, or a locator and which of its matches. */
 export type RefTarget = string | { selector: string; nth: number };
 
 export interface CaptureScreen {
-	/** The screen id the KnightCode reference tests use. */
 	id: string;
 	steps: Step[];
-	/** `ref` name -> element. KnightCode marks its matching element with `data-ref="<name>"`. */
 	refs: Record<string, RefTarget>;
-	/** "full": geometry, styles and pixels; "chrome": only the shared chrome refs and the unmasked region. */
 	match: "full" | "chrome";
-	/** Regions left out of the pixel comparison (avatars, and for "chrome" screens the content area). */
 	mask?: RefTarget[];
 	themes?: Theme[];
 }
 
 export interface Capture {
 	viewports: [number, number][];
-	/** Brings the app back to its home state before each screen. */
 	reset: Step[];
-	/** Switches the app to a theme; `restore` puts the user's setting back at the end. */
 	themes: Record<Theme, Step[]>;
 	restore: Step[];
 	screens: CaptureScreen[];
@@ -78,7 +67,6 @@ const STYLE_KEYS = [
 	"animation",
 ] as const;
 
-/** Captures every screen of `capture` at every viewport and theme into `out/screens` and `out/measurements`. */
 export async function measureReference(options: {
 	cdpUrl: string;
 	capture: string;
@@ -108,7 +96,6 @@ export async function measureReference(options: {
 					const { data } = (await session.send("Page.captureScreenshot", { format: "png" })) as { data: string };
 					writeFileSync(join(options.out, "screens", `${name}.png`), Buffer.from(data, "base64"));
 					const elements = await measureRefs(page, screen.refs);
-					// The same screen with every masked element covered, as the comparison paints KnightCode's side.
 					const targets: MaskTarget[] = (screen.mask ?? []).map((t) => (typeof t === "string" ? { selector: t } : t));
 					const mask = await page.evaluate(paintMasksInPage, {
 						targets,
@@ -134,7 +121,6 @@ export async function measureReference(options: {
 						join(options.out, "measurements", `${name}.json`),
 						`${JSON.stringify(measurement, null, "\t")}\n`,
 					);
-					// The whole visible tree, for building parts no ref names, at the main viewport only (it is large).
 					if (width === capture.viewports[0]?.[0])
 						writeFileSync(
 							join(options.out, "measurements", `${name}.tree.json`),
@@ -152,15 +138,10 @@ export async function measureReference(options: {
 	}
 }
 
-/**
- * Renders the page at `width` x `height` CSS pixels and a device pixel ratio of 1, which is how Playwright renders
- * KnightCode. The reference may zoom its page; that zoom is divided back out.
- */
 async function setViewport(page: Page, session: CDPSession, width: number, height: number): Promise<void> {
 	await session.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
 	await page.waitForTimeout(200);
 	const zoom = await page.evaluate(() => window.devicePixelRatio);
-	// A fractional zoom rounds the window size by a device pixel either way: try the neighbours until it lands exactly.
 	let inner: number[] = [];
 	for (const dw of [0, -1, 1]) {
 		for (const dh of [0, -1, 1]) {
@@ -197,7 +178,6 @@ async function run(page: Page, steps: Step[]): Promise<void> {
 	}
 }
 
-/** Waits for running CSS animations and transitions to finish, so captures are stable. */
 async function settle(page: Page): Promise<void> {
 	await page.waitForTimeout(150);
 	await page.evaluate(() =>
@@ -219,7 +199,6 @@ export function maskedName(screen: string, theme: Theme, width: number, height: 
 	return `${screen}-${theme}-${width}x${height}-masked.png`;
 }
 
-/** The stylesheet that hides text and icon glyphs in masked captures; the comparison injects the same file. */
 const HIDE_TEXT_CSS = readFileSync(new URL("../e2e/reference/hide-text.css", import.meta.url), "utf8");
 
 function locate(page: Page, target: RefTarget) {
@@ -257,11 +236,9 @@ async function measureRefs(page: Page, refs: CaptureScreen["refs"]): Promise<Mea
 	return measured;
 }
 
-/** One visible element of a screen: where it is, what it is, and how it is styled. */
 export interface TreeNode {
 	depth: number;
 	tag: string;
-	/** Class names that read as words; generated hash classes are dropped. */
 	names: string[];
 	role?: string;
 	label?: string;
@@ -304,7 +281,6 @@ async function measureTree(page: Page): Promise<TreeNode[]> {
 				}
 				if (cs.display === "none") return;
 				const r = el.getBoundingClientRect();
-				// Zero-size wrappers (portal hosts, positioned shells) and hidden parents can hold visible children.
 				if (cs.visibility === "hidden" || r.width === 0 || r.height === 0) {
 					for (const child of el.children) walk(child, depth);
 					return;

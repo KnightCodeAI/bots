@@ -1,6 +1,3 @@
-// The worker end to end against a real Postgres (skipped without BOTS_TEST_DATABASE_URL): a job added through the
-// adder, as bots-api adds it, runs in a started worker, and a job key keeps one pending job per key; the backup
-// delivery, the plugin index and the bank links' renewal run as their jobs.
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { migrateJobQueue, openJobAdder, startWorker } from "@bots/adapters/providers/jobs/graphile";
@@ -72,8 +69,6 @@ describe.skipIf(!testServerUrl)("jobs", () => {
 		expect(down.status).toBe(503);
 	});
 
-	// The backup delivery (runtime rule 2): an action approved in a process that then lost its direct delivery is sent by
-	// the worker's job, once; a `neither` action whose outcome is unknown is never sent again.
 	it("delivers an approved action whose direct send failed, through the backup delivery job", async () => {
 		const owner = new pg.Client({ connectionString: database.ownerUrl });
 		await owner.connect();
@@ -88,7 +83,6 @@ describe.skipIf(!testServerUrl)("jobs", () => {
 		const seen: string[] = [];
 		const runner = await startWorker({ connectionString: database.runtimeUrl, handlers: jobHandlers({ ran: (name) => seen.push(name) }, { wake: async () => ({ where: "elsewhere" }) }, actions) });
 		try {
-			// Allowed by an Allow rule: it runs at once, its first send fails, and the backup job is queued.
 			await actions.database.account("acct-jobs", (sql) =>
 				sql.query("INSERT INTO account_docs (account_id, key, value) VALUES ('acct-jobs', 'approvals', $1::jsonb)", [
 					JSON.stringify({ mode: "ask", allow: [{ id: "r", kind: "tool", value: "test.flaky" }], block: [] }),
@@ -98,10 +92,8 @@ describe.skipIf(!testServerUrl)("jobs", () => {
 			const result = await gate(context, { tool: "test.flaky", title: "post", target: "x", args: {} });
 			expect(result).toMatchObject({ decision: "run", state: "pending" });
 			expect(attempts).toBe(1);
-			// Due at once for the test, as if the direct delivery's time ran out.
 			await adder.add("action-delivery", { botId: "bot-jobs", accountId: "acct-jobs", actionId: (result as { actionId: string }).actionId }, { jobKey: `action-delivery:bot-jobs:${(result as { actionId: string }).actionId}` });
 			await expect.poll(() => attempts, { timeout: 15_000 }).toBe(2);
-			// Settled: its own backup job is gone, and nothing sends it again.
 			const jobs = new pg.Client({ connectionString: database.ownerUrl });
 			await jobs.connect();
 			try {
@@ -122,7 +114,6 @@ describe.skipIf(!testServerUrl)("jobs", () => {
 		}
 	}, 60_000);
 
-	// The bank-renewal job renews bank links, and arms itself again.
 	it("renews a due bank link through the bank-renewal job: an unpaid month is marked, the owner told, and the job armed again", async () => {
 		const owner = new pg.Client({ connectionString: database.ownerUrl });
 		await owner.connect();
@@ -141,7 +132,6 @@ describe.skipIf(!testServerUrl)("jobs", () => {
 		const seen: string[] = [];
 		const runner = await startWorker({ connectionString: database.runtimeUrl, handlers: jobHandlers({ ran: (name) => seen.push(name) }, { wake: async () => ({ where: "elsewhere" }) }, actions, undefined, undefined, finance) });
 		try {
-			// One month paid on linking; the next is due now and there is no credit left for it.
 			await finance.database.account("acct-bank", (sql) => grantCredits(sql, "acct-bank", unitCost("bank"), "seed-bank"));
 			expect(await linkBank(finance, "acct-bank", "public-1")).not.toBe("insufficient");
 			await owner.query("UPDATE bank_links SET renews_at = $1", [Date.now() - 1]);
@@ -151,7 +141,6 @@ describe.skipIf(!testServerUrl)("jobs", () => {
 			expect(link?.unpaid_since).not.toBeNull();
 			expect((await owner.query("SELECT title FROM inbox_items WHERE account_id = 'acct-bank'")).rows).toEqual([{ title: "A bank link's monthly fee could not be paid" }]);
 			expect(removed).toEqual([]);
-			// Armed again for the grace's end.
 			expect((await owner.query("SELECT 1 FROM graphile_worker._private_jobs WHERE key = 'bank-renewal:acct-bank'")).rowCount).toBe(1);
 		} finally {
 			await runner.stop();
@@ -161,8 +150,6 @@ describe.skipIf(!testServerUrl)("jobs", () => {
 		}
 	}, 60_000);
 
-	// The daily cron (17 4 * * *) is graphile's crontab; the job indexes the marketplaces into the global plugin_catalog,
-	// which every account reads.
 	it("indexes the plugin marketplaces on the daily crontab, asking GitHub with a User-Agent", async () => {
 		expect(parseCrontab(CRONTAB).map((item) => item.task)).toEqual(["plugin-index"]);
 		const pool = new pg.Pool({ connectionString: database.runtimeUrl, max: 2 });
@@ -183,7 +170,6 @@ describe.skipIf(!testServerUrl)("jobs", () => {
 			expect(seen).toEqual(["plugin-index"]);
 			const parts = await actions.database.system("test", (sql) => pluginParts(sql, "pr-tools"));
 			expect(parts!.parts.map((part) => `${part.kind}:${part.name}`)).toEqual(["command:review", "agent:test-writer", "skill:changelog"]);
-			// Read by any account; written only by the system scope.
 			const owner = new pg.Client({ connectionString: database.ownerUrl });
 			await owner.connect();
 			try {

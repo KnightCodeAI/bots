@@ -1,11 +1,6 @@
-// OpenAPI servers: an API described by an OpenAPI 3 document becomes a server whose
-// tools are its operations, one per operationId. GET and HEAD are reads; anything else is a write, so it asks first as
-// any app write does. A tool's input is its path and query parameters by name, and `body` for a JSON request body.
-// Header and cookie parameters are left out: the sign-in is the only header a call sets. Documents are JSON or YAML.
 import { destroysByName } from "@bots/protocol";
 import type { ServerTool } from "./mcp-servers.ts";
 
-/** Where and how an operation is called. */
 export interface OpenApiOperation {
 	method: string;
 	path: string;
@@ -13,12 +8,10 @@ export interface OpenApiOperation {
 	body: boolean;
 }
 
-/** An OpenAPI server's tools, each carrying its operation. */
 export type OpenApiTool = ServerTool & { op: OpenApiOperation };
 
 const METHODS = ["get", "put", "post", "delete", "patch", "head", "options"];
 const TOOLS_MAX = 200;
-/** How deep `$ref`s are followed, and how many schema nodes one document may expand to. */
 const REF_DEPTH = 8;
 const NODES_MAX = 50_000;
 const BASE_MAX = 2_048;
@@ -26,7 +19,6 @@ const BASE_MAX = 2_048;
 type Node = Record<string, unknown>;
 const isNode = (value: unknown): value is Node => typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** The API's base address and its operations as tools; throws, saying what is wrong, when the document is not usable. */
 export function importOpenApi(document: unknown, documentUrl: string): { base: string; tools: OpenApiTool[] } {
 	if (!isNode(document) || typeof document.openapi !== "string" || !document.openapi.startsWith("3."))
 		throw new Error("That is not an OpenAPI 3 document.");
@@ -48,7 +40,6 @@ export function importOpenApi(document: unknown, documentUrl: string): { base: s
 			const properties: Node = {};
 			const required: string[] = [];
 			const params: OpenApiOperation["params"] = [];
-			// An operation's own parameter replaces the path item's of the same name and place.
 			const all = new Map<string, Node>();
 			for (const raw of [...shared, ...(Array.isArray(operation.parameters) ? operation.parameters : [])]) {
 				const parameter = resolve(document, raw, budget);
@@ -93,7 +84,6 @@ export function importOpenApi(document: unknown, documentUrl: string): { base: s
 	return { base, tools };
 }
 
-/** The first server's address, its variables at their defaults, read against the document's own address. */
 function baseOf(document: Node, documentUrl: string): string {
 	const server = Array.isArray(document.servers) && isNode(document.servers[0]) ? document.servers[0] : undefined;
 	let raw = typeof server?.url === "string" ? server.url : "/";
@@ -113,7 +103,6 @@ function baseOf(document: Node, documentUrl: string): string {
 	return url.href.replace(/\/+$/, "");
 }
 
-/** A `$ref` to this document's components, followed; anything else as it is. */
 function resolve(document: Node, value: unknown, budget: { nodes: number }, depth = 0): unknown {
 	if (!isNode(value) || typeof value.$ref !== "string") return value;
 	if (depth >= REF_DEPTH || !value.$ref.startsWith("#/")) return {};
@@ -124,7 +113,6 @@ function resolve(document: Node, value: unknown, budget: { nodes: number }, dept
 	return resolve(document, target, budget, depth + 1);
 }
 
-/** A schema with its `$ref`s inlined (to a depth, within the node budget): models are not given references. */
 function expand(document: Node, schema: unknown, budget: { nodes: number }, depth: number): unknown {
 	if (++budget.nodes > NODES_MAX) throw new Error("The OpenAPI document is too large to use.");
 	if (Array.isArray(schema)) return schema.map((item) => expand(document, item, budget, depth));
@@ -138,7 +126,6 @@ function expand(document: Node, schema: unknown, budget: { nodes: number }, dept
 	);
 }
 
-/** The request for one call: its address (path and query filled in) and its JSON body, if any. */
 export function openApiRequest(
 	base: string,
 	op: OpenApiOperation,

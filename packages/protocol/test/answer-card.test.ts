@@ -1,5 +1,3 @@
-// Answer cards: a ```card block is a card only when it is a well-formed items or compare card; its links must be https,
-// a comparison's rows fit its columns, and a chat app gets it as text.
 import { expect, it } from "vitest";
 import { answerCardsAsText, answerCardText, answerChoices, parseAnswerCard } from "../src/answer-card.ts";
 import { previewLine } from "../src/text.ts";
@@ -112,9 +110,7 @@ Subject: Friday
 See you at 10.
 
 Reply "send it" to send it as it is.`);
-	// A schedule with nothing in it is no card.
 	expect(parseAnswerCard(JSON.stringify({ kind: "schedule", title: "Empty", events: [] }))).toBeUndefined();
-	// The sidebar's one-line preview reads the card's words, not its JSON.
 	const fence = "`".repeat(3);
 	const reply = [
 		"Here it is:",

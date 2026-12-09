@@ -1,4 +1,3 @@
-// Allow and Block rules match the same way on the server and in the settings preview.
 import { expect, it } from "vitest";
 import { ruleApplies, ruleText, siteHost } from "../src/rules.ts";
 
@@ -33,7 +32,6 @@ it("narrows a tool rule to one target and one bot", () => {
 	expect(ruleApplies(rule, { tool: "email.send", target: "eve@example.com", botId: "b1" })).toBe(false);
 	expect(ruleApplies(rule, { tool: "email.send", target: "dana@example.com", botId: "b2" })).toBe(false);
 	expect(ruleApplies(rule, { tool: "email.send", botId: "b1" })).toBe(false);
-	// A rule for every bot still matches any bot.
 	expect(ruleApplies({ kind: "tool", value: "email.send" }, { tool: "email.send", botId: "b2" })).toBe(true);
 	expect(ruleText(rule)).toBe("email.send to Dana@Example.com");
 	expect(ruleText({ kind: "site", value: "https://example.com" })).toBe("https://example.com");

@@ -1,4 +1,3 @@
-// Turns the design tokens into CSS custom properties. Run directly (`bun src/framework/tokens/css.ts`) to rewrite tokens.css.
 import { writeFileSync } from "node:fs";
 import {
 	avatarColors,
@@ -19,7 +18,6 @@ import {
 	type Theme,
 } from "./tokens.ts";
 
-/** The stylesheet every KnightCode Bots surface loads: shared tokens on :root, theme tokens per theme. */
 export function tokensCss(): string {
 	const shared = [
 		...entries("space", space),

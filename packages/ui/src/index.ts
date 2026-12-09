@@ -1,4 +1,3 @@
-// Public entry point of @bots/ui. Load "@bots/ui/styles.css" once alongside it.
 export { BotsApp, type BotsAppProps } from "./app.tsx";
 export type { DesktopHost } from "./framework/platform.ts";
 export {

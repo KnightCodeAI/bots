@@ -1,5 +1,3 @@
-// watch_rule: the owner's standing instruction grows by a line they agreed to, loses the lines they ask to stop, and
-// changes only in a run their own message started.
 import type { ToolRegistration } from "@knightcode/durable";
 import { describe, expect, it } from "vitest";
 import { changeRule, type NudgeEngine, preparedTools } from "../src/nudges/index.ts";

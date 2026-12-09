@@ -1,8 +1,3 @@
-// A database migration that reached main has run against production: editing or deleting it changes nothing there and
-// leaves fresh databases different from production. Migrations are compared by name and content, so a moved folder
-// is not a change. A new migration must sort after every migration on main, or databases would apply them out of order.
-// The files on disk are compared, staged or not, so an edit is caught before it is committed.
-// Usage: node scripts/checks/frozen-migrations.ts [base ref, default the merge base with origin/main]
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 
@@ -20,7 +15,6 @@ function migrations(listing: string): Map<string, string> {
 	return found;
 }
 
-/** The migrations in the working tree, tracked or not, each with the blob id its current content would have. */
 function onDisk(): Map<string, string> {
 	const files = git(["ls-files", "--cached", "--others", "--exclude-standard", "--", "packages"])
 		.split("\n")

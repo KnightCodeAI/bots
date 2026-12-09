@@ -1,4 +1,3 @@
-// A skill's files on the device: where they show, which paths are refused, and skills read from a folder or zip.
 import { expect, it } from "vitest";
 import {
 	folderOf,

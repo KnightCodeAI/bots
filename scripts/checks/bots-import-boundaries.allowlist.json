@@ -26,10 +26,6 @@
 			"reason": "Predates the rule; frozen so the check holds everything newer. Fixed in its own change."
 		},
 		{
-			"key": "packages/adapters/src/bots/nudges.ts |  | over 1000 lines",
-			"reason": "Predates the rule; frozen so the check holds everything newer. Fixed in its own change."
-		},
-		{
 			"key": "packages/adapters/src/providers/messaging/googlechat/index.ts | ../jwt.ts | a provider imports no other provider's folder (messaging/jwt.ts)",
 			"reason": "Predates the rule; frozen so the check holds everything newer. Fixed in its own change."
 		},

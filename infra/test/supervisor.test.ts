@@ -1,6 +1,3 @@
-// The computer supervisor with the Docker provider in front of it: a fake Docker engine (the Engine API calls the
-// supervisor makes) and a fake bridge (its health check and the env WebSocket) stand in for Docker and the computer.
-// The real image is checked by starting a computer in the compose stack.
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { DockerComputerProvider } from "@bots/adapters/providers/computer/docker";
@@ -14,11 +11,9 @@ const BRIDGE_TOKEN = "bridge-token";
 const COMPUTER = "acc_test:bot_1";
 const ID = containerOf(COMPUTER);
 
-/** What the fake engine was asked, and the containers and networks it holds. */
 const engineState = {
 	containers: new Map<string, { running: boolean; config: Record<string, unknown> }>(),
 	networks: new Map<string, Set<string>>(),
-	/** Each network's host interface name, which the host firewall matches. */
 	bridges: new Map<string, string | undefined>(),
 	calls: [] as string[],
 };
@@ -89,9 +84,7 @@ describe("starting and stopping a computer", () => {
 			CapDrop: ["NET_RAW", "MKNOD"],
 			SecurityOpt: ["no-new-privileges"],
 		});
-		// The supervisor joined the computer's network to reach its bridge; nothing else did.
 		expect([...engineState.networks.get(ID)!]).toEqual(["supervisor-self"]);
-		// Its host interface carries the prefix the host firewall drops computers' private and mail traffic by.
 		expect(engineState.bridges.get(ID)).toMatch(/^kcb-[0-9a-f]{11}$/);
 	});
 

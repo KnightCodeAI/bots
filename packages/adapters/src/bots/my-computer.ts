@@ -1,12 +1,8 @@
-// run_on_my_computer: a shell command on the owner's own computer through the KnightCode desktop app, which asks the
-// owner before the first command of a session. The command goes through the relay to whichever process holds the
-// desktop's socket.
 import { redactSecrets } from "@bots/core/memory";
 import type { ExecResult } from "@bots/core/desktop";
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import { obj, str } from "@knightcode/schema";
 
-/** The tool; `exec` runs a command in `session` (one per build of the tools, so the desktop asks again later). */
 export function myComputerTool(exec: (session: string, command: string) => Promise<ExecResult>): ToolRegistration {
 	const session = crypto.randomUUID();
 	return defineTool({

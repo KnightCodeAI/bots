@@ -1,5 +1,3 @@
-// An account export brought back: its bots from their recipes, everything ticked as the owner's own, and the owner's
-// skills; a broken bot is left out, and what stays in the file is counted.
 import { expect, it } from "vitest";
 import { type ImportApi, importAccount, readAccountExport } from "../src/features/settings/account-import.ts";
 

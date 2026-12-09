@@ -1,11 +1,8 @@
-// "Get started" for new users: connect providers, create the first bot, connect an app, set approvals, link a chat app.
-// Each item links to its screen and disappears when done; it is the home screen until everything is done or skipped.
 import type { Onboarding } from "@bots/protocol";
 import { ChevronRight } from "../../primitives/icons/index.ts";
 import { Button } from "../../primitives/Button.tsx";
 import { navigate, type Route } from "../../framework/routes.ts";
 
-/** One step of the checklist. */
 export type OnboardingItem = Onboarding["items"][number];
 
 const ITEMS: Record<OnboardingItem["id"], { title: string; detail: string; to: Route }> = {
@@ -33,13 +30,10 @@ const ITEMS: Record<OnboardingItem["id"], { title: string; detail: string; to: R
 };
 
 const SKIPPED = "kb.onboardingSkipped";
-/** The window event Skip sends, so the home screen stops showing the list at once. */
 export const ONBOARDING_SKIPPED = "kb:onboarding-skipped";
 
-/** The items still to do, in order. */
 export const openItems = (items: OnboardingItem[]) => items.filter((item) => !item.done);
 
-/** True when the user skipped the checklist in this browser. */
 export function onboardingSkipped(): boolean {
 	try {
 		return localStorage.getItem(SKIPPED) === "1";
@@ -48,7 +42,6 @@ export function onboardingSkipped(): boolean {
 	}
 }
 
-/** The checklist view. */
 export function Checklist({ items, onSkip }: { items: OnboardingItem[]; onSkip: () => void }) {
 	const open = openItems(items);
 	return (
@@ -81,9 +74,7 @@ export function Checklist({ items, onSkip }: { items: OnboardingItem[]; onSkip: 
 						onClick={() => {
 							try {
 								localStorage.setItem(SKIPPED, "1");
-							} catch {
-								// Without storage the checklist comes back next time.
-							}
+							} catch {}
 							window.dispatchEvent(new Event(ONBOARDING_SKIPPED));
 							onSkip();
 						}}

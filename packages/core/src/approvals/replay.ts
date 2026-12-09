@@ -1,7 +1,3 @@
-// Replay: what a new rule on the Always allow, Always ask or Block list would have changed, over the bots' actions of the
-// last 30 days. Each action is placed by the lists alone, today and with the rule added: refused (Block), asks first
-// (Always ask), runs without asking (Always allow), or left to the approval mode and the run (the reviewer, outside text,
-// a routine's grant), which a replay cannot know after the fact. The actions whose place changes are the answer.
 import type { ApprovalSettings, Rule } from "@bots/protocol";
 import type { ActionIntent } from "../actions/actions.ts";
 import type { Sql } from "@bots/ports";
@@ -15,7 +11,6 @@ const CHANGED_SHOWN = 20;
 export type ListPlace = "refused" | "asks" | "runs" | "mode";
 export type ReplayList = "allow" | "ask" | "block";
 
-/** Where the lists alone put an action. */
 export function listPlace(
 	lists: Pick<ApprovalSettings, "allow" | "ask" | "block">,
 	action: ActionIntent,
@@ -28,15 +23,11 @@ export function listPlace(
 }
 
 export interface ReplayResult {
-	/** Actions read (the last REPLAY_DAYS days, at most REPLAY_ACTIONS). */
 	checked: number;
-	/** How many would have been placed differently. */
 	total: number;
-	/** The newest of them. */
 	changed: { title: string; botId: string; at: number; before: ListPlace; after: ListPlace }[];
 }
 
-/** What adding `rule` to `list` would have changed. Runs in the account's scope. */
 export async function replayRule(
 	sql: Sql,
 	accountId: string,

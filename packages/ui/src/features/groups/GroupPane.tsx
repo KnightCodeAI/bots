@@ -1,4 +1,3 @@
-// A group's details pane, with its shared files and directly editable membership.
 import type { Group } from "@bots/protocol";
 import { Plus, X } from "../../primitives/icons/index.ts";
 import { useEffect, useMemo, useState } from "react";
@@ -15,7 +14,6 @@ import { MAX_MEMBERS, MIN_MEMBERS } from "./CreateGroup.tsx";
 
 type GroupPatch = Partial<Pick<Group, "name" | "leadId" | "turnBudget" | "memberIds" | "autoAnswer">>;
 
-/** Keeps the group conversation visible while browsing details, shared files or members. */
 export function GroupPane({ group, view }: { group: Group; view: GroupPaneView | "closed" }) {
 	const { data } = useBots();
 	const closed = view === "closed";
@@ -104,7 +102,6 @@ function GroupDetails({ group }: { group: Group }) {
 	const linkKey = `team-link:${group.id}`;
 	const { data: link } = useResource(linkKey, (api) => api.getTeamLink({ groupId: group.id }));
 	const [linking, setLinking] = useState(false);
-	// The team file at a link others paste into New bot, Import: a snapshot, refreshed each time it is shared.
 	const shareLink = async () => {
 		setLinking(true);
 		try {
@@ -125,7 +122,6 @@ function GroupDetails({ group }: { group: Group }) {
 			store.reload(linkKey);
 			setShared("The link no longer works.");
 		});
-	// The group and its bots as one team file, saved on this device: others add it from New bot, Import.
 	const share = async () => {
 		try {
 			const { team, replaced } = await store.api.exportTeam({ groupId: group.id });

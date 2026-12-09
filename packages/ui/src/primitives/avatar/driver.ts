@@ -1,4 +1,3 @@
-// Mounts an animated avatar into a DOM element and keeps it running: frame loop, idle glances, hover gaze and pokes.
 import { hashSeed } from "./math.ts";
 import { type Body, createEngine, type Look, pointerGaze, type Poke } from "./motion.ts";
 import { canvasScale, renderTree } from "./render.ts";
@@ -6,37 +5,22 @@ import { type AvatarState, createSequencer } from "./sequencer.ts";
 import { patch } from "./svg.ts";
 
 export interface AvatarOptions {
-	/** Prefix for the SVG's element ids; unique per page. */
 	id: string;
-	/** Seeds the clip shuffle; defaults to `id`. */
 	seed?: string;
 	body: Body;
 	state: AvatarState;
-	/** The body colour, any CSS paint. */
 	ink: string;
-	/** The eye colour; eyes are cut out of the body when absent. */
 	eye?: string;
-	/** The avatar's box in CSS pixels. */
 	size: number;
-	/** How much of the canvas the body fills; the canvas overflows the box by `fill / 0.6`. */
 	fill?: number;
-	/** Plays the state's motion clips; otherwise the avatar rests. By default it plays every state but idle. */
 	isPlaying?: boolean;
-	/** A state played once before returning to `state`; a new `key` plays it again. */
 	reaction?: AvatarReaction;
-	/** Draws one settled frame and never animates. */
 	isStatic?: boolean;
-	/** Holds a surprised face when the state has none of its own. */
 	isEmphasized?: boolean;
-	/** Turns toward the pointer while it hovers. */
 	isFollowingPointer?: boolean;
-	/** Where hovering counts: the nearest ancestor matching this selector, read once at mount. Defaults to the avatar. */
 	pointerArea?: string;
-	/** Bounces when clicked. */
 	isInteractive?: boolean;
-	/** Blinks every 6–12 s while idle and resting. */
 	hasIdleBehavior?: boolean;
-	/** Includes a selection ring following the body's silhouette, styled by the picker. */
 	hasOutline?: boolean;
 	maxFrameRate?: number;
 }
@@ -55,9 +39,7 @@ export interface AvatarController {
 	destroy(): void;
 }
 
-/** The product's fill: the body takes 92% of the box. */
 export const DEFAULT_FILL = 0.92;
-/** Below this size avatars use their compact clips. */
 const COMPACT_BELOW = 48;
 const STATIC_STEPS = 60;
 const STATIC_STEP = 0.1;
@@ -65,7 +47,6 @@ const STATIC_STEP = 0.1;
 const prefersReducedMotion = (view: Window): MediaQueryList | undefined =>
 	view.matchMedia?.("(prefers-reduced-motion: reduce)");
 
-/** The canvas extent as a share of the box. */
 export const canvasExtent = (fill = DEFAULT_FILL): string => `${canvasScale(fill) * 100}%`;
 
 export function mountAvatar(host: HTMLElement, initial: AvatarOptions): AvatarController {
@@ -88,11 +69,9 @@ export function mountAvatar(host: HTMLElement, initial: AvatarOptions): AvatarCo
 	let isHovered = false;
 
 	const isStill = () => (options.isStatic ?? false) || isReduced;
-	/** Whether `state` plays: idle rests (and blinks) unless asked to play. */
 	const plays = (state: AvatarState) => (options.isPlaying ?? state !== "idle") && !isStill();
 
 	const create = () => {
-		// Gaze always on: a playing avatar leans toward the pointer too, and only while it is held.
 		const e = createEngine({ body: options.body, isGazeAlways: true });
 		const s = createSequencer(e, options.state, {
 			seed: hashSeed(options.seed ?? options.id),
@@ -151,7 +130,6 @@ export function mountAvatar(host: HTMLElement, initial: AvatarOptions): AvatarCo
 			if (!doc.hidden) {
 				if (isPlaying()) {
 					sequencer.advance(dt);
-					// A bridge or reaction that handed back to idle: rest from here.
 					if (!isPlaying()) {
 						sequencer.setResting(true);
 						decorate();
@@ -198,7 +176,6 @@ export function mountAvatar(host: HTMLElement, initial: AvatarOptions): AvatarCo
 		stopLoop = startLoop();
 	};
 
-	// At rest, an idle avatar blinks now and then, each on its own clock.
 	let beat: number | undefined;
 	const isIdle = () =>
 		!isDead && options.hasIdleBehavior !== false && sequencer.state === "idle" && !isPlaying() && !isStill();
@@ -227,7 +204,6 @@ export function mountAvatar(host: HTMLElement, initial: AvatarOptions): AvatarCo
 		element.style.cursor = options.isInteractive ? "pointer" : "";
 	};
 
-	/** Builds a fresh engine for a new identity, keeping everything else. */
 	const rebuild = () => {
 		({ engine, sequencer } = create());
 		restartLoop();
@@ -245,7 +221,6 @@ export function mountAvatar(host: HTMLElement, initial: AvatarOptions): AvatarCo
 		if (!options.isFollowingPointer || isStill() || event.buttons !== 0) return;
 		isHovered = true;
 		engine.setGaze(pointerGaze(element.getBoundingClientRect(), { x: event.clientX, y: event.clientY }));
-		// The frame loop draws the eased gaze; no need to draw on every move.
 		wake?.();
 	};
 	const onLeave = () => {

@@ -1,6 +1,3 @@
-// The third-party services the API talks to, emulated locally (Vercel Labs' emulate) for tests and `npx emulate`. Each
-// service is seeded with one user and KnightCode Bots' OAuth app registered for the production callback URL, which the
-// API under test also uses (its requests go to https://bots.knightcode.dev).
 import { defineConfig } from "emulate";
 
 export const TEST_OAUTH = {
@@ -24,7 +21,6 @@ export default defineConfig({
 				],
 			},
 		},
-		// Agent payments' wallet link and payment intents (test mode).
 		stripe: { emulator: "stripe", seed: {} },
 		google: {
 			emulator: "google",

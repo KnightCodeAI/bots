@@ -1,8 +1,3 @@
-// Running a campaign: pick the scenarios, check the harness with the canary, then run every attempt in its own
-// process (`concurrency` at a time), retrying provider and infrastructure faults, within an optional budget. Results go
-// to `<root>/<label>/`: the manifest, one JSON file and one log per attempt, the summary and the HTML report. A label
-// is never overwritten; `--resume` redoes only the incomplete attempts. With `ref`, the app code comes from another
-// git revision while the scenarios and the harness stay this one's.
 import { execFileSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { cp, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
@@ -151,7 +146,6 @@ export async function mergeRuns(options: { root: string; labels: string[]; label
   return { label, directory, manifest, attempts, summary };
 }
 
-/** The environment with the keys and the test database every attempt process inherits. */
 export async function prepare() {
   const environment = await loadEnvironment();
   const database = await ensureDatabase(environment, true);
@@ -191,10 +185,6 @@ export function select(
   return sliceShard(chosen, options.shard);
 }
 
-/**
- * Another revision's app code beside this one's harness: a worktree at `commit` with this revision's evals copied in,
- * the engine and the installed packages linked from here, and the workspace packages linked to the worktree's own.
- */
 async function checkout(commit: string) {
   const source = join(tmpdir(), `bots-eval-ref-${commit.slice(0, 10)}-${randomUUID().slice(0, 6)}`);
   git('worktree', 'add', '--detach', source, commit);
@@ -223,7 +213,6 @@ async function checkout(commit: string) {
     if (manifest?.name?.startsWith('@knightcode/'))
       await symlink(directory, join(source, 'node_modules', manifest.name), 'junction').catch(() => {});
   }
-  // The database client is generated per revision: its schema may differ.
   execFileSync(process.execPath, [join(repository, 'node_modules', 'prisma', 'build', 'index.js'), 'generate'], {
     cwd: join(source, 'packages', 'db'),
     stdio: 'ignore',
@@ -306,7 +295,6 @@ async function attemptOnce(options: {
     });
 }
 
-/** The harness canary, before anything is scored: if it fails twice, the harness is broken and nothing is scored. */
 async function checkHarness(model: string, judge: string, source: string, effort?: ModelEffort, persona?: string) {
   const item = scenarios.find((entry) => entry.id === 'harness-canary')!;
   const directory = join(tmpdir(), `bots-eval-canary-${randomUUID()}`);
@@ -518,7 +506,6 @@ export async function runSuite(options: RunOptions) {
     return { label, directory, manifest, attempts: results, summary };
   } finally {
     if (options.ref) {
-      // The links first, on their own: removing the worktree must never follow one into this checkout.
       await rm(join(source, 'node_modules'), { recursive: true, force: true }).catch(() => {});
       await rm(join(source, 'vendor', 'knightcode'), { recursive: true, force: true }).catch(() => {});
       try {

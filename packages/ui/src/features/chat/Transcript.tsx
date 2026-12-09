@@ -1,4 +1,3 @@
-// A thread's transcript: day stamps and rows, scrolled to the latest entry as it grows.
 import type { ReactNode, RefObject } from "react";
 import type { Bot, ConversationView } from "@bots/protocol";
 import { useLayoutEffect, useMemo, useRef } from "react";
@@ -15,27 +14,17 @@ export interface TranscriptProps {
 	botId?: string;
 	botName?: string;
 	actions: ChatActions;
-	/** An entry to open at (from an inbox, catch-up or search link): scrolled to the middle and highlighted once. */
 	focus?: string | null;
-	/** What follows the last row inside the scroll, such as the bot's activity line while it works. */
 	tail?: ReactNode;
-	/** The scrolling element, for a jump to the latest entry from outside. */
 	scrollerRef?: RefObject<HTMLDivElement | null>;
-	/** Called as the reader scrolls to or away from the bottom. */
 	onAtBottom?: (atBottom: boolean) => void;
-	/** The first row, always (a routine's conversation opens on the routine); it stands in for the empty thread's. */
 	intro?: ReactNode;
 }
 
-/**
- * Whether a reader was at the bottom of the content as it was before an update (within 40 px), so the update should
- * keep them there. Measured at the update, so a scroll the browser has not yet reported cannot be overridden.
- */
 export function stayPinned(previousScrollHeight: number, scrollTop: number, clientHeight: number): boolean {
 	return previousScrollHeight - scrollTop - clientHeight < 40;
 }
 
-/** The scrolling transcript. Stays pinned to the bottom unless the reader scrolled up. */
 export function Transcript({
 	view,
 	bots,
@@ -61,7 +50,6 @@ export function Transcript({
 			),
 		[view?.entries],
 	);
-	// Page cards with a newer card for the same page further down.
 	const updatedBelow = useMemo(() => {
 		const seen = new Set<string>();
 		const older = new Set<string>();
@@ -86,7 +74,6 @@ export function Transcript({
 				return;
 			}
 		}
-		// The first view lands at the bottom; later ones follow only a reader who was at the bottom of the old content.
 		if (previousHeight.current > 0) pinned.current = stayPinned(previousHeight.current, el.scrollTop, el.clientHeight);
 		if (pinned.current) el.scrollTop = el.scrollHeight;
 		previousHeight.current = el.scrollHeight;
@@ -150,7 +137,6 @@ export function Transcript({
 	);
 }
 
-/** A thread with nothing in it yet: the bot speaks first (BotIntro); a group chat says how to start. */
 function EmptyThread({
 	bot,
 	name,

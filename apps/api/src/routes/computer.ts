@@ -1,6 +1,3 @@
-// The computer's routes: its state as the client shows it, the owner taking a bot's screen or handing it back, the
-// setup script run on every fresh start, and a value typed into the bot's focused field that the bot never reads. The
-// screen's page, modules and socket are raw routes (app.ts, sockets/).
 import {
 	type BotComputersConfig,
 	computerClientState,
@@ -24,13 +21,11 @@ import { appendAccountEvent } from "@bots/db";
 import type { Handlers, RouteDependencies } from "./index.ts";
 import { HttpError } from "./index.ts";
 
-/** What the computer's routes run on. */
 export interface ComputerRoutes {
 	config: BotComputersConfig;
 	screens: Screens;
 }
 
-/** The computer `botId` runs on: its own when the owner gave it one, else the shared one. Checks the bot is theirs. */
 async function computerFor(deps: RouteDependencies, principal: Principal, botId: string | undefined): Promise<string> {
 	if (!botId) return computerName(principal.accountId);
 	return deps.database.account(principal.accountId, async (sql) => {
@@ -45,7 +40,6 @@ export const COMPUTER_HANDLERS: Handlers = {
 		computerClientState(deps.computerRoutes.config, await computerFor(deps, principal, botId)),
 	getScreen: async (deps, principal, { botId, mode }) =>
 		deps.computerRoutes.screens.issue(await computerFor(deps, principal, botId), botId, mode),
-	// Its steps and its end reach the owner's open apps as the computer's state.
 	runMaintenance: async (deps, principal, { action, botId }) =>
 		startMaintenance(deps.computerRoutes.config, await computerFor(deps, principal, botId), action),
 	setControl: async (deps, principal, { botId, take }) => {
@@ -53,7 +47,6 @@ export const COMPUTER_HANDLERS: Handlers = {
 		const state = await setComputerControl(deps.computerRoutes.config, computer, botId, take);
 		const privateBot = parseComputerName(computer).botId;
 		await appendAccountEvent(deps.pool, principal.accountId, { kind: "computer", state, ...(privateBot ? { botId: privateBot } : {}) });
-		// Return to agent: a bot that tried its screen while the owner held it goes on with what it was doing.
 		if (!take && (await controlWaited(deps.computerRoutes.config, computer, botId)))
 			await deps.tellBot(principal.accountId, botId, CONTROL_HANDED_BACK, `control-back:${crypto.randomUUID()}`);
 		return state;

@@ -1,12 +1,5 @@
-// A bot's Markdown reply, as chat apps show it: split into messages without cutting a code block, a link or a word,
-// then turned into Telegram's HTML or Slack's mrkdwn, so bold, code and links arrive as such instead of as asterisks.
-
 const FENCE = /^```/;
 
-/**
- * Splits `text` into pieces of at most `limit` characters, in order: at a blank line, else a line break, else a space.
- * A cut inside a fenced code block closes the fence and opens it again in the next piece; a Markdown link is never cut.
- */
 export function splitMarkdown(text: string, limit: number): string[] {
 	const out: string[] = [];
 	let rest = text.trim();
@@ -17,12 +10,10 @@ export function splitMarkdown(text: string, limit: number): string[] {
 			out.push(rest);
 			break;
 		}
-		// Room for a closing fence when the cut lands inside a code block.
 		const room = limit - 4;
 		let cut = -1;
 		for (const separator of ["\n\n", "\n", " "]) {
 			let at = rest.lastIndexOf(separator, room);
-			// Never inside a link: step back before an unclosed [text](url).
 			while (at > room / 4 && /\[[^\]\n]*(?:\]\([^)\s]*)?$/.test(rest.slice(0, at)))
 				at = rest.lastIndexOf(separator, at - 1);
 			if (at > room / 4) {
@@ -33,7 +24,6 @@ export function splitMarkdown(text: string, limit: number): string[] {
 		if (cut < 0) cut = room;
 		let piece = rest.slice(0, cut).trimEnd();
 		rest = rest.slice(cut).replace(/^\s+/, "");
-		// An odd number of fences means a code block is still open at the cut.
 		const fences = piece.split("\n").filter((line) => FENCE.test(line));
 		if (fences.length % 2 === 1) {
 			piece += "\n```";
@@ -46,7 +36,6 @@ export function splitMarkdown(text: string, limit: number): string[] {
 
 const escapeHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-/** Code blocks and spans out of the way of the inline rules, as numbered placeholders. */
 function shelter(markdown: string, block: (lang: string, code: string) => string, span: (code: string) => string) {
 	const kept: string[] = [];
 	const keep = (value: string) => `\u0000${kept.push(value) - 1}\u0000`;
@@ -61,7 +50,6 @@ function shelter(markdown: string, block: (lang: string, code: string) => string
 	};
 }
 
-/** Markdown as Telegram's HTML parse mode reads it. */
 export function toTelegramHtml(markdown: string): string {
 	const { text, restore } = shelter(
 		markdown,
@@ -87,7 +75,6 @@ export function toTelegramHtml(markdown: string): string {
 	return restore(html);
 }
 
-/** Markdown as Slack's mrkdwn reads it. */
 export function toSlackMrkdwn(markdown: string): string {
 	const { text, restore } = shelter(
 		markdown,
@@ -103,7 +90,6 @@ export function toSlackMrkdwn(markdown: string): string {
 			/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g,
 			(_match, label: string, url: string) => `<${url}|${label.replace(/\|/g, "/")}>`,
 		)
-		// A heading is bold: written as Markdown bold here, so the italic rule below leaves it alone.
 		.replace(/^#{1,6}\s+(.+)$/gm, (_match, heading: string) => `**${heading.replaceAll("**", "")}**`)
 		.replace(/(^|[^\w*])\*([^*\n]+)\*(?!\w)/g, "$1_$2_")
 		.replace(
@@ -115,10 +101,6 @@ export function toSlackMrkdwn(markdown: string): string {
 	return restore(out);
 }
 
-/**
- * A message led by the name of the bot speaking ("**Ada:** ..."), for chats shared by the account's bots. A message
- * starting with a block (a heading, list, quote or code) keeps it on its own line under the name.
- */
 export function speakerLine(name: string, markdown: string): string {
 	if (!markdown.trim()) return markdown;
 	const block = /^\s*(?:#|```|[-*+] |\d+[.)] |>|\|)/.test(markdown);

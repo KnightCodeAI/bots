@@ -1,7 +1,5 @@
-// Avatar motion data: the keyframed clips each state plays. Values are exact; do not hand-edit.
 import type { ClipSource } from "../motion.ts";
 
-/** The keyframed motion clips the sequencer plays, by name. */
 export const CLIPS: readonly ClipSource[] = [
 	{
 		name: "Blocked_A",

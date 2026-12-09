@@ -1,4 +1,3 @@
-// How the skills library says how often and when a skill was used.
 import { expect, it } from "vitest";
 import { usedText } from "../src/features/skills/Library.tsx";
 

@@ -1,10 +1,3 @@
-// Coding runs, in whichever process a run's report or the owner's Stop reaches: whether a run can start (the coding
-// model's sign-in, the GitHub App's installation), the run's reports (running, nothing to change, failed, or pushed:
-// then the bot opens the pull request through the app), its end (the card, and a note that tells the bot how it went,
-// as outside text), and GitHub saying the pull request was merged or closed. A run starts on the bot's computer
-// (#startCoding: the card, a hold that lasts as long as a run may, then the script, detached), Stop ends its process
-// group (#killCoding), and the bot's alarm job stops a run past its two hours (#checkCoding); the hold lasts the run's
-// limit and goes when it ends.
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import type { Gate, WriteAdapter } from "@bots/core/actions";
 import { markOutside } from "@bots/core/approvals";
@@ -57,29 +50,22 @@ import { botComputerName } from "./bot-computer.ts";
 import { acquireComputer, type BotComputersConfig, onComputer, releaseHold } from "./computers.ts";
 import { rearmBot } from "./routines.ts";
 
-/** What coding runs run on. */
 export interface BotCodingConfig {
 	pool: pg.Pool;
 	database: Database;
 	kek: CryptoKey;
 	runner(): BotRunner;
 	githubApp?: GithubAppConfig;
-	/** The computers a run starts on, and its process stops on. */
 	computers?: BotComputersConfig;
 }
 
-/** What starting a run on the computer needs besides the coding config. */
 export interface CodingStartConfig extends BotCodingConfig {
 	computers: BotComputersConfig;
-	/** Signs the run's token. */
 	sessionSecret: string;
-	/** Where the run reports and fetches its sign-in (APP_ORIGIN). */
 	appOrigin: string;
-	/** The bots' mail domain: a bot without an address commits as <bot id>@<domain>. */
 	mailDomain: string;
 }
 
-/** A run's report from the computer. */
 export type CodingReport = {
 	state: "running" | "pushed" | "no_changes" | "failed";
 	summary?: string;
@@ -87,7 +73,6 @@ export type CodingReport = {
 	title?: string;
 };
 
-/** The model a coding run uses: the one chosen in Settings > Coding, else the bot's own. */
 export async function runModel(
 	database: Database,
 	accountId: string,
@@ -102,7 +87,6 @@ export async function runModel(
 	});
 }
 
-/** Why a coding run on `repo` cannot start now, in a sentence for the bot to pass on; undefined when it can. */
 export async function codingProblem(
 	config: BotCodingConfig,
 	accountId: string,
@@ -123,7 +107,6 @@ export async function codingProblem(
 	return undefined;
 }
 
-/** Starts a run (after approval): the card, the computer's hold, then the script, detached on the computer. */
 export async function startCoding(
 	config: CodingStartConfig,
 	accountId: string,
@@ -171,7 +154,6 @@ export async function startCoding(
 	});
 	await cardsChanged(config.pool, botId);
 	try {
-		// Held for as long as a run may go, so nothing renews it; the hold goes when the run ends.
 		const computer = await botComputerName(database, accountId, botId);
 		const held = await acquireComputer(config.computers, computer, botId, "run", RUN_LIMIT_MS);
 		if (!("holdId" in held))
@@ -181,7 +163,6 @@ export async function startCoding(
 					: "The computer is under maintenance; try again shortly.",
 			);
 		await database.account(accountId, (sql) => setRunLease(sql, runId, held.holdId));
-		// The bot's alarm comes back when the run reaches its two hours, whether or not the bot is working.
 		await rearmBot({ database, jobs: config.computers.jobs }, accountId, botId);
 		const env: Record<string, string> = {
 			KC_API: config.appOrigin,
@@ -192,7 +173,6 @@ export async function startCoding(
 			KC_BRANCH: branch,
 			KC_TASK: args.task,
 			KC_GIT_TOKEN: gitToken,
-			// The bot's own identity on every commit: its name, and its own address.
 			KC_GIT_NAME: `${name} (KnightCode Bots)`,
 			KC_GIT_EMAIL: email ?? `${botId}@${config.mailDomain}`,
 			KC_COMMIT_TITLE: titleFor(args.title ?? args.task),
@@ -208,7 +188,6 @@ export async function startCoding(
 			KC_CLI_VERSION: CLI_VERSION,
 			KC_TIMEOUT: String(CLI_TIMEOUT_SECONDS),
 		};
-		// Detached in its own session: it outlives this call and the bot's turn, and Stop ends its whole group.
 		const detached = 'setsid -f bash -c "$KC_SCRIPT" </dev/null >/dev/null 2>&1';
 		const started = await onComputer(config.computers, computer, botId, (shell) =>
 			shell.exec(detached, { env, timeout: 60 }, BACKGROUND_CONTEXT),
@@ -225,10 +204,8 @@ export async function startCoding(
 	return `KnightCode is working on ${args.repo} (branch ${branch}); a card in the chat shows its progress. You hear back when the pull request is open.`;
 }
 
-/** What runs started in this process said, by action id, for the tool that waits on them. */
 const started = new Map<string, string>();
 
-/** start_coding_task for one bot: the owner's approval rules decide, then the run starts on its computer. */
 export function botCodingTool(
 	config: CodingStartConfig,
 	gate: Gate,
@@ -246,7 +223,6 @@ export function botCodingTool(
 	});
 }
 
-/** coding.run's delivery: starting twice would open two runs and two pull requests, so it is never resent. */
 export function codingRunAdapter(config: CodingStartConfig, accountId: string, botId: string): WriteAdapter {
 	return {
 		id: "coding.run",
@@ -263,7 +239,6 @@ export function codingRunAdapter(config: CodingStartConfig, accountId: string, b
 	};
 }
 
-/** The bot alarm's look at its live runs: one past its two hours is stopped. */
 export async function checkCoding(config: BotCodingConfig, accountId: string, botId: string): Promise<void> {
 	const runs = await config.database.account(accountId, (sql) => liveCodingRuns(sql, botId));
 	for (const run of runs)
@@ -273,7 +248,6 @@ export async function checkCoding(config: BotCodingConfig, accountId: string, bo
 		}
 }
 
-/** Ends the run's process group on the computer; a computer that is gone has nothing to end. */
 async function killCoding(config: BotCodingConfig, accountId: string, run: CodingRun): Promise<void> {
 	if (!config.computers) return;
 	const pid = `$HOME/.knightcode-cloud/runs/${run.id}/pid`;
@@ -284,13 +258,11 @@ async function killCoding(config: BotCodingConfig, accountId: string, run: Codin
 	).catch(() => undefined);
 }
 
-/** Whether `runId` is a live run of the token's bot and account (a run token's other half). */
 export async function codingRunLive(database: Database, claims: RunClaims): Promise<boolean> {
 	const run = await database.account(claims.accountId, (sql) => codingRun(sql, claims.runId));
 	return run !== undefined && run.botId === claims.botId && LIVE.includes(run.state);
 }
 
-/** A report from the run on the computer (its token checked by the caller). A finished run's report changes nothing. */
 export async function codingStatus(config: BotCodingConfig, claims: RunClaims, update: CodingReport): Promise<void> {
 	const { accountId } = claims;
 	const run = await config.database.account(accountId, (sql) => codingRun(sql, claims.runId));
@@ -306,7 +278,6 @@ export async function codingStatus(config: BotCodingConfig, claims: RunClaims, u
 			error: update.error ?? "The run failed.",
 			...summary(update),
 		});
-	// Pushed: the bot opens the pull request, through the app.
 	try {
 		const installation = await installationFor(config.githubApp, run.repo, (id) =>
 			ownsInstallation(config.database, accountId, id),
@@ -317,7 +288,6 @@ export async function codingStatus(config: BotCodingConfig, claims: RunClaims, u
 			async (sql) => (await new SettingsStore(sql, accountId, run.botId).read()).name,
 		);
 		const pull = await openPullRequest(config.githubApp, token, run.repo, {
-			// The bot's title, else KnightCode's first commit subject, else the task's first line.
 			title: titleFor(run.title ?? update.title ?? run.task),
 			head: run.branch,
 			base: run.base,
@@ -327,7 +297,6 @@ export async function codingStatus(config: BotCodingConfig, claims: RunClaims, u
 				"",
 				"---",
 				`Opened by ${name}, a KnightCode bot, with KnightCode. The commits are in ${name}'s name.`,
-				// Hidden: when GitHub says the pull request was merged or closed, the card of the bot that opened it says so.
 				codingPrMarker(run.botId),
 			].join("\n"),
 		});
@@ -344,7 +313,6 @@ export async function codingStatus(config: BotCodingConfig, claims: RunClaims, u
 	}
 }
 
-/** The owner's Stop: the run's process group ends and nothing more is pushed. */
 export async function stopCodingRun(config: BotCodingConfig, accountId: string, runId: string): Promise<boolean> {
 	const run = await config.database.account(accountId, (sql) => codingRun(sql, runId));
 	if (!run || !LIVE.includes(run.state)) return false;
@@ -353,11 +321,6 @@ export async function stopCodingRun(config: BotCodingConfig, accountId: string, 
 	return true;
 }
 
-/**
- * GitHub says a pull request was merged or closed: when its body names the bot that opened it and the installation that
- * sent the event belongs to that bot's account, the bot's card says so (a body copied into another repository moves
- * nothing).
- */
 export async function codingPullRequestClosed(
 	config: Pick<BotCodingConfig, "pool" | "database">,
 	pull: { botId: string; installation: string; repo: string; number: number; merged: boolean },
@@ -388,7 +351,6 @@ export async function codingPullRequestClosed(
 
 const summary = (update: CodingReport) => (update.summary ? { summary: update.summary } : {});
 
-/** Ends a run once: its card, and a note that tells the bot how it went (hidden from the chat). */
 async function finishCoding(
 	config: BotCodingConfig,
 	accountId: string,
@@ -398,7 +360,6 @@ async function finishCoding(
 ): Promise<void> {
 	const moved = await config.database.account(accountId, (sql) => moveCodingRun(sql, run.id, state));
 	if (!moved) return;
-	// The computer may sleep once nothing else holds it.
 	if (moved.leaseId && config.computers) {
 		const computer = await botComputerName(config.database, accountId, run.botId);
 		await releaseHold(config.computers, computer, moved.leaseId).catch(() => undefined);
@@ -417,7 +378,6 @@ async function finishCoding(
 			: state === "no_changes"
 				? "finished without changing anything"
 				: `failed: ${detail.error ?? "unknown error"}`;
-	// What KnightCode wrote came from reading the repository: outside text.
 	await config.database.account(accountId, (sql) => markOutside(sql, accountId, run.botId, RUN_KEY, "web"));
 	await wakeRun(config.pool, config.runner(), accountId, run.botId, {
 		requestId: `coding:${run.id}`,

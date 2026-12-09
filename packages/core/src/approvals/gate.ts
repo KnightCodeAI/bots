@@ -1,7 +1,3 @@
-// The approval gate: one outward action is decided by the owner's Block and Allow lists, the outside mark and a
-// routine's grant, then the bot's approval mode. A refused action stops; one that needs the owner becomes an approval
-// card while the bot carries on; one allowed is recorded, marked approved and delivered. The owner's answer consumes
-// the approval once and delivers. The bot host builds the `GateContext` for whichever process holds the bot.
 import type { Models } from "@knightcode/ai";
 import type { Approval, ApprovalWhy, Grant, ModelRef } from "@bots/protocol";
 import type { Database } from "@bots/ports";
@@ -39,55 +35,26 @@ import { decideSite, modelSiteReview } from "./site-check.ts";
 import { siteRuleRefusal } from "./site-rules.ts";
 import { approvalSettings, LIST_RULES_MAX, updateApprovalSettings } from "./settings.ts";
 
-/** What deciding and delivering one bot's actions runs on. */
 export interface GateContext {
 	database: Database;
 	accountId: string;
 	botId: string;
-	/** Whether outside text started or entered the run going now. */
 	outside(): Promise<boolean>;
-	/**
-	 * The routine grant of the run going now and when it began; undefined for a run the owner started. `tellOnly`: the
-	 * routine only reports what it found, so every action in its run asks.
-	 */
 	runGrant(): Promise<{ grant: Grant; since: number; tellOnly?: boolean } | undefined>;
-	/** The bot's model and the account's models, for Auto-Review; undefined leaves Auto-Review to ask. */
 	reviewer?(): Promise<{ models: Models; model: ModelRef } | undefined>;
-	/** The adapter that delivers actions of `tool`, or undefined when nothing can. */
 	adapterFor(tool: string): WriteAdapter | undefined;
-	/** A card now waits for the owner: the live view shows it, and their devices hear of it. */
 	waiting(title: string, approval: Approval): Promise<void>;
-	/**
-	 * An allowed action could not be done, or (`unknown`) was cut off mid-send by something that cannot check whether
-	 * it went through: the bot is told, so it tells the owner.
-	 */
 	failed?(intent: ActionIntent, error: string, outcome?: "unknown"): Promise<void>;
-	/** An action went through (sent or confirmed). */
 	done?(intent: ActionIntent): Promise<void>;
-	/**
-	 * Queues the backup delivery of an approved action (runtime rule 2), after the commit that approved it: if this
-	 * process dies before the direct delivery settles, the backup delivers it. `settled` removes it once it settled.
-	 */
 	queueDelivery?(actionId: string): Promise<void>;
 	settled?(actionId: string): Promise<void>;
-	/**
-	 * Whether `assertion` is the account's passkey confirming the approval whose digest is `digest` (a purchase). Without
-	 * it, no purchase can be allowed.
-	 */
 	verifySpend?(digest: string, assertion: unknown): Promise<boolean>;
 }
 
-/** The bot's approval policy version; an approval granted under another is revoked. Raised when a permission is revoked. */
 const POLICY_VERSION = 1;
 
-/**
- * How an action that always shows the owner a card is held: `true` for a change they must see whole (instructions,
- * rules, an app or server added to a bot), which nothing lifts; `"app"` for an app tool its own settings make ask
- * first, which an Always allow rule the owner gave for it lifts.
- */
 export type AlwaysAsk = boolean | "app";
 
-/** Decides one outward action, and delivers it when it runs. `alwaysAsk`: show the owner the card in any mode. */
 export async function gate(
 	context: GateContext,
 	intent: ActionIntent,
@@ -97,25 +64,19 @@ export async function gate(
 	const { rules, mode, bot, words, timeZone } = await database.account(accountId, async (sql) => {
 		const settings = await new SettingsStore(sql, accountId, botId).read();
 		const rules = await approvalSettings(sql, accountId);
-		// A bot on Default follows the account's mode.
 		const mode = settings.approvals === "default" ? rules.mode : settings.approvals;
 		return {
 			rules,
 			mode,
 			bot: { name: settings.name, ...(settings.purpose ? { purpose: settings.purpose } : {}) },
-			// What Auto-Review checks the action against: the owner's own words.
 			words: mode === "auto" ? await ownerWords(sql, botId) : { earlier: [] },
 			timeZone: mode === "auto" ? (await readAccount(sql, accountId)).timeZone : undefined,
 		};
 	});
 	const run = await context.runGrant();
 	const ownerRules = rules.rules?.trim() || undefined;
-	// The owner's rules hold in every mode: Auto-Review reads them, and an action that would run without it is checked
-	// against them alone.
-	// An action that always asks the owner needs neither: it shows them the whole change anyway.
 	const checked = !options.alwaysAsk;
 	const reviewer = checked && (mode === "auto" || ownerRules) ? await context.reviewer?.() : undefined;
-	// A read of the owner's own connected app sends nothing out: outside text in the run does not make it ask.
 	const outsideRun = options.read ? false : await context.outside();
 	const decided = await decideWhy({
 		action: intent,
@@ -125,7 +86,6 @@ export async function gate(
 		block: rules.block,
 		botId,
 		outside: outsideRun,
-		// "Send it" in reply to the bot's proposal: Auto-Review checks the send, outside text or not.
 		...(mode === "auto" && sendConfirmed(words) ? { confirmed: true } : {}),
 		...(run ? { grant: run.grant, used: await grantUse(context, intent.tool, run.since) } : {}),
 		...(reviewer && mode === "auto"
@@ -159,13 +119,9 @@ export async function gate(
 			: {}),
 	});
 	if (decided.decision === "refuse") return { decision: "refuse", reason: "a block rule covers this action." };
-	// An app tool set to ask runs when the owner put it on Always allow: that rule is their answer to its card. Outside
-	// text never gets that far (it asks unless a grant covers it), and neither does an action on Always ask.
 	const allowed = decided.decision === "run" && rules.allow.some((rule) => ruleMatches(rule, intent, botId));
 	const mustShow = options.alwaysAsk === true || (options.alwaysAsk === "app" && !allowed) || run?.tellOnly === true;
-	// Some changes always show the owner the full change, even in the most permissive mode.
 	if (decided.decision === "ask" || mustShow) {
-		// What the card says: a purchase always needs the owner, then why the policy asked, then the action's own rule.
 		const why: ApprovalWhy = intent.spend
 			? { kind: "spend" }
 			: run?.tellOnly
@@ -176,7 +132,6 @@ export async function gate(
 						? { kind: "app", ...(options.reason ? { reason: options.reason } : {}) }
 						: { kind: "always" };
 		const approval = await database.account(accountId, async (sql) => {
-			// The same action already waiting on the owner: wait on that card instead of showing a second one.
 			const waiting = await pendingApprovalFor(sql, botId, intent);
 			if (waiting) return (await getApproval(sql, waiting))!;
 			const record = await recordAction(sql, accountId, botId, intent);
@@ -193,7 +148,6 @@ export async function gate(
 		await context.waiting(intent.title, clientApproval(approval));
 		return { decision: "ask", approvalId: approval.id };
 	}
-	// Why it runs without a card, kept with it: "why did you send that without asking?" is answered from the record.
 	const allowedBy =
 		outsideRun && run
 			? "the routine's grant"
@@ -211,17 +165,11 @@ export async function gate(
 	return { decision: "run", actionId: record.id, state: await deliverAction(context, record.id) };
 }
 
-/** What the gate would do with an action, without recording or sending anything: the owner's "what if". */
 export type Explained =
 	| { outcome: "runs" | "refused"; because: string }
 	| { outcome: "asks"; because: string }
 	| { outcome: "decided then"; because: string };
 
-/**
- * What `gate` would decide for `intent` now, through the same policy and in the same order, recording and sending
- * nothing and asking no model: where Auto-Review or the owner's written rules would decide, it says so, since that
- * depends on the owner's words at the time.
- */
 export async function explainAction(
 	context: Pick<GateContext, "database" | "accountId" | "botId" | "outside" | "runGrant">,
 	intent: ActionIntent,
@@ -308,7 +256,6 @@ export async function explainAction(
 	};
 }
 
-/** How often this action ran today and since the current run began, against a grant's limits. */
 async function grantUse(
 	context: Pick<GateContext, "database" | "accountId" | "botId">,
 	tool: string,
@@ -321,11 +268,6 @@ async function grantUse(
 	}));
 }
 
-/**
- * The owner's answer to an approval. Allowing consumes the approval for the exact recorded action, once however many
- * devices answer, in however many processes; the action is then marked approved and delivered. Until it settles, the
- * bot's delivery backup keeps delivering it.
- */
 export async function answerApproval(
 	context: GateContext,
 	approvalId: string,
@@ -343,7 +285,6 @@ export async function answerApproval(
 		await database.account(accountId, (sql) => denyApproval(sql, approvalId));
 		return "revoked";
 	}
-	// A purchase is confirmed with the owner's passkey, whose challenge is this approval's digest.
 	if (found.record.intent.spend && !(await context.verifySpend?.(found.approval.digest, passkey))) return "revoked";
 	const digest = await digestOf(found.record.intent);
 	const result = await database.account(accountId, async (sql) => {
@@ -357,8 +298,6 @@ export async function answerApproval(
 			console.error(`action ${found.record.id}`, error);
 			return undefined;
 		});
-		// Allowed, but it may or may not have gone, and nothing can check: the card says "May have run", and the bot
-		// tells the owner rather than saying it is done. It is never sent again on its own.
 		if (state === "unknown" && context.adapterFor(found.record.intent.tool)?.kind === "neither") {
 			const error = (await database.account(accountId, (sql) => getAction(sql, found.record.id)))?.error;
 			await context
@@ -369,20 +308,12 @@ export async function answerApproval(
 	return result;
 }
 
-/**
- * The client's answer from the inbox or a card: as `answerApproval`. "always" also puts the action on Always allow,
- * narrowed to this bot and the action's target (this recipient, repository, app or site), so allowing one email to
- * Dana never lets every bot email anyone. A card that must always show the owner (a purchase, a change shown whole,
- * an action on Always ask, a run that read outside text) saves no rule: nothing would lift it.
- */
 export async function answerClientApproval(
 	context: GateContext,
 	approvalId: string,
 	decision: "allow" | "always" | "deny",
 	passkey?: unknown,
 ): Promise<{ result: ConsumeResult | "full"; approval: Approval }> {
-	// The Always allow list has a fixed size: past it, "Always allow" answers nothing (the card keeps waiting), rather
-	// than allowing as if the rule had been kept. Allow still works, and the owner can remove rules in Settings.
 	if (decision === "always") {
 		const full = await context.database.account(context.accountId, async (sql) => {
 			const approval = await getApproval(sql, approvalId);
@@ -419,14 +350,12 @@ export async function answerClientApproval(
 	});
 }
 
-/** Delivers one recorded action through its adapter. Safe from any process: `dispatch` lets one delivery send. */
 export async function deliverAction(context: GateContext, actionId: string): Promise<ActionState> {
 	const before = await context.database.account(context.accountId, (sql) => getAction(sql, actionId));
 	if (!before) return "failed";
 	const adapter = context.adapterFor(before.intent.tool);
 	if (!adapter) return before.state;
 	const state = await dispatch(context.database, context.accountId, actionId, adapter);
-	// A send that failed (it is tried again later) or threw (it may or may not have gone): its error is logged here.
 	if (state === "pending" || (state === "unknown" && adapter.kind === "neither")) {
 		const error = (await context.database.account(context.accountId, (sql) => getAction(sql, actionId)))?.error;
 		if (error)
@@ -434,11 +363,9 @@ export async function deliverAction(context: GateContext, actionId: string): Pro
 				`action ${actionId} (${before.intent.tool}): ${state === "pending" ? "not sent yet" : "outcome unknown"}: ${error}`,
 			);
 	}
-	// Sent, confirmed, failed or unknown with an adapter that never resends: nothing more to deliver.
 	if (state !== "pending" && (state !== "unknown" || adapter.kind === "neither")) await context.settled?.(actionId);
 	if ((state === "sent" || state === "confirmed") && before.state !== "sent" && before.state !== "confirmed")
 		await context.done?.(before.intent).catch((failure: unknown) => console.error("action done note", failure));
-	// An allowed action that cannot be done: the card says Allowed, so the bot tells the owner it did not happen.
 	if (state === "failed" && before.state !== "failed") {
 		const error =
 			(await context.database.account(context.accountId, (sql) => getAction(sql, actionId)))?.error ?? "it failed";
@@ -449,17 +376,12 @@ export async function deliverAction(context: GateContext, actionId: string): Pro
 	return state;
 }
 
-/**
- * The site check for one run's web fetches and browser opens: undefined when an address may open, else what the bot is
- * told. Addresses it passed are remembered for the life of the checker (one run's tools).
- */
 export function siteChecker(
 	context: GateContext,
 ): ((url: string) => Promise<string | undefined>) & { trust(urls: readonly string[]): void } {
 	const passed = new Set<string>();
 	const check = async (url: string) => {
 		const { database, accountId, botId } = context;
-		// The owner's site rules for this bot hold always, outside text or not.
 		const refused = siteRuleRefusal(
 			url,
 			(await database.account(accountId, (sql) => new SettingsStore(sql, accountId, botId).read())).sites,
@@ -484,14 +406,9 @@ export function siteChecker(
 				: {}),
 		});
 	};
-	// The exact addresses a search returned: the search chose them for the query, not text the bot read.
 	return Object.assign(check, { trust: (urls: readonly string[]) => urls.forEach((url) => passed.add(url)) });
 }
 
-/**
- * The check for one run's computer calls that could send something off a computer (a command, typing into a page,
- * desktop typing): undefined when a call may run, else what the bot is told. `page` is the browser's current address.
- */
 export function computerChecker(
 	context: GateContext,
 ): (tool: string, args: Record<string, unknown>, page?: string) => Promise<string | undefined> {
@@ -522,11 +439,6 @@ export function computerChecker(
 	};
 }
 
-/**
- * The note check for one bot: a note's quote is kept only when the owner really wrote it, and a note written after
- * outside text is used at once only when the reviewer passes it, judged on the owner's own words; otherwise it waits
- * for the owner's OK.
- */
 export function noteChecker(context: GateContext): NoteCheck {
 	return async (note, outside) => {
 		const { database, accountId, botId } = context;

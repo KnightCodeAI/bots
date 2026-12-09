@@ -1,5 +1,3 @@
-// A model that sends nothing at all is not left hanging: at 20 seconds the run decides, and switching ends the request
-// as an error a backup model takes over from; a model that answered in time is left alone.
 import { createAssistantMessageEventStream, type MutableModels } from "@knightcode/ai";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { FIRST_OUTPUT_MS, quickToAnswer } from "../src/bots/quick-to-answer.ts";
@@ -8,7 +6,6 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 const model = { provider: "fake", id: "slow", name: "Slow model", api: "openai-completions" };
-/** A provider whose stream says nothing until `answerAfterMs` (never when undefined), and notes when it is aborted. */
 const provider = (answerAfterMs: number | undefined, aborted: { value: boolean }) =>
 	({
 		streamSimple: (_model: unknown, _context: unknown, options: { signal: AbortSignal }) => {

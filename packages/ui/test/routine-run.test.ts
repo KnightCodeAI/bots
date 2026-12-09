@@ -1,4 +1,3 @@
-// A routine's run in the chat: the few words on its row, and the event laid out for its kind in the opened run.
 import { describe, expect, it } from "vitest";
 import { eventParts, runLabel } from "../src/features/chat/RoutineRun.tsx";
 
@@ -22,9 +21,7 @@ describe("a routine's run in the chat", () => {
 			body: '{\n  "type": "deploy",\n  "ok": true\n}',
 			code: true,
 		});
-		// Not JSON: the body as it came.
 		expect(eventParts({ source: "webhook", event: "plain text" })).toEqual({ body: "plain text" });
-		// A pull request: its number and title, then its description and link.
 		expect(
 			eventParts({
 				source: "github",
@@ -32,7 +29,6 @@ describe("a routine's run in the chat", () => {
 					"event: pr.opened\nrepository: ada/site\nnumber: 13\ntitle: Add retry\nby: ada\ndescription:\nRetries uploads.\nurl: https://github.com/ada/site/pull/13",
 			}),
 		).toEqual({ subject: "#13 Add retry", body: "Retries uploads.\n\nhttps://github.com/ada/site/pull/13" });
-		// A Slack post's first line is the title the row shows.
 		expect(eventParts({ source: "slack", event: "mention by Ada in #deploys\nship it?" })).toEqual({
 			body: "ship it?",
 		});

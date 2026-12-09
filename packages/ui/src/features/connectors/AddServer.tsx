@@ -1,5 +1,3 @@
-// Add your own MCP server: its address, how to sign in, and a test that connects and lists its tools before anything
-// is saved. Secrets go in once and are never shown again.
 import type { ServerAuth } from "@bots/protocol";
 import { CircleAlert, CircleCheck, KeyRound } from "../../primitives/icons/index.ts";
 import { StatusBadge } from "../../primitives/Feedback.tsx";
@@ -27,17 +25,14 @@ type Result =
 	| { state: "signin"; text: string }
 	| { state: "failed"; text: string };
 
-/** "search, create_record and 3 more" */
 export function toolSummary(tools: string[]): string {
 	if (tools.length === 0) return "It has no tools yet.";
 	const shown = tools.slice(0, 3).join(", ");
 	return tools.length > 3 ? `${shown} and ${tools.length - 3} more` : shown;
 }
 
-/** A server the public MCP registry lists. */
 type RegistryPick = { name: string; title: string; description: string; url: string };
 
-/** What the address is: an MCP server, or an API's OpenAPI document. */
 type ServerKind = "mcp" | "openapi" | "graphql";
 const KINDS: { value: ServerKind; label: string }[] = [
 	{ value: "mcp", label: "MCP server" },
@@ -57,7 +52,6 @@ export function AddServer({ onClose }: { onClose: () => void }) {
 	const [clientSecret, setClientSecret] = useState("");
 	const [result, setResult] = useState<Result>({ state: "idle" });
 	const [saving, setSaving] = useState(false);
-	// The public MCP registry: searched only when the owner presses Find, and a pick fills in the address and name.
 	const [find, setFind] = useState("");
 	const [found, setFound] = useState<
 		| { state: "idle" }
@@ -78,8 +72,6 @@ export function AddServer({ onClose }: { onClose: () => void }) {
 	};
 
 	const address = url.trim();
-	// A plain-http address on this machine goes to the server, which takes it only in development (its allowed private
-	// hosts) and says why otherwise; anything else must be https.
 	const https = /^https:\/\/[^\s/]+/.test(address) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(address);
 	const auth: ServerAuth = {
 		kind,
@@ -91,7 +83,6 @@ export function AddServer({ onClose }: { onClose: () => void }) {
 	const complete =
 		https &&
 		(kind === "none" || kind === "oauth" || (token.trim() !== "" && (kind !== "header" || header.trim() !== "")));
-	// A changed field makes the last test stale.
 	const edit =
 		<T,>(set: (value: T) => void) =>
 		(value: T) => {
@@ -107,7 +98,6 @@ export function AddServer({ onClose }: { onClose: () => void }) {
 				setResult({ state: "signin", text: "The server is there. You sign in on its page after adding it." });
 			else if (tested.ok) setResult({ state: "ok", tools: tested.tools });
 			else if (tested.needsSignIn && kind === "none") {
-				// The server said how it wants to be reached: offer the sign-in instead of an error.
 				setKind("oauth");
 				setResult({
 					state: "signin",
@@ -129,7 +119,6 @@ export function AddServer({ onClose }: { onClose: () => void }) {
 				kind: type,
 			});
 			store.reload("catalog");
-			// OAuth continues on the app's page, where Connect opens the server's sign-in.
 			navigate(`/connectors/${encodeURIComponent(entry.id)}${kind === "oauth" ? "?connect=1" : ""}`);
 			onClose();
 		} catch (cause) {
@@ -177,7 +166,6 @@ export function AddServer({ onClose }: { onClose: () => void }) {
 						value={type}
 						onValueChange={(next) => {
 							edit(setType)(next as ServerKind);
-							// An API signs in with a token or a header, never on the server's own page.
 							if (next !== "mcp" && kind === "oauth") setKind("none");
 						}}
 						options={KINDS}

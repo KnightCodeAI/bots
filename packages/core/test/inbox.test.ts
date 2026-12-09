@@ -1,5 +1,3 @@
-// The inbox, the pure parts: the catch-up after time away and the push a notice becomes. Storing and sending are in
-// apps/api/test/inbox.test.ts.
 import { expect, it } from "vitest";
 import { AWAY_MS, catchUp } from "../src/inbox/catch-up.ts";
 import { pushFor } from "../src/inbox/presence.ts";

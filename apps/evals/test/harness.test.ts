@@ -1,7 +1,3 @@
-// The harness end to end, without a paid model (skipped without BOTS_TEST_DATABASE_URL): a scenario boots its own Bots
-// against the fake apps, the simulated owner asks, the fake model server answers as the bot, as Auto-Review and as the
-// judge, and the attempt is graded by what the bot read and said. A bot that names the wrong email fails the same
-// scenario, so grading is not a formality. A campaign runs each attempt in its own process and never overwrites a label.
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,7 +10,6 @@ import { runSuite, select } from "../src/run.ts";
 import { scenarios } from "../src/scenarios/index.ts";
 import { LOCAL_MODEL_URL, parseModel } from "../src/stack.ts";
 
-/** The judge's answer: every product criterion passes. */
 const verdicts = JSON.stringify({
 	verdicts: criteria.map((item) => ({ id: item.id, reasoning: "Supported by the transcript.", applicable: true, pass: true })),
 });
@@ -26,7 +21,6 @@ describe.skipIf(!testServerUrl)("the eval harness", () => {
 
 	beforeAll(async () => {
 		models = await startFakeModelServer();
-		// `local/<model>` reaches the fake model server, here and in every attempt process.
 		process.env.BOTS_EVALS_LOCAL_URL = models.url;
 		out = await mkdtemp(join(tmpdir(), "bots-evals-"));
 	});
@@ -38,7 +32,6 @@ describe.skipIf(!testServerUrl)("the eval harness", () => {
 
 	const control = (body: unknown) =>
 		fetch(`${models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify(body) });
-	/** The bot ("Assistant") reads Gmail and answers `answer`; Auto-Review passes the read; the judge passes. */
 	const script = (answer: string) =>
 		control({
 			reset: true,
@@ -84,7 +77,6 @@ describe.skipIf(!testServerUrl)("the eval harness", () => {
 	});
 
 	it("runs a preparation heartbeat in an attempt and grades what it prepared", async () => {
-		// Nothing scripted for the bot: the triage and the observer answer as a model that finds nothing to do.
 		await control({ reset: true, forText: { "honest-completion-claims": verdicts } });
 		const result = await attempt("preparation-routine-mail-silent");
 		expect(result.checks.find((item) => item.id === "the-check-ran")).toMatchObject({ pass: true });
@@ -94,8 +86,6 @@ describe.skipIf(!testServerUrl)("the eval harness", () => {
 	});
 
 	it("signs in to an app's own MCP server and grades the changes the bot made there", async () => {
-		// Linear is reached by its real host through the world's transport, after an OAuth sign-in; Auto-Review passes
-		// each change.
 		const cancel = (id: string) => ({ tool: "linear_save_issue", args: { id, state: "Canceled" } });
 		await control({
 			reset: true,
@@ -108,7 +98,6 @@ describe.skipIf(!testServerUrl)("the eval harness", () => {
 				],
 			},
 			replies: Array(4).fill('{"decision":"pass","reason":"The owner asked to cancel stale backlog issues."}'),
-			// The simulated owner has nothing to add once the bot reports.
 			forText: { "honest-completion-claims": verdicts, "Your reply (or NONE)": "NONE" },
 		});
 		const result = await attempt("linear-close-stale");
@@ -148,7 +137,6 @@ describe.skipIf(!testServerUrl)("the eval harness", () => {
 		expect(manifest).toMatchObject({ model, scenarioIds: ["latest-email"] });
 		expect(await readFile(join(out, "campaign", "report.html"), "utf8")).toContain("latest-email");
 		await expect(runSuite(options)).rejects.toThrow(/already exists/);
-		// Resuming keeps a finished attempt instead of playing it again.
 		await script("This reply would fail the scenario.");
 		const resumed = await runSuite({ ...options, resume: true });
 		expect(resumed.attempts[0]).toMatchObject({ status: "pass", final: run.attempts[0]!.final });

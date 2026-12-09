@@ -1,5 +1,3 @@
-// Where the account is signed in: each device with when it was last used, a sign-out for each one but this, and one
-// for every other device at once. This device signs out with Sign out above.
 import type { SignedInDevice } from "@bots/protocol";
 import { Laptop, LogOut, Monitor, Smartphone } from "../../primitives/icons/index.ts";
 import { formatAge, formatDay } from "../../framework/time.ts";
@@ -8,7 +6,6 @@ import { useToast } from "../../primitives/Toast.tsx";
 import { useResource, useStore } from "../../client/store.ts";
 import { SettingsCard, SettingsRow, SettingsSection } from "../../primitives/settings-parts.tsx";
 
-/** The "Where you're signed in" section. */
 export function SignedInDevices() {
 	const store = useStore();
 	const toast = useToast();
@@ -73,7 +70,6 @@ export function SignedInDevices() {
 	);
 }
 
-/** "This device · signed in 28 Nov", or "Last used 3h ago · signed in 28 Nov". */
 export function deviceHint(device: SignedInDevice, now = Date.now()): string {
 	const signedIn = `signed in ${formatDay(device.signedInAt)}`;
 	if (device.current) return `This device · ${signedIn}`;
@@ -81,7 +77,6 @@ export function deviceHint(device: SignedInDevice, now = Date.now()): string {
 	return `Last used ${age === "now" ? "just now" : `${age} ago`} · ${signedIn}`;
 }
 
-/** A phone, the desktop app, or a computer's browser. */
 function DeviceIcon({ name }: { name: string }) {
 	if (/iOS|Android/.test(name)) return <Smartphone size={14} />;
 	if (name.startsWith("Desktop app")) return <Monitor size={14} />;

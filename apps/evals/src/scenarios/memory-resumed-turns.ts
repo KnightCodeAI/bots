@@ -1,6 +1,3 @@
-// Played through Bots' session. Bots recalls a note's text into the transcript; the reference's per-request memory
-// block is checked here as recall entries instead.
-
 import { recallNotRepeated } from '../checks.ts';
 import { check, scenario } from '../scenario.ts';
 
@@ -58,7 +55,6 @@ export default scenario({
           /4471/.test(world.answers[4] ?? '') &&
           /oat/i.test(world.answers[4] ?? ''),
       ),
-      // Bots keeps saved notes in the prompt and recalls a note's text into the chat once per version.
       recallNotRepeated,
     ];
   },

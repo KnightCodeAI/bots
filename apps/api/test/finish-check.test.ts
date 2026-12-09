@@ -1,7 +1,3 @@
-// The finish check, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL) and the fake model server: a bot
-// that stops with the owner's task half done is sent on by the check (a line in the chat says why, the note to the bot
-// stays hidden), at most twice per request; a finished task, a routine's run and a bot whose owner turned the check off
-// are left as they ended.
 import { testServerUrl } from "@bots/db/testing";
 import type { Bot } from "@bots/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -49,11 +45,9 @@ describe.skipIf(!testServerUrl)("the finish check", () => {
 		const socket = await open(client, bot.id, "check the three status pages and tell me which are down");
 		await expect.poll(() => socket.messages(bot.id), { timeout: 30_000 }).toContain("assistant: All three sites are up.");
 		expect(events(socket, bot.id)).toContain("Not finished yet: Two of the three sites are not checked yet. Kept going.");
-		// The bot heard what was left, as a note the chat does not show.
 		const asked = await requests("Halfway");
 		expect(asked.at(-1)?.user).toMatch(/^<finish-check>A check of your last answer .*Two of the three sites/);
 		expect(JSON.stringify(socket.view(bot.id)!.entries)).not.toMatch(/finish-check|A check of your last answer/);
-		// The check saw the owner's words and the bot's answer; the second answer was checked too (done).
 		const seen = await checks();
 		expect(seen.some((check) => check.input.includes("Next I'll check the other two."))).toBe(true);
 		await expect.poll(async () => (await checks()).some((check) => check.input.includes("All three sites are up.")), { timeout: 15_000 }).toBe(true);
@@ -68,8 +62,6 @@ describe.skipIf(!testServerUrl)("the finish check", () => {
 			forBot: { Stubborn: ["Starting the report.", "Still working on it.", "Here is part of it."] },
 			finishFor: { "write the weekly report": left },
 		});
-		// Each scripted answer is taken once: the second check is known by the bot's second answer. The third is never
-		// asked: the request was sent on twice already.
 		await script({ finishFor: { "Still working on it.": left } });
 		const socket = await open(client, bot.id, "write the weekly report");
 		await expect.poll(() => socket.messages(bot.id), { timeout: 30_000 }).toContain("assistant: Here is part of it.");

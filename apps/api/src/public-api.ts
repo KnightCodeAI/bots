@@ -1,8 +1,3 @@
-// The public API: scripts and other agents reach the account's bots with an API key (`Authorization: Bearer kcb_…`).
-// `/v1/bots` lists them, `/v1/bots/:bot/messages` reads a chat, `/v1/bots/:bot/work` sends work (and waits for the
-// answer when asked), `/v1/work/:id` reads it back. `/v1/mcp` is the same as an MCP server (streamable HTTP, JSON
-// answers), for agents. Work reaches the bot as a chat app's message does, so pause, caps and approvals apply as
-// usual: a card waits for the owner in the app, and a key can never answer one, read a credential or change a setting.
 import type { Context, Hono } from "hono";
 import type { ApiTask, Bot } from "@bots/protocol";
 import {
@@ -27,15 +22,11 @@ import type pg from "pg";
 export interface PublicApiDependencies {
 	pool: pg.Pool;
 	database: Database;
-	/** Hands work to its bot as a chat's message. */
 	toBot: ChannelRouting["toBot"];
-	/** The site's origin, for links back to a bot's chat. */
 	appOrigin: string;
 }
 
-/** Requests per key per minute, on this process. */
 const REQUESTS_PER_MINUTE = 120;
-/** The longest a request waits for an answer: REST, and MCP (whose clients often give up at a minute). */
 const WAIT_MAX_S = 120;
 const MCP_WAIT_MAX_S = 50;
 
@@ -51,7 +42,6 @@ class ApiProblem extends Error {
 	}
 }
 
-/** A bot as the API shows it. */
 const publicBot = (bot: Bot) => ({
 	id: bot.id,
 	name: bot.name,
@@ -60,13 +50,11 @@ const publicBot = (bot: Bot) => ({
 	paused: bot.paused === true,
 });
 
-/** A piece of work as the API shows it, with where the owner answers when it waits on them. */
 const publicTask = (task: ApiTask, appOrigin: string) => ({
 	...task,
 	chat: `${appOrigin}/bots/${encodeURIComponent(task.botId)}`,
 });
 
-/** Mounts `/v1/*` on `app`. */
 export function mountPublicApi(app: Hono, deps: PublicApiDependencies): void {
 	const recent = new Map<string, number[]>();
 	const authorize = async (c: Context): Promise<KeyPrincipal> => {
@@ -133,23 +121,19 @@ export function mountPublicApi(app: Hono, deps: PublicApiDependencies): void {
 			return c.json(Array.isArray(message) ? answers : answers[0]);
 		}),
 	);
-	// No server-sent stream: every answer comes back on its own request.
 	app.on(["GET", "DELETE"], "/v1/mcp", (c) => c.json({ error: "method_not_allowed" }, 405, { allow: "POST" }));
 	app.all("/v1/*", (c) => c.json({ error: "not_found", message: "See /v1/bots, /v1/bots/:bot/messages, /v1/bots/:bot/work, /v1/work/:id and /v1/mcp." }, 404));
 }
 
-/** `wait` as whole seconds, at most `max`. */
 function waitSeconds(value: unknown, max: number): number {
 	const seconds = Math.floor(Number(value ?? 0));
 	return Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds, max) : 0;
 }
 
-/** What the API and the MCP server both do. */
 function publicOperations(deps: PublicApiDependencies) {
 	const { database } = deps;
 	const accountBots = async (principal: KeyPrincipal) =>
 		(await database.account(principal.accountId, (sql) => listBots(sql, principal.accountId, false))).bots.filter((bot) => keyReaches(principal, bot.id));
-	/** A bot by id or by name (any case). */
 	const findBot = async (principal: KeyPrincipal, ref: string) => {
 		const wanted = ref.trim().toLowerCase();
 		const bot = (await accountBots(principal)).find((one) => one.id === ref || one.name.trim().toLowerCase() === wanted);
@@ -157,7 +141,6 @@ function publicOperations(deps: PublicApiDependencies) {
 		return bot;
 	};
 	const finished = (task: ApiTask) => task.status === "done" || task.status === "failed" || task.status === "waiting";
-	/** The task, once it is done, failed or waits on the owner, or after `wait` seconds. */
 	const waitFor = async (principal: KeyPrincipal, id: string, wait: number) => {
 		const until = Date.now() + wait * 1000;
 		for (;;) {
@@ -213,7 +196,6 @@ interface JsonRpc {
 
 const rpcError = (id: JsonRpc["id"], code: number, message: string) => ({ jsonrpc: "2.0", id: id ?? null, error: { code, message } });
 
-/** The MCP protocol versions this server speaks, newest first. */
 const MCP_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
 const MCP_TOOLS = [
@@ -269,7 +251,6 @@ const MCP_TOOLS = [
 	},
 ];
 
-/** One JSON-RPC message to the MCP server; undefined for a notification. */
 async function mcpCall(api: Operations, principal: KeyPrincipal, message: JsonRpc): Promise<object | undefined> {
 	if (message.id === undefined || message.id === null) return undefined;
 	const { id } = message;
@@ -320,7 +301,6 @@ async function mcpCall(api: Operations, principal: KeyPrincipal, message: JsonRp
 	}
 }
 
-/** A tool result as words an agent reads at a glance, the whole record after it. */
 function mcpText(result: Record<string, unknown>): string {
 	const work = result.work as (ApiTask & { chat: string }) | undefined;
 	if (work && !Array.isArray(work)) {

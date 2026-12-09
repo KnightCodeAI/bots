@@ -1,5 +1,3 @@
-// Bot-to-bot rows, as the reference draws them: a centered line, "Messaged" / "Message from" / "2 messages with", then
-// a chip per bot (avatar + name). A chip opens the exchange between the bots over the chat, read-only.
 import type { Bot } from "@bots/protocol";
 import { BotAvatarView } from "../../primitives/avatar/BotAvatarView.tsx";
 import { Menu, MenuItem } from "../../primitives/Menu.tsx";
@@ -11,7 +9,6 @@ export type ExchangeSummary =
 	| { kind: "fanout"; peers: string[] }
 	| { kind: "thread"; count: number; peers: string[] };
 
-/** One message; one message to each of several bots; or anything else, counted. */
 export function summarize(run: readonly BotMessageEntry[]): ExchangeSummary {
 	const peers = [...new Set(run.map((entry) => entry.peerBotId))];
 	if (run.length === 1) return { kind: "single", direction: run[0]!.direction, peers };
@@ -20,16 +17,13 @@ export function summarize(run: readonly BotMessageEntry[]): ExchangeSummary {
 	return { kind: "thread", count: run.length, peers };
 }
 
-/** The words before the chips. */
 export function summaryLabel(summary: ExchangeSummary): string {
 	if (summary.kind === "thread") return `${summary.count} ${summary.count === 1 ? "message" : "messages"} with`;
 	return summary.kind === "single" && summary.direction === "from" ? "Message from" : "Messaged";
 }
 
-/** The row for a run of consecutive bot messages. */
 export function BotMessageRow({ run, bots }: { run: readonly BotMessageEntry[]; bots: ReadonlyMap<string, Bot> }) {
 	const summary = summarize(run);
-	// The exchange is every message with that bot; any of its rows opens it, so the latest one does.
 	const open = (peer: string) => setViewParam("exchange", run.findLast((entry) => entry.peerBotId === peer)!.id);
 	const [first, second] = summary.peers;
 	return (
@@ -54,7 +48,6 @@ export function BotMessageRow({ run, bots }: { run: readonly BotMessageEntry[]; 
 	);
 }
 
-/** A bot's face, or an empty seat for a bot that is gone. */
 export function PeerAvatar({ bot, size }: { bot: Bot | undefined; size: number }) {
 	if (!bot) return <span className="kb-exchange-chip__blank" style={{ width: size, height: size }} />;
 	return (
@@ -89,7 +82,6 @@ function PeerChip({ bot, id, onOpen }: { bot: Bot | undefined; id: string; onOpe
 	);
 }
 
-/** Three or more bots: stacked faces and a count, opening the list. */
 function PeersMenu({
 	peers,
 	bots,

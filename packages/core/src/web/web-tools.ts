@@ -1,30 +1,18 @@
-// Web search and fetch. Fetch goes through the guarded fetch (public addresses only, by what each hop resolves to; at
-// most 5 redirects) and returns bounded readable text. Search asks Exa's search service, keyless unless the operator
-// sets a key (DuckDuckGo's page answered datacenter addresses with its bot check). The transport is given
-// (bots-adapters' public-only fetch, which checks the address the connection itself resolves), and search goes through
-// Exa.
 import { defineTool } from "@knightcode/durable";
 import { obj, str } from "@knightcode/schema";
 import { type FetchPolicy, guardedFetch } from "./guarded-fetch.ts";
 
-/** How the web tools reach the web: one hop of a guarded fetch, the search service's fetch, and its key if any. */
 export interface WebAccess {
 	transport?: FetchPolicy["fetch"];
 	fetch?: typeof fetch;
-	/** The operator's Exa key (EXA_API_KEY); without it search is keyless and rate limited. */
 	searchKey?: string;
-	/** Resolves a name to its addresses before a page is fetched (connectors' guarded fetch: DNS over HTTPS by default). */
 	resolve?: FetchPolicy["resolve"];
-	/** Whether an address may be opened now (the site check after outside text): undefined, or why not. */
 	checkSite?: ((url: string) => Promise<string | undefined>) & {
-		/** Addresses a search returned: the search chose them, so they open without the check. */
 		trust?(urls: readonly string[]): void;
 	};
-	/** Whether the bot's model reads images: a fetched picture then reaches it as one. */
 	seesImages?(): Promise<boolean>;
 }
 
-/** Pictures web_fetch hands a model that reads images, up to this size. */
 const IMAGE_TYPES = /^image\/(png|jpeg|gif|webp)$/;
 const MAX_IMAGE_BYTES = 4_000_000;
 
@@ -43,7 +31,6 @@ export const decodeEntities = (text: string) =>
 			: (ENTITIES[code.toLowerCase()] ?? whole),
 	);
 
-/** Readable text from HTML: no scripts, styles or tags, block breaks kept as newlines. */
 export function htmlToText(html: string): string {
 	return decodeEntities(
 		html
@@ -57,7 +44,6 @@ export function htmlToText(html: string): string {
 		.trim();
 }
 
-/** Text from bytes in the declared charset (the header, else an HTML meta tag), UTF-8 when unknown or unsupported. */
 export function decodeBody(bytes: Uint8Array, contentType: string): string {
 	const head = new TextDecoder("latin1").decode(bytes.subarray(0, 2048));
 	const label =
@@ -69,14 +55,12 @@ export function decodeBody(bytes: Uint8Array, contentType: string): string {
 	}
 }
 
-/** At most `max` characters, never ending on half of a surrogate pair. */
 export function clip(text: string, max: number): string {
 	if (text.length <= max) return text;
 	const end = /[\uD800-\uDBFF]/.test(text[max - 1]!) ? max - 1 : max;
 	return `${text.slice(0, end)}\n…(truncated)`;
 }
 
-/** Up to `max` bytes of the body. */
 async function readBytes(response: Response, max: number): Promise<Uint8Array> {
 	const reader = response.body?.getReader();
 	if (!reader) return new Uint8Array();
@@ -132,8 +116,6 @@ export async function webFetch(
 	access: WebAccess = {},
 ): Promise<{ url: string; status: number; title?: string; text: string; image?: { data: string; mimeType: string } }> {
 	if (!/^https?:\/\//i.test(url)) throw new Error("Only http and https addresses can be fetched.");
-	// Every hop is checked by what the name resolves to, not only how it is spelled (connectors' guarded fetch). The
-	// address of the last hop is where the page came from, after any redirects.
 	let landed = url;
 	const transport = access.transport ?? fetch;
 	const response = await guardedFetch(
@@ -153,7 +135,6 @@ export async function webFetch(
 	);
 	const type = response.headers.get("content-type") ?? "";
 	const mime = type.split(";", 1)[0]!.trim().toLowerCase();
-	// A picture, for a model that reads them: the picture itself, within its size cap.
 	if (IMAGE_TYPES.test(mime) && (await access.seesImages?.())) {
 		const bytes = await readBytes(response, MAX_IMAGE_BYTES + 1);
 		if (bytes.length <= MAX_IMAGE_BYTES)
@@ -170,7 +151,6 @@ export async function webFetch(
 		return { url: landed, status: response.status, text: `(${type} content is not text)` };
 	}
 	const body = await readCapped(response);
-	// JSON (and XML, plain text) stays as it came; only HTML is turned into readable text.
 	const html = /html/.test(type) || (!/json|xml|plain/.test(type) && /^\s*</.test(body));
 	const title = html ? /<title[^>]*>([\s\S]*?)<\/title>/i.exec(body)?.[1] : undefined;
 	const text = html ? htmlToText(body) : body;
@@ -184,11 +164,9 @@ export async function webFetch(
 
 export type SearchResult = { title: string; url: string; snippet: string };
 
-/** Exa's search service: keyless and rate limited, or with the operator's key (`?exaApiKey=`). */
 const EXA_ENDPOINT = "https://mcp.exa.ai/mcp";
 const SNIPPET_MAX = 600;
 
-/** Results from the text Exa answers with: blocks of "Title:", "URL:" and "Highlights:"/"Text:", split by "---". */
 export function parseExa(text: string): SearchResult[] {
 	return text.split(/\n\n---\n\n/).flatMap((block) => {
 		const url = /^URL:\s*(.+)$/m.exec(block)?.[1]?.trim();
@@ -205,7 +183,6 @@ export function parseExa(text: string): SearchResult[] {
 	});
 }
 
-/** The JSON-RPC answer in Exa's reply, which comes as JSON or as server-sent events. */
 function rpcResult(body: string): { content?: { type: string; text?: string }[]; isError?: boolean } | undefined {
 	const payloads = [
 		body.trim(),
@@ -218,14 +195,11 @@ function rpcResult(body: string): { content?: { type: string; text?: string }[];
 				result?: { content?: { type: string; text?: string }[]; isError?: boolean };
 			};
 			if (parsed.result) return parsed.result;
-		} catch {
-			// Not this line; the next may hold it.
-		}
+		} catch {}
 	}
 	return undefined;
 }
 
-/** The search service did not answer with results (rate limited, down, or an error): not "no results". */
 export class SearchUnavailable extends Error {
 	constructor(reason: string) {
 		super(
@@ -234,11 +208,9 @@ export class SearchUnavailable extends Error {
 	}
 }
 
-/** What a bot with a computer is told: its browser can still search, but only with the owner's yes, and only if needed. */
 export const SEARCH_UNAVAILABLE_WITH_COMPUTER =
 	'Web search is unavailable right now. This is not \'no results\'. If you know a page that has the answer (such as the official docs), read it with web_fetch and do not mention the search. Only if you still cannot answer, ask the owner with ask_owner: question "Web search is unavailable right now. Search with my computer\'s browser instead?", choices "Allow" and "Don\'t search", no other answer; then end your turn.';
 
-/** Up to 8 results from Exa's search, keyless unless the operator gave `access.searchKey`. */
 export async function webSearch(query: string, access: WebAccess = {}): Promise<SearchResult[]> {
 	const url = new URL(EXA_ENDPOINT);
 	if (access.searchKey) url.searchParams.set("exaApiKey", access.searchKey);
@@ -277,11 +249,6 @@ const failure = (error: unknown) => ({
 	isError: true,
 });
 
-/**
- * `entered` runs when web text reaches the run: from then on the run carries the outside mark. `computer`: the bot has
- * a computer, whose browser can search when web search is blocked (asked of the owner first).
- */
-/** How long a search's results answer the same query again. */
 export const SEARCH_REUSE_MS = 10 * 60_000;
 
 export const webTools = (entered: () => Promise<void> = async () => {}, computer = false, access: WebAccess = {}) => {
@@ -289,20 +256,15 @@ export const webTools = (entered: () => Promise<void> = async () => {}, computer
 		await entered();
 		return text(result);
 	};
-	// A fetched picture goes to the model as an image beside the page's details.
 	const fetched = async (result: Awaited<ReturnType<typeof webFetch>>) => {
 		const { image, ...page } = result;
 		const shown = await outside(page);
 		return image ? { output: [...shown.output, { type: "image" as const, ...image }] } : shown;
 	};
-	// An unavailable search is not the end: a known page often answers, so the owner is asked only when nothing else works.
 	const searchFailed = async (error: unknown) =>
 		error instanceof SearchUnavailable && computer
 			? { output: [{ type: "text" as const, text: SEARCH_UNAVAILABLE_WITH_COMPUTER }], isError: true }
 			: failure(error);
-	// The same query again within a few minutes (models often repeat one within a task) is answered from the first
-	// search, and one asked while the same search runs shares it: each search is paid. A failure is never kept. One
-	// bot's tools hold their own answers, so nothing crosses between bots or accounts.
 	const searches = new Map<string, { at: number; results: ReturnType<typeof webSearch> }>();
 	const search = (query: string) => {
 		const key = query.trim().replace(/\s+/g, " ").toLowerCase();
@@ -334,7 +296,6 @@ export const webTools = (entered: () => Promise<void> = async () => {}, computer
 				const refused = await access.checkSite?.(url);
 				if (refused) return failure(refused);
 				return webFetch(url, access).then(async (page) => {
-					// A redirect to another site is checked too, before its text reaches the bot.
 					const host = (address: string) => URL.parse(address)?.hostname;
 					const landed = host(page.url) !== host(url) ? await access.checkSite?.(page.url) : undefined;
 					return landed ? failure(landed) : fetched(page);

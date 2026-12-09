@@ -1,7 +1,3 @@
-// A bot's coding runs: which card shows each, the hold that keeps the computer awake for it, and where it got to. A run
-// is live from start until it opens a pull request, finds nothing to change, fails or is stopped; a finished run never
-// moves again, in any process (the move is one conditional update). Activity lists them as the bot's long work. Runs
-// are `coding_runs` rows in the account's scope.
 import type { Run } from "@bots/protocol";
 import type { Sql } from "@bots/ports";
 import { hostEntry } from "../threads/host-entries.ts";
@@ -18,18 +14,15 @@ export interface CodingRun {
 	branch: string;
 	task: string;
 	provider: string;
-	/** The pull request's title, when the bot gave one. */
 	title?: string;
 	leaseId?: string;
 	state: RunState;
 	startedAt: number;
 }
 
-/** A run is stopped after this long, whatever it is doing. */
 export const RUN_LIMIT_MS = 2 * 60 * 60_000;
 export const LIVE: RunState[] = ["starting", "running"];
 
-/** "owner/name" in GitHub's own spelling rules; anything else is refused before a request is made. */
 export function parseRepo(raw: string): string | undefined {
 	const repo = raw
 		.trim()
@@ -41,19 +34,15 @@ export function parseRepo(raw: string): string | undefined {
 		: undefined;
 }
 
-/** The hidden line a coding run's pull request carries: which bot opened it. */
 export const codingPrMarker = (botId: string) => `<!-- knightcode-bot: ${botId} -->`;
 
-/** The bot a pull request's body names with its marker, if any. */
 export const markedBot = (body: string) => /<!-- knightcode-bot: ([\w-]{1,80}) -->/.exec(body)?.[1];
 
-/** One run, in the account's scope. */
 export async function codingRun(sql: Sql, id: string): Promise<CodingRun | undefined> {
 	const { rows } = await sql.query<Row>("SELECT * FROM coding_runs WHERE id = $1", [id]);
 	return rows[0] && toRun(rows[0]);
 }
 
-/** A bot's runs, newest first (Activity). */
 export async function botCodingRuns(sql: Sql, botId: string): Promise<CodingRun[]> {
 	const { rows } = await sql.query<Row>(
 		"SELECT * FROM coding_runs WHERE bot_id = $1 ORDER BY started_at DESC LIMIT 200",
@@ -62,7 +51,6 @@ export async function botCodingRuns(sql: Sql, botId: string): Promise<CodingRun[
 	return rows.map(toRun);
 }
 
-/** A bot's live runs, oldest first. */
 export async function liveCodingRuns(sql: Sql, botId: string): Promise<CodingRun[]> {
 	const { rows } = await sql.query<Row>(
 		"SELECT * FROM coding_runs WHERE bot_id = $1 AND state IN ('starting', 'running') ORDER BY started_at",
@@ -92,7 +80,6 @@ export async function insertCodingRun(sql: Sql, accountId: string, run: CodingRu
 	);
 }
 
-/** Moves a live run on; a finished run never moves again (a late report after Stop changes nothing). */
 export async function moveCodingRun(sql: Sql, id: string, state: RunState): Promise<CodingRun | undefined> {
 	const { rows } = await sql.query<Row>(
 		"UPDATE coding_runs SET state = $1 WHERE id = $2 AND state IN ('starting', 'running') RETURNING *",
@@ -105,7 +92,6 @@ export async function setRunLease(sql: Sql, id: string, leaseId: string | null):
 	await sql.query("UPDATE coding_runs SET lease_id = $1 WHERE id = $2", [leaseId, id]);
 }
 
-/** A bot's coding tasks as Activity shows them: long work it did for the owner, with how it ended. */
 export async function codingClientRuns(sql: Sql, botId: string): Promise<Run[]> {
 	const status: Record<RunState, Run["status"]> = {
 		starting: "running",
@@ -117,7 +103,6 @@ export async function codingClientRuns(sql: Sql, botId: string): Promise<Run[]> 
 	};
 	const runs: Run[] = [];
 	for (const run of await botCodingRuns(sql, botId)) {
-		// When it ended is on its card.
 		const entry = await hostEntry(sql, botId, run.cardId);
 		const finishedAt = entry?.kind === "card" && entry.card.type === "coding" ? entry.card.finishedAt : undefined;
 		runs.push({

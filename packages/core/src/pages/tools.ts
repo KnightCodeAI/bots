@@ -1,6 +1,3 @@
-// The bot's page tools: save_page writes one of its pages as HTML with its data and shows it as a card in the chat;
-// read_page reads one back before a change, or lists the bot's pages. The page's card is written in the same
-// transaction as the page.
 import type { Page } from "@bots/protocol";
 import type { Database, Sql } from "@bots/ports";
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
@@ -8,26 +5,18 @@ import { obj, opt, str, unknown as anyJson } from "@knightcode/schema";
 import { addCard } from "../threads/host-entries.ts";
 import { PAGE_TOOL_DESCRIPTION, PageStore } from "./pages.ts";
 
-/** What the page tools write to, and what follows a saved page. */
 export interface PageToolsContext {
 	database: Database;
 	accountId: string;
 	botId: string;
-	/** A page was saved: the chat shows its card, and clients showing the page load the new version. */
 	saved(page: Page): Promise<void>;
-	/** A picture from the owner's Library by file id, for a page to show; undefined when there is no such picture. */
 	image?(fileId: string): Promise<{ mime: string; bytes: Uint8Array } | undefined>;
 }
 
-/** Pictures a page may show from the Library: each up to this size, and all of a page's together up to the total. */
 const PAGE_IMAGE_MAX = 2_000_000;
 const PAGE_IMAGES_TOTAL = 6_000_000;
 const PAGE_IMAGE_TYPES = /^image\/(png|jpeg|gif|webp|svg\+xml)$/;
 
-/**
- * The page's HTML with each `file:<file id>` it names (in src, srcset or url()) replaced by that picture from the
- * owner's files, inline: a page loads nothing from outside, so its pictures travel inside it.
- */
 export async function withPageImages(
 	html: string,
 	read: (fileId: string) => Promise<{ mime: string; bytes: Uint8Array } | undefined>,
@@ -56,7 +45,6 @@ const text = (value: unknown, isError = false) => ({
 	...(isError ? { isError } : {}),
 });
 
-/** A JSON tool argument; models often send an object as its JSON text, which is parsed back. */
 function jsonArgument(value: unknown): unknown {
 	if (typeof value !== "string") return value;
 	try {
@@ -66,7 +54,6 @@ function jsonArgument(value: unknown): unknown {
 	}
 }
 
-/** save_page and read_page for one bot. */
 export function pageTools(context: PageToolsContext): ToolRegistration[] {
 	const { database, accountId, botId } = context;
 	const pages = <T>(work: (store: PageStore, sql: Sql) => Promise<T>) =>
@@ -87,7 +74,6 @@ export function pageTools(context: PageToolsContext): ToolRegistration[] {
 					const data = jsonArgument(args.data);
 					const html = context.image ? await withPageImages(args.html, context.image) : args.html;
 					const blocks = [{ type: "html", id: "page", html, ...(data === undefined ? {} : { data }) }];
-					// The page, its version and its card are written together.
 					const page = await pages(async (store, sql) => {
 						const saved = args.pageId
 							? await store.update(

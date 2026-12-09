@@ -1,5 +1,3 @@
-// The routines topic: a prompt on a bot with triggers (schedules, webhooks, mail, and the event sources), each firing
-// one run with the routine's grant; their history, retries, and the bot's own routines.
 export { addressOf, authenticated, emailMatches, mailEvent } from "./email-trigger.ts";
 export {
 	clientRuns,

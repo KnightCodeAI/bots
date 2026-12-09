@@ -1,7 +1,3 @@
-// The board's routes: the account's tickets, and the owner's changes to them. A ticket the owner hands to a bot (on
-// creating it or by changing its assignee) wakes that bot with the ticket once it is ready (what it waits on is done);
-// finishing a ticket wakes the bots of the tickets that waited on it; and ready tickets with nobody on them go to the
-// board's dispatch bots as they come free.
 import {
 	BoardError,
 	boardDispatch,
@@ -22,7 +18,6 @@ import { type Handlers, HttpError } from "./index.ts";
 
 const OWNER = { kind: "owner" as const };
 
-/** A board refusal as the route's error. */
 const refused = (error: unknown): never => {
 	if (error instanceof BoardError)
 		throw new HttpError(error.code === "not_found" ? 404 : 400, error.code === "not_found" ? "not_found" : "invalid", error.message);
@@ -89,21 +84,17 @@ export const BOARD_HANDLERS: Handlers = {
 	},
 };
 
-/** Each bot a ticket was handed to hears of it: its own run starts on the ticket. */
 async function handOver(deps: Deps, accountId: string, handovers: readonly Handover[], from = "The owner") {
 	for (const { ticket, botId } of handovers)
 		await deps.tellBot(accountId, botId, ticketPrompt(ticket, from), `ticket:${ticket.id}:${ticket.updatedAt}`);
 }
 
-/** Ready tickets with nobody on them go to the board's free dispatch bots. */
 async function dispatch(deps: Deps, accountId: string) {
 	const handed: Handover[] = await deps.database.account(accountId, (sql) => dispatchReady(sql, accountId));
-	// Every write ends here: the owner's other tabs show the board as it now is.
 	await boardChanged(deps, accountId);
 	await handOver(deps, accountId, handed, "The board");
 }
 
-/** Tells the owner's open apps the board changed; never fails the change it reports. */
 async function boardChanged(deps: Deps, accountId: string): Promise<void> {
 	await appendAccountEvent(deps.pool, accountId, { kind: "board" }).catch((error: unknown) =>
 		console.error("board event", error),

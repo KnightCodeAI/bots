@@ -1,4 +1,3 @@
-// The pages library: every page, searchable, pinned ones first, with its owner bot and last update.
 import { ChevronRight, FileText, Pin, Search } from "../../primitives/icons/index.ts";
 import { BotAvatar } from "../../primitives/avatar/BotAvatar.tsx";
 import { formatDay } from "../../framework/time.ts";
@@ -6,11 +5,9 @@ import { navigate, setViewParam, useViewParam } from "../../framework/routes.ts"
 import { useBots, useResource } from "../../client/store.ts";
 import { NotLoaded } from "../../primitives/settings-parts.tsx";
 
-/** The library as last shown (its search), for a page's back button. */
 let lastPages = "/pages";
 export const pagesHref = () => lastPages;
 
-/** The view at /pages. The search lives in the address, so coming back from a page keeps it. */
 export function PagesLibrary() {
 	const query = useViewParam("q") ?? "";
 	const setQuery = (value: string) => setViewParam("q", value || null, { replace: true });
@@ -84,10 +81,6 @@ export function PagesLibrary() {
 	);
 }
 
-/**
- * A page's icon when it is one real character (an emoji), else none: an icon lost in an encoding round trip arrives as
- * "??" or U+FFFD and would print as such.
- */
 export function pageIcon(icon: string | undefined): string | undefined {
 	if (!icon || /^[?�\s]+$/.test(icon)) return undefined;
 	return [...new Intl.Segmenter().segment(icon)].length === 1 ? icon : undefined;

@@ -4,8 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
 
-// A name whose first address has nothing listening, as "localhost" is on a computer that lists ::1 first while the
-// model server listens on 127.0.0.1 only. Every other name resolves as usual.
 vi.mock("node:dns/promises", async (real) => {
 	const actual = await real<typeof import("node:dns/promises")>();
 	return {
@@ -77,7 +75,6 @@ test("connecting providers to the cloud leaves the local credential store byte-i
 		{ provider: "github-copilot", status: "connected" },
 		{ provider: "xai-broken", status: "failed", error: "cancelled in the browser" },
 	]);
-	// The cloud got fresh sign-in tokens, never the local ones; the API key went as it is.
 	expect(JSON.stringify(uploads)).not.toContain("local-access");
 	expect(uploads.map((upload) => upload.token)).toEqual(["enroll-anthropic", "enroll-openai", "enroll-github-copilot"]);
 });
@@ -102,7 +99,6 @@ test("a cloud sign-in runs in the browser with nothing to answer in the app", as
 	await expect(interaction.prompt({ type: "select", message: "How?", options })).resolves.toBe("browser");
 	await expect(interaction.prompt({ type: "text", message: "Enterprise domain" })).resolves.toBe("");
 	await expect(interaction.prompt({ type: "secret", message: "Key" })).rejects.toThrow(/cannot be answered/);
-	// A pasted-code fallback waits behind the browser callback until the flow ends.
 	const pasted = interaction.prompt({ type: "manual_code", message: "Paste the code" });
 	controller.abort(new Error("timed out"));
 	await expect(pasted).rejects.toThrow("timed out");
@@ -192,20 +188,16 @@ test("a link that drops connects again by itself while access is on, and not aft
 	const settle = () => new Promise((resolve) => setTimeout(resolve, 40));
 	await link.start();
 	expect(drops).toHaveLength(1);
-	// The service restarts: the socket ends without the app closing it.
 	drops[0]!();
 	await settle();
 	expect(drops).toHaveLength(2);
-	// An attempt that cannot connect is tried again.
 	failNext = true;
 	drops[1]!();
 	await settle();
 	expect(drops).toHaveLength(3);
-	// A late close of a socket already replaced changes nothing.
 	drops[0]!();
 	await settle();
 	expect(drops).toHaveLength(3);
-	// Revoked: the drop is final.
 	link.disable();
 	drops[2]!();
 	await settle();
@@ -266,7 +258,6 @@ test("signs in to KnightCode Bots through the browser, keeping the session encry
 	const signedIn = bots.signIn();
 	const state = new URL(opened[0]!).searchParams.get("state")!;
 	expect(opened[0]).toMatch(/\/auth\/desktop\?state=/);
-	// A link for another sign-in is ignored.
 	await bots.complete("knightcode-bots://signin?code=stolen&state=not-ours");
 	expect(calls).toEqual([]);
 	await bots.complete(`knightcode-bots://signin?code=good&state=${state}`);
@@ -295,7 +286,6 @@ test("the computer link signs in with a socket ticket, asks once per session, th
 	await connectComputerLink({
 		origin: "https://bots.example",
 		accountId: "acct 1",
-		// A slow ticket, and a socket that opens at once: the auth frame must still go out.
 		ticket: () => new Promise((resolve) => setTimeout(() => resolve("tk-1"), 30)),
 		policy: new LocalComputerPolicy(),
 		ask: async ({ command }) => (asked.push(command), "allow"),
@@ -325,7 +315,6 @@ test("the computer link signs in with a socket ticket, asks once per session, th
 		output: expect.stringContaining("first"),
 	});
 	expect(await exec("x2", "echo second")).toMatchObject({ exitCode: 0, output: expect.stringContaining("second") });
-	// One question for the session.
 	expect(asked).toEqual(["echo first"]);
 });
 
@@ -359,14 +348,12 @@ test("home routing: the link makes a connection only to an allowed destination a
 		while (!check() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 10));
 	};
 	try {
-		// A private address the owner did not allow: refused.
 		frame({ kind: "proxy-open", id: "t1", host: "127.0.0.1", port });
 		await waitFor(() => sent.some((entry) => entry.id === "t1"));
 		expect(sent.find((entry) => entry.id === "t1")).toMatchObject({
 			kind: "proxy-close",
 			reason: expect.stringContaining("refused"),
 		});
-		// Allowed by the owner: the bytes go through, and the answer comes back.
 		authorized = [`127.0.0.1:${port}`];
 		frame({ kind: "proxy-open", id: "t2", host: "127.0.0.1", port });
 		frame({ kind: "proxy-data", id: "t2", data: Buffer.from("hi").toString("base64") });
@@ -377,7 +364,6 @@ test("home routing: the link makes a connection only to an allowed destination a
 			.join("");
 		expect(back).toBe("echo:hi");
 		expect(sent.find((entry) => entry.id === "t2" && entry.kind === "proxy-close")?.reason).toBe("end");
-		// A name with two addresses, the first refusing: the next one checked is tried, and nothing is looked up again.
 		authorized = [`two-addresses.test:${port}`];
 		frame({ kind: "proxy-open", id: "t3", host: "two-addresses.test", port });
 		frame({ kind: "proxy-data", id: "t3", data: Buffer.from("again").toString("base64") });

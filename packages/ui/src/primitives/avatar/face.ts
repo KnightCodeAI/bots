@@ -1,4 +1,3 @@
-// The face: eye shapes, the expressions built from them, and the controller that blinks and morphs between them.
 import {
 	type Curve,
 	cubicBezier,
@@ -10,23 +9,15 @@ import {
 	type Vec2,
 } from "./math.ts";
 
-/** One eye in face space: a thick stroke along `pts` (or an oval), placed at `off` and turned by `tilt`. */
 export interface Eye {
 	off: Vec2;
 	tilt: number;
-	/** Half the stroke width. */
 	wid: number;
-	/** Vertical lid scale: 1 open, toward 0 closed. */
 	lidY: number;
-	/** Oval radii; [0, 0] when the eye is a stroke. */
 	oval: Vec2;
-	/** How far a morph has turned the stroke into the oval. */
 	ovalMix: number;
-	/** The stroke's spine. */
 	pts: Vec2[];
-	/** The spine as two cubic segments: three nodes of [x, y, inX, inY, outX, outY]. */
 	path: number[] | null;
-	/** An explicit outline while morphing toward an oval. */
 	fillRing: Vec2[] | null;
 }
 
@@ -48,7 +39,6 @@ export type Expression = (typeof EXPRESSIONS)[number];
 const EYE_WIDTH = 0.26;
 const PATH_LENGTH = 18;
 
-/** Other names motion clips use for expressions. */
 const EXPRESSION_ALIASES = new Map<string, Expression>([
 	["thinking", "sad"],
 	["strange", "inspecting"],
@@ -60,7 +50,6 @@ const EXPRESSION_ALIASES = new Map<string, Expression>([
 	["sleep", "sleepy"],
 ]);
 
-/** Expressions whose eyes are already lid-like, so a blink cannot pass through them. */
 const LIDDED = new Set<Expression>(["sad", "happy", "confused", "squinted", "sleepy"]);
 
 function nodePoint(path: number[], node: number): Vec2 {
@@ -72,7 +61,6 @@ function handlePoint(path: number[], node: number, isOut: boolean): Vec2 {
 	return [path[node * 6]! + path[node * 6 + offset]!, path[node * 6 + 1]! + path[node * 6 + offset + 1]!];
 }
 
-/** Samples the two cubic segments of an eye path at 21 points. */
 function samplePath(path: number[]): Vec2[] {
 	const points: Vec2[] = [];
 	const segment = (p0: Vec2, p1: Vec2, p2: Vec2, p3: Vec2, first: number) => {
@@ -95,7 +83,6 @@ interface SpineSpec {
 	p0: Vec2;
 	p1: Vec2;
 	p2: Vec2;
-	/** Bend through `p1` as a circular arc, rather than using it as a control point. */
 	isArc: boolean;
 }
 
@@ -173,7 +160,6 @@ function strokeEye(off: Vec2, tilt: number, wid: number, spine: SpineSpec, oval:
 	return { off, tilt, wid, lidY: 1, oval, ovalMix: 0, pts: samplePath(path), path, fillRing: null };
 }
 
-/** A straight capsule `width` wide and `height` tall, its long axis turned `angle` degrees. */
 function capsule(width: number, height: number, angle: number, off: Vec2, tilt: number): Eye {
 	const reach = Math.max(0, (height - width) / 2);
 	const radians = (angle * Math.PI) / 180;
@@ -228,7 +214,6 @@ export const FACES: Record<Expression, EyePair> = {
 
 const isExpression = (name: string): name is Expression => EXPRESSIONS.some((e) => e === name);
 
-/** Resolves a clip's expression name, falling back to neutral. */
 export function toExpression(name: string): Expression {
 	const key = name.trim().toLowerCase();
 	const resolved = EXPRESSION_ALIASES.get(key) ?? key;
@@ -237,7 +222,6 @@ export function toExpression(name: string): Expression {
 
 export const isLidded = (name: Expression): boolean => LIDDED.has(name);
 
-/** Whether clip lid keyframes may close this expression's eyes. */
 export const takesLids = (name: Expression): boolean => !isLidded(name) && !FACES[name].some(isOval);
 
 export function mapPair(pair: EyePair, fn: (eye: Eye, index: number) => Eye): EyePair {
@@ -248,7 +232,6 @@ const settled = (eye: Eye): Eye => ({ ...eye, ovalMix: 0 });
 
 export const isOval = (eye: Eye): boolean => eye.oval[0] > 1e-4 && eye.oval[1] > 1e-4;
 
-/** Whether a stroke eye's spine bends away from a straight line. */
 function isCurved(eye: Eye): boolean {
 	if (isOval(eye) || eye.pts.length < 3) return false;
 	const first = eye.pts[0]!;
@@ -280,7 +263,6 @@ function sampleAlong(points: Vec2[], index: number, count: number): Vec2 {
 	return lerp2(points[i]!, points[i + 1]!, position - i);
 }
 
-/** Blends two eyes along their spines. */
 function blendSpine(from: Eye, to: Eye, t: number): Eye {
 	const base = {
 		off: lerp2(from.off, to.off, t),
@@ -310,7 +292,6 @@ interface Axis {
 	halfW: number;
 }
 
-/** An eye reduced to a stadium: centre, angle, half length and half width. */
 function axisOf(eye: Eye): Axis {
 	if (isOval(eye)) {
 		const [rx, ry] = eye.oval;
@@ -335,7 +316,6 @@ function axisOf(eye: Eye): Axis {
 	};
 }
 
-/** The signed turn from `a` to `b`, folded into a half turn because a stadium is symmetric. */
 function axisTurn(a: Axis, b: Axis): number {
 	let delta = b.ang - a.ang;
 	while (delta > Math.PI / 2) delta -= Math.PI;
@@ -343,7 +323,6 @@ function axisTurn(a: Axis, b: Axis): number {
 	return delta;
 }
 
-/** The outline of a stadium (half length `halfLen`, half width `halfW`) blended toward an ellipse by `mix`. */
 function ovalRing(halfLen: number, halfW: number, mix: number): Vec2[] {
 	const straight = Math.max(0, halfLen - halfW);
 	const t = Math.max(0, Math.min(1, mix));
@@ -373,7 +352,6 @@ function capsuleAt(width: number, height: number, tilt: number, off: Vec2): Eye 
 	return capsule(Math.max(width, 1e-4), Math.max(height, width), 0, off, tilt);
 }
 
-/** Morphs toward or away from an oval through a stadium. */
 function morphOval(from: Eye, to: Eye, t: number): Eye {
 	if (t <= 1e-4) return settled(from);
 	if (t >= 0.995) return settled(to);
@@ -397,7 +375,6 @@ function morphOval(from: Eye, to: Eye, t: number): Eye {
 	};
 }
 
-/** Morphs between straight strokes as stadiums. */
 function morphStadium(from: Eye, to: Eye, t: number): Eye {
 	if (t >= 0.9999) return settled(to);
 	const a = axisOf(from);
@@ -452,7 +429,6 @@ function uprightCapsule(width: number, height: number, x: number, y: number): Ey
 	return height >= width ? capsuleAt(width, height, 0, [x, y]) : capsuleAt(height, width, Math.PI / 2, [x, y]);
 }
 
-/** Squeezes an eye toward a short pill for a blink. */
 export function squeeze(eye: Eye, amount: number): Eye {
 	if (amount <= 0) return eye;
 	const t = Math.min(1, amount);
@@ -464,7 +440,6 @@ export function squeeze(eye: Eye, amount: number): Eye {
 
 const hidden = (eye: Eye): Eye => ({ ...eye, wid: 0, oval: [0, 0] });
 
-/** Where the lid closes to, measured from the eye's top. */
 function lidPivot(eye: Eye): number {
 	let top: number;
 	let bottom: number;
@@ -484,7 +459,6 @@ function lidPivot(eye: Eye): number {
 	return top + 0.4 * (bottom - top);
 }
 
-/** Rotates a mostly vertical stroke upright, folding its lean into `tilt`. */
 function upright(eye: Eye): Eye {
 	if (eye.pts.length < 2) return eye;
 	const first = eye.pts[0]!;
@@ -503,7 +477,6 @@ function upright(eye: Eye): Eye {
 	};
 }
 
-/** Closes the lid by `amount`. */
 function closeLid(eye: Eye, amount: number): Eye {
 	if (amount === 0) return eye;
 	const turned = upright(eye);
@@ -515,13 +488,10 @@ function closeLid(eye: Eye, amount: number): Eye {
 }
 
 export interface Inspect {
-	/** -1 favours the left eye, 1 the right. */
 	bias: number;
-	/** Pick the bigger eye from the head's turn instead of `bias`. */
 	isFollowingTurn: boolean;
 }
 
-/** Sizes the eyes apart, like the inspecting face, by `weight`. */
 export function inspectEyes(eyes: EyePair, weight: number, inspect: Inspect, yaw: number): EyePair {
 	if (weight < 1e-3) return eyes;
 	const side = inspect.isFollowingTurn ? Math.min(1, Math.max(-1, yaw / TURN_FOR_FULL_INSPECT)) : inspect.bias;
@@ -555,14 +525,12 @@ const BLINK_CLOSE_FRAMES = 4.25 / 60;
 const BLINK_HOLD_FRAMES = 2 / 60;
 const LID_OVERSHOOT = 1.06;
 
-/** When a blink (or lid morph) is fully closed, as fractions of its duration. */
 function closedSpan(isBlink: boolean, duration: number): { u1: number; u2: number } {
 	const hold = Math.min(0.28, (isBlink ? BLINK_HOLD_FRAMES : BLINK_CLOSE_FRAMES) / Math.max(duration, 0.05));
 	const close = (1 - hold) * 0.42;
 	return { u1: close, u2: close + hold };
 }
 
-/** The lid opening again, with a slight overshoot. */
 function reopen(value: number): number {
 	const t = Math.min(1, Math.max(0, value));
 	if (t < 0.7) {
@@ -613,7 +581,6 @@ export interface FaceController {
 	readonly isMorphing: boolean;
 	eyes(): EyePair;
 	inspectWeight(): number;
-	/** How closed a running blink is, or null when none runs. */
 	blinkAmount(): number | null;
 	morph(name: Expression): void;
 	lidMorph(name: Expression): void;

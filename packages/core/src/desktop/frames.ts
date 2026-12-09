@@ -1,10 +1,6 @@
-// The desktop link's frames: the desktop app keeps one outbound WebSocket and authenticates with a "socket" ticket in
-// its first frame; bots send commands and raw connections down it, and the app answers.
-
 export const OFFLINE =
 	"The owner's computer is offline: the KnightCode desktop app is closed, the computer is asleep, or the owner has not let bots use it.";
 
-/** What a local model request answers when no desktop app is linked. */
 export const LOCAL_OFFLINE =
 	"Your computer is not reachable: open the KnightCode desktop app on the computer that runs this model, signed in to this account.";
 

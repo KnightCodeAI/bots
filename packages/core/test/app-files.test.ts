@@ -1,4 +1,3 @@
-// Files for app tools: a provider's file parameter takes a library file's id, pinned before the gate and uploaded on run.
 import { describe, expect, it } from "vitest";
 import {
 	fileSlotSchemas,

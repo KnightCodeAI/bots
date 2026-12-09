@@ -1,4 +1,3 @@
-// An offer to connect an app: its tile, name and a one-line reason, with Connect, and a footnote under the card.
 import type { Card } from "@bots/protocol";
 import { AppTile } from "../../../primitives/browser.tsx";
 import { BadgeCheck } from "../../../primitives/icons/index.ts";
@@ -7,7 +6,6 @@ import { useResource } from "../../../client/store.ts";
 
 type ConnectAppData = Extract<Card, { type: "connect-app" }>;
 
-/** The connect card; the app's tile is its logo from the catalog, or its initial until that loads (or when it has none). */
 export function ConnectAppCard({ card, onConnect }: { card: ConnectAppData; onConnect: () => void }) {
 	const { data: catalog } = useResource("catalog", (api) => api.listCatalog({}));
 	const icon = catalog?.entries.find((entry) => entry.id === card.appId)?.icon;

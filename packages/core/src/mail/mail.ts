@@ -1,8 +1,3 @@
-// Email: each bot sends from its own address. Replies keep Message-ID, In-Reply-To and References so threads stay
-// together. The domain's reputation is shared, so mail to people who have not written to the user's bots first is
-// capped at 50 recipients a day per user, and a bounce or complaint rate above the threshold pauses that user's
-// outbound mail. Replies to correspondents are not capped. The account's `mail_health` row is locked for the
-// transaction that checks and records, so two processes cannot both take the 50th place.
 import type { Database, MailSender, Sql } from "@bots/ports";
 import { SettingsStore } from "../bots/settings.ts";
 import { accountAddress, namedAddress, taggedAddress } from "./addresses.ts";
@@ -16,14 +11,12 @@ import type {
 	OutboundImage,
 } from "../channels/contract.ts";
 
-/** What sending mail needs: the account's tables, the provider (undefined when not set up), and the domain. */
 export interface MailConfig {
 	database: Database;
 	sender: MailSender | undefined;
 	domain: string;
 }
 
-/** Splits a MIME entity into its headers (lower-case names, folded lines joined) and its body. */
 function entity(raw: string): { headers: Map<string, string>; body: string } {
 	const cut = /\r?\n\r?\n/.exec(raw);
 	const head = cut ? raw.slice(0, cut.index) : raw;
@@ -35,7 +28,6 @@ function entity(raw: string): { headers: Map<string, string>; body: string } {
 	return { headers, body: cut ? raw.slice(cut.index + cut[0].length) : "" };
 }
 
-/** A part's bytes with its transfer encoding undone; undefined when it has none (the body is the text itself). */
 function transferBytes(headers: Map<string, string>, body: string): Uint8Array | undefined {
 	const encoding = (headers.get("content-transfer-encoding") ?? "").toLowerCase();
 	if (encoding === "base64") {
@@ -58,7 +50,6 @@ function transferBytes(headers: Map<string, string>, body: string): Uint8Array |
 	return Uint8Array.from(out);
 }
 
-/** A part's body with its transfer encoding undone, read in its charset. */
 function decodeBody(headers: Map<string, string>, body: string): string {
 	const charset = /charset="?([^";\s]+)/i.exec(headers.get("content-type") ?? "")?.[1] ?? "utf-8";
 	const bytes = transferBytes(headers, body);
@@ -80,7 +71,6 @@ const decodeEntities = (text: string) =>
 			: (ENTITIES[code.toLowerCase()] ?? whole),
 	);
 
-/** Readable text from HTML: no scripts, styles or tags, block breaks kept as newlines. */
 export function htmlToText(html: string): string {
 	return decodeEntities(
 		html
@@ -94,10 +84,6 @@ export function htmlToText(html: string): string {
 		.trim();
 }
 
-/**
- * What a mail says, as text for the bot: no headers, the plain part of a multipart mail (else its HTML as text), and
- * transfer encodings undone. Attachments are left out.
- */
 export function mailText(raw: string): string {
 	const find = (part: string, depth = 0): { type: "plain" | "html"; text: string } | undefined => {
 		const { headers, body } = entity(part);
@@ -121,14 +107,12 @@ export function mailText(raw: string): string {
 	return (find(raw)?.text ?? "").trim();
 }
 
-/** A file attached to a mail. */
 export interface MailAttachment {
 	name: string;
 	mime: string;
 	bytes: Uint8Array;
 }
 
-/** `=?utf-8?B?…?=` and `=?utf-8?Q?…?=` words in a header value, decoded. */
 const decodeWords = (value: string) =>
 	value.replace(/=\?([^?]+)\?([BbQq])\?([^?]*)\?=/g, (whole, charset: string, kind: string, text: string) => {
 		try {
@@ -162,7 +146,6 @@ function fileName(headers: Map<string, string>): string | undefined {
 	return name ? decodeWords(name).trim() : undefined;
 }
 
-/** The files a mail carries: every part with a file name, its transfer encoding undone. Nested parts are walked. */
 export function mailAttachments(raw: string): MailAttachment[] {
 	const found: MailAttachment[] = [];
 	const walk = (part: string, depth: number) => {
@@ -187,18 +170,15 @@ export function mailAttachments(raw: string): MailAttachment[] {
 	return found;
 }
 
-/** The headers of a raw mail (lower-case names), for an inbound mail's subject, Message-ID and References. */
 export const mailHeaders = (raw: string): Map<string, string> => entity(raw).headers;
 
 export const NEW_RECIPIENTS_PER_DAY = 50;
-/** Bounces and complaints above this share of mail sent (after enough mail to judge) pause sending for a day. */
 export const BOUNCE_RATE = 0.05;
 const BOUNCE_MIN_SENT = 20;
 const PAUSE_MS = 24 * 60 * 60_000;
 
 const day = (now: number) => new Date(now).toISOString().slice(0, 10);
 
-/** Someone wrote to one of the account's bots: replies to them are never capped. Runs in the account's scope. */
 export async function recordCorrespondent(sql: Sql, accountId: string, address: string): Promise<void> {
 	await sql.query("INSERT INTO mail_correspondents (account_id, address) VALUES ($1, $2) ON CONFLICT DO NOTHING", [
 		accountId,
@@ -206,7 +186,6 @@ export async function recordCorrespondent(sql: Sql, accountId: string, address: 
 	]);
 }
 
-/** A bounce or complaint; too many pause the account's outbound mail for a day. Runs in the account's scope. */
 export async function recordBounce(sql: Sql, accountId: string, now = Date.now()): Promise<void> {
 	const { rows } = await sql.query<{ bounces: number; sent: number }>(
 		"INSERT INTO mail_health (account_id, bounces, sent) VALUES ($1, 1, 0) ON CONFLICT (account_id) DO UPDATE SET bounces = mail_health.bounces + 1 RETURNING bounces, sent",
@@ -217,7 +196,6 @@ export async function recordBounce(sql: Sql, accountId: string, now = Date.now()
 		await sql.query("UPDATE mail_health SET paused_until = $1 WHERE account_id = $2", [now + PAUSE_MS, accountId]);
 }
 
-/** Whether mail to `recipient` may go now; records it when it may. Runs in the account's scope, in one transaction. */
 export async function admitSend(
 	sql: Sql,
 	accountId: string,
@@ -225,7 +203,6 @@ export async function admitSend(
 	now = Date.now(),
 ): Promise<{ ok: true } | { ok: false; error: string }> {
 	const address = recipient.toLowerCase();
-	// The account's row, locked: this send's check and record are one step for every process.
 	await sql.query("INSERT INTO mail_health (account_id) VALUES ($1) ON CONFLICT DO NOTHING", [accountId]);
 	const health = (
 		await sql.query<{ paused_until: string | null }>(
@@ -267,17 +244,14 @@ export async function admitSend(
 	return { ok: true };
 }
 
-/** A new Message-ID on the mail domain. */
 export const messageId = (domain: string) => `<${crypto.randomUUID()}@${domain}>`;
 
-/** Threading headers for a reply: In-Reply-To the message, References its chain plus the message. */
 export function threadHeaders(replyTo: string | undefined, references: string[] = []): Record<string, string> {
 	if (!replyTo) return {};
 	const chain = [...references.filter((ref) => ref !== replyTo), replyTo].slice(-20);
 	return { "In-Reply-To": replyTo, References: chain.join(" ") };
 }
 
-/** Sends one mail for the account, within its limits. */
 export async function sendMail(
 	config: MailConfig,
 	input: {
@@ -289,9 +263,7 @@ export async function sendMail(
 		replyTo?: string;
 		references?: string[];
 		images?: OutboundImage[];
-		/** Voice notes, attached as sound files. */
 		audio?: OutboundAudio[];
-		/** Where replies go (Reply-To, a bare address), when not to `from`. */
 		replyAddress?: string;
 	},
 ): Promise<ChannelDelivery> {
@@ -303,7 +275,6 @@ export async function sendMail(
 		to: input.to,
 		from: input.from,
 		subject: input.subject,
-		// A mail of only pictures still says what they are.
 		text:
 			input.text.trim() ||
 			[
@@ -321,15 +292,9 @@ export async function sendMail(
 				}
 			: {}),
 	});
-	// A provider that gives its own Message-ID: replies carry that one.
 	return { ok: true, messageId: (sent && sent.messageId) || id };
 }
 
-/**
- * Where a bot's mail goes from: the account's one address under the bot's name ("Ada <raghav@domain>"), with replies
- * to the account's address tagged with the bot ("raghav+ada@domain"), so they come back to it whatever ids the mail
- * provider gives; or, for an account without a handle, the bot's own older address.
- */
 export async function botSender(
 	sql: Sql,
 	domain: string,
@@ -344,7 +309,6 @@ export async function botSender(
 	return { from: namedAddress(name, accountAddress(handle, domain)), ...(replyAddress ? { replyAddress } : {}) };
 }
 
-/** Keeps which bot a mail belongs to, so a reply to it (or the next mail from that person) finds the bot. */
 export async function recordMailRoute(
 	sql: Sql,
 	input: { messageId: string; accountId: string; botId: string; correspondent: string },
@@ -356,13 +320,8 @@ export async function recordMailRoute(
 	);
 }
 
-/** How long the last bot to write with someone keeps their next mail, when it answers nothing in particular. */
 export const MAIL_CONVERSATION_MS = 30 * 24 * 60 * 60_000;
 
-/**
- * The bot mail from `from` belongs to: the one whose mail it answers (by In-Reply-To and References), else the last
- * one to write with that person lately. Undefined when neither says.
- */
 export async function mailConversationBot(
 	sql: Sql,
 	accountId: string,
@@ -384,7 +343,6 @@ export async function mailConversationBot(
 	return rows[0]?.bot_id;
 }
 
-/** The email channel: a bot's mail goes from the account's address, under the bot's name, to whoever it is for. */
 export function emailSender(config: MailConfig): ChannelSender {
 	return {
 		async send(link: ChannelLink, message: ChannelOutbound): Promise<ChannelDelivery> {
@@ -393,7 +351,6 @@ export function emailSender(config: MailConfig): ChannelSender {
 			);
 			if (!sender)
 				return { ok: false, error: "the bot has no email address: set your handle in Settings", retryable: false };
-			// A reply's subject is "Re: …" of the mail it answers; a new mail keeps its own.
 			const subject =
 				message.replyTo && message.subject && !/^re:/i.test(message.subject)
 					? `Re: ${message.subject}`
@@ -430,11 +387,6 @@ export function emailSender(config: MailConfig): ChannelSender {
 
 const INBOUND_WINDOW_SECONDS = 5 * 60;
 
-/**
- * A mail the forwarding Worker delivered to /hooks/email, when its signature is good (trust boundary: the hook). The
- * Worker signs `<timestamp>.<body>` with INBOUND_MAIL_SECRET as HMAC-SHA256 hex, in `x-mail-timestamp` and
- * `x-mail-signature`, within five minutes.
- */
 export async function verifyInboundMail(
 	request: Request,
 	secret: string | undefined,

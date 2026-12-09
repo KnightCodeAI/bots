@@ -1,6 +1,3 @@
-// WhatsApp, through Meta's WhatsApp Cloud API: one KnightCode Bots number for everyone. Meta checks the webhook once
-// with a verify token (GET) and signs every delivery with the app secret (X-Hub-Signature-256); replies go out from
-// the number's id with the access token. WhatsApp has no bot groups here: every chat is the sender's own number.
 import { hmacHex, sameSignature } from "@bots/core/auth";
 import {
 	type ChannelDelivery,
@@ -17,7 +14,6 @@ export interface WhatsAppConfig {
 	phoneNumberId: string;
 	appSecret: string;
 	verifyToken: string;
-	/** Tests: the Graph API's address. */
 	apiUrl?: string;
 }
 
@@ -45,7 +41,6 @@ type Delivery = {
 	}[];
 };
 
-/** Markdown in WhatsApp's own marks: *bold*, _italic_, ~struck~, ```code```, links as "text (url)". */
 export function toWhatsApp(markdown: string): string {
 	return markdown
 		.replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1 ($2)")
@@ -76,7 +71,6 @@ export function whatsapp(config: WhatsAppConfig) {
 					...(index === 0 && message.replyTo ? { context: { message_id: message.replyTo } } : {}),
 				});
 				if (!response.ok) {
-					// Outside the 24 hours after the person's last message, WhatsApp takes only approved templates.
 					const error = ((await response.json().catch(() => ({}))) as { error?: { code?: number; message?: string } })
 						.error;
 					return {
@@ -90,12 +84,10 @@ export function whatsapp(config: WhatsAppConfig) {
 				}
 				first ??= ((await response.json()) as { messages?: { id?: string }[] }).messages?.[0]?.id;
 			}
-			// Pictures need an upload and a media id; their text goes instead.
 			for (const image of message.images ?? [])
 				await send(link.externalChat, { type: "text", text: { body: image.fallback.slice(0, LIMIT) } }).catch(
 					() => undefined,
 				);
-			// A voice note is uploaded first, then sent by its media id; one that cannot go is said in words.
 			let missed = 0;
 			for (const audio of message.audio ?? []) {
 				const form = new FormData();
@@ -124,7 +116,6 @@ export function whatsapp(config: WhatsAppConfig) {
 		},
 	};
 
-	/** A media message's file: its address is asked of the Graph API by id, then fetched, both with the access token. */
 	const mediaFile = (type: string, media: Media & { filename?: string; voice?: boolean }): InboundAttachment => {
 		const mime = media.mime_type?.split(";")[0]?.trim() || "application/octet-stream";
 		const extension = mime.split("/")[1] ?? "bin";
@@ -155,13 +146,11 @@ export function whatsapp(config: WhatsAppConfig) {
 		notice: async (externalChat: string, text: string) => {
 			await send(externalChat, { type: "text", text: { body: text.slice(0, LIMIT) } });
 		},
-		/** Meta's one-time check of the webhook: the challenge to echo, or undefined when the token is wrong. */
 		challenge(query: URLSearchParams): string | undefined {
 			return query.get("hub.mode") === "subscribe" && query.get("hub.verify_token") === config.verifyToken
 				? (query.get("hub.challenge") ?? undefined)
 				: undefined;
 		},
-		/** The text messages a genuine delivery carries; undefined when its signature is wrong (trust boundary). */
 		async verify(request: Request): Promise<ChatAppMessage[] | undefined> {
 			const raw = await request.text();
 			const signature = (request.headers.get("x-hub-signature-256") ?? "").replace(/^sha256=/, "");

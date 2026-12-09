@@ -1,6 +1,3 @@
-// start_coding_task: KnightCode makes a change in a GitHub repository on the bot's computer and the bot opens a pull
-// request. Pushing a branch and opening a pull request are outward writes, so the owner's approval rules decide. What
-// it needs from the bot (why a run cannot start, the gate, what a run that started said) comes in as deps.
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import { obj, opt, str } from "@knightcode/schema";
 import { END_TURN, type Gate, gateMessage } from "../actions/action-tools.ts";
@@ -9,14 +6,11 @@ import { parseRepo } from "./coding-runs.ts";
 import { titleFor } from "./run-script.ts";
 
 export interface CodingToolDeps {
-	/** Why a run on `repo` cannot start now, in a sentence for the bot to pass on; undefined when it can. */
 	problem(repo: string): Promise<string | undefined>;
 	gate: Gate;
-	/** What the run an allowed action started said, once (the adapter started it). */
 	started(actionId: string): string | undefined;
 }
 
-/** The tool. */
 export function codingTool(deps: CodingToolDeps): ToolRegistration {
 	const say = (value: string, isError = false) => ({
 		output: [{ type: "text" as const, text: value }],
@@ -55,7 +49,6 @@ export function codingTool(deps: CodingToolDeps): ToolRegistration {
 				},
 			});
 			if (result.decision === "ask")
-				// The card is the question: words beside it would only say it again (model-reply's quiet turn).
 				return {
 					...say(
 						`A card asks the owner to allow it. KnightCode starts once they do, and you hear back when the pull request is open. ${ASKED_OWNER}`,

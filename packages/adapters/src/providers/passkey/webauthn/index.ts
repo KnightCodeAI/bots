@@ -1,6 +1,3 @@
-// The passkey/webauthn provider: WebAuthn's ceremonies with @simplewebauthn/server: options for registering a passkey
-// and for signing in, and checks of the browser's answers against them. Storing challenges and passkeys is the
-// caller's. It imports no other provider.
 import {
 	generateAuthenticationOptions,
 	generateRegistrationOptions,
@@ -14,7 +11,6 @@ type AuthenticationJSON = Parameters<typeof verifyAuthenticationResponse>[0]["re
 type RegistrationJSON = Parameters<typeof verifyRegistrationResponse>[0]["response"];
 type Transport = "ble" | "cable" | "hybrid" | "internal" | "nfc" | "smart-card" | "usb";
 
-/** Options for the browser to register a passkey to `accountId` on `origin`, leaving out the ones it already has. */
 export async function registrationOptions(input: {
 	origin: string;
 	accountId: string;
@@ -34,7 +30,6 @@ export async function registrationOptions(input: {
 	}) as unknown as Promise<{ challenge: string } & Record<string, unknown>>;
 }
 
-/** Options for the browser to sign in with any passkey of this site. */
 export async function authenticationOptions(origin: string): Promise<{ challenge: string } & Record<string, unknown>> {
 	return generateAuthenticationOptions({
 		rpID: new URL(origin).hostname,
@@ -42,7 +37,6 @@ export async function authenticationOptions(origin: string): Promise<{ challenge
 	}) as unknown as Promise<{ challenge: string } & Record<string, unknown>>;
 }
 
-/** The new passkey a registration answer carries, if it answers `challenge` on `origin`. Any malformed answer is a no. */
 export async function verifyRegistration(input: {
 	response: unknown;
 	challenge: string;
@@ -68,10 +62,6 @@ export async function verifyRegistration(input: {
 	}
 }
 
-/**
- * Whether `assertion` is signed by `passkey` for `challenge` on `origin` (its host is the relying party), with the user
- * verified; the passkey's new counter when it is. Any malformed assertion is a no.
- */
 export async function verifyPasskeyAssertion(input: {
 	assertion: unknown;
 	challenge: string;

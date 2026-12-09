@@ -1,6 +1,3 @@
-// Model use on the Usage & billing page: one list, all bots first, then each bot by what it cost in the last 30 days.
-// A row says what the bot used and its caps in a few words; the cap closest to its end shows as a bar. Caps are
-// edited one row at a time, in a small panel that opens under the row, instead of four fields on every row.
 import type { Bot, CapLimits, CapState, UsageCaps as Caps, UsageRow } from "@bots/protocol";
 import { useEffect, useId, useRef, useState } from "react";
 import { BotAvatarView } from "../../primitives/avatar/BotAvatarView.tsx";
@@ -33,11 +30,9 @@ const runs = (n: number) => `${compact.format(n)} ${plural.select(n) === "one" ?
 const capAmount = (unit: "usd" | "tokens", value: number) =>
 	unit === "usd" ? (Number.isInteger(value) ? wholeMoney : money).format(value) : `${compact.format(value)} tokens`;
 
-/** "$5 a day", "2M tokens a month": one cap in words. */
 const capWords = (unit: "usd" | "tokens", period: "day" | "month", value: number) =>
 	`${capAmount(unit, value)} a ${period}`;
 
-/** Every cap that is set, in words, dollars first. */
 function capsInWords(limits: CapLimits | undefined): string[] {
 	return FIELDS.flatMap(({ field, unit, period }) => {
 		const value = limits?.[field];
@@ -54,16 +49,13 @@ interface Totals {
 	cost: number;
 }
 
-/** Who a row is about: the account's bots together, a bot that can take caps, or one gone from the list. */
 type Who = { kind: "account" } | { kind: "bot"; bot: Bot } | { kind: "gone"; id: string; name: string; bot?: Bot };
 
-/** "Reviewer's", "All bots'". */
 const possessive = (name: string) => (name.endsWith("s") ? `${name}'` : `${name}'s`);
 
 const keyOf = (who: Who) => (who.kind === "account" ? "account" : who.kind === "bot" ? who.bot.id : `gone:${who.id}`);
 const nameOf = (who: Who) => (who.kind === "account" ? "All bots" : who.kind === "bot" ? who.bot.name : who.name);
 
-/** The section. `rows` are the last 30 days of usage; `archived` names bots that left the list but still used models. */
 export function ModelUse({
 	bots,
 	archived,
@@ -93,7 +85,6 @@ export function ModelUse({
 		all.cost += row.costUsd;
 		totals.set(row.botId, total);
 	}
-	// Live bots by what they cost, the unused ones after in sidebar order; then bots that left the list but used models.
 	const live = [...bots].sort((a, b) => (totals.get(b.id)?.cost ?? -1) - (totals.get(a.id)?.cost ?? -1));
 	const gone: Who[] = [...totals.keys()]
 		.filter((id) => !bots.some((bot) => bot.id === id))
@@ -180,7 +171,6 @@ export function ModelUse({
 	);
 }
 
-/** One row: who, what they used, their caps in words and the cap nearest its end as a bar; the editor opens under it. */
 function UseRow({
 	who,
 	totals,
@@ -205,7 +195,6 @@ function UseRow({
 	const editorId = useId();
 	const trigger = useRef<HTMLButtonElement>(null);
 	const wasOpen = useRef(open);
-	// Closing hands focus back to the button that opened the editor.
 	useEffect(() => {
 		if (wasOpen.current && !open) trigger.current?.focus();
 		wasOpen.current = open;
@@ -285,7 +274,6 @@ const resetsAt = (cap: CapState) =>
 		minute: "2-digit",
 	});
 
-/** A cap's use: a bar that is quiet below 80%, amber from there and red once reached, and a line saying where it is. */
 function CapMeter({ cap }: { cap: CapState }) {
 	const tone = cap.reached ? "reached" : cap.warn ? "close" : undefined;
 	const width = Math.min(100, cap.percent);
@@ -314,10 +302,6 @@ function CapMeter({ cap }: { cap: CapState }) {
 	);
 }
 
-/**
- * The caps for one row: dollars and tokens, each per day and per month, with the columns named once. Empty is no cap.
- * Save checks every field first and says which one is wrong; Escape or Cancel closes without saving.
- */
 function CapEditor({
 	id,
 	name,

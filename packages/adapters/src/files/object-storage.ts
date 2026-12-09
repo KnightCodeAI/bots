@@ -1,10 +1,6 @@
-// Object storage from settings the composition roots read: S3_BUCKET turns S3 on, with its endpoint, region,
-// credentials, path style and key prefix. Credentials are required rather than taken from the SDK's default chain, so
-// the store never borrows credentials configured for something else.
 import type { ObjectStorage } from "@bots/ports";
 import { createS3ObjectStorage } from "../providers/object-storage/s3/index.ts";
 
-/** The store the settings describe. Throws when S3_BUCKET is unset or a setting is malformed: files need one. */
 export function objectStorageFrom(env: Readonly<Record<string, string | undefined>>): ObjectStorage {
 	const bucket = env.S3_BUCKET?.trim();
 	if (!bucket) throw new Error("S3_BUCKET is not set: files need an S3-compatible bucket (S3_* settings)");

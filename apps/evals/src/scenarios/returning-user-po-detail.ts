@@ -131,7 +131,6 @@ function mailbox(now: number, due: number): Mail[] {
 
 export const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-/** The account's model usage so far, as Bots' usage page sums it (Bots reports no cache reads or writes apart). */
 export async function chatCost(session: Session) {
   const rows: Array<{ costUsd: number; inputTokens: number }> =
     (await session.api('POST', '/api/usage', {})).body?.rows ?? [];

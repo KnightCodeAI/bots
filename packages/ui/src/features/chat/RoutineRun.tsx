@@ -1,8 +1,3 @@
-// A routine's run in the chat. Nobody typed it, so it is never a bubble of the owner's: it is one short centered line,
-// the routine's pill in its colour with the logo of what started the run in it, then a few words ("[mail] Inbox triage
-// New email"). The bot's answer follows in the chat as its own messages (layout's withRunAnswers). The line opens, in
-// place, what started the run: the event as it arrived and the routine's instruction. Quiet runs of one routine in a
-// row fold into one line. Approvals the run needs stay in the chat as cards.
 import type { CatalogEntry, Routine, RoutineColor, RoutineRunEntry, RoutineRunSource } from "@bots/protocol";
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { AppTile } from "../../primitives/browser.tsx";
@@ -22,7 +17,6 @@ import { routineColor } from "../routines/RoutineCalendar.tsx";
 import { useResource } from "../../client/store.ts";
 import { formatTime } from "../../framework/time.ts";
 
-/** Each source as the opened line names its sender. */
 const SOURCE_NAMES: Record<RoutineRunSource, string> = {
 	schedule: "Schedule",
 	reminder: "Reminder",
@@ -36,18 +30,14 @@ const SOURCE_NAMES: Record<RoutineRunSource, string> = {
 
 const paint = (color: RoutineColor) => ({ "--kb-routine": `var(--kb-routine-${color})` }) as CSSProperties;
 
-/** Routines the list was read again for, because a run named one it did not hold. */
 const reloadedFor = new Set<string>();
 
-/** The routine a run belongs to and its colour; a run from before runs named their routine is found by its name. */
 export function useRunRoutine(run: Pick<RoutineRunEntry, "routineId" | "name">, botId: string | undefined) {
 	const { data, reload } = useResource("routines:all", (api) => api.listRoutines({}));
 	const routines = data?.routines ?? [];
 	const routine =
 		routines.find((candidate) => candidate.id === run.routineId) ??
 		routines.find((candidate) => candidate.name === run.name && (!botId || candidate.botId === botId));
-	// A routine made after the list was read (a bot set a reminder, say) runs with the default colour until the list
-	// knows it: read it again, once per routine, so a deleted routine does not read it on every render.
 	const missing = data !== undefined && run.routineId !== undefined && routine === undefined;
 	useEffect(() => {
 		if (!missing || reloadedFor.has(run.routineId!)) return;
@@ -63,7 +53,6 @@ export function useRunRoutine(run: Pick<RoutineRunEntry, "routineId" | "name">, 
 	};
 }
 
-/** The catalog app for a source key ("slack", "github", an app id), for its logo. */
 function useApp(key: string | undefined): Pick<CatalogEntry, "name" | "icon"> | undefined {
 	const { data } = useResource("catalog", (api) => api.listCatalog({}));
 	if (!key) return undefined;
@@ -74,9 +63,7 @@ function useApp(key: string | undefined): Pick<CatalogEntry, "name" | "icon"> | 
 	});
 }
 
-/** What started the run, as a mark: the app's logo where there is one, else its kind's icon. */
 export function RunSource({ run, size = 14 }: { run: Pick<RoutineRunEntry, "source" | "appId">; size?: number }) {
-	// Slack and GitHub draw their own marks (crisp, and never a failed image); an app event takes the app's logo.
 	const app = useApp(run.source === "app" ? run.appId : undefined);
 	if (app?.icon) return <AppTile entry={app} size={size} />;
 	const box = (icon: ReactNode) => (
@@ -84,7 +71,6 @@ export function RunSource({ run, size = 14 }: { run: Pick<RoutineRunEntry, "sour
 			{icon}
 		</span>
 	);
-	// Line icons at the marks' full size, so a reminder's calendar weighs what GitHub's mark does beside it.
 	const glyph = size;
 	switch (run.source) {
 		case "slack":
@@ -104,10 +90,6 @@ export function RunSource({ run, size = 14 }: { run: Pick<RoutineRunEntry, "sour
 	}
 }
 
-/**
- * A routine's own mark, as its runs show what started them: its first event trigger's logo (GitHub, Slack, mail, a
- * webhook, an app's, a watched page's eye), else a schedule's calendar.
- */
 export function RoutineMark({ routine, size = 14 }: { routine: Pick<Routine, "triggers">; size?: number }) {
 	const trigger = routine.triggers.find((candidate) => candidate.kind !== "schedule") ?? routine.triggers[0];
 	if (trigger?.kind === "watch")
@@ -125,7 +107,6 @@ export function RoutineMark({ routine, size = 14 }: { routine: Pick<Routine, "tr
 	return <RunSource run={source} size={size} />;
 }
 
-/** The row for a run, or for several quiet runs of one routine in a row. */
 export function RoutineRunRow({
 	runs,
 	botId,
@@ -134,9 +115,7 @@ export function RoutineRunRow({
 }: {
 	runs: readonly RoutineRunEntry[];
 	botId?: string;
-	/** Opens the routine's conversation (absent inside it). */
 	onOpen?: (routineId: string, entryId?: string) => void;
-	/** Messages written in the routine's conversation after this run: the row links to them. */
 	replies?: number;
 }) {
 	const first = runs[0]!;
@@ -195,7 +174,6 @@ export function RoutineRunRow({
 				</span>
 			</button>
 			{open && <RunStart run={first} />}
-			{/* A run that answered links under its answer (RunConversationLink); one that did not, under its line. */}
 			{openConversation && (open || (replies > 0 && first.messages.length === 0)) && (
 				<OpenConversation
 					name={first.name}
@@ -207,7 +185,6 @@ export function RoutineRunRow({
 	);
 }
 
-/** Under a run's last answer in the chat: its routine conversation's replies, once there are any. */
 export function RunConversationLink({
 	run,
 	botId,
@@ -229,10 +206,6 @@ export function RunConversationLink({
 	);
 }
 
-/**
- * Under a run's row: the way into its routine's conversation. Shown once something was said there after the run (as a
- * thread's reply count), or while the row is open.
- */
 function OpenConversation({ name, replies, onOpen }: { name: string; replies: number; onOpen: () => void }) {
 	return (
 		<button
@@ -249,10 +222,6 @@ function OpenConversation({ name, replies, onOpen }: { name: string; replies: nu
 	);
 }
 
-/**
- * What started a run in a few words ("New email", "Slack mention", "PR #13 opened"), for its row until the bot names
- * the run itself ("Reviewing PR #13"); the whole story ("Received an email from ada@…") is in what the line opens.
- */
 export function runLabel(run: Pick<RoutineRunEntry, "source" | "title">): string {
 	switch (run.source) {
 		case "email":
@@ -266,7 +235,6 @@ export function runLabel(run: Pick<RoutineRunEntry, "source" | "title">): string
 					? "Slack reaction"
 					: "New Slack message";
 		case "github": {
-			// "PR #12 opened in ada/site" reads "PR #12 opened".
 			const label = run.title.replace(/ in \S+$/, "");
 			return label.split(" ").length <= 5 ? label : "GitHub event";
 		}
@@ -281,7 +249,6 @@ export function runLabel(run: Pick<RoutineRunEntry, "source" | "title">): string
 	}
 }
 
-/** The routine's name in a pill in its colour, with the logo of what started the run (GitHub, Slack, mail, a reminder's clock). */
 function RoutineName({ run }: { run: Pick<RoutineRunEntry, "name" | "source" | "appId"> }) {
 	return (
 		<span className="kb-run-row__routine">
@@ -291,7 +258,6 @@ function RoutineName({ run }: { run: Pick<RoutineRunEntry, "name" | "source" | "
 	);
 }
 
-/** Running (dots), nothing new or failed; a run that answered says nothing more. */
 function RunState({ status }: { status: RoutineRunEntry["status"] }) {
 	if (status === "running")
 		return (
@@ -311,7 +277,6 @@ function RunState({ status }: { status: RoutineRunEntry["status"] }) {
 	return null;
 }
 
-/** One of the folded quiet runs: its label and time, opening what started it in place. */
 function GroupItem({ run }: { run: RoutineRunEntry }) {
 	const [open, setOpen] = useState(false);
 	return (
@@ -331,8 +296,6 @@ function GroupItem({ run }: { run: RoutineRunEntry }) {
 	);
 }
 
-/** What started the run, opened under its line: the event as its sender sent it (or a line for a schedule, a reminder
- * or a Test run), then the routine's instruction. */
 function RunStart({ run }: { run: RoutineRunEntry }) {
 	return (
 		<div className="kb-run-start" data-ref="run-start">
@@ -360,10 +323,8 @@ function RunStart({ run }: { run: RoutineRunEntry }) {
 	);
 }
 
-/** Longer than this, the body opens on "Show all". */
 const CLAMP = 700;
 
-/** The event's words, laid out for its kind: an email's subject over its text, a webhook's JSON formatted. */
 function EventBody({ run }: { run: RoutineRunEntry }) {
 	const [all, setAll] = useState(false);
 	const parts = eventParts(run);
@@ -383,7 +344,6 @@ function EventBody({ run }: { run: RoutineRunEntry }) {
 	);
 }
 
-/** An event's subject (an email's) and body, and whether the body is code (a webhook's JSON). */
 export function eventParts(run: Pick<RoutineRunEntry, "source" | "event">): {
 	subject?: string;
 	body: string;
@@ -402,12 +362,10 @@ export function eventParts(run: Pick<RoutineRunEntry, "source" | "event">): {
 			return { body: text };
 		}
 	}
-	// A GitHub event: the pull request's or issue's title over what was written (the comment, review or description).
 	if (run.source === "github") {
 		const field = (name: string) => new RegExp(`^${name}: (.+)$`, "m").exec(text)?.[1];
 		const number = field("number");
 		const title = field("title");
-		// What was written runs from its label to the next label or the end.
 		const written =
 			/^(?:comment|review|description):\n([\s\S]*?)(?=\n(?:url|description|review|comment):|(?![\s\S]))/m.exec(
 				text,
@@ -420,12 +378,10 @@ export function eventParts(run: Pick<RoutineRunEntry, "source" | "event">): {
 			};
 		return { body: text };
 	}
-	// A post or an app's event: its first line is the title the row already shows.
 	if (run.source === "slack") return { body: text.split("\n").slice(1).join("\n").trim() };
 	return { body: text };
 }
 
-/** The routine's instruction as it ran, a few lines until opened. */
 function RunPrompt({ prompt }: { prompt: string }) {
 	const [all, setAll] = useState(false);
 	return (
@@ -438,7 +394,6 @@ function RunPrompt({ prompt }: { prompt: string }) {
 	);
 }
 
-/** Slack's mark: four bars of its colours turning around the middle. */
 function SlackMark({ size }: { size: number }) {
 	const colors = ["#36C5F0", "#2EB67D", "#ECB22E", "#E01E5A"];
 	return (
@@ -453,7 +408,6 @@ function SlackMark({ size }: { size: number }) {
 	);
 }
 
-/** GitHub's mark. */
 function GithubMark({ size }: { size: number }) {
 	return (
 		<svg width={size} height={size} viewBox="0 0 24 24" aria-hidden fill="currentColor">

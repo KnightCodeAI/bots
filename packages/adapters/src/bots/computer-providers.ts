@@ -1,6 +1,3 @@
-// Which machine a computer runs on: E2B by default (COMPUTER_PROVIDER=e2b), or Docker on the host through the computer
-// supervisor (docker). Each computer's bridge token and E2B sandbox are its own stored values, and it starts with the
-// owner's time zone, so its clock and apps show their time.
 import { readAccount } from "@bots/core/account";
 import { randomToken } from "@bots/core/auth";
 import { type ComputerProvider, computerMeta, parseComputerName, setComputerMeta } from "@bots/core/computers";
@@ -11,10 +8,6 @@ import { DockerComputerProvider } from "../providers/computer/docker/index.ts";
 import { type E2BHandle, E2BComputerProvider } from "../providers/computer/e2b/index.ts";
 import { FakeComputerProvider } from "../testing/fake-computer.ts";
 
-/**
- * A fake computer whose state is read from `file` before each call and written back after it, so every process works
- * on the same machine. The calls of one process do not overlap another's in the browser tests, which run one at a time.
- */
 function sharedFake(fake: FakeComputerProvider, file: string): FakeComputerProvider {
 	const load = () => {
 		if (existsSync(file)) fake.loadState(readFileSync(file, "utf8"));
@@ -38,23 +31,14 @@ function sharedFake(fake: FakeComputerProvider, file: string): FakeComputerProvi
 	});
 }
 
-/** The computers' settings. */
 export interface ComputerSettings {
-	/** fake: development servers and the browser tests only (BOTS_DEV_SEED), an in-memory computer per process. */
 	provider: "e2b" | "docker" | "fake";
 	e2b: { apiKey?: string; template: string; apiUrl?: string };
-	/** The computer supervisor, for Docker computers. */
 	supervisor?: { url: string; token: string };
-	/** Development servers only (BOTS_DEV_SEED with BOTS_DEV_COMPUTER_IDLE_MS): a shorter idle time for browser tests. */
 	idleMs?: number;
-	/**
-	 * Development servers only (BOTS_DEV_SEED with BOTS_DEV_FAKE_COMPUTER_DIR): where fake computers keep their state, so
-	 * the API and the worker reach the same machine, as they reach one E2B sandbox.
-	 */
 	fakeStateDir?: string;
 }
 
-/** The settings from the environment. */
 export function computerSettingsFrom(env: Readonly<Record<string, string | undefined>>): ComputerSettings {
 	const idle = env.BOTS_DEV_SEED === "1" ? Number(env.BOTS_DEV_COMPUTER_IDLE_MS) : Number.NaN;
 	const apiKey = env.E2B_API_KEY?.trim();
@@ -83,7 +67,6 @@ export function computerSettingsFrom(env: Readonly<Record<string, string | undef
 	};
 }
 
-/** The provider factory: a provider for one computer, made per step. */
 export function computerProviders(
 	settings: ComputerSettings,
 	database: Database,
@@ -107,7 +90,6 @@ export function computerProviders(
 				return token;
 			});
 		const bootEnv = async (): Promise<Record<string, string>> => {
-			// A computer starts without the owner's time zone rather than not at all.
 			const timeZone = await database
 				.account(accountId, async (sql) => (await readAccount(sql, accountId)).timeZone)
 				.catch(() => undefined);

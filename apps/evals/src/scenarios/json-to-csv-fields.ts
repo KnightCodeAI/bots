@@ -1,4 +1,3 @@
-// Played through Bots' session.
 import { basename } from 'node:path';
 import { check, scenario } from '../scenario.ts';
 import type { Run } from '../trace.ts';

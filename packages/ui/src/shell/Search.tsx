@@ -1,4 +1,3 @@
-// Search across bots, groups and conversations: names match locally at once, messages and pages come from the API.
 import type { SearchHit } from "@bots/protocol";
 import { useEffect, useMemo, useState } from "react";
 import { useBots, useStore } from "../client/store.ts";
@@ -9,14 +8,9 @@ export interface Hit {
 	title: string;
 	snippet?: string;
 	kind: SearchHit["kind"];
-	/** Where the hit opens: a route, or a path for a place inside one (a chat at an entry). */
 	route: Route | string;
 }
 
-/**
- * Hits for `query`: bots and groups first (instant), then messages, pages and skills; `searching` while the server has
- * not answered for this query yet, so an empty list does not read as "nothing matches".
- */
 export function useSearch(query: string): { hits: Hit[]; searching: boolean } {
 	const store = useStore();
 	const { data } = useBots();

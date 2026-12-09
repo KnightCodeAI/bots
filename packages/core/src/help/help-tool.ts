@@ -1,8 +1,6 @@
-// The help skill: answers questions about KnightCode Bots itself from the bundled help documents (help-docs.ts).
 import { defineTool } from "@knightcode/durable";
 import { obj, opt, str } from "@knightcode/schema";
 
-/** Topic name (the file's base name) to Markdown. */
 export type HelpDocs = Record<string, string>;
 
 export function helpTool(docs: HelpDocs) {

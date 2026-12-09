@@ -1,5 +1,3 @@
-// A sign-in page that comes back after the bot filled a saved login: the site's words say whether the login itself was
-// refused, or the trouble is passing.
 import { expect, it } from "vitest";
 import { loginRefusal } from "../src/bots/bot-computer.ts";
 
@@ -14,7 +12,6 @@ it("names a refused login, a passing problem, and says nothing otherwise", () =>
 	expect(loginRefusal(page("Incorrect email or password."), filled, 2_000)).toContain("the saved login is wrong");
 	expect(loginRefusal(page("Too many attempts. Try again later."), filled, 2_000)).toContain("looks passing");
 	expect(loginRefusal(page("Sign in to News"), filled, 2_000)).toBeUndefined();
-	// Another site, a page that no longer asks to sign in, or long after the fill: not an answer to it.
 	expect(
 		loginRefusal({ ...page("Incorrect password."), url: "https://other.example/login" }, filled, 2_000),
 	).toBeUndefined();

@@ -1,6 +1,3 @@
-// More chat apps in Settings, Chat apps: Discord, WhatsApp, Microsoft Teams and Google Chat (set up on this site) and
-// iMessage (the owner's own Mac, through BlueBubbles). Each links a chat for all the bots as Telegram does: get a code
-// and send it from the chat. iMessage first takes the server's address and password.
 import type { Channels, ChatAppId } from "@bots/protocol";
 import { useState } from "react";
 import { formatTime } from "../../framework/time.ts";
@@ -10,7 +7,6 @@ import { useToast } from "../../primitives/Toast.tsx";
 import { useStore } from "../../client/store.ts";
 import { SettingsCard, SettingsRow, SettingsSection } from "../../primitives/settings-parts.tsx";
 
-/** One section per chat app this site offers. */
 export function ChatApps({ data }: { data: Channels }) {
 	return (
 		<>
@@ -29,7 +25,6 @@ export function ChatApps({ data }: { data: Channels }) {
 	);
 }
 
-/** Get code, and the code with its end time. */
 function CodeRow({ app }: { app: ChatAppId }) {
 	const store = useStore();
 	const toast = useToast();
@@ -73,7 +68,6 @@ function CodeRow({ app }: { app: ChatAppId }) {
 	);
 }
 
-/** iMessage: the owner's BlueBubbles server, then codes like the other apps. */
 function IMessage({ data, how }: { data: Channels; how: string }) {
 	const store = useStore();
 	const [url, setUrl] = useState("");

@@ -1,5 +1,3 @@
-// What a provider needs beside its API key. They are stored with the key and reach the provider as its env values. A
-// refusal is a `ProviderError`, which bots-api maps to HTTP.
 import type { ProviderField } from "@bots/protocol";
 
 const ACCOUNT: ProviderField = { name: "CLOUDFLARE_ACCOUNT_ID", label: "Account ID" };
@@ -11,7 +9,6 @@ const FIELDS: Record<string, ProviderField[]> = {
 	"amazon-bedrock": [{ name: "AWS_REGION", label: "Region", optional: true }],
 };
 
-/** A refusal about a provider the client can act on, with the HTTP status and code bots-api answers it with. */
 export class ProviderError extends Error {
 	override readonly name = "ProviderError";
 	readonly status: number;
@@ -34,7 +31,6 @@ const isHttps = (value: string) => {
 	}
 };
 
-/** The settings to store with `provider`'s key: only its own, all it requires, each in a shape it can use. */
 export function checkedFields(
 	provider: string,
 	settings: Record<string, string> = {},
@@ -49,7 +45,6 @@ export function checkedFields(
 			if (!field.optional) throw new ProviderError(400, "invalid_field", `${field.label} is required`);
 			continue;
 		}
-		// The endpoint receives the user's key; the rest end up inside URLs.
 		const valid = field.name === "AZURE_OPENAI_BASE_URL" ? isHttps(value) : /^[\w.-]+$/.test(value);
 		if (!valid) throw new ProviderError(400, "invalid_field", `${field.label} is not valid`);
 		checked[field.name] = value;

@@ -1,6 +1,3 @@
-// The supported way for feature code to reach outside React: events, timers, media queries and element sizes. Code
-// under features/, shared/ and shell/ may not call useEffect, useLayoutEffect, setTimeout, setInterval or
-// requestAnimationFrame itself (lint rule bots/no-raw-effects); a need these do not cover becomes a hook here.
 import { type RefObject, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 
 type Listenable = Window | Document | HTMLElement | MediaQueryList;
@@ -13,7 +10,6 @@ function useLatest<T>(value: T): RefObject<T> {
 	return ref;
 }
 
-/** Calls `handler` for each `type` event on `target` while mounted. A null target listens to nothing. */
 export function useEventListener<E extends Event = Event>(
 	target: Listenable | RefObject<HTMLElement | null> | null | undefined,
 	type: string,
@@ -33,7 +29,6 @@ export function useEventListener<E extends Event = Event>(
 	}, [target, type, capture, passive, once, latest]);
 }
 
-/** Calls `callback` every `ms` milliseconds; null pauses it. */
 export function useInterval(callback: () => void, ms: number | null): void {
 	const latest = useLatest(callback);
 	useEffect(() => {
@@ -43,7 +38,6 @@ export function useInterval(callback: () => void, ms: number | null): void {
 	}, [ms, latest]);
 }
 
-/** Calls `callback` once, `ms` milliseconds after `ms` was last set; null cancels it. */
 export function useTimeout(callback: () => void, ms: number | null): void {
 	const latest = useLatest(callback);
 	useEffect(() => {
@@ -53,7 +47,6 @@ export function useTimeout(callback: () => void, ms: number | null): void {
 	}, [ms, latest]);
 }
 
-/** Whether a CSS media query matches, kept current. */
 export function useMediaQuery(query: string): boolean {
 	return useSyncExternalStore(
 		(onChange) => {
@@ -66,7 +59,6 @@ export function useMediaQuery(query: string): boolean {
 	);
 }
 
-/** Calls `callback` with the element's size whenever it changes. */
 export function useResizeObserver(
 	ref: RefObject<Element | null>,
 	callback: (entry: ResizeObserverEntry) => void,

@@ -1,10 +1,3 @@
-// A bot's connectors, in whichever process holds the bot or delivers for it: the account's connectors over Postgres,
-// the integration provider and the public-only transport; the bot's app tools (the provider's and the MCP servers')
-// with use_app and the apps section of its prompt; and the adapters that deliver an app tool's call (`<app>.<tool>`)
-// and the owner's yes to `use_app` (`bot.use_app`). The result of a call the bot waits on reaches it through this
-// process's map, as the object's #composioResults did; an approved call's result reaches it as a note (`tellBot`), as
-// the object's follow-up input did. A change to a bot's apps is a fanout signal: the process holding it builds its
-// tools again, as the object's #installTools did.
 import type { ToolRegistration } from "@knightcode/durable";
 import type { WriteAdapter } from "@bots/core/actions";
 import { approvalSettings, type Explained, explainAction, gate, markOutside, ruleMatches } from "@bots/core/approvals";
@@ -38,17 +31,12 @@ import type pg from "pg";
 import { type BotActionsConfig, cardsChanged, gateContext, RUN_KEY } from "./actions.ts";
 import { accountHelper, type BotMemoryConfig, emptyShared, SHARED_MEMORY, type SharedMemory } from "./memory.ts";
 
-/** The account's connectors, for any process. */
 export function accountConnectors(config: ConnectorsConfig, kek: CryptoKey, accountId: string): AccountConnectors {
 	return new AccountConnectors(config, accountId, () => accountCredentials(config.database, kek, accountId));
 }
 
 const FETCH_EMAILS = "GMAIL_FETCH_EMAILS";
 
-/**
- * Learns the owner's writing style from their recent sent Gmail when Gmail connects, and keeps it as the shared note
- * every bot reads. Skipped when the owner blocked reading their mail; never throws.
- */
 export async function learnStyleFromGmail(
 	connectors: ConnectorsConfig,
 	memory: BotMemoryConfig,
@@ -86,12 +74,10 @@ export async function learnStyleFromGmail(
 	});
 }
 
-/** Tells the process holding the bot (any process) that its apps changed, so it builds its tools again. */
 export function toolsChanged(pool: pg.Pool, botId: string): Promise<void> {
 	return publish(pool, { topic: topics.botTools(botId) });
 }
 
-/** Results of app calls the bot waits on in this process, by action id (the object's #composioResults). */
 const results = new Map<string, string>();
 
 const takeResult = (actionId: string) => {
@@ -100,10 +86,6 @@ const takeResult = (actionId: string) => {
 	return result;
 };
 
-/**
- * A library file a bot may hand to an app tool: one the owner attached (in any chat of theirs) or one of the bot's own.
- * Another bot's files are not its to send.
- */
 function libraryFiles(connectors: ConnectorsConfig, kek: CryptoKey, accountId: string, botId: string): ReadLibraryFile {
 	return async (id) => {
 		const found = await getFile(
@@ -118,7 +100,6 @@ function libraryFiles(connectors: ConnectorsConfig, kek: CryptoKey, accountId: s
 	};
 }
 
-/** The bot's app tools as its apps are now, with use_app, and the apps section of its prompt. */
 export async function botApps(
 	connectors: ConnectorsConfig,
 	actions: BotActionsConfig,
@@ -182,7 +163,6 @@ export async function botApps(
 	};
 }
 
-/** Whether two server addresses are the same server: host and path, ignoring case and a trailing slash. */
 function sameServer(a: string, b: string): boolean {
 	const key = (url: string) => {
 		const parsed = URL.canParse(url) ? new URL(url) : undefined;
@@ -191,7 +171,6 @@ function sameServer(a: string, b: string): boolean {
 	return key(a) === key(b);
 }
 
-/** Turns an app on for the bot, under its settings row's lock so a change the owner makes meanwhile is not lost. */
 async function giveBotApp(
 	connectors: ConnectorsConfig,
 	accountId: string,
@@ -202,7 +181,6 @@ async function giveBotApp(
 		const store = new SettingsStore(sql, accountId, botId);
 		await sql.query("SELECT 1 FROM bot_settings WHERE bot_id = $1 FOR UPDATE", [botId]);
 		const before = await store.read();
-		// Given back by the owner's approval: no longer switched off.
 		if (!(before.appIds ?? []).includes(appId) || (before.appsOff ?? []).includes(appId))
 			await store.write({
 				...before,
@@ -212,7 +190,6 @@ async function giveBotApp(
 	});
 }
 
-/** The adapter for `<app>.<tool>`, `bot.use_app` and `bot.add_server`, or undefined for any other tool. */
 export function connectorAdapter(
 	connectors: ConnectorsConfig,
 	actions: BotActionsConfig,
@@ -224,7 +201,6 @@ export function connectorAdapter(
 	if (tool === "bot.use_app")
 		return {
 			id: tool,
-			// Turning an app on twice is the same change: safe to retry.
 			kind: "idempotent",
 			send: async (action) => {
 				const { appId } = action.intent.args as { appId: string };
@@ -232,7 +208,6 @@ export function connectorAdapter(
 					return { ok: false, error: "The app is no longer connected to the owner's account." };
 				await giveBotApp(connectors, accountId, botId, appId);
 				await toolsChanged(actions.pool, botId);
-				// The bot's turn ended at the card: told, it goes on with what the owner asked for.
 				await actions.tellBot?.(
 					accountId,
 					botId,
@@ -247,12 +222,10 @@ export function connectorAdapter(
 	if (tool === ADD_SERVER_ACTION)
 		return {
 			id: tool,
-			// Adding again makes a second server: never sent twice.
 			kind: "neither",
 			send: async (action) => {
 				const { name, url, auth } = action.intent.args as { name: string; url: string; auth: "none" | "oauth" };
 				const current = account();
-				// A server the catalog already ships is that app, connected the way Connect apps does, never a copy.
 				const official = CURATED.find((server) => sameServer(server.url, url));
 				const added = await (
 					official
@@ -277,8 +250,6 @@ export function connectorAdapter(
 				return { ok: true, confirmed: true };
 			},
 		};
-	// "<app>.<tool>": a connector write (a page button's action, approved). Provider-backed apps run it through the
-	// provider with the owner's connected account; it either happens or not, so it is never sent twice.
 	const dot = tool.indexOf(".");
 	if (dot <= 0) return undefined;
 	const appId = tool.slice(0, dot);
@@ -287,8 +258,6 @@ export function connectorAdapter(
 		id: tool,
 		kind: "neither",
 		send: async (action) => {
-			// The owner approved it on a card, or put it on Always allow (read again now, so a rule they removed since no
-			// longer counts): either lets an app tool whose settings ask go out.
 			const allowed = async () =>
 				(await connectors.database.account(accountId, (sql) => approvalSettings(sql, accountId))).allow.some((rule) =>
 					ruleMatches(rule, action.intent, botId),
@@ -298,13 +267,10 @@ export function connectorAdapter(
 			const current = account();
 			const appIds = async () => (await readSettings(connectors, accountId, botId)).appIds ?? [];
 			let result: string;
-			// A server KnightCode reaches itself (a shipped one or the owner's own) is called with the sign-in the account
-			// keeps; any other app goes through the provider.
 			if ((await current.mcpPermission(appId, name)) !== undefined) {
 				if (!(await appIds()).includes(appId)) return { ok: false, error: `This bot has no access to ${appId}.` };
 				const called = await current.mcpCall(appId, name, args, approval);
 				result = called.isError ? `The tool reported an error:\n${called.text}` : called.text;
-				// A tool with a panel (MCP Apps) draws it in the chat, under the call.
 				if (called.panel) {
 					const panel = called.panel;
 					await connectors.database.account(accountId, (sql) =>
@@ -319,7 +285,6 @@ export function connectorAdapter(
 					await cardsChanged(actions.pool, botId);
 				}
 			} else {
-				// A lost response may follow a completed write: let dispatch keep it unknown, never retryable.
 				const data = await executeAppTool(appId, name, args, approval, {
 					provider: connectors.integration,
 					connectors: current,
@@ -329,11 +294,9 @@ export function connectorAdapter(
 				});
 				result = JSON.stringify(data) ?? "null";
 			}
-			// A long result is cut where the bot can see it was, and kept whole for read_result.
 			result = await connectors.database.account(accountId, (sql) =>
 				shownResult(sql, accountId, botId, action.id, result),
 			);
-			// What the app returned is outside text: the run that reads it is marked.
 			await connectors.database.account(accountId, (sql) => markOutside(sql, accountId, botId, RUN_KEY, "web"));
 			if (action.approvalId)
 				await actions.tellBot?.(
@@ -352,10 +315,6 @@ function readSettings(connectors: ConnectorsConfig, accountId: string, botId: st
 	return connectors.database.account(accountId, (sql) => new SettingsStore(sql, accountId, botId).read());
 }
 
-/**
- * The owner's "what if" for one of the bot's tools: the action it would ask the gate for (an email to `target`, a
- * GitHub comment, an app's tool) and what the approval settings would do with it now, as a sentence. Nothing runs.
- */
 export async function checkBotTool(
 	connectors: ConnectorsConfig,
 	actions: BotActionsConfig,
@@ -386,7 +345,6 @@ export async function checkBotTool(
 	}
 	const account = accountConnectors(connectors, actions.kek, accountId);
 	const appIds = (await readSettings(connectors, accountId, botId)).appIds ?? [];
-	// An app server KnightCode reaches itself names its tools <app>_<tool>.
 	for (const appId of appIds) {
 		const prefix = toolName(appId, "");
 		if (!name.startsWith(prefix)) continue;
@@ -400,7 +358,6 @@ export async function checkBotTool(
 			await explainAction(context, intent, { alwaysAsk: permission === "approval" ? "app" : false }),
 		);
 	}
-	// A connected app's tool goes by the provider's own name.
 	const provider = connectors.integration;
 	const definition = provider ? await provider.tool(name).catch(() => undefined) : undefined;
 	if (definition && appIds.includes(definition.toolkit.slug)) {

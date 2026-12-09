@@ -1,6 +1,3 @@
-// The skills routes: the account's skills library and each skill's files, and skills added from a GitHub repository,
-// and teaching a bot a skill by showing it. A refusal the owner can act on (a bad file, too many files) answers 400
-// with its sentence.
 import type { Principal } from "@bots/core/auth";
 import { BotError, ownedBot } from "@bots/core/bots";
 import { fetchGitHubSkills, importFromGitHub, NoSkills, previewDrafts, SkillError, SkillLibrary, Teaching, textOf, toBase64 } from "@bots/core/skills";
@@ -11,14 +8,12 @@ import { HttpError } from "./index.ts";
 
 const notFound = (what: string) => new HttpError(404, "not_found", `no ${what}`);
 
-/** A refusal as its HTTP answer: what is missing 404, what the owner can fix 400. */
 function asHttp(error: unknown): unknown {
 	if (error instanceof SkillError) return error.message.startsWith("no such") ? notFound(error.message.slice(3)) : new HttpError(400, "refused", error.message);
 	if (error instanceof BotError) return new HttpError(error.status, error.code, error.message);
 	return error;
 }
 
-/** `work` with the account's library, its refusals as HTTP answers. */
 const inLibrary = <T>(deps: RouteDependencies, principal: Principal, work: (skills: SkillLibrary, sql: Sql) => Promise<T>): Promise<T> =>
 	deps.database.account(principal.accountId, async (sql) => {
 		try {
@@ -43,7 +38,6 @@ export const SKILL_HANDLERS: Handlers = {
 			if (botId) await ownedBot(sql, botId);
 			return skills.add({ ...fields, scope: botId ? "bot" : "user", ...(botId ? { botId } : {}) });
 		}),
-	// The owner's edit of a bot's skill stands: the bot no longer changes it without asking.
 	updateSkill: async (deps, principal, { id, ...patch }) =>
 		inLibrary(deps, principal, async (skills) => {
 			await skills.update(id, {
@@ -60,7 +54,6 @@ export const SKILL_HANDLERS: Handlers = {
 			if (!(await skills.get(id))) throw new SkillError("no such skill");
 			return { revisions: await skills.revisions(id) };
 		}),
-	// Putting a version back is the owner's edit, as an edit in the editor is.
 	restoreSkillRevision: async (deps, principal, { id, version }) =>
 		inLibrary(deps, principal, async (skills) => {
 			const restored = await skills.restore(id, Number(version), "owner");
@@ -100,7 +93,6 @@ export const SKILL_HANDLERS: Handlers = {
 	},
 	addGitHubSkills: async (deps, principal, { url, names }) => {
 		const found = await fetchGitHubSkills(url, names);
-		// The skills and their files are added together or not at all.
 		const skills = await inLibrary(deps, principal, async (library) => {
 			const added = [];
 			for (const { uploads, ...draft } of found.skills) added.push(await library.add({ ...draft, files: uploads, scope: "user" }));
@@ -119,7 +111,6 @@ export const SKILL_HANDLERS: Handlers = {
 			throw asHttp(error);
 		});
 	},
-	/** Stops recording and deletes it, drafting nothing. */
 	discardTeaching: async (deps, principal, { botId, sessionId }) => {
 		await inLibrary(deps, principal, async (_skills, sql) => {
 			await ownedBot(sql, botId);

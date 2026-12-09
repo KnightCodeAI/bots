@@ -1,17 +1,11 @@
-// Durable approvals: a pending approval holds an immutable SHA-256 digest of the exact action, the policy version and
-// an expiry, and is consumed once, right before dispatch. A changed action, an expired approval or a revoked permission
-// invalidates it. There consumption was one synchronous read-and-update in the object's SQLite; here the row is locked
-// (`FOR UPDATE`) in the consuming transaction, so two devices answering together, in any processes, get "ok" once.
 import type { Approval, ApprovalWhy } from "@bots/protocol";
 import type { Sql } from "@bots/ports";
 import type { ActionIntent } from "../actions/actions.ts";
 
-/** An approval card stays answerable for a day. */
 export const APPROVAL_TTL_MS = 24 * 60 * 60_000;
 
 export type ConsumeResult = "ok" | "used" | "changed" | "expired" | "revoked";
 
-/** JSON with object keys sorted, so equal actions always serialize alike. */
 function canonical(value: unknown): string {
 	if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
 	if (value && typeof value === "object")
@@ -23,7 +17,6 @@ function canonical(value: unknown): string {
 	return JSON.stringify(value) ?? "null";
 }
 
-/** SHA-256 (hex) of the canonical action. */
 export async function digestOf(action: ActionIntent): Promise<string> {
 	const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical(action)));
 	return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -40,27 +33,21 @@ type Row = {
 	state: Approval["state"];
 	why: ApprovalWhy | null;
 	created_at: string;
-	/** The covered action's delivery state (joined). */
 	action_state?: "pending" | "sent" | "confirmed" | "unknown" | "failed" | null;
 };
 
-/** Approvals with their action's delivery state. */
 const WITH_STATE =
 	"SELECT approvals.*, actions.state AS action_state FROM approvals LEFT JOIN actions ON actions.id = approvals.action_id";
 
 const OUTCOMES = { pending: "sending", sent: "done", confirmed: "done", failed: "failed", unknown: "unknown" } as const;
 
-/** Fields shown on a card, at most; and the longest value shown. */
 const DETAILS_MAX = 12;
 const DETAIL_TEXT = 600;
-/** Argument names that never reach a card: secrets, and the file pins the title already names. */
 const HIDDEN_ARG = /password|secret|token|api_?key|credential|^files?$|^__/i;
 
-/** Fields read first (who and what) and last (the long text). */
 const FIRST = /^(to|cc|bcc|recipients?|channel|subject|title|name|summary)$/i;
 const LAST = /^(body|text|content|message|description|html|markdown|notes?)$/i;
 
-/** A field name as a label: "start_time" and "startTime" read "Start time". */
 const labelOf = (key: string) => {
 	const words = key
 		.replace(/([a-z0-9])([A-Z])/g, "$1 $2")
@@ -70,17 +57,11 @@ const labelOf = (key: string) => {
 	return words.charAt(0).toUpperCase() + words.slice(1);
 };
 
-/**
- * What an action would write, field by field, from its exact payload, so the owner approves what changes rather than a
- * tool's name: an event's title and time, an email's recipient and words. Edits shown as a before and after, and
- * spending, have their own view.
- */
 export function detailsOf(action: ActionIntent): { details?: { label: string; value: string }[] } {
 	if (action.change || action.spend) return {};
 	const args = action.args;
 	if (!args || typeof args !== "object" || Array.isArray(args)) return {};
 	const details: { label: string; value: string }[] = [];
-	// Who and what first, the long text last, whatever order the payload was stored in.
 	const rank = (key: string) => (FIRST.test(key) ? 0 : LAST.test(key) ? 2 : 1);
 	const entries = Object.entries(args as Record<string, unknown>).sort(([a], [b]) => rank(a) - rank(b));
 	for (const [key, value] of entries) {
@@ -100,7 +81,6 @@ export function detailsOf(action: ActionIntent): { details?: { label: string; va
 	return details.length > 0 ? { details } : {};
 }
 
-/** An approval as the client sees it, with the action it covers. */
 export type StoredApproval = Approval & { actionId: string; createdAt: number };
 
 const toApproval = (row: Row): StoredApproval => {
@@ -127,13 +107,11 @@ const toApproval = (row: Row): StoredApproval => {
 	};
 };
 
-/** The approval without the fields only the server uses, as routes and cards carry it. */
 export function clientApproval(approval: StoredApproval): Approval {
 	const { actionId: _action, createdAt: _created, ...plain } = approval;
 	return plain;
 }
 
-/** Stores a pending approval for the exact `action` (recorded as `actionId`) under `policyVersion`. Runs in the account's scope. */
 export async function createApproval(
 	sql: Sql,
 	input: {
@@ -143,7 +121,6 @@ export async function createApproval(
 		action: ActionIntent;
 		policyVersion: number;
 		ttlMs: number;
-		/** Why it waits for the owner, which the card says. */
 		why?: ApprovalWhy;
 	},
 ): Promise<StoredApproval> {
@@ -168,7 +145,6 @@ export async function createApproval(
 	return (await getApproval(sql, id))!;
 }
 
-/** A still-pending, unexpired approval for exactly this action, so asking twice shows one card. */
 export async function pendingApprovalFor(sql: Sql, botId: string, action: ActionIntent): Promise<string | undefined> {
 	const { rows } = await sql.query<{ id: string }>(
 		"SELECT id FROM approvals WHERE bot_id = $1 AND digest = $2 AND state = 'pending' AND expires_at > $3 LIMIT 1",
@@ -177,13 +153,11 @@ export async function pendingApprovalFor(sql: Sql, botId: string, action: Action
 	return rows[0]?.id;
 }
 
-/** The approval, or undefined. Runs in the account's scope. */
 export async function getApproval(sql: Sql, id: string): Promise<StoredApproval | undefined> {
 	const { rows } = await sql.query<Row>(`${WITH_STATE} WHERE approvals.id = $1`, [id]);
 	return rows[0] && toApproval(rows[0]);
 }
 
-/** The bot's approvals, newest first (`pending` only, or all). Runs in the account's scope. */
 export async function botApprovals(sql: Sql, botId: string, only?: "pending"): Promise<StoredApproval[]> {
 	const { rows } = await sql.query<Row>(
 		`${WITH_STATE} WHERE approvals.bot_id = $1${only ? " AND approvals.state = 'pending' AND approvals.expires_at > $2" : ""} ORDER BY approvals.created_at DESC, approvals.id`,
@@ -192,11 +166,6 @@ export async function botApprovals(sql: Sql, botId: string, only?: "pending"): P
 	return rows.map(toApproval);
 }
 
-/**
- * Consumes the approval for the action about to run, whose digest is `digest`. The row is locked until the
- * transaction ends: no other call can consume it in between. `policyVersion` is the current one; an approval granted
- * under another is revoked, as is a denied one. Runs in the account's scope.
- */
 export async function consumeApproval(
 	sql: Sql,
 	id: string,
@@ -217,7 +186,6 @@ export async function consumeApproval(
 	return "ok";
 }
 
-/** Denies a pending approval; consuming it afterwards answers "revoked". Runs in the account's scope. */
 export async function denyApproval(sql: Sql, id: string): Promise<void> {
 	await sql.query("UPDATE approvals SET state = 'denied' WHERE id = $1 AND state = 'pending'", [id]);
 }

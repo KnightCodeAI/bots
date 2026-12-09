@@ -1,5 +1,3 @@
-// The vault topic: envelope encryption, sealed archives, the account's data key, vault items, model provider
-// credentials, the desktop's enrollment tokens, website sign-ins, connecting providers, and the vault tools a bot uses.
 export { type ArchiveManifest, openArchive, sealArchive } from "./archive.ts";
 export { AUTHENTICATOR_FIELD, type AuthenticatorKey, authenticatorCode, authenticatorKey } from "./authenticator.ts";
 export { type AccountCredentials, accountCredentials, disconnectProvider } from "./credentials.ts";

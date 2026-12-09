@@ -1,5 +1,3 @@
-// Every scenario builds: its world from a fixed clock, its owner's script and its checks, with ids unique across the
-// set and within each scenario. A scenario that cannot build its world would fail every attempt for the harness's sake.
 import { describe, expect, it } from "vitest";
 import { scenarios } from "../src/scenarios/index.ts";
 

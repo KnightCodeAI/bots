@@ -1,5 +1,3 @@
-// Development only: the chat-apps emulator kept running for checking chat apps by hand, with a control port to push a
-// Discord message, sign a platform token and read what was sent. Writes the env the API needs to `out`.
 import { createServer } from "node:http";
 import { writeFileSync } from "node:fs";
 import { startChatApps } from "./chat-apps-emulator.ts";

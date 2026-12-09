@@ -1,6 +1,3 @@
-// Cards that wait for the owner, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL) and the fake model
-// server: a bot asks (ask_owner, request_takeover), the owner answers from the socket of either process or by typing a
-// reply, and the bot goes on. The takeover's computer hold is in computers.test.ts.
 import { testServerUrl } from "@bots/db/testing";
 import type { InboxItem } from "@bots/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -24,7 +21,6 @@ describe.skipIf(!testServerUrl)("cards", () => {
 	const script = (bot: string, replies: unknown[]) =>
 		fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ forBot: { [bot]: replies } }) });
 	const inbox = async (client: Browser) => ((await (await client.get("/api/inbox")).json()) as { items: InboxItem[] }).items.filter((item) => !item.done);
-	/** A bot asked `text`, with its socket on `base`, to the card its run stops for. */
 	const asked = async (name: string, scripted: unknown[], text: string, type: "question" | "takeover") => {
 		const made = await accountWithBot(front, name);
 		await script(name, scripted);
@@ -38,7 +34,6 @@ describe.skipIf(!testServerUrl)("cards", () => {
 		const replies = () => socket.messages(made.bot.id).filter((line) => line.startsWith("assistant: "));
 		return { ...made, socket, card: () => card()!, replies };
 	};
-	/** The owner's answer to a card, from a socket on `base`. */
 	const answer = async (client: Browser, base: string, botId: string, entryId: string, value: string) => {
 		const socket = await uiSocket(base, await socketTicket(client));
 		socket.send({ type: "answer", botId, entryId, requestId: crypto.randomUUID(), value });
@@ -50,18 +45,15 @@ describe.skipIf(!testServerUrl)("cards", () => {
 		const bot = await asked("Taker", [{ tool: "request_takeover", args: { reason: "Sign in to example.com" } }, "Went on without it."], "sign me in", "takeover");
 		const card = bot.card();
 		expect(card).toMatchObject({ card: { reason: "Sign in to example.com", state: "requested" } });
-		// The words after the card only repeat it and are dropped: the card is what the owner sees.
 		expect(bot.replies()).toEqual([]);
 		expect((await inbox(bot.client)).some((item) => item.kind === "takeover" && item.entryId === card.id)).toBe(true);
 
-		// Answered from the other process's socket.
 		await answer(bot.client, other, bot.bot.id, card.id, "skip");
 		await expect.poll(bot.replies, { timeout: 30_000 }).toEqual(["assistant: Went on without it."]);
 		expect(bot.card()).toMatchObject({ card: { state: "skipped" } });
 		expect(bot.socket.messages(bot.bot.id).some((line) => line.includes("card-answer"))).toBe(false);
 		expect((await inbox(bot.client)).some((item) => item.entryId === card.id)).toBe(false);
 
-		// A skipped card takes no second answer.
 		await answer(bot.client, front, bot.bot.id, card.id, "done");
 		await new Promise((resolve) => setTimeout(resolve, 1_000));
 		expect(bot.replies()).toEqual(["assistant: Went on without it."]);

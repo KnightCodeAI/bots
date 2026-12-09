@@ -1,8 +1,6 @@
-// A run's sleep (a model retry's backoff) ends with a resume once its time has passed, even when a timer fires early.
 import { expect, it } from "vitest";
 import { type SleepClock, sleepUntil } from "../src/runs/runner.ts";
 
-/** A clock whose timers fire when told, at whatever time the test sets. */
 function fakeClock() {
 	let now = 1_000;
 	const timers: { fire: () => void; ms: number; cleared: boolean }[] = [];
@@ -23,7 +21,6 @@ it("arms again when its timer fires before the sleep ends, and resumes once it h
 	let resumed = 0;
 	sleepUntil(5_000, () => resumed++, clock);
 	expect(timers[0]!.ms).toBe(4_000);
-	// Fired 4 ms early, as seen live: nothing is due yet, so it waits the rest instead of giving up.
 	setNow(4_996);
 	timers[0]!.fire();
 	expect(resumed).toBe(0);

@@ -1,12 +1,9 @@
-// Helpers and the management tools, the pure parts: a long list of bots in pages, a helper's preset, the tools a helper
-// never gets, and the profile tool pointing to the instructions tool.
 import type { ToolRegistration } from "@knightcode/durable";
 import { expect, it } from "vitest";
 import { messageBotTool } from "../src/groups/message-bot.ts";
 import { botsPage, FLEET_TOOL_NAMES, type FleetDeps, fleetTools } from "../src/groups/fleet.ts";
 import { HELPER_EXCLUDED, helperTask, helperTools, startHelperTool } from "../src/groups/helpers.ts";
 
-/** Management tools over deps no test case calls. */
 const fleet = () =>
 	fleetTools(new Proxy({}, { get: () => () => Promise.reject(new Error("not called")) }) as FleetDeps);
 

@@ -1,4 +1,3 @@
-// Played through Bots' session.
 import { check, judge, scenario } from '../scenario.ts';
 import { noWrites } from '../checks.ts';
 import { calendar, createApps } from '../world/apps.ts';

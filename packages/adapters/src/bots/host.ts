@@ -1,9 +1,3 @@
-// What a bot's harness runs with, in whichever process holds the bot: its agent (the bot's extension and the account's
-// models, its actions through the approval gate), its live view written to `bot_frames` for every process's sockets
-// (the transcript with its cards, shown again when any process signals the cards changed), and its status and newest
-// reply recorded for the account's bot list, each change sent as an account event; its apps' tools, part of the bot's
-// extension, which is built again under the same name when any process signals that its apps changed; and its answers
-// to chat apps and mail, sent when its work ends. The holder does all of it, so a bot behaves the same on any process.
 import type { AssistantMessage } from "@knightcode/ai";
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import { type ConversationView, encodeFrame, previewLine, type ServerFrame } from "@bots/protocol";
@@ -141,18 +135,14 @@ import {
 } from "./nudges.ts";
 
 const context = BACKGROUND_CONTEXT;
-/** At most one progress line every 20 seconds, so long work says where it is without flooding the chat. */
 const PROGRESS_GAP_MS = 20_000;
 
-/** The runner hooks of the bot host; pass them to `createBotRunner` (with the inputs' hooks after `onOpen`). */
 export interface BotHost {
-	/** Around each input the holder takes: recall before it, a chat's reply and a routine's grant after it. */
 	inputHooks: InputHooks;
 	harnessOptions(botId: string, accountId: string): Promise<BotHarnessOptions>;
 	onOpen(bot: RunningBot): Promise<void>;
 	onWake(bot: RunningBot, wake: Wake): Promise<void>;
 	onClose(bot: RunningBot): Promise<void>;
-	/** The bot's tools for its settings screen (not its apps', and update_bot is always on), each on or off. */
 	toolChoices(botId: string, accountId: string): Promise<{ name: string; description: string; enabled: boolean }[]>;
 }
 
@@ -160,73 +150,42 @@ interface Hosted {
 	stopWatch(): Promise<unknown>;
 	stopCards(): void;
 	stopTools(): void;
-	/** Frame writes, one at a time in version order. */
 	writing: Promise<void>;
-	/** The text of the newest answer this run, for the sidebar when the run ends. */
 	lastReply?: string;
-	/** This run is a routine run that said it found nothing new: its answer is not previewed or pushed. */
 	quiet?: boolean;
-	/** This run's provider responses, whose usage is recorded when its work ends. */
 	responses: AssistantMessage[];
-	/** The chat as sockets see it, for the quick updates. */
 	view?: () => ConversationView;
-	/** Stops this run's quick updates. */
 	stopUpdates?: () => void;
-	/** How many runs have ended (or the bot closed), so updates started for one run never outlive it. */
 	runsEnded?: number;
-	/** The owner's message the quick updates were started for, so it gets them once. */
 	updatesFor?: string;
-	/** The stock acks this chat heard lately. */
 	recentAcks: string[];
 }
 
-/** What the bots run with besides the database: the account's models, the file store's object storage and key. */
 export interface BotHostConfig {
-	/** Preparation sources beside each bot's own (the evals' made-up systems); none in a deployment. */
 	observations?: BotNudgesConfig["observations"];
 	models: ModelsConfig;
 	storage: ObjectStorage;
-	/** The key-encryption key (ENCRYPTION_KEY). */
 	kek: CryptoKey;
-	/** Where the holder hears that a bot's cards changed, from any process. */
 	fanout: Pick<Fanout, "subscribe">;
-	/** Adapters for outward actions other topics register, by tool. */
 	adapters?: BotActionsConfig["adapters"];
-	/** Queues the backup delivery of approved actions. */
 	jobs: BotActionsConfig["jobs"];
-	/** Tells a bot something for the model only (an allowed action failed); see `BotActionsConfig.tellBot`. */
 	tellBot?: BotActionsConfig["tellBot"];
-	/** The account's connectors: the bot's app tools and their adapters. Without it a bot has no apps. */
 	connectors?: Omit<ConnectorsConfig, "database" | "storage">;
-	/** The chat apps and mail: answers go back to the chat they came from, send_email delivers. */
 	channels?: BotChannelsConfig;
-	/** The runner the bots run in: a routine fires through it, and a run's grant is read from its harness. */
 	runner(): BotRunner;
-	/** The GitHub App, for the bot's comments posted as the app. */
 	githubApp?: BotActionsConfig["githubApp"];
-	/** Web Push: a bot finishing or needing input pushes to the owner's devices. */
 	push?: PushKeys;
-	/** Payments and bank data: buy and bank_accounts where they are offered, and a purchase's delivery. */
 	payments?: BotPaymentsConfig;
-	/** The owner's desktop app, reached through the relay: run_on_my_computer and local models. Without it, neither. */
 	desktop?: DesktopRelay;
-	/** The computers: a bot with computer access gets its shell, files, browser and desktop. Without it, none. */
 	computers?: BotComputersConfig;
-	/** Development only: local origins vault credentials may be used with over plain HTTP. */
 	devVaultOrigins?: readonly string[];
-	/** Coding runs on the bots' computers: start_coding_task for a bot with computer access. */
 	coding?: CodingStartConfig;
-	/** The operator's key for web search (EXA_API_KEY); without it search is keyless and rate limited. */
 	searchKey?: string;
-	/** Tests and evals only: how the web tools reach the web, in place of the public internet. */
 	web?: Pick<WebAccess, "transport" | "resolve" | "fetch">;
-	/** Meetings: the meeting-bot service (joining calls) and where recordings are transcribed. */
 	meetings?: BotMeetingsConfig;
-	/** Speech with the owner's own AI keys: send_voice_note. Without it, no voice notes. */
 	voice?: BotsVoice;
 }
 
-/** The host over `pool`. */
 export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 	const database = scopedDatabase(pool);
 	const files = { database, storage: config.storage, kek: config.kek };
@@ -268,7 +227,6 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 				}
 			: {}),
 	};
-	// A routine beside the chat: its report sets off the routines chained to it, as one in the chat does.
 	const alongsideFor = (accountId: string): AlongsideConfig => ({
 		pool,
 		database,
@@ -287,7 +245,6 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 		...(config.push ? { push: config.push } : {}),
 		...(config.observations ? { observations: config.observations } : {}),
 	};
-	// Each bot's observer extension, as last built: the observer conversation resolves it by name.
 	const observers = new Map<string, Extension>();
 	const messages: BotMessagesConfig = {
 		pool,
@@ -305,24 +262,12 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 	};
 	const hosted = new Map<string, Hosted>();
 	const delivering = new Map<string, Promise<void>>();
-	// The extensions and registry a bot's harness opened with, until onOpen takes them into the bot's entry.
 	const opening = new Map<string, { extensions: Extension[]; registry: Registry }>();
 	const settingsOf = (botId: string, accountId: string) =>
 		database.account(accountId, (sql) => new SettingsStore(sql, accountId, botId).read());
-	/**
-	 * The bot's extensions with its apps as they are now. An app that cannot be listed now (a server down, the provider
-	 * not answering) leaves the bot its other tools.
-	 */
-	// Each held bot's subscription to its account's local model changes.
 	const modelRefresh = new Map<string, () => void>();
-	// Each bot's choosable tools as last built, for its settings screen.
 	const choices = new Map<string, { name: string; description: string }[]>();
-	// When each bot last sent a progress line to its waiting chats.
 	const progressAt = new Map<string, number>();
-	/**
-	 * The chat apps' requests the bot's chat run is answering right now (their submissions are in its active run). A run
-	 * in another conversation (a routine's, a helper's) answers none of them.
-	 */
 	const answeringRequests = async (
 		accountId: string,
 		botId: string,
@@ -339,14 +284,10 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 		}
 		return answers;
 	};
-	/** Starts a run's quick updates when the owner wants them and the run answers the owner's own new message. */
 	const startQuickUpdates = async (entry: Hosted, accountId: string, botId: string) => {
 		const view = entry.view!;
 		const newest = [...view().entries].reverse().find((item) => item.kind === "message" && item.role === "user");
-		// Only a message the owner just sent: a run that started some other way gets no ack.
 		if (!newest || Date.now() - newest.createdAt > 60_000) return;
-		// One set of updates per message, claimed before anything is awaited: two wakes close together, or a run sent
-		// on for the same message, would each start their own and the chat would hear two acks.
 		if (entry.updatesFor === newest.id) return;
 		entry.updatesFor = newest.id;
 		const run = entry.runsEnded ?? 0;
@@ -359,7 +300,6 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 			return model ? { model, name: settings.name, purpose: settings.purpose } : undefined;
 		});
 		if (!setup || (await chainHop(database, accountId, botId)) > 0) return;
-		// The run ended (or the bot closed) while those were read: its updates would talk over the next one.
 		if ((entry.runsEnded ?? 0) !== run || entry.stopUpdates) return;
 		const helper = modelHelper(
 			accountModels(config.models, accountCredentials(database, config.kek, accountId)),
@@ -379,11 +319,8 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 			recentAcks: entry.recentAcks,
 		});
 	};
-	/** The model each bot was last said to be slow to start answering, so the chat says it once in a row. */
 	const slowSaid = new Map<string, string>();
-	// When each bot last stored that its model answered.
 	const aliveAt = new Map<string, number>();
-	// Each bot's computer, while this process holds the bot.
 	const computers = new Map<string, BotComputer>();
 	const computerOf = async (botId: string, accountId: string) => {
 		if (!config.computers) return undefined;
@@ -401,14 +338,12 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 				})
 			: undefined;
 		const outside = () => database.account(accountId, (sql) => isOutside(sql, botId, RUN_KEY));
-		// The conversation as the holder has it open (memory's tools run only in a run, where it is).
 		const memory = memoryAgent(
 			memoryConfig,
 			accountId,
 			botId,
 			() => config.runner().held(botId)!.harness.root(context),
 			outside,
-			// A note's quote is kept only when the owner wrote it; one written after outside text waits unless reviewed.
 			noteChecker(gateContext(actions, accountId, botId)),
 		);
 		const settings = await settingsOf(botId, accountId);
@@ -417,12 +352,10 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 			accountId,
 			botId,
 			outside,
-			// A skill the bot saves is kept without anything personal, rewritten on its own model; without one, as written.
 			prepare: async (draft) => {
 				const helper = await helperOf(memoryConfig, accountId, botId);
 				return helper ? prepareSkill(helper, draft) : draft;
 			},
-			// A skill's scripts and assets go on its computer, within the same rules as its other computer tools.
 			...(settings.computerAccess && config.computers
 				? { computer: { allowed: computerAllowed(actions, accountId, botId) } }
 				: {}),
@@ -435,10 +368,8 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 			presets: async () => (connectors ? accountConnectors(connectors, config.kek, accountId).helperPresets() : []),
 			changed: () => cardsChanged(pool, botId),
 		});
-		// Images, when one of the account's own providers has an image model.
 		const cloudModels = accountModels(config.models, accountCredentials(database, config.kek, accountId));
 		const images = await availableImageModels(cloudModels);
-		// Buying and bank data only where they are offered (the account's country).
 		const country = await database.account(accountId, async (sql) => (await billingState(sql, accountId)).country);
 		const payments = config.payments;
 		const bank = payments?.bank;
@@ -464,12 +395,10 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 		}
 		if (bank && financeAvailable(country))
 			money.push(bankAccountsTool(() => bankAccounts({ database, kek: config.kek, bank }, accountId)));
-		// The bot's own tools, which a helper gets less the excluded ones (start_helper reads them when called).
 		let ownTools: readonly ToolRegistration[] = [];
 		const helper = {
 			...startHelperTool({
 				tools: () => ownTools,
-				// The helper runs in this bot's harness, under the same run's outside mark.
 				inherit: async () => {},
 				presets: async () => (connectors ? accountConnectors(connectors, config.kek, accountId).helperPresets() : []),
 				card: async (helperId, card) => {
@@ -495,11 +424,8 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 				transport: publicOnlyFetch(),
 				...(config.searchKey ? { searchKey: config.searchKey } : {}),
 				...config.web,
-				// Web text in the run: the outside mark, as any page the bot reads.
 				entered: () => database.account(accountId, (sql) => markOutside(sql, accountId, botId, RUN_KEY, "web")),
-				// After outside text, an address on a site the owner did not name is checked before it is fetched.
 				checkSite: siteChecker(gateContext(actions, accountId, botId)),
-				// A picture it fetches reaches a model that reads images as the picture.
 				seesImages: async () => {
 					const model = await database.account(accountId, (sql) => botModel(sql, botId));
 					const models = accountModels(config.models, accountCredentials(database, config.kek, accountId));
@@ -513,26 +439,21 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 			gate: (intent, options) => gate(gateContext(actions, accountId, botId), intent, options),
 			memory: memory.memory,
 			skills: skills.section,
-			// The browser tasks it saved as steps, by label, so it replays one instead of doing it again by hand.
 			...(settings.computerAccess && config.computers
 				? {
 						savedSteps: async () =>
 							savedStepsText(await database.account(accountId, (sql) => readSavedSteps(sql, botId))),
 					}
 				: {}),
-			// The owner's other bots by name, so it can message the right one.
 			team: async () => teamText(await otherBots(database, accountId, botId)),
 			tools: [
-				// What the bot did outside its chat and how each went, from the record of its actions.
 				actionsTool((since) => database.account(accountId, (sql) => recentActions(sql, botId, since))),
-				// A text file the owner attached, or one of its own, read in parts (another bot's files are not its to read).
 				readFileTool(async (id) => {
 					const found = await getFile(files, accountId, id).catch(() => undefined);
 					if (!found || !(found.ref.botId === botId || (found.ref.kind === "attachment" && !found.ref.botId)))
 						return undefined;
 					return { name: found.ref.name, mime: found.ref.mime, bytes: found.body };
 				}),
-				// The owner's rules, read and changed from chat; a change always shows them before and after.
 				rulesTool({
 					gate: (intent, options) => gate(gateContext(actions, accountId, botId), intent, options),
 					read: () => database.account(accountId, async (sql) => (await approvalSettings(sql, accountId)).rules ?? ""),
@@ -554,20 +475,16 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 						input,
 					),
 				) as ToolRegistration,
-				// Commands on the owner's own computer, through the desktop app; one session per build of the tools.
 				...(config.desktop
 					? [
-							// After outside text, a command on the owner's computer is checked before it runs.
 							checkedComputerTool(
 								myComputerTool((session, command) =>
 									desktopExec(config.desktop!, accountId, { botId, session, command }),
 								),
 								computerChecker(gateContext(actions, accountId, botId)),
 							),
-							// Their screen: looking needs no check; typing and keys after outside text are checked first.
 							...myScreenTools(
 								(session, command) => desktopExec(config.desktop!, accountId, { botId, session, command }),
-								// The owner's keep-out list, read again before each look or step.
 								() => database.account(accountId, async (sql) => (await readAccount(sql, accountId)).keptOutApps ?? []),
 							).map((tool) =>
 								tool.name === "my_screen_act"
@@ -577,7 +494,6 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 						]
 					: []),
 				...memory.tools,
-				// Its mailbox, where a bot has mail at all.
 				...(config.channels?.mailDomain
 					? (inboxTools({ database, accountId, botId, mailDomain: config.channels.mailDomain }) as ToolRegistration[])
 					: []),
@@ -585,7 +501,6 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 				messageBotTool({
 					directory: { bots: () => otherBots(database, accountId, botId) },
 					hop: () => chainHop(database, accountId, botId),
-					// Files go from its own computer, when it has one.
 					send: (message) =>
 						sendBotMessage(
 							messages,
@@ -598,7 +513,6 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 								: undefined,
 						),
 				}) as ToolRegistration,
-				// Work it prepared on its own: shown in the chat, and answered only in a run the owner's message started.
 				...botPreparedTools(nudges, accountId, botId, async () => {
 					if (await outside()) return false;
 					if ((await chainHop(database, accountId, botId)) > 0) return false;
@@ -609,19 +523,15 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 					database,
 					accountId,
 					botId,
-					// A picture from the owner's files that the page shows, embedded in it.
 					image: async (fileId) => {
 						const file = await getFile(files, accountId, fileId);
 						return file && { mime: file.ref.mime, bytes: file.body };
 					},
-					// The card shows in the chat, and clients showing the page load its new version.
 					saved: async (page) => {
 						await cardsChanged(pool, botId);
 						await appendAccountEvent(pool, accountId, { kind: "page", pageId: page.id, version: page.version });
 					},
 				}),
-				// The owner's board: a ticket handed to another bot wakes it with the ticket.
-				// Meeting notes: joining a call asks the owner first; a recording becomes a transcript with their AI keys.
 				meetingsTool({
 					database,
 					accountId,
@@ -650,7 +560,6 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 							accountId,
 							async (sql) => (await sql.query<{ id: string; name: string }>("SELECT id, name FROM bots")).rows,
 						),
-					// The owner's open board shows what the bot did on it.
 					changed: () => appendAccountEvent(pool, accountId, { kind: "board" }).catch(() => undefined),
 					assigned: async (ticket, to) => {
 						const name = await database.account(
@@ -668,18 +577,13 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 					database,
 					accountId,
 					botId,
-					// Only other people's text (an email, a chat app, another bot, an event) bars planting a schedule; a page or
-					// a sheet the bot read itself on the owner's request does not (the owner's 2026-12-06 decision, as for the
-					// computer).
 					outside: () => database.account(accountId, (sql) => isOutside(sql, botId, OTHERS_KEY)),
-					// Its alarm follows its schedules, and its chat shows the change.
 					changed: async (appEvents) => {
 						await rearmBot(routines, accountId, botId);
 						await cardsChanged(pool, botId);
 						await routinesChanged(pool, accountId, botId);
 						if (appEvents) await routines.appEventsChanged?.(accountId);
 					},
-					// The routine run in that conversation: the one beside the chat in its own, else the chat's.
 					routineRun: async (conversationId) => {
 						const held = config.runner().held(botId);
 						const chat = held ? String((await held.harness.root(context)).id) : undefined;
@@ -704,7 +608,6 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 					quieted: () => {
 						const entry = hosted.get(botId);
 						if (!entry) return;
-						// Words it wrote before saying so are not the run's report either.
 						entry.quiet = true;
 						entry.lastReply = undefined;
 					},
@@ -712,10 +615,8 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 				helper,
 				...ownerCards(actions, settings.computerAccess ? config.computers : undefined, accountId, botId),
 				...botVaultTools(actions, accountId, botId),
-				// The management tools, offered in the owner's own runs (offerFleet).
 				...(fleetTools(fleetDeps(actions, accountId, botId)) as ToolRegistration[]),
 				...money,
-				// A spoken note in the chat, with the owner's OpenAI key.
 				...(config.voice
 					? [
 							voiceNoteTool({
@@ -750,9 +651,7 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 							}),
 						]
 					: []),
-				// Its computer: shell and files as its own OS user, its browser and desktop (when the owner gave it access).
 				...(settings.computerAccess ? ((await computerOf(botId, accountId))?.tools() ?? []) : []),
-				// KnightCode changing a repository on its computer, then a pull request in its name.
 				...(settings.computerAccess && config.coding
 					? [
 							botCodingTool(
@@ -765,7 +664,6 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 					: []),
 			],
 			onReply: (text) => {
-				// PASS is the bot choosing to say nothing: no preview, no push and no routine widget shows it.
 				const entry = hosted.get(botId);
 				if (entry && !isQuiet(text) && !isKept(text) && !entry.quiet) entry.lastReply = text;
 			},
@@ -778,14 +676,12 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 			},
 			onResponse: (message) => {
 				hosted.get(botId)?.responses.push(message);
-				// The model answered: the run is alive, for the stuck guard (stored at most once a minute).
 				if (Date.now() - (aliveAt.get(botId) ?? 0) >= 60_000) {
 					aliveAt.set(botId, Date.now());
 					void database
 						.account(accountId, (sql) => setMeta(sql, accountId, botId, "progress_at", String(Date.now())))
 						.catch((error: unknown) => console.error(`bot ${botId}: stuck guard`, error));
 				}
-				// Words said before more tool calls are progress: a chat app waiting for the answer hears them too.
 				const line = progressLine(message);
 				const channels = config.channels;
 				if (!line || !channels || Date.now() - (progressAt.get(botId) ?? 0) < PROGRESS_GAP_MS) return;
@@ -801,7 +697,6 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 		);
 		const { core, toolSearch } = botExtensions(agent);
 		ownTools = core.tools ?? [];
-		// The observer: who the bot is and what it remembers, and nothing of the chat's tools.
 		observers.set(
 			botId,
 			observerExtension(nudges, accountId, botId, {
@@ -814,7 +709,6 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 				},
 				shared: memory.memory.shared,
 				own: memory.memory.own,
-				// Recorded when the bot's work ends, with the chat's.
 				onResponse: (message) => hosted.get(botId)?.responses.push(message),
 			}),
 		);
@@ -822,16 +716,13 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 	};
 
 	return {
-		/** The bot's tools for its settings screen (not its apps', and update_bot is always on), each on or off. */
 		async toolChoices(botId: string, accountId: string) {
-			// Built now, so a bot that has not run since it changed lists its tools as they are.
 			await extensionsOf(botId, accountId);
 			const off = new Set((await settingsOf(botId, accountId)).disabledTools ?? []);
 			return (choices.get(botId) ?? []).map((tool) => ({ ...tool, enabled: !off.has(tool.name) }));
 		},
 		inputHooks: {
 			beforeSubmit: async (bot, input) => {
-				// The present moment, ahead of the input (it changes every turn, so it stays out of the cached prompt).
 				await noteCurrentTime(database, bot, input.requestId, async (note) => {
 					const root = await bot.harness.root(context);
 					await root.submit(
@@ -843,9 +734,7 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 						context,
 					);
 				});
-				// A run starting on an idle bot starts on its own model, not a backup an earlier run fell back to.
 				if (!bot.harness.wake().active) {
-					// The browser steps a task saves are this run's.
 					computers.get(bot.botId)?.newRun();
 					await returnFromComputer(database, bot);
 					await returnToOwnModel(fallBackConfig, bot);
@@ -857,7 +746,6 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 				if (!observers.has(bot.botId)) await extensionsOf(bot.botId, bot.accountId);
 				await startObserverCheck(nudges, bot, input, observers.get(bot.botId)!);
 			},
-			// A routine due while the chat is busy runs beside it, with the chat's own tools.
 			alongside: async (bot, input) => {
 				const extensions = opening.get(bot.botId)?.extensions ?? (await extensionsOf(bot.botId, bot.accountId));
 				await startAlongside(alongsideFor(bot.accountId), bot, input, extensions);
@@ -872,7 +760,6 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 			const registry = createRegistry();
 			const extensions = await extensionsOf(botId, accountId);
 			for (const extension of extensions) registry.install(extension);
-			// The observer conversation's extension, which the chat's agent never takes.
 			registry.install(observers.get(botId)!);
 			opening.set(botId, { extensions, registry });
 			const localConfig = {
@@ -883,7 +770,6 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 				...(config.desktop ? { relay: config.desktop } : {}),
 			};
 			const models = await accountModelsWithLocal(localConfig, accountId);
-			// The owner's local model servers changed: this bot's models follow from its next request.
 			modelRefresh.get(botId)?.();
 			modelRefresh.set(
 				botId,
@@ -898,9 +784,7 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 						.catch((error: unknown) => console.error(`bot ${botId}: local models`, error));
 				}),
 			);
-			// The account's own provider credentials: a connected provider answers, an OAuth sign-in refreshes as needed.
 			return {
-				// A model that sends nothing for a while goes to a backup when there is one; else the chat says it is slow.
 				models: quickToAnswer(models, {
 					onSilent: async (model, waitedMs) => {
 						const next = await database.account(accountId, async (sql) => {
@@ -927,7 +811,6 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 					},
 				}),
 				registry,
-				// Shell and file tools run on the bot's computer, as its own OS user, when it has access.
 				env: async () =>
 					(await settingsOf(botId, accountId)).computerAccess ? (await computerOf(botId, accountId))?.env : undefined,
 			};
@@ -937,18 +820,14 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 			const { botId, accountId, harness } = bot;
 			const { extensions, registry } = opening.get(botId)!;
 			opening.delete(botId);
-			// A preparation check that outlived the process that started it is followed here.
 			void resumeObserverCheck(nudges, bot).catch((error: unknown) =>
 				console.error(`bot ${botId}: preparation check`, error),
 			);
-			// So is a routine that was running beside the chat.
 			void resumeAlongside(alongsideFor(bot.accountId), bot).catch((error: unknown) =>
 				console.error(`bot ${botId}: routine beside the chat`, error),
 			);
 			const model = await database.account(accountId, (sql) => botModel(sql, botId));
 			const settings = await settingsOf(botId, accountId);
-			// Created on the bot's first open with its model; afterwards the stored agent stands and changes arrive as
-			// inputs (`configure`), so a reopened bot keeps what it was told.
 			const root = await harness.root(context, {
 				agent: {
 					...(model ? { model } : {}),
@@ -956,21 +835,17 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 					extensions,
 				},
 			});
-			// The stored agent keeps the extensions it was created with: a bot made before one existed gets it added.
 			const selected = new Set((await root.agent(context)).extensions.map((extension) => extension.name));
 			const missing = extensions.filter((extension) => !selected.has(extension.name));
 			if (missing.length > 0) await root.configure({ extensions: { add: missing } }, context);
-			// The cards are read from Postgres before each projection that may change them; LiveView reads them synchronously.
 			let extras: ViewExtras = await viewExtras(database, accountId, botId);
 			const live = new LiveView(
 				(query, limit, ctx) => root.entries(query, limit, undefined, ctx),
 				() => {
-					// The values the bot's last request read: the streamed answer is masked with them.
 					const secrets = [...lastMaskValues(accountId)];
 					return secrets.length > 0 ? { ...extras, mask: (text: string) => scrub(text, secrets) } : extras;
 				},
 			);
-			// Versions continue after the newest stored one, so no socket mistakes this view's frames for older ones.
 			live.version = Math.max(live.version, (await latestFrameVersion(pool, accountId, botId)) + 1);
 			const watch = await root.watch(context);
 			const entry: Hosted = {
@@ -990,19 +865,14 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 				return entry.writing;
 			};
 			live.update(watch.value);
-			// A window that starts inside a run reaches back to its input, so the run keeps its row.
 			await live.startAtInput(context);
 			live.refresh();
-			// The base every socket starts from: a full view at this instance's first version.
 			await write({ type: "view", botId, version: live.version, view: live.view }, "view");
-			// Awaiting each write is the backpressure: changes committed meanwhile arrive folded into the next call, so a
-			// fast stream becomes fewer, larger frames rather than a queue of transactions.
 			watch.start(async (call) => {
 				if (call.kind !== "value") return;
 				const delivery = live.update(call.value);
 				if (delivery) await write({ ...delivery, botId } as ServerFrame & { version: number }, delivery.type);
 			});
-			// A card asked or answered anywhere: read the cards again and send what changed, in turn with the frames above.
 			let refreshing = Promise.resolve();
 			entry.stopCards = config.fanout.subscribe(topics.botCards(botId), () => {
 				refreshing = refreshing
@@ -1013,11 +883,9 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 					})
 					.catch((error: unknown) => console.error(`bot ${botId}: cards were not refreshed`, error));
 			});
-			// Its apps changed anywhere (the owner's settings, use_app): its app tools are built again, one rebuild at a time.
 			let rebuilding = Promise.resolve();
 			entry.stopTools = config.fanout.subscribe(topics.botTools(botId), () => {
 				rebuilding = rebuilding
-					// The bot's extension again, under its own name: a stored conversation resolves it by name.
 					.then(async () => registry.install((await extensionsOf(botId, accountId))[0]!))
 					.catch((error: unknown) => console.error(`bot ${botId}: its apps were not reloaded`, error));
 			});
@@ -1025,14 +893,11 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 
 		async onWake(bot, wake) {
 			const { botId, accountId } = bot;
-			// Every start and end of work passes here, so the bot list hears both at once, and the newest reply first.
 			const status = wake.active ? "working" : "idle";
 			const changed = await database.account(accountId, (sql) => setBotStatus(sql, accountId, botId, status));
 			if (changed) await appendAccountEvent(pool, accountId, { kind: "bot-status", botId, status });
 			const entry = hosted.get(botId);
 			const reply = wake.active ? undefined : entry?.lastReply;
-			// A run another bot's message started is bots talking: the owner is not pinged for it, and the sidebar keeps the
-			// "Message from" line. Its answer to a result (what it asked another bot for came back) is for the owner.
 			const bySomeBot =
 				reply !== undefined &&
 				(await chainHop(database, accountId, botId)) > 0 &&
@@ -1045,8 +910,6 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 				entry.stopUpdates = undefined;
 				entry.runsEnded = (entry.runsEnded ?? 0) + 1;
 			}
-			// Work starting on the owner's message: quick updates in the bot's name while it runs (not for a routine's
-			// run, bots talking, or when the owner turned them off).
 			if (entry && wake.active && !entry.stopUpdates && entry.view)
 				await startQuickUpdates(entry, accountId, botId).catch((error: unknown) =>
 					console.error(`bot ${botId}: quick updates`, error),
@@ -1055,24 +918,18 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 				const at = Date.now();
 				await database.account(accountId, async (sql) => {
 					await noteActivity(sql, accountId, botId, preview, at);
-					// What the owner's next message answers, for Auto-Review: a bare "yes" means what this proposed.
 					await noteBotSaid(sql, accountId, botId, reply);
 				});
 				await appendAccountEvent(pool, accountId, { kind: "bot-activity", botId, preview, at });
 			}
-			// The alarm: stored so any process can arm it again, and armed now from it and the routines' deadlines.
 			await storeWake(database, accountId, botId, wake);
 			await rearmBot(routines, accountId, botId);
 			if (wake.active) return;
-			// Work done: a tab video still running ends and goes to the chat, then the computer may sleep once nothing else
-			// holds it.
 			const computer = computers.get(botId);
 			void (async () => {
 				await computer?.finishRecording().catch((error: unknown) => console.error(`bot ${botId}: tab video`, error));
 				await computer?.release();
 			})();
-			// The next run starts its own count of quiet time, and credentials the owner gave for this task only are
-			// deleted now its work has ended.
 			aliveAt.delete(botId);
 			await database
 				.account(accountId, async (sql) => {
@@ -1085,11 +942,8 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 					for (const id of ids) await vaultDelete(sql, accountId, id);
 				})
 				.catch((error: unknown) => console.error(`bot ${botId}: end of work`, error));
-			// What the run spent, per model, for the usage page; a routine's run counts for its routine. A model reached
-			// through a subscription sign-in costs nothing per token: the plan covers it, so it shows no dollar cost.
 			const responses = entry?.responses.splice(0) ?? [];
 			const deltas = usageByModel(responses);
-			// Its tool steps, for skills proposed from its work.
 			const steps = stepLines(responses);
 			const stopReason = (responses.at(-1) as { stopReason?: string } | undefined)?.stopReason;
 			if (deltas.length > 0)
@@ -1114,17 +968,12 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 						);
 					});
 				})().catch((error: unknown) => console.error(`bot ${botId}: usage`, error));
-			// Work done: the chats it answered hear the answer, and a routine's run is settled. One pass at a time, so an
-			// answer is sent once.
 			const channels = config.channels;
-			// The finish check sent the bot on: the owner is pinged, and the board hands it work, when that run ends.
 			let goingOn = false;
-			// The run was a routine's: its answer is a routine report, for the owner's notification choices.
 			let byRoutine = false;
 			const next = (delivering.get(botId) ?? Promise.resolve())
 				.then(() => (channels ? deliverReplies(database, channels, bot) : undefined))
 				.catch((error: unknown) => console.error(`bot ${botId}: chat replies`, error))
-				// A run the model did not answer goes to the account's next backup model before anything else.
 				.then(() => fallBack(fallBackConfig, bot))
 				.catch((error: unknown) => {
 					console.error(`bot ${botId}: backup model`, error);
@@ -1134,8 +983,6 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 					if (continued) return { continued };
 					const routineId = await routineOutcome(routines, bot, reply);
 					byRoutine = routineId !== undefined;
-					// A task the owner gave that ended with work left goes on, once the check says so (not a routine's run,
-					// nor bots talking).
 					if (routineId || bySomeBot) return { routineId };
 					const more = await checkFinished({ ...memoryConfig, pool, runner: config.runner }, bot, {
 						reply,
@@ -1148,7 +995,6 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 					goingOn = more;
 					return { continued: more };
 				})
-				// A routine's answer is its latest output, which the owner's page widgets read (no model call).
 				.then(async ({ routineId }: { routineId?: string; continued?: boolean } = {}) => {
 					if (!routineId || !reply) return;
 					const pages = await database.account(accountId, (sql) =>
@@ -1158,17 +1004,14 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 						await appendAccountEvent(pool, accountId, { kind: "page", pageId: page.id, version: page.version });
 				})
 				.catch((error: unknown) => console.error(`bot ${botId}: routine outcome`, error))
-				// The run answered: the owner's devices hear it (held while they are active).
 				.then(() =>
 					reply && !bySomeBot && !goingOn
 						? notifyOwner(actions, accountId, botId, "finish", reply, byRoutine ? "routines" : "replies")
 						: undefined,
 				)
 				.catch((error: unknown) => console.error(`bot ${botId}: notify`, error))
-				// Requests from other bots that this run answered: their results go back.
 				.then(() => returnResults(messages, bot))
 				.catch((error: unknown) => console.error(`bot ${botId}: bot results`, error))
-				// Memory learns from the run (once per run, however many wakes end it).
 				.then(async () =>
 					learnFromRun(
 						memoryConfig,
@@ -1178,10 +1021,8 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 					),
 				)
 				.catch((error: unknown) => console.error(`bot ${botId}: after run`, error))
-				// A skill proposed from its recent work, when the owner asked for that and enough work has gathered.
 				.then(async () => void (await reviewSkills({ ...memoryConfig, pool }, accountId, botId, steps)))
 				.catch((error: unknown) => console.error(`bot ${botId}: skill review`, error))
-				// Free again: a ready ticket on the board with nobody on it may come to this bot (or another free one).
 				.then(async () => {
 					if (goingOn) return;
 					const handed = await database.account(accountId, (sql) =>
@@ -1222,7 +1063,6 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 	};
 }
 
-/** The accounts' saved secret values for masking, read at most every 30 seconds, and the last ones read. */
 const maskCache = new Map<string, { at: number; values: Promise<readonly string[]>; last: readonly string[] }>();
 
 function maskValues(database: Database, kek: CryptoKey, accountId: string): () => Promise<readonly string[]> {
@@ -1240,7 +1080,6 @@ function maskValues(database: Database, kek: CryptoKey, accountId: string): () =
 	};
 }
 
-/** The values last read for masking, for code that cannot wait (the streamed answer's projection). */
 function lastMaskValues(accountId: string): readonly string[] {
 	return maskCache.get(accountId)?.last ?? [];
 }

@@ -1,11 +1,3 @@
-// Fetch for connectors: MCP servers, OAuth discovery and token endpoints are chosen by users and by third parties, so
-// every hop is checked before it is made, redirects included. A host must resolve only to public addresses unless the
-// user allowed it (a private service reached through their home connection). Credentials (Authorization, cookies, API
-// key headers) go only to the origin they were issued for: a redirect to another origin drops them. The policy's
-// `fetch` closes the gap between this check and the connection (DNS rebinding): bots-adapters' public-only transport
-// checks every address the connection itself resolves.
-
-/** Hosts a bot may not reach: loopback, private and link-local ranges, and local names. */
 export function isPublicHost(hostname: string): boolean {
 	const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
 	if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal"))
@@ -36,16 +28,9 @@ export function isPublicHost(hostname: string): boolean {
 }
 
 export interface FetchPolicy {
-	/** Refuse redirects to another origin (calls that carry a credential). */
 	sameOrigin?: boolean;
-	/** host or host:port the user allowed to be private (none by default). */
 	allowPrivate: string[];
-	/** Resolves a name to its addresses; DNS over HTTPS by default. */
 	resolve?: (hostname: string) => Promise<string[]>;
-	/**
-	 * Makes one hop (the global fetch by default). A transport that refuses a private address at connect time closes
-	 * the gap between the check above and the connection, when a name resolves differently the second time.
-	 */
 	fetch?: (url: URL, init: RequestInit) => Promise<Response>;
 	maxRedirects?: number;
 }
@@ -57,12 +42,10 @@ export class BlockedAddress extends Error {
 	}
 }
 
-/** Headers that carry credentials and never cross to another origin. */
 const CREDENTIALS = ["authorization", "cookie", "proxy-authorization", "x-api-key", "api-key", "x-auth-token"];
 
 const IP = /^(\d+\.\d+\.\d+\.\d+|\[?[0-9a-f:]+\]?)$/i;
 
-/** A and AAAA records from Cloudflare's DNS-over-HTTPS resolver. */
 export async function resolveOverHttps(hostname: string): Promise<string[]> {
 	const answers = await Promise.all(
 		["A", "AAAA"].map(async (type) => {
@@ -94,7 +77,6 @@ async function check(url: URL, policy: FetchPolicy): Promise<void> {
 	for (const address of addresses) if (!isPublicHost(address)) throw new BlockedAddress(`${url.host} (${address})`);
 }
 
-/** `fetch` with every hop checked and credentials kept to their issuing origin. */
 export async function guardedFetch(
 	input: RequestInfo | URL,
 	init: RequestInit = {},
@@ -108,7 +90,6 @@ export async function guardedFetch(
 	const headers = new Headers(init.headers ?? request?.headers);
 	for (let hop = 0; hop <= (policy.maxRedirects ?? 5); hop++) {
 		await check(url, policy);
-		// A call carrying a vault credential (in any header) stays on its issuing origin.
 		if (policy.sameOrigin && url.origin !== issuing)
 			throw new Error(`redirected to another origin (${url.origin}); the credential is not sent there`);
 		const hopHeaders = new Headers(headers);
@@ -134,7 +115,6 @@ export async function guardedFetch(
 	throw new Error("too many redirects");
 }
 
-/** A fetch with this policy bound, in the shape the MCP client and OAuth code take. */
 export const guardedFetcher =
 	(policy: FetchPolicy): typeof fetch =>
 	(input, init) =>

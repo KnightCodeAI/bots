@@ -1,8 +1,3 @@
-// Authenticator codes (time-based one-time passwords, RFC 6238): a login may keep a site's authenticator key as one of
-// its fields (the otpauth:// link a site's setup QR code holds, or the base32 setup key it shows beside it). Filling
-// that field types the code the key gives now, so a bot gets past a site's two-step check without the owner's phone,
-// and neither the key nor the code ever reaches the model.
-
 export interface AuthenticatorKey {
 	secret: Uint8Array;
 	algorithm: "SHA-1" | "SHA-256" | "SHA-512";
@@ -12,7 +7,6 @@ export interface AuthenticatorKey {
 
 const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
-/** The bytes of a base32 setup key (spaces, dashes and padding allowed), or undefined when it is not one. */
 function base32(text: string): Uint8Array | undefined {
 	const clean = text.replace(/[\s-]/g, "").replace(/=+$/, "").toUpperCase();
 	// At least 80 bits, as authenticator apps require, and only whole characters' worth of bits.
@@ -41,10 +35,6 @@ const ALGORITHMS = { SHA1: "SHA-1", SHA256: "SHA-256", SHA512: "SHA-512" } as co
 
 const AUTHENTICATOR_WORDS = /authenticator|one ?time|\b(?:otp|totp|2fa|mfa|twofa|tfa)\b|two ?(?:factor|step)/i;
 
-/**
- * A login field whose name says it holds the site's authenticator key ("authenticator", "2FA", "one-time code"). The
- * name's words are read the way people write field names: "twofa", "2faCode", "totp_secret" and "mfa-key" all count.
- */
 export const AUTHENTICATOR_FIELD = {
 	test: (name: string): boolean =>
 		AUTHENTICATOR_WORDS.test(
@@ -55,11 +45,6 @@ export const AUTHENTICATOR_FIELD = {
 		),
 };
 
-/**
- * A login field's value read as an authenticator key, or undefined when it is anything else (a password, a name). An
- * otpauth:// link is a key wherever it is kept; a bare setup key only in a field named for one (`field`), since a
- * password of letters alone can look like one.
- */
 export function authenticatorKey(value: string, field?: string): AuthenticatorKey | undefined {
 	const text = value.trim();
 	if (!/^otpauth:\/\//i.test(text)) {
@@ -83,7 +68,6 @@ export function authenticatorKey(value: string, field?: string): AuthenticatorKe
 	return { secret, algorithm, digits, period };
 }
 
-/** The code the key gives at `now`. */
 export async function authenticatorCode(key: AuthenticatorKey, now = Date.now()): Promise<string> {
 	const counter = new DataView(new ArrayBuffer(8));
 	counter.setBigUint64(0, BigInt(Math.floor(now / 1000 / key.period)));

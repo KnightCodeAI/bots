@@ -1,5 +1,3 @@
-// The bot's memory tools: save_note, site_note, forget_note and open_work. A note written while outside text is in play
-// waits for the owner to keep it.
 import type { Database } from "@bots/ports";
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import { lit, num, obj, opt, str, union } from "@knightcode/schema";
@@ -7,20 +5,14 @@ import { type NoteInput, noteEndDate, NotesStore, siteOf } from "./notes.ts";
 import { redactSecrets } from "./redact.ts";
 import { OpenWork } from "./open-work.ts";
 
-/** What the memory tools run on, and whether outside text started or entered the run going now. */
 export interface MemoryToolContext {
 	database: Database;
 	accountId: string;
 	botId: string;
 	outside(): Promise<boolean>;
-	/** Checks a note's quote against the owner's words, and whether a note written after outside text waits. */
 	checkNote?: NoteCheck;
 }
 
-/**
- * The quote kept (only when the owner wrote it), and whether the note waits for the owner: without a check, a note
- * written after outside text always waits.
- */
 export type NoteCheck = (
 	note: { name: string; description: string; body: string; quote?: string },
 	outside: boolean,
@@ -31,22 +23,18 @@ const text = (value: string, isError = false) => ({
 	...(isError ? { isError } : {}),
 });
 
-/** The longest note about a site: how it works, not a copy of its pages. */
 export const SITE_NOTE_MAX = 1500;
 
-/** save_note, site_note, forget_note and open_work for one bot. */
 export function memoryTools(context: MemoryToolContext): ToolRegistration[] {
 	const { database, accountId, botId } = context;
 	const notes = <T>(work: (store: NotesStore) => Promise<T>) =>
 		database.account(accountId, (sql) => work(new NotesStore(sql, accountId, botId)));
 	const work = <T>(run: (store: OpenWork) => Promise<T>) =>
 		database.account(accountId, (sql) => run(new OpenWork(sql, accountId, botId)));
-	// A note written while outside text is in play waits for the owner to keep it (and is labelled when shared).
 	const save = async (
 		fields: Pick<NoteInput, "name" | "description" | "body" | "type" | "site">,
 		extra: { endsOn?: string; quote?: string } = {},
 	) => {
-		// Said back to the bot, so a secret is not kept half-redacted and it knows where such things go.
 		const written = `${fields.name}\n${fields.description}\n${fields.body}`;
 		if (redactSecrets(written) !== written)
 			return text(

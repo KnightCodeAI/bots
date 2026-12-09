@@ -1,5 +1,3 @@
-// What the model picker lists: provider tabs, a Favorites tab, and a search across every provider. Pure, so it is
-// tested without a browser; the picker itself is ModelPicker.tsx.
 import type { ModelOption, ModelRef } from "@bots/protocol";
 
 type Ref = Pick<ModelRef, "provider" | "modelId">;
@@ -12,11 +10,9 @@ const isFavorite = (favorites: readonly Ref[], model: Ref) => favorites.some((fa
 export interface ProviderTab {
 	id: string;
 	name: string;
-	/** Reached through a sign-in (a subscription), not an API key. */
 	signIn: boolean;
 }
 
-/** One tab per provider, in the order its models arrive, named as the provider names itself. */
 export function providerTabs(models: readonly ModelOption[]): ProviderTab[] {
 	const tabs = new Map<string, ProviderTab>();
 	for (const model of models)
@@ -29,17 +25,12 @@ export function providerTabs(models: readonly ModelOption[]): ProviderTab[] {
 	return [...tabs.values()];
 }
 
-/** Favorites when one is still offered, else the chosen model's provider, else the first provider. */
 export function initialTab(models: readonly ModelOption[], favorites: readonly Ref[], value: Ref | null): string {
 	if (models.some((model) => isFavorite(favorites, model))) return FAVORITES;
 	if (value && models.some((model) => model.provider === value.provider)) return value.provider;
 	return models[0]?.provider ?? FAVORITES;
 }
 
-/**
- * The rows for `tab`, favorites first. A search ignores the tab: every word must appear in the model's name, id or
- * provider; names that start with the search come first, then names with a word that does, then favorites.
- */
 export function listedModels(
 	models: readonly ModelOption[],
 	{ tab, query, favorites }: { tab: string; query: string; favorites: readonly Ref[] },
@@ -67,16 +58,11 @@ export function listedModels(
 		);
 }
 
-/**
- * The thinking level after switching to `model`: the current one when it offers it, else medium when it has it (a
- * model chosen afresh starts at a level that thinks, not its lowest), else its first, else none.
- */
 export function nextThinking(model: Pick<ModelOption, "thinking">, current: string | undefined): string | undefined {
 	if (current && model.thinking.includes(current)) return current;
 	return model.thinking.includes("medium") ? "medium" : model.thinking[0];
 }
 
-/** `favorites` with `model` added, or removed when it is already there. */
 export function toggleFavorite(favorites: readonly Ref[], model: Ref): Ref[] {
 	return isFavorite(favorites, model)
 		? favorites.filter((favorite) => !same(favorite, model))
@@ -86,7 +72,6 @@ export function toggleFavorite(favorites: readonly Ref[], model: Ref): Ref[] {
 const dollars = (value: number) =>
 	`$${value.toLocaleString("en-US", { maximumFractionDigits: value < 1 ? 3 : 2, minimumFractionDigits: 0 })}`;
 
-/** A model's price as the list shows it ("$3 · $15") and says it, per million tokens read and written. */
 export function priceText(price: ModelOption["price"]): { short: string; spoken: string } | undefined {
 	if (!price) return undefined;
 	return {

@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# The bot's browser end to end in the computer image: builds it (or uses KB_COMPUTER_IMAGE), starts it, serves the
-# fixture pages inside it, and runs browser-check.ts against its bridge. Run from anywhere:
-#   bash apps/computer/test/browser.test.sh
 set -euo pipefail
 export MSYS_NO_PATHCONV=1 # Git Bash on Windows would rewrite the container paths below.
 
@@ -32,7 +29,6 @@ for _ in $(seq 1 30); do
 	sleep 1
 done
 
-# The bot's user and Chrome come with its first request; then a file of its own to upload.
 curl -s -H "x-bridge-token: $token" -X POST "$base/browser?user=$user" -d '{"action":"location"}' >/dev/null
 docker exec "$name" runuser -u "$user" -- bash -c 'echo upload me > ~/up.txt'
 

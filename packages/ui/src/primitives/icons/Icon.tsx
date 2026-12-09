@@ -1,20 +1,15 @@
 import { type ForwardRefExoticComponent, forwardRef, type RefAttributes, type SVGProps } from "react";
 
-/** The path data of one 24x24 stroked icon. */
 export type IconPaths = readonly string[];
 
 export type IconProps = Omit<SVGProps<SVGSVGElement>, "ref" | "children"> & {
-	/** Width and height. Default 24. */
 	size?: number | string;
-	/** Stroke color. Default currentColor. */
 	color?: string;
-	/** Default 2. */
 	strokeWidth?: number | string;
 };
 
 export type IconComponent = ForwardRefExoticComponent<IconProps & RefAttributes<SVGSVGElement>>;
 
-/** Makes an icon component from path data; the svg gets the classes `kb-icon kb-icon-<kebab-name>`. */
 export function createIcon(name: string, paths: IconPaths): IconComponent {
 	const base = `kb-icon kb-icon-${name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase()}`;
 	const Icon = forwardRef<SVGSVGElement, IconProps>(function Icon(

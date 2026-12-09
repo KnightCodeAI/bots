@@ -1,5 +1,3 @@
-// The group pill (measured in the reference): the 1:1 pill's size and 14px name, with a 24px cluster of the owner's
-// initial and up to three faces, and no bot count.
 import { expect, test } from "./fixtures.ts";
 
 for (const colorScheme of ["light", "dark"] as const) {

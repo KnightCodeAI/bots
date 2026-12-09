@@ -1,4 +1,3 @@
-// read_file reads a long attached text in parts: its last lines, the lines holding a word, or a page from an offset.
 import { expect, it } from "vitest";
 import { isTextFile, READ_FILE_SHOWN, readPart } from "../src/files/index.ts";
 

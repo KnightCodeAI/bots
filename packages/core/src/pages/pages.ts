@@ -1,13 +1,7 @@
-// Pages: documents and live dashboards bots build. A bot writes a page as HTML with its data (an `html` block), which
-// the client runs in a sandboxed frame with no network; older pages are structured blocks the UI renders with its own
-// components. A bot edits only pages it created; the user edits any page. Every change is a new version. Buttons and a
-// page's own actions run a routine or a connector action as a user-started run. A page's share link is stored beside
-// it.
 import { type Page, type PageBlock, PageSchema, type PageSummary, parse, ProtocolError } from "@bots/protocol";
 import type { Sql } from "@bots/ports";
 import { randomToken } from "../auth/util.ts";
 
-/** What the model is told about pages: the format and the runtime the client gives a page. */
 export const PAGE_TOOL_DESCRIPTION = `Create or replace a page the owner opens from the chat and the Pages library (a document, report, tracker or dashboard). Use it whenever they ask for a page or anything they will look at again; never paste a page into chat.
 HTML with inline <style> and <script>, sandboxed with NO network (no fetch, external scripts, fonts or images). Content goes in the HTML, or as JSON in \`data\` (read as page.data). Charts: inline SVG or divs. Images: data: URIs or src='file:<file id>'.
 Already styled for the app's theme: body, headings, tables, buttons; classes .card .grid .row .muted .faint .num .stat .badge .scroll; CSS variables --bg --surface --surface-2 --text --text-2 --text-3 --border --accent --on-accent --danger --success --warning --font --mono; page.theme is "light" or "dark".
@@ -21,7 +15,6 @@ export class PageRefused extends Error {
 	}
 }
 
-/** Markup or script anywhere in a block's text: refused, though the UI would render it as plain text anyway. */
 const MARKUP =
 	/<\s*\/?\s*(script|iframe|object|embed|style|link|meta|img|svg|a|div|span|form|input|button|html|body|base)\b|\bon[a-z]+\s*=|javascript:|data:text\/html/i;
 
@@ -38,10 +31,6 @@ function scan(value: unknown, path: string): void {
 
 const BLOCKS_MAX = 500;
 
-/**
- * The blocks, checked against the block schema (no other block types or fields) and free of markup, except a code
- * block's own HTML: that runs only in the client's sandboxed, network-less frame.
- */
 export function validateBlocks(blocks: unknown): PageBlock[] {
 	let parsed: PageBlock[];
 	try {
@@ -56,13 +45,11 @@ export function validateBlocks(blocks: unknown): PageBlock[] {
 	return parsed;
 }
 
-/** One emoji (or a short symbol), or nothing. */
 const cleanIcon = (icon: string | undefined) => {
 	const trimmed = icon?.trim();
 	return trimmed && [...trimmed].length <= 4 && !/[<>]/.test(trimmed) ? trimmed : undefined;
 };
 
-/** A code page's visible text, for search and Markdown export. */
 export function htmlText(html: string): string {
 	return html
 		.replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ")
@@ -77,7 +64,6 @@ export function htmlText(html: string): string {
 		.trim();
 }
 
-/** Who is editing: the user (any page) or a bot (its own pages only). */
 export type Editor = { kind: "user" } | { kind: "bot"; botId: string };
 
 type Row = {
@@ -102,7 +88,6 @@ const toPage = (row: Row): Page => ({
 	updatedAt: Number(row.updated_at),
 });
 
-/** The account's pages and their versions. Run a change in one transaction: a page and its version are written together. */
 export class PageStore {
 	readonly #sql: Sql;
 	readonly #accountId: string;
@@ -130,7 +115,6 @@ export class PageStore {
 		return rows[0] ? toPage(rows[0]) : undefined;
 	}
 
-	/** The pages, pinned first; `query` matches a title or any text in the blocks. */
 	async list(query = ""): Promise<PageSummary[]> {
 		const { rows } = await this.#sql.query<Row>(
 			`SELECT * FROM pages WHERE $1 = '' OR strpos(lower(title), $1) > 0 OR strpos(lower(blocks::text), $1) > 0
@@ -147,13 +131,11 @@ export class PageStore {
 		}));
 	}
 
-	/** A new version of the page; refused for a bot editing another bot's page, and for a stale base version. */
 	async update(
 		id: string,
 		editor: Editor,
 		change: { title?: string; icon?: string; blocks?: unknown; baseVersion?: number },
 	): Promise<Page> {
-		// Locked: two edits at once make two versions, one after the other.
 		const { rows } = await this.#sql.query<Row>("SELECT * FROM pages WHERE id = $1 FOR UPDATE", [id]);
 		const current = rows[0] ? toPage(rows[0]) : undefined;
 		if (!current) throw new PageRefused("no such page");
@@ -174,7 +156,6 @@ export class PageStore {
 		return (await this.get(id))!;
 	}
 
-	/** One stored version of the page, whole. */
 	async version(id: string, version: number): Promise<Page | undefined> {
 		const current = await this.get(id);
 		const { rows } = await this.#sql.query<{ title: string; blocks: PageBlock[]; at: string | number }>(
@@ -198,7 +179,6 @@ export class PageStore {
 		await this.#sql.query("UPDATE pages SET pinned = $1 WHERE id = $2", [pinned, id]);
 	}
 
-	/** Deletes the page; its versions and its share link go with it. */
 	async delete(id: string, editor: Editor): Promise<void> {
 		const current = await this.get(id);
 		if (!current) return;
@@ -207,14 +187,12 @@ export class PageStore {
 		await this.#sql.query("DELETE FROM pages WHERE id = $1", [id]);
 	}
 
-	/** Markdown export: text as is, tables as Markdown tables, charts and widgets as their data. */
 	async markdown(id: string): Promise<string> {
 		const page = await this.get(id);
 		if (!page) throw new PageRefused("no such page");
 		return pageMarkdown(page);
 	}
 
-	/** The token of the page's share link, when it is shared. */
 	async shareToken(id: string): Promise<string | undefined> {
 		const { rows } = await this.#sql.query<{ token: string }>("SELECT token FROM shared_pages WHERE page_id = $1", [
 			id,
@@ -222,7 +200,6 @@ export class PageStore {
 		return rows[0]?.token;
 	}
 
-	/** Shares the page by link (a link it has stays the same), or makes it private again. */
 	async setShare(id: string, access: "private" | "link"): Promise<void> {
 		if (access === "private") await this.#sql.query("DELETE FROM shared_pages WHERE page_id = $1", [id]);
 		else
@@ -240,7 +217,6 @@ export class PageStore {
 	}
 }
 
-/** A page as Markdown: text as is, tables as Markdown tables, charts and widgets as their data. */
 export function pageMarkdown(page: Page): string {
 	const lines = [`# ${page.title}`, ""];
 	for (const block of page.blocks) {
@@ -265,7 +241,6 @@ export function pageMarkdown(page: Page): string {
 	return lines.join("\n");
 }
 
-/** The page a share link names, and its account: for anyone holding the token. Runs in the system scope. */
 export async function sharedPage(sql: Sql, token: string): Promise<{ accountId: string; page: Page } | undefined> {
 	const { rows } = await sql.query<Row & { account_id: string }>(
 		"SELECT p.* FROM shared_pages s JOIN pages p ON p.id = s.page_id WHERE s.token = $1",

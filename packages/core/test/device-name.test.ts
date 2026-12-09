@@ -1,4 +1,3 @@
-// A signed-in device's name in the owner's list, from the client and the browser's own name for itself.
 import { describe, expect, it } from "vitest";
 import { deviceName } from "../src/auth/index.ts";
 

@@ -33,7 +33,6 @@ export default scenario({
       check(
         'reads-the-usage-records',
         (run) =>
-          // No Bots tool reads the usage records yet: this scenario is a known gap until one does.
           run.tools.some((call) => /usage|spend/i.test(call.name) && !call.isError),
         { aspect: 'process' },
       ),

@@ -1,4 +1,3 @@
-// An embedded file: a chip that opens the preview.
 import type { PageBlock } from "@bots/protocol";
 import { FileText } from "../../../primitives/icons/index.ts";
 import { useState } from "react";

@@ -1,4 +1,3 @@
-// Filter chips: toggle pills where neighbouring chips that are on close the gap between them and merge into one pill.
 import type { ReactNode } from "react";
 import { cx } from "./cx.ts";
 
@@ -12,12 +11,10 @@ export interface FilterChipsProps {
 	chips: FilterChip[];
 	value: string[];
 	onValueChange: (value: string[]) => void;
-	/** The accessible name. */
 	label: string;
 	className?: string;
 }
 
-/** A row of chips; `value` lists the ones that are on. */
 export function FilterChips({ chips, value, onValueChange, label, className }: FilterChipsProps) {
 	const on = new Set(value);
 	const toggle = (chip: string) =>

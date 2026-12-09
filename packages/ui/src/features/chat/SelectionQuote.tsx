@@ -1,4 +1,3 @@
-// A Quote button that floats over text selected inside one message, so a part of a reply can be quoted directly.
 import { type RefObject, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Quote } from "../../primitives/icons/index.ts";
@@ -6,7 +5,6 @@ import { useLayer } from "../../primitives/layer.tsx";
 
 type Shown = { text: string; x: number; y: number; below: boolean };
 
-/** Watches the selection inside `scroller` and offers Quote while it lies within one message bubble. */
 export function SelectionQuote({
 	scroller,
 	onQuote,
@@ -17,7 +15,6 @@ export function SelectionQuote({
 	const layer = useLayer();
 	const [shown, setShown] = useState<Shown>();
 	useEffect(() => {
-		// Hidden while a pointer drags the selection out, so the button does not chase the cursor.
 		let dragging = false;
 		const update = () => setShown(dragging ? undefined : measure(scroller.current));
 		const down = () => {
@@ -63,10 +60,8 @@ export function SelectionQuote({
 	);
 }
 
-/** Space kept clear above the selection for the floating header pill. */
 const TOP_CLEARANCE = 96;
 
-/** Where the button goes for the current selection, or undefined when it is empty or not inside one bubble. */
 function measure(scroller: HTMLDivElement | null): Shown | undefined {
 	const selection = window.getSelection();
 	if (!scroller || !selection || selection.isCollapsed || selection.rangeCount === 0) return undefined;

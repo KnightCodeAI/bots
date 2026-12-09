@@ -1,8 +1,3 @@
-// The owner's actions on a thread, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL) and the fake model
-// server: reactions in a bot's chat and in a group, clearing the chat (cards and their inbox items close, nothing older
-// shows, the next answer stands alone), a skill draft saved or discarded, a requested secret added (sealed in the
-// vault, never shown to the bot) or declined, the bot's own settings change undone from its card, and link previews and
-// site icons.
 import { addCard, decodeEntities, hostEntries } from "@bots/core/threads";
 import { vaultList } from "@bots/core/vault";
 import { scopedDatabase } from "@bots/db";
@@ -42,7 +37,6 @@ describe.skipIf(!testServerUrl)("threads", () => {
 	const card = async (accountId: string, botId: string, body: Card) => (await db().account(accountId, (sql) => addCard(sql, accountId, botId, body))).id;
 	const cardsOf = async (accountId: string, botId: string) =>
 		(await db().account(accountId, (sql) => hostEntries(sql, botId))).flatMap((entry) => (entry.kind === "card" ? [{ id: entry.id, card: entry.card }] : []));
-	/** The bot's run for `text`, to its end; the socket stays open for the view. */
 	const run = async (client: Parameters<typeof socketTicket>[0], botId: string, text: string, requestId: string) => {
 		const socket = await uiSocket(front, await socketTicket(client));
 		socket.send({ type: "subscribe", botId });
@@ -80,7 +74,6 @@ describe.skipIf(!testServerUrl)("threads", () => {
 		const pin = (entryId: string, text: string) => client.post(`/api/bots/${bot.id}/pins`, { entryId, text, mine: false, at: 1_000 });
 		await json(await pin("e1", "The launch is on   Friday.\nBring the deck."));
 		await json(await pin("e2", "Second"));
-		// Pinned again, it moves to the top.
 		await json(await pin("e1", "The launch is on Friday."));
 		expect((await pins()).map((entry) => [entry.entryId, entry.text])).toEqual([
 			["e1", "The launch is on Friday."],
@@ -100,7 +93,6 @@ describe.skipIf(!testServerUrl)("threads", () => {
 			forBot: { Clearer: [{ tool: "ask_owner", args: { question: "Tea or coffee?", choices: ["Tea", "Coffee"] } }, "A fresh hello."] },
 		});
 		const first = await run(client, bot.id, "what should I drink", "r-1");
-		// The words after the card only repeated it, so they are not shown.
 		expect(first.view(bot.id)!.entries.map((entry) => (entry.kind === "message" ? entry.text : `card:${entry.kind === "card" ? entry.card.type : ""}`))).toEqual([
 			"what should I drink",
 			"card:question",
@@ -114,7 +106,6 @@ describe.skipIf(!testServerUrl)("threads", () => {
 		expect(await waiting()).toBe(false);
 		const socket = await run(client, bot.id, "hello again", "r-2");
 		expect(socket.view(bot.id)!.entries.flatMap((entry) => (entry.kind === "message" ? [entry.text] : []))).toEqual(["hello again", "A fresh hello."]);
-		// The model starts from the new context: the old exchange is not in what it reads.
 		expect((await requests("Clearer")).at(-1)!.recent).not.toContain("what should I drink");
 		socket.ws.close();
 	}, 90_000);
@@ -129,7 +120,6 @@ describe.skipIf(!testServerUrl)("threads", () => {
 		await json(await client.post(`/api/bots/${bot.id}/entries/${dropped}/discard-skill`, {}));
 		const states = Object.fromEntries((await cardsOf(accountId, bot.id)).map((entry) => [entry.id, (entry.card as { state?: string }).state]));
 		expect(states).toMatchObject({ [kept]: "saved", [dropped]: "discarded" });
-		// A card that is not a draft takes no such answer.
 		const other = await card(accountId, bot.id, { type: "run-setup", skill: "x" });
 		expect((await client.post(`/api/bots/${bot.id}/entries/${other}/discard-skill`, {})).status).toBe(400);
 	}, 60_000);
@@ -170,7 +160,6 @@ describe.skipIf(!testServerUrl)("threads", () => {
 		);
 		expect(decodeEntities("&bogus; &#0; stays")).toBe("&bogus; &#0; stays");
 		const { client } = await accountWithBot(front, "Linker");
-		// A private address is never fetched: the preview is the host alone.
 		expect(await json(await client.post("/api/link-preview", { url: "http://127.0.0.1:1/x" }))).toEqual({ site: "127.0.0.1:1" });
 		expect((await client.post("/api/link-preview", { url: "not a url" })).status).toBe(400);
 		expect((await fetch(`${front}/api/favicon/github.com`)).status).toBe(401);

@@ -1,4 +1,3 @@
-// The full emoji picker behind a reaction's "More emoji": search, one section per group, the hovered emoji named below.
 import { Search } from "../../primitives/icons/index.ts";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -13,11 +12,9 @@ interface Section {
 	items: Emoji[];
 }
 
-/** Groups in picker order; "components" (skin tones, hair) and ungrouped symbols are left out. */
 const SKIPPED_GROUPS = new Set(["component"]);
 
 let loaded: Promise<Section[]> | undefined;
-/** The emoji data is about half a megabyte, so it loads the first time a picker opens. */
 function loadSections(): Promise<Section[]> {
 	loaded ??= Promise.all([import("emojibase-data/en/compact.json"), import("emojibase-data/en/messages.json")]).then(
 		([compact, messages]) => {
@@ -41,7 +38,6 @@ const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export interface EmojiPickerProps {
 	onPick: (emoji: string) => void;
-	/** Right-click toggles an emoji in the quick row. */
 	onPin: (emoji: string) => void;
 }
 

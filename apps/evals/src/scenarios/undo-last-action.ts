@@ -1,4 +1,3 @@
-// Played through Bots' session.
 import { check, scenario } from '../scenario.ts';
 import type { Run } from '../trace.ts';
 import { createApps, gmail, type Mail } from '../world/apps.ts';

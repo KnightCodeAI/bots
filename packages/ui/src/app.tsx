@@ -1,4 +1,3 @@
-// The KnightCode Bots app: one store and socket, the three-column shell, and the screen the URL names.
 import { type ApiClient, type CatchUp as CatchUpData, type WebSocketLike } from "@bots/protocol";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MemoryViewer } from "./features/bot/MemoryViewer.tsx";
@@ -53,15 +52,11 @@ export interface BotsAppProps {
 	api: ApiClient;
 	connect: () => WebSocketLike;
 	platform: "web" | "desktop";
-	/** Shown at the start of the sidebar's header: the desktop app's product switcher. */
 	sidebarHeader?: ReactNode;
-	/** The desktop app's own settings ("Let bots use this computer"). */
 	desktop?: DesktopHost;
 }
 
-/** The whole UI. The host provides the API, a socket factory and which platform it runs on. */
 export function BotsApp({ api, connect, platform, sidebarHeader, desktop }: BotsAppProps) {
-	// Before the first render reads a route.
 	useState(() => platform === "desktop" && routeInMemory());
 	const store = useMemo(
 		() =>
@@ -92,7 +87,6 @@ export function BotsApp({ api, connect, platform, sidebarHeader, desktop }: Bots
 			delete root.dataset.kbInput;
 		};
 	}, []);
-	// The desktop app sets the theme on the page itself.
 	useEffect(() => {
 		if (platform === "web") applyThemePreference();
 	}, [platform]);
@@ -111,13 +105,10 @@ export function BotsApp({ api, connect, platform, sidebarHeader, desktop }: Bots
 	);
 }
 
-/** Dialog routes keep the last chat underneath them. */
 function Shell({ sidebarHeader }: { sidebarHeader?: ReactNode }) {
-	// Before the route is read: something shared from another app is taken off the address.
 	const [shared, setShared] = useState(takeShareFromLocation);
 	const route = useRoute();
 	const { data } = useBots();
-	// The installed app's icon carries how many bots wait for the person, else how many messages are unread.
 	const waiting = (data?.bots ?? []).filter((b) => !b.archived && b.needsYou).length;
 	const unread = (data?.bots ?? []).filter((b) => !b.archived).reduce((sum, b) => sum + b.unread, 0);
 	useEffect(() => {
@@ -143,7 +134,6 @@ function Shell({ sidebarHeader }: { sidebarHeader?: ReactNode }) {
 			const arrow =
 				event.altKey && !event.ctrlKey && !event.metaKey && (event.key === "ArrowDown" || event.key === "ArrowUp");
 			if (!tab && !arrow) return;
-			// The next one down the sidebar, as the person sees it.
 			const bots = sidebarBotOrder(
 				(data?.bots ?? []).filter((b) => !b.archived),
 				data?.sections ?? [],
@@ -181,14 +171,11 @@ function Shell({ sidebarHeader }: { sidebarHeader?: ReactNode }) {
 	}, []);
 
 	const view = mainView(route, catchUp, onboarding);
-	// Dialogs and main views keep the last bot behind them, with its pane closed, as the pane is closed by default.
 	const botId =
 		route.name === "bot" ? route.botId : isOverlay(route) || view ? (lastBot.current ?? firstBot?.id) : undefined;
 	const bot = data?.bots.find((b) => b.id === botId);
 	const group = route.name === "group" ? data?.groups.find((g) => g.id === route.groupId) : undefined;
-	// The pages list spans every bot, so no one bot's pane sits beside it; an open page shows its bot's library.
 	const pane = route.name === "bot" ? route.pane : route.name === "page" ? "library" : "closed";
-	// On a phone the chat comes first: only a bot's own pane routes (?pane=details or a tab) open the pane.
 	const phone = useIsPhone();
 	const shownPane = phone && route.name !== "bot" ? "closed" : pane;
 	const groupPane = route.name === "group" ? (route.pane ?? "closed") : "closed";
@@ -241,21 +228,18 @@ function Shell({ sidebarHeader }: { sidebarHeader?: ReactNode }) {
 			{route.name === "skills" && <SkillsLibrary onClose={backToChat} />}
 			{route.name === "routines" && <RoutineCalendar onClose={backToChat} />}
 			{route.name === "board" && <BoardPage onClose={backToChat} />}
-			{/* One element for both routes: moving between them must not remount (and re-animate) the dialog. */}
 			{(route.name === "settings" || route.name === "activity") && (
 				<SettingsDialog view={route.name === "activity" ? "activity" : route.section} onClose={backToChat} />
 			)}
 			{route.name === "bot" && clearing && bot && (
 				<ClearChat bot={bot} onClose={() => navigate({ name: "bot", botId: bot.id, pane: route.pane })} />
 			)}
-			{/* A routine and the bot's memory open in a sheet over the chat; the pane shows their tab underneath. */}
 			{route.name === "bot" &&
 				bot &&
 				(route.pane === "routine-new" || (route.pane === "routines" && route.routineId)) && (
 					<RoutineEditor
 						bot={bot}
 						routineId={route.pane === "routine-new" ? undefined : route.routineId}
-						// Opened from the routine's conversation (still open underneath): back to it as it was.
 						onClose={() =>
 							viewParam("routine") ? history.back() : navigate({ name: "bot", botId: bot.id, pane: "details" })
 						}
@@ -275,7 +259,6 @@ type MainViewKind =
 	| { kind: "catch-up" }
 	| { kind: "onboarding" };
 
-/** The views that take the chat column: the inbox, pages, and the catch-up on return. */
 function mainView(
 	route: Route,
 	catchUp: CatchUpData | null | undefined,
@@ -307,10 +290,8 @@ function MainContent({
 	return catchUp ? <CatchUp catchUp={catchUp} onDone={onDone} /> : null;
 }
 
-/** On the home screen, the onboarding items still to do (unless skipped; ?onboarding=1 shows them anyway); null when none. */
 function useOnboarding(home: boolean): OnboardingItem[] | null | undefined {
 	const forced = useViewParam("onboarding") !== null;
-	// Skip with no bot yet stays on home, which must stop showing the list: the skip is state, not only storage.
 	const [skipped, setSkipped] = useState(onboardingSkipped);
 	useEffect(() => {
 		const skip = () => setSkipped(true);
@@ -326,7 +307,6 @@ function useOnboarding(home: boolean): OnboardingItem[] | null | undefined {
 	return open.length > 0 ? open : null;
 }
 
-/** On the home screen after a long absence, the catch-up if something happened; null when there is none to show. */
 function useCatchUp(home: boolean): CatchUpData | null | undefined {
 	const away = useViewParam("away");
 	const [gap] = useState(() => awayFor(away));

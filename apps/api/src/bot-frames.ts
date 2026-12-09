@@ -1,7 +1,3 @@
-// What a client's frame for a bot does, from either socket: a message (with its reply context and the files the owner
-// attached) goes to the bot's run, steering it while it works; Stop ends the run; an answer to a question or takeover
-// card goes to the bot as a note. Each is committed first and the bot woken where this process is, or told on its work
-// topic (`wakeRun`).
 import {
 	answerOpenQuestions,
 	answerOwnerCard,
@@ -37,20 +33,16 @@ import type { Bot, ClientFrame, RoutineRunEntry } from "@bots/protocol";
 import { RoutineStore } from "@bots/core/routines";
 import type pg from "pg";
 
-/** What a bot's frames need. */
 export interface BotWork {
 	pool: pg.Pool;
 	database: Database;
 	runner: BotRunner;
 	files: FileStore;
 	models: ModelsConfig;
-	/** What answering a question or takeover card runs on. */
 	cards: OwnerAnswerConfig;
-	/** The bots' computers, where attached files the model cannot read inline are copied. */
 	computers?: BotComputersConfig;
 }
 
-/** Handles one frame for `botId` from the account `principal` acts for. Throws `BotError` for a bot it does not own. */
 export async function botFrame(
 	work: BotWork,
 	principal: Pick<Principal, "accountId">,
@@ -59,19 +51,15 @@ export async function botFrame(
 ): Promise<boolean> {
 	const { accountId } = principal;
 	await work.database.account(accountId, (sql) => ownedBot(sql, botId));
-	// False when a message was held (the bot is paused, or a cap stops it); the chat says why.
 	if (frame.type === "submit" && (await pausedNote(work, accountId, botId))) return false;
 	if (frame.type === "submit" && (await cappedNote(work, accountId, botId))) return false;
 	if (frame.type === "submit") {
-		// What the person answered travels with the message, so the model reads it and the transcript shows it.
 		const shown = frame.replyTo || frame.routineId ? viewOfFrames(await framesSince(work.pool, accountId, botId, undefined)) : undefined;
 		const replied = frame.replyTo ? shown?.entries.find((entry) => entry.id === frame.replyTo) : undefined;
-		// Written in a routine's conversation: the model hears which routine and what its latest run reported.
 		const routine = frame.routineId ? await work.database.account(accountId, (sql) => new RoutineStore(sql, accountId, botId).get(frame.routineId!)) : undefined;
 		const lastRun = routine
 			? shown?.entries.findLast((entry): entry is RoutineRunEntry => entry.kind === "routine-run" && entry.routineId === routine.id && entry.messages.length > 0)
 			: undefined;
-		// An answer to a new bot's first question sets it up, while it has no purpose or instructions of its own yet.
 		const setup =
 			frame.setup === true &&
 			(await work.database.account(accountId, async (sql) => {
@@ -79,7 +67,6 @@ export async function botFrame(
 				return !settings.purpose.trim() && !settings.instructions.trim();
 			}));
 		await ownerSpoke(work.database, accountId, botId, frame.text, replied?.kind === "message" ? replied.text : undefined);
-		// A typed reply answers a question still open (one without choices can only be answered so).
 		await answerOpenQuestions(work.cards, accountId, botId, frame.text);
 		const typed = withReplyContext(frame.text, {
 			...(setup ? { setup: true } : {}),
@@ -89,7 +76,6 @@ export async function botFrame(
 			...(routine ? { routine: { id: routine.id, name: routine.name, ...(lastRun ? { report: lastRun.messages.map((message) => message.text).join("\n\n") } : {}) } } : {}),
 		});
 		const attachments = frame.attachments ?? [];
-		// A PDF or an Office file goes onto the bot's computer, where its own tools open it.
 		const toComputer = (files: readonly { id: string; name: string }[]) =>
 			copyFilesToComputer({ database: work.database, files: work.files, ...(work.computers ? { computers: work.computers } : {}) }, accountId, botId, "attachments", files);
 		const content = attachments.length ? await withAttachedFiles(work.files, accountId, typed, attachments, await seesImages(work, accountId, botId), toComputer) : typed;
@@ -105,7 +91,6 @@ export async function botFrame(
 	return true;
 }
 
-/** A paused bot takes no message: the chat says so, once while it stays paused. True when it is paused. */
 async function pausedNote(work: BotWork, accountId: string, botId: string): Promise<boolean> {
 	const added = await work.database.account(accountId, async (sql) => {
 		if (!(await isPaused(sql, accountId, botId))) return undefined;
@@ -122,10 +107,6 @@ async function pausedNote(work: BotWork, accountId: string, botId: string): Prom
 	return added === true;
 }
 
-/**
- * A usage cap the owner set to stop everything, reached: their message does not start the bot, and the chat says why
- * (one note, moved to the end each time). True when the message is held.
- */
 async function cappedNote(work: BotWork, accountId: string, botId: string): Promise<boolean> {
 	const held = await work.database.account(accountId, async (sql) => {
 		const cap = await reachedCap(sql, accountId, botId, true);
@@ -142,16 +123,11 @@ async function cappedNote(work: BotWork, accountId: string, botId: string): Prom
 	});
 	if (held) {
 		await cardsChanged(work.pool, botId);
-		// Opened, so the note shows even while the bot runs nowhere.
 		await wakeBot(work.pool, work.runner, accountId, botId);
 	}
 	return held;
 }
 
-/**
- * The owner's Try again on the note that ended a failed run: the model is asked again where the run stopped. Only from
- * a note that offers it, while the bot is not working; the note stops offering it, so a second tap does nothing.
- */
 async function retryRun(work: BotWork, accountId: string, botId: string, entryId: string): Promise<void> {
 	const offered = await work.database.account(accountId, async (sql) => {
 		const entry = await hostEntry(sql, botId, entryId);
@@ -163,10 +139,6 @@ async function retryRun(work: BotWork, accountId: string, botId: string, entryId
 	if (offered) await wakeRun(work.pool, work.runner, accountId, botId, { kind: "retry", requestId: `retry:${entryId}` });
 }
 
-/**
- * A chat app message's files, as the app's own attachments are: kept in the bot's library, pictures shown to a model
- * that sees them, documents put on its computer, and voice notes heard with the owner's own AI key.
- */
 export function channelFiles(work: BotWork, transcribeUrl?: string): ChannelFilesConfig {
 	return {
 		files: work.files,
@@ -183,14 +155,12 @@ export function channelFiles(work: BotWork, transcribeUrl?: string): ChannelFile
 	};
 }
 
-/** Whether the bot's model takes images, so an attached picture goes in as an image rather than a note. */
 async function seesImages(work: BotWork, accountId: string, botId: string): Promise<boolean> {
 	const model = await work.database.account(accountId, (sql) => botModel(sql, botId));
 	const models = accountModels(work.models, accountCredentials(work.database, work.files.kek, accountId));
 	return model !== undefined && (models.getModel(model.provider, model.modelId)?.input ?? []).includes("image");
 }
 
-/** Tells the bot's run its model changed: the run uses it from its next request. */
 export async function botModelChanged(work: BotWork, accountId: string, botId: string, model: Bot["model"]): Promise<void> {
 	await wakeRun(work.pool, work.runner, accountId, botId, {
 		kind: "configure",

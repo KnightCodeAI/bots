@@ -1,7 +1,3 @@
-// A routine's conversation, inside its bot's chat (never in the sidebar): a sheet over the chat, as a bot exchange
-// opens, with the routine's runs and what was said about them, and a message box that writes in it. The header keeps
-// the bot's pill and grows "› Routine" out of it; the transcript opens on the routine (when it runs, its next run, Run
-// now, Edit, Pause). Its runs still show in the chat as one line each, and a line links back here.
 import type { Bot, ConversationView, Entry, Routine } from "@bots/protocol";
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { BotAvatar } from "../../primitives/avatar/BotAvatar.tsx";
@@ -17,7 +13,6 @@ import { routineColor } from "./RoutineCalendar.tsx";
 import { routineState } from "./RoutineList.tsx";
 import { triggerWords } from "../../framework/schedule-words.ts";
 
-/** The routine a conversation is open on, with its colour. */
 function useConversationRoutine(botId: string, routineId: string) {
 	const { data } = useResource(`routines:${botId}`, (api) => api.listRoutines({ botId }));
 	const { data: all } = useResource("routines:all", (api) => api.listRoutines({}));
@@ -31,13 +26,10 @@ function useConversationRoutine(botId: string, routineId: string) {
 
 const paint = (color: string) => ({ "--kb-routine": `var(--kb-routine-${color})` }) as CSSProperties;
 
-/** Closes the conversation, back to the chat. */
 export const closeRoutineConversation = () => setViewParam("routine", null);
 
-/** Opens a routine's conversation over its bot's chat. */
 export const openRoutineConversation = (routineId: string) => setViewParam("routine", routineId);
 
-/** The header while a routine's conversation is open: the bot's pill (back to the chat), then "› Routine". */
 export function RoutineHeader({ bot, routineId }: { bot: Bot; routineId: string }) {
 	const { routine, color } = useConversationRoutine(bot.id, routineId);
 	return (
@@ -79,7 +71,6 @@ export function RoutineHeader({ bot, routineId }: { bot: Bot; routineId: string 
 	);
 }
 
-/** "Mon 9:00 AM" for a time this week, else "Mon, Dec 14, 9:00 AM". */
 function nextRunWords(at: number, now = Date.now()): string {
 	const soon = at - now < 6 * 86_400_000;
 	return new Date(at).toLocaleString(undefined, {
@@ -90,7 +81,6 @@ function nextRunWords(at: number, now = Date.now()): string {
 	});
 }
 
-/** The conversation's first row: the routine, when it runs and what is next, and what the owner can do with it. */
 function RoutineIntro({
 	bot,
 	routine,
@@ -99,7 +89,6 @@ function RoutineIntro({
 }: {
 	bot: Bot;
 	routine: Routine;
-	/** Whether it has no runs; undefined while that is still being read. */
 	empty: boolean | undefined;
 	onChanged: () => void;
 }) {
@@ -152,7 +141,6 @@ function RoutineIntro({
 				<Button
 					size="sm"
 					variant="secondary"
-					// The editor opens over this conversation, which stays open underneath; closing it comes back here.
 					onClick={() =>
 						navigate(
 							`/bots/${encodeURIComponent(bot.id)}/routines/${encodeURIComponent(routine.id)}?routine=${encodeURIComponent(routine.id)}`,
@@ -189,7 +177,6 @@ function RoutineIntro({
 	);
 }
 
-/** The sheet over the chat: the routine's conversation, live, with the runs read back from history too. */
 export function RoutineSheet({
 	bot,
 	routineId,
@@ -197,12 +184,10 @@ export function RoutineSheet({
 }: {
 	bot: Bot;
 	routineId: string;
-	/** The bot's chat as it is now (live). */
 	view: ConversationView | undefined;
 }) {
 	const store = useStore();
 	const { routine, color, loaded } = useConversationRoutine(bot.id, routineId);
-	// The runs older than the live window, read once when it opens (undefined until they arrive).
 	const [earlier, setEarlier] = useState<Entry[]>();
 	useEffect(() => {
 		let gone = false;
@@ -216,16 +201,13 @@ export function RoutineSheet({
 		};
 	}, [store, bot.id, routineId]);
 	const [closing, setClosing] = useState(false);
-	// Moved here from another routine's conversation: the new content fades in (the first opening rises with the sheet).
 	const first = useRef(routineId);
 	const switched = routineId !== first.current;
 	const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 	const close = () => (reducedMotion ? closeRoutineConversation() : setClosing(true));
 	useEffect(() => {
-		// Escape closes it, unless it is closing a menu or clearing what is being typed.
 		const onKey = (event: KeyboardEvent) => {
 			if (event.key !== "Escape" || event.defaultPrevented) return;
-			// A dialog over it (the routine's editor) takes its own Escape.
 			if (document.querySelector("dialog[open], [role='dialog'], [role='alertdialog']")) return;
 			const typing = event.target instanceof HTMLTextAreaElement && event.target.value !== "";
 			if (!typing) close();
@@ -233,7 +215,6 @@ export function RoutineSheet({
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
 	});
-	// A routine deleted (or of another bot) has no conversation here: back to the chat.
 	useEffect(() => {
 		if (loaded && !routine) closeRoutineConversation();
 	}, [loaded, routine]);
@@ -263,8 +244,6 @@ export function RoutineSheet({
 			onAnimationEnd={(event) => closing && event.target === event.currentTarget && closeRoutineConversation()}
 		>
 			{routine && (
-				// Keyed by routine: its own draft and scroll; the new routine's content fades in over the sheet's own
-				// background, so moving between routines never shows the chat underneath.
 				<div key={routine.id} className="kb-routine-sheet__content">
 					<Thread
 						target={{ botId: bot.id }}
@@ -277,10 +256,7 @@ export function RoutineSheet({
 							<RoutineIntro
 								bot={bot}
 								routine={routine}
-								empty={
-									// "No runs yet" only once its history has arrived: a slow first load is not an empty routine.
-									earlier === undefined || !shown ? undefined : shown.entries.length === 0
-								}
+								empty={earlier === undefined || !shown ? undefined : shown.entries.length === 0}
 								onChanged={reload}
 							/>
 						}

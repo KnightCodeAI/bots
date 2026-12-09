@@ -1,7 +1,3 @@
-// Small account documents kept as JSON, for state no richer store owns: the profile, the sidebar's sections and per-bot
-// flags, onboarding and the like. Each document is read whole and written whole; none grows without bound. One change
-// of substance: the object was single-threaded between awaits, so read-change-write could not interleave; here
-// `updateDoc` locks the document's row for the transaction it runs in.
 import type { Sql } from "@bots/ports";
 
 export async function readDoc<T>(sql: Sql, accountId: string, key: string, fallback: () => T): Promise<T> {
@@ -20,10 +16,6 @@ export async function writeDoc<T>(sql: Sql, accountId: string, key: string, valu
 	return value;
 }
 
-/**
- * Reads, changes and writes one document. Locks its row first (creating it from `fallback` when absent), so two
- * concurrent changes of one document apply one after the other. Call inside the transaction the change belongs to.
- */
 export async function updateDoc<T>(
 	sql: Sql,
 	accountId: string,

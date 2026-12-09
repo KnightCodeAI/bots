@@ -1,6 +1,3 @@
-// The Bots backend in the desktop window: the real API and socket once the app is signed in. The main process keeps
-// the session; the renderer only ever holds short-lived tickets, one for API calls and one for each socket's first
-// frame. The in-memory fake stays for development and the end-to-end test (KNIGHTCODE_BOTS_FAKE=1 in the main process).
 import {
 	type ApiClient,
 	createApiClient,
@@ -35,7 +32,6 @@ function fakeBackend(): BotsBackend {
 	return { api: createApiClient(fake.fetch, "https://bots.knightcode.dev"), connect: () => fake.connect() };
 }
 
-/** The real backend at `origin` for `accountId`: every API call carries a fresh-enough "api" ticket. */
 function realBackend(origin: string, accountId: string): BotsBackend {
 	let ticket: { ticket: string; expiresAt: number } | undefined;
 	const apiTicket = async () => {
@@ -50,7 +46,6 @@ function realBackend(origin: string, accountId: string): BotsBackend {
 	const sockets = origin.replace(/^http/, "ws");
 	return {
 		api: createApiClient(send, origin),
-		// The socket's first frame carries a socket ticket, which the UI asks the API for.
 		connect: () =>
 			new WebSocket(`${sockets}/api/socket?account=${encodeURIComponent(accountId)}`) as unknown as WebSocketLike,
 	};
@@ -66,7 +61,6 @@ async function load(): Promise<BotsState> {
 	return { kind: "ready", backend: realBackend(status.origin, status.accountId) };
 }
 
-/** Loads (once) the backend's state; `reload` reads it again, after signing in or out. */
 export function botsState(reload = false): Promise<BotsState> {
 	if (reload || !current) {
 		current = load().catch((): BotsState => ({ kind: "signed-out" }));

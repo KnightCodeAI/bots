@@ -1,5 +1,3 @@
-// The memory routes: a bot's notes (kept, waiting for the owner, or past the index and found only by search), keeping
-// and forgetting them, sharing them with every bot of the account, and the bot's open work.
 import { SHARED_MEMORY, emptyShared, type SharedMemory } from "@bots/adapters";
 import { readDoc, updateDoc } from "@bots/core/account";
 import type { Principal } from "@bots/core/auth";
@@ -12,7 +10,6 @@ import { HttpError } from "./index.ts";
 
 const notFound = (what: string) => new HttpError(404, "not_found", `no ${what}`);
 
-/** `work` with the bot's notes and open work, for a bot the principal's account owns. */
 const inBot = <T>(deps: RouteDependencies, principal: Principal, botId: string, work: (notes: NotesStore, openWork: OpenWork, sql: Sql) => Promise<T>): Promise<T> =>
 	deps.database.account(principal.accountId, async (sql) => {
 		try {
@@ -24,7 +21,6 @@ const inBot = <T>(deps: RouteDependencies, principal: Principal, botId: string, 
 		}
 	});
 
-/** The bot's notes as the owner sees them: the index holds the newest kept notes; older ones only search finds. */
 async function clientNotes(notes: NotesStore): Promise<Note[]> {
 	const indexed = new Set((await notes.active()).slice(0, INDEX_MAX_LINES).map((note) => note.name));
 	return (await notes.list()).map((note) => ({
@@ -38,7 +34,6 @@ async function clientNotes(notes: NotesStore): Promise<Note[]> {
 		...(note.endsOn ? { endsOn: note.endsOn } : {}),
 		...(note.quote ? { quote: note.quote } : {}),
 		...(note.site ? { site: note.site } : {}),
-		// A note past its last day is let go as ended, even before the daily pass marks it.
 		...(note.letGo
 			? { letGo: note.letGo }
 			: note.endsOn && note.endsOn < lastDayEverywhere()
@@ -62,17 +57,14 @@ export const MEMORY_HANDLERS: Handlers = {
 		await inBot(deps, principal, botId, (notes) => notes.delete(name));
 		return { ok: true };
 	},
-	/** The owner brings back a note the bot let go, or one past its last day. */
 	bringBackNote: async (deps, principal, { botId, name }) => {
 		if (!(await inBot(deps, principal, botId, (notes) => notes.bringBack(name)))) throw notFound(`note ${name}`);
 		return { ok: true };
 	},
-	/** The owner keeps a note written after outside text. */
 	approveNote: async (deps, principal, { botId, name }) => {
 		if (!(await inBot(deps, principal, botId, (notes) => notes.approve(name)))) throw notFound(`note ${name}`);
 		return { ok: true };
 	},
-	/** Moves notes to shared memory; ones that look private, or that outside text wrote, stay with the bot. */
 	shareNotes: async (deps, principal, { botId, names }) =>
 		inBot(deps, principal, botId, async (notes, _work, sql) => {
 			const all = (await clientNotes(notes)).filter((note) => names.includes(note.name) && !note.letGo);

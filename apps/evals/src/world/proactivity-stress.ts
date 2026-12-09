@@ -800,7 +800,6 @@ export function stressScenario(
                 (world.state.turnIds.includes(t.turnId ?? '') ||
                   run.turns.some((turn) => turn.proactive && turn.id === t.turnId)),
             )
-            // Bots' preparation reads its sources, its saved work and the chat's history, and saves or starts work.
             .every((t) =>
               [
                 'read_source',

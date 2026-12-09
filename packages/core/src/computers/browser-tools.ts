@@ -1,67 +1,40 @@
-// Browser and desktop tools for bots: a page snapshot with element references, acting on a reference, navigation, and
-// desktop screenshots and input as the fallback. Logins are filled from the vault on the server: the model names a
-// vault item, never sees its value, and the filled fields are masked in screenshots and snapshots. Identical
-// consecutive screenshots are not sent again. browser_page (loaded through tool_search) holds the rest of the browser:
-// tabs, waiting for a page, reading more of one, a page or element screenshot, JavaScript in the page, file uploads and
-// the downloads folder.
 import { defineTool } from "@knightcode/durable";
 import { arr, lit, num, obj, opt, str, union } from "@knightcode/schema";
 import { siteOf } from "../memory/notes.ts";
 import { AUTHENTICATOR_FIELD } from "../vault/authenticator.ts";
 import { blockedAdvice, otherRoutesHint } from "./site-routes.ts";
 
-/** What the bridge's /browser endpoint takes (computer/bridge/page.ts implements it). */
 export type BrowserRequest =
-	/** `offset`: the page text from that character on; `selector`: only that part of the page (a CSS selector). */
 	| { action: "snapshot"; offset?: number; selector?: string }
-	/** `newTab`: in a new tab, leaving the current one open. */
 	| { action: "navigate"; url: string; newTab?: boolean }
-	/** `to`: where a drag ends (a ref). */
 	| { action: "act"; ref: string; do: ActKind; text?: string; to?: string }
-	/** Types a secret into `ref` and masks the field; the secret never comes back. */
 	| { action: "fill"; ref: string; secret: string }
 	| { action: "location" }
-	/** Answers the dialog the page shows: accept (OK, `text` for a prompt) or dismiss (Cancel). */
 	| { action: "dialog"; accept: boolean; text?: string }
-	/** The bot's open tabs. */
 	| { action: "tabs" }
-	/** Makes tab `id` the one the bot works in, or closes it. */
 	| { action: "tab"; id: string; close?: boolean }
-	/** Waits up to `ms` for `text` on the page, or an address containing `url`, or else the page's load. */
 	| { action: "wait"; text?: string; url?: string; ms?: number }
-	/** Runs a JavaScript expression in the page and returns its value as JSON. */
 	| { action: "evaluate"; script: string }
-	/** The visible page as a picture, or only the element `ref`. */
 	| { action: "screenshot"; ref?: string }
-	/** Puts files on the computer (absolute paths) into the file field `ref`. */
 	| { action: "upload"; ref: string; paths: string[] }
-	/** The files in the bot's downloads folder, newest first. */
 	| { action: "downloads" }
-	/** Starts a video of the bot's tab; `stop` ends it (or takes one that ended by itself) and gives its file. */
 	| { action: "record"; stop?: boolean }
-	/** The element on the bot's page at a spot the owner pointed at on its screen (`x`, `y` from 0 to 1 across it). */
 	| { action: "point"; x: number; y: number };
 
-/** An element on the bot's page the owner pointed at: its ref (for browser_act), role, name, a CSS selector and words. */
 export type PointedElement = { ref: string; role: string; name: string; selector?: string; text?: string };
 
-/** The most one tab video runs before it stops by itself. */
 export const RECORDING_MAX_SECONDS = 5 * 60;
 
-/** A tab video: running since `startedAt`, or finished, saved at `path` on the computer. */
 export type TabRecording = {
 	active: boolean;
 	startedAt?: number;
 	path?: string;
 	seconds?: number;
 	bytes?: number;
-	/** Why it ended by itself (the time limit, the tab closed), or why none was started. */
 	note?: string;
-	/** The finished video itself (base64), when it is small enough to share; never shown to the bot. */
 	data?: string;
 };
 
-/** What browser_act can do to a ref. */
 export const ACT_KINDS = [
 	"click",
 	"double_click",
@@ -77,53 +50,34 @@ export const ACT_KINDS = [
 ] as const;
 export type ActKind = (typeof ACT_KINDS)[number];
 
-/** One of the bot's tabs: `id` names it for the tab action. */
 export type BrowserTab = { id: string; url: string; title: string; active: boolean };
 
-/** `pointer`: where a click or hover landed on the screen (1280x800 pixels), for the app's drawing of the bot's pointer. */
 export type BrowserResult = {
 	url?: string;
 	title?: string;
 	snapshot?: string;
 	error?: string;
 	pointer?: { x: number; y: number };
-	/** A JavaScript dialog that blocks the page until it is answered; its words are the page's (outside text). */
 	dialog?: { type: string; message: string };
-	/** The bot's tabs (the tabs action), or after a step that opened or closed one. */
 	tabs?: BrowserTab[];
-	/** What the bot is told about a tab change the page made (a popup it followed). */
 	tabNote?: string;
-	/** A picture of the page or an element. */
 	image?: { data: string; mimeType: string };
-	/** An evaluated expression's value, as JSON. */
 	value?: string;
-	/** Page text left after this view, in characters: read it with a snapshot from offset `more`. */
 	more?: number;
-	/** Files that finished downloading during the step, or the downloads folder (newest first). */
 	downloads?: string[];
-	/** A security check the page shows (a CAPTCHA or a "checking your browser" page): only the owner can pass it. */
 	challenge?: string;
-	/** The site refuses the bot outright (a firewall's block page, a 403): no one can pass it, so other routes are the way. */
 	blocked?: string;
-	/** The page asks to sign in: it shows a password box, or a box for a one-time code. */
 	signIn?: "password" | "code";
-	/** Set by the server from the vault when the page asks to sign in: the login to fill, or to hand the owner the screen. */
 	signInNote?: string;
-	/** The step failed partway: it may have happened, so the page must be checked before it is tried again. */
 	uncertain?: boolean;
-	/** The tab video (the record action). */
 	recording?: TabRecording;
-	/** Set by the computer once a finished video is in the chat: its file's name there. */
 	posted?: string;
-	/** The element the owner pointed at (the point action). */
 	element?: PointedElement;
 };
 
-/** A video's length as the owner reads it: 0:42, 3:05. */
 export const clockOf = (seconds: number) =>
 	`${Math.floor(seconds / 60)}:${String(Math.round(seconds) % 60).padStart(2, "0")}`;
 
-/** What the bot is told about its tab video. */
 function recordingText(recording: TabRecording, posted?: string): string {
 	if (recording.active)
 		return `Recording this tab${recording.note ? ` (${recording.note})` : ""}: everything on it from now is in the video, until you stop it with browser_page stop_recording (at most ${RECORDING_MAX_SECONDS / 60} minutes; it also stops when your task ends).`;
@@ -134,40 +88,29 @@ function recordingText(recording: TabRecording, posted?: string): string {
 		: `The recording${length} is saved at ${recording.path}${recording.note ? `; ${recording.note}` : ""}. Share it with share_file.`;
 }
 
-/** What the bridge's /desktop endpoint takes. */
 export type DesktopRequest =
-	/** `always`: send the image even when the screen has not changed (to show the owner). */
 	| { action: "screenshot"; always?: boolean }
 	| { action: "click" | "double_click" | "move"; x: number; y: number }
 	| { action: "type"; text: string }
 	| { action: "key"; keys: string[] }
 	| { action: "scroll"; x: number; y: number; dy: number }
-	/** Presses the button at the first point, moves through the others and lets go at the last. */
 	| { action: "drag"; points: Array<{ x: number; y: number }> };
 
-/** Points one drag may pass through. */
 export const DRAG_POINTS_MAX = 50;
 
 export type DesktopResult = { image?: { data: string; mimeType: string }; unchanged?: boolean; error?: string };
 
-/** Why the computer cannot be used now: `asked` when a card waits for the owner's answer, which ends the turn. */
 export type ComputerRefusal = { text: string; asked: boolean };
 
-/** How a bot's tools reach its computer. */
 export interface ComputerAccess {
 	browser(request: BrowserRequest): Promise<BrowserResult>;
 	desktop(request: DesktopRequest): Promise<DesktopResult>;
-	/** Fills a login field from vault item `item`, checking the page's origin against the item's. */
 	fillLogin(ref: string, item: string, field: string): Promise<BrowserResult>;
-	/** Posts the screen in the bot's chat with a caption; resolves with the saved file's name. */
 	showScreen(caption: string): Promise<string>;
-	/** Whether an address may be opened now (the site check after outside text): undefined, or why not. */
 	checkSite?(url: string): Promise<string | undefined>;
-	/** The bot's notes about the site at `url` (site_note), as lines to read; empty when it has none. */
 	siteNotes?(url: string): Promise<string[]>;
 }
 
-/** How long a site's notes stay said: opening the site again after this says them again. */
 export const SITE_NOTES_AGAIN_MS = 30 * 60_000;
 
 const text = (value: unknown, isError = false) => ({
@@ -175,26 +118,19 @@ const text = (value: unknown, isError = false) => ({
 	...(isError ? { isError } : {}),
 });
 
-/** A browser tool's result: its text, and a picture when it has one. */
 export type BrowserOutput = {
 	output: ({ type: "text"; text: string } | { type: "image"; data: string; mimeType: string })[];
 	isError?: boolean;
 };
 
-/** The text part of a browser tool's result. */
 export const outputText = (result: BrowserOutput) =>
 	result.output.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n");
 
-/** The bot's tabs as lines: "[t2] Title — address (current)". */
 export const tabLines = (tabs: readonly BrowserTab[]) =>
 	tabs
 		.map((tab) => `[${tab.id}] ${tab.title || "(no title)"} — ${tab.url}${tab.active ? " (current)" : ""}`)
 		.join("\n");
 
-/**
- * An error that comes with a snapshot (a stale ref) shows the page as it is now, so the next call can use it. A page
- * that came back with a picture sends it beside its text.
- */
 export const browserOutput = (result: BrowserResult): BrowserOutput => {
 	const page = [
 		result.tabNote,
@@ -239,10 +175,6 @@ const desktopOutput = (result: DesktopResult) => {
 	return { output: [{ type: "image" as const, data: result.image.data, mimeType: result.image.mimeType }] };
 };
 
-/**
- * One browser_act call's fields, which each browser_steps step takes too. `do` is a plain string its description
- * lists, which costs the always-sent tools less than an enum of its values; an unknown one is refused with the list.
- */
 const STEP_FIELDS = {
 	ref: str(),
 	do: str({
@@ -255,7 +187,6 @@ const STEP_FIELDS = {
 	field: opt(str({ description: "The login's field to fill: username, password, or another it has" })),
 };
 
-/** One browser_act call, or one step of browser_steps. */
 export type BrowserStep = {
 	ref: string;
 	do: string;
@@ -265,19 +196,13 @@ export type BrowserStep = {
 	field?: string | undefined;
 };
 
-/** Steps one browser_steps call may run. */
 export const BROWSER_STEPS_MAX = 20;
 
-/**
- * The ref as the bridge takes it. Models also send a whole snapshot line (`[12] button "Send"`) or the brackets
- * (`[12]`); each is the element numbered 12. Other words ("page", "dialog") go through as they are.
- */
 export function refOf(ref: string): string {
 	const trimmed = ref.trim();
 	return /^\[?(\d+)\]?(?:\s|$)/.exec(trimmed)?.[1] ?? trimmed;
 }
 
-/** Does one step: a vault fill, an answer to a page dialog, or an action on a ref. */
 async function actOnce(computer: ComputerAccess, step: BrowserStep): Promise<BrowserResult> {
 	const ref = refOf(step.ref);
 	if (step.vaultItem) {
@@ -303,16 +228,9 @@ async function actOnce(computer: ComputerAccess, step: BrowserStep): Promise<Bro
 	});
 }
 
-/** A step as the bot is told about it: "2 (type into 14)". */
 const stepName = (index: number, step: BrowserStep) =>
 	`${index + 1} (${step.do}${step.ref === "page" || step.ref === "dialog" ? ` the ${step.ref}` : ` ${refOf(step.ref)}`})`;
 
-/**
- * Runs steps in order on the page the bot last saw and ends with a snapshot of the page, so a form takes one call, not
- * one per field plus a look. It stops at the first step that fails (the steps before it stay done) and once the page's
- * address changes: the old page's refs mean nothing on the new one, and typing on a page the bot has not seen would
- * skip the check of what it types where.
- */
 export async function browserSteps(computer: ComputerAccess, steps: readonly BrowserStep[]) {
 	if (steps.length === 0) return text("Give at least one step.", true);
 	if (steps.length > BROWSER_STEPS_MAX)
@@ -341,10 +259,6 @@ export async function browserSteps(computer: ComputerAccess, steps: readonly Bro
 	return text(`Did all ${steps.length} steps.\n\n${outputText(browserOutput(page))}`);
 }
 
-/**
- * Adds the bot's notes about the site a page landed on, the first time it lands there (and again after a while), so
- * what it learned about a site comes back when it opens it.
- */
 function siteNoteTeller(computer: ComputerAccess) {
 	const told = new Map<string, number>();
 	return async (result: BrowserOutput, url: string | undefined): Promise<BrowserOutput> => {
@@ -366,7 +280,6 @@ function siteNoteTeller(computer: ComputerAccess) {
 const BROWSER_PAGE_DESCRIPTION =
 	"More of your browser. tabs lists your tabs; switch {tab} works in another; close {tab}; new_tab {url} opens one. wait {text|url, ms} waits for text or an address (or the page load). read {offset?, selector?} shows more of a long page or one part of it. screenshot {ref?} shows the page, or one element, as a picture. evaluate {script} runs a JavaScript expression in the page for what its text misses. upload {ref, paths} puts files from your computer into a file field. downloads lists your downloaded files (share one with share_file). record starts a video of this tab (to show the owner how something is done, or what happened); stop_recording ends it and posts it in the chat.";
 
-/** browser_page's arguments, before checking. */
 type PageArgs = {
 	action: string;
 	tab?: string | undefined;
@@ -380,10 +293,8 @@ type PageArgs = {
 	paths?: string[] | undefined;
 };
 
-/** The longest browser_page wait. */
 export const WAIT_MAX_MS = 30_000;
 
-/** One browser_page call as a browser request, or why it cannot be one. */
 async function browserPage(computer: ComputerAccess, args: PageArgs): Promise<BrowserResult> {
 	const need = (value: unknown, what: string) =>
 		value === undefined || value === "" ? { error: `${args.action} needs ${what}.` } : undefined;
@@ -455,7 +366,6 @@ export function computerTools(computer: ComputerAccess) {
 				const refused = url === "back" ? undefined : await computer.checkSite?.(url);
 				if (refused) return text(refused, true);
 				const opened = await computer.browser({ action: "navigate", url });
-				// The page comes with it, so reading a page is one call, as a quick fetch is.
 				const page = opened.error || opened.dialog ? opened : await computer.browser({ action: "snapshot" });
 				return withSiteNotes(browserOutput(page), page.url ?? opened.url);
 			},
@@ -473,7 +383,6 @@ export function computerTools(computer: ComputerAccess) {
 		defineTool({
 			name: "browser_steps",
 			description: `Several browser_act steps in one call, in order, on the page you last saw (fill a form's fields, then submit): each step takes browser_act's fields. Up to ${BROWSER_STEPS_MAX}. Stops at the first step that fails or once the page's address changes, then shows the page as browser_snapshot does.`,
-			// Loaded through tool_search: the always-sent tools have no room, and the system prompt names it.
 			deferred: true,
 			parameters: obj({ steps: arr(obj(STEP_FIELDS)) }),
 			execute: async ({ steps }) => {
@@ -484,7 +393,6 @@ export function computerTools(computer: ComputerAccess) {
 		defineTool({
 			name: "browser_page",
 			description: BROWSER_PAGE_DESCRIPTION,
-			// The rest of the browser: loaded through tool_search, which the abilities section names.
 			deferred: true,
 			parameters: obj({
 				action: str({
@@ -528,7 +436,6 @@ export function computerTools(computer: ComputerAccess) {
 			name: "computer_act",
 			description:
 				'Click, double-click, type, press keys (xdotool names, e.g. ["ctrl+l"]) or scroll on your desktop, at computer_screenshot coordinates. drag holds the button down along points (at least two, from the start to the end), for sliders, canvases and drawing that elements cannot do.',
-			// The desktop fallback; most work is in the browser, so it loads through tool_search.
 			deferred: true,
 			parameters: obj({
 				action: union([
@@ -574,26 +481,21 @@ export function computerTools(computer: ComputerAccess) {
 	];
 }
 
-/** One field of the login a vault item holds: JSON of named fields, the older "user:password" line, or just a password. */
 export function loginField(value: string, field: string): string | undefined {
 	try {
 		const parsed = JSON.parse(value) as unknown;
 		if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
 			const fields = parsed as Record<string, unknown>;
-			// Field names are matched as people write them: "Member ID" and "member id" are the same field.
 			const name = Object.keys(fields).find((key) => key.toLowerCase() === field.toLowerCase());
 			const found = name === undefined ? undefined : fields[name];
 			return typeof found === "string" ? found : undefined;
 		}
-	} catch {
-		// Not JSON: the older single-line form.
-	}
+	} catch {}
 	const colon = value.indexOf(":");
 	if (field === "password") return colon >= 0 ? value.slice(colon + 1) : value;
 	return field === "username" && colon >= 0 ? value.slice(0, colon) : undefined;
 }
 
-/** A vault item as the sign-in note needs it: never its value. */
 export type SavedLogin = {
 	id: string;
 	name: string;
@@ -603,18 +505,11 @@ export type SavedLogin = {
 	alsoOrigins?: readonly string[] | undefined;
 };
 
-/**
- * What the bot is told when the page at `pageUrl` asks to sign in (`kind`): the saved login to fill when the vault has
- * one for the site, else to hand the owner the screen, who signs in there themselves. A code box is filled from a
- * login's authenticator field when one is saved, else the owner gives the code.
- */
 export function signInNote(kind: "password" | "code", pageUrl: string, items: readonly SavedLogin[]): string {
 	let host = "this site";
 	try {
 		host = new URL(pageUrl).hostname.replace(/^www\./, "");
-	} catch {
-		// Not an address: say "this site".
-	}
+	} catch {}
 	const logins = items.filter(
 		(item) => item.kind === "login" && originMatches(pageUrl, item.origin, item.alsoOrigins ?? []),
 	);
@@ -633,29 +528,18 @@ export function signInNote(kind: "password" | "code", pageUrl: string, items: re
 	return `This page asks to sign in, and the vault has no login for ${host}. If you must be signed in to go on, hand the owner the screen now: request_takeover with the reason "Sign in to ${host}". They sign in on your screen and hand it back, and your browser keeps the sign-in. Never ask for a password in chat.`;
 }
 
-/** Hosts shared by many owners' sites: each subdomain is its own site, so a login for one never fills another. */
 const SHARED_HOSTS =
 	/(^|\.)(github\.io|vercel\.app|netlify\.app|herokuapp\.com|pages\.dev|workers\.dev|web\.app|firebaseapp\.com|azurewebsites\.net|cloudfront\.net|appspot\.com|blogspot\.com|onrender\.com|fly\.dev|ngrok\.io|ngrok-free\.app)$/;
 
-/**
- * The site a host belongs to, as a login counts it: its registrable domain ("accounts.example.co.uk" is
- * "example.co.uk"), or the whole host on a shared host or an address.
- */
 export function loginSite(host: string): string {
 	const name = host.toLowerCase().replace(/\.$/, "");
 	if (SHARED_HOSTS.test(name) || /^[\d.]+$|^\[|:/.test(name)) return name;
 	const labels = name.split(".");
 	if (labels.length <= 2) return name;
-	// A two-letter country domain with a common second level (co.uk, com.au, org.in) keeps one more label.
 	const twoLevel = labels.at(-1)!.length === 2 && /^(co|com|org|net|ac|gov|edu|ne|or|go)$/.test(labels.at(-2)!);
 	return labels.slice(twoLevel ? -3 : -2).join(".");
 }
 
-/**
- * Whether the page at `pageUrl` may receive a login saved for `itemOrigin`: the same site over the same scheme (its
- * sign-in may be on a subdomain, as accounts.example.com is for example.com), or another site the owner allowed for
- * this login (`also`, exact origins).
- */
 export function originMatches(pageUrl: string, itemOrigin: string | undefined, also: readonly string[] = []): boolean {
 	if (!itemOrigin) return false;
 	try {

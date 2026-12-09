@@ -1,27 +1,16 @@
-// The payment-wallet/stripe provider: Stripe for the plan and top-ups and for agent payments through its Link wallet.
-// The plan is a subscription with a 3-day trial and a card required at sign-up; a top-up is a one-time payment of at
-// least $5. Both carry the account in their metadata, which the webhooks read. The actual fee comes from the payment's
-// balance transaction. The plan's price and the top-up product are created once in Stripe (STRIPE_PLAN_PRICE,
-// STRIPE_TOPUP_PRODUCT); a top-up makes a one-time price for its amount. The wallet link runs against Stripe's API;
-// shared payment tokens and single-use cards need Stripe's agent payments access (a human task), so until it is granted
-// no credential is issued at all, rather than something that only looks like one.
 import { MIN_TOP_UP_CENTS, PLAN } from "@bots/core/billing";
 import { CardsUnavailable, type PaymentCredential, type PaymentsProvider, type Purchase } from "@bots/core/payments";
 
-/** Stripe's settings (STRIPE_*), and where payments are offered (PAYMENTS_COUNTRIES). */
 export interface StripeSettings {
 	secretKey?: string;
 	apiUrl?: string;
 	planPrice?: string;
 	topUpProduct?: string;
 	webhookSecret?: string;
-	/** Comma-separated ISO countries; "US" when unset. */
 	paymentsCountries?: string;
-	/** Development servers only (BOTS_DEV_SEED with BOTS_DEV_PAYMENTS=test): test mode's payments. */
 	testPayments?: boolean;
 }
 
-/** The settings from the environment. */
 export function stripeSettingsFrom(env: Readonly<Record<string, string | undefined>>): StripeSettings {
 	const value = (name: string) => env[name]?.trim() || undefined;
 	const settings: StripeSettings = {};
@@ -39,7 +28,6 @@ export function stripeSettingsFrom(env: Readonly<Record<string, string | undefin
 	return settings;
 }
 
-/** Stripe billing, or undefined when it is not set up. */
 export function stripeBillingFor(settings: StripeSettings): StripeBilling | undefined {
 	return settings.secretKey
 		? new StripeBilling({
@@ -51,7 +39,6 @@ export function stripeBillingFor(settings: StripeSettings): StripeBilling | unde
 		: undefined;
 }
 
-/** The payments provider for this deployment: Stripe when it is set up, test mode on a development server that asks. */
 export function paymentsProviderFor(settings: StripeSettings): PaymentsProvider | undefined {
 	if (settings.testPayments) return new TestModePayments();
 	return settings.secretKey
@@ -92,7 +79,6 @@ export class StripeBilling {
 		return (await response.json()) as T;
 	}
 
-	/** Checkout for the plan: the trial, then $10 a month unless cancelled. */
 	async checkoutPlan(input: { accountId: string; returnUrl: string }): Promise<{ url: string }> {
 		if (!this.#planPrice) throw new Error("billing is not set up (no plan price)");
 		return this.#call<{ url: string }>("POST", "/v1/checkout/sessions", {
@@ -108,7 +94,6 @@ export class StripeBilling {
 		});
 	}
 
-	/** Checkout for a top-up of `amountCents` (a preset or any amount from $5). */
 	async checkoutTopUp(input: { accountId: string; amountCents: number; returnUrl: string }): Promise<{ url: string }> {
 		if (!Number.isInteger(input.amountCents) || input.amountCents < MIN_TOP_UP_CENTS) throw new TopUpTooSmall();
 		if (!this.#topUpProduct) throw new Error("billing is not set up (no top-up product)");
@@ -129,7 +114,6 @@ export class StripeBilling {
 		});
 	}
 
-	/** Ends the customer's plan at the end of its period (the trial's end during the trial): nothing more is charged. */
 	async cancelAtPeriodEnd(customerId: string): Promise<void> {
 		const { data } = await this.#call<{ data: { id: string; status: string }[] }>(
 			"GET",
@@ -142,7 +126,6 @@ export class StripeBilling {
 				});
 	}
 
-	/** Deletes a customer, which cancels their subscriptions and detaches their payment methods. */
 	async deleteCustomer(id: string): Promise<boolean> {
 		const response = await fetch(`${this.#base}/v1/customers/${encodeURIComponent(id)}`, {
 			method: "DELETE",
@@ -190,7 +173,6 @@ export class StripeLinkProvider implements PaymentsProvider {
 			mode: "setup",
 			customer: customer.id,
 			currency: "usd",
-			// The completed checkout's billing country becomes the account's (the webhook reads it).
 			"metadata[account]": input.accountId,
 			success_url: input.returnUrl,
 			cancel_url: input.returnUrl,
@@ -201,8 +183,6 @@ export class StripeLinkProvider implements PaymentsProvider {
 	async requestCredential(
 		_input: Purchase & { customerId: string; acceptsSharedTokens: boolean },
 	): Promise<{ id: string }> {
-		// A PaymentIntent id is not a credential a merchant can redeem, and its metadata restricts nothing. Shared payment
-		// tokens and single-use cards come from Stripe's agent payments API, which needs access first (a human task).
 		throw new CardsUnavailable();
 	}
 
@@ -211,11 +191,6 @@ export class StripeLinkProvider implements PaymentsProvider {
 	}
 }
 
-/**
- * Development servers only (BOTS_DEV_SEED with BOTS_DEV_PAYMENTS=test): Stripe test mode's behaviour, for the browser
- * tests. Each approved purchase gets its own single-use card, limited to that purchase, with Stripe's published test
- * card number; nothing is charged. Never used in production (the flag needs the development seed).
- */
 export class TestModePayments implements PaymentsProvider {
 	async linkWallet(input: { accountId: string; returnUrl: string }) {
 		return { url: `${input.returnUrl}?wallet=linked`, customerId: `cus_test_${input.accountId}` };

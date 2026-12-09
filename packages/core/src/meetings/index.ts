@@ -1,4 +1,3 @@
-// The meetings topic: calls a bot joins as a note-taker, recordings it transcribes, and its meetings tool.
 export {
 	botMeetings,
 	type Meeting,

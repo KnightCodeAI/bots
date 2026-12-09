@@ -1,5 +1,3 @@
-// An emulated Telegram Bot API: sendMessage and sendPhoto are recorded, and GET /test/sent and /test/photos list what
-// was sent (per test, filter by chat id). Updates are posted by the tests to the API's webhook, as Telegram would.
 import { createServer, type IncomingMessage } from "node:http";
 
 export const TELEGRAM_TEST_TOKEN = "123456:test-token";
@@ -30,7 +28,6 @@ export async function startTelegram(): Promise<{ url: string; close(): Promise<v
 		if (request.method === "GET" && url.pathname === "/test/photos") return json(200, photos);
 		if (url.pathname === `/bot${TELEGRAM_TEST_TOKEN}/getMe`) return json(200, { ok: true, result: { id: 123456, is_bot: true, username: "KC_Test_Bot" } });
 		if (request.method === "POST" && url.pathname === `/bot${TELEGRAM_TEST_TOKEN}/sendPhoto`) {
-			// The form's parts, read as bytes: the fields as text, the photo by where its bytes start and end.
 			const body = await readBytes(request);
 			const text = new TextDecoder("latin1").decode(body);
 			const boundary = /boundary=(.+)$/.exec(request.headers["content-type"] ?? "")?.[1] ?? "";
@@ -39,7 +36,6 @@ export async function startTelegram(): Promise<{ url: string; close(): Promise<v
 			const start = head ? head.index + head[0].length : -1;
 			const end = start < 0 ? -1 : text.indexOf(`\r\n--${boundary}`, start);
 			const photo = start < 0 || end < 0 ? Buffer.alloc(0) : body.subarray(start, end);
-			// A chat the test marked as refusing photos, to see the text sent in its place.
 			if (field("chat_id") === "9999") return json(400, { ok: false, description: "Bad Request: PHOTO_INVALID_DIMENSIONS" });
 			photos.push({ chat_id: field("chat_id"), caption: field("caption"), name: head?.[1] ?? "", bytes: photo.length, png: photo[0] === 0x89 && photo[1] === 0x50 && photo[2] === 0x4e && photo[3] === 0x47 });
 			return json(200, { ok: true, result: { message_id: nextId++, chat: { id: field("chat_id") } } });

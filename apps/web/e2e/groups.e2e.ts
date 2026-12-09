@@ -1,4 +1,3 @@
-// apps/web/e2e/groups.e2e.ts
 import { expect, test } from "./fixtures.ts";
 import { compareToReference } from "./reference/compare.ts";
 test("group mentions, everyone, passes and a 2-to-10 member limit", async ({ page }) => {

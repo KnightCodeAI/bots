@@ -1,13 +1,9 @@
-// The proxy the bot's computer browses through (its Chrome's KB_PROXY): a scenario's hosts are answered by its sites,
-// over HTTPS with a certificate from an authority made for this attempt, which the computer's Chrome is told to trust
-// (`chromePolicy`). Any other host is the public web, or refused when the world is hermetic.
 import { createHash, generateKeyPairSync, type KeyObject, randomBytes, sign } from "node:crypto";
 import { createServer, request as httpRequest, type IncomingMessage, type ServerResponse } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
 import { connect, type AddressInfo, type Socket } from "node:net";
 import { BROWSER_HEADER, HOST_HEADER, type SiteServer } from "./sites.ts";
 
-// A few DER encoders, enough for two certificates.
 const length = (size: number) =>
 	size < 0x80 ? Buffer.from([size]) : Buffer.from([0x80 | Math.ceil(size.toString(16).length / 2), ...hexBytes(size)]);
 const hexBytes = (value: number) => Buffer.from(value.toString(16).padStart(Math.ceil(value.toString(16).length / 2) * 2, "0"), "hex");
@@ -35,7 +31,6 @@ const extension = (id: string, value: Buffer, critical = false) =>
 	sequence(oid(id), ...(critical ? [tlv(0x01, Buffer.from([0xff]))] : []), octets(value));
 const ECDSA_SHA256 = sequence(oid("1.2.840.10045.4.3.2"));
 
-/** The key identifier of a public key: the SHA-1 of its bits, as authorities name it. */
 const keyId = (spki: Buffer) => createHash("sha1").update(spki.subarray(spki.length - 65)).digest();
 
 function certificate(options: {
@@ -76,7 +71,6 @@ function certificate(options: {
 
 const pem = (der: Buffer) => `-----BEGIN CERTIFICATE-----\n${der.toString("base64").replace(/.{64}/g, "$&\n").trim()}\n-----END CERTIFICATE-----\n`;
 
-/** An authority made for one attempt, and a certificate it issued for `hosts`. */
 export function fixtureCertificates(hosts: string[]) {
 	const authority = generateKeyPairSync("ec", { namedCurve: "P-256" });
 	const server = generateKeyPairSync("ec", { namedCurve: "P-256" });
@@ -98,7 +92,6 @@ export function fixtureCertificates(hosts: string[]) {
 		hosts: hosts.length ? hosts : ["fixture.example"],
 	});
 	return {
-		/** The authority's certificate, DER: what Chrome is told to trust. */
 		authority: root,
 		authorityPem: pem(root),
 		key: server.privateKey.export({ type: "pkcs8", format: "pem" }) as string,
@@ -106,13 +99,11 @@ export function fixtureCertificates(hosts: string[]) {
 	};
 }
 
-/** The managed Chrome policy that trusts the attempt's authority, as a root's setup script writes it. */
 export function chromePolicy(authority: Buffer): string {
 	const policy = JSON.stringify({ CACertificates: [authority.toString("base64")] });
 	return `mkdir -p /etc/opt/chrome/policies/managed && printf '%s' '${policy}' > /etc/opt/chrome/policies/managed/bots-evals.json && chmod 644 /etc/opt/chrome/policies/managed/bots-evals.json`;
 }
 
-/** The proxy on `address`, answering the sites' hosts from `sites`. */
 export async function startFixtureProxy(sites: SiteServer, options: { address: string; hermetic: boolean }) {
 	const certificates = fixtureCertificates(sites.hosts);
 	const ours = (host: string) => sites.hosts.includes(host.split(":")[0]!.toLowerCase());

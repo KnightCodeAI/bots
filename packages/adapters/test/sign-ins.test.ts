@@ -1,6 +1,3 @@
-// Website sign-ins across replicas, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL). Two "processes"
-// each have their own pool and fanout over one database: the login runs in the one the page's begin reached, and the
-// page's later poll, pasted code and cancel may land on either.
 import type { AuthInteraction } from "@knightcode/ai";
 import { openFanout, type Fanout } from "@bots/db";
 import { createTestDatabase, type TestDatabase, testServerUrl } from "@bots/db/testing";
@@ -50,7 +47,6 @@ describe.skipIf(!testServerUrl)("website sign-ins across replicas", () => {
 			status: "waiting",
 			url: "https://example.com/authorize",
 		});
-		// The poll lands on the other replica: it reads the state the running one stored.
 		await vi.waitFor(async () =>
 			expect(await b.read(accountId, "anthropic")).toMatchObject({
 				needsCode: true,
@@ -80,7 +76,6 @@ describe.skipIf(!testServerUrl)("website sign-ins across replicas", () => {
 		expect(await a.read(accountId, "xai")).toEqual({ status: "idle" });
 		expect(await b.read(accountId, "xai")).toEqual({ status: "idle" });
 
-		// A new begin elsewhere replaces the running one: the old login stops, the new one is what everyone reads.
 		const second: string[] = [];
 		await a.begin(accountId, "xai", waiting(second));
 		const third: string[] = [];

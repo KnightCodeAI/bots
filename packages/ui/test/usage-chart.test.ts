@@ -1,4 +1,3 @@
-// The usage card's sums: the 14 days ending today, the last week against the one before, and round guide steps.
 import { describe, expect, it } from "vitest";
 import { guideStep, lastDays, weekBadge, weekChange } from "../src/features/usage/UsageChart.tsx";
 

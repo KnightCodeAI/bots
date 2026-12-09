@@ -1,9 +1,7 @@
-// A long app result is cut where the bot can see it was, kept whole for a day, and read on with read_result.
 import type { Sql } from "@bots/ports";
 import { expect, it } from "vitest";
 import { readKeptResult, RESULT_KEEP_MS, RESULT_SHOWN, shownResult } from "../src/connectors/index.ts";
 
-/** Just the bot_meta queries the module makes, over a map. */
 function metaSql(): { sql: Sql; rows: Map<string, string> } {
 	const rows = new Map<string, string>();
 	const sql = {

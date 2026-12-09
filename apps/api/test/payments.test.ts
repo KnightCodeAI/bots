@@ -1,10 +1,3 @@
-// Payments and bank data, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL), the Stripe emulator and the
-// Plaid emulator: a purchase's passkey (another approval's, an unknown key, a replay), the bot's limits refusing before
-// any card, a purchase confirmed with the owner's passkey drawing on the wallet they linked, identical purchases with
-// their own challenges and limits holding across approvals waiting together, buy and bank_accounts offered only where
-// payments and bank data are, Stripe's wallet link, bank links refused without balance and listed once linked, their
-// monthly fee, and deletion removing them. The card is fetched from the provider by the id the approving process
-// stored, here in another process than the one that issued it, and only the bridge sees it.
 import {
 	acquireComputer,
 	type BotActionsConfig,
@@ -53,14 +46,12 @@ describe.skipIf(!testServerUrl)("payments", () => {
 	let plaid: Awaited<ReturnType<typeof startPlaid>>;
 	let actions: BotActionsConfig;
 	let computers: BotComputersConfig;
-	/** The one fake machine every computer here runs on. */
 	const machine = new FakeComputerProvider();
 
 	beforeAll(async () => {
 		harness = await openApiHarness();
 		stripe = await createEmulator({ service: "stripe", port: 0, seed: { stripe: {} } } as never);
 		plaid = await startPlaid();
-		// Test mode's payments: each approved purchase gets its own single-use test card, and nothing is charged.
 		started = await harness.start({
 			idleMs: 30_000,
 			payments: { stripe: { secretKey: STRIPE_KEY, apiUrl: stripe.url, testPayments: true, paymentsCountries: "US" }, bank: new PlaidClient({ ...PLAID_TEST, apiUrl: plaid.url }) },
@@ -82,7 +73,6 @@ describe.skipIf(!testServerUrl)("payments", () => {
 
 	const inAccount = <T>(accountId: string, work: (sql: Sql) => Promise<T>) => scopedDatabase(pool).account(accountId, work);
 	const finance = () => ({ database: scopedDatabase(pool), kek: started.composition.kek, bank: new PlaidClient({ ...PLAID_TEST, apiUrl: plaid.url }) });
-	/** An account in `country` with a bot, and a passkey stored as the account's. */
 	const account = async (name: string, country = "US") => {
 		await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ byBot: { [name]: "ok" } }) });
 		const made = await accountWithBot(front, name);
@@ -91,7 +81,6 @@ describe.skipIf(!testServerUrl)("payments", () => {
 		await harness.database.query("INSERT INTO passkeys (id, account_id, public_key, counter, created_at) VALUES ($1, $2, $3, 0, $4)", [passkey.id, made.accountId, Buffer.from(passkey.publicKey), Date.now()]);
 		return { ...made, passkey };
 	};
-	/** The bot's buy tool, as its extension holds it. */
 	const buy = (accountId: string, botId: string) => {
 		const tool = buyTool({
 			spendCheck: (amount) => inAccount(accountId, (sql) => checkLimits(sql, botId, amount)),
@@ -104,7 +93,6 @@ describe.skipIf(!testServerUrl)("payments", () => {
 	};
 	const pending = async (client: Browser, botId: string) =>
 		((await (await client.post("/api/approvals", { botId })).json()) as { approvals: Approval[] }).approvals.filter((approval) => approval.state === "pending");
-	/** Allows `approval`, confirmed with `passkey` (or with none). */
 	const allow = async (client: Browser, approval: Approval, passkey?: TestPasskey) =>
 		(
 			(await (
@@ -120,17 +108,13 @@ describe.skipIf(!testServerUrl)("payments", () => {
 		const { accountId, passkey } = await account("Signer");
 		const database = scopedDatabase(pool);
 		const check = (digest: string, assertion: unknown) => verifySpend(database, harness.origin, accountId, digest, assertion);
-		// Made for a different approval: refused before any key is looked up.
 		expect(await check("digest-of-this-purchase", await passkey.assert(spendChallenge("digest-of-another"), harness.origin))).toBe(false);
-		// The right challenge from a passkey the account does not have.
 		const stranger = await testPasskey();
 		expect(await check("digest-of-this-purchase", await stranger.assert(spendChallenge("digest-of-this-purchase"), harness.origin))).toBe(false);
 		expect(await check("d", { id: passkey.id, response: { clientDataJSON: "not json" } })).toBe(false);
-		// The account's own passkey for this approval: confirmed once; the same assertion again is a replay.
 		const assertion = await passkey.assert(spendChallenge("digest-of-this-purchase"), harness.origin);
 		expect(await check("digest-of-this-purchase", assertion)).toBe(true);
 		expect(await check("digest-of-this-purchase", assertion)).toBe(false);
-		// Made on another site: refused.
 		expect(await check("digest-of-this-purchase", await passkey.assert(spendChallenge("digest-of-this-purchase"), "https://phish.example"))).toBe(false);
 	}, 60_000);
 
@@ -151,7 +135,6 @@ describe.skipIf(!testServerUrl)("payments", () => {
 		expect((await buy(accountId, bot.id)({ merchant: "Shop", amount: 2_500, currency: "usd", item: "Desk lamp" })).text).toMatch(/passkey/);
 		const [card] = await pending(client, bot.id);
 		expect(card!.action.spend).toEqual({ merchant: "Shop", amount: 25, currency: "USD", item: "Desk lamp" });
-		// Allowed without the passkey: refused, and still waiting.
 		expect(await allow(client, card!)).toBe("revoked");
 		expect(await purchases(bot.id)).toEqual([]);
 		expect(await allow(client, card!, passkey)).toBe("ok");
@@ -172,9 +155,7 @@ describe.skipIf(!testServerUrl)("payments", () => {
 		try {
 			const asked = await buy(accountId, bot.id)({ merchant: "Shop", amount: 2_500, currency: "usd", item: "Desk lamp" });
 			const [card] = await pending(client, bot.id);
-			// Approved through the server: the server's process issues the credential and keeps only its id.
 			expect(await allow(client, card!, passkey)).toBe("ok");
-			// The bot's step runs here, another process: fill_card fetches the card from the provider by that id.
 			const payments = { stripe: { secretKey: STRIPE_KEY, apiUrl: stripe.url, testPayments: true, paymentsCountries: "US" }, appOrigin: front };
 			const held = await acquireComputer(computers, accountId, bot.id, "run");
 			expect(held).toMatchObject({ holdId: expect.any(String) });
@@ -188,14 +169,12 @@ describe.skipIf(!testServerUrl)("payments", () => {
 			};
 			const filled = await run({ approvalId: card!.id, ref: "17", field: "number" });
 			expect(filled).toEqual({ text: "Filled the card's number for Shop.", isError: false });
-			// Another approval's id, or none: no card.
 			expect((await run({ approvalId: "appr_other", ref: "17", field: "number" })).isError).toBe(true);
 			for (const text of [asked.text, filled.text, ...logged]) expect(text).not.toContain(CARD);
 			const stored = await harness.database.query("SELECT row_to_json(p)::text AS row FROM purchases p WHERE bot_id = $1", [bot.id]);
 			expect(stored.rows).toHaveLength(1);
 			expect(stored.rows[0].row).not.toContain(CARD);
 			expect(stored.rows[0].row).toMatch(/"credential_id":"tc_/);
-			// The number went only to the bridge, as a masked fill.
 			expect(machine.browserRequests.filter((request) => request.action === "fill")).toEqual([{ action: "fill", ref: "17", secret: CARD }]);
 		} finally {
 			Object.assign(console, originals);
@@ -210,12 +189,10 @@ describe.skipIf(!testServerUrl)("payments", () => {
 		await buy(accountId, bot.id)(order);
 		await buy(accountId, bot.id)(order);
 		const [first, second] = await pending(client, bot.id);
-		// The same purchase twice: two challenges, so one passkey assertion cannot confirm both.
 		expect(first!.digest).not.toBe(second!.digest);
 		expect(spendChallenge(first!.digest)).not.toBe(spendChallenge(second!.digest));
 		const forFirst = await passkey.assert(spendChallenge(first!.digest), harness.origin);
 		expect((await (await client.post(`/api/approvals/${second!.id}`, { decision: "allow", passkey: forFirst })).json()) as { result: string }).toEqual(expect.objectContaining({ result: "revoked" }));
-		// Both allowed: only the first fits the monthly limit when its credential is issued.
 		expect(await allow(client, first!, passkey)).toBe("ok");
 		await allow(client, second!, passkey);
 		expect(await purchases(bot.id)).toEqual([{ item: "Chair" }]);
@@ -260,10 +237,8 @@ describe.skipIf(!testServerUrl)("payments", () => {
 			["Everyday Checking", "0042", 1520.35, "bank"],
 			["Rewards Card", "9911", 245.1, "card"],
 		]);
-		// The token is kept sealed, never in the clear.
 		const { rows } = await harness.database.query<{ sealed_token: string }>("SELECT sealed_token FROM bank_links WHERE account_id = $1", [rich.accountId]);
 		expect(rows[0]!.sealed_token).not.toContain("access-rich");
-		// Deleting the account removes the link at Plaid first.
 		const deleted = (await (await fetch(`${front}/__dev/delete`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ accountId: rich.accountId }) })).json()) as { revoked: { plaid: number } };
 		expect(deleted.revoked.plaid).toBe(1);
 		await expect(new PlaidClient({ ...PLAID_TEST, apiUrl: plaid.url }).accounts("access-rich")).rejects.toThrow(/400/);
@@ -277,13 +252,10 @@ describe.skipIf(!testServerUrl)("payments", () => {
 		const credits = async () => (await inAccount(accountId, (sql) => balance(sql, accountId))).credits;
 		expect(await credits()).toBe(monthly);
 		const day = 24 * 3600_000;
-		// A month on: the second month is paid.
 		await renewBankLinks(finance(), accountId, Date.now() + 31 * day);
 		expect(await credits()).toBe(0);
-		// Another month on, nothing left: unpaid, still linked during the grace, and the owner told.
 		await renewBankLinks(finance(), accountId, Date.now() + 61 * day);
 		expect(await bankAccounts(finance(), accountId)).toHaveLength(2);
-		// Seven days later: removed here and at Plaid.
 		expect(await renewBankLinks(finance(), accountId, Date.now() + 69 * day)).toBeUndefined();
 		expect(await bankAccounts(finance(), accountId)).toEqual([]);
 		await expect(new PlaidClient({ ...PLAID_TEST, apiUrl: plaid.url }).accounts("access-monthly")).rejects.toThrow(/400/);

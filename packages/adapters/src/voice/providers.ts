@@ -1,7 +1,3 @@
-// The speech services a bot can speak (and some can hear) with, each with the owner's own key: OpenAI, ElevenLabs,
-// Deepgram, Cartesia, Gemini, Grok and Fish Audio. Each checks a key before it is kept, lists its voices, and turns
-// words into audio; the page's own default, this computer's voice, needs none of them. Keys stay on the server.
-
 export type SpeechProviderId = "openai" | "elevenlabs" | "deepgram" | "cartesia" | "gemini" | "grok" | "fish";
 export const SPEECH_PROVIDERS: readonly SpeechProviderId[] = [
 	"openai",
@@ -26,17 +22,13 @@ export interface SpeechVoice {
 export interface SpeechProvider {
 	id: SpeechProviderId;
 	name: string;
-	/** Where the key is kept in the account's credentials (shared with the model provider of the same name). */
 	credential: string;
-	/** True, or why the key is refused, in words. */
 	check(key: string): Promise<true | string>;
 	voices(key: string): Promise<SpeechVoice[]>;
 	speak(key: string, text: string, voice: string | undefined, speed: number | undefined): Promise<SpokenAudio>;
-	/** The words of a clip, for the services that hear. */
 	hear?(key: string, audio: Uint8Array, mime: string, language: string | undefined): Promise<string>;
 }
 
-/** Each service's address; `test` sends every one to a stand-in. */
 export interface SpeechBases {
 	test?: string;
 }
@@ -44,7 +36,6 @@ export interface SpeechBases {
 const TIMEOUT = 60_000;
 const CARTESIA_VERSION = "2026-08-14";
 
-/** A cheap authenticated read: true when the key is genuine, else why not. */
 async function verify(service: string, url: string, headers: Record<string, string>, accepts: number[] = []) {
 	const response = await fetch(url, { headers, redirect: "error", signal: AbortSignal.timeout(20_000) }).catch(
 		() => undefined,
@@ -75,10 +66,8 @@ async function audioOf(service: string, response: Response, mime = "audio/mpeg")
 	return { bytes, mime };
 }
 
-/** The most text Deepgram says in one request. */
 const DEEPGRAM_MAX_CHARS = 2_000;
 
-/** `text` in parts of at most `max` characters, each ending at a sentence (or else a space) where one is near. */
 export function pieces(text: string, max: number): string[] {
 	const out: string[] = [];
 	let rest = text.trim();
@@ -117,7 +106,6 @@ const language = (tag: string | undefined) => {
 	return code && /^[a-z]{2,3}$/.test(code) ? code : undefined;
 };
 
-/** OpenAI's voices; the first is the default. */
 export const OPENAI_VOICES = [
 	"marin",
 	"cedar",
@@ -209,7 +197,6 @@ const GEMINI_VOICES = [
 	"Sulafat",
 ];
 
-/** Every speech service, its addresses from `bases`. */
 export function speechProviders(bases: SpeechBases = {}): Record<SpeechProviderId, SpeechProvider> {
 	const at = (real: string) => bases.test ?? real;
 	const openai = at("https://api.openai.com/v1");
@@ -271,7 +258,6 @@ export function speechProviders(bases: SpeechBases = {}): Record<SpeechProviderI
 							body: JSON.stringify({
 								text,
 								model_id: "eleven_flash_v2_5",
-								// ElevenLabs takes 0.7 to 1.2.
 								...(speed ? { voice_settings: { speed: Math.min(1.2, Math.max(0.7, speed)) } } : {}),
 							}),
 							signal: AbortSignal.timeout(TIMEOUT),
@@ -303,7 +289,6 @@ export function speechProviders(bases: SpeechBases = {}): Record<SpeechProviderI
 			// Deepgram answers 403 for a genuine key whose role cannot read its own details: only 401 is a wrong key.
 			check: (key) => verify("Deepgram", `${deepgram}/auth/token`, { authorization: `Token ${key}` }, [403]),
 			voices: async () => DEEPGRAM_VOICES.map((name) => ({ id: `aura-2-${name}-en`, name: titled(name) })),
-			// Deepgram takes at most 2,000 characters a request: a longer text is said in parts, whose MP3s play as one.
 			speak: async (key, text, voice) => {
 				const model = voice && /^aura-(?:2-)?[a-z]+-[a-z]{2}$/.test(voice) ? voice : "aura-2-thalia-en";
 				const parts: SpokenAudio[] = [];
@@ -475,7 +460,6 @@ export function speechProviders(bases: SpeechBases = {}): Record<SpeechProviderI
 				const body = (await response.json().catch(() => ({}))) as {
 					items?: { _id?: string; title?: string; type?: string; state?: string }[];
 				};
-				// Only trained speech models can speak.
 				return (body.items ?? []).flatMap((item) =>
 					item._id && item.type === "tts" && item.state === "trained"
 						? [{ id: item._id, name: item.title?.trim() || "Voice" }]

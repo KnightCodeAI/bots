@@ -1,4 +1,3 @@
-// The "/" menu in a bot's chat starts with the built-in commands; /setup and /learn go to the bot as what they mean.
 import { expect, test } from "./fixtures.ts";
 
 test("lists /setup and /learn before the skills, and sends what each means", async ({ page }) => {

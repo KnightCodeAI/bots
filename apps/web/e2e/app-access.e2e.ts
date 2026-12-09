@@ -1,4 +1,3 @@
-// A bot's connected-app access is an explicit owner setting, saved without granting other apps.
 import { expect, test } from "./fixtures.ts";
 
 test("enables a connected app for one bot and keeps the selection after reopening settings", async ({ page }) => {

@@ -1,4 +1,3 @@
-// packages/protocol/test/protocol.test.ts
 import { describe, expect, it } from "vitest";
 import { AVATAR_SHAPES, decodeFrame, encodeFrame, parseRecipe, ROUTES } from "../src/index.ts";
 

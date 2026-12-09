@@ -1,9 +1,3 @@
-// The bot's vault tools: it lists the owner's credentials by name, asks for one with a protected secret-request card
-// (its value goes straight to the vault), makes a login for a new account, forgets one, and calls an API with one
-// injected server-side. A credentialed write is an action (`vault.call`): approved like any other, then sent by its
-// adapter in whichever process delivers it. What the service answers is outside text, marked on the run that reads it.
-// The result of a call the bot waits on reaches it through this process's map, and an approved one's as a note, as the
-// connectors' do.
 import type { WriteAdapter } from "@bots/core/actions";
 import { gateMessage } from "@bots/core/actions";
 import { gate, isOutside, markOutside } from "@bots/core/approvals";
@@ -26,10 +20,8 @@ import { publicOnlyFetch } from "../network/public-fetch.ts";
 import { type BotActionsConfig, gateContext, RUN_KEY } from "./actions.ts";
 import { ownerWaits } from "./owner-cards.ts";
 
-/** Results of credentialed writes the bot waits on in this process, by action id. */
 const results = new Map<string, { ok: boolean; text: string }>();
 
-/** The vault tools of one bot. */
 export function botVaultTools(actions: BotActionsConfig, accountId: string, botId: string): ToolRegistration[] {
 	const { database, kek } = actions;
 	const inAccount = <T>(work: (sql: Sql) => Promise<T>) => database.account(accountId, work);
@@ -38,7 +30,6 @@ export function botVaultTools(actions: BotActionsConfig, accountId: string, botI
 		list: () => inAccount((sql) => vaultList(sql)),
 		reveal: (id) => inAccount((sql) => vaultReveal(sql, kek, accountId, id, "inject")),
 		forget: (id) => inAccount((sql) => vaultDelete(sql, accountId, id)),
-		// A login made while outside text is in play would let a web page plant credentials: not then.
 		put: (input) =>
 			inAccount(async (sql) => {
 				if (await isOutside(sql, botId, RUN_KEY))
@@ -47,9 +38,7 @@ export function botVaultTools(actions: BotActionsConfig, accountId: string, botI
 			}),
 		request: async (input) => {
 			const title = `Add ${input.name} for ${input.origin}`;
-			// A protected card in the chat (the value goes straight to the vault), and the inbox points at it.
 			await inAccount(async (sql) => {
-				// A sign-in offers the logins already saved for the site, by name, so the owner can pick one.
 				const site = (() => {
 					try {
 						return new URL(input.origin).origin;
@@ -83,8 +72,6 @@ export function botVaultTools(actions: BotActionsConfig, accountId: string, botI
 			await ownerWaits(actions, accountId, botId, title, false);
 		},
 		allowSite: async (item, origin) => {
-			// Always the owner's to decide, in any approval mode: a page the bot chose must not receive a password saved
-			// for another site unless they say so.
 			const result = await gate(
 				gateContext(actions, accountId, botId),
 				{
@@ -125,10 +112,8 @@ export function botVaultTools(actions: BotActionsConfig, accountId: string, botI
 	});
 }
 
-/** The action that lets a saved login fill on another site, once the owner allowed it on its card. */
 export const ALLOW_SITE_ACTION = "vault.allow_site";
 
-/** vault.allow_site's delivery: the login's list of other sites gains the one the owner allowed. */
 export function vaultAllowSiteAdapter(actions: BotActionsConfig, accountId: string, botId: string): WriteAdapter {
 	return {
 		id: ALLOW_SITE_ACTION,
@@ -154,7 +139,6 @@ export function vaultAllowSiteAdapter(actions: BotActionsConfig, accountId: stri
 	};
 }
 
-/** vault.call's delivery: a write may or may not have landed when the answer is lost, so it is never repeated blindly. */
 export function vaultCallAdapter(actions: BotActionsConfig, accountId: string, botId: string): WriteAdapter {
 	return {
 		id: "vault.call",
@@ -171,7 +155,6 @@ export function vaultCallAdapter(actions: BotActionsConfig, accountId: string, b
 			});
 			if (!sent) return { ok: false, error: "The credential is gone or is for another origin." };
 			const result = await callWithSecret(sent.item, sent.value, request, localOrigins, transport);
-			// What the service answered is outside text: the run that reads it is marked.
 			await actions.database.account(accountId, (sql) => markOutside(sql, accountId, botId, RUN_KEY, "web"));
 			if (action.approvalId)
 				await actions.tellBot?.(
@@ -186,7 +169,6 @@ export function vaultCallAdapter(actions: BotActionsConfig, accountId: string, b
 	};
 }
 
-/** Where credentialed calls may go: public addresses only, and a development server's own local services. */
 function network(actions: BotActionsConfig): { localOrigins: string[]; transport: FetchPolicy["fetch"] } {
 	const localOrigins = [...(actions.devVaultOrigins ?? [])];
 	return {

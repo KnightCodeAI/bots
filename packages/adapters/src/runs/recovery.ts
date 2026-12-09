@@ -1,11 +1,7 @@
-// Recovery, the slow safety net: at start and every 30 s a worker finds bots whose harness has live work (a task not
-// terminal) but whose lease nobody holds, which means the process running them died, and wakes them. Normal work
-// never waits for this: it starts where it is created.
 import { asSystem } from "@bots/db";
 import type pg from "pg";
 import type { BotRunner } from "./runner.ts";
 
-/** The bots to wake: live durable tasks, no live lease. Read in the system scope, as it spans every account. */
 export async function botsToRecover(pool: pg.Pool, limit = 100): Promise<{ botId: string; accountId: string }[]> {
 	const { rows } = await asSystem(pool, "recovery scan", (db) =>
 		db.query<{ storage_key: string; account_id: string }>(
@@ -20,7 +16,6 @@ export async function botsToRecover(pool: pg.Pool, limit = 100): Promise<{ botId
 	return rows.map((row) => ({ botId: row.storage_key.slice("bot:".length), accountId: row.account_id }));
 }
 
-/** Wakes every bot found by `botsToRecover`. Returns the ones this process took. */
 export async function recoverBots(pool: pg.Pool, runner: BotRunner): Promise<string[]> {
 	const taken: string[] = [];
 	for (const { botId, accountId } of await botsToRecover(pool)) {
@@ -33,7 +28,6 @@ export async function recoverBots(pool: pg.Pool, runner: BotRunner): Promise<str
 	return taken;
 }
 
-/** Runs `recoverBots` now and every `everyMs` (30 s) until stopped. */
 export function startRecovery(pool: pg.Pool, runner: BotRunner, everyMs = 30_000): () => void {
 	let stopped = false;
 	let timer: ReturnType<typeof setTimeout> | undefined;

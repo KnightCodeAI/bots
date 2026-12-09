@@ -1,12 +1,9 @@
-// Teach a task in the full view (measured from the reference): before recording, a banner offers Start recording;
-// while recording, a bar says the bot is watching, with Stop & save (the elapsed time) and Discard.
 import { X } from "../../primitives/icons/index.ts";
 import { useEffect, useState } from "react";
 import { RecordMark } from "../chat/Composer.tsx";
 import { useStore } from "../../client/store.ts";
 import { recordingTime, startRecording, stopRecording } from "./teach.ts";
 
-/** The banner before recording. */
 export function TeachBanner({
 	botId,
 	name,
@@ -46,7 +43,6 @@ export function TeachBanner({
 	);
 }
 
-/** The bar while recording; Stop & save drafts the skill into the chat and closes the full view. */
 export function RecordingBar({ startedAt, name, onSaved }: { startedAt: number; name: string; onSaved: () => void }) {
 	const store = useStore();
 	const time = useElapsed(startedAt);
@@ -81,7 +77,6 @@ export function RecordingBar({ startedAt, name, onSaved }: { startedAt: number; 
 	);
 }
 
-/** m:ss since `startedAt`, ticking each second. */
 export function useElapsed(startedAt: number): string {
 	const [now, setNow] = useState(() => Date.now());
 	useEffect(() => {

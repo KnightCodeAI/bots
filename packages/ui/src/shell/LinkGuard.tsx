@@ -1,6 +1,3 @@
-// "Ask before opening links": with the preference on, a link to another site shows where it goes first. Bots write
-// links from what they read on the web, so the address is shown in full, its site picked out, and the tricks a
-// misleading link uses (no HTTPS, look-alike letters, a fake site before an @) are named.
 import { useEffect, useState } from "react";
 import { ArrowUpRight, Check, Copy, Globe, TriangleAlert } from "../primitives/icons/index.ts";
 import { getPrefs, setPref } from "../framework/prefs.ts";
@@ -9,7 +6,6 @@ import { Checkbox } from "../primitives/Checkbox.tsx";
 import { Dialog } from "../primitives/Dialog.tsx";
 import { IconButton } from "../primitives/IconButton.tsx";
 
-/** The outside address a click would open, if it is one. */
 export function outsideLink(target: EventTarget | null, origin: string): URL | undefined {
 	const anchor = target instanceof Element ? target.closest("a[href]") : null;
 	if (!anchor) return undefined;
@@ -21,7 +17,6 @@ export function outsideLink(target: EventTarget | null, origin: string): URL | u
 	}
 }
 
-/** What about the address deserves a second look, in the order it is shown. */
 export function linkWarnings(url: URL): string[] {
 	const warnings: string[] = [];
 	if (url.username) warnings.push(`The part before "@" is not the site. This link opens ${url.hostname}.`);
@@ -43,7 +38,6 @@ export function LinkGuard() {
 			event.stopPropagation();
 			setUrl(link);
 		};
-		// Capture: before the link, or a handler on it, acts.
 		document.addEventListener("click", onClick, true);
 		document.addEventListener("auxclick", onClick, true);
 		return () => {
@@ -139,7 +133,6 @@ function LinkGuardDialog({ url, onClose }: { url: URL; onClose: () => void }) {
 	);
 }
 
-/** The site's icon from the server, on a tile; a globe when it has none. */
 function SiteTile({ host }: { host: string }) {
 	const [failed, setFailed] = useState(false);
 	return (

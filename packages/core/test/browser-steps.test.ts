@@ -1,5 +1,3 @@
-// Several browser steps in one call: they run in order on the page the bot saw, stop at the first that fails or once
-// the page's address changes, and end with one look at the page. Refs written as a snapshot line still name the element.
 import { describe, expect, it } from "vitest";
 import { computerActionShown } from "../src/approvals/computer-check.ts";
 import {
@@ -11,7 +9,6 @@ import {
 	refOf,
 } from "../src/computers/browser-tools.ts";
 
-/** A page at `url` whose acts follow `answers` (by ref), recording each request. */
 function page(url: string, answers: Record<string, BrowserResult> = {}) {
 	const requests: BrowserRequest[] = [];
 	let at = url;

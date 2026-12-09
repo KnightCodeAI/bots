@@ -1,10 +1,8 @@
-// Every saved version of a bot's instructions, newest first, with who changed it; any version can be restored.
 import type { Bot } from "@bots/protocol";
 import { Button } from "../../primitives/Button.tsx";
 import { BOTS, type BotList, useBots, useResource, useStore } from "../../client/store.ts";
 import { formatDay } from "../../framework/time.ts";
 
-/** The version list. Restoring saves a new version with the old text. */
 export function InstructionsHistory({ bot }: { bot: Bot }) {
 	const store = useStore();
 	const { data: bots } = useBots();

@@ -1,12 +1,6 @@
-// Tailscale: a bot's cloud computer can join the owner's tailnet to reach their machines, and use an exit node so its
-// traffic leaves from the owner's network. It joins with a single-use, ephemeral, pre-authorized key tagged for bots
-// (the node disappears when the computer stops), and runs tailscaled in userspace mode; Chrome and the shell reach the
-// tailnet through tailscaled's local SOCKS5 and HTTP proxy.
-
 export const BOT_TAG = "tag:knightcode-bot";
 export const LOCAL_PROXY = "localhost:1055";
 
-/** A single-use ephemeral key for one computer start, from the owner's Tailscale API access token. */
 export async function ephemeralKey(input: {
 	apiToken: string;
 	tailnet?: string;
@@ -34,7 +28,6 @@ export async function ephemeralKey(input: {
 
 const quote = (value: string) => `'${value.replace(/'/g, `'\\''`)}'`;
 
-/** The setup script that joins the tailnet (and uses `exitNode`, when given) on the computer. */
 export function joinScript(input: { key: string; hostname: string; exitNode?: string }): string {
 	return [
 		`tailscaled --tun=userspace-networking --socks5-server=${LOCAL_PROXY} --outbound-http-proxy-listen=${LOCAL_PROXY} --state=mem: &`,

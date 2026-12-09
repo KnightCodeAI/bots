@@ -1,13 +1,7 @@
-// How each bot's Chrome starts. One persistent profile per bot, never shared; one fingerprint per profile (a fixed
-// window, language and time zone, matched to the exit address when one is set); WebRTC only through the proxy; QUIC off
-// when proxied, so every connection takes the proxy; the debugging port on loopback only.
-
 export interface ChromeOptions {
 	profileDir: string;
 	debugPort: number;
-	/** BCP 47, matched to the exit address; default en-US. */
 	language?: string;
-	/** A proxy URL when the bot's traffic goes through the user's home connection or Tailscale. */
 	proxy?: string;
 }
 

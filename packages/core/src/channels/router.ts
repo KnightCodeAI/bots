@@ -1,10 +1,3 @@
-// Which of an account's bots a message in one of its shared chats is for. A chat app or the account's mail address is
-// linked once per account, not once per bot, so each message is routed: a chat the owner pinned goes to its bot; a
-// message that names a bot ("@Ada", "Ada, ...") goes to it; anything else is read by the router model against what each
-// bot is for, the apps it can use, and who the owner was talking to. The router never decides by guessing: an answer
-// that does not parse, names no bot of the account, is unsure, fails or takes too long stays with the bot of a
-// conversation still going on, else lands on the account's main bot, and says why in the log. The model call is
-// injected, so the decision is a plain function the tests drive without a network.
 import type { ModelRef } from "@bots/protocol";
 import type { Database, Sql } from "@bots/ports";
 import { AccountState } from "../account/state.ts";
@@ -13,41 +6,31 @@ import { SettingsStore } from "../bots/settings.ts";
 import type { ChannelLink, StoredLink } from "./contract.ts";
 import { noteRouted } from "./linking.ts";
 
-/** A message this soon after the chat's last one carries on its conversation, unless the router places it elsewhere. */
 export const FOLLOW_UP_MS = 2 * 60_000;
-/** Below this the router's pick is a guess, and a guess goes to the main bot instead. */
 export const ROUTER_MIN_CONFIDENCE = 0.6;
-/** The router's answer is not waited on longer than this. */
 export const ROUTER_TIMEOUT_MS = 8_000;
-/** At most this much of a message is shown to the router. */
 const ROUTER_TEXT_MAX = 2_000;
 
-/** One call to the router model: system and user text in, its text out. May throw; the router absorbs it. */
 export type RouteJudge = (accountId: string, model: ModelRef, system: string, user: string) => Promise<string>;
 
-/** A bot a message may be for. */
 export interface RouteCandidate {
 	id: string;
 	name: string;
 	purpose?: string;
-	/** The apps it can use, by id: a hint for the router, never a filter. */
 	apps: string[];
 	paused: boolean;
 	main: boolean;
 	manager: boolean;
 }
 
-/** How a message found its bot. */
 export type RouteHow = "pinned" | "named" | "follow-up" | "router" | "only" | "main";
 
 export interface RoutePick {
 	botId: string;
 	how: RouteHow;
-	/** For `main`: why the router did not decide (unreachable, unparsed, off-roster, unsure). */
 	undecided?: string;
 }
 
-/** The account's bots a message may be for: every bot not archived, in sidebar order. */
 export async function routeCandidates(sql: Sql, accountId: string): Promise<RouteCandidate[]> {
 	const sidebar = await new AccountState(sql, accountId).sidebar();
 	const out: RouteCandidate[] = [];
@@ -68,7 +51,6 @@ export async function routeCandidates(sql: Sql, accountId: string): Promise<Rout
 	return out;
 }
 
-/** The bot a message goes to when nothing else decides: the main bot, else a Chief of Staff, else the first awake. */
 export function mainBot(candidates: readonly RouteCandidate[]): RouteCandidate | undefined {
 	const awake = candidates.filter((bot) => !bot.paused);
 	return (
@@ -82,10 +64,6 @@ export function mainBot(candidates: readonly RouteCandidate[]): RouteCandidate |
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/**
- * The bot a message names: "@Ada" anywhere, or "Ada," / "Ada:" / "Hey Ada," at its start. Undefined unless exactly
- * one bot is named; a name inside a longer named one ("Al" in "Alex") gives way to it.
- */
 export function namedBot(text: string, candidates: readonly RouteCandidate[]): RouteCandidate | undefined {
 	const named = candidates.filter((bot) => {
 		const name = escape(bot.name.trim());
@@ -106,7 +84,6 @@ export function namedBot(text: string, candidates: readonly RouteCandidate[]): R
 	return longest.length === 1 ? longest[0] : undefined;
 }
 
-/** What the router reads: the bots, who the chat was talking to, and the message. */
 export function routerPrompt(
 	candidates: readonly RouteCandidate[],
 	text: string,
@@ -149,7 +126,6 @@ export function routerPrompt(
 	return { system, user };
 }
 
-/** The bot the router's answer names with enough confidence, or why it does not. */
 export function routerAnswer(
 	answer: string,
 	candidates: readonly RouteCandidate[],
@@ -163,9 +139,7 @@ export function routerAnswer(
 		return { undecided: "unparsed" };
 	}
 	const said = typeof parsed.bot === "string" ? parsed.bot.trim() : "";
-	// No pick at all is the router saying it is not sure.
 	if (!said) return { undecided: "unsure" };
-	// The id, or the bot's name when the model gave that instead; anything else is never acted on.
 	const bot =
 		candidates.find((one) => one.id === said) ??
 		candidates.find((one) => one.name.toLowerCase() === said.toLowerCase());
@@ -174,16 +148,11 @@ export function routerAnswer(
 	return confidence >= ROUTER_MIN_CONFIDENCE ? { bot } : { undecided: "unsure" };
 }
 
-/** The model the router runs on: the owner's Routing helper, else the main bot's own model. */
 async function routerModel(sql: Sql, accountId: string, main: RouteCandidate): Promise<ModelRef | undefined> {
 	const chosen = (await new AccountState(sql, accountId).profile()).helperModels.router;
 	return chosen ?? (await botModel(sql, main.id));
 }
 
-/**
- * The bot a message in a chat of `accountId` is for. `last` is the bot the chat was talking to and when; `ask`
- * false skips the router (mail from a stranger must not spend the owner's money), landing on the main bot.
- */
 export async function pickBot(
 	database: Database,
 	judge: RouteJudge | undefined,
@@ -204,13 +173,9 @@ export async function pickBot(
 	});
 	const main = mainBot(candidates);
 	if (!main) return undefined;
-	// Naming a bot always wins, even a paused one: it answers that it is paused.
 	const named = namedBot(input.text, candidates);
 	if (named) return { botId: named.id, how: "named" };
 	const lastBot = input.last && candidates.find((bot) => bot.id === input.last!.botId);
-	// A conversation going on: what the router is not sure of stays with the bot the owner is talking to. A change of
-	// subject still goes where it belongs (found live: "plan my week" right after a code question stayed with the
-	// reviewer).
 	const recent = lastBot && input.last && now - input.last.at < FOLLOW_UP_MS ? lastBot : undefined;
 	const unsure = (undecided: string): RoutePick =>
 		recent ? { botId: recent.id, how: "follow-up", undecided } : { botId: main.id, how: "main", undecided };
@@ -243,10 +208,6 @@ export async function pickBot(
 	return unsure(decided.undecided);
 }
 
-/**
- * A linked chat's message as a link to the bot it is for: the pinned bot, or the routed one (remembered as the bot
- * the chat is talking to). Undefined when the account has no bot.
- */
 export async function routeChat(
 	database: Database,
 	judge: RouteJudge | undefined,
@@ -275,7 +236,6 @@ export async function routeChat(
 		botId: pick.botId,
 		mode: stored.mode,
 	};
-	// Pinned, or the only bot that can answer: nothing to remember, and no name to put on its replies.
 	if (pick.how === "pinned" || pick.how === "only") return link;
 	await database.system("chat: routed", (sql) => noteRouted(sql, stored.channel, stored.externalChat, pick.botId, now));
 	return { ...link, routed: true };

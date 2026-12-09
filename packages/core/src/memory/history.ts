@@ -1,8 +1,3 @@
-// search_history and read_history: old messages stay reachable after they leave the prompt. Results are bounded
-// excerpts with stable references ("<botId>:<entryId>"), newest first so later corrections come before what they
-// corrected. Every read checks that the reference is this bot's own message: a model-supplied id is not authorization.
-// Secrets in old messages are redacted before indexing and in every excerpt. Search is Postgres full-text search
-// (`history_search`).
 import type { Conversation, EntryId, EntryRecord } from "@knightcode/durable";
 import { AssistantEntry, defineTool, UserEntry } from "@knightcode/durable";
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
@@ -36,7 +31,6 @@ export class NotFound extends Error {
 type Message = { role?: string; content?: unknown; timestamp?: number };
 
 function messageText(entry: EntryRecord): { role: "user" | "assistant"; text: string; at: number } | undefined {
-	// A routine run's input is a user message to the model, placed as its own kind.
 	const fromUser = entry.kind === UserEntry.kind || entry.kind === ROUTINE_RUN_ENTRY;
 	if (!fromUser && entry.kind !== AssistantEntry.kind) return undefined;
 	const message = entry.model?.[0] as Message | undefined;
@@ -50,7 +44,6 @@ function messageText(entry: EntryRecord): { role: "user" | "assistant"; text: st
 						.map((block) => block.text)
 						.join("")
 				: "";
-	// Secrets never reach the index or an excerpt.
 	return {
 		role: fromUser ? "user" : "assistant",
 		text: redactSecrets(text),
@@ -69,7 +62,6 @@ function excerpt(text: string, words: string[]): string {
 	return `${start > 0 ? "…" : ""}${text.slice(start, start + EXCERPT)}${start + EXCERPT < text.length ? "…" : ""}`;
 }
 
-/** A keyword index over one bot's messages, filled lazily from the transcript. */
 export class HistoryIndex {
 	readonly #database: Database;
 	readonly #accountId: string;
@@ -83,7 +75,6 @@ export class HistoryIndex {
 		this.#conversation = conversation;
 	}
 
-	/** Indexes messages committed since the last call. */
 	async sync(): Promise<void> {
 		const root = await this.#conversation();
 		const state = await this.#database.account(this.#accountId, (sql) =>
@@ -146,7 +137,6 @@ export class HistoryIndex {
 		return rows.length > SEARCH_LIMIT ? { hits, next: String(offset + SEARCH_LIMIT) } : { hits };
 	}
 
-	/** The message `ref` names and up to 10 on either side, each bounded; "not found" for anything not this bot's. */
 	async read(args: {
 		ref: string;
 		before?: number;
@@ -192,7 +182,6 @@ export class HistoryIndex {
 
 const asOutput = (value: unknown) => ({ output: [{ type: "text" as const, text: JSON.stringify(value) }] });
 
-/** The two history tools over `history`. */
 export function historyTools(history: HistoryIndex) {
 	return [
 		defineTool({
@@ -210,7 +199,6 @@ export function historyTools(history: HistoryIndex) {
 		defineTool({
 			name: "read_history",
 			description: "Read a search_history ref with the messages around it.",
-			// Loaded through tool_search once a search found something: it costs nothing until then.
 			deferred: true,
 			parameters: obj({
 				ref: str(),

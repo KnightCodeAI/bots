@@ -1,4 +1,3 @@
-// Dropdown menus: a trigger, then items, separators and groups on a floating surface.
 import { ChevronRight } from "./icons/index.ts";
 import { DropdownMenu } from "radix-ui";
 import type { ReactElement, ReactNode } from "react";
@@ -10,16 +9,13 @@ export interface MenuProps {
 	children: ReactNode;
 	align?: "start" | "center" | "end";
 	side?: "top" | "right" | "bottom" | "left";
-	/** Accessible name of the menu. */
 	label?: string;
 	open?: boolean;
 	onOpenChange?: (open: boolean) => void;
 	className?: string;
-	/** On close focus returns to the trigger; prevent that when an item opened a panel of its own. */
 	onCloseAutoFocus?: (event: Event) => void;
 }
 
-/** A menu opened by `trigger`. */
 export function Menu({
 	trigger,
 	children,
@@ -55,15 +51,12 @@ export function Menu({
 export interface MenuItemProps {
 	children: ReactNode;
 	icon?: ReactNode;
-	/** Trailing text or icon, such as a count or a chevron. */
 	hint?: ReactNode;
 	onSelect?: () => void;
 	disabled?: boolean;
-	/** A destructive action: red label and icon. */
 	danger?: boolean;
 }
 
-/** One action in a menu. */
 export function MenuItem({ children, icon, hint, onSelect, disabled, danger }: MenuItemProps) {
 	return (
 		<DropdownMenu.Item
@@ -78,7 +71,6 @@ export function MenuItem({ children, icon, hint, onSelect, disabled, danger }: M
 	);
 }
 
-/** An item that opens a submenu beside it (Support ›). */
 export function MenuSub({ children, icon, label }: { children: ReactNode; icon?: ReactNode; label: ReactNode }) {
 	const layer = useLayer();
 	return (
@@ -99,7 +91,6 @@ export function MenuSub({ children, icon, label }: { children: ReactNode; icon?:
 	);
 }
 
-/** A hairline between groups of items. */
 export function MenuSeparator() {
 	return <DropdownMenu.Separator className="kb-menu__separator" />;
 }

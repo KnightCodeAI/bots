@@ -1,6 +1,3 @@
-// Invariants the code relies on without stating them as checks, each checked here exhaustively over a bounded domain
-// or against a brute-force oracle on seeded random inputs. The proofs, and the invariants that live in SQL, are in
-// docs/invariants.md.
 import type { CapState, Grant } from "@bots/protocol";
 import { describe, expect, it } from "vitest";
 import type { ActionIntent } from "../src/actions/actions.ts";
@@ -17,7 +14,6 @@ import { webhookEventOf } from "../src/routines/webhook.ts";
 import { signRunToken, verifyRunToken } from "../src/runs/run-token.ts";
 import { authenticatorKey } from "../src/vault/authenticator.ts";
 
-/** A seeded generator (mulberry32), so a failure names inputs that reproduce. */
 function random(seed: number) {
 	let a = seed >>> 0;
 	const next = () => {
@@ -101,7 +97,6 @@ describe("cron parsing", () => {
 				else expect(parse, `${day} ${month}`).not.toThrow();
 			}
 		expect(() => parseCron("0 0 31 2,3 *")).not.toThrow();
-		// With a weekday too, either may match, so the weekday still comes.
 		expect(() => parseCron("0 0 31 2 1")).not.toThrow();
 	});
 
@@ -114,10 +109,6 @@ describe("cron parsing", () => {
 });
 
 describe("nextFire", () => {
-	/**
-	 * The UTC oracle: minute by minute (a day at a time past days that cannot match), with its own copy of Vixie cron's
-	 * day rule, so the parser's is checked too.
-	 */
 	function bruteUtc(expression: string, after: number, horizon: number): number | undefined {
 		const cron = parseCron(expression);
 		const fields = expression.split(" ");
@@ -147,7 +138,7 @@ describe("nextFire", () => {
 			try {
 				parseCron(expression);
 			} catch {
-				continue; // a day that never comes in that month: refused, checked above
+				continue;
 			}
 			const after = Date.UTC(2026, 0, 1) + r.int(0, 365) * DAY + r.int(0, DAY - 1);
 			const expected = bruteUtc(expression, after, (8 * 365 + 3) * DAY);
@@ -335,8 +326,6 @@ describe("redactSecrets", () => {
 		"4111 1111 1111 1111",
 		"eyJhbGciOiJI.eyJzdWIiOiIx.c2lnbmF0dXJl",
 	];
-	// Glue may run straight on from a secret ("_old", "password"), but ends off a word: a secret must start on a word
-	// boundary, so that a key's prefix inside a longer word ("task-…") is not one.
 	const GLUE = [" ", "\n", "password: ", " token=", "?key=", "&token=", " https://u:", "@h ", "x ", '"', ", ", "_old "];
 
 	it("removes every known secret and is idempotent, on random mixes of secrets and text", () => {

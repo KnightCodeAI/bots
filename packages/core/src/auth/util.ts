@@ -1,5 +1,3 @@
-// Small primitives the sign-in modules share: random tokens, hashes, keyed hashes and cookies. Web Crypto only.
-
 const encoder = new TextEncoder();
 
 export function base64url(bytes: Uint8Array): string {
@@ -13,7 +11,6 @@ export function fromBase64url(text: string): Uint8Array<ArrayBuffer> {
 	return Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
 }
 
-/** `bytes` random bytes, base64url. */
 export function randomToken(bytes = 32): string {
 	return base64url(crypto.getRandomValues(new Uint8Array(bytes)));
 }
@@ -29,15 +26,10 @@ async function hmacKey(secret: string): Promise<CryptoKey> {
 	]);
 }
 
-/** HMAC-SHA-256 of `text` under `secret`, base64url. */
 export async function hmac(secret: string, text: string): Promise<string> {
 	return base64url(new Uint8Array(await crypto.subtle.sign("HMAC", await hmacKey(secret), encoder.encode(text))));
 }
 
-/**
- * Whether two secrets are equal, in time that tells nothing about either: both are hashed first, so neither a matching
- * prefix nor the length shows.
- */
 export async function safeEqual(a: string, b: string): Promise<boolean> {
 	const [x, y] = await Promise.all(
 		[a, b].map(async (value) => new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(value)))),
@@ -47,7 +39,6 @@ export async function safeEqual(a: string, b: string): Promise<boolean> {
 	return diff === 0;
 }
 
-/** Whether `signature` is the HMAC of `text`, checked in constant time by Web Crypto. */
 export async function hmacVerify(secret: string, text: string, signature: string): Promise<boolean> {
 	let bytes: Uint8Array<ArrayBuffer>;
 	try {
@@ -58,7 +49,6 @@ export async function hmacVerify(secret: string, text: string, signature: string
 	return crypto.subtle.verify("HMAC", await hmacKey(secret), bytes, encoder.encode(text));
 }
 
-/** One cookie's value from a request, or undefined. */
 export function readCookie(request: Request, name: string): string | undefined {
 	for (const part of (request.headers.get("cookie") ?? "").split(";")) {
 		const [key, ...value] = part.trim().split("=");
@@ -67,16 +57,12 @@ export function readCookie(request: Request, name: string): string | undefined {
 	return undefined;
 }
 
-/** A Set-Cookie value: always HttpOnly, Secure and SameSite=Lax. */
 export function cookie(name: string, value: string, options: { path?: string; maxAgeSeconds: number }): string {
 	return `${name}=${value}; Path=${options.path ?? "/"}; Max-Age=${options.maxAgeSeconds}; HttpOnly; Secure; SameSite=Lax`;
 }
 
-/** A path on this site to send the user back to: anything else (another origin, `//host`) becomes "/". */
 export function safeNext(next: string | null | undefined): string {
 	if (!next || !next.startsWith("/")) return "/";
-	// Checked after the URL parser has normalized it (tabs and newlines removed, backslashes turned to slashes), as a
-	// browser would read it: anything that leaves this origin goes home instead.
 	const base = "https://bots.invalid";
 	let url: URL;
 	try {
@@ -84,11 +70,9 @@ export function safeNext(next: string | null | undefined): string {
 	} catch {
 		return "/";
 	}
-	// Dot segments can leave a path that starts "//" ("/.//evil.example"), which a browser reads as another host.
 	return url.origin === base && !url.pathname.startsWith("//") ? `${url.pathname}${url.search}${url.hash}` : "/";
 }
 
-/** Constant-time comparison of two signatures. */
 export function sameSignature(a: string, b: string): boolean {
 	if (a.length !== b.length) return false;
 	let diff = 0;
@@ -96,7 +80,6 @@ export function sameSignature(a: string, b: string): boolean {
 	return diff === 0;
 }
 
-/** HMAC-SHA256 of `message`, as lowercase hex. */
 export async function hmacHex(secret: string, message: string): Promise<string> {
 	const key = await crypto.subtle.importKey(
 		"raw",

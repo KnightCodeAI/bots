@@ -1,9 +1,5 @@
-// Sends a file the owner picked: a small one in one request, a large one in parts, each part tried again on its own
-// when it fails, so a dropped connection costs one part rather than the whole file and a file past one request's
-// limit still arrives.
 import type { ApiClient, FileKind, FileRef } from "@bots/protocol";
 
-/** Files up to this size go in one request. */
 export const ONE_REQUEST_MAX = 4 * 1024 * 1024;
 const TRIES = 3;
 
@@ -20,7 +16,6 @@ async function retried<T>(work: () => Promise<T>): Promise<T> {
 		try {
 			return await work();
 		} catch (error) {
-			// A refusal (400: too large, a wrong part) will not change on a retry.
 			const status = (error as { status?: number }).status;
 			if (attempt >= TRIES || (status !== undefined && status >= 400 && status < 500)) throw error;
 			await new Promise((resolve) => setTimeout(resolve, 500 * attempt));
@@ -28,7 +23,6 @@ async function retried<T>(work: () => Promise<T>): Promise<T> {
 	}
 }
 
-/** Uploads `file`; `onProgress` hears the share sent so far, 0 to 1. */
 export async function uploadPicked(
 	api: Pick<ApiClient, "uploadFile" | "startUpload" | "uploadPart" | "finishUpload">,
 	file: Blob & { name: string },

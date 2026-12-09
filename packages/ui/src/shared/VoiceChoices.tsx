@@ -1,7 +1,3 @@
-// The bot's voice and the speech services behind it, in the Advanced tab's Voice chat group. The voice list holds this
-// computer's own voices first (the default, free, no key), then each speech service's voices once the owner added its
-// key. Each service has a row: Add key opens a field (the key is checked by the service before it is kept), Remove
-// forgets it.
 import { useEffect, useState } from "react";
 import {
 	ALL_BOTS,
@@ -20,7 +16,6 @@ import { useResource, useStore } from "../client/store.ts";
 
 const SYSTEM_DEFAULT = "system";
 
-/** This computer's voices, kept current (the browser lists them once loaded). */
 function useComputerVoices(): SpeechSynthesisVoice[] {
 	const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() =>
 		typeof speechSynthesis === "undefined" ? [] : speechSynthesis.getVoices(),
@@ -37,7 +32,6 @@ function useComputerVoices(): SpeechSynthesisVoice[] {
 
 export function VoiceChoice({ botId }: { botId: string }) {
 	useVoicePrefs(botId);
-	// The bot's own choice; unset, it takes the voice set for all bots (Settings, Voice), else this computer's.
 	const prefs = ownVoicePrefs(botId);
 	const shared = botId === ALL_BOTS ? undefined : voicePrefs(ALL_BOTS).voice;
 	const { data: status } = useResource("voice-status", (api) => api.voiceStatus({}));
@@ -54,7 +48,6 @@ export function VoiceChoice({ botId }: { botId: string }) {
 				})),
 			),
 	];
-	// A voice chosen before (a bare OpenAI name) still shows as chosen.
 	const value = !prefs.voice ? SYSTEM_DEFAULT : prefs.voice.includes(":") ? prefs.voice : `openai:${prefs.voice}`;
 	const shown = options.some((option) => option.value === value)
 		? options
@@ -70,7 +63,6 @@ export function VoiceChoice({ botId }: { botId: string }) {
 	);
 }
 
-/** One row per speech service: whether its key is added, and Add key or Remove. */
 export function VoiceServices() {
 	const store = useStore();
 	const toast = useToast();

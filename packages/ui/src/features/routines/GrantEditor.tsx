@@ -1,5 +1,3 @@
-// A routine's standing grant: which actions, on which targets, within which limits. A run started by outside text (a
-// webhook, an email, a GitHub event) may act only within it; outside text never widens it.
 import type { Grant } from "@bots/protocol";
 import { Input } from "../../primitives/Input.tsx";
 import { Checkbox } from "../../primitives/Checkbox.tsx";
@@ -10,7 +8,6 @@ const ACTIONS: [string, string][] = [
 	["email.send", "Send email"],
 ];
 
-/** The grant fields. */
 export function GrantEditor({ value, onChange }: { value: Grant; onChange: (grant: Grant) => void }) {
 	const toggle = (action: string, on: boolean) =>
 		onChange({ ...value, actions: on ? [...value.actions, action] : value.actions.filter((a) => a !== action) });

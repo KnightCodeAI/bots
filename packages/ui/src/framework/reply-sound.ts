@@ -1,5 +1,3 @@
-// A short, soft two-note sound when a bot finishes answering while the owner is not looking at that chat: the window
-// is hidden or in the background, or another chat is open (the owner's choice in Settings, General). Made on the page
 // with Web Audio; nothing is downloaded. Browsers let a page play sound only after the person has clicked or typed in
 // it, so the player is made (and woken) on the first press, not when the first reply comes in.
 import { getPrefs } from "./prefs.ts";
@@ -7,14 +5,11 @@ import { getPrefs } from "./prefs.ts";
 let context: AudioContext | undefined;
 
 function unlock(): void {
-	// Only for an owner who wants the sound: nobody else pays for a sound player on their first click.
 	if (!context && !getPrefs().replySound) return;
 	try {
 		context ??= new AudioContext();
 		if (context.state === "suspended") void context.resume();
-	} catch {
-		// No Web Audio here.
-	}
+	} catch {}
 }
 
 if (typeof window !== "undefined") {
@@ -22,7 +17,6 @@ if (typeof window !== "undefined") {
 		window.addEventListener(kind, unlock, { capture: true, passive: true });
 }
 
-/** Whether the owner is looking at `botId`'s chat right now. */
 export function watching(botId: string): boolean {
 	if (typeof document === "undefined") return false;
 	if (document.hidden || !document.hasFocus()) return false;
@@ -47,7 +41,5 @@ export function playReplySound(): void {
 			tone.start(start);
 			tone.stop(start + 0.32);
 		}
-	} catch {
-		// No sound where the page may not play one.
-	}
+	} catch {}
 }

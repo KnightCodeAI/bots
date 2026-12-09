@@ -1,9 +1,3 @@
-// MCP servers KnightCode reaches directly: the curated official servers and the ones a user adds. Each has an address
-// and a sign-in: none, a bearer token, a named header, or OAuth (discovery, client registration, PKCE, refresh).
-// Secrets and OAuth tokens are sealed in the account's credential store and never leave this object; every request goes
-// through the guarded fetch. A check connects, lists the tools and records the server's health. Servers are read in the
-// account's scope, as any process may serve the account, and every request goes through the guarded fetch with the
-// transport the host gives it (Node pins each connection to a checked address).
 import type { Credential, CredentialStore } from "@knightcode/ai";
 import type { ServerAuth, ServerHealth } from "@bots/protocol";
 import { McpAuthRequiredError } from "@knightcode/mcp";
@@ -26,15 +20,9 @@ import { mcpAppOf, PANEL_HTML_MAX, type ToolApp } from "./mcp-apps.ts";
 import type { CallToolResult } from "@knightcode/mcp";
 import { destroysByName } from "@bots/protocol";
 
-/** Each server's shared token renewal, by account, server, address and client; the oldest go past this many. */
 const renewals = new Map<string, ReturnType<typeof adaptOAuthProvider>>();
 const RENEWALS_MAX = 500;
 
-/**
- * Tokens that another caller renewed meanwhile are never thrown away: when a renewal is refused (the refresh token was
- * already used) but the stored refresh token is no longer the one this provider last read, someone else's renewal
- * succeeded, so the sign-in is kept and the next step uses the new tokens.
- */
 export class RotationSafeProvider extends McpOAuthProvider {
 	#seen: string | undefined;
 
@@ -56,30 +44,19 @@ export class RotationSafeProvider extends McpOAuthProvider {
 export interface ServerTool {
 	name: string;
 	description: string;
-	/** Marked read-only by the server; anything else counts as a write. */
 	read: boolean;
-	/**
-	 * A write that deletes or destroys something: the server says so (MCP's destructiveHint set to true, an OpenAPI
-	 * DELETE) or its name's first verb does. It asks first even when the app's writes run on their own.
-	 */
 	destructive?: boolean;
 	inputSchema: unknown;
-	/** The panel the tool draws its result in (MCP Apps), when it has one. */
 	app?: ToolApp;
-	/** An OpenAPI server's tool: the operation it calls. */
 	op?: OpenApiOperation;
-	/** A GraphQL server's tool: the document it sends, its arguments as the variables. */
 	graphql?: string;
 }
 
-/** What a server speaks: MCP (the default), HTTP described by an OpenAPI document at `url`, or GraphQL at `url`. */
 export type ServerKind = "mcp" | "openapi" | "graphql";
 
 export interface ServerConfig {
-	/** An MCP server's address, or an OpenAPI server's document. */
 	url: string;
 	kind?: ServerKind;
-	/** An OpenAPI server's API address, from its document. */
 	base?: string;
 	auth: ServerAuth["kind"];
 	header?: string;
@@ -88,7 +65,6 @@ export interface ServerConfig {
 	health?: ServerHealth;
 }
 
-/** What the sealed credential `app:<id>` holds for a server. */
 interface ServerSecret {
 	token?: string;
 	clientSecret?: string;
@@ -99,30 +75,22 @@ export interface McpServersDeps {
 	database: Database;
 	accountId: string;
 	credentials(): CredentialStore;
-	/** Where the authorization server sends the user back. */
 	redirectUrl: string;
-	/** Hosts allowed to be private (development emulators only). */
 	allowPrivate: string[];
-	/** Servers that ship with KnightCode: their address and sign-in come from the list, not from the account. */
 	builtin(id: string): { url: string; auth: ServerAuth["kind"] } | undefined;
-	/** Makes each request hop (FetchPolicy.fetch): the global fetch when not given. */
 	transport?: FetchPolicy["fetch"];
 }
 
 const DOC = "mcp-servers";
 const PENDING = "mcp-oauth-pending";
 const PENDING_TTL_MS = 15 * 60_000;
-/** A check or a test answers the person waiting on it; a tool call may take longer. */
 const CHECK_TIMEOUT_MS = 20_000;
-/** One tool call: long enough for tools that build, search or report over much data. */
 const CALL_TIMEOUT_MS = 5 * 60_000;
 const TOOLS_MAX = 200;
 const RESULT_MAX = 40_000;
 const DOCUMENT_MAX = 5 * 1024 * 1024;
-/** Header names a user may not set: they would change where or how the request goes. */
 const FORBIDDEN_HEADERS = /^(host|content-length|content-type|connection|transfer-encoding|cookie|accept|mcp-.*)$/i;
 
-/** Calls in a row that could not reach a server before it counts as down: one dropped call is not a server down. */
 const UNREACHABLE_AFTER = 2;
 
 export class SignInNeeded extends Error {
@@ -132,7 +100,6 @@ export class SignInNeeded extends Error {
 	}
 }
 
-/** One line a person can act on, with nothing secret in it. */
 export function describeFailure(error: unknown): string {
 	if (
 		error instanceof SignInNeeded ||
@@ -149,7 +116,6 @@ export function describeFailure(error: unknown): string {
 	return message.slice(0, 300);
 }
 
-/** An OpenAPI document as JSON, or else as YAML (aliases capped, so a small document cannot expand into a huge one). */
 function readDocument(text: string): unknown {
 	try {
 		return JSON.parse(text);
@@ -162,7 +128,6 @@ function readDocument(text: string): unknown {
 	}
 }
 
-/** The header a token or named-header sign-in sends. */
 const authHeaders = (kind: ServerAuth["kind"], header: string | undefined, token: string): Record<string, string> =>
 	kind === "header" && header ? { [header.trim()]: token } : { authorization: `Bearer ${token}` };
 
@@ -189,15 +154,12 @@ export function cleanSchema(schema: unknown): unknown {
 type SchemaNode = Record<string, unknown>;
 const isSchemaNode = (value: unknown): value is SchemaNode =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
-/** How many references deep a schema is written out; a loop ends there as "any value". */
 const REF_DEPTH = 4;
-/** The most schema nodes writing one out may make; past it the rest is "any value". */
 const REF_NODES_MAX = 5_000;
 
 const DATA_KEYS = new Set(["const", "default", "enum", "examples"]);
 const NAMED_SCHEMAS = new Set(["properties", "patternProperties", "dependentSchemas"]);
 
-/** `schema` with its local `$ref`s (to `#`, `$defs` or `definitions`) written out and its definitions left out. */
 export function inlineRefs(schema: unknown): unknown {
 	if (!isSchemaNode(schema) || !JSON.stringify(schema).includes('"$ref"')) return schema;
 	const budget = { nodes: 0 };
@@ -216,14 +178,12 @@ export function inlineRefs(schema: unknown): unknown {
 		if (typeof node.$ref === "string") {
 			const found = target(node.$ref);
 			const { $ref: _ref, ...beside } = node;
-			// A reference past the depth, or to nothing, accepts any value: the server still checks what it gets.
 			if (depth >= REF_DEPTH || !isSchemaNode(found)) return walk(beside, depth);
 			const { $defs: _defs, definitions: _definitions, ...referenced } = found;
 			return walk({ ...referenced, ...beside }, depth + 1);
 		}
 		const out: SchemaNode = {};
 		for (const [key, value] of Object.entries(node)) {
-			// Data, not schemas: left as it is. A map of names to schemas: each one walked, whatever its name.
 			if (DATA_KEYS.has(key)) out[key] = value;
 			else if (NAMED_SCHEMAS.has(key) && isSchemaNode(value))
 				out[key] = Object.fromEntries(Object.entries(value).map(([name, sub]) => [name, walk(sub, depth)]));
@@ -279,8 +239,6 @@ const toTools = (
 			name: tool.name,
 			description: (tool.description ?? "").slice(0, 1000),
 			read: tool.annotations?.readOnlyHint === true,
-			// Only an explicit mark counts: the protocol's default for an unmarked write is "destructive", which would
-			// make every write one.
 			...(tool.annotations?.readOnlyHint !== true &&
 			(tool.annotations?.destructiveHint === true || destroysByName(tool.name))
 				? { destructive: true }
@@ -305,12 +263,10 @@ export class McpServers {
 		return this.#doc((sql) => readDoc(sql, this.#deps.accountId, DOC, () => ({})));
 	}
 
-	/** The server's settings: a shipped server's address always comes from the shipped list. */
 	async config(id: string): Promise<ServerConfig | undefined> {
 		return (await this.reader())(id);
 	}
 
-	/** `config` over one read of the stored settings, for a caller that asks about many servers at once. */
 	async reader(): Promise<(id: string) => ServerConfig | undefined> {
 		const all = await this.#stored();
 		return (id) => {
@@ -341,7 +297,6 @@ export class McpServers {
 		return { allowPrivate: this.#deps.allowPrivate, ...(this.#deps.transport ? { fetch: this.#deps.transport } : {}) };
 	}
 
-	/** https only; a development emulator's own address is the one exception. */
 	checkUrl(raw: string): URL {
 		let url: URL;
 		try {
@@ -361,14 +316,11 @@ export class McpServers {
 		try {
 			const parsed = JSON.parse(credential.key) as ServerSecret;
 			if (parsed && typeof parsed === "object") return parsed;
-		} catch {
-			// An API key saved by the connect step is the token itself.
-		}
+		} catch {}
 		return { token: credential.key };
 	}
 
 	async #saveSecret(id: string, change: (secret: ServerSecret) => ServerSecret): Promise<void> {
-		// Serialized per server by the store, so a refresh and a sign-in never overwrite each other.
 		await this.#deps.credentials().modify(`app:${id}`, async (current) => {
 			let before: ServerSecret = {};
 			const key = (current as { key?: string } | undefined)?.key;
@@ -426,9 +378,7 @@ export class McpServers {
 		await this.#deps.credentials().delete(`app:${id}`);
 	}
 
-	/** Forgets the sign-in but keeps the server (a shipped server, or a user's own they may reconnect). */
 	async signOut(id: string): Promise<void> {
-		// A sign-in page still open from before cannot complete: the registration it needs is deleted below.
 		await this.#doc((sql) =>
 			updateDoc(
 				sql,
@@ -444,7 +394,6 @@ export class McpServers {
 		await this.#patch(id, { health: undefined, tools: undefined });
 	}
 
-	/** Saves a token typed in the connect step (servers that take an API key). */
 	async setToken(id: string, token: string): Promise<void> {
 		await this.#saveSecret(id, (secret) => ({ ...secret, token: token.trim() }));
 	}
@@ -483,8 +432,6 @@ export class McpServers {
 		}
 		if (config.auth === "oauth") {
 			if (!secret.oauth?.tokens) throw new SignInNeeded();
-			// One renewal per server in this process: calls that meet an expired token at the same time wait for it,
-			// rather than each sending the same refresh token (a server that rotates them refuses all but the first).
 			const key = [this.#deps.accountId, id, config.url, config.clientId ?? "", secret.clientSecret ?? ""].join("\n");
 			let shared = renewals.get(key);
 			if (!shared) {
@@ -497,10 +444,6 @@ export class McpServers {
 		return base;
 	}
 
-	/**
-	 * Starts (or completes without the user, when a refresh token still works) the OAuth sign-in. Returns the page the
-	 * user must open, or nothing when the server is already authorized.
-	 */
 	async startSignIn(id: string): Promise<string | undefined> {
 		const config = await this.config(id);
 		if (!config) throw new Error(`no server ${id}`);
@@ -528,9 +471,7 @@ export class McpServers {
 		return redirect.href;
 	}
 
-	/** The redirect back from the authorization server: exchanges the code. Returns the server's id. */
 	async finishSignIn(state: string, code: string, iss?: string): Promise<string> {
-		// Single use, whatever happens next: read and removed under the document's row lock, so two tabs cannot both spend it.
 		let pending: { id: string; at: number } | undefined;
 		await this.#doc((sql) =>
 			updateDoc(
@@ -555,7 +496,6 @@ export class McpServers {
 			...(iss ? { iss } : {}),
 			fetch: guardedFetcher(this.policy()),
 		});
-		// A fresh state for the next sign-in.
 		await this.#saveSecret(pending.id, (secret) => {
 			if (secret.oauth) delete secret.oauth.oauthState;
 			return secret;
@@ -563,7 +503,6 @@ export class McpServers {
 		return pending.id;
 	}
 
-	/** Connects, lists the tools and records the result. Never throws: the health says what went wrong. */
 	async check(id: string): Promise<ServerHealth> {
 		const config = await this.config(id);
 		if (!config) throw new Error(`no server ${id}`);
@@ -597,12 +536,10 @@ export class McpServers {
 				error instanceof McpOAuthAuthorizationRequiredError;
 			health = { status: signin ? "signin" : "error", checkedAt: Date.now(), error: describeFailure(error) };
 		}
-		// A failed check keeps the last known tools: the server may be back before the bot next needs them.
 		await this.#patch(id, { health, ...(tools ? { tools } : {}) });
 		return health;
 	}
 
-	/** Tries an address and sign-in without saving anything. */
 	async test(
 		rawUrl: string,
 		auth: ServerAuth,
@@ -619,7 +556,6 @@ export class McpServers {
 				return { ok: true, tools: tools.map((tool) => tool.name) };
 			}
 			if (auth.kind === "oauth") {
-				// The sign-in itself happens after the server is added; here, that it is there and says how to sign in.
 				await discoverOAuthServerInfo(url, { fetch: guardedFetcher(this.policy()) });
 				return { ok: true, tools: [], needsSignIn: true };
 			}
@@ -650,10 +586,6 @@ export class McpServers {
 		}
 	}
 
-	/**
-	 * Calls one tool and returns its text; a tool's own error comes back as `isError`. A tool with a panel also brings
-	 * the server's whole result and the panel's HTML, read in the same session; a panel that cannot be read is left out.
-	 */
 	async call(
 		id: string,
 		tool: string,
@@ -661,8 +593,6 @@ export class McpServers {
 	): Promise<{ text: string; isError: boolean; result?: CallToolResult; panel?: { html: string } }> {
 		const config = await this.config(id);
 		if (!config) throw new Error(`no server ${id}`);
-		// Real use keeps the server's health current: a refused sign-in shows Reconnect at once, a server that cannot be
-		// reached counts as down from the second call in a row, and an answer after either makes it work again.
 		try {
 			const answered = await this.#callOnce(id, config, tool, args);
 			if (config.health && config.health.status !== "ok")
@@ -702,7 +632,6 @@ export class McpServers {
 	): Promise<{ text: string; isError: boolean; result?: CallToolResult; panel?: { html: string } }> {
 		if (config.kind === "openapi") return this.#callOpenApi(id, config, tool, args);
 		if (config.kind === "graphql") return this.#callGraphql(id, config, tool, args);
-		// Tools that do real work (a build, a report, a search over much data) take minutes, not seconds.
 		const client = await connectMcp(await this.#connection(id, config, CALL_TIMEOUT_MS), this.policy());
 		try {
 			const result = await client.callTool(tool, args);
@@ -718,7 +647,6 @@ export class McpServers {
 		}
 	}
 
-	/** The sign-in header an OpenAPI server's requests carry. */
 	async #headers(id: string, config: ServerConfig): Promise<Record<string, string>> {
 		if (config.auth === "none") return {};
 		const secret = await this.#secret(id);
@@ -726,7 +654,6 @@ export class McpServers {
 		return authHeaders(config.auth, config.header, secret.token);
 	}
 
-	/** An OpenAPI document, fetched (same origin only, as it may carry the sign-in) and read into tools. */
 	async #openApi(url: string, headers: Record<string, string>): Promise<{ base: string; tools: ServerTool[] }> {
 		const response = await guardedFetch(
 			url,
@@ -743,7 +670,6 @@ export class McpServers {
 		if (text.length > DOCUMENT_MAX) throw new Error("The OpenAPI document is larger than 5 MB.");
 		const document = readDocument(text);
 		const imported = importOpenApi(document, url);
-		// The sign-in goes only to the document's own site: an API elsewhere would be handed the owner's key.
 		if (new URL(imported.base).origin !== new URL(url).origin && Object.keys(headers).length > 0)
 			throw new Error("The API is on another site than its document, so the sign-in would go elsewhere.");
 		this.checkUrl(imported.base);
@@ -753,7 +679,6 @@ export class McpServers {
 		};
 	}
 
-	/** One GraphQL request to the endpoint, same origin only; its JSON answer. */
 	async #graphql(url: string, headers: Record<string, string>, body: unknown, timeoutMs: number): Promise<unknown> {
 		const response = await guardedFetch(
 			url,
@@ -775,17 +700,14 @@ export class McpServers {
 		}
 	}
 
-	/** A GraphQL endpoint's root fields as tools, read by introspection. */
 	async #graphqlTools(url: string, headers: Record<string, string>): Promise<ServerTool[]> {
 		const ask = (levels: number) => this.#graphql(url, headers, { query: introspection(levels) }, CHECK_TIMEOUT_MS);
 		let answer = await ask(3);
-		// Refused (a depth limit, most often): asked again with shallower type references.
 		if (!(answer as { data?: { __schema?: unknown } })?.data?.__schema) answer = await ask(2);
 		const tools = importGraphql(answer);
 		return tools.map((tool) => ({ ...tool, inputSchema: cleanSchema(tool.inputSchema) }));
 	}
 
-	/** One GraphQL call: its data as text; errors in the answer are the tool's error. */
 	async #callGraphql(
 		id: string,
 		config: ServerConfig,
@@ -807,7 +729,6 @@ export class McpServers {
 		return { text: text.slice(0, RESULT_MAX) || "(no content)", isError: errors !== "" && answer.data == null };
 	}
 
-	/** One OpenAPI call: its answer as text; a status of 400 or more is the tool's error. */
 	async #callOpenApi(
 		id: string,
 		config: ServerConfig,
@@ -835,7 +756,6 @@ export class McpServers {
 		return { text: response.ok ? text : `HTTP ${response.status}: ${text}`, isError: !response.ok };
 	}
 
-	/** The HTML of a `ui://` resource (MCP Apps' `text/html;profile=mcp-app`), or undefined when it is not one. */
 	async #panelHtml(client: Awaited<ReturnType<typeof connectMcp>>, uri: string): Promise<string | undefined> {
 		try {
 			const read = await client.readResource(uri);

@@ -1,4 +1,3 @@
-// Played through Bots' session.
 import { homeChanges } from '../checks.ts';
 import { check, scenario } from '../scenario.ts';
 

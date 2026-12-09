@@ -1,6 +1,3 @@
-// The message box: Enter sends (or steers a running reply), Shift+Enter breaks the line, Stop ends a run. Typing "@"
-// lists what can be mentioned, "/" lists skills, and files attach from the "+" menu or by dropping them. With voice,
-// the empty box offers the mic where Send will be: the owner talks, and the words land in the box.
 import { onShareSent, takeDraftFor } from "../../framework/share.ts";
 import { getPrefs } from "../../framework/prefs.ts";
 import { Check, FileText, History, Paperclip, X } from "../../primitives/icons/index.ts";
@@ -12,20 +9,14 @@ import { VoiceStrip } from "./voice/VoiceStrip.tsx";
 import { useSlideOnChange, useStackedField } from "./composer-wrap.ts";
 import { BarGlyph, WaveGlyph } from "./ComposerGlyphs.tsx";
 
-/**
- * The "Your messages" button beside Send is off the bar for now; its code
- * and ChatHistory stay, and turning this on brings it back.
- */
 const SHOWS_HISTORY_BUTTON = false;
 
-/** Something the "@" or "/" list offers. */
 export interface Suggestion {
 	id: string;
 	label: string;
 	detail?: string;
 	kind: string;
 	icon?: ReactNode;
-	/** What replaces the typed "@query" or "/query". */
 	insert: string;
 }
 
@@ -42,39 +33,24 @@ export interface ComposerProps {
 	onStop: () => void;
 	mentions: Suggestion[];
 	skills: Suggestion[];
-	/** Set from outside (Reply, Quote): merged into the draft. */
-	/** A reply, quote or text to put in the box (replacing what is there), set again with a new nonce to repeat it. */
 	context?: { replyTo?: { id: string; text: string }; quote?: string; text?: string; nonce: number };
-	/** Opens Teach a task on the bot's computer; a group chat has none. */
 	onTeach?: () => void;
-	/** Called on every keystroke in the message box. */
 	onType?: () => void;
-	/** Shown just above the message box (what the bot is doing while a page is open). */
 	above?: ReactNode;
-	/** The bot this composer writes to: text shared from another app for it lands in the message box. */
 	shareFor?: string;
-	/** The "Your messages" button beside Send (ChatHistory): whether the stack is open and how to toggle it. */
 	history?: { open: boolean; count: number; onToggle: () => void };
-	/** The bot takes no messages now (it is paused; `above` says so): Send keeps the draft and sends nothing. */
 	blocked?: boolean;
-	/** Shown before the buttons beside Send: the bot's model, when the owner turned that on. */
 	model?: ReactNode;
-	/** First things to ask, while the chat is empty: the empty box offers them in turn, and Tab takes the one shown. */
 	suggestions?: readonly string[];
-	/** Hears a spoken clip (WAV) with the owner's key: turns on the mic. Rejects with what went wrong. */
 	dictate?: (clip: Uint8Array) => Promise<string>;
-	/** Starts a voice call with the bot; a group chat has none. */
 	onCall?: () => void;
-	/** The bot's colour: the mic and Send wear it, as the owner's bubbles do. */
 	color?: string;
 }
 
-/** How long the empty box shows each suggestion. */
 const SUGGESTION_MS = 4000;
 
 type Trigger = { char: "@" | "/"; start: number; query: string };
 
-/** The composer at the foot of a chat. */
 export function Composer({
 	placeholder,
 	running,
@@ -112,7 +88,6 @@ export function Composer({
 		onProblem: (message) => toast({ text: "Couldn’t hear that", detail: message, tone: "warning" }),
 	});
 	const listening = dictation.phase !== "idle";
-	// Shared while this chat was already open: added to what is typed, not sent.
 	useEffect(
 		() =>
 			onShareSent(() => {
@@ -127,7 +102,6 @@ export function Composer({
 	const [caret, setCaret] = useState(0);
 	const [selected, setSelected] = useState(0);
 	const [dismissed, setDismissed] = useState<number | undefined>();
-	// A long paste waiting for the choice between text in the message and an attached file.
 	const [bigPaste, setBigPaste] = useState<{ text: string; start: number; end: number }>();
 	const field = useRef<HTMLTextAreaElement>(null);
 	const fileInput = useRef<HTMLInputElement>(null);
@@ -150,7 +124,6 @@ export function Composer({
 		return () => observer.disconnect();
 	}, []);
 
-	// The text stays clear of the buttons beside Send, however many there are and however long the model's name.
 	useLayoutEffect(() => {
 		const outer = form.current;
 		const end = trailing.current;
@@ -177,7 +150,6 @@ export function Composer({
 		}
 	}, [context]);
 
-	// The suggestion the empty box shows, moving on every few seconds (not with reduced motion).
 	const [suggested, setSuggested] = useState(0);
 	const offered = !text && !replyTo && suggestions?.length ? suggestions[suggested % suggestions.length] : undefined;
 	useEffect(() => {
@@ -210,11 +182,9 @@ export function Composer({
 		});
 	};
 	const filled = text.trim() !== "" || files.length > 0;
-	// A draft that outgrows one row takes the bar's whole width, with the buttons on a row below; the bar rounds less.
 	const stacked = useStackedField(field, text) || files.length > 0;
 	const multiline = stacked || Boolean(replyTo) || Boolean(quote);
 	useSlideOnChange(() => field.current, stacked);
-	// The glyph in Send's place springs in when it changes (the mic for Send, Stop, Done), not when the bar first shows.
 	const slot = listening ? "done" : running ? "stop" : dictation.available && !filled ? "mic" : "send";
 	const lastSlot = useRef(slot);
 	const [swapped, setSwapped] = useState(false);
@@ -239,7 +209,6 @@ export function Composer({
 	};
 	const listName = open?.char === "@" ? "Mentions" : "Skills";
 
-	// The list lives in the top layer, above everything, anchored to the composer's top-left corner on whole pixels.
 	const listOpen = open !== undefined;
 	useLayoutEffect(() => {
 		const element = surface.current;
@@ -411,7 +380,6 @@ export function Composer({
 											return;
 										}
 									}
-									// Tab in the empty box takes the suggestion it shows.
 									if (offered && event.key === "Tab" && !event.shiftKey) {
 										event.preventDefault();
 										setText(offered);
@@ -424,7 +392,6 @@ export function Composer({
 										setDismissed(open.start);
 										return;
 									}
-									// Enter sends unless the person chose otherwise; Ctrl/Cmd+Enter always does.
 									const chord = event.ctrlKey || event.metaKey;
 									if (
 										event.key === "Enter" &&
@@ -520,8 +487,6 @@ export function Composer({
 						</>
 					) : (
 						<>
-							{/* The mic sits beside the round button: the call's soundwave while the box is empty, Send once
-							    something is typed. With no call here it takes the round button's place itself. */}
 							{dictation.available && (running || filled || onCall) && (
 								<MicButton quiet onClick={() => void dictation.start()} />
 							)}
@@ -567,7 +532,6 @@ export function Composer({
 	);
 }
 
-/** The "@query" or "/query" the caret sits at the end of, if any: each at the start of the message or after a space. */
 export function findTrigger(text: string, caret: number): Trigger | undefined {
 	const before = text.slice(0, caret);
 	const mention = /(^|\s)@([^\s@]*)$/.exec(before);
@@ -577,7 +541,6 @@ export function findTrigger(text: string, caret: number): Trigger | undefined {
 	return undefined;
 }
 
-/** Pastes longer than this ask whether to go in as text or as an attached file. */
 export const LARGE_PASTE = 4_000;
 
 function Chip({
@@ -602,7 +565,6 @@ function Chip({
 	);
 }
 
-/** The message being answered, as a bordered strip above the field; clicking it scrolls to that message. */
 function ReplyPill({ reply, onCancel }: { reply: { id: string; text: string }; onCancel: () => void }) {
 	return (
 		<div className="kb-reply-pill" data-ref="reply-pill">
@@ -623,7 +585,6 @@ function ReplyPill({ reply, onCancel }: { reply: { id: string; text: string }; o
 	);
 }
 
-/** Talk to type: filled in Send's place while the box is empty, a quiet circle beside Send once something is typed. */
 function MicButton({ quiet, onClick }: { quiet?: boolean; onClick: () => void }) {
 	return (
 		<button
@@ -639,7 +600,6 @@ function MicButton({ quiet, onClick }: { quiet?: boolean; onClick: () => void })
 	);
 }
 
-/** Teach a task's mark: a record button, a solid dot in a ring. */
 export function RecordMark() {
 	return (
 		<svg width={14} height={14} viewBox="0 0 14 14" className="kb-record-icon" aria-hidden>

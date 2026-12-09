@@ -1,5 +1,3 @@
-// The account's passkeys and search: registering a passkey (the ceremony's options, then the browser's answer, named by
-// the owner), removing one, and searching the account's bots, their chats, pages and skills.
 import { beginPasskey, finishPasskey } from "@bots/adapters";
 import { SettingsStore } from "@bots/core/bots";
 import { PageStore } from "@bots/core/pages";

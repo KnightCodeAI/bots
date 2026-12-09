@@ -1,13 +1,5 @@
-// What one browser request does on a page, over an open DevTools session: snapshots with element references (backend
-// node ids), acting on a reference, navigation, and fills whose fields are masked so screenshots never show them.
-// Snapshots never include field values. Nothing here needs Bun, so Node tests can drive it. Beyond the first page:
-// reading more of a long page or one part of it, the frames inside a page, a step's result as what changed on the page,
-// waiting for text or an address, a picture of the page or one element, JavaScript in the page (never on a page holding
-// a filled login), file uploads, downloads, a security check named as one, and a site's own sign-in prompt (HTTP
-// sign-in) filled from the vault. Tabs and recovering a stuck page are in browser.ts.
 import { readdirSync, statSync } from "node:fs";
 
-/** What one step does to a ref. */
 export type ActKind =
 	| "click"
 	| "double_click"
@@ -27,7 +19,6 @@ export type BrowserRequest =
 	| { action: "act"; ref: string; do: ActKind; text?: string; to?: string }
 	| { action: "fill"; ref: string; secret: string }
 	| { action: "location" }
-	/** Answers the dialog the page shows: accept (OK, with `text` for a prompt) or dismiss (Cancel). */
 	| { action: "dialog"; accept: boolean; text?: string }
 	| { action: "tabs" }
 	| { action: "tab"; id: string; close?: boolean }
@@ -36,19 +27,13 @@ export type BrowserRequest =
 	| { action: "screenshot"; ref?: string }
 	| { action: "upload"; ref: string; paths: string[] }
 	| { action: "downloads" }
-	/** A video of the tab: browser.ts and record.ts, not the page's session. */
 	| { action: "record"; stop?: boolean }
-	/** The element at a point on the bot's screen, in the screen's pixels (browser.ts turns the owner's spot into them). */
 	| { action: "point"; x: number; y: number };
 
 const SNAPSHOT_LINES = 400;
-/** How much of the page's visible text a snapshot carries. */
 const SNAPSHOT_TEXT = 8_000;
-/** How much of each frame's text a snapshot carries. */
 const FRAME_TEXT = 1_500;
-/** How much of a step's changes a result carries. */
 const CHANGES_TEXT = 3_000;
-/** The longest value an evaluated expression returns. */
 const VALUE_TEXT = 16_000;
 const WAIT_MAX_MS = 30_000;
 
@@ -81,27 +66,18 @@ type FrameTree = { frame: { id: string; url: string; loaderId: string }; childFr
 
 const SKIP_ROLES = new Set(["generic", "none", "InlineTextBox", "LineBreak", "RootWebArea", "StaticText"]);
 
-/** Card forms of payment providers: never read or acted in; cards go in through fill_card. */
 const PAYMENT_HOSTS = /(^|\.)(stripe\.com|stripe\.network|braintreegateway\.com|braintree-api\.com|adyen\.com|paypal\.com|checkout\.com|squareup\.com|klarna\.com)$/i;
 
-/** Hosts of security checks a person must pass (CAPTCHAs and "checking your browser" pages). */
 const CHALLENGE_FRAMES = /(^|\.)(challenges\.cloudflare\.com|hcaptcha\.com|recaptcha\.net)$|(^|\.)google\.com\/recaptcha/i;
 const CHALLENGE_WORDS =
 	/verify (?:that )?you(?:'| a)?re (?:a )?human|confirm (?:that )?you(?:'| a)?re (?:a )?human|i(?:'|’)m not a robot|prove (?:that )?you(?:'| a)?re (?:a )?human|complete (?:the|this) (?:captcha|security check)|checking (?:if the site connection is secure|your browser)|select all (?:images|squares) with|press (?:&|and) hold/i;
 
-/** Boxes for a one-time code a site sends or an authenticator app gives. */
 const CODE_FIELDS =
 	'input[autocomplete="one-time-code"],input[name*="otp" i],input[id*="otp" i],input[name*="totp" i],input[name*="2fa" i],input[id*="2fa" i],input[name*="twofa" i],input[id*="twofa" i],input[name*="mfa" i],input[id*="mfa" i]';
 
-/** Words a site uses to refuse automated visitors outright; read only on a short page, where they are its point. */
 const BOT_BLOCK =
 	/unusual traffic|automated (?:queries|requests|traffic|access)|blocked by (?:network|our) security|(?:request|access) (?:was |has been )?(?:blocked|denied)|bot (?:detection|protection|traffic)|suspicious (?:activity|traffic)|too many requests|you have been (?:rate[- ]limited|blocked)|for your security,? this request could not be completed|sorry, you have been blocked/i;
 
-/**
- * What the bot is told when a site refuses it outright (undefined when it does not): a firewall's block page, a short
- * page whose point is refusing bots, or a near-empty 403 or 429. Waiting, reloading or a person taking over does not
- * change these, unlike a check a person can answer (a CAPTCHA on the page makes it a check, not a block).
- */
 export function blockOf(title: string, text: string, status: number, frames: readonly string[]): string | undefined {
 	const short = text.length < 2_000;
 	if (/attention required! \| cloudflare/i.test(title) || (short && /sorry, you have been blocked/i.test(text)))
@@ -117,7 +93,6 @@ export function blockOf(title: string, text: string, status: number, frames: rea
 	return undefined;
 }
 
-/** What the bot is told when a page shows a security check (undefined when it shows none). */
 export function challengeOf(title: string, text: string, frames: readonly string[]): string | undefined {
 	if (/^just a moment\.{0,3}$/i.test(title.trim()))
 		return "The site shows a Cloudflare check before the page.";
@@ -143,7 +118,6 @@ const hostOf = (url: string) => {
 	}
 };
 
-/** The HTTP status the page's document came with (0 when the browser does not say). */
 async function responseStatus(send: Send): Promise<number> {
 	try {
 		const evaluated = await send("Runtime.evaluate", {
@@ -169,10 +143,6 @@ async function center(send: Send, backendNodeId: number) {
 	return { x: (quad[0]! + quad[4]!) / 2, y: (quad[1]! + quad[5]!) / 2 };
 }
 
-/**
- * A point in the page's viewport as a point on the bot's screen: the window's position plus its frame (the borders
- * either side, the tab strip and toolbar above), so the app can draw the bot's pointer over its screen.
- */
 async function onScreen(send: Send, x: number, y: number) {
 	const { result } = await send("Runtime.evaluate", {
 		expression: "JSON.stringify([screenX, screenY, outerWidth - innerWidth, outerHeight - innerHeight, devicePixelRatio])",
@@ -183,7 +153,6 @@ async function onScreen(send: Send, x: number, y: number) {
 	return { x: Math.round((left! + side + x) * ratio!), y: Math.round((top! + frameY! - side + y) * ratio!) };
 }
 
-/** Climbs from what is under the pointer to the element a person means: a control, a link, a label, a heading. */
 const MEANT_ELEMENT = `function () {
 	let node = this.nodeType === 1 ? this : this.parentElement;
 	const meant = "a,button,input,select,textarea,summary,label,[role],[onclick],img,h1,h2,h3,h4,h5,h6,li,td,th";
@@ -191,7 +160,6 @@ const MEANT_ELEMENT = `function () {
 	return node;
 }`;
 
-/** A CSS selector for the element (its id when unique, else a short path of tags and places), and its words. */
 const ELEMENT_DETAILS = `function () {
 	const unique = (selector) => { try { return document.querySelectorAll(selector).length === 1; } catch { return false; } };
 	let selector = "";
@@ -211,7 +179,6 @@ const ELEMENT_DETAILS = `function () {
 	return JSON.stringify({ selector, text });
 }`;
 
-/** The element at a point on the bot's screen (its pixels), when the point is on the page. */
 async function pointedAt(send: Send, screenX: number, screenY: number) {
 	const info = await pageInfo(send);
 	const { result } = await send("Runtime.evaluate", {
@@ -219,7 +186,6 @@ async function pointedAt(send: Send, screenX: number, screenY: number) {
 		returnByValue: true,
 	});
 	const [left, top, frameX, frameY, ratio, width, height] = JSON.parse(result.value as string) as number[];
-	// The inverse of onScreen: the window's position and frame come off.
 	const side = frameX! / 2;
 	const x = screenX / ratio! - left! - side;
 	const y = screenY / ratio! - top! - frameY! + side;
@@ -253,31 +219,18 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 
 export const STALE_REF = "That ref is from an older version of the page, so nothing was done. Use a ref from the page below.";
 
-/** Each bot's document (its main frame's load) at its last snapshot: a ref from an earlier document is refused. */
 const snapshotDocuments = new Map<string, string>();
-/**
- * The document each bot last filled a login on. A sign-in that goes on in steps on the same page (an app that swaps the
- * username box for the password box) may drop the masked field while its value stays in the page's memory, so scripts
- * stay off until the page loads a new document, not only while a masked field is there.
- */
 const filledDocuments = new Map<string, string>();
-/** The lines of each bot's page (all its words, its elements and frames) at its last snapshot, for what a step changed. */
 const lastSnapshots = new Map<string, { document: string; lines: string[] }>();
-/** The most of a page's words kept for telling what changed. */
 const DIFF_TEXT = 200_000;
 
 const documentId = async (send: Send): Promise<string> => (await send("Page.getFrameTree")).frameTree.frame.loaderId;
 
-/** Forgets what the bot last saw (its tab changed): its next step's result is the whole page. */
 export function forgetPage(user: string): void {
 	snapshotDocuments.delete(user);
 	lastSnapshots.delete(user);
 }
 
-/**
- * Whether `backendNodeId` no longer names the element the bot saw: the page was left or reloaded since its last
- * snapshot (a new page may reuse the number for another element), or the element was removed or replaced.
- */
 async function staleRef(send: Send, user: string, backendNodeId: number): Promise<boolean> {
 	const seen = snapshotDocuments.get(user);
 	if (seen !== undefined && seen !== (await documentId(send))) return true;
@@ -294,7 +247,6 @@ async function staleRef(send: Send, user: string, backendNodeId: number): Promis
 	}
 }
 
-/** The element lines of one accessibility tree, each with its ref. */
 function elementLines(nodes: readonly AxNode[], prefix = ""): string[] {
 	const lines: string[] = [];
 	for (const node of nodes) {
@@ -307,12 +259,10 @@ function elementLines(nodes: readonly AxNode[], prefix = ""): string[] {
 	return lines;
 }
 
-/** The frames inside the page, depth first. */
 function childFrames(tree: FrameTree): FrameTree["frame"][] {
 	return (tree.childFrames ?? []).flatMap((child) => [child.frame, ...childFrames(child)]);
 }
 
-/** A frame's own words, read in a world of its own so the page's scripts cannot see the read. */
 async function frameText(send: Send, frameId: string): Promise<string | undefined> {
 	try {
 		const { executionContextId } = await send("Page.createIsolatedWorld", { frameId, worldName: "kb-read" });
@@ -327,18 +277,11 @@ async function frameText(send: Send, frameId: string): Promise<string | undefine
 	}
 }
 
-/**
- * The page as the bot reads it: its words (from `offset`, or only the part `selector` names), then its elements with
- * refs, then each frame inside it by site: a frame Chrome draws in the same page shows its words and elements, one from
- * another site (drawn apart) is named with its address, and a payment provider's card form is only named.
- */
 async function snapshot(send: Send, user: string, request: { offset?: number; selector?: string } = {}) {
-	// Read before the elements: a page that navigates meanwhile makes these refs stale, never the next page's valid.
 	const document = await documentId(send);
 	const { nodes } = (await send("Accessibility.getFullAXTree")) as { nodes: AxNode[] };
 	const lines = elementLines(nodes);
 	const offset = Math.max(0, Math.floor(request.offset ?? 0));
-	// The page's own words first (form values are not part of innerText, so filled secrets never show).
 	const { result } = await send("Runtime.evaluate", {
 		expression: `(() => {
 			const root = ${request.selector ? `document.querySelector(${JSON.stringify(request.selector)})` : "document.body"};
@@ -367,7 +310,6 @@ async function snapshot(send: Send, user: string, request: { offset?: number; se
 	if (read.missing) return { ...(await pageInfo(send)), error: `Nothing on the page matches the selector ${request.selector}.` };
 	const words = (read.text ?? "").trim();
 	const more = Math.max(0, (read.total ?? 0) - offset - SNAPSHOT_TEXT);
-	// The frames inside the page.
 	const tree = (await send("Page.getFrameTree")).frameTree as FrameTree;
 	const frames = childFrames(tree);
 	const frameParts: string[] = [];
@@ -397,7 +339,6 @@ async function snapshot(send: Send, user: string, request: { offset?: number; se
 	const status = await responseStatus(send);
 	const blocked = blockOf(info.title, words, status, frameUrls);
 	const challenge = blocked ? undefined : challengeOf(info.title, words, frameUrls);
-	// Reading on, or one part of the page, is a read of its words: the elements and frames are the whole page's.
 	const textOnly = offset > 0 || Boolean(request.selector);
 	const text = [
 		words ? `Page text${offset ? ` (from character ${offset})` : ""}${request.selector ? ` (${request.selector})` : ""}:\n${words}\n` : "",
@@ -417,10 +358,6 @@ async function snapshot(send: Send, user: string, request: { offset?: number; se
 	};
 }
 
-/**
- * The page after a step: on the same document, only the lines that changed (or that nothing did); on a new one, the
- * whole page. Keeps the step's result short on a page the bot has already read.
- */
 async function afterStep(send: Send, user: string) {
 	const before = lastSnapshots.get(user);
 	const page = await snapshot(send, user);
@@ -444,10 +381,8 @@ async function afterStep(send: Send, user: string) {
 	};
 }
 
-/** Each bot's downloads folder. */
 export const downloadsDir = (user: string) => `/home/${user}/Downloads`;
 
-/** The files in the bot's downloads folder, newest first (finished ones only). */
 export function downloadedFiles(user: string): string[] {
 	try {
 		const dir = downloadsDir(user);
@@ -462,7 +397,6 @@ export function downloadedFiles(user: string): string[] {
 	}
 }
 
-/** Waits a moment for downloads a step started, and names the ones that finished. */
 async function newDownloads(user: string, before: ReadonlySet<string>): Promise<string[]> {
 	const inProgress = () => {
 		try {
@@ -475,27 +409,22 @@ async function newDownloads(user: string, before: ReadonlySet<string>): Promise<
 	return downloadedFiles(user).filter((file) => !before.has(file));
 }
 
-/** Where a bot may upload files from: its home, the shared folder, and /tmp. */
 export function uploadable(user: string, path: string): boolean {
 	if (!path.startsWith("/") || path.split("/").includes("..")) return false;
 	return path.startsWith(`/home/${user}/`) || path.startsWith("/home/shared/") || path.startsWith("/tmp/");
 }
 
-/** A site's own sign-in prompt waiting for an answer (HTTP sign-in), per bot. */
 export type PendingAuth = { url: string; realm: string; username?: string; answer(username: string, password: string): Promise<void> };
 export const pendingAuths = new Map<string, PendingAuth>();
 
-/** What the bot is told about a site's own sign-in prompt. */
 export function authNeeded(auth: PendingAuth): string {
 	return `The site ${hostOf(auth.url)} asks for its own username and password${auth.realm ? ` ("${auth.realm}")` : ""} before it shows the page. Fill them from the vault with browser_act ref "auth:username" and then ref "auth:password" (vaultItem and field), or ask the owner with request_takeover: the site's sign-in box then shows on the screen.`;
 }
 
-/** One browser request on an open DevTools session (apart from browserAction so a test can drive it). */
 export async function pageAction(send: Send, user: string, request: BrowserRequest) {
 	await send("DOM.getDocument", { depth: 0 });
 	switch (request.action) {
 		case "location": {
-			// While a site's own sign-in prompt waits, the page is where it is going: a vault fill checks that site.
 			const auth = pendingAuths.get(user);
 			return auth ? { url: auth.url, title: "" } : pageInfo(send);
 		}
@@ -506,7 +435,6 @@ export async function pageAction(send: Send, user: string, request: BrowserReque
 			let started: Promise<unknown> = Promise.resolve();
 			if (request.url === "back") await send("Runtime.evaluate", { expression: "history.back()" });
 			else if (!/^https?:\/\//i.test(request.url)) return { error: "Only http and https addresses can be opened." };
-			// Not awaited alone: a site's own sign-in prompt holds the navigation until it is answered.
 			else started = send("Page.navigate", { url: request.url }).catch(() => undefined);
 			let navigated = false;
 			void started.then(() => (navigated = true));
@@ -548,7 +476,6 @@ export async function pageAction(send: Send, user: string, request: BrowserReque
 		case "point":
 			return pointedAt(send, request.x, request.y);
 		case "evaluate": {
-			// A filled login's value sits in its field, where a script could read it: no scripts on such a page.
 			const masked = await send("Runtime.evaluate", { expression: "!!document.querySelector('[data-kb-masked]')", returnByValue: true });
 			const filledHere = filledDocuments.get(user) !== undefined && filledDocuments.get(user) === (await documentId(send));
 			if (masked.result?.value === true || filledHere)
@@ -617,7 +544,6 @@ export async function pageAction(send: Send, user: string, request: BrowserReque
 				await sleep(200);
 				return pageInfo(send);
 			}
-			// A site's own sign-in prompt: the username is kept until the password comes, then both answer it.
 			if (request.action === "fill" && request.ref.startsWith("auth:")) {
 				const auth = pendingAuths.get(user);
 				if (!auth) return { error: "No site is asking for its own sign-in now." };
@@ -642,7 +568,6 @@ export async function pageAction(send: Send, user: string, request: BrowserReque
 			if (request.action === "fill") {
 				await send("DOM.focus", { backendNodeId });
 				const { object } = await send("DOM.resolveNode", { backendNodeId });
-				// Masked before the value goes in, so no screenshot can catch it.
 				await send("Runtime.callFunctionOn", {
 					objectId: object.objectId,
 					functionDeclaration:
@@ -657,7 +582,6 @@ export async function pageAction(send: Send, user: string, request: BrowserReque
 	}
 }
 
-/** One step on a ref. Once input has gone in, a failure may have happened anyway: the result says so. */
 async function act(send: Send, user: string, request: Extract<BrowserRequest, { action: "act" }>, backendNodeId: number) {
 	let started = false;
 	const downloadsBefore = new Set(downloadedFiles(user));
@@ -673,7 +597,6 @@ async function act(send: Send, user: string, request: Extract<BrowserRequest, { 
 				await send("Input.dispatchKeyEvent", { type: "keyUp", key: key.key, code: key.code, windowsVirtualKeyCode: key.keyCode });
 			}
 			await sleep(300);
-			// Typing changes only the field: the page's words stay. A key (Enter) may submit, so it shows what changed.
 			return request.do === "type" ? pageInfo(send) : withDownloads(await afterStep(send, user), user, downloadsBefore);
 		}
 		if (request.do === "scroll") {
@@ -701,7 +624,6 @@ async function act(send: Send, user: string, request: Extract<BrowserRequest, { 
 					"function () { return 'checked' in this ? this.checked : this.getAttribute('aria-checked') === 'true'; }",
 				returnByValue: true,
 			});
-			// Already as asked: nothing to press.
 			if ((result.value === true) === (request.do === "check")) return { ...(await pageInfo(send)), snapshot: `It was already ${request.do}ed.` };
 		}
 		const { x, y } = await center(send, backendNodeId);
@@ -735,39 +657,28 @@ async function act(send: Send, user: string, request: Extract<BrowserRequest, { 
 	}
 }
 
-/** A step's result with the downloads it finished. */
 async function withDownloads<T extends object>(page: T, user: string, before: ReadonlySet<string>): Promise<T & { downloads?: string[] }> {
 	const finished = await newDownloads(user, before);
 	return finished.length ? { ...page, downloads: finished } : page;
 }
 
-/** A JavaScript dialog the page shows (alert, confirm, prompt, or a "leave this page?" check). */
 export type PageDialog = { type: string; message: string };
 
-/** Subscribes to a DevTools event on the open session; the returned function unsubscribes. */
 export type On = (method: string, handler: (params: any) => void) => () => void;
 
-/** What the bot is told while a dialog blocks the page. */
 export function dialogError(dialog: PageDialog): string {
 	const words = dialog.message.replace(/\s+/g, " ").trim().slice(0, 500);
 	const kind = dialog.type === "beforeunload" ? "a leave-this-page" : `a ${dialog.type}`;
 	return `The page is showing ${kind} dialog${words ? `: "${words}"` : ""}. Nothing on the page works until it is answered: use browser_act with do "accept" (OK) or "dismiss" (Cancel)${dialog.type === "prompt" ? ", and text for the answer it asks for" : ""}.`;
 }
 
-/** Each bot's open dialog, kept by its lasting DevTools session (watchDialogs) and by the requests that see it. */
 const openDialogs = new Map<string, PageDialog>();
 
-/** How long a page may take to answer before a dialog nobody saw open is taken to block it. */
 const RESPONSIVE_MS = 2_000;
 
-/** What the bot is told when the page does not answer and no dialog is known: one may be open. */
 export const NOT_ANSWERING =
 	'The page is not answering, most likely because a dialog is open. Answer it with browser_act, do "accept" (OK) or "dismiss" (Cancel); or take a computer_screenshot to see it.';
 
-/**
- * Keeps a bot's open dialog known between requests, on the bot's lasting DevTools session (one with page events on
- * from before any dialog: Chrome tells a session opened later nothing, and answers nothing on it).
- */
 export function watchDialogs(on: On, user: string): void {
 	on("Page.javascriptDialogOpening", (params: { type?: string; message?: string }) =>
 		openDialogs.set(user, { type: String(params.type ?? "alert"), message: String(params.message ?? "") }),
@@ -775,16 +686,8 @@ export function watchDialogs(on: On, user: string): void {
 	on("Page.javascriptDialogClosed", () => openDialogs.delete(user));
 }
 
-/** Whether a dialog is known to be open on the bot's page. */
 export const dialogOpen = (user: string) => openDialogs.has(user);
 
-/**
- * One browser request with the page's dialogs in view. A dialog stops the page's scripts, so every later step would
- * wait on it: a request made while one is open, or one that opens it, returns at once with what it says, and the bot
- * answers it with a dialog request. A page that does not answer is reported rather than waited on. A leave-this-page
- * check raised by the bot's own navigation is accepted. While a site's own sign-in prompt waits, every request but its
- * fill (and where the page is) says so.
- */
 export async function pageRequest(send: Send, on: On, user: string, request: BrowserRequest) {
 	const auth = pendingAuths.get(user);
 	if (auth && request.action !== "location" && !(request.action === "fill" && request.ref.startsWith("auth:")) && request.action !== "navigate")
@@ -807,7 +710,6 @@ export async function pageRequest(send: Send, on: On, user: string, request: Bro
 	];
 	try {
 		if (request.action === "dialog") {
-			// Answered whether or not one was seen opening (a timer may have raised it before this session watched).
 			try {
 				await send("Page.handleJavaScriptDialog", {
 					accept: request.accept,
@@ -823,7 +725,6 @@ export async function pageRequest(send: Send, on: On, user: string, request: Bro
 		}
 		const known = openDialogs.get(user);
 		if (known) return { dialog: known, error: dialogError(known) };
-		// A page whose scripts are stopped answers nothing; waiting on it would hold the bot's turn.
 		const answers = await Promise.race([
 			send("Runtime.evaluate", { expression: "1", returnByValue: true }).then(() => true),
 			sleep(RESPONSIVE_MS).then(() => false),

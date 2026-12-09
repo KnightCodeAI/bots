@@ -1,12 +1,7 @@
-// The owner's rules from chat. The bot reads the owner's lasting rules ("always ask before emailing anyone outside my
-// company") and proposes a change when the owner asks for one in chat; a change always shows the owner the rules before
-// and after on a card, in every mode, and is written only once they allow it, and only if the rules did not change in
-// between. Outside text can propose nothing the owner does not see whole.
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import { lit, obj, opt, str, union } from "@knightcode/schema";
 import { type Gate, gateResult } from "../actions/action-tools.ts";
 
-/** The action a rule change is, as the gate and its adapter know it. */
 export const RULES_ACTION = "approvals.rules";
 export const RULES_MAX = 4000;
 
@@ -15,11 +10,9 @@ const text = (value: string, isError = false) => ({
 	...(isError ? { isError } : {}),
 });
 
-/** my_rules: show the owner's rules, propose new ones for them to allow, or say what an action would meet. */
 export function rulesTool(deps: {
 	gate: Gate;
 	read(): Promise<string>;
-	/** What your approval settings would do with one of your tools (and its target) now, as a sentence; nothing runs. */
 	check?(tool: string, target?: string): Promise<string>;
 }): ToolRegistration {
 	return defineTool({

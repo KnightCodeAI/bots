@@ -1,5 +1,3 @@
-// Starts the emulated services once per test run (in Node, from the Vitest config) and stops them from the global
-// teardown. The two load this file separately, so the running set lives on a global symbol.
 import { createEmulator, type Emulator, type ServiceName } from "emulate";
 import config, { TEST_OAUTH } from "./emulate.config.ts";
 import { COMPOSIO_TEST_KEY, startComposio } from "./emulators/composio.ts";
@@ -18,7 +16,6 @@ async function start(): Running {
 		const id = name as ServiceName;
 		out[id] = await createEmulator({ service: id, port: 0, seed: { [id]: service.seed } });
 	}
-	// Our own stand-ins: a remote MCP server and Composio's API.
 	out.mcp = await startMcpServer();
 	out.composio = await startComposio();
 	out.telegram = await startTelegram();
@@ -26,7 +23,6 @@ async function start(): Running {
 	return out;
 }
 
-/** The environment that points the API at the emulators, plus the test OAuth clients. */
 export async function emulatorBindings(): Promise<Record<string, string>> {
 	registry[RUNNING] ??= start();
 	const running = await registry[RUNNING];
@@ -52,7 +48,6 @@ export async function emulatorBindings(): Promise<Record<string, string>> {
 	};
 }
 
-/** Closes every emulator this run started. */
 export async function stopEmulators(): Promise<void> {
 	const running = registry[RUNNING];
 	if (!running) return;

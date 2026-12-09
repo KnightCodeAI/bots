@@ -1,9 +1,3 @@
-// Each bot's Chrome: started as the bot's user on its own display, reached over the DevTools protocol on its loopback
-// debugging port, and closed cleanly before a save. What a request does on a page is in page.ts.
-// The bot works in one tab at a time and may open, switch to and close others; a tab the page opens (a popup) is
-// followed, and the opener is where it goes back to when that tab closes. A page that stops answering twice is closed
-// and opened again; a Chrome that stops answering is ended and started again on the same profile. Sign-ins that live
-// only in session cookies are written into the profile before a save and put back when Chrome starts again.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { chromeFlags } from "../desktop/chrome-flags.ts";
 import { ensureSession, RUNUSER, run, type Session } from "./desktop.ts";
@@ -23,13 +17,9 @@ import {
 
 export type { BrowserRequest };
 
-/** How long Chrome may take to answer DevTools before it counts as not answering. */
 const ANSWER_MS = 2_000;
-/** Times in a row Chrome may not answer before it is ended and started again. */
 const HUNG_TIMES = 3;
-/** How long after the bot was told of a site's own sign-in prompt Chrome shows it on the screen instead (for the owner). */
 const AUTH_WAIT_MS = 60_000;
-/** Within this, a page that stops answering a second time is closed and opened again. */
 const PAGE_HUNG_AGAIN_MS = 2 * 60_000;
 
 type TargetInfo = { targetId: string; type: string; title: string; url: string; openerId?: string };
@@ -45,7 +35,6 @@ async function answering(session: Session): Promise<boolean> {
 	}
 }
 
-/** The browser-wide DevTools address. */
 async function browserUrl(session: Session): Promise<string | undefined> {
 	try {
 		const version = (await (
@@ -71,10 +60,8 @@ async function debugTarget(session: Session): Promise<string | undefined> {
 	}
 }
 
-/** Times in a row each bot's Chrome did not answer while running. */
 const unanswered = new Map<string, number>();
 
-/** Whether the bot's Chrome has a live process (a closed Chrome's processes linger as zombies nobody reaps). */
 async function chromeRunning(user: string): Promise<boolean> {
 	const { stdout } = await run(["ps", "-u", user, "-o", "stat=,comm="]);
 	return stdout.split("\n").some((line) => {
@@ -83,12 +70,6 @@ async function chromeRunning(user: string): Promise<boolean> {
 	});
 }
 
-/**
- * The bot's Chrome, started as the bot's user on its own display when it is not running. Its flags are also written to
- * the user's ~/.config/kb-chrome.args, which the desktop's Chrome launcher (kb-chrome) reads, so a Chrome the owner
- * reopens from the panel is the same browser the bot's tools drive. A Chrome that runs but has stopped answering is
- * ended once it has failed to answer a few times in a row, and started again on the same profile.
- */
 export async function ensureChrome(user: string): Promise<{ session: Session; target: string }> {
 	const session = await ensureSession(user);
 	let target = await debugTarget(session);
@@ -96,7 +77,6 @@ export async function ensureChrome(user: string): Promise<{ session: Session; ta
 		unanswered.delete(user);
 		return { session, target };
 	}
-	// A Chrome that is closing (after a save) is let finish before anything is decided.
 	for (let i = 0; i < 150 && (await chromeRunning(user)) && !(await answering(session)); i++) await Bun.sleep(100);
 	target = await debugTarget(session);
 	if (target) {
@@ -145,7 +125,6 @@ export async function ensureChrome(user: string): Promise<{ session: Session; ta
 	return { session, target };
 }
 
-/** Once Chrome is up: downloads go to the bot's Downloads folder, and the sign-ins kept from before are put back. */
 async function afterStart(user: string, session: Session): Promise<void> {
 	const url = await browserUrl(session);
 	if (!url) return;
@@ -164,10 +143,8 @@ async function afterStart(user: string, session: Session): Promise<void> {
 	}).catch(() => undefined);
 }
 
-/** An open DevTools session: send a command and await its result, hear an event, close it. */
 type Connection = { url: string; socket: WebSocket; send: Send; on: On };
 
-/** A DevTools session on `url`. */
 async function connect(url: string): Promise<Connection> {
 	const socket = new WebSocket(url);
 	await new Promise<void>((resolve, reject) => {
@@ -198,7 +175,6 @@ async function connect(url: string): Promise<Connection> {
 			pending.set(id, { resolve, reject });
 			socket.send(JSON.stringify({ id, method, params }));
 		});
-	// A command on a closed session would wait for ever: it fails instead.
 	socket.addEventListener("close", () => {
 		for (const waiter of pending.values()) waiter.reject(new Error("DevTools connection closed"));
 		pending.clear();
@@ -210,7 +186,6 @@ async function connect(url: string): Promise<Connection> {
 	return { url, socket, send, on };
 }
 
-/** One short DevTools session: `use` runs on it, and it closes after. */
 async function devtools<T>(url: string, use: (send: Send) => Promise<T>): Promise<T> {
 	const connection = await connect(url);
 	try {
@@ -220,12 +195,6 @@ async function devtools<T>(url: string, use: (send: Send) => Promise<T>): Promis
 	}
 }
 
-/**
- * Each bot's lasting session on its page, with page events on from the start: a dialog is heard whenever it opens,
- * and answered on the same session (Chrome tells a session opened while a dialog shows nothing, and takes no answer
- * on it). Opened again when the page or Chrome changed, or the session closed. It also hears a site's own sign-in
- * prompt (HTTP sign-in), which waits for the bot's vault fill; unanswered for a minute, Chrome shows it on the screen.
- */
 const lasting = new Map<string, Connection>();
 
 async function pageSession(user: string, target: string): Promise<Connection> {
@@ -238,7 +207,6 @@ async function pageSession(user: string, target: string): Promise<Connection> {
 	});
 	watchDialogs(connection.on, user);
 	void connection.send("Page.enable").catch(() => undefined);
-	// Every request goes on at once; one to a site the bot signed in to by its own prompt carries that sign-in.
 	connection.on("Fetch.requestPaused", (params: { requestId: string; request: { url: string; headers: Record<string, string> } }) => {
 		const header = httpSignIns.get(user)?.get(originOf(params.request.url));
 		void connection
@@ -250,15 +218,11 @@ async function pageSession(user: string, target: string): Promise<Connection> {
 			})
 			.catch(() => undefined);
 	});
-	// A site's own sign-in prompt is answered "no" at once, so the page never hangs on it, and the bot is told: it fills
-	// the login from the vault, and the page is opened again with it. Left unfilled a while, the next prompt from that
-	// site shows on the screen, where the owner can sign in by hand.
 	connection.on(
 		"Fetch.authRequired",
 		(params: { requestId: string; request: { url: string }; authChallenge: { source?: string; realm?: string } }) => {
 			const respond = (authChallengeResponse: object) =>
 				connection.send("Fetch.continueWithAuth", { requestId: params.requestId, authChallengeResponse }).catch(() => undefined);
-			// The computer's own proxy is not the site's to ask about.
 			if (params.authChallenge.source === "Proxy") return void respond({ response: "Default" });
 			const origin = originOf(params.request.url);
 			const told = authTold.get(`${user} ${origin}`);
@@ -284,9 +248,7 @@ async function pageSession(user: string, target: string): Promise<Connection> {
 	return connection;
 }
 
-/** Each bot's sign-ins to sites by their own prompt (HTTP sign-in), by origin: kept in memory only. */
 const httpSignIns = new Map<string, Map<string, string>>();
-/** When each bot was first told of a site's own sign-in prompt, by "user origin". */
 const authTold = new Map<string, number>();
 
 const originOf = (url: string) => {
@@ -297,12 +259,10 @@ const originOf = (url: string) => {
 	}
 };
 
-/** Each bot's tab, its opener for each tab a page opened, and the tabs it has seen. */
 const activeTargets = new Map<string, string>();
 const openers = new Map<string, string>();
 const knownTargets = new Map<string, Set<string>>();
 
-/** A tab's short id, as the bot names it. */
 const tabId = (targetId: string) => `t${targetId.slice(0, 6).toLowerCase()}`;
 
 const pageUrl = (session: Session, targetId: string) => `ws://127.0.0.1:${session.debugPort}/devtools/page/${targetId}`;
@@ -312,10 +272,6 @@ async function pageTargets(url: string): Promise<TargetInfo[]> {
 	return targetInfos.filter((info) => info.type === "page" && !/^(devtools|chrome-extension|chrome-untrusted):/.test(info.url));
 }
 
-/**
- * The tab the bot works in. A tab the bot's page opened since its last request is followed (the opener stays open);
- * when its tab closed, it goes back to that tab's opener, or the newest tab. The tab it works in is the one in front.
- */
 async function currentTab(user: string, session: Session): Promise<{ target: TargetInfo; all: TargetInfo[]; note?: string }> {
 	const url = await browserUrl(session);
 	if (!url) throw new Error("The browser did not answer.");
@@ -347,7 +303,6 @@ async function currentTab(user: string, session: Session): Promise<{ target: Tar
 	return { target, all, ...(note ? { note } : {}) };
 }
 
-/** Makes `targetId` the bot's tab, in front on its screen. */
 async function useTab(user: string, url: string, targetId: string): Promise<void> {
 	activeTargets.set(user, targetId);
 	forgetPage(user);
@@ -357,7 +312,6 @@ async function useTab(user: string, url: string, targetId: string): Promise<void
 const tabsOf = (all: readonly TargetInfo[], active: string) =>
 	all.map((info) => ({ id: tabId(info.targetId), url: info.url, title: info.title, active: info.targetId === active }));
 
-/** When each bot's page last stopped answering. */
 const hungAt = new Map<string, number>();
 
 export async function browserAction(user: string, request: BrowserRequest): Promise<Record<string, unknown>> {
@@ -384,7 +338,6 @@ export async function browserAction(user: string, request: BrowserRequest): Prom
 		await useTab(user, url, chosen.targetId);
 		return onPage(user, session, chosen, { action: "snapshot" }, `You are in tab [${tabId(chosen.targetId)}] now.`);
 	}
-	// The owner pointed at a spot on the bot's screen: its share of the screen becomes the display's pixels.
 	if (request.action === "point") {
 		const geometry = await run([RUNUSER, "-u", user, "--", "xdotool", "getdisplaygeometry"], {
 			env: { DISPLAY: `:${session.display}`, XAUTHORITY: `/home/${user}/.Xauthority` },
@@ -394,7 +347,6 @@ export async function browserAction(user: string, request: BrowserRequest): Prom
 		const { target } = await currentTab(user, session);
 		return onPage(user, session, target, { action: "point", x: request.x * width, y: request.y * height });
 	}
-	// A video of the bot's tab, on a session of its own.
 	if (request.action === "record") {
 		if (request.stop) return { recording: await stopRecording(user) };
 		const { target, note } = await currentTab(user, session);
@@ -412,7 +364,6 @@ export async function browserAction(user: string, request: BrowserRequest): Prom
 	return onPage(user, session, target, request, note);
 }
 
-/** One request on the bot's tab: a popup a step opened is followed, and a page stuck twice is opened again. */
 async function onPage(user: string, session: Session, target: TargetInfo, request: BrowserRequest, note?: string): Promise<Record<string, unknown>> {
 	const { send, on } = await pageSession(user, pageUrl(session, target.targetId));
 	const result = (await pageRequest(send, on, user, request)) as Record<string, unknown>;
@@ -424,7 +375,6 @@ async function onPage(user: string, session: Session, target: TargetInfo, reques
 			return reopen(user, session, target);
 		}
 	}
-	// A step may have opened a tab (a link to a new window, a sign-in popup): the bot goes on in it.
 	if (request.action === "act") {
 		const after = await currentTab(user, session);
 		if (after.target.targetId !== target.targetId && after.note) {
@@ -436,7 +386,6 @@ async function onPage(user: string, session: Session, target: TargetInfo, reques
 	return note ? { ...result, tabNote: note } : result;
 }
 
-/** A page that stopped answering again: closed, and its address opened in a new tab. */
 async function reopen(user: string, session: Session, target: TargetInfo): Promise<Record<string, unknown>> {
 	const url = await browserUrl(session);
 	if (!url) throw new Error("The browser did not answer.");
@@ -456,12 +405,7 @@ async function reopen(user: string, session: Session, target: TargetInfo): Promi
 	};
 }
 
-/**
- * Closes every bot's Chrome cleanly before a save, so profiles on disk are consistent. Sign-ins kept only in session
- * cookies (which Chrome drops when it closes) are written to the profile first and put back on its next start.
- */
 export async function quiesceBrowsers(sessions: Session[]): Promise<void> {
-	// Videos under way end first: each is kept for its bot to take.
 	await stopAllRecordings();
 	await Promise.all(
 		sessions.map(async (session) => {
@@ -488,7 +432,6 @@ export async function quiesceBrowsers(sessions: Session[]): Promise<void> {
 	);
 }
 
-/** The session cookies a cookie list holds, as Storage.setCookies takes them back. */
 export function sessionCookies(cookies: readonly Record<string, unknown>[]): Record<string, unknown>[] {
 	const kept = ["name", "value", "domain", "path", "secure", "httpOnly", "sameSite", "priority", "sourceScheme", "sourcePort", "partitionKey"];
 	return cookies

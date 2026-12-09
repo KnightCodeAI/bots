@@ -1,6 +1,3 @@
-// The desktop's KnightCode Bots session: the main process holds the long-lived session, encrypted with the OS keychain
-// through Electron's safeStorage, and gives the renderer short-lived, scoped connection tickets over IPC. The renderer
-// talks to bots.knightcode.dev directly with a ticket; nothing goes through the local app server.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
@@ -23,7 +20,6 @@ export class BotsSession {
 		this.#fetch = input.fetch ?? fetch;
 	}
 
-	/** Keeps the session token, encrypted; refused when the OS keychain is unavailable (never stored in the clear). */
 	save(token: string): void {
 		if (!this.#keychain.isEncryptionAvailable())
 			throw new Error("The system keychain is not available, so the session is not kept.");
@@ -48,7 +44,6 @@ export class BotsSession {
 		rmSync(this.#path, { force: true });
 	}
 
-	/** A short-lived ticket for the renderer or the computer link (the ticket IPC handler calls this). */
 	async ticket(scope: "socket" | "screen" | "api"): Promise<{ ticket: string; expiresAt: number }> {
 		const token = this.#token();
 		if (!token) throw new Error("Not signed in to KnightCode Bots.");

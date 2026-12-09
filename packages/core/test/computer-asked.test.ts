@@ -1,5 +1,3 @@
-// A bot asked to use its computer does the work there: the owner's words are read for it, and the quick web tools
-// point it to its browser for that request; opening a page shows the page in the same call.
 import { expect, it } from "vitest";
 import { asksForComputer, latestUserText, onComputerText } from "../src/computers/computer-asked.ts";
 import { type BrowserRequest, computerTools } from "../src/computers/browser-tools.ts";

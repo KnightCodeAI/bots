@@ -1,6 +1,3 @@
-// Row-level security and the runtime login, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL). The
-// probe table here follows the pattern every account table uses: one policy for the transaction's account, one for
-// the system scope (prisma/migrations/0001_init).
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -124,9 +121,6 @@ describe.skipIf(!testServerUrl)("row-level security", () => {
 		}
 	});
 
-	// Every table with account_id keeps one account's rows from another. Checked on the migrated schema, so a table a
-	// later migration adds without its policies fails here. The tombstones are the one exception: the account they name
-	// is gone, so only the system scope reads them (migration 0003).
 	it("binds every table with an account_id to the transaction's account", async () => {
 		const { rows } = await runtime.query<{ table_name: string; rls: boolean; policy: string | null }>(`
 			SELECT c.table_name, t.relrowsecurity AS rls,

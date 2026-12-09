@@ -1,7 +1,3 @@
-// A video of the bot's tab, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL), the fake model and the
-// fake computer: the bot starts it (the bot says so to the owner's views), stops it and the video is posted in the chat
-// as its own message; a run that ends while it records posts it too; and the owner's Stop ends one from the app. Also
-// the owner pointing at a spot on the bot's screen: the element there on its page, or why there is none.
 import { FakeComputerProvider } from "@bots/adapters/testing";
 import { grantCredits } from "@bots/core/billing";
 import { scopedDatabase } from "@bots/db";
@@ -70,7 +66,6 @@ describe.skipIf(!testServerUrl)("tab recording", () => {
 			},
 		});
 		socket.send({ type: "submit", botId: bot.id, text: "record yourself scrolling the shop page", requestId: "r-rec" });
-		// While it records, the bot says so to the owner's views.
 		await expect.poll(async () => (await botOf(client, bot.id)).recordingSince, { timeout: 30_000 }).toBeGreaterThan(0);
 		await expect.poll(() => socket.messages(bot.id).at(-1), { timeout: 30_000 }).toBe("assistant: Here's the video of how it's done.");
 		expect((await botOf(client, bot.id)).recordingSince).toBeUndefined();
@@ -96,20 +91,16 @@ describe.skipIf(!testServerUrl)("tab recording", () => {
 		});
 		socket.send({ type: "submit", botId: bot.id, text: "look at the shop on your screen", requestId: "r-a" });
 		await expect.poll(() => socket.messages(bot.id).at(-1), { timeout: 30_000 }).toBe("assistant: Done looking.");
-		// The run ended while it recorded: the video is in the chat, and the bot records no more.
 		await expect.poll(() => videos(socket.view(bot.id)!.entries).length, { timeout: 15_000 }).toBe(1);
 		await expect.poll(async () => (await botOf(client, bot.id)).recordingSince, { timeout: 10_000 }).toBeUndefined();
 
-		// The owner's Stop, while the bot works: the video is posted at once.
 		socket.send({ type: "submit", botId: bot.id, text: "record again", requestId: "r-b" });
 		await expect.poll(async () => (await botOf(client, bot.id)).recordingSince, { timeout: 30_000 }).toBeGreaterThan(0);
 		expect((await client.post(`/api/bots/${bot.id}/recording/stop`, {})).status).toBe(200);
 		expect(videos(socket.view(bot.id)!.entries).length).toBeGreaterThanOrEqual(1);
 		await expect.poll(() => videos(socket.view(bot.id)!.entries).length, { timeout: 10_000 }).toBe(2);
 		expect((await botOf(client, bot.id)).recordingSince).toBeUndefined();
-		// Its reply is dated from when its request began, before the video was posted.
 		await expect.poll(() => socket.messages(bot.id), { timeout: 30_000 }).toContain("assistant: Still going.");
-		// Stopping when nothing records changes nothing.
 		expect((await client.post(`/api/bots/${bot.id}/recording/stop`, {})).status).toBe(200);
 		expect(videos(socket.view(bot.id)!.entries).length).toBe(2);
 		socket.ws.close();
@@ -127,7 +118,6 @@ describe.skipIf(!testServerUrl)("tab recording", () => {
 		});
 		expect(await point(0.9, 0.4)).toEqual({ status: 200, body: expect.objectContaining({ reason: expect.stringContaining("not on the page") }) });
 		expect((await point(1.5, 0.4)).status).toBe(400);
-		// Another account's bot is not the owner's to point at.
 		const other = await accountWithBot(front, "Stranger");
 		expect((await other.client.post(`/api/bots/${bot.id}/computer/point`, { x: 0.2, y: 0.2 })).status).toBe(404);
 		socket.ws.close();

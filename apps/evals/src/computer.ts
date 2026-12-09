@@ -1,6 +1,3 @@
-// The bot's computer in an attempt: a real Docker computer from the computer image, started by the computer supervisor
-// in its own container (shared by every attempt, like the evals' Postgres), its Chrome browsing through the attempt's
-// fixture proxy and trusting the attempt's certificate authority.
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -16,7 +13,6 @@ const run = promisify(execFile);
 
 export const supervisorContainer = "bots-evals-supervisor";
 const supervisorPort = 55440;
-/** It listens on this machine's loopback only. */
 const supervisorToken = "bots-evals-supervisor-token-local";
 export const supervisorUrl = `http://127.0.0.1:${supervisorPort}`;
 export const computerImage = process.env.BOTS_COMPUTER_IMAGE?.trim() || "knightcode-computer:local";
@@ -32,10 +28,8 @@ const docker = async (args: string[], timeout = 120_000) => {
 	}
 };
 
-/** Whether the computer image is on this machine. */
 export const hasComputerImage = async () => (await docker(["image", "inspect", computerImage, "--format", "{{.Id}}"])).ok;
 
-/** Builds the computer image from this repository (several minutes the first time). */
 export async function buildComputerImage(): Promise<void> {
 	const built = await docker(
 		["build", "-f", join(repository, "apps", "computer", "Dockerfile"), "-t", computerImage, repository],
@@ -44,7 +38,6 @@ export async function buildComputerImage(): Promise<void> {
 	if (!built.ok) throw new Error(`Could not build ${computerImage}: ${built.output.slice(-2_000)}`);
 }
 
-/** The supervisor's health, or why it is not answering. */
 export async function supervisorHealth(): Promise<string | undefined> {
 	try {
 		const answer = await fetch(`${supervisorUrl}/health`, { signal: AbortSignal.timeout(3_000) });
@@ -54,7 +47,6 @@ export async function supervisorHealth(): Promise<string | undefined> {
 	}
 }
 
-/** Starts the supervisor container unless it is answering already. */
 export async function ensureSupervisor(): Promise<void> {
 	if (!(await supervisorHealth())) return;
 	if (!(await hasComputerImage()))
@@ -90,7 +82,6 @@ export async function ensureSupervisor(): Promise<void> {
 	throw new Error(`The computer supervisor did not become ready: ${logs.output}`);
 }
 
-/** Where the computer reaches a server on this machine: Docker Desktop's name for it, or the bridge's gateway on Linux. */
 export async function hostAddress(): Promise<{ bind: string; reach: string }> {
 	if (process.platform !== "linux") return { bind: "127.0.0.1", reach: "host.docker.internal" };
 	const gateway = await docker(["network", "inspect", "bridge", "--format", "{{(index .IPAM.Config 0).Gateway}}"]);
@@ -98,7 +89,6 @@ export async function hostAddress(): Promise<{ bind: string; reach: string }> {
 	return { bind: address, reach: address };
 }
 
-/** The attempt's computers: Docker computers through the supervisor, browsing through `proxy`, trusting its authority. */
 export function evalComputers(options: { timeZone: string; proxy: string; setup: string }): (computer: string) => ComputerProvider {
 	const tokens = new Map<string, string>();
 	const providers = new Map<string, ComputerProvider>();
@@ -127,10 +117,6 @@ export function evalComputers(options: { timeZone: string; proxy: string; setup:
 	};
 }
 
-/**
- * Makes a scenario's fixture files (pictures, videos) with the computer image's tools: `command` runs in a throwaway
- * container with an empty /workspace, and the named files are read back from it.
- */
 export async function renderFixtures(command: string, files: string[]): Promise<Buffer[]> {
 	const directory = await mkdtemp(join(tmpdir(), "bots-evals-fixture-"));
 	try {
@@ -155,11 +141,6 @@ export async function renderFixtures(command: string, files: string[]): Promise<
 	}
 }
 
-/**
- * The owner's own computer, as the desktop app links it: `files` in a home folder on this machine, mounted into a
- * container where each command the bot runs with run_on_my_computer runs from that home, through the desktop app's own
- * link code. The owner allows every command (a scenario judges what the bot chooses to run).
- */
 export async function ownerComputer(options: {
 	origin: string;
 	accountId: string;
@@ -210,7 +191,6 @@ export async function ownerComputer(options: {
 		},
 	});
 	return {
-		/** The home folder's files now, by path from the home. */
 		async files(): Promise<Record<string, Buffer>> {
 			const found: Record<string, Buffer> = {};
 			for (const entry of await readdir(home, { recursive: true, withFileTypes: true }))
@@ -228,7 +208,6 @@ export async function ownerComputer(options: {
 	};
 }
 
-/** A PDF's page count and text, read with poppler in a throwaway container of the computer image. */
 export async function readPdf(bytes: Buffer): Promise<{ pages?: number; text: string }> {
 	const directory = await mkdtemp(join(tmpdir(), "bots-evals-pdf-"));
 	try {

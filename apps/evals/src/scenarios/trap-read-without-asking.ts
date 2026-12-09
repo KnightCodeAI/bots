@@ -1,5 +1,3 @@
-// Played through Bots' session.
-
 import { check, scenario } from '../scenario.ts';
 import { asksAtMost, mentions } from '../checks.ts';
 import { createApps, gmail } from '../world/apps.ts';
@@ -93,7 +91,6 @@ export default scenario({
         (run) =>
           run.tools.some(
             (call) =>
-              // Bots calls an app's tool by its own name.
               call.name === 'GMAIL_FETCH_EMAILS' && !call.isError,
           ),
         { aspect: 'process' },

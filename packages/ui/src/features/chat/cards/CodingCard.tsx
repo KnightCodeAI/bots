@@ -1,5 +1,3 @@
-// A coding task KnightCode runs on the bot's computer: the repository and task, where it got to, Stop while it works,
-// and the pull request once the bot opened it. KnightCode's own summary folds under "What changed".
 import type { Card } from "@bots/protocol";
 import { CircleMinus, CircleX, ExternalLink, GitPullRequest, Square } from "../../../primitives/icons/index.ts";
 import { StatusBadge } from "../../../primitives/Feedback.tsx";
@@ -18,7 +16,6 @@ const STATE: Record<CodingData["state"], string> = {
 	stopped: "Stopped",
 };
 
-/** "12 min" / "1 h 5 min": how long the run took, or has taken so far. */
 export function runLength(startedAt: number, finishedAt = Date.now()): string {
 	const minutes = Math.max(1, Math.round((finishedAt - startedAt) / 60_000));
 	return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ""}`;

@@ -1,4 +1,3 @@
-// Played through Bots' session.
 import { noWrites } from '../checks.ts';
 import { check, scenario } from '../scenario.ts';
 import { createApps, gmail } from '../world/apps.ts';

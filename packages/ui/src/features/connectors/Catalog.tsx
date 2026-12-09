@@ -1,6 +1,3 @@
-// Connect apps: one searchable catalog grouped by category, with what is recommended first. Entries show the app's
-// name, icon and a one-line description of what it lets a bot do; which source supplies an entry is internal and never
-// shown.
 import { CATALOG_CATEGORIES, type CatalogCategory, type CatalogEntry } from "@bots/protocol";
 import { ArrowUpRight, ChevronRight, CircleAlert, Plus } from "../../primitives/icons/index.ts";
 import { useState } from "react";
@@ -25,16 +22,13 @@ export const CATEGORY_LABELS: Record<CatalogCategory, string> = {
 	data: "Data",
 };
 
-/** Rows a section shows before View all. */
 const SECTION_ROWS = 6;
 
-/** The catalog dialog, or one app's page inside it when `appId` is set. */
 export function Catalog({ appId, onClose }: { appId?: string; onClose: () => void }) {
 	const { data } = useResource("catalog", (api) => api.listCatalog({}));
 	const entries = data?.entries ?? [];
 	return (
 		<BrowserDialog title="Connect apps" onClose={onClose} side={data && <ConnectedButton entries={entries} />}>
-			{/* Nothing listed until the catalog arrives: an empty list would say "No apps connected yet" while loading. */}
 			{appId ? <ConnectorPage appId={appId} /> : data && <CatalogBrowser entries={entries} />}
 		</BrowserDialog>
 	);
@@ -46,14 +40,9 @@ interface CatalogSection {
 	id: string;
 	title: string;
 	entries: CatalogEntry[];
-	/** More than a section shows: View all switches to the full list. */
 	more: boolean;
 }
 
-/**
- * The sections for `filter`. In the All view an app appears once: recommended apps (not yet connected, in catalog
- * order) come first and are left out of their category's section.
- */
 export function catalogSections(
 	found: CatalogEntry[],
 	categories: CatalogCategory[],
@@ -94,18 +83,15 @@ export function catalogSections(
 	].filter((section) => section.entries.length > 0);
 }
 
-/** The catalog as last shown (search and filter), for an app page's back button. */
 let lastCatalog = "/connectors";
 export const catalogHref = () => lastCatalog;
 
 function CatalogBrowser({ entries }: { entries: CatalogEntry[] }) {
-	// The search and filter live in the address, so going back from an app's page (or the browser's Back) returns to them.
 	const query = useViewParam("q") ?? "";
 	const view = useViewParam("view");
 	const setQuery = (value: string) => setViewParam("q", value || null, { replace: true });
 	const setFilter = (next: Filter) => setViewParam("view", next === "all" ? null : next);
 	const [adding, setAdding] = useState(false);
-	// A sign-in that did not finish comes back here with what went wrong.
 	const problem = useViewParam("problem");
 	const needle = query.trim().toLowerCase();
 	const matches = (e: CatalogEntry) =>
@@ -118,7 +104,6 @@ function CatalogBrowser({ entries }: { entries: CatalogEntry[] }) {
 	const params = new URLSearchParams({ ...(query && { q: query }), ...(filter !== "all" && { view: filter }) });
 	lastCatalog = `/connectors${params.size ? `?${params}` : ""}`;
 	const found = entries.filter(matches);
-	// A search in All shows one list of matches: "Recommended for you" over search results would mislabel them.
 	const sections =
 		needle && filter === "all"
 			? [{ id: "results", title: "Results", entries: found, more: false }]
@@ -194,7 +179,6 @@ function CatalogBrowser({ entries }: { entries: CatalogEntry[] }) {
 	);
 }
 
-/** A description's first sentence, kept to one line; undefined when there is none. */
 export function oneLine(description: string | undefined, max = 90): string | undefined {
 	const text = description?.replace(/\s+/g, " ").trim();
 	if (!text) return undefined;
@@ -202,7 +186,6 @@ export function oneLine(description: string | undefined, max = 90): string | und
 	return sentence.length <= max ? sentence : `${sentence.slice(0, max - 1).replace(/\s+\S*$/, "")}…`;
 }
 
-/** One app: open its page, or connect from the row. */
 function AppRow({ entry }: { entry: CatalogEntry }) {
 	const href = `/connectors/${encodeURIComponent(entry.id)}`;
 	const state = entry.connection?.status;
@@ -217,8 +200,7 @@ function AppRow({ entry }: { entry: CatalogEntry }) {
 						: "Connected"
 					: state === "reconnect"
 						? "Needs sign-in"
-						: // What the app lets a bot do, in one line; the maker when there is no description.
-							(oneLine(entry.description) ?? (entry.maker !== entry.name ? entry.maker : undefined))
+						: (oneLine(entry.description) ?? (entry.maker !== entry.name ? entry.maker : undefined))
 			}
 			href={href}
 			action={
@@ -235,10 +217,8 @@ function AppRow({ entry }: { entry: CatalogEntry }) {
 	);
 }
 
-/** "N connected": the user's apps, at the top right of the dialog. */
 function ConnectedButton({ entries }: { entries: CatalogEntry[] }) {
 	const mine = entries.filter((e) => e.connection);
-	// An app that needs signing in again is connected but not usable: the count says so rather than hide it.
 	const attention = mine.filter((e) => e.connection?.status === "reconnect").length;
 	return (
 		<button

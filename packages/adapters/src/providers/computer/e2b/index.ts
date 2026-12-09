@@ -1,27 +1,12 @@
-// The computer/e2b provider: one sandbox per computer, from the knightcode-computer template (built from
-// apps/computer/Dockerfile), with the bridge already running in it. Sleeping pauses the sandbox with its memory, so a
-// woken computer has every window, tab and process exactly as it was, in about a second. The sandbox only takes traffic
-// carrying its traffic token, and the bridge only requests carrying the computer's token, which the first request after
-// start hands it (the template's bridge starts before any sandbox exists, without one). The sandbox handle is stored by
-// the caller (async, cached here for one step), and the bridge's WebSocket is `ws`'s, which can send the tokens as
-// headers.
 import { WebSocket } from "ws";
 import { BRIDGE_PORT, type BridgeSocket, BridgedComputerProvider } from "../../../computers/bridged.ts";
 import type { SnapshotHandle } from "@bots/core/computers";
 
-/**
- * E2B pauses a sandbox at a fixed deadline, which work inside it does not move. The computer's alarm job moves it at
- * least every five minutes while the computer is awake, so this is only the backstop for a computer the object lost
- * track of: it stops paying within ten minutes.
- */
 const SANDBOX_TIMEOUT_S = 10 * 60;
-/** How often long work (a setup script, a save, a restore) moves the deadline while it runs. */
 const KEEP_AWAKE_MS = 60_000;
 const READY_TIMEOUT_MS = 60_000;
-/** How long a reconnect that found the sandbox running stands for the next ones. */
 const RECHECK_MS = 30_000;
 
-/** The sandbox this computer is, as the caller stores it. */
 export interface E2BHandle {
 	sandboxId: string;
 	domain?: string;
@@ -32,11 +17,8 @@ export interface E2BOptions {
 	apiKey: string | undefined;
 	template: string;
 	apiUrl?: string;
-	/** The token the bridge accepts, stored with the computer. */
 	bridgeToken(): Promise<string>;
-	/** Environment for the bridge, read at each start: the owner's time zone, language, proxy settings. */
 	env?(): Promise<Record<string, string>>;
-	/** The stored handle (the computer's `e2b_sandbox` value). */
 	load(): Promise<E2BHandle | undefined>;
 	save(handle: E2BHandle | undefined): Promise<void>;
 }
@@ -44,10 +26,8 @@ export interface E2BOptions {
 type Sandbox = { sandboxID: string; domain?: string | null; trafficAccessToken?: string | null; state?: string };
 
 export class E2BComputerProvider extends BridgedComputerProvider {
-	/** A paused sandbox keeps its memory, so sleeping needs no save first. */
 	readonly keepsMemory = true;
 	readonly #options: E2BOptions;
-	/** The handle as last loaded or saved; one load per provider (each is made for one computer and one step). */
 	#cached: { handle: E2BHandle | undefined } | undefined;
 
 	constructor(options: E2BOptions) {
@@ -111,13 +91,11 @@ export class E2BComputerProvider extends BridgedComputerProvider {
 		});
 	}
 
-	/** Forgets a sandbox E2B no longer has, unless a newer one (Update's rebuild, say) was stored meanwhile. */
 	async #forget(sandboxId: string): Promise<void> {
 		this.#cached = undefined;
 		if ((await this.#load())?.sandboxId === sandboxId) await this.#store(undefined);
 	}
 
-	/** The sandbox's state as E2B reports it; "gone" (and forgotten) when E2B no longer has it. */
 	async #stateOf(sandboxId: string): Promise<string> {
 		const info = await this.#api(`/sandboxes/${sandboxId}`);
 		if (info.status === 404) {
@@ -128,15 +106,12 @@ export class E2BComputerProvider extends BridgedComputerProvider {
 		return ((await info.json()) as Sandbox).state ?? "unknown";
 	}
 
-	/** Waits for the bridge, then hands it this computer's token and environment (idempotent after a resume). */
 	async #ready(): Promise<void> {
 		const deadline = Date.now() + READY_TIMEOUT_MS;
 		for (;;) {
 			try {
 				if ((await this.bridge("/health")).ok) break;
-			} catch {
-				// Not listening yet.
-			}
+			} catch {}
 			if (Date.now() > deadline) throw new Error("the computer did not start");
 			await new Promise((resolve) => setTimeout(resolve, 500));
 		}
@@ -147,7 +122,6 @@ export class E2BComputerProvider extends BridgedComputerProvider {
 		if (!response.ok) throw new Error(`the computer refused its token (${response.status})`);
 	}
 
-	/** Wakes the stored sandbox with its memory; false when there is none any more. */
 	async resume(_id: string): Promise<boolean> {
 		const handle = await this.#load();
 		if (!handle) return false;
@@ -166,7 +140,6 @@ export class E2BComputerProvider extends BridgedComputerProvider {
 		return true;
 	}
 
-	/** A new sandbox from the template (the object restores the last save into it). */
 	async provision(id: string): Promise<void> {
 		const response = await this.#api("/v2/sandboxes", {
 			method: "POST",
@@ -186,8 +159,6 @@ export class E2BComputerProvider extends BridgedComputerProvider {
 		try {
 			await this.#ready();
 		} catch (error) {
-			// A machine that never came up is removed, not kept: left stored, the next wake would resume it as if the
-			// workspace had been put back into it, and left running it is paid for with nothing using it.
 			await this.#api(`/sandboxes/${sandbox.sandboxID}`, { method: "DELETE" }).then(
 				(removed) =>
 					removed.ok ||
@@ -201,10 +172,6 @@ export class E2BComputerProvider extends BridgedComputerProvider {
 		}
 	}
 
-	/**
-	 * Moves the sandbox's deadline a full timeout ahead. False when the sandbox is no longer running (E2B paused it at
-	 * its deadline or at the plan's lifetime, or it is gone); a failed request for a running sandbox throws.
-	 */
 	async keepAlive(_id: string): Promise<boolean> {
 		const handle = await this.#load();
 		if (!handle) return false;
@@ -214,7 +181,6 @@ export class E2BComputerProvider extends BridgedComputerProvider {
 			body: JSON.stringify({ timeout: SANDBOX_TIMEOUT_S }),
 		});
 		if (response.ok) return true;
-		// It may have paused between the two calls.
 		if ((await this.#stateOf(handle.sandboxId)) !== "running") return false;
 		throw new Error(`the computer's deadline was not moved (${response.status})`);
 	}
@@ -222,19 +188,15 @@ export class E2BComputerProvider extends BridgedComputerProvider {
 	async reconnect(id: string): Promise<boolean> {
 		const handle = await this.#load();
 		if (!handle) return false;
-		// Every screen and run checks first; one check covers the next half minute (each costs three round trips).
 		if (this.#checked?.sandboxId === handle.sandboxId && Date.now() - this.#checked.at < RECHECK_MS) return true;
 		if (!(await this.keepAlive(id))) return false;
-		// A health failure is not a lost machine: leave its leases and reservation intact for a retry.
 		if (!(await this.bridge("/health")).ok) throw new Error("the computer bridge is unavailable");
 		this.#checked = { sandboxId: handle.sandboxId, at: Date.now() };
 		return true;
 	}
 
-	/** The sandbox the last reconnect found running, and when. */
 	#checked: { sandboxId: string; at: number } | undefined;
 
-	/** Moves the deadline every minute until `work` settles. */
 	async #whileAwake<T>(id: string, work: Promise<T>): Promise<T> {
 		const stop = this.#keepAwake(id);
 		try {
@@ -245,7 +207,6 @@ export class E2BComputerProvider extends BridgedComputerProvider {
 	}
 
 	#keepAwake(id: string): () => void {
-		// A missed move is retried a minute later; the work itself fails if the sandbox pauses anyway.
 		const timer = setInterval(() => void this.keepAlive(id).catch(() => undefined), KEEP_AWAKE_MS);
 		return () => clearInterval(timer);
 	}
@@ -267,7 +228,6 @@ export class E2BComputerProvider extends BridgedComputerProvider {
 		}
 	}
 
-	/** Pauses with memory; the next wake resumes it. */
 	async stop(_id: string): Promise<void> {
 		this.#checked = undefined;
 		const handle = await this.#load();

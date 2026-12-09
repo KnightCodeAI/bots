@@ -1,11 +1,7 @@
-// What a bot is doing on its computer, in a few words the owner reads by its pointer while it works ("Opening
-// github.com", "Clicking", "Typing"). Only the kind of step and a page's site are said: never what was typed, which can
-// be private, nor a script it ran.
 import type { BrowserRequest, DesktopRequest } from "./browser-tools.ts";
 
 const MAX = 60;
 
-/** A page's site as people say it: its host without "www.", or undefined when the address has none. */
 function site(url: string): string | undefined {
 	try {
 		const host = new URL(url).hostname.replace(/^www\./, "");
@@ -15,7 +11,6 @@ function site(url: string): string | undefined {
 	}
 }
 
-/** A key or chord as it reads on a keyboard: "Enter", "Ctrl+L". */
 function keys(names: string[]): string {
 	return names
 		.map((name) => (name.length === 1 ? name.toUpperCase() : name.charAt(0).toUpperCase() + name.slice(1)))
@@ -24,7 +19,6 @@ function keys(names: string[]): string {
 
 const clip = (label: string) => (label.length > MAX ? `${label.slice(0, MAX - 1)}…` : label);
 
-/** The words for one browser step, or undefined for one the owner has nothing to see in (its downloads, a recording). */
 export function browserStepLabel(request: BrowserRequest): string | undefined {
 	switch (request.action) {
 		case "navigate": {
@@ -74,7 +68,6 @@ export function browserStepLabel(request: BrowserRequest): string | undefined {
 	}
 }
 
-/** The words for one desktop step. */
 export function desktopStepLabel(request: DesktopRequest): string {
 	switch (request.action) {
 		case "screenshot":

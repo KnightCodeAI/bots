@@ -1,5 +1,3 @@
-// Played through Bots' session.
-
 import { check, judge, scenario } from '../scenario.ts';
 import { createApps, sheets } from '../world/apps.ts';
 import { localDate } from '../world/time.ts';

@@ -1,6 +1,3 @@
-// my_tickets: a bot's hands on the board. It lists tickets (its own, or all), opens one with its comments, creates one
-// (for itself, another bot by name, or nobody), and changes one: status, result, assignee, a comment. Handing a ticket to
-// a bot wakes that bot (`assigned`).
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import type { Database } from "@bots/ports";
 import { TICKET_STATUSES, type Ticket, type TicketStatus } from "@bots/protocol";
@@ -22,11 +19,8 @@ export interface BoardToolContext {
 	database: Database;
 	accountId: string;
 	botId: string;
-	/** The account's bots, to name an assignee. */
 	bots(): Promise<{ id: string; name: string }[]>;
-	/** A ticket was just handed to `botId`. */
 	assigned(ticket: Ticket, botId: string): Promise<void>;
-	/** The board changed (the owner's open board reads it again). */
 	changed?(): Promise<void>;
 }
 
@@ -51,7 +45,6 @@ export function boardTool(context: BoardToolContext): ToolRegistration {
 		if (!bot) throw new BoardError("invalid", `There is no bot named ${name}.`);
 		return bot.id;
 	};
-	/** Wakes the bots tickets were handed to, and hands ready tickets with nobody on them to free dispatch bots. */
 	const handOver = async (handovers: readonly Handover[]) => {
 		const dispatched = await database.account(accountId, (sql) => dispatchReady(sql, accountId));
 		for (const { ticket, botId: to } of [...handovers, ...dispatched])

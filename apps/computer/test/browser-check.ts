@@ -1,9 +1,3 @@
-// The bot's browser against a real Chrome: reading a long page and one part of it, a frame, a step's result as what
-// changed, check and select, uploads (and where they may come from), page and element pictures, JavaScript (refused on
-// a page holding a filled login), waiting, downloads, a popup followed and tabs, a security check named, a sign-in box
-// or code box on the page named (not a hidden one), a site's own sign-in prompt filled, a frozen page opened again, and session cookies kept across a save.
-// Usage (from the repository root, with browser-fixture.py serving on the computer's 127.0.0.1:8765):
-//   bun apps/computer/test/browser-check.ts <bridge URL> <token> <bot user>
 const [base, token, user] = process.argv.slice(2);
 if (!base || !token || !user) throw new Error("usage: browser-check.ts <bridge URL> <token> <bot user>");
 const SITE = "http://127.0.0.1:8765";
@@ -44,7 +38,6 @@ function check(name: string, ok: unknown, detail?: unknown): void {
 	}
 }
 
-/** The ref of the element a snapshot names `role "name"`. */
 function ref(snapshot: string | undefined, role: string, name: string): string {
 	const line = (snapshot ?? "").split("\n").find((text) => text.includes(`] ${role} "${name}`));
 	const found = line && /\[(\d+)\]/.exec(line)?.[1];
@@ -116,7 +109,6 @@ const popupTab = tabs.tabs!.find((tab) => tab.active)!;
 const closed = await browser({ action: "tab", id: popupTab.id, close: true });
 check("closes a tab", closed.tabs?.length === 1, closed);
 
-// A login filled on the page: scripts stop there.
 page = await browser({ action: "snapshot" });
 check("names a password box on the page", page.signIn === "password", page);
 await browser({ action: "fill", ref: ref(page.snapshot, "textbox", "Password"), secret: "s3cret" });
@@ -151,7 +143,6 @@ check("a frozen page is reported", stuck.error?.includes("not answering"), stuck
 const reopened = await browser({ action: "snapshot" });
 check("a page frozen again is opened again", reopened.error?.includes("closed and opened again") && reopened.url === `${SITE}/hang`, reopened);
 
-// The owner points at the Go button on the bot's screen: where it is on the screen, as a share of the screen.
 await browser({ action: "navigate", url: `${SITE}/` });
 const spot = await browser({
 	action: "evaluate",
@@ -166,7 +157,6 @@ check("its ref works for the bot's steps", !sameRef.error, sameRef);
 const offPage = await browser({ action: "point", x: 0.5, y: 0.01 });
 check("a spot off the page says so", offPage.error?.includes("not on the page"), offPage);
 
-// A video of the tab: frames while the page changes, an MP4 at the end; a second start says it already records.
 await browser({ action: "navigate", url: `${SITE}/` });
 const started = await browser({ action: "record" });
 check("starts a video of the tab", started.recording?.active === true && (started.recording.startedAt ?? 0) > 0, started);
@@ -183,7 +173,6 @@ check("the video is long enough and comes back with the answer", (video.recordin
 check("the file is an MP4", new TextDecoder().decode(bytes.slice(4, 8)) === "ftyp", new TextDecoder().decode(bytes.slice(0, 12)));
 const none = await browser({ action: "record", stop: true });
 check("stopping again says nothing records", none.recording?.note === "Not recording." && !none.recording.path, none);
-// One still running when the computer saves ends then, and is kept for the bot.
 await browser({ action: "record" });
 await Bun.sleep(1_200);
 const beforeSave = await fetch(`${base}/export`, { method: "POST", headers: { "x-bridge-token": token! } });
@@ -191,7 +180,6 @@ await beforeSave.arrayBuffer();
 const kept = await browser({ action: "record", stop: true });
 check("a video running at a save is kept", kept.recording?.note?.includes("saved") && (kept.recording.bytes ?? 0) > 0, { ...kept.recording, data: undefined });
 
-// A sign-in kept only in a session cookie lasts through a save (Chrome closes, then starts again).
 await browser({ action: "navigate", url: `${SITE}/` });
 await browser({ action: "evaluate", script: "document.cookie = 'sid=kept; path=/'" });
 const saved = await fetch(`${base}/export`, { method: "POST", headers: { "x-bridge-token": token! } });

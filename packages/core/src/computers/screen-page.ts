@@ -1,11 +1,5 @@
-// The capability URL's noVNC viewer and readable startup failures. Modules stay behind the same capability.
 import type { ScreenMode } from "./screens.ts";
 
-/**
- * What a phone's keyboard did to the text field it types into, as keys for the computer: how many characters it
- * deleted from the end of `before` (a correction deletes the word it replaces), then the X11 key of each character it
- * typed. The screen page runs this from its source, so it stays self-contained: no helpers, no functions inside.
- */
 export function keyChanges(before: string, after: string): { backspaces: number; keysyms: number[] } {
 	let same = 0;
 	while (same < before.length && same < after.length && before[same] === after[same]) same++;
@@ -18,10 +12,8 @@ export function keyChanges(before: string, after: string): { backspaces: number;
 	return { backspaces: before.length - same, keysyms };
 }
 
-/** A browser document that connects only to its own signed screen WebSocket. */
 export function screenPage(url: URL, mode: ScreenMode): Response {
 	const nonce = crypto.randomUUID();
-	// noVNC bundled into one module when the image is built (computer/Dockerfile).
 	const module = JSON.stringify(`${url.pathname}/assets/core/rfb-bundle.js`);
 	return document(
 		`<div id="desktop"></div><div id="status" role="status"><span id="message">Connecting to the computer…</span><button id="retry" hidden>Try again</button></div><button id="keyboard" type="button" aria-label="Keyboard" aria-pressed="false" hidden><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M6.5 9h.01M10 9h.01M14 9h.01M17.5 9h.01M6.5 12.5h.01M10 12.5h.01M14 12.5h.01M17.5 12.5h.01M8 16h8"/></svg></button><textarea id="keys" aria-label="Type on the computer" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" tabindex="-1"></textarea>`,
@@ -133,7 +125,6 @@ try {
 	);
 }
 
-/** A failed start remains legible inside the iframe, without exposing provider errors or credentials. */
 export function screenFailure(reason: "spending_limit" | "maintenance" | "unavailable" | "expired"): Response {
 	const messages = {
 		spending_limit: "No computer time is available. Check your balance and spending limit in Settings → Billing.",

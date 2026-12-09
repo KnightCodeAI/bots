@@ -1,5 +1,3 @@
-// The one place bots-worker reads the environment and picks its providers. Everything else receives what it needs
-// from here.
 import {
 	accountConnectors,
 	type BotActionsConfig,
@@ -35,7 +33,6 @@ import { importKek } from "@bots/core/vault";
 import { databaseUrls, type Fanout, openDatabase, openFanout, scopedDatabase, type Database } from "@bots/db";
 import type pg from "pg";
 
-/** What the worker runs on. */
 export interface WorkerComposition {
 	connectionString: string;
 	healthPort: number;
@@ -43,28 +40,18 @@ export interface WorkerComposition {
 	pool: pg.Pool;
 	fanout: Fanout;
 	jobs: JobAdder;
-	/** What a bot's harness opens with and what runs beside it: the same host as bots-api's. */
 	host: BotHost;
-	/** What delivering a bot's approved actions runs on (the backup delivery job). */
 	actions: BotActionsConfig;
-	/** An account's connectors, for the connector jobs. */
 	connectors(accountId: string): AccountConnectors;
-	/** Gives the composition the bot runner main made, for the notes it hands bots. */
 	useRunner(bots: BotRunner): void;
-	/** Take the inputs waiting for a bot when it opens here, and new ones while it is open. */
 	inputs: ReturnType<typeof inputHooks>;
-	/** Firing routines: the alarm job fires the due ones. */
 	routines: BotRoutinesConfig;
-	/** Bank data, for the bank links' renewal; undefined when it is not set up. */
 	finance?: FinanceConfig;
-	/** The computers, for their alarms. */
 	computers: BotComputersConfig;
-	/** Automatic preparation, for each bot's nudges heartbeat. */
 	nudges: BotNudgesConfig;
 	close(): Promise<void>;
 }
 
-/** Builds the worker's dependencies from `env` (`process.env` in main). */
 export async function composeWorker(env: Readonly<Record<string, string | undefined>>): Promise<WorkerComposition> {
 	const urls = databaseUrls(env);
 	const encryptionKey = env.ENCRYPTION_KEY?.trim();
@@ -74,14 +61,11 @@ export async function composeWorker(env: Readonly<Record<string, string | undefi
 	const database: Database = openDatabase(urls.url, { applicationName: "bots-worker", poolMax: positive(env.DB_POOL_MAX) ?? 8 });
 	const fanout = await openFanout({ connectionString: urls.url });
 	const jobs = await openJobAdder(urls.url);
-	// The bot runner main makes; a note for a bot (an allowed action that failed) wakes it through that runner.
 	const runner: { current?: BotRunner } = {};
 	const tellBot = (accountId: string, botId: string, note: string, requestId: string) =>
 		wakeRun(database.pool, runner.current!, accountId, botId, { requestId, content: note, whenBusy: "followUp", afterCard: true });
 	const appOrigin = env.APP_ORIGIN?.trim() || "https://bots.knightcode.dev";
 	const scoped = scopedDatabase(database.pool);
-	// The worker only sends on the channels (a bot's answers, its mail); Slack's install, which the session secret
-	// signs, runs in bots-api.
 	const channelSettings = channelSettingsFrom(env);
 	const channels = openChannels(channelSettings, { database: scoped, kek, sessionSecret: env.SESSION_SECRET?.trim() ?? "", appOrigin });
 	const botChannels = {
@@ -94,7 +78,6 @@ export async function composeWorker(env: Readonly<Record<string, string | undefi
 	const connectorConfig = {
 		...edges,
 		appOrigin,
-		// A revoke the provider did not answer is tried again by the connector-revoke job, until it goes through.
 		retryRevokes: (accountId: string) =>
 			jobs.add("connector-revoke", { accountId }, { jobKey: jobKeys.connectorRevoke(accountId), runAt: new Date(Date.now() + REVOKE_RETRY_MS) }),
 		retryAppTriggers: (accountId: string) =>
@@ -105,7 +88,6 @@ export async function composeWorker(env: Readonly<Record<string, string | undefi
 	const connectors: ConnectorsConfig = { ...connectorConfig, database: scoped, storage };
 	const bank = plaidFrom(env);
 	const computerSettings = computerSettingsFrom(env);
-	// A run here reaches the owner's desktop app through the relay; its socket is held by a bots-api process.
 	const desktop = createDesktopRelay(database.pool, fanout);
 	const computers: BotComputersConfig = {
 		pool: database.pool,
@@ -113,14 +95,11 @@ export async function composeWorker(env: Readonly<Record<string, string | undefi
 		jobs,
 		storage,
 		kek,
-		// Screens are served by bots-api; the worker never issues one.
 		provider: computerProviders(computerSettings, scoped),
 		home: { pool: database.pool, database: scoped, kek, models: modelsConfigFrom(env), relay: desktop },
 		...(computerSettings.idleMs ? { idleMs: computerSettings.idleMs } : {}),
 	};
 	const payments: BotPaymentsConfig = { stripe: stripeSettingsFrom(env), ...(bank ? { bank } : {}), appOrigin };
-	// Coding runs: a bot run here may start one, and the bot's alarm here stops one past its two hours. Without the session
-	// secret no run token can be signed, so none starts.
 	const sessionSecret = env.SESSION_SECRET?.trim();
 	const coding: CodingStartConfig | undefined = sessionSecret
 		? { pool: database.pool, database: scoped, kek, runner: () => runner.current!, ...(events.githubApp ? { githubApp: events.githubApp } : {}), computers, sessionSecret, appOrigin, mailDomain: channelSettings.mailDomain }

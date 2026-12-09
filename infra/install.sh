@@ -1,10 +1,4 @@
 #!/bin/sh
-# Installs KnightCode Bots on this Linux server with Docker Compose, from this checkout:
-#   infra/install.sh --origin https://bots.example.com --owner you@example.com [--docker-computers]
-# The first run writes infra/compose/.env from .env.example with random secrets and the owner's address (sign-ups
-# closed: only that address can make an account). A later run keeps the .env as it is and rebuilds and restarts.
-# --docker-computers runs each bot's computer as a container here (the computer image, the supervisor and the host
-# firewall, which needs root) instead of on E2B.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -33,11 +27,9 @@ done
 command -v docker >/dev/null || { echo "Docker is not installed: https://docs.docker.com/engine/install/" >&2; exit 1; }
 docker compose version >/dev/null 2>&1 || { echo "Docker Compose v2 is not installed" >&2; exit 1; }
 
-# Random bytes as hex or base64, from the kernel.
 hex() { od -An -N"$1" -tx1 /dev/urandom | tr -d ' \n'; }
 base64_bytes() { head -c "$1" /dev/urandom | base64 | tr -d '\n'; }
 
-# Sets KEY=value in the .env, in place of the line .env.example has for it.
 set_key() {
 	awk -v key="$1" -v value="$2" 'BEGIN { done = 0 }
 		index($0, key "=") == 1 { print key "=" value; done = 1; next }

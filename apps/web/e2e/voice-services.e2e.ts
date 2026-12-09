@@ -1,6 +1,3 @@
-// Voices: this computer's own voice by default; a speech service's voices join the list once its key is added in
-// Settings, Voice (a key the service refuses is not kept), and removing the key takes them away. The voice set for all
-// bots there is each bot's until it picks its own in its Advanced tab.
 import { expect, test } from "./fixtures.ts";
 
 test("adding a speech service's key in Settings adds its voices, for all bots and for one", async ({ page }) => {
@@ -9,7 +6,6 @@ test("adding a speech service's key in Settings adds its voices, for all bots an
 	await pane.getByRole("tab", { name: "Advanced" }).click();
 	const botVoice = pane.getByRole("combobox", { name: "Voice" });
 	await expect(botVoice).toHaveText("This computer (default)");
-	// The bot's tab sends the owner to Settings, Voice for the services.
 	await pane.getByRole("button", { name: "Speech services and voices for all bots" }).click();
 	const dialog = page.getByRole("dialog");
 	const voice = dialog.getByRole("combobox", { name: "Voice" });
@@ -25,7 +21,6 @@ test("adding a speech service's key in Settings adds its voices, for all bots an
 	await eleven.getByRole("button", { name: "Save" }).click();
 	await expect(eleven.getByRole("button", { name: "Remove key" })).toBeVisible();
 
-	// For all bots.
 	await voice.click();
 	await page.getByRole("option", { name: "ElevenLabs: Brook" }).click();
 	await expect(voice).toHaveText("ElevenLabs: Brook");
@@ -33,7 +28,6 @@ test("adding a speech service's key in Settings adds its voices, for all bots an
 		voice: "elevenlabs:elevenlabs-two",
 	});
 
-	// A bot follows it until it picks its own; its own choice is kept for it alone.
 	await page.goBack();
 	await expect(dialog).toHaveCount(0);
 	await pane.getByRole("tab", { name: "Advanced" }).click();

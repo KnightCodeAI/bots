@@ -1,16 +1,3 @@
-// Holds the folder structure that tells a reader, from a file's path alone, what it may depend on. Run: node --test
-// scripts/checks/feature-structure.test.mjs. Old violations are frozen in feature-structure.allowlist.json with a
-// reason; anything new fails, and an entry whose violation is gone must be removed.
-//
-// - apps/desktop/src: main/, preload/ and renderer/ are separate processes. They share code only through shared/,
-//   not even types, so main-process code can never be pulled into the renderer.
-// - packages/ui/src: framework/ (navigation, platform, hooks) imports nothing of the app. client/ (the store, the
-//   socket, uploads and sign-out) builds on framework/. primitives/ (controls, icons, tokens, the avatar)
-//   build on framework/. shared/ holds what several features use and builds on those three. features/<name>/ builds
-//   on all four and itself, never on another feature or on shell/.
-//   shell/ composes the features. app.tsx and index.ts at the root wire everything. A feature draws its chat cards
-//   from its reserved card.tsx, which the chat finds by name (shared/cards.ts), so cards need no cross-feature import.
-// - packages/core/src: feature folders import each other in no cycle; a cycle is reported per import edge in it.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -28,7 +15,6 @@ const DESKTOP = "apps/desktop/src/";
 const UI = "packages/ui/src/";
 const CORE = "packages/core/src/";
 
-/** What each UI layer may import, besides itself. A feature may import only its own folder among the features. */
 const UI_MAY_IMPORT = {
 	framework: [],
 	client: ["framework"],
@@ -60,7 +46,6 @@ function coreFolder(file) {
 	return /^packages\/core\/src\/([^/]+)\//.exec(file)?.[1];
 }
 
-/** Every rule over a set of files: { file, specifier, reason }[]. `sources` maps a file to its text. */
 export function findViolations(sources) {
 	const found = [];
 	const coreEdges = new Map();
@@ -125,7 +110,6 @@ export function findViolations(sources) {
 	return found;
 }
 
-/** The folders from `start` to `goal` along import edges, or undefined when `goal` cannot be reached. */
 function pathBetween(edges, start, goal) {
 	const previous = new Map([[start, undefined]]);
 	const queue = [start];

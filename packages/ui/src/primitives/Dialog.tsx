@@ -1,4 +1,3 @@
-// Modal dialogs on a scrim: a header with the title and a close button, a body, and an optional footer.
 import { X } from "./icons/index.ts";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import type { CSSProperties, ReactNode } from "react";
@@ -10,22 +9,17 @@ export interface DialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	title: string;
-	/** Hide the title bar (the title still names the dialog for assistive tech). */
 	bare?: boolean;
 	footer?: ReactNode;
 	children: ReactNode;
 	width?: number;
 	height?: number;
 	className?: string;
-	/** For screenshot comparisons and tests. */
 	dataRef?: string;
-	/** Where focus goes on open; by default the dialog itself. */
 	onOpenAutoFocus?: (event: Event) => void;
-	/** The close button's size; 32 by default, 28 on the large browsing dialogs. */
 	closeSize?: 28 | 32;
 }
 
-/** A modal dialog. Escape and the scrim close it. */
 export function Dialog({
 	open,
 	onOpenChange,
@@ -51,8 +45,6 @@ export function Dialog({
 					style={style}
 					data-ref={dataRef}
 					aria-describedby={undefined}
-					// A toast shows above it: pressing one (Undo, Reload) is not a click outside that closes it.
-					// A panel inside that closes on Escape itself (marked data-own-escape) keeps the dialog open.
 					onEscapeKeyDown={(event) => {
 						if ((event.target as Element | null)?.closest?.("[data-own-escape]")) event.preventDefault();
 					}}
@@ -62,7 +54,6 @@ export function Dialog({
 					onOpenAutoFocus={
 						onOpenAutoFocus ??
 						((event) => {
-							// Focus the dialog itself rather than its first control (the close button); Tab moves on from there.
 							event.preventDefault();
 							(event.currentTarget as HTMLElement | null)?.focus();
 						})

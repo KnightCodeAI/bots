@@ -1,6 +1,3 @@
-// A new bot with nothing to go on asks what to do: "What would you like me to do?", then a lettered card. A pick is
-// sent as the owner's answer; Something else has the bot ask for it in the owner's words, and the next message is it;
-// the card's x closes it for good, back to the usual first moves.
 import { defaultSeed } from "@bots/protocol";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
@@ -31,7 +28,6 @@ test("a pick on a new bot's first question is sent as the owner's answer", async
 	const card = page.getByRole("group", { name: "What should I help you with first?" });
 	for (const choice of ["Research and digging into topics", "Data, spreadsheets and reports", "Something else"])
 		await expect(card.getByRole("button", { name: choice })).toBeVisible();
-	// A letter key picks while the card has focus.
 	await card.getByRole("button", { name: "Research and digging into topics" }).focus();
 	await page.keyboard.press("c");
 	await expect(page.locator(".kb-bubble").filter({ hasText: "Email, calendar and messages" })).toBeVisible();

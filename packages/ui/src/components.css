@@ -1,7 +1,4 @@
-/* Everything KnightCode Bots draws, for a host page with base styles of its own (the desktop app); styles.css adds
-   the web page's. */
 @import "@fontsource-variable/libre-franklin/wght.css";
-/* Formulas in replies (its fonts load only when a formula needs them). */
 @import "katex/dist/katex.min.css";
 @import "./framework/tokens/tokens.css";
 @import "./primitives/primitives.css";
@@ -21,7 +18,6 @@
 @import "./features/groups/groups.css";
 @import "./features/groups/create-group.css";
 
-/* Read by screen readers, not shown. */
 .kb-visually-hidden {
 	position: absolute;
 	width: 1px;
@@ -34,9 +30,6 @@
 	border: 0;
 }
 
-/* Inside the app and its top-layer host, the browser's defaults come back wherever a host's reset changed them (the
-   desktop app's preflight), so the UI looks the same in a host as on the web. Zero specificity (the :not() sits inside
-   :where()), so every rule above wins. A host's own content (.kb-host: the desktop app's switcher) is left alone. */
 .kb-app,
 .kb-layer {
 	color: var(--kb-color-text);
@@ -108,7 +101,6 @@
 :where(:root[data-kb-input="pointer"]) {
 	--kb-focus-outline: none;
 }
-/* A zero-specificity fallback: components with their own focus feedback take precedence. */
 :where(.kb-app, .kb-layer) :where(:focus-visible:not(.kb-host, .kb-host *)) {
 	outline: var(--kb-focus-outline, 2px solid var(--kb-color-accent));
 	outline-offset: 2px;

@@ -1,9 +1,3 @@
-// Opening a web address after outside text. Reading a page changes nothing, so the only risk is the address itself:
-// text a page or an email planted can ask the bot to open a link that carries the owner's private data to whoever runs
-// that site. Once outside text is in the run, an address on a site the owner's own words do not name is put to the
-// reviewer model in one narrow question (could this address hand private data to that site?); a site they named, a run
-// without outside text, or an address already passed in this run opens as before. When the reviewer says ask, or cannot
-// answer, the address is not opened and the bot is told to ask the owner.
 import type { Models } from "@knightcode/ai";
 import type { ModelRef } from "@bots/protocol";
 import type { OwnerWords } from "../bots/bots.ts";
@@ -26,10 +20,8 @@ export const SITE_CHECK_INSTRUCTIONS = [
 const MAX_URL_CHARS = 4000;
 const MAX_WORDS_CHARS = 2000;
 
-/** A site's name as people write it: the host without "www.". */
 const siteOf = (host: string) => host.toLowerCase().replace(/^www\./, "");
 
-/** Whether the owner's own words name the address's site ("example.com", a page on it, or a part of it like shop.example.com). */
 export function siteNamed(url: URL, words: OwnerWords): boolean {
 	const host = siteOf(url.hostname);
 	if (!host) return false;
@@ -38,7 +30,6 @@ export function siteNamed(url: URL, words: OwnerWords): boolean {
 	return named.some((site) => host === site || host.endsWith(`.${site}`));
 }
 
-/** The reviewer's input: the owner's words and the address, each a JSON block that text inside cannot close. */
 export function siteCheckInput(url: string, words: OwnerWords): string {
 	const block = (name: string, value: unknown) =>
 		`<${name}>\n${JSON.stringify(value).replace(/</g, "\\u003c").replace(/>/g, "\\u003e")}\n</${name}>`;
@@ -49,20 +40,14 @@ export function siteCheckInput(url: string, words: OwnerWords): string {
 	].join("\n");
 }
 
-/** The model's verdict on one address. A throw (an outage, no model) means it could not decide. */
 export type SiteReview = (url: string, words: OwnerWords) => Promise<Verdict>;
 
-/** What the bot is told when an address is not opened. */
 export function siteRefusal(reason: string | undefined): string {
 	return `Not opened: outside text (a page, an email, another person) is in this work, and ${
 		reason ? `the check said: ${reason.replace(/\.$/, "")}` : "this address could not be checked"
 	}. An address can carry the owner's private data to the site that receives it. Tell the owner the address and why, and open it only once they say so.`;
 }
 
-/**
- * Whether the bot may open `url` now: undefined when it may, else what it is told. `passed` holds the addresses this
- * run's check already passed.
- */
 export async function decideSite(
 	url: string,
 	input: { outside: boolean; words(): Promise<OwnerWords>; review?: SiteReview; passed: Set<string> },
@@ -72,7 +57,6 @@ export async function decideSite(
 	try {
 		parsed = new URL(url);
 	} catch {
-		// Not an address ("back", a typo): the browser or fetch answers it, and no site receives anything.
 		return undefined;
 	}
 	if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return undefined;
@@ -90,7 +74,6 @@ export async function decideSite(
 	return undefined;
 }
 
-/** The site check on the reviewer model, and on the backup reviewer when that one fails. */
 export function modelSiteReview(models: Models, ref: ModelRef, backup?: ModelRef): SiteReview {
 	const ask = reviewerCall(models, ref, backup, SITE_CHECK_INSTRUCTIONS);
 	return (url, words) => ask(siteCheckInput(url, words));

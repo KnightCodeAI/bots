@@ -1,5 +1,3 @@
-// The sidebar: search and new bot, pinned bots and groups (dragged in and out), every other one by section, and the
-// account footer. It folds into a rail of avatars when dragged narrow or with Ctrl+\.
 import { type Bot, type Group, previewLine, type Section } from "@bots/protocol";
 import {
 	Archive,
@@ -66,13 +64,11 @@ import { chatMarkdown, exportFileName } from "../features/chat/export-markdown.t
 import { navigate, type Route, useRoute } from "../framework/routes.ts";
 import { type DropArea, type PinDrag, type PinDragHandlers, usePinDrag } from "./usePinDrag.tsx";
 
-/** The archived bots, fetched while the archive is open. */
 const ARCHIVED_BOTS = "bots:archived";
 
 export interface SidebarProps {
 	route: Route;
 	onSearch: () => void;
-	/** At the start of the header, before the buttons. */
 	header?: ReactNode;
 }
 
@@ -80,7 +76,6 @@ type Item = Bot | Group;
 
 const isGroup = (item: Item): item is Group => "memberIds" in item;
 
-/** What every item in the sidebar needs besides itself: where it is, the bots groups draw, and the drag. */
 interface ItemContext {
 	activeId: string | undefined;
 	bots: ReadonlyMap<string, Bot>;
@@ -90,9 +85,7 @@ interface ItemContext {
 	bind: (item: Item, from: DropArea) => PinDragHandlers;
 }
 
-/** The left column. Rows are links in a navigation landmark, not list items. */
 export function Sidebar({ route, onSearch, header }: SidebarProps) {
-	// Sections folded on this device: a section's heading shows or hides its rows, and the choice is remembered here.
 	const [folded, setFolded] = useState<ReadonlySet<string>>(() => readFolded());
 	const foldSection = (id: string) =>
 		setFolded((current) => {
@@ -100,21 +93,17 @@ export function Sidebar({ route, onSearch, header }: SidebarProps) {
 			if (!next.delete(id)) next.add(id);
 			try {
 				localStorage.setItem(FOLDED_KEY, JSON.stringify([...next]));
-			} catch {
-				// Storage off: the fold lasts this visit.
-			}
+			} catch {}
 			return next;
 		});
 	const { data } = useBots();
 	const store = useStore();
 	const toast = useToast();
 	const [showArchived, setShowArchived] = useState(false);
-	// The active list leaves archived bots out, so the archive is its own request.
 	const { data: archived } = useResource(showArchived ? ARCHIVED_BOTS : null, (api) =>
 		api.listBots({ archived: true }),
 	);
 	const layout = useSidebarLayout();
-	// A phone's sidebar is a drawer, always the full list.
 	const phone = useIsPhone();
 	const collapsed = layout.collapsed && !phone;
 	const bots = showArchived ? (archived?.bots ?? []) : (data?.bots ?? []).filter((bot) => !bot.archived);
@@ -128,10 +117,8 @@ export function Sidebar({ route, onSearch, header }: SidebarProps) {
 	const ghostSize = collapsed ? 36 : 44;
 	const allBots = new Map((data?.bots ?? []).map((bot) => [bot.id, bot]));
 	const list = useRef<HTMLDivElement>(null);
-	/** Pins or unpins an item and, given an order, rearranges the pinned items to it. */
 	const setPinned = async (item: Item, pin: boolean, order?: string[]) => {
 		const flip = <T extends Item>(items: T[]) => items.map((i) => (i.id === item.id ? { ...i, pinned: pin } : i));
-		// At once, so the ghost has the item's new place to land on.
 		store.set<BotList>(
 			BOTS,
 			(list) => list && { ...list, bots: flip(list.bots), groups: flip(list.groups), pins: order ?? list.pins },
@@ -193,9 +180,7 @@ export function Sidebar({ route, onSearch, header }: SidebarProps) {
 		) : (
 			<BotRow key={item.id} bot={item} ctx={ctx} />
 		);
-	// Dragging from the list shows the pinned area even while nothing is pinned yet.
 	const pinsOpen = pinned.length > 0 || drag?.from === "list";
-	// Over the pinned area, the held item already shows (dimmed) where it would go, and the others make room.
 	const shownPins = drag?.over === "pins" ? withPin(pinned, drag) : pinned;
 	return (
 		<nav
@@ -216,7 +201,6 @@ export function Sidebar({ route, onSearch, header }: SidebarProps) {
 							onClick={onSearch}
 							data-ref="sidebar-search"
 						/>
-						{/* The places beside the bots (also in search): kept off the account menu, which holds the account. */}
 						<Menu
 							label="More"
 							trigger={
@@ -320,10 +304,6 @@ export function Sidebar({ route, onSearch, header }: SidebarProps) {
 	);
 }
 
-/**
- * Pinned items in the owner's order (any not in it yet last, oldest first), then each section's other items, then the
- * rest newest first.
- */
 function arrange(
 	bots: readonly Bot[],
 	groups: readonly Group[],
@@ -331,7 +311,6 @@ function arrange(
 	pins: readonly string[],
 ) {
 	const items: Item[] = [...bots, ...groups];
-	// Pinned spots keep still as messages arrive; only the owner moves them.
 	const rank = new Map(pins.map((id, at) => [id, at]));
 	const place = (item: Item) => rank.get(item.id) ?? Number.MAX_SAFE_INTEGER;
 	const pinned = items.filter((item) => item.pinned).sort((a, b) => place(a) - place(b) || a.createdAt - b.createdAt);
@@ -349,19 +328,16 @@ function arrange(
 
 const recent = (item: Item) => ("lastActivityAt" in item ? (item.lastActivityAt ?? item.createdAt) : item.createdAt);
 
-/** The bots in the order the sidebar shows them: pinned first, then section by section, then the rest newest first. */
 export function sidebarBotOrder(bots: readonly Bot[], sections: readonly Section[], pins: readonly string[]): Bot[] {
 	const { pinned, sections: placed, loose } = arrange(bots, [], sections, pins);
 	return [...pinned, ...placed.flatMap((s) => s.items), ...loose].filter((item): item is Bot => !isGroup(item));
 }
 
-/** The pinned items with the held item moved (or added) to the spot it is over. */
 function withPin(pinned: readonly Item[], drag: PinDrag): Item[] {
 	const rest = pinned.filter((item) => item.id !== drag.item.id);
 	return [...rest.slice(0, drag.index), drag.item, ...rest.slice(drag.index)];
 }
 
-/** The pinned area: a grid of tiles (a rail stack when collapsed), or while dragging and empty, the place to drop. */
 function Pins({
 	open,
 	armed,
@@ -370,7 +346,6 @@ function Pins({
 	children,
 }: {
 	open: boolean;
-	/** An item from the list is being dragged: the area shows it takes drops. */
 	armed: boolean;
 	over: boolean;
 	collapsed: boolean;
@@ -379,8 +354,6 @@ function Pins({
 	const empty = children.length === 0;
 	const ref = useRef<HTMLDivElement>(null);
 	const last = useRef<{ order: string; collapsed: boolean; at: Map<string, { x: number; y: number }> }>(undefined);
-	// When the order changes, each item glides from its old spot to its new one (FLIP) instead of jumping. Resizing the
-	// sidebar or folding it moves items too, but without a new order, so they follow at once.
 	useLayoutEffect(() => {
 		const tiles = [...(ref.current?.querySelectorAll<HTMLElement>(":scope > [data-item-id]") ?? [])];
 		const at = new Map(tiles.map((tile) => [tile.dataset.itemId ?? "", { x: tile.offsetLeft, y: tile.offsetTop }]));
@@ -425,7 +398,6 @@ function Pins({
 	);
 }
 
-/** Link behaviour shared by every item: open it in place, unless a modifier asks the browser for a new tab. */
 function itemLink(item: Item, active: boolean) {
 	return {
 		href: isGroup(item) ? `/groups/${encodeURIComponent(item.id)}` : `/bots/${encodeURIComponent(item.id)}`,
@@ -438,7 +410,6 @@ function itemLink(item: Item, active: boolean) {
 	};
 }
 
-/** Drag state attributes for an item's element. */
 function dragAttrs(item: Item, ctx: ItemContext) {
 	return {
 		"data-item-id": item.id,
@@ -447,8 +418,6 @@ function dragAttrs(item: Item, ctx: ItemContext) {
 	};
 }
 
-/** The open chat shows what its header shows (approval, question, reply, helper, thinking); other items follow the
- * status the server pushes, with work shown as the face at work, the same as the chat's working row. */
 function useLiveState(bot: Bot | undefined, active: boolean) {
 	const view = useConversation(active && bot ? { botId: bot.id } : undefined);
 	const live = (view && threadState(view)) ?? (bot?.status === "working" && !bot.needsYou ? "working" : undefined);
@@ -466,7 +435,6 @@ function ItemAvatar({
 	size: number;
 	state?: ReturnType<typeof useLiveState>;
 }) {
-	// Archived members drop out of the active list, so a group draws the members it can.
 	return isGroup(item) ? (
 		<GroupAvatar members={item.memberIds.map((id) => bots.get(id)).filter((b) => b !== undefined)} size={size} />
 	) : (
@@ -474,7 +442,6 @@ function ItemAvatar({
 	);
 }
 
-/** The accent dot on an avatar's corner for an item that needs you or has unread messages; else a bot's star. */
 function AvatarMark({ item }: { item: Item }) {
 	if (item.needsYou)
 		return <span className="kb-avatar-dot" data-testid="needs-you" role="img" aria-label="Needs you" />;
@@ -482,7 +449,6 @@ function AvatarMark({ item }: { item: Item }) {
 	return isGroup(item) ? null : <StarBadge of={item} />;
 }
 
-/** A pinned item in the expanded sidebar: its avatar over its name. */
 function PinTile({ item, ctx }: { item: Item; ctx: ItemContext }) {
 	const active = item.id === ctx.activeId;
 	const state = useLiveState(isGroup(item) ? undefined : item, active);
@@ -519,7 +485,6 @@ function PinTile({ item, ctx }: { item: Item; ctx: ItemContext }) {
 	);
 }
 
-/** An item in the collapsed rail: its avatar alone, with a card naming it on hover. */
 function RailItem({ item, from, ctx }: { item: Item; from: DropArea; ctx: ItemContext }) {
 	const active = item.id === ctx.activeId;
 	const state = useLiveState(isGroup(item) ? undefined : item, active);
@@ -560,7 +525,6 @@ function RailItem({ item, from, ctx }: { item: Item; from: DropArea; ctx: ItemCo
 					</TooltipPrimitive.Content>
 				</TooltipPrimitive.Portal>
 			</TooltipPrimitive.Root>
-			{/* Right-click opens the bot's menu at its avatar; the rail has no room for a visible button. */}
 			{!isGroup(item) && (
 				<BotMenu
 					bot={item}
@@ -576,7 +540,6 @@ function RailItem({ item, from, ctx }: { item: Item; from: DropArea; ctx: ItemCo
 	);
 }
 
-/** The rail's hover cards share one provider, so after the first card the next opens at once as the pointer moves. */
 function RailTips({ enabled, children }: { enabled: boolean; children: ReactNode }) {
 	return enabled ? (
 		// Not hoverable: a card is taller than an item, so its grace area would cover the next avatar and keep the first
@@ -591,10 +554,6 @@ function RailTips({ enabled, children }: { enabled: boolean; children: ReactNode
 	);
 }
 
-/**
- * The scrolling list. It fades out at the bottom while more items wait below; collapsed and scrolled down, it also
- * fades at the top and offers a way back up.
- */
 function ScrollList({
 	listRef,
 	collapsed,
@@ -610,7 +569,6 @@ function ScrollList({
 		setScrolled(list.scrollTop > SCROLL_TOP_AFTER);
 		setMore(list.scrollHeight - list.scrollTop - list.clientHeight > 1);
 	};
-	// Items arriving, leaving or folding change what lies below without a scroll.
 	useEffect(() => {
 		const list = listRef.current;
 		if (!list) return;
@@ -646,10 +604,8 @@ function ScrollList({
 	);
 }
 
-/** Scrolled past about two rail items, the way back up shows. */
 const SCROLL_TOP_AFTER = 120;
 
-/** Every action on a bot. Opened from a row's or tile's button, or by right-clicking the bot anywhere. */
 function BotMenu({
 	bot,
 	sections,
@@ -670,7 +626,6 @@ function BotMenu({
 	const store = useStore();
 	const toast = useToast();
 	const route = useRoute();
-	/** Applies a change to the bot; if it fails, says so with the bot's sad face and gives back nothing. */
 	const patch = async (update: Promise<Bot>, failed: string): Promise<Bot | undefined> => {
 		let next: Bot;
 		try {
@@ -680,7 +635,6 @@ function BotMenu({
 			return undefined;
 		}
 		store.set<BotList>(BOTS, (list) => list && { ...list, bots: list.bots.map((b) => (b.id === next.id ? next : b)) });
-		// Archiving and restoring move a bot between the two lists.
 		store.reload(BOTS);
 		store.reload(ARCHIVED_BOTS);
 		return next;
@@ -693,7 +647,6 @@ function BotMenu({
 		const { sections: saved } = await store.api.setSections({ sections: next });
 		store.set<BotList>(BOTS, (list) => list && { ...list, sections: saved });
 	};
-	/** Makes a section with this name and moves the bot into it. */
 	const moveToNew = async (name: string) => {
 		const section: Section = { id: `section-${crypto.randomUUID()}`, name, itemIds: [] };
 		const next = [...sections, section].map((s) => ({
@@ -869,7 +822,6 @@ function BotMenu({
 						icon={<Archive size={14} />}
 						onSelect={async () => {
 							if (!(await patch(store.api.archiveBot({ botId: bot.id }), `${bot.name} was not archived`))) return;
-							// An archived bot has no page: leave its chat rather than stay on one that is gone.
 							if (route.name === "bot" && route.botId === bot.id) navigate("/");
 							toast({
 								text: `${bot.name} archived`,
@@ -890,7 +842,6 @@ function BotMenu({
 	);
 }
 
-/** Reads the whole chat, page by page, and saves it as a Markdown file. */
 async function exportChat(store: ReturnType<typeof useStore>, bot: Bot): Promise<void> {
 	const entries: Parameters<typeof chatMarkdown>[1][number][] = [];
 	let before: string | undefined;
@@ -927,7 +878,6 @@ function BotRow({ bot, ctx }: { bot: Bot; ctx: ItemContext }) {
 				}}
 			>
 				<span className="kb-row__avatar" data-ref="row-avatar" data-avatar-box="">
-					{/* Without a live state the avatar shows the bot's own: asleep, waiting on you, or at rest. */}
 					<BotAvatar bot={bot} size={36} pointerArea=".kb-row-wrap" state={state} />
 					<StarBadge of={bot} data-ref="row-badge" />
 				</span>
@@ -941,7 +891,6 @@ function BotRow({ bot, ctx }: { bot: Bot; ctx: ItemContext }) {
 					</span>
 					<span className="kb-row__preview-row">
 						<span className="kb-row__preview" data-ref="row-preview">
-							{/* A new chat shows the bot's greeting, so the row keeps its two-line rhythm. */}
 							{bot.preview || greetingLine(bot)}
 						</span>
 						{bot.needsYou ? (
@@ -992,7 +941,6 @@ function GroupRow({ group, ctx }: { group: Group; ctx: ItemContext }) {
 					{group.pinned && <Pin size={12} color="var(--kb-color-text-tertiary)" aria-label="Pinned" />}
 				</span>
 				<span className="kb-row__preview-row">
-					{/* The latest message; a new group has none (measured: one line). */}
 					{group.preview && <span className="kb-row__preview">{previewLine(group.preview)}</span>}
 					{group.needsYou ? (
 						<span className="kb-row__needs-you" data-testid="needs-you" role="img" aria-label="Needs you" />
@@ -1007,11 +955,9 @@ function GroupRow({ group, ctx }: { group: Group; ctx: ItemContext }) {
 	);
 }
 
-/** The account footer. Collapsed, it stacks new bot, connect apps and the account in the rail. */
 function Footer({ collapsed }: { collapsed: boolean }) {
 	const { data: account } = useResource("account", (api) => api.getAccount({}));
 	const { data: catalog } = useResource("catalog", (api) => api.listCatalog({}));
-	// Always three logos, as measured: the connected apps first, then the catalog's first ones.
 	const entries = catalog?.entries ?? [];
 	const isConnected = (entry: (typeof entries)[number]) => entry.connection?.status === "connected";
 	const shown = [...entries.filter(isConnected), ...entries.filter((entry) => !isConnected(entry))].slice(0, 3);
@@ -1022,12 +968,9 @@ function Footer({ collapsed }: { collapsed: boolean }) {
 	const percent = included ? Math.min(100, Math.round((used / included) * 100)) : 0;
 	const planLabel = billing?.plan === "trial" ? "Trial" : billing?.plan === "active" ? "Bots plan" : "No plan";
 	const [mobile, setMobile] = useState(false);
-	// The desktop app owns its session; signing out happens there.
 	const web = usePlatform() === "web";
 	return (
 		<div className="kb-sidebar__footer" data-ref="sidebar-footer">
-			{/* Only a prompt to give the account its name, which is entered once; a named account shows nothing here. Nothing
-			    until the account loads, so a named account never flashes it. */}
 			{account && !account.name && (
 				<div hidden={collapsed}>
 					<button
@@ -1079,7 +1022,6 @@ function Footer({ collapsed }: { collapsed: boolean }) {
 						icon={<Gauge size={14} />}
 						hint={
 							<>
-								{/* No hours included (no plan): the hours, as "0% used" would read as none used. Nothing until billing loads. */}
 								{!billing ? null : included > 0 ? `${percent}% used` : `${Math.round(used * 10) / 10} h used`}{" "}
 								<ChevronRight size={14} />
 							</>
@@ -1138,31 +1080,24 @@ const COLLAPSED_KEY = "kb.sidebarCollapsed";
 const DEFAULT_WIDTH = 280;
 const MIN_WIDTH = 220;
 const MAX_WIDTH = 420;
-/** The collapsed rail's width. */
 const RAIL_WIDTH = 80;
-/** Dragging the edge narrower than this folds the sidebar into the rail; dragging it back out unfolds it. */
 const COLLAPSE_BELOW = 160;
 
-/** The fold's length and curve; shell.css transitions the column with the same (`.kb-sidebar[data-folding]`). */
 const FOLD_MS = 280;
 const FOLD_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
 
 interface SidebarLayout {
 	width: number;
 	collapsed: boolean;
-	/** Between rail and full width: the column is animating. */
 	folding: boolean;
 	setWidth: (width: number) => void;
-	/** Callers pass a change; the fold animates from what is on screen now. */
 	setCollapsed: (collapsed: boolean) => void;
 }
 
-/** The sidebar's width and whether it is folded into the rail, remembered on this device. */
 function useSidebarLayout(): SidebarLayout {
 	const [width, setWidth] = useState(() => clampWidth(Number(readSetting(WIDTH_KEY)) || DEFAULT_WIDTH));
 	const [collapsed, setCollapsed] = useState(() => readSetting(COLLAPSED_KEY) === "1");
 	const [folding, setFolding] = useState(false);
-	// Where each avatar sat just before a fold, so it can glide to its new place.
 	const before = useRef<Map<string, DOMRect>>(undefined);
 	useLayoutEffect(() => {
 		document.documentElement.style.setProperty("--kb-layout-sidebar", `${collapsed ? RAIL_WIDTH : width}px`);
@@ -1207,7 +1142,6 @@ function useSidebarLayout(): SidebarLayout {
 	);
 }
 
-/** Each sidebar item's avatar box on screen, by item. */
 function avatarRects(): Map<string, DOMRect> {
 	const rects = new Map<string, DOMRect>();
 	for (const item of document.querySelectorAll<HTMLElement>(".kb-sidebar [data-item-id]")) {
@@ -1217,11 +1151,6 @@ function avatarRects(): Map<string, DOMRect> {
 	return rects;
 }
 
-/**
- * After a fold: every avatar starts where it was (and at its old size) and glides to its new place, so the bots stay
- * put in the eye while the rows around them change. Content is laid out at its final width at once (see shell.css),
- * so the new places are final.
- */
 function glideAvatars(from: Map<string, DOMRect>): void {
 	if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 	for (const item of document.querySelectorAll<HTMLElement>(".kb-sidebar [data-item-id]")) {
@@ -1231,7 +1160,6 @@ function glideAvatars(from: Map<string, DOMRect>): void {
 		const now = avatar.getBoundingClientRect();
 		const dx = was.left - now.left;
 		const dy = was.top - now.top;
-		// Far off (scrolled out of view before or after): just be there.
 		if (Math.abs(dy) > 480) continue;
 		avatar.animate(
 			[
@@ -1249,7 +1177,6 @@ function readSetting(key: string): string | null {
 	try {
 		return localStorage.getItem(key);
 	} catch {
-		// No storage: the defaults.
 		return null;
 	}
 }
@@ -1257,15 +1184,9 @@ function readSetting(key: string): string | null {
 function writeSetting(key: string, value: string): void {
 	try {
 		localStorage.setItem(key, value);
-	} catch {
-		// Storage can be unavailable (private windows); the layout then lasts only this visit.
-	}
+	} catch {}
 }
 
-/**
- * Drag the sidebar's edge to resize it, past its narrowest to fold it into the rail and back out to unfold it. Arrow
- * keys do the same; double-click resets it.
- */
 function ResizeHandle({ layout }: { layout: SidebarLayout }) {
 	const { width, collapsed, setWidth, setCollapsed } = layout;
 	const start = (event: PointerEvent<HTMLDivElement>) => {
@@ -1275,7 +1196,6 @@ function ResizeHandle({ layout }: { layout: SidebarLayout }) {
 		event.currentTarget.setPointerCapture(event.pointerId);
 		const move = (e: globalThis.PointerEvent) => {
 			const next = startWidth + e.clientX - startX;
-			// The edge follows the pointer; crossing the threshold folds or unfolds once, animated.
 			if (next < COLLAPSE_BELOW !== folded) {
 				folded = next < COLLAPSE_BELOW;
 				setCollapsed(folded);
@@ -1321,7 +1241,6 @@ function ResizeHandle({ layout }: { layout: SidebarLayout }) {
 
 const FOLDED_KEY = "kb-sidebar-folded";
 
-/** The sections folded on this device, as remembered. */
 function readFolded(): ReadonlySet<string> {
 	try {
 		const kept = JSON.parse(localStorage.getItem(FOLDED_KEY) ?? "[]") as unknown;

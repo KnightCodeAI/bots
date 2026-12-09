@@ -1,4 +1,3 @@
-// Running bots: the per-process runner under each bot's lease, the bot's alarm job, and the recovery scan.
 export { armBotAlarm, HEARTBEAT_MS, nextAlarm } from "./alarm.ts";
 export { botsToRecover, recoverBots, startRecovery } from "./recovery.ts";
 export {

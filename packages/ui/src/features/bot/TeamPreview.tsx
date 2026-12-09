@@ -1,11 +1,8 @@
-// A team file before it is added: each bot with what it brings (its skills, its routines, which arrive paused, and the
-// apps to connect), ticked by default; then the group chats, each made only when all its bots are ticked.
 import type { TeamFile } from "@bots/protocol";
 import { Checkbox } from "../../primitives/Checkbox.tsx";
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** The review. `selected` holds the ticked bots' indexes. */
 export function TeamPreview({
 	team,
 	selected,

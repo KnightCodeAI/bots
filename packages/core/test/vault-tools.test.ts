@@ -1,6 +1,3 @@
-// The vault tools a bot uses: credentialed calls never leak the value in any encoding, never reach another origin or
-// plain HTTP, 1Password fills only after the owner approves, and a login's named fields are read in every form it was
-// stored in.
 import type { VaultItem } from "@bots/protocol";
 import { afterEach, expect, it } from "vitest";
 import { loginField } from "../src/computers/browser-tools.ts";
@@ -14,7 +11,6 @@ afterEach(() => {
 
 const SECRET = "sk_live_Sup3r-Secret/Value+42";
 
-/** A target API that echoes the credential back in every encoding it can think of. */
 function echoServer() {
 	globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 		const url = String(input instanceof Request ? input.url : input);
@@ -75,7 +71,6 @@ it("never returns a secret the target echoes, in any encoding", async () => {
 	for (const form of encodings(SECRET)) expect(result.text).not.toContain(form);
 	expect(result.text).toContain(SCRUBBED);
 	expect(result.text).toContain("HTTP 200");
-	// Response headers stay on the server: a cookie or token the service just issued is as secret as the credential.
 	expect(result.text).not.toContain("fresh-session-token");
 	expect(result.text).not.toContain("x-echo");
 });
@@ -87,7 +82,6 @@ it("never sends a credential to another origin or over plain HTTP", async () => 
 		/never sent anywhere else/,
 	);
 	expect((await run({ name: "billing", url: "http://api.example.com/v1/me" }, vault(reveals))).isError).toBe(true);
-	// Refused before the value was ever revealed.
 	expect(reveals).toEqual([]);
 	expect((await run({ name: "unknown", url: "https://api.example.com/" })).text).toMatch(/request_secret/);
 });
@@ -125,7 +119,6 @@ it("reads any named field of a login, and both older forms", () => {
 		loginField(login, "password"),
 		loginField(login, "username"),
 	]).toEqual(["M-42", "+1 555 0100", "hunter2", undefined]);
-	// "user:password" as the editor used to ask for it; a password may hold colons.
 	expect([loginField("ada:hun:ter2", "username"), loginField("ada:hun:ter2", "password")]).toEqual(["ada", "hun:ter2"]);
 	expect([loginField("hunter2", "password"), loginField("hunter2", "username")]).toEqual(["hunter2", undefined]);
 });

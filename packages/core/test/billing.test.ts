@@ -1,5 +1,3 @@
-// Billing and payments, the pure parts: what a payment credits, Stripe's events as billing changes, what a lapsed plan
-// still allows, one run's usage per model, and a passkey assertion's challenge.
 import { expect, it } from "vitest";
 import { base64url } from "../src/auth/util.ts";
 import { computerHoursCredits, creditsForPayment, PLAN, planAllows } from "../src/billing/plans.ts";
@@ -31,7 +29,6 @@ it("a $5 top-up with a $0.45 fee credits (5 - 0.45) / 1.1 dollars of cost, keyed
 		{ fee: async () => 0 },
 	);
 	expect(refund!.changes).toEqual([{ type: "refund", chargeId: "ch_5", refundedTotal: 500 }]);
-	// An event with no account is not billing's.
 	expect(await billingChanges(event("invoice.paid", { amount_paid: 1000 }), { fee: async () => 0 })).toBeUndefined();
 });
 
@@ -55,7 +52,6 @@ it("takes the account's country from the billing address Stripe reports at any c
 		{ type: "country", country: "FR" },
 		{ type: "grant", cents: 413, key: "topup:pi_c", receipt: { amount: 500, fee: 45 } },
 	]);
-	// No address, or not a country code: nothing to learn, and an unpaid plan checkout changes nothing else.
 	expect(
 		await billingChanges(event("checkout.session.completed", { metadata: { account: "acct-country" } }), {
 			fee: async () => 0,
@@ -112,7 +108,6 @@ it("reads a subscription's trial, renewal and ending, and gives the trial its co
 		{ type: "plan", status: "active", at: 2000 },
 		{ type: "grant", cents: computerHoursCredits(PLAN.includedComputerHours), key: "invoice:in_1" },
 	]);
-	// The trial's $0 invoice adds nothing.
 	expect(
 		await billingChanges(event("invoice.paid", { id: "in_0", amount_paid: 0, metadata: { account: "a" } }), {
 			fee: async () => 0,

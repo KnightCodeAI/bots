@@ -1,4 +1,3 @@
-// A short-lived helper the bot started for parallel work: Running, Completed or Failed, with its result.
 import type { Card } from "@bots/protocol";
 import { CircleX } from "../../../primitives/icons/index.ts";
 import { StatusBadge } from "../../../primitives/Feedback.tsx";
@@ -8,7 +7,6 @@ type HelperData = Extract<Card, { type: "helper" }>;
 
 const LABEL: Record<HelperData["state"], string> = { running: "Running", completed: "Completed", failed: "Failed" };
 
-/** One helper's card. */
 export function HelperCard({ card }: { card: HelperData }) {
 	return (
 		<div className="kb-msg-card" role="group" aria-label={`Helper: ${card.title}`}>

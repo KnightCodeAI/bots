@@ -1,5 +1,3 @@
-// The bot panel's Advanced tab: what the bot made (its library), then its settings as short grouped rows. A row with a
-// switch or a choice changes in place; a row with an arrow opens that setting's page inside the panel, with a way back.
 import type { Bot, Notify } from "@bots/protocol";
 import { type ReactNode, useState } from "react";
 import { BotSettings, type SettingsPage } from "../features/bot/BotSettings.tsx";
@@ -191,7 +189,6 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 	);
 }
 
-/** A row that opens its page: the setting, how it stands now, and an arrow. */
 function Link({ label, value, onOpen }: { label: string; value?: string; onOpen: () => void }) {
 	return (
 		<li>

@@ -1,15 +1,10 @@
-// The owner's own computer from any process: whether the desktop app is linked, a command run on it, and an HTTP
-// request over a connection it makes (a local model server). Each goes through the relay to the process holding the
-// desktop's socket.
 import { type ExecResult, HttpResponseReader, LOCAL_OFFLINE, OFFLINE, requestBytes } from "@bots/core/desktop";
 import { inAccount, topics } from "@bots/db";
 import type pg from "pg";
 import { DesktopGone, type DesktopRelay } from "./relay.ts";
 
-/** A model loading into memory can take minutes before its first word. */
 const FIRST_ANSWER_MS = 5 * 60_000;
 
-/** Whether the account's desktop app is linked to some process now. */
 export async function desktopOnline(pool: pg.Pool, accountId: string): Promise<boolean> {
 	const held = await inAccount(pool, accountId, (db) =>
 		db.query("SELECT 1 FROM leases WHERE key = $1 AND expires_at > clock_timestamp()", [topics.desktop(accountId)]),
@@ -17,7 +12,6 @@ export async function desktopOnline(pool: pg.Pool, accountId: string): Promise<b
 	return (held.rowCount ?? 0) > 0;
 }
 
-/** One command on the owner's computer; the desktop asks the owner first when it should. */
 export async function desktopExec(
 	relay: DesktopRelay,
 	accountId: string,
@@ -35,7 +29,6 @@ export async function desktopExec(
 	}
 }
 
-/** One HTTP request over a connection the desktop makes; the answer's body streams as it arrives. */
 export async function desktopFetch(
 	relay: DesktopRelay,
 	accountId: string,
@@ -72,7 +65,6 @@ export async function desktopFetch(
 			else fail(new Error(reason));
 		},
 	});
-	// Stopping the run stops the stream, which closes the connection on the owner's computer.
 	init.signal?.addEventListener("abort", () => void pieces.return?.(), { once: true });
 	void (async () => {
 		try {
@@ -89,8 +81,6 @@ export async function desktopFetch(
 					: error instanceof Error
 						? error.message
 						: String(error);
-			// Before any answer the request failed as a whole; after it, the answer was cut short. A desktop that went away
-			// stays a DesktopGone, so a caller can tell it from a refusal.
 			if (started) reader.closed(message);
 			else fail(error instanceof DesktopGone ? new DesktopGone(message) : new Error(message));
 		}

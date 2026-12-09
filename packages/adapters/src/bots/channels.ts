@@ -1,6 +1,3 @@
-// A bot's chats: a message from a linked chat or mail goes to the bot's run (committed, then woken where this process
-// is, as the owner's own messages are), and the run's answer goes back to the chat it came from once the run ends, on
-// whichever process held the bot. A chat that cannot show a card is told where to answer it.
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import type { WriteAdapter } from "@bots/core/actions";
 import { apiTaskStarted } from "@bots/core/api";
@@ -52,24 +49,15 @@ import { setPaused } from "./pause.ts";
 
 const context = BACKGROUND_CONTEXT;
 
-/** What a bot's chats need: every channel's sender and the site's origin (for "answer in KnightCode Bots"). */
 export interface BotChannelsConfig {
 	senders: ChannelSenders;
 	appOrigin: string;
-	/**
-	 * Answers the bot's one waiting approval from the owner's direct chat ("yes" or "no"), as the app's buttons do; what
-	 * the chat is told, or undefined when no approval waits (the message then goes to the bot).
-	 */
 	approvals?: (link: ChannelLink, decision: "allow" | "deny") => Promise<string | undefined>;
-	/** The bots' mail domain: with it, each bot has its inbox tools (its mail arrives at the account's address). */
 	mailDomain?: string;
-	/** Where a chat message's files are kept and its voice notes heard; without it they are only named. */
 	files?: ChannelFilesConfig;
-	/** Where the bot's own voice notes are read, to send on with its answers; without it they stay in the app. */
 	voiceNotes?: FileStore;
 }
 
-/** Hands a chat's message to its bot: the chat waits for the answer, the message is committed and the bot woken. */
 export async function channelToBot(
 	pool: pg.Pool,
 	database: Database,
@@ -77,11 +65,9 @@ export async function channelToBot(
 	link: ChannelLink,
 	inbound: InboundMessage,
 	options: { outside: boolean },
-	/** Where the bot's chats are answered at once (/status, /stop, /help); without it every message goes to the bot. */
 	commands?: Pick<BotChannelsConfig, "senders" | "appOrigin" | "approvals" | "files">,
 ): Promise<void> {
 	const { accountId, botId } = link;
-	// The owner's own command, from a chat app (never mail, never someone else in a room), is answered without the model.
 	const command =
 		commands && !options.outside && inbound.channel !== "email" ? channelCommand(inbound.text) : undefined;
 	if (command) {
@@ -91,7 +77,6 @@ export async function channelToBot(
 			.catch((error: unknown) => console.error(`bot ${botId}: command`, error));
 		return;
 	}
-	// "Yes" or "no" from the owner's own direct chat answers the approval waiting there; never in a room, never mail.
 	const decision =
 		commands?.approvals &&
 		!options.outside &&
@@ -113,14 +98,12 @@ export async function channelToBot(
 		(await isPaused(sql, accountId, botId)) ? (await new SettingsStore(sql, accountId, botId).read()).name : undefined,
 	);
 	if (paused !== undefined) {
-		// Said in a direct chat; a room the bot listens in is not told each time.
 		if (commands && link.mode === "direct" && inbound.channel !== "email")
 			await commands.senders[link.channel]
 				.send(link, { text: pausedText(paused), purpose: "refused" })
 				.catch((error: unknown) => console.error(`bot ${botId}: paused reply`, error));
 		return;
 	}
-	// A reached usage cap holds messages from other people, and the owner's own too when they chose so.
 	const capped = await database.account(accountId, async (sql) => {
 		const cap = await reachedCap(sql, accountId, botId, !options.outside);
 		if (!cap) return undefined;
@@ -138,12 +121,10 @@ export async function channelToBot(
 		};
 	});
 	if (capped) {
-		// The owner hears it in their direct chat every time; a room hears it once per cap and period.
 		if (commands && inbound.channel !== "email" && (link.mode === "direct" ? !options.outside : capped.first))
 			await commands.senders[link.channel]
 				.send(link, { text: capped.text, purpose: "refused" })
 				.catch((error: unknown) => console.error(`bot ${botId}: cap reply`, error));
-		// The note shows in the bot's chat even while it is open nowhere.
 		if (capped.first) await wakeBot(pool, runner, accountId, botId);
 		return;
 	}
@@ -153,7 +134,6 @@ export async function channelToBot(
 		await recordChannelReply(sql, accountId, requestId, link, inbound);
 		return link.mode === "direct" ? undefined : channelRules(sql, accountId, `${link.channel}:${link.externalChat}`);
 	});
-	// What its voice notes said joins the words (inside the fence when someone else sent them).
 	const attachments = inbound.attachments ?? [];
 	const received = attachments.length
 		? commands?.files
@@ -166,8 +146,6 @@ export async function channelToBot(
 				}
 		: undefined;
 	const kept = received?.kept ?? [];
-	// Someone else's files are named, never opened for the model, as mail's are. Their names are theirs too, so they go
-	// inside the same fence as their words.
 	const named =
 		options.outside && kept.length
 			? [`Attached files (library ids): ${kept.map((file) => `${file.name} (${file.id})`).join(", ")}`]
@@ -191,10 +169,8 @@ export async function channelToBot(
 	});
 }
 
-/** Each chat app as a sentence names it. */
 const CHANNEL_NAMES: Record<string, string> = { ...CHANNEL_TITLES, api: "work sent through the API" };
 
-/** Carries out an owner's chat-app command and says what happened. */
 async function answerCommand(
 	pool: pg.Pool,
 	database: Database,
@@ -259,10 +235,6 @@ async function answerCommand(
 	return statusText({ ...state, where: `${appOrigin}/bots/${encodeURIComponent(botId)}` });
 }
 
-/**
- * The runner's hook for each admitted input: a chat's message is now a submission whose answer it waits for, and a
- * note after a card (`afterCard`) starts the run whose answer the chats stopped by that card hear.
- */
 export async function channelInputAdmitted(
 	database: Database,
 	bot: RunningBot,
@@ -272,14 +244,12 @@ export async function channelInputAdmitted(
 	if (input.kind && input.kind !== "input") return;
 	await database.account(bot.accountId, async (sql) => {
 		await replyAdmitted(sql, bot.botId, input.requestId, submissionId);
-		// Work sent through the API is now being worked on.
 		const task = /^channel:api:([^:]+):/.exec(input.requestId)?.[1];
 		if (task) await apiTaskStarted(sql, task);
 		if (input.afterCard) await replyAfterCard(sql, bot.accountId, bot.botId, submissionId);
 	});
 }
 
-/** Sends answered chat messages' answers back where they came from, each once. Called when the bot's work ends. */
 export async function deliverReplies(database: Database, config: BotChannelsConfig, bot: RunningBot): Promise<void> {
 	const { accountId, botId, harness } = bot;
 	const pending = await database.account(accountId, (sql) => pendingReplies(sql, botId));
@@ -299,12 +269,8 @@ export async function deliverReplies(database: Database, config: BotChannelsConf
 			.filter((block) => block.type === "text")
 			.map((block) => block.text)
 			.join("");
-		// Voice notes the bot made while answering go to the chat too, as sound where the app takes it.
 		const audio = answer ? await voiceNotesFor(database, config, bot, row) : [];
-		// A run that ended without words stopped for the owner (a card): the chat hears the answer of the run their
-		// answer starts. One that answered with a voice note alone did answer.
 		if (answer && !text && audio.length === 0) {
-			// The owner's answer may already have started (and ended) that run: then its answer is delivered now.
 			if (
 				(await database.account(accountId, (sql) => waitAfterCard(sql, botId, row.requestId, row.submissionId))) ===
 				"moved"
@@ -313,8 +279,6 @@ export async function deliverReplies(database: Database, config: BotChannelsConf
 			continue;
 		}
 		await database.account(accountId, (sql) => replyDone(sql, botId, row.requestId));
-		// PASS is the bot choosing to stay quiet (a room it only listens in): nothing is sent. Work sent through the API
-		// still hears that the run ended, without words.
 		if (!answer || ((!text || isQuiet(text)) && audio.length === 0)) {
 			if (row.link.channel === "api")
 				await config.senders.api
@@ -322,8 +286,6 @@ export async function deliverReplies(database: Database, config: BotChannelsConf
 					.catch((error: unknown) => console.error(`bot ${botId}: api reply`, error));
 			continue;
 		}
-		// These apps cannot draw a chart block: each becomes a picture (or its data as text).
-		// Work sent through the API keeps the answer as written, chart blocks and all.
 		const said = isQuiet(text) ? "" : text;
 		const reply =
 			row.link.channel === "api"
@@ -345,7 +307,6 @@ export async function deliverReplies(database: Database, config: BotChannelsConf
 	if (again) await deliverReplies(database, config, bot);
 }
 
-/** The voice notes a run answering `row` posted in the bot's chat, read from the owner's files to send on. */
 async function voiceNotesFor(
 	database: Database,
 	config: BotChannelsConfig,
@@ -372,7 +333,6 @@ async function voiceNotesFor(
 	return audio;
 }
 
-/** A card now waits for the owner: a chat app waiting on this bot, which cannot show the card, is told where to answer. */
 export async function tellWaitingChats(
 	database: Database,
 	config: BotChannelsConfig,
@@ -388,7 +348,6 @@ export async function tellWaitingChats(
 			.catch((error: unknown) => console.error(`bot ${botId}: waiting notice`, error));
 }
 
-/** A progress line to the chat apps (never email, where every send is a whole message) waiting on this bot's answer. */
 export async function sendProgress(
 	database: Database,
 	config: BotChannelsConfig,
@@ -402,10 +361,6 @@ export async function sendProgress(
 			.catch((error: unknown) => console.error(`bot ${botId}: progress`, error));
 }
 
-/**
- * send_email's delivery: a "neither" adapter (a sent mail cannot be checked or deduplicated, so it is never resent). A
- * reply to an inbox mail carries its In-Reply-To and References, so it lands in that thread.
- */
 export function emailWriteAdapter(
 	senders: ChannelSenders,
 	database: Database,

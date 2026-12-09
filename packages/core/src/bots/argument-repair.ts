@@ -1,8 +1,3 @@
-// Models, smaller and local ones most, send well-meant arguments in shapes a schema refuses or misreads: a list as a
-// JSON string (which the engine's coercion would otherwise wrap whole as a list of one string), a yes/no as text, a
-// camelCase name for a snake_case one, an enum value in the wrong case. Each repair keeps the value's meaning exactly;
-// anything else is left for the schema to refuse, and the engine still validates what comes out.
-
 type Json = Record<string, unknown>;
 const record = (value: unknown): value is Json => value !== null && typeof value === "object" && !Array.isArray(value);
 
@@ -91,7 +86,6 @@ function repairObject(schema: Json, value: Json, at: string, repairs: string[]):
 	const where = (name: string) => (at ? `${at}.${name}` : name);
 	for (const [key, child] of Object.entries(value)) {
 		let name = key;
-		// A field the tool does not have, under the name it does have in the other case style (or as the plural list).
 		if (!Object.hasOwn(properties, key)) {
 			const plurals = [`${key}s`, `${key}es`, key.replace(/y$/, "ies")].filter(
 				(plural) => record(properties[plural]) && types(properties[plural] as Json).includes("array"),
@@ -110,7 +104,6 @@ function repairObject(schema: Json, value: Json, at: string, repairs: string[]):
 	return out;
 }
 
-/** The arguments with every meaning-keeping repair `schema` allows, and what changed; undefined when they are not an object. */
 export function repairToolArguments(schema: unknown, args: unknown): { args: Json; repairs: string[] } | undefined {
 	const repairs: string[] = [];
 	let value = args;

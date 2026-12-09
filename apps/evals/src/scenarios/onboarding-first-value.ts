@@ -1,5 +1,4 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-/** A first task offered after setup; Bots offers none yet, so this scenario is a known gap. */
 type SuggestedTask = { id: string; title: string; source: string; kind?: 'now' | 'ongoing' };
 import { dumpDrafts, noWrites } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';

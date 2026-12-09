@@ -1,12 +1,7 @@
-// A routine's run as the chat shows it: the input that starts it is placed as its own entry kind (the model still reads
-// it as a user message), carrying what started it, so the screen draws one row for the run, never a bubble of the
-// owner's. Runs from before this kind were plain user messages; they are read back from their words.
 import { GITHUB_EVENTS, type RoutineRunEntry, type RoutineRunSource } from "@bots/protocol";
 
-/** The entry kind a routine's run input is placed as. */
 export const ROUTINE_RUN_ENTRY = "bots.routine-run";
 
-/** What the run's entry carries beside its words. */
 export type RoutineRunData = {
 	routineId: string;
 	name: string;
@@ -15,24 +10,15 @@ export type RoutineRunData = {
 	title: string;
 };
 
-/** The row's fields that come from the input: everything but its status and the bot's words. */
 export type RoutineRunShown = Pick<RoutineRunEntry, "name" | "source" | "title" | "prompt"> &
 	Partial<Pick<RoutineRunEntry, "routineId" | "appId" | "event">>;
 
-/** How a run's input opens; the routine's name sits in the quotes. */
 const OPENING = /^Routine "([\s\S]+?)" is running now: /;
-/** The note a late scheduled run carries after its instruction. */
 const LATE = /\n\(This scheduled run is \d+ minutes late;[^)]*\)$/;
-/** The fence that opens an event's outside text, and what it names as the sender. */
 const FENCE = /^~~~ outside text from (.+?) \((?:data|data to work on)[^)]*\)$/;
 
-/** Whether a user message is a run's input from before runs had their own entry kind. */
 export const isRoutineRunText = (text: string): boolean => OPENING.test(text);
 
-/**
- * The row's fields from the run's input as the chat keeps it (the notes for the bot already cut off) and, for a run
- * placed with its own entry, the data it carries. Without data, the words alone say what started it.
- */
 export function routineRunShown(text: string, data?: Partial<RoutineRunData>): RoutineRunShown {
 	const opening = OPENING.exec(text);
 	const rest = opening ? text.slice(opening[0].length) : text;
@@ -40,7 +26,6 @@ export function routineRunShown(text: string, data?: Partial<RoutineRunData>): R
 	const prompt = (at >= 0 ? rest.slice(0, at) : rest).replace(LATE, "").trim();
 	const block = at >= 0 ? rest.slice(at + 2) : "";
 	const sender = FENCE.exec(block.split("\n", 1)[0] ?? "")?.[1];
-	// The event without its fences (the bot's markers, not the sender's words).
 	const event = block
 		? block
 				.split("\n")
@@ -61,7 +46,6 @@ export function routineRunShown(text: string, data?: Partial<RoutineRunData>): R
 	};
 }
 
-/** For a run from before runs named their source: the sender its event's fence names. */
 function guessSource(
 	sender: string | undefined,
 	event: string | undefined,
@@ -79,21 +63,17 @@ function guessSource(
 		};
 	}
 	if (sender.startsWith("a webhook")) return { source: "webhook", title: "Received a webhook" };
-	// An app event's fence names the app.
 	return { source: "app", title: `Received an event from ${sender}`, appId: sender.toLowerCase() };
 }
 
-/** "PR #12 opened in ada/site": a GitHub event as the row says it. */
 export function githubTitle(event: string, repo: string, number?: number): string {
 	const label = GITHUB_EVENTS.find(([name]) => name === event)?.[1] ?? event;
 	const [what, ...verb] = label.split(" ");
 	const where = repo ? ` in ${repo}` : "";
-	// "PR opened" reads "PR #12 opened"; another label takes the number after it.
 	if (number !== undefined && what === "PR") return `PR #${number} ${verb.join(" ")}${where}`;
 	return `${label}${number !== undefined ? ` #${number}` : ""}${where}`;
 }
 
-/** "message by Ada in #deploys" as the row says it. */
 export function slackTitle(line: string): string {
 	const said = /^(\w+) by (.+?) in (\S*)$/.exec(line);
 	if (!said) return "Received a message on Slack";

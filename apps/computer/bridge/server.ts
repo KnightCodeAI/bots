@@ -1,7 +1,3 @@
-// The computer's bridge, on one container port. Only the API reaches it, and every request carries the token the
-// container was started with. It runs knightcode-env as each bot's OS user (one frame per WebSocket message), carries
-// each bot's VNC display, drives each bot's Chrome and desktop, exports and imports the workspace, and runs the owner's
-// setup script.
 import { appendFileSync, chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { timingSafeEqual } from "node:crypto";
 import { hostsBlock, netguardConfig } from "../../../packages/core/src/computers/abuse.ts";
@@ -10,17 +6,12 @@ import { browserAction, type BrowserRequest, ensureChrome, quiesceBrowsers } fro
 import { BOT_USER, desktopAction, type DesktopRequest, ensureSession, knownSessions, run, RUNUSER } from "./desktop.ts";
 
 const PORT = 8080;
-/** Root-only: the token the first request handed over, kept across a restart of the bridge on the same disk. */
 const TOKEN_FILE = "/var/lib/kb/token";
-/** The token every request must carry: from the container's environment, or handed over once (an E2B template's
- * bridge starts before any sandbox exists, and its sandbox takes traffic only from the API). */
 let TOKEN = process.env.BRIDGE_TOKEN || (existsSync(TOKEN_FILE) ? readFileSync(TOKEN_FILE, "utf8").trim() : "");
-/** Settings the API may hand over with the token. */
 const BOOT_ENV = new Set(["KB_LANGUAGE", "KB_PROXY", "TZ"]);
 const MARKER_PREFIX = "PI-ENV ";
 const MAX_FRAME = 16 * 1024 * 1024;
 
-/** Paths left out of saves: caches, dependencies, build output, logs, and Chrome's transient files. */
 const EXCLUDES = [
 	".cache",
 	"node_modules",
@@ -39,7 +30,6 @@ const EXCLUDES = [
 	"SingletonCookie",
 ];
 
-/** The abuse rules, shared folder and group, written once at start. */
 function prepare(): void {
 	writeFileSync("/etc/netguard.conf", netguardConfig());
 	const hosts = readFileSync("/etc/hosts", "utf8");
@@ -57,7 +47,6 @@ type SocketData =
 	| { kind: "env"; user: string; child?: ReturnType<typeof Bun.spawn>; queued: Uint8Array[] }
 	| { kind: "vnc"; user: string; tcp?: Awaited<ReturnType<typeof Bun.connect>>; queued: Uint8Array[] };
 
-/** Splits the daemon's stdout into whole frames after its marker line, and sends each as one message. */
 function relayFrames(stdout: ReadableStream<Uint8Array>, marker: Uint8Array, send: (frame: Uint8Array) => void, fail: () => void) {
 	let buffer = new Uint8Array(0);
 	let synced = false;
@@ -93,7 +82,6 @@ function indexOf(haystack: Uint8Array, needle: Uint8Array): number {
 	return -1;
 }
 
-/** Owners and modes after an import: each bot's home its own and 700; shared group-writable. */
 async function fixPermissions(): Promise<void> {
 	for (const name of readdirSync("/home")) {
 		if (BOT_USER.test(name)) {
@@ -107,7 +95,6 @@ async function fixPermissions(): Promise<void> {
 	await run(["chmod", "2775", "/home/shared"]);
 }
 
-/** Starts what a new socket carries: the bot user's knightcode-env, or its VNC display. */
 async function openSocket(socket: import("bun").ServerWebSocket<SocketData>): Promise<void> {
 	const data = socket.data;
 		if (data.kind === "env") {
@@ -144,7 +131,6 @@ async function openSocket(socket: import("bun").ServerWebSocket<SocketData>): Pr
 			return;
 		}
 		const session = await ensureSession(data.user);
-		// The screen shows the bot's browser from the start, as a person's desktop would.
 		void ensureChrome(data.user).catch((error: unknown) => console.error("chrome", error));
 		data.tcp = await Bun.connect({
 			hostname: "127.0.0.1",
@@ -240,7 +226,6 @@ Bun.serve<SocketData, never>({
 			try {
 				await openSocket(socket);
 			} catch (error) {
-				// One failed shell or screen must not take the bridge down.
 				console.error("socket open failed", error);
 				socket.close(1011, "could not start");
 			}

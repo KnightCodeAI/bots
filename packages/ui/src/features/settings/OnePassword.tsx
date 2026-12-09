@@ -1,11 +1,8 @@
-// 1Password: when a bot needs a login, you approve on your own device and 1Password fills it; neither the bot nor
-// KnightCode stores the password. Until the service can connect it, the screen says what works instead.
 import type { OnePassword as OnePasswordState } from "@bots/protocol";
 import { Button } from "../../primitives/Button.tsx";
 import { useResource, useStore } from "../../client/store.ts";
 import { SettingsCard, SettingsRow, SettingsSection } from "../../primitives/settings-parts.tsx";
 
-/** What the row says, and whether it offers Connect: never a button that can only fail. */
 export function onePasswordRow(data: OnePasswordState | undefined): { title: string; hint: string; connect: boolean } {
 	if (data?.connected)
 		return {

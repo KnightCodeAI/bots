@@ -1,6 +1,3 @@
-// A saved secret that fails is only held against when the service clearly says it is wrong: the bot is told which
-// failures are passing, may remove a credential only after a clear refusal or the owner's word, and a login refused by
-// a site's sign-in page is named as wrong.
 import type { VaultItem } from "@bots/protocol";
 import { afterEach, describe, expect, it } from "vitest";
 import { loginSite, originMatches } from "../src/computers/browser-tools.ts";

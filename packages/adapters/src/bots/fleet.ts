@@ -1,8 +1,3 @@
-// The management tools' work: any bot lists the owner's bots and groups, creates bots it then manages, makes and
-// changes groups, orders the sidebar, edits a managed bot's profile, schedules routines for it and archives it;
-// replacing its instructions or changing its model always goes to the owner as an approval, and is applied when
-// allowed. The tools are offered only in runs the owner started that outside text has not touched, and refuse when
-// outside text entered the run since.
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import type { WriteAdapter } from "@bots/core/actions";
 import { gate, isOutside } from "@bots/core/approvals";
@@ -40,14 +35,11 @@ import { rearmBot, routinesChanged } from "./routines.ts";
 
 const context = BACKGROUND_CONTEXT;
 
-/** The two management changes the owner always approves, by their action's tool. */
 export const FLEET_ACTIONS = ["fleet.replace_instructions", "fleet.set_model"] as const;
 
-/** The management tools' work for `botId`, limited to the owner's bots and to the bots it manages. */
 export function fleetDeps(config: BotActionsConfig, accountId: string, botId: string): FleetDeps {
 	const { pool, database } = config;
 	const inAccount = <T>(work: (sql: Sql) => Promise<T>) => database.account(accountId, work);
-	// Outside text may enter a run after the tools were offered (a page read, a bot's message): they refuse from then on.
 	const allowed = async () => {
 		if (await inAccount((sql) => isOutside(sql, botId, RUN_KEY)))
 			throw new Error(
@@ -55,7 +47,6 @@ export function fleetDeps(config: BotActionsConfig, accountId: string, botId: st
 			);
 	};
 	const name = () => inAccount(async (sql) => (await new SettingsStore(sql, accountId, botId).read()).name);
-	// The owner's open apps learn of a change a manager made, as they do of the owner's own (the sidebar follows).
 	const announceBot = async (id: string) =>
 		appendAccountEvent(pool, accountId, { kind: "bot", bot: await inAccount((sql) => botEntity(sql, accountId, id)) });
 	const accountBots = () =>
@@ -66,7 +57,6 @@ export function fleetDeps(config: BotActionsConfig, accountId: string, botId: st
 			);
 			return rows;
 		});
-	// Always the owner's call, with the full change, in every mode.
 	const propose = (intent: Parameters<typeof gate>[1]) =>
 		gate(gateContext(config, accountId, botId), intent, { alwaysAsk: true });
 	return {
@@ -101,7 +91,6 @@ export function fleetDeps(config: BotActionsConfig, accountId: string, botId: st
 			const created = await inAccount(async (sql) => {
 				if (await nameTaken(sql, input.name))
 					throw new Error(`The owner already has a bot called ${input.name.trim()}; choose another name.`);
-				// On the manager's model.
 				const model = await botModel(sql, botId);
 				return createBot(
 					sql,
@@ -118,7 +107,6 @@ export function fleetDeps(config: BotActionsConfig, accountId: string, botId: st
 			if (input.members.length < MIN_MEMBERS || input.members.length > MAX_MEMBERS)
 				throw new Error("A group has 2 to 10 bots.");
 			const me = await name();
-			// By id or name, this bot included: list_bots leaves the caller out, so "you and X" comes as its name.
 			const owned = [...(await accountBots()), { id: botId, name: me }];
 			const resolve = (ref: string) =>
 				owned.find((bot) => bot.id === ref)?.id ??
@@ -131,7 +119,6 @@ export function fleetDeps(config: BotActionsConfig, accountId: string, botId: st
 			const members = [...new Set(input.members.map((ref) => resolve(ref)!))];
 			if (members.length < MIN_MEMBERS) throw new Error("A group has 2 to 10 bots.");
 			const leadId = input.lead ? resolve(input.lead)! : members[0]!;
-			// A group has no rules.
 			const group = await inAccount(async (sql) => {
 				const existing = input.groupId ? await groupOf(sql, accountId, input.groupId) : undefined;
 				if (input.groupId && !existing) throw new Error(`No group ${input.groupId}.`);
@@ -213,7 +200,6 @@ export function fleetDeps(config: BotActionsConfig, accountId: string, botId: st
 				await indexRoutine(sql, created, accountId);
 				return created;
 			});
-			// Its alarm follows the new schedule, and its chat shows the routine.
 			await rearmBot(config, accountId, managed);
 			await cardsChanged(pool, managed);
 			await routinesChanged(pool, accountId, managed);
@@ -228,7 +214,6 @@ export function fleetDeps(config: BotActionsConfig, accountId: string, botId: st
 					managed,
 					archived ? { archived: true, pinned: false } : { archived: false },
 				);
-				// The owner sees it in this bot's chat, where they can ask why.
 				await addHostEntry(sql, accountId, botId, {
 					kind: "event",
 					id: `event-${crypto.randomUUID()}`,
@@ -242,11 +227,6 @@ export function fleetDeps(config: BotActionsConfig, accountId: string, botId: st
 	};
 }
 
-/**
- * Delivers an approved management change to the bot it is for, from the manager `botId`: applying a settings change
- * twice is the same change. A new model reaches the managed bot's run as a queued input, taken by whichever process
- * holds it (or when it next opens).
- */
 export function fleetAdapter(config: BotActionsConfig, accountId: string, botId: string, tool: string): WriteAdapter {
 	return {
 		id: tool,
@@ -286,12 +266,6 @@ export function fleetAdapter(config: BotActionsConfig, accountId: string, botId:
 	};
 }
 
-/**
- * Offers the management tools to the model, or takes them away, through the conversation's tool filter, before the
- * holder submits `input`. Every bot has them (the owner's call, 2026-11-23; the spec gave them only to a Chief of
- * Staff), offered in runs the owner started: not in a routine's run, and not once outside text entered the run (a steer
- * stays in such a run).
- */
 export async function offerFleet(
 	config: Pick<BotActionsConfig, "database">,
 	bot: RunningBot,
@@ -312,7 +286,6 @@ export async function offerFleet(
 	await root.configure({ modelTools: { remove: named(remove), add: named(filter?.add ?? []) } }, context);
 }
 
-/** The tools the model may be offered: its extensions' tools, deferred ones included, less those the filter removes. */
 export async function offeredToolNames(bot: RunningBot): Promise<string[]> {
 	const root = await bot.harness.root(context);
 	const filter = (await bot.harness.snapshot(AgentDoc, root.id, context))?.modelTools;

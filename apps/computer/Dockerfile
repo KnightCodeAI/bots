@@ -24,8 +24,6 @@ RUN curl -fsSL https://dl.google.com/linux/linux_signing_key.pub | gpg --dearmor
 	&& mkdir -p /etc/opt/chrome/policies/managed \
 	&& echo '{"BrowserSignin":0,"SyncDisabled":true,"PromotionsEnabled":false,"DefaultBrowserSettingEnabled":false,"MetricsReportingEnabled":false}' \
 		> /etc/opt/chrome/policies/managed/knightcode.json
-# (The policy above: no "Sign in to Chrome?" prompts or promotions; sites can still be signed in to as usual.)
-# uv and Bun (the bridge's runtime), pinned.
 RUN curl -fsSL https://github.com/astral-sh/uv/releases/download/0.8.22/uv-x86_64-unknown-linux-gnu.tar.gz \
 		| tar -xz -C /usr/local/bin --strip-components=1 \
 	&& curl -fsSL -o /tmp/bun.zip https://github.com/oven-sh/bun/releases/download/bun-v1.3.3/bun-linux-x64-baseline.zip \
@@ -41,7 +39,6 @@ RUN curl -fsSL -o /tmp/node.tar.xz https://nodejs.org/dist/v24.22.1/node-v24.22.
 	&& rm /tmp/node.tar.xz \
 	&& PATH=/opt/knightcode-cloud/node/bin:$PATH npm install -g --prefix /opt/knightcode-cloud/cli-0.23.10 --no-fund --no-audit @knightcodeai/cli@0.23.10
 
-# knightcode-env and the connect() guard, built with the daemon's pinned toolchain, which is then removed.
 COPY vendor/knightcode/packages/env/package.json /src/env/package.json
 COPY vendor/knightcode/packages/env/daemon/Cargo.toml vendor/knightcode/packages/env/daemon/Cargo.lock vendor/knightcode/packages/env/daemon/build.rs vendor/knightcode/packages/env/daemon/rust-toolchain.toml /src/env/daemon/
 COPY vendor/knightcode/packages/env/daemon/src /src/env/daemon/src
@@ -56,14 +53,11 @@ RUN export RUSTUP_HOME=/tmp/rustup CARGO_HOME=/tmp/cargo CARGO_BUILD_JOBS=4 \
 RUN echo /usr/local/lib/libnetguard.so > /etc/ld.so.preload \
 	&& groupadd botshare && mkdir -p /home/shared /var/lib/kb && chgrp botshare /home/shared && chmod 2775 /home/shared
 
-# The bridge imports the abuse rules and the screen's assets from packages/core by their repository path; from
-# /opt/computer/bridge that path resolves to /packages/core, so the two files are copied there.
 COPY packages/core/src/computers/abuse.ts /packages/core/src/computers/abuse.ts
 COPY packages/core/src/computers/screen-assets.ts /packages/core/src/computers/screen-assets.ts
 COPY apps/computer/bridge /opt/computer/bridge
 COPY apps/computer/desktop /opt/computer/desktop
 COPY apps/computer/setup.sh /opt/computer/setup.sh
-# Chrome from the desktop starts as the bot's own browser (kb-chrome reads the flags the bridge wrote).
 RUN sed -i 's/\r$//' /opt/computer/setup.sh /opt/computer/desktop/session.sh /opt/computer/desktop/kb-chrome \
 	&& chmod 755 /opt/computer/setup.sh /opt/computer/desktop/session.sh /opt/computer/desktop/kb-chrome \
 	&& ln -sf /opt/computer/desktop/kb-chrome /usr/local/bin/kb-chrome \

@@ -1,4 +1,3 @@
-// Every HTTP call a KnightCode Bots client makes, as one table, plus the typed client and the server-side matcher.
 import { type Static, type TObject, type TProperties, type TSchema, Type } from "typebox";
 import {
 	AccountSchema,
@@ -177,7 +176,6 @@ export const SpeechProviderSchema = Type.Union([
 export type SpeechProviderName = Static<typeof SpeechProviderSchema>;
 
 export const ROUTES = [
-	// Account, session, onboarding, search
 	route("getAccount", "GET", "/api/account", None, AccountSchema),
 	route(
 		"updateAccount",
@@ -265,12 +263,10 @@ export const ROUTES = [
 	route("getOnboarding", "GET", "/api/onboarding", None, OnboardingSchema),
 	route("getCatchUp", "GET", "/api/catch-up", None, Obj({ catchUp: Type.Union([CatchUpSchema, Type.Null()]) })),
 	route("search", "POST", "/api/search", Obj({ q: Type.String() }), Obj({ hits: Type.Array(SearchHitSchema) })),
-	// Web Push: the server's VAPID public key, then this device's subscription; unsubscribing names the device's endpoint.
 	route("getPushKey", "GET", "/api/push/key", None, Obj({ publicKey: Type.String() })),
 	route("subscribePush", "POST", "/api/push", Obj({ subscription: Type.Unknown() }), Ok),
 	route("unsubscribePush", "DELETE", "/api/push", Obj({ endpoint: Type.String() }), Ok),
 
-	// Model providers and models
 	route("listProviders", "GET", "/api/providers", None, Obj({ providers: Type.Array(ProviderConnectionSchema) })),
 	route(
 		"connectProvider",
@@ -309,7 +305,6 @@ export const ROUTES = [
 	),
 	route("listModels", "GET", "/api/models", None, Obj({ models: Type.Array(ModelOptionSchema) })),
 
-	// Bots and the sidebar
 	route(
 		"listBots",
 		"POST",
@@ -463,7 +458,6 @@ export const ROUTES = [
 		Obj({ team: TeamFileSchema, bots: Selection, model: Opt(ModelRefSchema) }),
 		Obj({ bots: Type.Array(BotSchema), groups: Type.Array(GroupSchema), unmatchedPlugins: Type.Array(Type.String()) }),
 	),
-	// The board: the account's tickets, oldest first.
 	route(
 		"getBoard",
 		"GET",
@@ -519,12 +513,10 @@ export const ROUTES = [
 		Obj({ bots: Type.Array(BotSchema) }),
 	),
 
-	// Conversations, files, approvals
 	route(
 		"getHistory",
 		"POST",
 		"/api/bots/:botId/history",
-		// With a routine: only its conversation (its runs and what was said in it).
 		Obj({ botId: Id, before: Opt(Id), limit: Opt(Type.Number()), routineId: Opt(Id) }),
 		ConversationViewSchema,
 	),
@@ -635,8 +627,6 @@ export const ROUTES = [
 			site: Opt(Type.String()),
 		}),
 	),
-	// Voice: whether the account can be heard (an OpenAI, Groq or OpenRouter key) and can hear its bots (an OpenAI
-	// key), one spoken clip's words, and a reply as speech (MP3, base64; none when nothing in it is worth saying).
 	route(
 		"voiceStatus",
 		"GET",
@@ -692,8 +682,6 @@ export const ROUTES = [
 		}),
 		Obj({ /** Base64 audio (MP3, or WAV from Gemini). */ audio: Opt(Type.String()), mime: Opt(Type.String()) }),
 	),
-	// A live call: the browser's WebRTC offer goes in, the session's answer comes back; the owner's OpenAI key stays on
-	// the server, which hands what the owner says to the bot and its answers to the voice.
 	route(
 		"startLiveCall",
 		"POST",
@@ -736,8 +724,6 @@ export const ROUTES = [
 		}),
 		FileRefSchema,
 	),
-	// A large file in parts: start with its size, send each part (base64, `partBytes` long but the last), then finish.
-	// A part sent again replaces it, so a failed one is simply sent again.
 	route(
 		"startUpload",
 		"POST",
@@ -755,7 +741,7 @@ export const ROUTES = [
 		"uploadPart",
 		"POST",
 		"/api/uploads/:id/part",
-		Obj({ id: Id, index: Type.Integer({ minimum: 0 }), /** Base64 part content. */ data: Type.String() }),
+		Obj({ id: Id, index: Type.Integer({ minimum: 0 }), data: Type.String() }),
 		Obj({ ok: Type.Boolean() }),
 	),
 	route("finishUpload", "POST", "/api/uploads/:id/finish", Obj({ id: Id }), FileRefSchema),
@@ -802,7 +788,6 @@ export const ROUTES = [
 		}),
 	),
 
-	// Memory
 	route("listNotes", "GET", "/api/bots/:botId/notes", Obj({ botId: Id }), Obj({ notes: Type.Array(NoteSchema) })),
 	route("getNote", "GET", "/api/bots/:botId/notes/:name", Obj({ botId: Id, name: Id }), NoteSchema),
 	route("deleteNote", "DELETE", "/api/bots/:botId/notes/:name", Obj({ botId: Id, name: Id }), Ok),
@@ -840,8 +825,6 @@ export const ROUTES = [
 	),
 	route("deleteOpenWork", "DELETE", "/api/bots/:botId/open-work/:id", Obj({ botId: Id, id: Id }), Ok),
 
-	// The computer
-	/** The shared computer; with `botId`, the computer that bot runs on (its own, when it has one). */
 	route("getComputer", "POST", "/api/computer", Obj({ botId: Opt(Id) }), ComputerStateSchema),
 	route(
 		"getScreen",
@@ -884,7 +867,6 @@ export const ROUTES = [
 	/** Stops recording and drops it without drafting a skill. */
 	route("discardTeaching", "POST", "/api/bots/:botId/teach/:sessionId/discard", Obj({ botId: Id, sessionId: Id }), Ok),
 
-	// Connectors
 	route(
 		"listCatalog",
 		"POST",
@@ -1006,8 +988,6 @@ export const ROUTES = [
 	route("checkConnection", "POST", "/api/connections/:appId/check", Obj({ appId: Id }), CatalogEntrySchema),
 	route("removeCustomServer", "DELETE", "/api/servers/:appId", Obj({ appId: Id }), Ok),
 
-	// Skills
-	/** Roles a bot can give a helper (start_helper's preset); each came with a connected plugin. */
 	route(
 		"listHelperPresets",
 		"GET",
@@ -1050,7 +1030,6 @@ export const ROUTES = [
 		"restoreSkillRevision",
 		"POST",
 		"/api/skills/:id/revisions/:version/restore",
-		// A path segment, so its digits.
 		Obj({ id: Id, version: Type.String({ pattern: "^[0-9]{1,6}$" }) }),
 		SkillSchema,
 	),
@@ -1082,7 +1061,6 @@ export const ROUTES = [
 		Obj({ skills: Type.Array(SkillSchema), missing: Opt(Type.Number()) }),
 	),
 
-	// Routines, runs, usage
 	route(
 		"listRoutines",
 		"POST",
@@ -1171,7 +1149,6 @@ export const ROUTES = [
 		Obj({ rows: Type.Array(UsageRowSchema) }),
 	),
 
-	// Pages
 	route(
 		"listPages",
 		"POST",
@@ -1216,7 +1193,6 @@ export const ROUTES = [
 		"pressPageButton",
 		"POST",
 		"/api/pages/:id/buttons/:blockId",
-		// A code page's own controls send their action (and label) with the code block's id.
 		Obj({ id: Id, blockId: Id, action: Opt(PageActionSchema), label: Opt(Type.String()) }),
 		Obj({ runId: Opt(Id), approval: Opt(ApprovalSchema) }),
 	),
@@ -1243,7 +1219,6 @@ export const ROUTES = [
 		Obj({ fileId: Id }),
 	),
 
-	// Inbox and tasks
 	route(
 		"listInbox",
 		"GET",
@@ -1275,7 +1250,6 @@ export const ROUTES = [
 		TaskSchema,
 	),
 
-	// Group chats
 	route(
 		"createGroup",
 		"POST",
@@ -1301,7 +1275,6 @@ export const ROUTES = [
 	),
 	route("deleteGroup", "DELETE", "/api/groups/:groupId", Obj({ groupId: Id }), Ok),
 
-	// Settings: approvals, vault, 1Password, payments, finance, routing
 	route("getApprovalSettings", "GET", "/api/settings/approvals", None, ApprovalSettingsSchema),
 	route(
 		"updateApprovalSettings",
@@ -1343,7 +1316,6 @@ export const ROUTES = [
 			),
 		}),
 	),
-	// Automatic preparation: the account's settings, a bot's prepared work and its sources, and the owner's answers.
 	route(
 		"getPreparationSettings",
 		"GET",
@@ -1498,7 +1470,6 @@ export const ROUTES = [
 	),
 	route("leaveTailscale", "DELETE", "/api/settings/tailscale", None, TailscaleSchema),
 
-	// Channels
 	route("getChannels", "GET", "/api/channels", None, ChannelsSchema),
 	route(
 		"createTelegramCode",
@@ -1552,7 +1523,6 @@ export const ROUTES = [
 	),
 	route("deleteChannelLink", "DELETE", "/api/channels/links/:id", Obj({ id: Id }), Ok),
 
-	// Billing
 	route("getBilling", "GET", "/api/billing", None, BillingSchema),
 	route("subscribe", "POST", "/api/billing/subscribe", None, Url),
 	route("cancelSubscription", "POST", "/api/billing/cancel", None, BillingSchema),
@@ -1594,7 +1564,6 @@ export class ApiError extends Error {
 	readonly code: string;
 
 	constructor(status: number, code: string, message?: string) {
-		// Screens show `message`: without one from the server it is a sentence, not "500 http_error".
 		super(
 			message ??
 				(status >= 500
@@ -1627,7 +1596,6 @@ async function call(
 		return encodeURIComponent(String(value));
 	});
 	const url = new URL(path, base);
-	// A GET has only path params (the route table's rule); a DELETE without fields sends no body.
 	const hasBody =
 		route.method !== "GET" && (route.method !== "DELETE" || Object.values(rest).some((value) => value !== undefined));
 	const response = await fetch(url.toString(), {
@@ -1644,8 +1612,6 @@ async function call(
 			typeof error.message === "string" ? error.message : undefined,
 		);
 	}
-	// A success whose body breaks off or is not JSON (the server dropped mid-answer) is a failure, not an empty answer:
-	// as `undefined` it would sit in a screen's cache as if loaded. An empty body is a route that answers nothing.
 	let text: string;
 	try {
 		text = await response.text();

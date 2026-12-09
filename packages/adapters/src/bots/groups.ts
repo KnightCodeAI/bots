@@ -1,8 +1,3 @@
-// Group chats: the owner's message starts the group's run, which asks the members for turns one at a time (those
-// addressed, or with Auto answer the member a model picks for a message naming no one, then whoever a member hands the
-// next step to, within the turn budget); each turn is one answer from the member's own model and instructions, or a
-// pass. One run per group at a time, under the lease `group:<id>`; a message sent while one runs is not taken. Every
-// change signals `group:<id>`, so open chats on any process read the thread again.
 import { accountModels, botModel, isPaused, type ModelsConfig, SettingsStore } from "@bots/core/bots";
 import {
 	addressees,
@@ -31,7 +26,6 @@ import type { ConversationView } from "@bots/protocol";
 import type { Database } from "@bots/ports";
 import type pg from "pg";
 
-/** What a group's run runs on: the database, the account's models and the vault key. */
 export interface BotGroupsConfig {
 	pool: pg.Pool;
 	database: Database;
@@ -39,25 +33,19 @@ export interface BotGroupsConfig {
 	kek: CryptoKey;
 }
 
-/** How long one member may take over its turn. */
 const TURN_MS = 120_000;
-/** How long Auto answer's pick may take before the lead answers instead. */
 const ROUTE_MS = 15_000;
-/** The group run's lease; renewed while the run goes on. */
 const GROUP_LEASE_MS = 60_000;
 
 const leaseKey = (groupId: string) => `group:${groupId}`;
 
-/** Whether a run of the group is going (in any process). */
 export async function groupRunning(pool: pg.Pool, groupId: string): Promise<boolean> {
 	const { rows } = await pool.query("SELECT 1 FROM leases WHERE key = $1 AND expires_at > now()", [leaseKey(groupId)]);
 	return rows.length > 0;
 }
 
-/** The account document holding each group's reactions, by group id. */
 export const GROUP_REACTIONS = "group-reactions";
 
-/** The group's thread as the client sees it (a page, or the whole thread for a live view). */
 export async function groupView(
 	config: BotGroupsConfig,
 	accountId: string,
@@ -75,18 +63,12 @@ export async function groupView(
 	return pageOf(entries, await groupRunning(config.pool, groupId), before, limit);
 }
 
-/** The group changed: its open chats read the thread again, and the sidebar row hears its new preview. */
 export async function groupChanged(config: BotGroupsConfig, accountId: string, groupId: string): Promise<void> {
 	await publish(config.pool, { topic: topics.group(groupId) });
 	const group = await config.database.account(accountId, (sql) => groupOf(sql, accountId, groupId));
 	if (group) await appendAccountEvent(config.pool, accountId, { kind: "group", group });
 }
 
-/**
- * The owner wrote in the group: their message is posted and the members take their turns. False when a run of the group
- * is already going (the message is not taken) or there is no such group. `posted` is the message as it is kept, with
- * the files the owner attached (withAttachedFiles); `text` alone decides who answers.
- */
 export async function runGroup(
 	config: BotGroupsConfig,
 	accountId: string,
@@ -108,8 +90,6 @@ export async function runGroup(
 			);
 			const names = new Map(rows.map((row) => [row.id, row.name] as const));
 			await groupChanged(config, accountId, groupId);
-			// A paused member sits this message out, as does one at a usage cap that stops the owner's own messages too; the
-			// others answer.
 			const paused = new Set(
 				await config.database.account(accountId, async (sql) => {
 					const out: string[] = [];
@@ -119,12 +99,8 @@ export async function runGroup(
 				}),
 			);
 			const members = group.memberIds.filter((id) => !paused.has(id)).map((id) => ({ id, name: names.get(id) ?? id }));
-			// Those the owner addressed, then whoever a member hands the next step to, within the group's turn budget.
 			const queue = addressees(text, members, group.leadId);
-			// Named by the owner (or everyone), or handed the next step: they answer rather than pass. The lead answering an
-			// unaddressed message may still pass.
 			const addressed = new Set(/@/.test(text) ? queue : []);
-			// Auto answer: a message naming no one goes to the member a model picks; the lead when it picks none.
 			if (group.autoAnswer && namedIn(text, members).length === 0 && members.length > 1) {
 				const picked = await pickAnswerer(config, accountId, groupId, group.leadId, members, names, text);
 				if (picked) {
@@ -160,7 +136,6 @@ export async function runGroup(
 				);
 				const next = turn.handoff ? handoffTarget(turn.handoff, member, members) : undefined;
 				if (next && !windingDown) {
-					// The marker the owner sees, and the next member's turn.
 					await turns.post(
 						groupId,
 						GROUP_EVENT,
@@ -176,16 +151,10 @@ export async function runGroup(
 		if (error instanceof LeaseHeldError) return false;
 		throw error;
 	}
-	// The run is over: open chats see it stop.
 	await groupChanged(config, accountId, groupId);
 	return true;
 }
 
-/**
- * Auto answer's pick for a message that names no member: one model call (the account's group judge, else the lead's own
- * model) given the members' names and purposes and the last few messages. Undefined, so the lead answers, when it picks
- * no one, names someone who is not a member, fails or takes too long.
- */
 async function pickAnswerer(
 	config: BotGroupsConfig,
 	accountId: string,
@@ -207,12 +176,10 @@ async function pickAnswerer(
 				"SELECT author, text FROM group_messages WHERE group_id = $1 AND author <> $2 ORDER BY seq DESC LIMIT $3",
 				[groupId, GROUP_EVENT, ROUTE_CONTEXT + 1],
 			);
-			// What the messages say, without the files attached to them.
 			const history = rows.reverse().map((row) => ({ ...row, text: splitAttachments(row.text).text }));
 			return { route, model: judge ?? (await botModel(sql, leadId)), history };
 		});
 		if (!model) return undefined;
-		// The newest row is the message being routed.
 		const recent = history.slice(0, -1).map((row) => ({
 			author: row.author === "user" ? "Owner" : (names.get(row.author) ?? row.author),
 			text: row.text,
@@ -233,10 +200,6 @@ async function pickAnswerer(
 	}
 }
 
-/**
- * A member's turn in a group chat: one answer from its own model and instructions to the messages since its last turn,
- * or a pass when it has nothing to add.
- */
 export async function groupTurn(
 	config: BotGroupsConfig,
 	accountId: string,
@@ -262,7 +225,6 @@ export async function groupTurn(
 		`You are ${settings.name}${settings.purpose ? `, ${settings.purpose}` : ""}.`,
 		...(settings.instructions ? [settings.instructions] : []),
 		`You are in the group chat "${input.group}" with ${input.peers.join(", ")} and the owner.`,
-		// Weak models read a transcript of "Name: text" lines as a script to continue, in anyone's voice.
 		`Your name is ${settings.name}. In the transcript, lines starting "${settings.name}:" are your own earlier messages and "Owner:" is the owner. Speak only as yourself: never take another member's name or answer for them, and do not start your message with a name label.`,
 		input.windingDown ? "The group's turns are almost spent: wrap up briefly." : "",
 		input.addressed
@@ -276,12 +238,10 @@ export async function groupTurn(
 		.join("\n\n");
 	const transcript = `${input.since.map((message) => `${message.author}: ${message.text}`).join("\n")}\n\n(Your turn now, ${settings.name}.)`;
 	const raw = (await helper(system, transcript)).trim();
-	// A label the model added anyway ("First: hi") is dropped.
 	const text = raw.toLowerCase().startsWith(`${settings.name.toLowerCase()}:`)
 		? raw.slice(settings.name.length + 1).trim()
 		: raw;
 	if (/^pass\.?$/i.test(text) || !text) return { pass: true };
 	const { reply: said, handoff } = splitHandoff(text);
-	// A handoff with nothing said still passes the turn on.
 	return { reply: said || `Over to ${handoff}.`, ...(handoff ? { handoff } : {}) };
 }

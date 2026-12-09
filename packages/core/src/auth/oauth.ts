@@ -1,6 +1,3 @@
-// Sign-in with GitHub or Google. The state is random, kept server-side for ten minutes, bound to the browser by a
-// cookie and used once, so no one can finish a sign-in started in another browser (login CSRF). Tests point the
-// endpoints at the emulators.
 import type { Database } from "@bots/ports";
 import {
 	type AccountRef,
@@ -18,7 +15,6 @@ export type OAuthProvider = "github" | "google";
 const STATE_COOKIE = "kb_oauth";
 const STATE_TTL_MS = 10 * 60 * 1000;
 
-/** What sign-in needs from configuration: this site's origin, the OAuth apps, and (tests) the emulators' origins. */
 export interface OAuthConfig {
 	appOrigin: string;
 	github: { clientId: string; clientSecret: string };
@@ -26,11 +22,9 @@ export interface OAuthConfig {
 	emulateGithubUrl?: string;
 	emulateGoogleUrl?: string;
 	fetch?: typeof fetch;
-	/** Who may make a new account; open when not given. */
 	signups?: Signups;
 }
 
-/** A redirect the API sends: where to, and the cookies to set. */
 export interface Redirect {
 	location: string;
 	cookies: string[];
@@ -71,10 +65,6 @@ function endpoints(config: OAuthConfig, provider: OAuthProvider): Endpoints {
 
 const callbackUrl = (config: OAuthConfig, provider: OAuthProvider) => `${config.appOrigin}/auth/${provider}/callback`;
 
-/**
- * Sends the browser to the provider's consent page; `next` is where to land afterwards (this site only). With
- * `linkAccountId` (the signed-in owner's account) the provider's sign-in is added to that account instead.
- */
 export async function startOAuth(
 	db: Database,
 	config: OAuthConfig,
@@ -102,7 +92,6 @@ export async function startOAuth(
 	};
 }
 
-/** Where a failed sign-in lands; the reason is a short code, never a provider's message. */
 function failed(reason: string): Redirect {
 	return {
 		location: `/signin?error=${reason}`,
@@ -110,20 +99,15 @@ function failed(reason: string): Redirect {
 	};
 }
 
-/** What the provider's redirect back carries. */
 export interface OAuthCallback {
 	provider: string;
 	state: string;
 	code: string;
-	/** The state cookie the browser sent back. */
 	stateCookie: string | undefined;
-	/** The account the browser is signed in to, if any: a link finishes only in the account that started it. */
 	sessionAccountId?: string | undefined;
-	/** The browser that is signing in, as it names itself: shown in the owner's list of signed-in devices. */
 	userAgent?: string | undefined;
 }
 
-/** Where a link of a second sign-in lands when it cannot be made; the account page says why. */
 function linkFailed(next: string, provider: OAuthProvider, reason: string): Redirect {
 	const url = new URL(next, "https://app.invalid");
 	url.searchParams.set("link_error", reason);
@@ -134,11 +118,6 @@ function linkFailed(next: string, provider: OAuthProvider, reason: string): Redi
 	};
 }
 
-/**
- * The provider's redirect back: checks and spends the state, trades the code for a token, reads the profile, signs
- * the account in (creating it on first sign-in) and sends a new account to choose its handle. `signedIn` is told the
- * account (the security log).
- */
 export async function completeOAuth(
 	db: Database,
 	config: OAuthConfig,
@@ -158,7 +137,6 @@ export async function completeOAuth(
 	const stored = rows[0];
 	if (!stored || Date.now() - Number(stored.created_at) > STATE_TTL_MS) return failed("state");
 	const linking = stored.link_account_id ?? undefined;
-	// A link started in one account finishes in that account only: not after a sign-out, nor in another account.
 	if (linking && callback.sessionAccountId !== linking) return failed("state");
 
 	const http = config.fetch ?? fetch;

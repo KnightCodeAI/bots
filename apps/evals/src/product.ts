@@ -1,5 +1,3 @@
-// What every attempt is also graded on, apart from its task: the bot's own style guide (the instructions Bots gives
-// every bot, so the standard follows the product), a few cheap tripwires, and product criteria the judge decides.
 import { abilitiesText } from '@bots/core/bots';
 import { check, judge, type Expectation } from './scenario.ts';
 import type { Run } from './trace.ts';

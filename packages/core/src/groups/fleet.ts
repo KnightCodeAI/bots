@@ -1,9 +1,3 @@
-// The management tools, every bot's: list the user's bots and groups, create a bot, create and edit groups, organize
-// the sidebar, edit a managed bot's profile, replace its instructions (passing the version read), set its model, and
-// schedule a routine for it. A bot manages only bots it created or the user assigned to it. Replacing instructions or
-// changing a model always asks the owner, with the full change, in every mode. The tools are offered only in runs the
-// user started (the holder narrows the conversation's tools otherwise). They cannot delete bots, read or change
-// credentials, or touch other bots.
 import { defineTool } from "@knightcode/durable";
 import { arr, bool, num, obj, opt, str } from "@knightcode/schema";
 import { type GateResult, gateResult } from "../actions/action-tools.ts";
@@ -25,7 +19,6 @@ export interface ManagedBot {
 	name: string;
 	purpose: string;
 	managed: boolean;
-	/** Only for bots this bot manages. */
 	instructions?: string;
 	instructionsVersion?: number;
 }
@@ -43,24 +36,19 @@ export interface FleetDeps {
 	}): Promise<{ id: string }>;
 	organize(order: string[]): Promise<void>;
 	editProfile(botId: string, patch: { name?: string; purpose?: string }): Promise<void>;
-	/** Always becomes an approval card showing the full change. */
 	proposeInstructions(botId: string, instructions: string, readVersion: number): Promise<GateResult>;
 	proposeModel(botId: string, model: string): Promise<GateResult>;
 	scheduleRoutine(
 		botId: string,
 		input: { name: string; prompt: string; cron: string; timeZone: string },
 	): Promise<{ id: string }>;
-	/** Archives (or restores) a managed bot; the owner can restore it from the archive. */
 	archiveBot(botId: string, archived: boolean): Promise<void>;
 }
 
-/** Bots per list_bots page, and how much of each managed bot's instructions a page shows. */
 export const BOTS_PER_PAGE = 25;
 const PREVIEW_CHARS = 300;
-/** Instructions longer than this would be cut when applied: refused instead, so the owner approves exactly what lands. */
 export const INSTRUCTIONS_MAX = 20_000;
 
-/** One page of the owner's bots, saying plainly when there are more and how to get them. */
 export function botsPage(bots: ManagedBot[], offset = 0) {
 	const start = Math.max(0, Math.floor(offset));
 	const page = bots.slice(start, start + BOTS_PER_PAGE).map((bot) =>
@@ -98,7 +86,6 @@ const safely = async (work: () => Promise<unknown>) => {
 		return text(error instanceof Error ? error.message : String(error), true);
 	}
 };
-/** An approval-gated change: the gate's verdict as text, or the refusal (not their bot, stale version) as an error. */
 const gated = async (propose: () => Promise<GateResult>) => {
 	try {
 		return gateResult(await propose());
@@ -113,8 +100,6 @@ export function fleetTools(deps: FleetDeps) {
 			name: "list_bots",
 			description:
 				"List the owner's bots and groups, 25 bots at a time (offset for more). With a botId: that bot alone, with its full instructions when you manage it.",
-			// Behind tool_search with the other management tools, so it costs nothing on every request; message_bot
-			// stays listed.
 			deferred: true,
 			parameters: obj({ botId: opt(str()), offset: opt(num()) }),
 			execute: (args) =>

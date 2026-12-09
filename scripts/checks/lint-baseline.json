@@ -1,4 +1,13 @@
 {
+	".agents/skills/verify-bots/scripts/drive.ts": {
+		"bots(no-comments)": 2
+	},
+	".claude/skills/verify-bots/scripts/drive.ts": {
+		"bots(no-comments)": 2
+	},
+	"apps/api/src/app.ts": {
+		"bots(no-comments)": 2
+	},
 	"apps/api/src/routes/inbox.ts": {
 		"eslint(no-unused-vars)": 4
 	},
@@ -6,6 +15,7 @@
 		"eslint(no-unused-vars)": 3
 	},
 	"apps/api/src/routes/voice.ts": {
+		"bots(no-comments)": 1,
 		"unicorn(prefer-string-starts-ends-with)": 1
 	},
 	"apps/api/src/sockets/hub.ts": {
@@ -20,6 +30,9 @@
 	"apps/api/test/chat-apps.test.ts": {
 		"eslint(no-unused-vars)": 4
 	},
+	"apps/api/test/connectors.test.ts": {
+		"bots(no-comments)": 1
+	},
 	"apps/api/test/inbox.test.ts": {
 		"eslint(no-unused-vars)": 2
 	},
@@ -29,6 +42,9 @@
 	"apps/api/test/skills.test.ts": {
 		"unicorn(no-useless-spread)": 1
 	},
+	"apps/api/test/support/push-subscriber.ts": {
+		"bots(no-comments)": 1
+	},
 	"apps/api/test/vault.test.ts": {
 		"unicorn(prefer-string-starts-ends-with)": 1
 	},
@@ -37,10 +53,21 @@
 		"unicorn(no-useless-spread)": 1
 	},
 	"apps/computer/bridge/page.ts": {
+		"bots(no-comments)": 1,
 		"typescript(no-explicit-any)": 2
 	},
 	"apps/computer/bridge/record.ts": {
+		"bots(no-comments)": 1,
 		"typescript(no-explicit-any)": 2
+	},
+	"apps/computer/desktop/chrome-flags.ts": {
+		"bots(no-comments)": 3
+	},
+	"apps/desktop/e2e/app.e2e.ts": {
+		"bots(no-comments)": 1
+	},
+	"apps/desktop/src/main/index.ts": {
+		"bots(no-comments)": 3
 	},
 	"apps/evals/src/checks.ts": {
 		"eslint(no-useless-escape)": 8
@@ -109,6 +136,9 @@
 	"apps/evals/src/world/drive.ts": {
 		"eslint(no-control-regex)": 1
 	},
+	"apps/evals/src/world/fixture-proxy.ts": {
+		"bots(no-comments)": 1
+	},
 	"apps/evals/src/world/inline-visuals.ts": {
 		"unicorn(prefer-string-starts-ends-with)": 1
 	},
@@ -136,16 +166,43 @@
 	"apps/web/e2e/fixtures.ts": {
 		"eslint(no-unsafe-finally)": 1
 	},
+	"apps/web/e2e/focus.e2e.ts": {
+		"bots(no-comments)": 1
+	},
 	"apps/web/e2e/group-members.e2e.ts": {
 		"eslint(no-empty-pattern)": 1
 	},
+	"apps/web/e2e/mobile.e2e.ts": {
+		"bots(no-comments)": 2
+	},
 	"apps/web/e2e/reference/compare.ts": {
+		"bots(no-comments)": 2,
 		"eslint(no-unused-vars)": 2
 	},
 	"apps/web/e2e/stop-conditions.e2e.ts": {
+		"bots(no-comments)": 3,
 		"eslint(no-empty-pattern)": 1
 	},
+	"apps/web/scripts/measure-reference.ts": {
+		"bots(no-comments)": 3
+	},
+	"apps/web/vite.config.ts": {
+		"bots(no-comments)": 4
+	},
+	"infra/bundle.ts": {
+		"bots(no-comments)": 3
+	},
+	"infra/email-ingress/index.ts": {
+		"bots(no-comments)": 2
+	},
+	"infra/src/supervisor/main.ts": {
+		"bots(no-comments)": 1
+	},
+	"infra/src/supervisor/supervisor.ts": {
+		"bots(no-comments)": 2
+	},
 	"infra/test/page-dialogs.test.ts": {
+		"bots(no-comments)": 1,
 		"typescript(no-explicit-any)": 1,
 		"unicorn(no-useless-spread)": 1
 	},
@@ -154,6 +211,12 @@
 	},
 	"packages/adapters/src/bots/backup-models.ts": {
 		"eslint(no-unused-vars)": 2
+	},
+	"packages/adapters/src/bots/channel-files.ts": {
+		"bots(no-comments)": 1
+	},
+	"packages/adapters/src/bots/computer-screens.ts": {
+		"bots(no-comments)": 1
 	},
 	"packages/adapters/src/bots/computers.ts": {
 		"unicorn(prefer-string-starts-ends-with)": 2
@@ -167,23 +230,70 @@
 	"packages/adapters/src/bots/host.ts": {
 		"eslint(no-unused-vars)": 1
 	},
+	"packages/adapters/src/bots/my-screen.ts": {
+		"bots(no-comments)": 1
+	},
 	"packages/adapters/src/bots/nudges.ts": {
 		"eslint(no-unused-vars)": 1
+	},
+	"packages/adapters/src/bots/routines.ts": {
+		"bots(no-comments)": 1
 	},
 	"packages/adapters/src/bots/self-settings.ts": {
 		"eslint(no-unused-vars)": 2
 	},
+	"packages/adapters/src/computers/bridged.ts": {
+		"bots(no-comments)": 1
+	},
+	"packages/adapters/src/desktop/relay.ts": {
+		"bots(no-comments)": 1
+	},
+	"packages/adapters/src/providers/computer/e2b/index.ts": {
+		"bots(no-comments)": 1
+	},
+	"packages/adapters/src/providers/email/cloudflare/index.ts": {
+		"bots(no-comments)": 3
+	},
+	"packages/adapters/src/providers/integration/composio/index.ts": {
+		"bots(no-comments)": 1
+	},
+	"packages/adapters/src/providers/jobs/graphile/index.ts": {
+		"bots(no-comments)": 2
+	},
+	"packages/adapters/src/providers/messaging/googlechat/index.ts": {
+		"bots(no-comments)": 1
+	},
 	"packages/adapters/src/providers/messaging/slack/index.ts": {
 		"unicorn(prefer-string-starts-ends-with)": 1
 	},
+	"packages/adapters/src/providers/messaging/teams/index.ts": {
+		"bots(no-comments)": 1
+	},
+	"packages/adapters/src/providers/object-storage/s3/index.ts": {
+		"bots(no-comments)": 2
+	},
+	"packages/adapters/src/providers/payment-wallet/stripe/index.ts": {
+		"bots(no-comments)": 1
+	},
+	"packages/adapters/src/providers/source-control/github/index.ts": {
+		"bots(no-comments)": 1
+	},
 	"packages/adapters/src/runs/runner.ts": {
+		"bots(no-comments)": 1,
 		"unicorn(no-useless-spread)": 1
+	},
+	"packages/adapters/src/runs/sign-in-flows.ts": {
+		"bots(no-comments)": 3
 	},
 	"packages/adapters/src/testing/fake-computer.ts": {
 		"unicorn(prefer-string-starts-ends-with)": 1
 	},
 	"packages/adapters/src/vault/sign-ins.ts": {
+		"bots(no-comments)": 1,
 		"unicorn(no-useless-spread)": 1
+	},
+	"packages/adapters/src/voice/providers.ts": {
+		"bots(no-comments)": 1
 	},
 	"packages/adapters/test/memory.test.ts": {
 		"unicorn(no-new-array)": 1
@@ -191,14 +301,24 @@
 	"packages/core/src/billing/caps.ts": {
 		"eslint(no-unused-vars)": 1
 	},
+	"packages/core/src/billing/webhooks.ts": {
+		"bots(no-comments)": 1
+	},
 	"packages/core/src/bots/argument-repair.ts": {
 		"eslint(no-unused-vars)": 1
 	},
 	"packages/core/src/bots/settings.ts": {
 		"unicorn(no-useless-fallback-in-spread)": 1
 	},
+	"packages/core/src/channels/chart-svg.ts": {
+		"bots(no-comments)": 1
+	},
 	"packages/core/src/channels/format.ts": {
+		"bots(no-comments)": 1,
 		"eslint(no-control-regex)": 1
+	},
+	"packages/core/src/channels/linking.ts": {
+		"bots(no-comments)": 1
 	},
 	"packages/core/src/computers/provider.ts": {
 		"unicorn(no-useless-spread)": 1
@@ -206,8 +326,35 @@
 	"packages/core/src/computers/screen-assets.ts": {
 		"eslint(no-useless-escape)": 1
 	},
+	"packages/core/src/computers/screen-page.ts": {
+		"bots(no-comments)": 2
+	},
+	"packages/core/src/computers/screens.ts": {
+		"bots(no-comments)": 3
+	},
+	"packages/core/src/connectors/mcp-servers.ts": {
+		"bots(no-comments)": 2
+	},
+	"packages/core/src/connectors/mcp-tools.ts": {
+		"bots(no-comments)": 1
+	},
+	"packages/core/src/connectors/mcp.ts": {
+		"bots(no-comments)": 1
+	},
+	"packages/core/src/connectors/plugin-index.ts": {
+		"bots(no-comments)": 1
+	},
+	"packages/core/src/inbox/web-push.ts": {
+		"bots(no-comments)": 3
+	},
+	"packages/core/src/mail/mail.ts": {
+		"bots(no-comments)": 2
+	},
 	"packages/core/src/memory/extract.ts": {
 		"eslint(no-unused-vars)": 1
+	},
+	"packages/core/src/memory/redact.ts": {
+		"bots(no-comments)": 1
 	},
 	"packages/core/src/nudges/engine.ts": {
 		"eslint(no-unused-vars)": 4
@@ -218,38 +365,113 @@
 	"packages/core/src/nudges/sources.ts": {
 		"unicorn(prefer-string-starts-ends-with)": 1
 	},
+	"packages/core/src/payments/finance.ts": {
+		"bots(no-comments)": 1
+	},
+	"packages/core/src/routines/app-events.ts": {
+		"bots(no-comments)": 2
+	},
+	"packages/core/src/routines/feed.ts": {
+		"bots(no-comments)": 1
+	},
 	"packages/core/src/routines/github.ts": {
 		"typescript(no-explicit-any)": 1
+	},
+	"packages/core/src/routines/schedule.ts": {
+		"bots(no-comments)": 4
+	},
+	"packages/core/src/routines/slack-trigger.ts": {
+		"bots(no-comments)": 1
+	},
+	"packages/core/src/runs/run-script.ts": {
+		"bots(no-comments)": 1
 	},
 	"packages/core/src/skills/files.ts": {
 		"eslint(no-control-regex)": 1
 	},
+	"packages/core/src/skills/tools.ts": {
+		"bots(no-comments)": 1
+	},
+	"packages/core/src/vault/authenticator.ts": {
+		"bots(no-comments)": 1
+	},
+	"packages/core/src/vault/envelope.ts": {
+		"bots(no-comments)": 2
+	},
 	"packages/core/src/vault/items.ts": {
 		"unicorn(prefer-string-starts-ends-with)": 1
 	},
+	"packages/core/src/vault/providers.ts": {
+		"bots(no-comments)": 1
+	},
+	"packages/core/src/voice/caf.ts": {
+		"bots(no-comments)": 2
+	},
 	"packages/core/src/voice/speech-text.ts": {
+		"bots(no-comments)": 1,
 		"eslint(no-misleading-character-class)": 1
+	},
+	"packages/core/src/web/guarded-fetch.ts": {
+		"bots(no-comments)": 1
 	},
 	"packages/core/test/app-files.test.ts": {
 		"typescript(no-explicit-any)": 1
 	},
+	"packages/core/test/authenticator.test.ts": {
+		"bots(no-comments)": 1
+	},
+	"packages/core/test/caf.test.ts": {
+		"bots(no-comments)": 4
+	},
 	"packages/core/test/charts.test.ts": {
 		"eslint(no-unused-vars)": 1
+	},
+	"packages/core/test/invariants.test.ts": {
+		"bots(no-comments)": 1
+	},
+	"packages/core/test/key-verdict.test.ts": {
+		"bots(no-comments)": 1
 	},
 	"packages/core/test/mcp-schema.test.ts": {
 		"typescript(no-explicit-any)": 2
 	},
+	"packages/db/src/client.ts": {
+		"bots(no-comments)": 1
+	},
+	"packages/db/src/fanout.ts": {
+		"bots(no-comments)": 1
+	},
+	"packages/db/src/migrate.ts": {
+		"bots(no-comments)": 1
+	},
+	"packages/db/src/scope.ts": {
+		"bots(no-comments)": 1
+	},
+	"packages/protocol/src/answer-card.ts": {
+		"bots(no-comments)": 19
+	},
 	"packages/protocol/src/api.ts": {
+		"bots(no-comments)": 93,
 		"eslint(no-unused-vars)": 1
+	},
+	"packages/protocol/src/avatars.ts": {
+		"bots(no-comments)": 4
+	},
+	"packages/protocol/src/entities.ts": {
+		"bots(no-comments)": 236
 	},
 	"packages/protocol/src/fake/index.ts": {
 		"eslint(no-unsafe-optional-chaining)": 1,
 		"unicorn(prefer-string-starts-ends-with)": 1
 	},
+	"packages/protocol/src/page-frame.ts": {
+		"bots(no-comments)": 1
+	},
 	"packages/protocol/test/fake.test.ts": {
 		"typescript(no-explicit-any)": 3
 	},
 	"packages/ui/src/app.tsx": {
+		"bots(no-comments)": 5,
 		"bots(no-raw-effects)": 10,
 		"react(refs)": 3,
 		"react(set-state-in-effect)": 1
@@ -257,6 +479,9 @@
 	"packages/ui/src/client/store.ts": {
 		"react-hooks(exhaustive-deps)": 1,
 		"react(set-state-in-effect)": 1
+	},
+	"packages/ui/src/client/upload.ts": {
+		"bots(no-comments)": 1
 	},
 	"packages/ui/src/features/activity/Activity.tsx": {
 		"bots(no-raw-effects)": 1,
@@ -297,9 +522,13 @@
 		"react(set-state-in-effect)": 6
 	},
 	"packages/ui/src/features/chat/Composer.tsx": {
+		"bots(no-comments)": 3,
 		"bots(no-raw-effects)": 12,
 		"react(refs)": 2,
 		"react(set-state-in-effect)": 2
+	},
+	"packages/ui/src/features/chat/ComposerGlyphs.tsx": {
+		"bots(no-comments)": 2
 	},
 	"packages/ui/src/features/chat/EmojiPicker.tsx": {
 		"bots(no-raw-effects)": 2
@@ -315,6 +544,7 @@
 		"bots(no-raw-effects)": 1
 	},
 	"packages/ui/src/features/chat/SelectionQuote.tsx": {
+		"bots(no-comments)": 2,
 		"bots(no-raw-effects)": 1
 	},
 	"packages/ui/src/features/chat/Transcript.tsx": {
@@ -332,11 +562,16 @@
 		"bots(no-raw-effects)": 2,
 		"react(refs)": 4
 	},
+	"packages/ui/src/features/chat/panel-bridge.ts": {
+		"bots(no-comments)": 3
+	},
 	"packages/ui/src/features/chat/voice/LiveCallBar.tsx": {
+		"bots(no-comments)": 1,
 		"bots(no-raw-effects)": 5,
 		"react-hooks(exhaustive-deps)": 1
 	},
 	"packages/ui/src/features/chat/voice/VoiceCallBar.tsx": {
+		"bots(no-comments)": 2,
 		"bots(no-raw-effects)": 5,
 		"react-hooks(exhaustive-deps)": 1,
 		"react(refs)": 2
@@ -345,9 +580,14 @@
 		"bots(no-raw-effects)": 3
 	},
 	"packages/ui/src/features/chat/voice/call.ts": {
+		"bots(no-comments)": 1,
 		"bots(no-raw-effects)": 1
 	},
+	"packages/ui/src/features/chat/voice/live-words.ts": {
+		"bots(no-comments)": 1
+	},
 	"packages/ui/src/features/chat/voice/speaker.ts": {
+		"bots(no-comments)": 3,
 		"bots(no-raw-effects)": 1
 	},
 	"packages/ui/src/features/chat/voice/useDictation.ts": {
@@ -361,6 +601,7 @@
 		"react(refs)": 16
 	},
 	"packages/ui/src/features/computer/ComputerPane.tsx": {
+		"bots(no-comments)": 3,
 		"bots(no-raw-effects)": 11,
 		"react(set-state-in-effect)": 2
 	},
@@ -378,6 +619,7 @@
 		"bots(no-raw-effects)": 2
 	},
 	"packages/ui/src/features/computer/ScreenViewer.tsx": {
+		"bots(no-comments)": 2,
 		"bots(no-raw-effects)": 3,
 		"react-hooks(exhaustive-deps)": 1,
 		"react(refs)": 2
@@ -386,6 +628,7 @@
 		"bots(no-raw-effects)": 2
 	},
 	"packages/ui/src/features/computer/TerminalDock.tsx": {
+		"bots(no-comments)": 1,
 		"bots(no-raw-effects)": 1,
 		"react(set-state-in-effect)": 1
 	},
@@ -393,15 +636,24 @@
 		"bots(no-raw-effects)": 2,
 		"react(purity)": 1
 	},
+	"packages/ui/src/features/computer/agent-effect.ts": {
+		"bots(no-comments)": 2
+	},
 	"packages/ui/src/features/connectors/AppAccounts.tsx": {
 		"bots(no-raw-effects)": 1
 	},
 	"packages/ui/src/features/connectors/Catalog.tsx": {
 		"react(globals)": 1
 	},
+	"packages/ui/src/features/connectors/ConnectFlow.tsx": {
+		"bots(no-comments)": 1
+	},
 	"packages/ui/src/features/connectors/ConnectorPage.tsx": {
 		"bots(no-raw-effects)": 2,
 		"react(set-state-in-effect)": 1
+	},
+	"packages/ui/src/features/connectors/sign-in-window.ts": {
+		"bots(no-comments)": 3
 	},
 	"packages/ui/src/features/groups/CreateGroup.tsx": {
 		"bots(no-raw-effects)": 3
@@ -418,6 +670,7 @@
 		"react-hooks(exhaustive-deps)": 1
 	},
 	"packages/ui/src/features/routines/RoutineCalendar.tsx": {
+		"bots(no-comments)": 2,
 		"bots(no-raw-effects)": 11,
 		"react(purity)": 1,
 		"react(refs)": 1,
@@ -463,6 +716,7 @@
 		"react-hooks(exhaustive-deps)": 1
 	},
 	"packages/ui/src/features/settings/DevicePush.tsx": {
+		"bots(no-comments)": 1,
 		"bots(no-raw-effects)": 1
 	},
 	"packages/ui/src/features/settings/Payments.tsx": {
@@ -491,12 +745,17 @@
 		"react(purity)": 1
 	},
 	"packages/ui/src/features/usage/UsageChart.tsx": {
+		"bots(no-comments)": 1,
 		"bots(no-raw-effects)": 3
+	},
+	"packages/ui/src/framework/reply-sound.ts": {
+		"bots(no-comments)": 2
 	},
 	"packages/ui/src/primitives/Combobox.tsx": {
 		"react(immutability)": 1
 	},
 	"packages/ui/src/primitives/CopyButton.tsx": {
+		"bots(no-comments)": 1,
 		"bots(no-raw-effects)": 3
 	},
 	"packages/ui/src/primitives/RadioGroup.tsx": {
@@ -510,6 +769,7 @@
 		"react(immutability)": 1
 	},
 	"packages/ui/src/primitives/Toast.tsx": {
+		"bots(no-comments)": 7,
 		"bots(no-raw-effects)": 5,
 		"react-hooks(exhaustive-deps)": 1,
 		"react(immutability)": 1,
@@ -525,9 +785,15 @@
 	"packages/ui/src/primitives/avatar/driver.ts": {
 		"bots(no-raw-effects)": 4
 	},
+	"packages/ui/src/primitives/icons/pika.ts": {
+		"bots(no-comments)": 2
+	},
 	"packages/ui/src/primitives/layer.tsx": {
 		"bots(no-raw-effects)": 4,
 		"react(set-state-in-effect)": 1
+	},
+	"packages/ui/src/primitives/scrollbars.ts": {
+		"bots(no-comments)": 2
 	},
 	"packages/ui/src/shared/UsageCaps.tsx": {
 		"bots(no-raw-effects)": 1,
@@ -543,14 +809,19 @@
 		"bots(no-raw-effects)": 1
 	},
 	"packages/ui/src/shared/models/ModelPicker.tsx": {
+		"bots(no-comments)": 2,
 		"bots(no-raw-effects)": 4,
 		"react-hooks(exhaustive-deps)": 1,
 		"react(set-state-in-effect)": 1
+	},
+	"packages/ui/src/shared/models/provider-marks.ts": {
+		"bots(no-comments)": 2
 	},
 	"packages/ui/src/shared/rich/Chart.tsx": {
 		"react(immutability)": 1
 	},
 	"packages/ui/src/shared/rich/Markdown.tsx": {
+		"bots(no-comments)": 1,
 		"bots(no-raw-effects)": 3
 	},
 	"packages/ui/src/shared/rich/MathTex.tsx": {
@@ -561,6 +832,9 @@
 	},
 	"packages/ui/src/shared/rich/copy-text.ts": {
 		"unicorn(prefer-string-starts-ends-with)": 1
+	},
+	"packages/ui/src/shared/rich/math.ts": {
+		"bots(no-comments)": 1
 	},
 	"packages/ui/src/shared/rich/reply-pieces.ts": {
 		"eslint(no-misleading-character-class)": 2
@@ -574,6 +848,7 @@
 		"react(set-state-in-effect)": 1
 	},
 	"packages/ui/src/shell/LinkGuard.tsx": {
+		"bots(no-comments)": 1,
 		"bots(no-raw-effects)": 2
 	},
 	"packages/ui/src/shell/PaneLibrary.tsx": {
@@ -589,13 +864,21 @@
 		"react(immutability)": 1
 	},
 	"packages/ui/src/shell/Sidebar.tsx": {
+		"bots(no-comments)": 4,
 		"bots(no-raw-effects)": 5
 	},
 	"packages/ui/src/shell/usePinDrag.tsx": {
+		"bots(no-comments)": 1,
 		"bots(no-raw-effects)": 6,
 		"react(refs)": 1
 	},
 	"packages/ui/test/skill-files.test.ts": {
 		"eslint(no-unused-expressions)": 1
+	},
+	"scripts/check-lockfile-commit.ts": {
+		"bots(no-comments)": 1
+	},
+	"scripts/checks/commit-message.ts": {
+		"bots(no-comments)": 1
 	}
 }

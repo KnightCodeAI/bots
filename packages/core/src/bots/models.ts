@@ -1,5 +1,3 @@
-// The models a bot reaches and the account's view of them. The development provider "fake", an OpenAI-compatible server
-// for tests, is offered only when configured. The account's credentials come from the vault topic's store.
 import { openAICompletionsApi } from "@knightcode/ai/api/openai-completions.lazy";
 import type { CredentialStore } from "@knightcode/ai";
 import { createProvider, type MutableModels, type Provider } from "@knightcode/ai/models";
@@ -9,13 +7,10 @@ import type { ModelOption, ProviderConnection } from "@bots/protocol";
 import { providerFields } from "../vault/provider-fields.ts";
 import { hasWebSignIn } from "../vault/sign-in.ts";
 
-/** Where models come from: the development model server, when configured (never in a deployment). */
 export interface ModelsConfig {
-	/** `vision`: its models read images too (BOTS_DEV_MODEL_VISION=1), for checking picture handling by hand. */
 	devModel?: { url: string; ids: readonly string[]; vision?: boolean };
 }
 
-/** The models configuration from settings the composition root read (BOTS_DEV_MODEL_URL, BOTS_DEV_MODEL_IDS). */
 export function modelsConfigFrom(settings: {
 	BOTS_DEV_MODEL_URL?: string;
 	BOTS_DEV_MODEL_IDS?: string;
@@ -32,11 +27,6 @@ export function modelsConfigFrom(settings: {
 
 export const THINKING_CHOICES: readonly string[] = ["low", "medium", "high"];
 
-/**
- * The account's models over its credentials. Auth never reads the server's environment or files: on a server those
- * would be the operator's keys, offered to every account. A provider is usable only with a credential of the
- * account's own; without `credentials` only the development provider answers.
- */
 export function accountModels(config: ModelsConfig, credentials?: CredentialStore): MutableModels {
 	const models = builtinModels({
 		...(credentials ? { credentials } : {}),
@@ -44,7 +34,6 @@ export function accountModels(config: ModelsConfig, credentials?: CredentialStor
 	});
 	const dev = devModelProvider(config);
 	if (dev) models.setProvider(dev);
-	// A request refused for the owner's balance is asked again for what the balance covers.
 	return affordable(models);
 }
 
@@ -55,7 +44,6 @@ function devModelProvider(config: ModelsConfig): Provider<"openai-completions"> 
 		id: "fake",
 		name: "Fake model server",
 		baseUrl,
-		// Keyless: the server answers anyone, so the provider is always configured.
 		auth: {
 			apiKey: {
 				name: "Fake model server",
@@ -78,7 +66,6 @@ function devModelProvider(config: ModelsConfig): Provider<"openai-completions"> 
 	});
 }
 
-/** The providers the account can connect, each marked connected when the account holds its credential. */
 export async function listProviders(config: ModelsConfig, credentials: CredentialStore): Promise<ProviderConnection[]> {
 	const held = new Set((await credentials.list()).map((item) => item.providerId));
 	return accountModels(config, credentials)
@@ -86,7 +73,6 @@ export async function listProviders(config: ModelsConfig, credentials: Credentia
 		.map((provider) => ({
 			provider: provider.id,
 			name: provider.name,
-			// A provider with both takes its key anywhere; its sign-in runs in the desktop app.
 			kind: provider.auth.apiKey ? ("api_key" as const) : ("oauth" as const),
 			status: held.has(provider.id) ? ("connected" as const) : ("available" as const),
 			...(provider.auth.oauth ? { signIn: true } : {}),
@@ -98,7 +84,6 @@ export async function listProviders(config: ModelsConfig, credentials: Credentia
 		}));
 }
 
-/** The models the account's connected providers offer; the user picks each model. A sign-in's models are marked. */
 export async function listModels(
 	config: ModelsConfig,
 	credentials: CredentialStore,

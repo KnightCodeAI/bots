@@ -1,4 +1,3 @@
-// A skill's name is one name whatever Unicode form it was typed in.
 import { expect, it } from "vitest";
 import { sameSkillName } from "../src/skills/index.ts";
 

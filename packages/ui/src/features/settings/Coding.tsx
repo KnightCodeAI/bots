@@ -1,6 +1,3 @@
-// Coding: what bots need to change code for you. The GitHub App (installed on GitHub, on the repositories you choose)
-// lets a bot push a branch and open a pull request in its own name; the model is one from a provider you signed in to,
-// shared by every run.
 import type { CodingSettings } from "@bots/protocol";
 import { Building2, ExternalLink, UserRound } from "../../primitives/icons/index.ts";
 import { useEffect } from "react";
@@ -12,7 +9,6 @@ import { NotLoaded, SettingsCard, SettingsRow, SettingsSection } from "../../pri
 
 const KEY = "coding-settings";
 
-/** "Add GitHub App" in the page's header: opens GitHub's install page. */
 export function AddGitHubApp() {
 	const { data } = useResource(KEY, (api) => api.getCodingSettings({}));
 	if (!data?.installUrl) return null;
@@ -30,7 +26,6 @@ export function Coding() {
 	const store = useStore();
 	const { data, error, reload } = useResource(KEY, (api) => api.getCodingSettings({}));
 	const models = useModels();
-	// Installing happens on GitHub: coming back to this window shows the new installation.
 	useEffect(() => {
 		const onFocus = () => store.reload(KEY);
 		window.addEventListener("focus", onFocus);

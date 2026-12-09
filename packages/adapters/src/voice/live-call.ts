@@ -1,14 +1,8 @@
-// A live call: the browser talks straight to OpenAI's live voice model over WebRTC, and the voice hands every request
-// to the bot itself (delegation), so the work is the bot's own, with its tools, memory and approvals. The owner's key
-// never leaves the server: the browser holds only the SDP answer and its media connection, and its data channel may
-// only hang up and read the transcript.
-
 export const LIVE_MODEL = "gpt-live-1";
 export const DEFAULT_LIVE_VOICE = "marin";
 export const MAX_SDP_BYTES = 64 * 1024;
 export const LIVE_NEEDS_KEY = "Live calls use your own OpenAI key. Add it in Settings, AI providers.";
 
-/** What the browser's data channel may send (only hang up) and hear (the call's state and its transcript). */
 export const LIVE_DATA_CHANNEL = {
 	allowed_client_events: ["session.close"],
 	allowed_server_events: [
@@ -21,17 +15,14 @@ export const LIVE_DATA_CHANNEL = {
 	],
 };
 
-/** Where sessions are created (`apiBase` like https://api.openai.com/v1); tests point it at a stand-in. */
 export const liveSessionsUrl = (apiBase: string) => `${apiBase}/live/sessions`;
 export const liveAttachUrl = (apiBase: string, sessionId: string) =>
 	`${apiBase.replace(/^http/, "ws")}/live/sessions/${encodeURIComponent(sessionId)}/attach`;
 
-// The API caps startup history; stay well inside it.
 const HISTORY_MESSAGES = 8;
 const HISTORY_MESSAGE_CHARS = 600;
 const HISTORY_TOTAL_CHARS = 6_000;
 const CREATE_TIMEOUT_MS = 20_000;
-/** The longest one append to the voice may be. */
 export const APPEND_MAX_CHARS = 4_000;
 
 export interface LiveBot {
@@ -54,7 +45,6 @@ export class LiveSessionError extends Error {
 
 const oneLine = (value: string) => value.replace(/\s+/g, " ").trim();
 
-/** What the voice is told: it is the bot, every request goes to the bot's own work, and it never makes things up. */
 export function liveInstructions(bot: LiveBot): string {
 	const name = oneLine(bot.name) || "the bot";
 	const purpose = oneLine(bot.purpose ?? "").slice(0, 400);
@@ -87,19 +77,15 @@ export function liveInstructions(bot: LiveBot): string {
 	].join("\n");
 }
 
-// Words that may open or close a hang-up request ("okay, bye, hang up now").
 const HANG_UP_LEAD =
 	/^(?:(?:um+|uh+|er+|so|well|ok|okay|alright|all right|great|thanks|thank you|bye|goodbye|that's all|that is all)(?:[\s,.!?-]+|$))+/i;
-// The whole utterance must be the request: "don't hang up" or "how do I end the call?" never match.
 const HANG_UP =
 	/^(?:(?:please|you can|you may|go ahead and|can you|could you|would you|will you|let's|let us)[\s,]+)*(?:hang\s+up(?:\s+(?:the|this)\s+(?:call|phone))?|end\s+(?:(?:the|this|our)\s+)?call)(?:[\s,.!]+(?:now|please|thanks|thank you|bye|goodbye))*[\s.!?]*$/i;
 
-/** True only when the person's own words on a live call are a clear request to hang up. */
 export function spokenHangUp(text: string): boolean {
 	return HANG_UP.test(text.trim().replace(/[‘’]/g, "'").replace(HANG_UP_LEAD, ""));
 }
 
-/** The last few messages of the chat, as the session starts with them. */
 export function liveInitialInput(history: LiveHistoryMessage[]) {
 	const picked: LiveHistoryMessage[] = [];
 	let total = 0;
@@ -126,7 +112,6 @@ export function liveInitialInput(history: LiveHistoryMessage[]) {
 	);
 }
 
-/** A voice name as OpenAI takes one, else the default. */
 export function liveVoice(voice: string | undefined): string {
 	const name = voice?.trim().toLowerCase() ?? "";
 	return /^[a-z]{2,40}$/.test(name) ? name : DEFAULT_LIVE_VOICE;
@@ -143,7 +128,6 @@ export interface CreateLiveSessionInput {
 	timeoutMs?: number;
 }
 
-/** A new session for the browser's offer. Errors carry a status and words fit for the owner: never the key. */
 export async function createLiveSession(input: CreateLiveSessionInput): Promise<{ sessionId: string; sdp: string }> {
 	const key = input.key.trim();
 	if (!key) throw new LiveSessionError(LIVE_NEEDS_KEY, 409);

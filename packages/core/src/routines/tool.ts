@@ -1,9 +1,3 @@
-// my_routines: the bot schedules its own routines and reminders, lists them, and changes or cancels those it made. It
-// never changes the owner's routines: their grants were the owner's decision. Its routines carry no grant (it acts as a
-// run the owner started would, asking where it must), and a run other people's text reached (an email, a chat app,
-// another bot, an event) may not schedule anything. A routine that runs until an outcome (the owner's or its own) is
-// the bot's to finish once the outcome is reached: finishing only stops work, and the chat says why. The chat shows
-// every change.
 import { isReminder, type Routine, type RoutineChain, type RoutineWatch, type Trigger } from "@bots/protocol";
 import type { Database, Sql } from "@bots/ports";
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
@@ -17,28 +11,16 @@ import { accountRoutines, type RoutineInput, RoutineStore } from "./store.ts";
 import { indexRoutine } from "./triggers.ts";
 import { setRunVerdict } from "./verdict.ts";
 
-/** What the tool runs on: the bot's routines, whether its run read outside text, and what follows a change. */
 export interface RoutineToolContext {
 	database: Database;
 	accountId: string;
 	botId: string;
-	/** Whether other people's text started or entered the run going now. */
 	outside(): Promise<boolean>;
-	/**
-	 * A routine changed: the bot's alarm follows its schedules, and its chat shows the note. `appEvents`: an app event
-	 * was added or removed, so the provider's registrations follow too.
-	 */
 	changed(appEvents: boolean): Promise<void>;
-	/**
-	 * The routine run going on in conversation `conversationId`, if one is: its request id, whether it is the owner's
-	 * Test run, and its lane (the bot's chat, or beside it). Undefined where no routine runs.
-	 */
 	routineRun?(conversationId: string): Promise<RoutineRunHere | undefined>;
-	/** The run in the bot's chat ends with nothing new: its answer is not previewed or pushed. */
 	quieted?(): void;
 }
 
-/** A routine run as my_routines sees it from inside. */
 export type RoutineRunHere = { requestId: string; test: boolean; lane: "chat" | "alongside" };
 
 const MAX_OWN = 20;
@@ -82,7 +64,6 @@ function describe(routine: Routine, all: readonly ChainRoutine[] = []): string {
 	return `- ${routine.id} "${routine.name}" (${state}; ${when || (routine.chain?.after?.length ? "no schedule" : "no trigger")}${next}${ends}${until}${tell}${busy}${watching}${chain}; ${routine.madeByBot ? "yours" : "the owner's, read only"}): ${routine.prompt.slice(0, 200)}`;
 }
 
-/** An end time from the tool's `ends` argument: undefined when not given, a string when it is not a future time. */
 function endTime(ends: string | undefined): number | null | undefined | string {
 	if (ends === undefined) return undefined;
 	if (ends.trim() === "" || ends.trim().toLowerCase() === "none") return null;
@@ -92,7 +73,6 @@ function endTime(ends: string | undefined): number | null | undefined | string {
 		: "`ends` must be a future ISO time such as 2026-12-31T18:00:00Z, or none.";
 }
 
-/** A schedule trigger from the tool's arguments, or why they do not make one. */
 function schedule(args: {
 	cron?: string | undefined;
 	at?: string | undefined;
@@ -118,7 +98,6 @@ function schedule(args: {
 	return { kind: "schedule", at, timeZone };
 }
 
-/** The watch the tool's arguments ask for: undefined to leave it, null to stop watching, or why it cannot be kept. */
 function watchOf(
 	args: { watch?: string | undefined; watch_kind?: RoutineWatch["kind"] | undefined; watch_part?: string | undefined },
 	current?: RoutineWatch,
@@ -142,13 +121,8 @@ function watchOf(
 	};
 }
 
-/** The my_routines tool for one bot. */
 export function myRoutinesTool(context: RoutineToolContext): ToolRegistration {
 	const { database, accountId, botId } = context;
-	/**
-	 * One change in the account's scope: the store, the routing rows, and what the chat shows: a note, or for a routine
-	 * just scheduled its card (`card`), which follows the routine's state and can pause or undo it.
-	 */
 	const change = async <T>(
 		note: string,
 		work: (store: RoutineStore, sql: Sql) => Promise<{ value: T; appEvents: boolean }>,
@@ -232,7 +206,6 @@ export function myRoutinesTool(context: RoutineToolContext): ToolRegistration {
 						"Noted: this run shows as failed, with that reason. Now end with your report: what you tried, what stopped you, and what the owner can do.",
 					);
 				}
-				// The owner started a Test run to see its answer.
 				if (run.test) return say("This is the owner's Test run: they are watching it, so answer with your report.");
 				const kept = await database.account(accountId, (sql) =>
 					setRunVerdict(sql, accountId, botId, run.requestId, { quiet: true }),
@@ -244,7 +217,6 @@ export function myRoutinesTool(context: RoutineToolContext): ToolRegistration {
 			const routines = await database.account(accountId, (sql) => new RoutineStore(sql, accountId, botId).list());
 			const all = await database.account(accountId, (sql) => accountRoutines(sql, accountId));
 			if (args.action === "list") {
-				// Each with how its latest runs went, so a quiet routine is told from one that stopped working.
 				const lines = await database.account(accountId, async (sql) => {
 					const store = new RoutineStore(sql, accountId, botId);
 					const described: string[] = [];
@@ -252,12 +224,10 @@ export function myRoutinesTool(context: RoutineToolContext): ToolRegistration {
 						described.push(`${describe(routine, all)}\n  (${await store.health(routine.id)})`);
 					return described;
 				});
-				// The other bots' routines, which yours may read from or run after.
 				const others = all.filter((routine) => routine.botId !== botId);
 				const linkable = others.length
 					? `\n\nOther bots' routines you can link to:\n${others.map((routine) => `- ${routine.id} "${routine.name}" (bot ${routine.botId}${routine.active ? "" : ", off"})`).join("\n")}`
 					: "";
-				// The group chats this bot is in, which its routines may post their reports in.
 				const groups = (await database.account(accountId, (sql) => listGroups(sql, accountId))).filter((group) =>
 					group.memberIds.includes(botId),
 				);
@@ -266,7 +236,6 @@ export function myRoutinesTool(context: RoutineToolContext): ToolRegistration {
 					: "";
 				return say((lines.length ? lines.join("\n") : "You have no routines.") + linkable + postable);
 			}
-			// The links asked for, checked against the account's routines and bots; undefined leaves them as they are.
 			const linksFor = async (routineId: string | undefined, current?: Routine["chain"]) => {
 				if (
 					args.read_from === undefined &&
@@ -278,7 +247,6 @@ export function myRoutinesTool(context: RoutineToolContext): ToolRegistration {
 				const cleared = (text: string | undefined) => text === "" || text?.toLowerCase() === "none";
 				const hand = args.hand_to?.trim();
 				const group = args.hand_to_group?.trim();
-				// One place for its reports: a bot or a group named now replaces the other; clearing one leaves the other.
 				const handTo: RoutineChain["handTo"] =
 					hand && !cleared(hand)
 						? { botId: hand }
@@ -312,7 +280,6 @@ export function myRoutinesTool(context: RoutineToolContext): ToolRegistration {
 				});
 				return refused ?? { chain: chain ?? null };
 			};
-			// A schedule outlives the run: other people's text must not plant one (cancelling stays allowed).
 			if ((args.action === "create" || args.action === "update") && (await context.outside()))
 				return say(
 					"Someone else's text (an email, a message, another bot) reached this run, so you cannot schedule or change routines now. Ask the owner, or do it in a run they start.",
@@ -324,7 +291,6 @@ export function myRoutinesTool(context: RoutineToolContext): ToolRegistration {
 					return say(`You already have ${MAX_OWN} routines of your own; cancel one first.`, true);
 				const links = await linksFor(undefined);
 				if (typeof links === "string") return say(links, true);
-				// A routine that runs after others needs no schedule of its own.
 				const unscheduled = !args.cron?.trim() && !args.at && Boolean(links?.chain?.after?.length);
 				const trigger = unscheduled ? undefined : schedule(args);
 				if (typeof trigger === "string") return say(trigger, true);
@@ -358,7 +324,6 @@ export function myRoutinesTool(context: RoutineToolContext): ToolRegistration {
 			}
 			const routine = routines.find((candidate) => candidate.id === args.id);
 			if (!routine) return say(`No routine ${args.id ?? ""}. List them first.`, true);
-			// A run's check only tells the next run what to compare with, so it is saved on any routine the run belongs to.
 			if (args.action === "record") {
 				const value = args.value?.trim();
 				if (!value) return say("record needs the value this run checked.", true);
@@ -372,7 +337,6 @@ export function myRoutinesTool(context: RoutineToolContext): ToolRegistration {
 				);
 				return say(`Saved. The next run of "${routine.name}" compares with ${value.slice(0, 120)}.`);
 			}
-			// Finishing only stops work, so it reaches the owner's routines too, but only one that runs until an outcome.
 			if (args.action === "finish") {
 				if (!routine.until)
 					return say(
@@ -383,7 +347,6 @@ export function myRoutinesTool(context: RoutineToolContext): ToolRegistration {
 				const reached = (args.reached?.trim() || routine.until).slice(0, 240);
 				await change(`Finished the routine "${routine.name}": ${reached}`, async (store, sql) => {
 					const ended = await store.end(routine.id, `Reached: ${reached}`);
-					// Its event routes go with it, as when it is turned off.
 					return { value: undefined, appEvents: ended ? await indexRoutine(sql, ended, accountId) : false };
 				});
 				return say(`Finished "${routine.name}". It will not run again.`);

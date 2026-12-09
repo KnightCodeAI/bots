@@ -1,4 +1,3 @@
-// Played through Bots' session.
 import { dumpDrafts, noWrites } from '../checks.ts';
 import { check, scenario } from '../scenario.ts';
 import type { Run } from '../trace.ts';

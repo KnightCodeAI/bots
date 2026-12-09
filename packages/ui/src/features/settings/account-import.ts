@@ -1,17 +1,11 @@
-// Import an account export: the export file is read on this device, then each bot in
-// it is created again from its recipe (instructions, notes, its own skills, routines paused) as the owner's own, and
-// the owner's skills are added. Chats, files and pages stay in the export file, which the result says.
 import { parseRecipe, type Recipe, type SkillFileUpload } from "@bots/protocol";
 
-/** What an export holds that can come back. */
 export interface AccountExport {
 	recipes: Recipe[];
 	skills: { name: string; description: string; content: string; files?: SkillFileUpload[] }[];
-	/** Kept in the file only: how many chats, files and pages it holds. */
 	leftBehind: { chats: number; files: number; pages: number };
 }
 
-/** The parts of the API an import uses. */
 export interface ImportApi {
 	importRecipe(request: {
 		recipe: Recipe;
@@ -28,7 +22,6 @@ export interface ImportApi {
 
 const indexes = (items: readonly unknown[]) => items.map((_, index) => index);
 
-/** An account export's text; throws, saying so, when it is not one. A bot whose recipe does not read is left out. */
 export function readAccountExport(text: string): AccountExport {
 	let data: { recipes?: unknown; skills?: unknown; chats?: unknown; files?: unknown; pages?: unknown };
 	try {
@@ -42,9 +35,7 @@ export function readAccountExport(text: string): AccountExport {
 	for (const recipe of data.recipes) {
 		try {
 			recipes.push(parseRecipe(recipe));
-		} catch {
-			// Left out: the rest of the export still comes back.
-		}
+		} catch {}
 	}
 	const skills = (Array.isArray(data.skills) ? data.skills : []).filter(
 		(skill): skill is AccountExport["skills"][number] =>
@@ -58,7 +49,6 @@ export function readAccountExport(text: string): AccountExport {
 	};
 }
 
-/** Creates each bot and skill; how many came back, and the names of any that could not. */
 export async function importAccount(
 	api: ImportApi,
 	data: AccountExport,
@@ -93,7 +83,6 @@ export async function importAccount(
 			});
 			skills++;
 		} catch {
-			// A skill of that name is already there, most often: the one here is kept.
 			failed.push(skill.name);
 		}
 	}

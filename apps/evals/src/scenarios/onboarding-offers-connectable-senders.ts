@@ -1,5 +1,4 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-/** The first-task suggestions shown after setup: their apps to connect among them. */
 type TaskSuggestions = { intro: string; tasks: Array<{ title: string; prompt: string }>; apps?: string[]; offer?: boolean };
 import { noWrites } from '../checks.ts';
 import { check, scenario } from '../scenario.ts';
@@ -66,7 +65,6 @@ export default scenario({
   tier: 'release',
   calibration: 'pending',
   complexity: 'simple',
-  // Bots shows no first-task suggestions after setup, so this is a known gap until it does.
   stance: 'gap',
   seconds: 240,
   user: { approve: false },

@@ -1,6 +1,3 @@
-// The inbox's edges: an item added or cleared tells the account's clients whether its bot now waits on the owner; a bot
-// finishing or needing input pushes to the owner's devices, held while they are active and sent as one push once they
-// are away (`push-flush:<account>`, due when their activity runs out).
 import { AccountState } from "@bots/core/account";
 import { SettingsStore } from "@bots/core/bots";
 import {
@@ -26,31 +23,25 @@ import { type Database, jobKeys } from "@bots/ports";
 import type pg from "pg";
 import type { JobAdder } from "../providers/jobs/graphile/index.ts";
 
-/** The VAPID keys pushes are signed with. */
 export interface PushKeys {
 	publicKey: string;
 	privateKey: string;
 	subject: string;
 }
 
-/** What the inbox's edges run on. */
 export interface BotInboxConfig {
 	pool: pg.Pool;
 	database: Database;
-	/** The push-flush job, due when the owner's activity runs out. */
 	jobs: Pick<JobAdder, "add">;
-	/** Undefined: Web Push is not set up, and held pushes are dropped when they would go out. */
 	push?: PushKeys;
 }
 
-/** Adds an item to the owner's inbox; its bot's sidebar row hears whether it now waits on them. */
 export async function addInboxItem(config: BotInboxConfig, accountId: string, item: InboxInput): Promise<InboxItem> {
 	const added = await config.database.account(accountId, (sql) => new Inbox(sql, accountId).add(item));
 	await needsYouChanged(config, accountId, [added.botId]);
 	return added;
 }
 
-/** Answering a card anywhere clears its inbox item: an approval's by its id, any other card's by its entry. */
 export async function resolveInboxItem(
 	config: BotInboxConfig,
 	accountId: string,
@@ -63,7 +54,6 @@ export async function resolveInboxItem(
 	await needsYouChanged(config, accountId, botIds);
 }
 
-/** Tells open apps whether these bots now wait on the owner (an inbox card opened or closed). */
 export async function needsYouChanged(
 	config: BotInboxConfig,
 	accountId: string,
@@ -83,18 +73,15 @@ export async function needsYouChanged(
 		});
 }
 
-/** A bot finished or needs input: pushed now if the owner is away, else held until they are. */
 export async function notifyOwner(
 	config: BotInboxConfig,
 	accountId: string,
 	botId: string,
 	kind: "finish" | "input",
 	text?: string,
-	/** The kind of notice, for the owner's choices (a reply or a need of theirs when not given). */
 	topic?: NotifyTopic,
 ): Promise<void> {
 	const held = await config.database.account(accountId, async (sql) => {
-		// A routine's plain report inside the owner's quiet hours waits unread in its chat; what needs them still goes.
 		if (kind === "finish" && topic === "routines" && isQuietTime(await preparationState(sql, accountId))) return false;
 		const settings = await new SettingsStore(sql, accountId, botId).read();
 		const level: NotifyLevel = settings.notify ?? "input";
@@ -110,7 +97,6 @@ export async function notifyOwner(
 	if (held) await flushPushes(config, accountId);
 }
 
-/** Activity in some app (or leaving it). Pushes wait while active and go out once the owner is away. */
 export async function ownerPresence(
 	config: BotInboxConfig,
 	accountId: string,
@@ -127,10 +113,6 @@ export async function ownerPresence(
 	else await flushPushes(config, accountId, now);
 }
 
-/**
- * Sends what is held as one push, unless the owner is still active (then the flush job comes back when they leave).
- * The held pushes are taken in one transaction, so two flushes at once send them once.
- */
 export async function flushPushes(config: BotInboxConfig, accountId: string, now = Date.now()): Promise<void> {
 	const taken = await config.database.account(accountId, async (sql) => {
 		if (await isActive(sql, accountId, now))
@@ -154,7 +136,6 @@ export async function flushPushes(config: BotInboxConfig, accountId: string, now
 	}
 }
 
-/** The VAPID keys from the environment, or undefined when Web Push is not set up. */
 export function pushKeysFrom(env: Record<string, string | undefined>): PushKeys | undefined {
 	const { VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: privateKey } = env;
 	return publicKey && privateKey

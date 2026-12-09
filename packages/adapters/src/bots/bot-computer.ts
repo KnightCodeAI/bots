@@ -1,7 +1,3 @@
-// A bot's use of its computer, in the process holding the bot: the hold it keeps for its run (renewed on every use,
-// released when its work ends), the shell and file tools running on the computer as the bot's own OS user, its browser
-// and desktop tools, and the guard that, once outside text is in the run, keeps the computer for the run's grant or the
-// owner's yes (one `computer.use` card, however many calls ask at once).
 import {
 	APPROVAL_TTL_MS,
 	botApprovals,
@@ -14,7 +10,6 @@ import {
 import { END_TURN, type WriteAdapter } from "@bots/core/actions";
 import { botEntity, meta, SettingsStore, setMeta, TAB_RECORDING_KEY } from "@bots/core/bots";
 
-/** The address the bot's browser was last on (bot meta). */
 export const LAST_PAGE_KEY = "last_page";
 import { NotesStore } from "@bots/core/memory";
 import {
@@ -62,44 +57,28 @@ import {
 } from "./computers.ts";
 import { resolveInboxItem } from "./inbox.ts";
 
-/** The provenance key that says the owner allowed the computer for the rest of this work (cleared with the outside mark). */
 export const COMPUTER_ALLOWED_KEY = "current-run:computer";
-/** How often an open command channel renews the bot's hold (well inside the hold's 15 minutes). */
 const RENEW_WHILE_OPEN_MS = 5 * 60_000;
-/** A `computer.use` card younger than this is this work's: it stays the one to answer. */
 const COMPUTER_REASK_MS = 10 * 60_000;
 
-/** One bot's computer in the holding process. */
 export interface BotComputer {
-	/** The computer's name: the account's shared one, or the bot's own. */
 	name(): Promise<string>;
-	/** Holds the computer for this bot, starting it if it sleeps; renewed on every use. */
 	hold(): Promise<string>;
-	/** Lets go of it (the bot's work ended); it sleeps once nothing else holds it. */
 	release(): Promise<void>;
-	/** The env the shell and file tools run in, as the bot's own OS user. */
 	env: RemoteExecutionEnv;
-	/** The computer's tools, guarded by `allowed`. */
 	tools(): ToolRegistration[];
-	/** A new run starts: the browser steps kept for saving start again. */
 	newRun(): void;
-	/** Ends the bot's tab video, if one runs or ended by itself, and posts it in the chat. */
 	finishRecording(): Promise<void>;
-	/** The element on the bot's page at a spot the owner pointed at on its screen (0 to 1 across and down). */
 	pointAt(x: number, y: number): Promise<BrowserResult>;
-	/** Types an approved purchase's card field into the bot's page, masked (fill_card). */
 	fillCard(ref: string, value: string, label: string): Promise<BrowserResult>;
-	/** A file on the computer (`~/` is the bot's home), up to 25 MB; why not when it cannot be read. */
 	readFile(path: string): Promise<{ name: string; bytes: Uint8Array } | { error: string }>;
 }
 
-/** The name of the computer `botId` uses: its own, or the account's shared one. */
 export async function botComputerName(database: Database, accountId: string, botId: string): Promise<string> {
 	const settings = await database.account(accountId, (sql) => new SettingsStore(sql, accountId, botId).read());
 	return computerName(accountId, settings.privateComputer ? botId : undefined);
 }
 
-/** The computer of `botId`, for the process holding the bot. */
 export async function botComputer(
 	computers: BotComputersConfig,
 	actions: BotActionsConfig,
@@ -146,8 +125,6 @@ export async function botComputer(
 		transport: async () => {
 			await hold();
 			const transport = await openComputerTransport(computers, await name(), botId);
-			// While its command channel is open (a long command, say), the bot's hold does not lapse. Only a hold it still has:
-			// once its work ended and it let go, an idle channel must not take the computer again.
 			const renew = setInterval(() => void renewHeld().catch(() => undefined), RENEW_WHILE_OPEN_MS);
 			transport.onClose(() => clearInterval(renew));
 			return transport;
@@ -167,8 +144,6 @@ export async function botComputer(
 	};
 	const save = botOutput({ database, storage: files.storage, kek: actions.kek }, accountId, botId);
 	const post = postFiles(actions, accountId, botId);
-	// The bot's tab video: its start kept on the bot (the owner sees it and can stop it), and a finished one posted in
-	// the chat as its own message, as a screenshot is.
 	const recordingChanged = async (since: number | undefined) => {
 		const bot = await database.account(accountId, async (sql) => {
 			if (since === undefined)
@@ -189,26 +164,20 @@ export async function botComputer(
 		const { data, ...told } = recording;
 		const shown = { ...result, recording: told };
 		if (!recording.path) return shown;
-		// The video came back with the answer; one too large for that is read off the computer.
 		const read = data ? { bytes: Uint8Array.from(atob(data), (c) => c.charCodeAt(0)) } : await readFile(recording.path);
 		if ("error" in read)
 			return { ...shown, error: `The recording was saved at ${recording.path} but could not be posted: ${read.error}` };
 		const length = recording.seconds !== undefined ? ` (${clockOf(recording.seconds)})` : "";
-		// Named by its length (the chat dates the message; a clock time here would be the server's, not the owner's).
 		const seconds = Math.round(recording.seconds ?? 0);
 		const fileName = `Tab recording (${seconds >= 60 ? `${Math.floor(seconds / 60)} min ${seconds % 60} s` : `${seconds} s`}).mp4`;
 		const file = await save({ name: fileName, mime: "video/mp4", bytes: read.bytes });
 		await post(`Recording of my browser tab${length}${recording.note ? `: ${recording.note}` : ""}.`, [file]);
 		return { ...shown, posted: fileName };
 	};
-	// The page the browser last showed, for checking what the bot types into it, and the words of its controls.
 	let page: string | undefined;
-	// The last saved login filled (its site, which field, when): a sign-in page that comes back after it is read for
-	// whether the site refused the login itself or only had a passing problem.
 	let filled: { origin: string; code: boolean; at: number } | undefined;
 	const seen = new PageNames();
 	const checkSent = computerChecker(gateContext(actions, accountId, botId));
-	// A purchase's last step waits for the owner's confirmation, at every level; then the usual check after outside text.
 	const checkComputer = async (tool: string, args: Record<string, unknown>, at?: string) => {
 		const taken = purchaseStep(tool, args, seen);
 		if (taken && !(await database.account(accountId, (sql) => purchaseConfirmed(sql, botId))))
@@ -216,31 +185,24 @@ export async function botComputer(
 		return checkSent(tool, args, at);
 	};
 	const access: ComputerAccess = {
-		// After outside text, an address on a site the owner did not name is checked before the browser opens it.
 		checkSite: siteChecker(gateContext(actions, accountId, botId)),
-		// What the bot noted about a site (site_note) comes back when it opens the site.
 		siteNotes: async (url) =>
 			(await database.account(accountId, (sql) => new NotesStore(sql, accountId, botId).forSite(url))).map((note) =>
 				note.name.startsWith("site-") ? note.body : `${note.description}: ${note.body}`,
 			),
 		browser: async (request) => {
 			await hold();
-			// A page the bot reads is outside text: every browser request shows some of one (a step's result shows how the
-			// page changed), apart from where the page is and the answer to its dialog.
 			if (request.action !== "location" && request.action !== "dialog" && request.action !== "fill")
 				await database.account(accountId, (sql) => markOutside(sql, accountId, botId, RUN_KEY, "web"));
 			const computer = await name();
-			// A "checking your browser" page is waited out before the bot hears of it: most clear by themselves.
 			const result = await waitOutCheck(
 				(next) => computerBrowser(computers, computer, botId, next),
 				await computerBrowser(computers, computer, botId, request),
 			);
 			if (request.action === "record") return recorded(result);
-			// A dialog's words are the page's too.
 			if (result.dialog) await database.account(accountId, (sql) => markOutside(sql, accountId, botId, RUN_KEY, "web"));
 			if (result.url && result.url !== page) {
 				page = result.url;
-				// Kept for a takeover asked in a later turn, when the computer may no longer be held to read the page.
 				await database.account(accountId, (sql) => setMeta(sql, accountId, botId, LAST_PAGE_KEY, result.url!));
 			}
 			seen.saw(result);
@@ -267,7 +229,6 @@ export async function botComputer(
 			const shot = await computerDesktop(computers, await name(), botId, { action: "screenshot", always: true });
 			if (!shot.image) throw new Error(shot.error ?? "The screenshot failed.");
 			const bytes = Uint8Array.from(atob(shot.image.data), (c) => c.charCodeAt(0));
-			// The caption names the file (the Library shows it): only characters a file name cannot hold go.
 			const fileName = `${
 				caption
 					.replace(/[\\/:*?"<>|\p{Cc}]+/gu, " ")
@@ -276,13 +237,11 @@ export async function botComputer(
 					.slice(0, 120) || "Screen"
 			}.png`;
 			const file = await save({ name: fileName, mime: shot.image.mimeType, bytes });
-			// Its own message in the chat, as a person would send a screenshot: the caption with the image.
 			await post(caption.slice(0, 500), [file]);
 			return fileName;
 		},
 	};
 	const allowed = computerAllowed(actions, accountId, botId);
-	// The browser steps of the run under way that worked, for saved_steps.
 	const recorder = new StepRecorder();
 	const savedSteps = metaSavedSteps((work) => database.account(accountId, work), accountId, botId);
 	return {
@@ -307,7 +266,6 @@ export async function botComputer(
 		},
 		tools: () => {
 			const bash = createBashTool({
-				// The owner's command variables (vault), exported into every command the bot runs.
 				prepare: async (execution) =>
 					void Object.assign(
 						execution.env,
@@ -315,26 +273,20 @@ export async function botComputer(
 					),
 			});
 			const checked = [
-				// Bots reached for this when asked to run something on the owner's own PC, and edited files with sed or
-				// echo because edit is deferred and out of sight.
 				{
 					...bash,
 					description: `${bash.description} It runs on your cloud computer; for the owner's own PC use run_on_my_computer. Edit files with edit (via tool_search), not sed.`,
 				},
 				createReadTool(),
 				createWriteTool(),
-				// The largest definition; bots that edit code load it through tool_search.
 				{ ...createEditTool(), deferred: true as const },
 				...computerTools(rememberingComputer(access, botId)),
 				confirmPurchaseTool((intent, options) => gate(gateContext(actions, accountId, botId), intent, options)),
 				shareFileTool({ read: readFile, save, post }),
 			]
-				// After outside text, a command or typing that could send data off the computer is checked first.
 				.map((tool) => checkedComputerTool(tool as ToolRegistration, checkComputer, () => page))
 				.map((tool) => guardComputerTool(tool, allowed))
-				// Each browser step that worked is kept, so the task can be saved and replayed.
 				.map((tool) => (tool.name.startsWith("browser_") ? recordedTool(tool, recorder) : tool));
-			// A program's page calls, and a replay's steps, run the tools above, checks and the computer card included.
 			const byName = new Map(checked.map((tool) => [tool.name, tool]));
 			const run = browserRunTool(
 				() => ({
@@ -356,7 +308,6 @@ export async function botComputer(
 				savedSteps,
 				() => recorder,
 				browser,
-				// The chat says so, and where to find them.
 				async (steps, replaced) => {
 					await database.account(accountId, (sql) =>
 						addHostEntry(sql, accountId, botId, {
@@ -374,7 +325,6 @@ export async function botComputer(
 	};
 }
 
-/** A browser tool whose calls the recorder sees: each step that worked, and each page view. */
 function recordedTool(tool: ToolRegistration, recorder: StepRecorder): ToolRegistration {
 	return {
 		...tool,
@@ -385,18 +335,12 @@ function recordedTool(tool: ToolRegistration, recorder: StepRecorder): ToolRegis
 				isError?: boolean;
 				control?: unknown;
 			};
-			// A step that waits for the owner did not happen.
 			if (shaped.control === undefined) recorder.record(tool.name, args ?? {}, shaped);
 			return result;
 		}) as ToolRegistration["execute"],
 	};
 }
 
-/**
- * Whether the run may use the computer now: always in a run the owner started; once outside text is in the run, only
- * within the run's grant (computer.use) or once the owner allows it. Undefined when it may; otherwise what the tool
- * answers instead (it asked, or a rule refused). Calls side by side share one ask, so the owner gets one card.
- */
 export function computerAllowed(
 	actions: BotActionsConfig,
 	accountId: string,
@@ -428,8 +372,6 @@ async function askForComputer(
 	const pending = (await actions.database.account(accountId, (sql) => botApprovals(sql, botId, "pending"))).filter(
 		(approval) => approval.action.tool === "computer.use",
 	);
-	// A recent card is this work's: it stays the one to answer. An older one, from an earlier request far up the chat,
-	// is retired so the owner sees a fresh card where the conversation is.
 	const askedAt = (approval: { expiresAt: number }) => approval.expiresAt - APPROVAL_TTL_MS;
 	if (pending.some((approval) => Date.now() - askedAt(approval) < COMPUTER_REASK_MS)) return waiting;
 	for (const stale of pending) {
@@ -451,7 +393,6 @@ async function askForComputer(
 	return result.decision === "refuse" ? { text: "A block rule stops the computer here.", asked: false } : waiting;
 }
 
-/** computer.use, allowed: the computer is the run's for the rest of this work, and the bot is told to go on. */
 export function computerUseAdapter(actions: BotActionsConfig, accountId: string, botId: string): WriteAdapter {
 	return {
 		id: "computer.use",
@@ -460,22 +401,12 @@ export function computerUseAdapter(actions: BotActionsConfig, accountId: string,
 			await actions.database.account(accountId, (sql) =>
 				markOutside(sql, accountId, botId, COMPUTER_ALLOWED_KEY, "web"),
 			);
-			// One note per answer: a bot admits a request id once, so a fixed id would wake it only the first time.
 			await actions.tellBot?.(accountId, botId, COMPUTER_ALLOWED_NOTE, `computer-allowed:${action.id}`);
 			return { ok: true, confirmed: true };
 		},
 	};
 }
 
-/**
- * A computer tool that runs only while `allowed` says so: in a run outside text started or entered, the computer is
- * used within the run's grant (computer.use) or once the owner allows it; otherwise the tool answers with `allowed`'s
- * text, and a card waiting for the owner ends the turn, as every approval card does.
- */
-/**
- * A computer tool whose calls that could send something off the computer (a command, typing) are checked first after
- * outside text: a call the check refuses does not run, and the bot is told why.
- */
 export function checkedComputerTool(
 	tool: ToolRegistration,
 	check: (tool: string, args: Record<string, unknown>, page?: string) => Promise<string | undefined>,
@@ -516,13 +447,8 @@ const originOf = (url: string | undefined) => {
 	}
 };
 
-/** How long after a fill a sign-in page that comes back is taken as the site's answer to it. */
 const LOGIN_ANSWER_MS = 3 * 60_000;
 
-/**
- * What the bot is told when a sign-in page comes back on the site it just filled a saved login on, and its words say
- * the login was refused (or that the trouble is passing); undefined when the page says neither.
- */
 export function loginRefusal(
 	result: BrowserResult,
 	filled: { origin: string; code: boolean; at: number },

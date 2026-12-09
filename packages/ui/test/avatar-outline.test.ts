@@ -1,4 +1,3 @@
-// Selection outlines follow the rendered body, including its motion and shape transitions, without tracing eyes.
 import { describe, expect, it } from "vitest";
 import { createEngine } from "../src/primitives/avatar/motion.ts";
 import { renderTree, type RenderOptions } from "../src/primitives/avatar/render.ts";

@@ -1,16 +1,12 @@
-// What the message box shows while the owner talks to it: a live waveform, and "Listening…" or "Transcribing…".
 import { useEffect, useRef } from "react";
 
 const BAR = 2;
 const GAP = 2;
 const STEP = BAR + GAP;
-/** A new bar enters this often; between bars the row glides by fractions of a step. */
 const SAMPLE_MS = 60;
 
 const motionReduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
-/** Bars scroll in from the right at the voice's loudness; with reduced motion they stand still and only their strength
- * follows the voice. While nothing is heard yet, a low steady pulse says it is listening. */
 export function VoiceWaveform({ levels }: { levels?: (listener: (level: number) => void) => () => void }) {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	useEffect(() => {
@@ -49,7 +45,6 @@ export function VoiceWaveform({ levels }: { levels?: (listener: (level: number) 
 		const draw = (now: number) => {
 			frame = requestAnimationFrame(draw);
 			if (!heard) target = 0.12 + 0.06 * Math.sin((now - started) / 260);
-			// Quick to rise, slower to fall, like a meter.
 			level += (target - level) * (target > level ? 0.55 : 0.18);
 			target *= 0.82;
 			if (now - lastSample >= SAMPLE_MS) {
@@ -84,7 +79,6 @@ export function VoiceWaveform({ levels }: { levels?: (listener: (level: number) 
 	return <canvas ref={canvasRef} aria-hidden="true" className="kb-voice-wave" />;
 }
 
-/** The strip in the message box's place while dictating. */
 export function VoiceStrip({
 	phase,
 	levels,

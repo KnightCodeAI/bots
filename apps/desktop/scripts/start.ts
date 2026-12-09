@@ -1,6 +1,3 @@
-// Starts the built app with Electron: `--fake` runs it on the in-memory backend (no sign-in, no network), `--origin
-// <url>` against another Bots server (staging, a local stack).
-//   node --experimental-strip-types scripts/start.ts [--fake] [--origin <url>]
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";

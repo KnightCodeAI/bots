@@ -1,15 +1,12 @@
-// Flat outlines of the shapes, drawn in a 228.541 unit box centred on `CENTRE`, and helpers to sample them.
 import { HEART_PATH, SPARKLE_PATH, STAR_PATH } from "./data/outlines.ts";
 import { round2, TAU, type Vec2 } from "./math.ts";
 
-/** The centre (and half size) of the outline box. */
 export const CENTRE = 114.2705;
 const L = CENTRE;
 
 const r2 = round2;
 const clampTo = (value: number, low: number, high: number): number => (value < low ? low : value > high ? high : value);
 
-/** Builds an SVG path, rounding every coordinate to two decimals. */
 class PathBuilder {
 	d = "";
 	move(x: number, y: number): this {
@@ -24,7 +21,6 @@ class PathBuilder {
 		this.d += `C${r2(x1)} ${r2(y1)} ${r2(x2)} ${r2(y2)} ${r2(x)} ${r2(y)}`;
 		return this;
 	}
-	/** Rounds the corner at `at` (between `before` and `after`) with a quadratic of `radius`. */
 	corner(before: Vec2, at: Vec2, after: Vec2, radius: number): this {
 		const unit = (to: Vec2, from: Vec2): Vec2 => {
 			const dx = to[0] - from[0];
@@ -41,7 +37,6 @@ class PathBuilder {
 		this.d += `Q${r2(at[0])} ${r2(at[1])} ${r2(end[0])} ${r2(end[1])}`;
 		return this;
 	}
-	/** An elliptical arc from angle `from` to `to`, as cubic quarters. */
 	arc(cx: number, cy: number, rx: number, ry: number, from: number, to: number): this {
 		const pieces = Math.max(1, Math.ceil(Math.abs(to - from) / (Math.PI / 2)));
 		const step = (to - from) / pieces;
@@ -68,7 +63,6 @@ class PathBuilder {
 	}
 }
 
-/** A smooth closed path through `points` (Catmull-Rom as cubics). */
 function smoothClosed(points: Vec2[]): string {
 	const count = points.length;
 	let d = `M${r2(points[0]![0])} ${r2(points[0]![1])}`;
@@ -107,7 +101,6 @@ const regularPolygon = (radius: number, sides: number, corner: number | number[]
 		corner,
 	);
 
-/** The outer edge of a union of circles [x, y, r]. */
 const circleUnion = (circles: [number, number, number][], count = 160): string =>
 	radial((angle) => {
 		const cos = Math.cos(angle);
@@ -273,7 +266,6 @@ const pebble = (radius: number, wobble: number, phase: number): string =>
 		return [L + Math.cos(angle) * r, L + Math.sin(angle) * r * 0.98];
 	});
 
-/** Flattens an absolute M/L/C/Q/Z path into points about `step` apart. */
 export function flatten(d: string, step = 4): Vec2[] {
 	const tokens = d.match(/[MLCQZmlcqz]|-?\d*\.?\d+(?:e[-+]?\d+)?/g) ?? [];
 	const points: Vec2[] = [];
@@ -353,7 +345,6 @@ export function flatten(d: string, step = 4): Vec2[] {
 	return points;
 }
 
-/** Horizontal spans of a polygon, sampled on `rows` scanlines: inner span (either side of centre) and outer span. */
 function scanlines(points: Vec2[], rows = 160) {
 	let top = Infinity;
 	let bottom = -Infinity;
@@ -403,7 +394,6 @@ function scanlines(points: Vec2[], rows = 160) {
 
 const RING_SAMPLES = 96;
 
-/** The polygon's farthest reach from the centre in each of 96 directions. */
 const radialRing = (points: Vec2[]): Vec2[] =>
 	Array.from({ length: RING_SAMPLES }, (_, i) => {
 		const angle = (i / RING_SAMPLES) * TAU;
@@ -427,7 +417,6 @@ const radialRing = (points: Vec2[]): Vec2[] =>
 		return [L + cos * reach, L + sin * reach] as Vec2;
 	});
 
-/** Scales a path about the centre by `scale` after shifting x by `dx` and y by `dy`. */
 const transformPath = (d: string, scale: number, dx: number, dy: number): string => {
 	let isX = 0;
 	return d.replace(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi, (number) => {
@@ -457,7 +446,6 @@ function fitOf(points: Vec2[]) {
 	};
 }
 
-/** Centres a path in the box and scales it to fill it. */
 function fit(d: string, points: Vec2[]): string {
 	const { scale, dx, dy } = fitOf(points);
 	return Math.abs(scale - 1) < 5e-3 && Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 ? d : transformPath(d, scale, dx, dy);
@@ -469,7 +457,6 @@ export interface Outline {
 	top: number;
 	bottom: number;
 	spanAt: (y: number) => Vec2;
-	/** Half the widest horizontal span. */
 	beltRadius: number;
 }
 
@@ -526,7 +513,6 @@ export function outline(name: DrawnShape): Outline {
 	return built;
 }
 
-/** A shape's outline as points about `step` apart. */
 export const outlinePoints = (name: DrawnShape, step = 4): Vec2[] => flatten(outline(name).path, step);
 
 export const teardropOutline = (radius: number, corner: number): Outline =>

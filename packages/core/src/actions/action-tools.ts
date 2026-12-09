@@ -1,6 +1,3 @@
-// Outward actions as tools: each one is recorded, then decided by the approval policy (mode, allow and block lists, the
-// outside mark and the routine's grant). A refused action stops; one that needs the owner becomes an approval card
-// while the bot carries on; one allowed is delivered through its adapter.
 import { defineTool } from "@knightcode/durable";
 import { num, obj, opt, str } from "@knightcode/schema";
 import type { ActionIntent, ActionState } from "./actions.ts";
@@ -11,7 +8,6 @@ export type GateResult =
 	| { decision: "ask"; approvalId: string }
 	| { decision: "run"; actionId: string; state: ActionState };
 
-/** `alwaysAsk`: show the owner the full change in any mode (an app tool from its panel, say). */
 export type Gate = (
 	intent: ActionIntent,
 	options?: { alwaysAsk?: boolean | "app"; reason?: string },
@@ -22,11 +18,9 @@ const text = (value: string, isError = false) => ({
 	...(isError ? { isError } : {}),
 });
 
-/** What the bot is told about its action. */
 const DONE = "Done.";
 const QUEUED = "Queued for delivery.";
 
-/** A gated action's own replies, word for word; outside text never reaches them. */
 export const OWN_GATE_REPLIES: readonly string[] = [APPROVAL_WAITING, DONE, QUEUED];
 
 export function gateMessage(result: GateResult): { text: string; isError: boolean } {
@@ -47,19 +41,13 @@ export function gateMessage(result: GateResult): { text: string; isError: boolea
 	}
 }
 
-/**
- * Ends the bot's turn after a tool that put up a card for the owner: no model request follows, so the bot never words
- * the card again. The run only ends when every call of its round asks to (another call's result is still read).
- */
 export const END_TURN = { terminate: true } as const;
 
-/** The gate's verdict as the tool's result; an action waiting for the owner's approval ends the turn. */
 export function gateResult(result: GateResult) {
 	const message = gateMessage(result);
 	return { ...text(message.text, message.isError), ...(result.decision === "ask" ? { control: END_TURN } : {}) };
 }
 
-/** A comment on a pull request or issue, posted as the GitHub App; deferred until a bot needs it. */
 export function githubCommentTool(gate: Gate) {
 	return defineTool({
 		name: "comment_on_github",

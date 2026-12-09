@@ -1,12 +1,7 @@
-// A computer's saved workspaces: each save generation sealed with the account's data key as 64 KiB segments and a
-// manifest under `computers/<account>/`, a bot's own computer under its own folder and storage id, so its archive never
-// opens as the shared computer's or another bot's. The manifest goes last: a generation without one never finished and
-// is never read.
 import type { Database, ObjectStorage } from "@bots/ports";
 import { type ArchiveManifest, openArchive, sealArchive } from "../vault/archive.ts";
 import { accountDataKey } from "../vault/keys.ts";
 
-/** What workspace saves are stored with. */
 export interface WorkspaceStore {
 	database: Database;
 	storage: ObjectStorage;
@@ -21,7 +16,6 @@ const storageIdOf = (accountId: string, botId?: string) => `workspace:${accountI
 const keyOf = (store: WorkspaceStore, accountId: string) =>
 	store.database.account(accountId, (sql) => accountDataKey(sql, store.kek, accountId));
 
-/** Seals and stores `source` as generation `generation`; resolves with its manifest once complete. */
 export async function saveWorkspace(
 	store: WorkspaceStore,
 	accountId: string,
@@ -44,7 +38,6 @@ export async function saveWorkspace(
 	return manifest;
 }
 
-/** The plaintext of a stored generation; it fails on any missing, reordered or altered segment. */
 export async function* openWorkspace(
 	store: WorkspaceStore,
 	accountId: string,

@@ -1,4 +1,3 @@
-// Open work: a short list of things the bot started and has not finished. The user can add, complete or remove items.
 import type { Bot } from "@bots/protocol";
 import { X } from "../../primitives/icons/index.ts";
 import { useState } from "react";
@@ -7,7 +6,6 @@ import { Input } from "../../primitives/Input.tsx";
 import { useResource, useStore } from "../../client/store.ts";
 import { Checkbox } from "../../primitives/Checkbox.tsx";
 
-/** The checklist with an add field. */
 export function OpenWork({ bot }: { bot: Bot }) {
 	const store = useStore();
 	const key = `open-work:${bot.id}`;
@@ -51,7 +49,6 @@ export function OpenWork({ bot }: { bot: Bot }) {
 					if (!trimmed || adding) return;
 					setAdding(true);
 					setFailed(false);
-					// The draft stays until the item exists, so a failed add loses nothing.
 					void store.api
 						.addOpenWork({ botId: bot.id, text: trimmed })
 						.then(

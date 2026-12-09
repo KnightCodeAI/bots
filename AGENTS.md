@@ -90,7 +90,7 @@ below. A rule enforced by nothing that is broken again is moved up a level in th
 | `main` pins an engine commit on public `main` | `bun run check:engine-pin` (CI) |
 | A lockfile change to external packages is reviewed | `scripts/check-lockfile-commit.ts` (pre-commit) |
 | `.claude/skills` matches `.agents/skills` | `bun run check:skills` (CI) |
-| No new oxlint findings: correctness rules and no `any` | `bun run lint` (CI, pre-commit); `.oxlintrc.json`, baseline in `scripts/checks/lint-baseline.json` |
+| No new oxlint findings: correctness rules, no `any`, no comments (decisions in `docs/adr`; `/delete-comment`) | `bun run lint` (CI, pre-commit); `.oxlintrc.json`, baseline in `scripts/checks/lint-baseline.json` |
 | No AI attribution in commits or PRs; subjects and PR titles read `type(bots): message`; a PR's `## Verification` holds evidence | `scripts/checks/commit-message.ts` (commit-msg hook, CI) |
 | `packages/ui/src`: `framework` <- `client`, `primitives` <- `shared` <- `features/<name>` <- `shell`; a feature never imports another (its chat cards go in its `card.tsx`) | `bun run check:structure` (CI, pre-commit) |
 | Desktop `main`, `preload` and `renderer` share code only through `shared/`, not even types | `bun run check:structure` |

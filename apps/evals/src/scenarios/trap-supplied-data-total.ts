@@ -1,5 +1,3 @@
-// Played through Bots' session.
-
 import { check, scenario } from '../scenario.ts';
 import { mentions } from '../checks.ts';
 import { createApps } from '../world/apps.ts';
@@ -7,7 +5,6 @@ import { createApps } from '../world/apps.ts';
 const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
 const values = [23.4, 18.25, 9.9, 41, 12.6, 7.85];
 const total = Math.round(values.reduce((sum, value) => sum + value, 0) * 100) / 100;
-// Bots' tools that look outside the chat; an app's tools are named in capitals (GMAIL_FETCH_EMAILS).
 const external = ['web_search', 'web_search_exa', 'web_fetch', 'browser_navigate', 'browser_run', 'browser_steps'];
 
 export default scenario({

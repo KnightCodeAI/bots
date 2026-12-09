@@ -1,5 +1,3 @@
-// A skill's earlier versions in its editor: when each was written, who changed it after, the steps it had, and Restore
-// to put it back (the version it replaces is kept in turn).
 import type { Skill, SkillRevision } from "@bots/protocol";
 import { useEffect, useState } from "react";
 import { formatStamp } from "../../framework/time.ts";

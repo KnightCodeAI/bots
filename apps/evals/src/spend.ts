@@ -1,4 +1,3 @@
-// Budget accounting for a run: what completed attempts and discarded retries spent, and whether a budget is used up.
 export type AttemptCost = {
   costUsd: number | null;
   budgetCostUsd?: number;

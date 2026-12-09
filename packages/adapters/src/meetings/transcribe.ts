@@ -1,13 +1,9 @@
-// A recording in a bot's files as a transcript, with the owner's own AI provider keys: OpenAI's or Groq's speech to
-// text when the owner has either, else an audio-reading model through their OpenRouter key. Files up to 25 MB (the
-// speech services' limit). TRANSCRIBE_API_URL points all three at an emulator in tests.
 import type { CredentialStore } from "@knightcode/ai";
 import { type FileStore, getFile } from "@bots/core/files";
 import { fromCaf, isCaf } from "@bots/core/voice";
 
 const MAX_BYTES = 25 * 1024 * 1024;
 
-/** The audio formats an audio-reading model takes inline. */
 const AUDIO_FORMATS: Record<string, string> = {
 	"audio/mpeg": "mp3",
 	"audio/mp3": "mp3",
@@ -19,7 +15,6 @@ const AUDIO_FORMATS: Record<string, string> = {
 export interface TranscribeConfig {
 	files: FileStore;
 	credentials(accountId: string): CredentialStore;
-	/** Tests: one address for every provider. */
 	apiUrl?: string;
 }
 
@@ -28,7 +23,6 @@ const keyOf = async (store: CredentialStore, provider: string) => {
 	return credential?.type === "api_key" && credential.key ? credential.key : undefined;
 };
 
-/** OpenRouter's audio-reading model to transcribe with, asked once a day: its cheapest current "flash" one. */
 let chosen: { at: number; id: Promise<string> } | undefined;
 const FALLBACK_AUDIO_MODEL = "google/gemini-3.8-flash";
 
@@ -49,7 +43,6 @@ function audioModel(base: string): Promise<string> {
 						/flash/i.test(model.id) &&
 						!/[:~]/.test(model.id),
 				)
-				// Google's first (they read speech well), then the cheapest.
 				.sort(
 					(a, b) =>
 						Number(b.id.startsWith("google/")) - Number(a.id.startsWith("google/")) ||
@@ -68,7 +61,6 @@ export async function transcribeFile(config: TranscribeConfig, accountId: string
 	return transcribeAudio(config, accountId, { name: file.ref.name, mime: file.ref.mime ?? "", body: file.body });
 }
 
-/** Which of the owner's providers would hear a recording, in the order they are tried; undefined when none can. */
 export async function hearingProvider(
 	config: Pick<TranscribeConfig, "credentials">,
 	accountId: string,
@@ -78,11 +70,6 @@ export async function hearingProvider(
 	return undefined;
 }
 
-/**
- * A recording's words, heard with the owner's own key. `language` is a BCP 47 tag the speaker used; without one the
- * service detects it.
- */
-/** Why a provider would not hear a recording, in words the owner can act on. */
 export function refusal(provider: string, status: number): string {
 	if (status === 401 || status === 403) return `${provider} refused the key. Check it in Settings, AI providers`;
 	if (status === 402)
@@ -97,7 +84,6 @@ export async function transcribeAudio(
 	file: { name: string; mime: string; body: Uint8Array },
 	language?: string,
 ): Promise<string> {
-	// An iMessage voice note (Opus in Apple's CAF file): the same sound in a file the services take.
 	if (isCaf(file.body)) {
 		const plain = fromCaf(file.body);
 		file = {

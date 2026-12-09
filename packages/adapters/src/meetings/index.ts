@@ -1,6 +1,3 @@
-// Meetings: the meeting-bot service (Recall.ai) a bot's approved `meeting.join` sends into a call, its status webhook,
-// which keeps the transcript and wakes the bot to write the notes when the call ends, and transcription of recordings
-// with the owner's own AI keys.
 import type { WriteAdapter } from "@bots/core/actions";
 import { SettingsStore } from "@bots/core/bots";
 import { type FileStore, putFile } from "@bots/core/files";
@@ -14,13 +11,10 @@ export { transcribeFile, type TranscribeConfig } from "./transcribe.ts";
 export type MeetingService = ReturnType<typeof recall>;
 
 export interface BotMeetingsConfig {
-	/** The meeting-bot service; without it calls cannot be joined. */
 	provider?: MeetingService;
-	/** Tests: where recordings are transcribed. */
 	transcribeUrl?: string;
 }
 
-/** The meetings' settings from `env`: RECALL_API_KEY with RECALL_API_URL (the region) and RECALL_WEBHOOK_SECRET. */
 export function meetingSettingsFrom(env: Readonly<Record<string, string | undefined>>): BotMeetingsConfig {
 	const value = (name: string) => env[name]?.trim() || undefined;
 	const key = value("RECALL_API_KEY");
@@ -35,10 +29,6 @@ export function meetingSettingsFrom(env: Readonly<Record<string, string | undefi
 	return { ...(config ? { provider: recall(config) } : {}), ...(transcribeUrl ? { transcribeUrl } : {}) };
 }
 
-/**
- * `meeting.join`'s delivery: the meeting is recorded under the action's id first, so a resend finds it; then the
- * note-taker is sent in, named after the bot and saying who it takes notes for.
- */
 export function meetingJoinAdapter(
 	provider: MeetingService,
 	database: Database,
@@ -83,11 +73,6 @@ export function meetingJoinAdapter(
 	};
 }
 
-/**
- * The meeting service's status webhook (already checked): the meeting's state; once the call ended and its transcript
- * is ready, the transcript goes into the bot's files and the bot is woken to write the notes. A transcript is handed
- * over once.
- */
 export async function meetingStatus(
 	edges: {
 		database: Database;
@@ -133,7 +118,6 @@ export async function meetingStatus(
 	);
 	await edges.database.account(accountId, async (sql) => {
 		await updateMeeting(sql, meeting.id, { status: "done", transcriptFile: file.id });
-		// What people said in the call is outside text for the run it starts.
 		await markFromOthers(sql, accountId, botId, "channel");
 	});
 	await edges.wake(accountId, botId, meetingNotesPrompt(meeting, transcript, file.id), `meeting-notes:${meeting.id}`);

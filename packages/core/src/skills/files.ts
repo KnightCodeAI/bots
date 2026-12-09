@@ -1,19 +1,10 @@
-// A skill's files (Agent Skills folders): references the bot reads when it needs them, scripts it runs on its computer,
-// assets it copies. Paths are relative to the skill's folder; nothing here ever runs a file. The skills library
-// (library.ts) keeps them.
 import type { SkillFileUpload } from "@bots/protocol";
 
-/** One file. */
 export const SKILL_FILE_MAX = 1024 * 1024;
 export const SKILL_FILES_MAX = 100;
-/** All of one skill's files together. */
 export const SKILL_BYTES_MAX = 10 * 1024 * 1024;
 const PATH_MAX = 200;
 
-/**
- * `path` as stored: forward slashes, relative, no "." or ".." parts, no hidden or control characters, and never the
- * skill's own SKILL.md (that is its steps). Throws with a sentence the owner can act on.
- */
 export function skillFilePath(path: string): string {
 	const clean = path.trim().replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/+/g, "/");
 	const parts = clean.split("/");
@@ -27,7 +18,6 @@ export function skillFilePath(path: string): string {
 	return clean;
 }
 
-/** The bytes of an upload; throws when base64 does not decode. */
 export function uploadBytes(file: SkillFileUpload): Uint8Array {
 	if (file.encoding !== "base64") return new TextEncoder().encode(file.content);
 	try {
@@ -37,7 +27,6 @@ export function uploadBytes(file: SkillFileUpload): Uint8Array {
 	}
 }
 
-/** The text of `bytes` when they are UTF-8 text (no NUL bytes); undefined for anything else. */
 export function textOf(bytes: Uint8Array): string | undefined {
 	if (bytes.includes(0)) return undefined;
 	try {

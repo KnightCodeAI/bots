@@ -1,9 +1,7 @@
-// Group avatars: the owner's initial and up to three bot faces, on a diagonal, triangle or square.
 import type { Bot } from "@bots/protocol";
 import { BotAvatar } from "../../primitives/avatar/BotAvatar.tsx";
 import { useResource } from "../../client/store.ts";
 
-/** Includes the owner in a group; larger groups keep a 2×2 cluster rather than shrinking the faces. */
 export function GroupAvatar({ members, size }: { members: Bot[]; size: number }) {
 	const { data: account } = useResource("account", (api) => api.getAccount({}));
 	const initial = (account?.name?.trim() || account?.email?.trim() || "?").slice(0, 1).toUpperCase();

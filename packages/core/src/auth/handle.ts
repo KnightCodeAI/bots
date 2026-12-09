@@ -1,9 +1,6 @@
-// The handle: chosen once, lowercase letters, digits and hyphens, 3 to 20 characters, unique, never a reserved word. It
-// appears in every bot's email address. Uniqueness spans accounts, so the claim runs in the system scope.
 import { checkName } from "@bots/protocol";
 import type { Database } from "@bots/ports";
 
-/** Claims `handle` for the account. Claiming the handle it already holds is "ok"; any other conflict is "taken". */
 export async function claimHandle(
 	db: Database,
 	accountId: string,

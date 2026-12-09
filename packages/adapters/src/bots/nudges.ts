@@ -1,9 +1,3 @@
-// A bot's automatic preparation (the engine, its observation sources and the observer session): the bot's sources (its
-// apps through their own read-only tools, Gmail threads and Google Calendar events with exact versions and change
-// tokens, and its saved tasks), the engine's edges (a nudge is a card in the bot's chat, an inbox item, a push and a
-// note for the chat's model, committed with its matter), the observer conversation (a separate durable conversation
-// whose only extension is the observer's: it reads and saves, and can change nothing), the allowance reserved before
-// each of its requests, and the `nudges` job that is its heartbeat.
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import { reachedCap } from "@bots/core/billing";
 import { noteCap } from "./caps.ts";
@@ -73,7 +67,6 @@ import { notifyOwner, type PushKeys } from "./inbox.ts";
 
 const context = BACKGROUND_CONTEXT;
 
-/** What a bot's preparation runs on. */
 export interface BotNudgesConfig {
 	pool: pg.Pool;
 	database: Database;
@@ -81,26 +74,20 @@ export interface BotNudgesConfig {
 	kek: CryptoKey;
 	jobs: Pick<JobAdder, "add" | "remove">;
 	runner(): BotRunner;
-	/** The account's connectors: without them a bot has only its saved tasks to read. */
 	connectors?: ConnectorsConfig;
 	push?: PushKeys;
-	/** More sources beside the bot's own (the evals' made-up systems); none in a deployment. */
 	observations?: (accountId: string, botId: string) => ObservationProvider[];
 }
 
-/** The observer's extension, which the bot's harness resolves by name. */
 export const OBSERVER_EXTENSION = "bots-observer";
-/** How a nudge reaches the chat's model: a transcript entry the chat does not show. */
 export const NUDGE_ENTRY = "bots.nudge";
 const OBSERVER_KEY = "observer_conversation";
 const OBSERVER_CHECK_KEY = "observer_check";
-/** The observer keeps its context while the provider's cache is warm; after an hour away it starts fresh. */
 const OBSERVER_FRESH_MS = 60 * 60_000;
 const MINUTE = 60_000;
 const MAIL = "gmail";
 const CALENDAR = "googlecalendar";
 
-/** The engine for one bot, with its sources and edges. */
 export function botNudges(config: BotNudgesConfig, accountId: string, botId: string): NudgeEngine {
 	const { database, pool } = config;
 	return nudgeEngine({
@@ -109,7 +96,6 @@ export function botNudges(config: BotNudgesConfig, accountId: string, botId: str
 		botId,
 		observations: observations(botProviders(config, accountId, botId)),
 		deliver: async (sql, work, previous) => {
-			// A nudge is a new card at the end of the chat; the one before it leaves the inbox.
 			if (previous) await new Inbox(sql, accountId).resolveEntry(previous);
 			const entry = await addCard(sql, accountId, botId, {
 				type: "nudge",
@@ -133,7 +119,6 @@ export function botNudges(config: BotNudgesConfig, accountId: string, botId: str
 		},
 		changed: async (delivered) => {
 			await cardsChanged(pool, botId);
-			// A bot open nowhere is opened, so its chat shows the card's new state now rather than at its next run.
 			if (!delivered && !config.runner().held(botId))
 				void config
 					.runner()
@@ -148,7 +133,6 @@ export function botNudges(config: BotNudgesConfig, accountId: string, botId: str
 				delivered.summary,
 				"prepared",
 			);
-			// The chat's model hears what it nudged about, so "show me" or "send it" find the matter.
 			await queueAndWake(config, accountId, botId, {
 				kind: "note",
 				requestId: `nudge:${delivered.id}:${delivered.notifiedAt}`,
@@ -159,7 +143,6 @@ export function botNudges(config: BotNudgesConfig, accountId: string, botId: str
 		queueCheck: (sql, checkId, prompt) =>
 			queueInput(sql, accountId, botId, { kind: "observe", requestId: checkId, prompt }),
 		attention: (input, signal) => attention(config, accountId, botId, input, signal),
-		// A reached usage cap holds preparation: nobody is waiting on it.
 		held: async (sql) => {
 			const cap = await reachedCap(sql, accountId, botId, false);
 			if (cap) await noteCap(sql, accountId, botId, cap, "Automatic preparation did not check its sources.");
@@ -168,13 +151,11 @@ export function botNudges(config: BotNudgesConfig, accountId: string, botId: str
 	});
 }
 
-/** Queues an input and wakes the bot after the commit. */
 async function queueAndWake(config: BotNudgesConfig, accountId: string, botId: string, input: BotInput): Promise<void> {
 	await config.database.account(accountId, (sql) => queueInput(sql, accountId, botId, input));
 	await wakeBot(config.pool, config.runner(), accountId, botId);
 }
 
-/** The batch check on the bot's model, within the allowance: whether the observer must look. */
 async function attention(
 	config: BotNudgesConfig,
 	accountId: string,
@@ -206,16 +187,12 @@ async function attention(
 			.join("");
 		const match = /\{[\s\S]*\}/.exec(text);
 		const decision = match ? (JSON.parse(match[0]) as { review?: unknown }).review : undefined;
-		// Anything but a clear false sends the batch to the observer.
 		return decision !== false;
 	} finally {
 		await database.account(accountId, (sql) => settleSpend(sql, accountId, reservation, cost));
 	}
 }
 
-// ─── Sources ────────────────────────────────────────────────────────────────
-
-/** The bot's sources: apps through their read tools, mail, calendar, and its saved tasks. */
 function botProviders(config: BotNudgesConfig, accountId: string, botId: string): ObservationProvider[] {
 	const providers: ObservationProvider[] = [workProvider(config, accountId, botId)];
 	if (config.connectors) {
@@ -226,16 +203,13 @@ function botProviders(config: BotNudgesConfig, accountId: string, botId: string)
 	return providers;
 }
 
-/** One of the bot's connected apps, as preparation may read it. */
 interface ReadableApp {
 	appId: string;
 	name: string;
-	/** Changes when the app is connected again. */
 	revision: string;
 	mcp: boolean;
 }
 
-/** Reads the bot's apps for preparation: connected ones only, and only tools the owner lets run without asking. */
 function botAppsReader(config: BotNudgesConfig, connectors: ConnectorsConfig, accountId: string, botId: string) {
 	const account = () => accountConnectors(connectors, config.kek, accountId);
 	const provider = connectors.integration;
@@ -263,18 +237,14 @@ function botAppsReader(config: BotNudgesConfig, connectors: ConnectorsConfig, ac
 		}
 		return out;
 	}
-	/** The owner's setting for a read tool: preparation reads only what runs without asking. */
 	async function allowed(appId: string, tool: string, read: boolean): Promise<void> {
 		const level = permissionFor((await account().connections())[appId]?.permissions ?? DEFAULT_PERMISSIONS, {
 			name: tool,
 			annotations: { readOnlyHint: read },
 		});
-		// ponytail: the app permissions and read-only marks decide; the owner's Block list and rules are checked only for
-		// actions, which preparation never takes.
 		if (!read || level !== "auto")
 			throw Object.assign(new Error(`${tool} needs the owner's approval, so preparation skips it.`), { blocked: true });
 	}
-	/** Runs a provider tool with the owner's connection; a provider failure keeps its HTTP status. */
 	async function call(appId: string, slug: string, args: Record<string, unknown>): Promise<unknown> {
 		if (!provider) throw new Error("No integration provider is set up.");
 		const connectionId = await account().latestConnection(appId);
@@ -290,7 +260,6 @@ function botAppsReader(config: BotNudgesConfig, connectors: ConnectorsConfig, ac
 				: error;
 		}
 	}
-	/** An app's read tools whose name or description matches `query`, best first. */
 	async function findTools(app: ReadableApp, query: string) {
 		const words = query.toLowerCase().split(/\W+/).filter(Boolean);
 		const tools = app.mcp
@@ -322,7 +291,6 @@ function botAppsReader(config: BotNudgesConfig, connectors: ConnectorsConfig, ac
 			words.filter((word) => `${tool.name} ${tool.description}`.toLowerCase().includes(word)).length;
 		return readable.sort((left, right) => score(right) - score(left)).slice(0, 10);
 	}
-	/** Runs one read tool of an app with arguments its schema accepts. */
 	async function runTool(app: ReadableApp, tool: string, args: Record<string, unknown>): Promise<unknown> {
 		const found = (await findTools(app, tool)).find((candidate) => candidate.name === tool);
 		if (!found) throw Object.assign(new Error(`${tool} is not a read tool preparation may use.`), { blocked: true });
@@ -345,7 +313,6 @@ function botAppsReader(config: BotNudgesConfig, connectors: ConnectorsConfig, ac
 
 type AppsReader = ReturnType<typeof botAppsReader>;
 
-/** Tool definitions change rarely: one fetch per slug serves ten minutes. */
 const definitions = new WeakMap<
 	IntegrationProvider,
 	Map<string, { at: number; tool: Promise<{ version: string; tags: string[] }> }>
@@ -362,7 +329,6 @@ function toolDefinition(provider: IntegrationProvider, slug: string) {
 	return tool;
 }
 
-/** Every other app, read through its own read tools: a query finds them, a call reads. */
 function appsProvider(reader: AppsReader): ObservationProvider {
 	return {
 		id: "apps",
@@ -411,7 +377,6 @@ function appsProvider(reader: AppsReader): ObservationProvider {
 	};
 }
 
-/** Change tokens are checked at their source's interval, not on every heartbeat. */
 const tokens = new Map<string, { at: number; token: string }>();
 
 async function cachedToken(key: string, everyMs: number, read: () => Promise<string>): Promise<string> {
@@ -422,7 +387,6 @@ async function cachedToken(key: string, everyMs: number, read: () => Promise<str
 	return token;
 }
 
-/** The value at the first of `keys` found on `value`, its `data` or its `response_data`. */
 function field(value: unknown, ...keys: string[]): unknown {
 	for (const holder of [
 		value,
@@ -437,11 +401,9 @@ function field(value: unknown, ...keys: string[]): unknown {
 }
 
 const str = (value: unknown) => (typeof value === "string" ? value : "");
-/** Email that gives access to an account (codes, resets, sign-in links) never reaches a model. */
 const ACCOUNT_ACCESS =
 	/\b(verification code|security code|one[- ]time (pass)?code|passcode|password reset|reset your password|sign[- ]in link|magic link|2fa|two[- ]factor|login code)\b/i;
 
-/** Gmail conversations from the last 30 days, with a version per thread. */
 function mailProvider(reader: AppsReader): ObservationProvider {
 	const message = (raw: unknown) => {
 		const record = (raw ?? {}) as Record<string, unknown>;
@@ -532,7 +494,6 @@ function mailProvider(reader: AppsReader): ObservationProvider {
 	};
 }
 
-/** Primary calendar events from yesterday through the next month. */
 function calendarProvider(reader: AppsReader): ObservationProvider {
 	const window = () => ({
 		calendarId: "primary",
@@ -615,7 +576,6 @@ function calendarProvider(reader: AppsReader): ObservationProvider {
 	};
 }
 
-/** The bot's saved tasks: their state is data, not new requests. */
 function workProvider(config: BotNudgesConfig, accountId: string, botId: string): ObservationProvider {
 	type TaskRow = { id: string; title: string; status: string; due: string | null; source: string; created_at: string };
 	const rows = () =>
@@ -645,7 +605,6 @@ function workProvider(config: BotNudgesConfig, accountId: string, botId: string)
 		id: "work",
 		sources: async ({ tokens: withTokens }) => {
 			const all = await rows();
-			// No saved tasks: nothing to read, and no source to list.
 			if (!all.length) return [];
 			return [
 				{
@@ -676,21 +635,13 @@ function workProvider(config: BotNudgesConfig, accountId: string, botId: string)
 	};
 }
 
-// ─── The observer ───────────────────────────────────────────────────────────
-
-/** What the observer's prompt shows of the bot: who it is and what it remembers. */
 export interface ObserverPersona {
 	identity(): Promise<string>;
 	shared?(): Promise<string | undefined>;
 	own?(): Promise<string | undefined>;
-	/** Each provider response, for the account's usage like the chat's. */
 	onResponse?(message: AssistantMessage): void;
 }
 
-/**
- * The observer's extension: its only tools are read_source, proactive_issue and start_task, every source result reaches
- * it fenced as outside data, and each of its requests reserves its maximum cost against the allowance first.
- */
 export function observerExtension(
 	config: BotNudgesConfig,
 	accountId: string,
@@ -699,7 +650,6 @@ export function observerExtension(
 ): Extension {
 	const { database } = config;
 	const engine = botNudges(config, accountId, botId);
-	// The observer's requests come one at a time: what the current one reserved.
 	let held: Reservation[] = [];
 	return defineExtension({
 		name: OBSERVER_EXTENSION,
@@ -740,7 +690,6 @@ export function observerExtension(
 	});
 }
 
-/** start_task: queues the task in the bot's chat once per key, marked as outside so every outward step asks the owner. */
 async function startTask(
 	config: BotNudgesConfig,
 	accountId: string,
@@ -750,16 +699,12 @@ async function startTask(
 ): Promise<"started" | "exists" | "quiet" | "unauthorized"> {
 	const { database } = config;
 	const state = await database.account(accountId, (sql) => preparationState(sql, accountId));
-	// Only the owner's notification rule authorizes work preparation starts; without one, the matter is saved and the
-	// owner asks for any step themselves (a task in the chat would interrupt them past the delivery rules).
 	if (!state.rule.trim()) return "unauthorized";
 	if (isQuietTime(state)) return "quiet";
 	const marker = `nudge_task:${fingerprint(key).slice(0, 32)}`;
 	const started = await database.account(accountId, async (sql) => {
 		if (await meta(sql, botId, marker)) return false;
 		await setMeta(sql, accountId, botId, marker, String(Date.now()));
-		// Only the notification rule and the owner's rules authorize it: the run is outside text, so the owner approves
-		// each outward step.
 		await markFromOthers(sql, accountId, botId, "web");
 		await queueInput(sql, accountId, botId, {
 			requestId: `nudge-task:${marker}`,
@@ -775,10 +720,6 @@ async function startTask(
 	return "started";
 }
 
-/**
- * The `observe` input, in the process holding the bot: screens the check's sources (nothing changed costs no model
- * call), then submits it to the observer conversation and settles the check when it ends. Returns once it is under way.
- */
 export async function startObserverCheck(
 	config: BotNudgesConfig,
 	bot: RunningBot,
@@ -842,7 +783,6 @@ async function runObserverCheck(
 	}
 }
 
-/** Settles a check and brings the heartbeat forward, so what it left due is looked at soon. */
 async function finish(
 	config: BotNudgesConfig,
 	engine: NudgeEngine,
@@ -855,10 +795,6 @@ async function finish(
 	await armNudges(config, accountId, botId, new Date(Date.now() + MINUTE));
 }
 
-/**
- * When the bot opens: a check whose run outlived the process that started it is waited on again here, and settled
- * when it ends.
- */
 export async function resumeObserverCheck(config: BotNudgesConfig, bot: RunningBot): Promise<void> {
 	const { accountId, botId } = bot;
 	const saved = await config.database.account(accountId, (sql) => meta(sql, botId, OBSERVER_CHECK_KEY));
@@ -866,7 +802,6 @@ export async function resumeObserverCheck(config: BotNudgesConfig, bot: RunningB
 	const { checkId, submissionId } = JSON.parse(saved) as { checkId: string; submissionId: number };
 	const engine = botNudges(config, accountId, botId);
 	if ((await engine.runningCheck())?.id !== checkId) return;
-	// Stored as its number: durable's ids are branded numbers.
 	const submission = await bot.harness.submission(submissionId as SubmissionId, context);
 	if (!submission) return finish(config, engine, accountId, botId, checkId, "failed");
 	void submission
@@ -877,7 +812,6 @@ export async function resumeObserverCheck(config: BotNudgesConfig, bot: RunningB
 		.catch((error: unknown) => console.error(`bot ${botId}: preparation check`, error));
 }
 
-/** The observer conversation: kept while its context is warm, a new one after an hour without checks. */
 async function observerConversation(
 	config: BotNudgesConfig,
 	bot: RunningBot,
@@ -887,7 +821,6 @@ async function observerConversation(
 	const saved = await config.database.account(accountId, (sql) => meta(sql, botId, OBSERVER_KEY));
 	if (saved) {
 		const { id, at } = JSON.parse(saved) as { id: number; at: number };
-		// The id this harness gave it, stored as its number: durable's ids are branded numbers.
 		const existing =
 			Date.now() - at < OBSERVER_FRESH_MS ? await harness.conversation(id as ConversationId, context) : undefined;
 		if (existing) {
@@ -898,7 +831,6 @@ async function observerConversation(
 		}
 	}
 	const model = await config.database.account(accountId, (sql) => botModel(sql, botId));
-	// Its only extension is the observer's: none of the chat's tools, hooks or sections.
 	const created = await harness.createConversation(
 		{ ownership: { kind: "ownerless" }, agent: { ...(model ? { model } : {}), extensions: [extension] } },
 		context,
@@ -909,9 +841,6 @@ async function observerConversation(
 	return created;
 }
 
-// ─── The heartbeat ──────────────────────────────────────────────────────────
-
-/** Arms the bot's `nudges` job at `at` (now by default); the earlier of two arms wins only if it replaces a later one. */
 export async function armNudges(
 	config: BotNudgesConfig,
 	accountId: string,
@@ -921,11 +850,6 @@ export async function armNudges(
 	await config.jobs.add("nudges", { botId, accountId }, { jobKey: jobKeys.nudges(botId), runAt: at });
 }
 
-/**
- * Preparation is on unless the owner turns it off, so a bot made before that, or by a path that does not arm it (a
- * manager bot's create_bot), gets its heartbeat here: at worker start, every bot with preparation on is armed, and a
- * heartbeat already pending keeps its time.
- */
 export async function armPreparedBots(config: Pick<BotNudgesConfig, "pool" | "jobs">): Promise<number> {
 	const { rows } = await asSystem(config.pool, "preparation sweep", (db) =>
 		db.query<{ bot_id: string; account_id: string }>(
@@ -941,16 +865,11 @@ export async function armPreparedBots(config: Pick<BotNudgesConfig, "pool" | "jo
 	return rows.length;
 }
 
-/**
- * The `nudges` job: nothing while the bot's preparation is off; otherwise the engine's heartbeat, the bot woken for a
- * check it queued, and the job armed again at the next due time. The allowance used up stops checks until next month.
- */
 export async function runNudges(config: BotNudgesConfig, accountId: string, botId: string): Promise<void> {
 	const { on, paused, spent, allowance } = await config.database.account(accountId, async (sql) => {
 		const settings = await preparationSettings(sql, accountId);
 		return {
 			on: (await new SettingsStore(sql, accountId, botId).read()).preparation === true,
-			// Preparation paused for the account, or this bot paused by the owner.
 			paused: settings.paused || (await isPaused(sql, accountId, botId)),
 			spent: await spentThisMonth(sql, accountId),
 			allowance: settings.allowanceUsd,
@@ -964,10 +883,6 @@ export async function runNudges(config: BotNudgesConfig, accountId: string, botI
 	await armNudges(config, accountId, botId, next);
 }
 
-/**
- * An app event reached the account: each bot with preparation on and that app hears it on the app's source, and its
- * heartbeat comes due now.
- */
 export async function nudgeAppEvent(
 	config: BotNudgesConfig,
 	accountId: string,
@@ -989,7 +904,6 @@ export async function nudgeAppEvent(
 	}
 }
 
-/** An app was disconnected: everything every bot prepared from it is deleted. */
 export async function forgetAppNudges(config: BotNudgesConfig, accountId: string, appId: string): Promise<void> {
 	const sourceId = sourceOfApp(appId);
 	const bots = await config.database.account(accountId, async (sql) =>
@@ -1000,11 +914,9 @@ export async function forgetAppNudges(config: BotNudgesConfig, accountId: string
 	for (const botId of bots) await botNudges(config, accountId, botId).forgetSource(sourceId);
 }
 
-/** The source an app's records come from. */
 const sourceOfApp = (appId: string) =>
 	appId === MAIL ? "mail:gmail" : appId === CALENDAR ? "calendar:primary" : `apps:${appId}`;
 
-/** The chat's tools for prepared work: list it, and the owner's answers in their own words. */
 export function botPreparedTools(
 	config: BotNudgesConfig,
 	accountId: string,
@@ -1024,12 +936,10 @@ export function botPreparedTools(
 	});
 }
 
-/** The prepared work of a bot and its sources' coverage, for the routes. */
 export function preparedView(config: BotNudgesConfig, accountId: string, botId: string) {
 	return botNudges(config, accountId, botId).view();
 }
 
-/** The owner's answer to one matter from a button, for the routes. */
 export async function controlPrepared(
 	config: BotNudgesConfig,
 	accountId: string,
@@ -1045,7 +955,6 @@ export async function controlPrepared(
 	return botId ? botNudges(config, accountId, botId).control(matterId, control) : undefined;
 }
 
-/** One matter, for its page. */
 export async function getPrepared(
 	config: BotNudgesConfig,
 	accountId: string,
@@ -1062,7 +971,6 @@ export async function getPrepared(
 	return work;
 }
 
-/** Bot settings changed: preparation turned on arms its heartbeat now; turned off removes it. */
 export async function preparationChanged(
 	config: BotNudgesConfig,
 	accountId: string,

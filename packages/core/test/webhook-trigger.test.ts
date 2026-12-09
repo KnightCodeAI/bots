@@ -1,5 +1,3 @@
-// A routine's webhook: the event type and values a request carries, the trigger's type and filters that narrow which
-// requests fire it (with why one did not), and a sender's delivery id naming the run so its retry runs nothing twice.
 import type { Routine } from "@bots/protocol";
 import { describe, expect, it } from "vitest";
 import { routineInput } from "../src/routines/fire.ts";
@@ -86,7 +84,6 @@ describe("a webhook run's request id", () => {
 		).requestId;
 
 	it("is named by the delivery id when the sender gives one, else by the event", async () => {
-		// A retry of one delivery is the same run; two deliveries with the same body are two.
 		expect(await idOf({ "webhook-id": "w1" })).toBe(await idOf({ "webhook-id": "w1" }, { type: "other" }));
 		expect(await idOf({ "webhook-id": "w1" })).not.toBe(await idOf({ "webhook-id": "w2" }));
 		expect(await idOf({})).toBe(await idOf({}));

@@ -1,4 +1,3 @@
-// Tasks: work items a bot or the user created, and each bot's open work. Add, complete, or reopen them.
 import type { Bot, Task } from "@bots/protocol";
 import { useState } from "react";
 import { formatDay } from "../../framework/time.ts";
@@ -7,7 +6,6 @@ import { Input } from "../../primitives/Input.tsx";
 import { INBOX, useStore } from "../../client/store.ts";
 import { Checkbox } from "../../primitives/Checkbox.tsx";
 
-/** Open tasks first, then done ones; the field adds one owned by the user. */
 export function TaskList({ tasks, bots }: { tasks: Task[]; bots: Bot[] }) {
 	const store = useStore();
 	const [title, setTitle] = useState("");
@@ -54,7 +52,6 @@ export function TaskList({ tasks, bots }: { tasks: Task[]; bots: Bot[] }) {
 					if (!trimmed || adding) return;
 					setAdding(true);
 					setFailed(false);
-					// The draft stays until the task exists, so a failed add loses nothing.
 					void store.api
 						.createTask({ title: trimmed })
 						.then(

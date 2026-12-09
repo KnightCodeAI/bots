@@ -1,5 +1,3 @@
-// Local models: model servers on your own computer (Ollama, LM Studio, llama.cpp, vLLM). The cloud cannot reach a
-// home computer, so bots reach them through the desktop app. You choose which of a server's models bots may use.
 import type { LocalModelServer } from "@bots/protocol";
 import { CircleAlert, KeyRound, Plus } from "../../primitives/icons/index.ts";
 import { StatusBadge } from "../../primitives/Feedback.tsx";
@@ -97,10 +95,8 @@ function LocalServerDialog({
 	const [url, setUrl] = useState(server?.url ?? "");
 	const [key, setKey] = useState("");
 	const [context, setContext] = useState(String(server?.contextWindow ?? 32768));
-	// Every model the server listed or you typed; the ticked ones are what bots may use.
 	const [known, setKnown] = useState<string[]>(server?.models ?? []);
 	const [chosen, setChosen] = useState<string[]>(server?.models ?? []);
-	// The chosen models that read images (photos, screenshots): a server does not say, so you mark them.
 	const [seeing, setSeeing] = useState<string[]>(server?.vision ?? []);
 	const [typed, setTyped] = useState("");
 	const [found, setFound] = useState<Found>({ state: "idle" });

@@ -1,7 +1,3 @@
-// The object-storage/s3 provider: any S3-compatible bucket (a Railway bucket, Cloudflare R2, SeaweedFS in compose).
-// Bodies at or under one part go up in a single request; larger ones as a multipart upload, a few parts at a time,
-// aborted on failure. Sockets fail after a minute without traffic, so a store that stops answering never holds a
-// request (and the database work waiting on it) for good. It imports no other provider.
 import { Agent as HttpAgent } from "node:http";
 import { Agent as HttpsAgent } from "node:https";
 import type { Socket } from "node:net";
@@ -20,30 +16,22 @@ import {
 } from "@aws-sdk/client-s3";
 import type { ObjectStorage } from "@bots/ports";
 
-/** Where the bucket is and how to sign for it. */
 export interface S3Config {
 	bucket: string;
-	/** The service URL; unset uses AWS's own endpoint for the region. */
 	endpoint?: string;
 	region: string;
 	accessKeyId: string;
 	secretAccessKey: string;
-	/** Address the bucket in the path (`endpoint/bucket/key`) instead of the host name. */
 	pathStyle: boolean;
-	/** Prepended to every key, so one bucket can hold several deployments. Empty or ending in `/`. */
 	prefix: string;
 }
 
-/** Upload part size: large enough that most files are one request, small enough to hold in memory. */
 const PART_BYTES = 16 * 1024 * 1024;
-/** Parts of one object sent at once. */
 const PART_CONCURRENCY = 3;
 const DELETE_BATCH = 1000;
-/** Counted from the last byte either way, not the request's whole duration: a large transfer keeps its socket busy. */
 const IDLE_SOCKET_TIMEOUT_MS = 60_000;
 const MAX_SOCKETS = 50;
 
-/** The S3 store for `config`. */
 export function createS3ObjectStorage(config: S3Config): ObjectStorage {
 	const client = new S3Client({
 		region: config.region,
@@ -88,7 +76,6 @@ export function createS3ObjectStorage(config: S3Config): ObjectStorage {
 						new CompleteMultipartUploadCommand({ Bucket, Key, UploadId, MultipartUpload: { Parts: uploaded } }),
 					);
 				} catch (error) {
-					// The upload's failure is what the caller needs; a failed abort leaves parts the bucket's lifecycle expires.
 					await client
 						.send(new AbortMultipartUploadCommand({ Bucket, Key, UploadId }))
 						.catch((abort: unknown) => console.error("s3: abort failed", abort));
@@ -154,7 +141,6 @@ export function createS3ObjectStorage(config: S3Config): ObjectStorage {
 	};
 }
 
-/** A missing object: GetObject answers NoSuchKey, HeadObject a bare 404. */
 function missing(error: unknown): boolean {
 	const failure = error as { name?: string; $metadata?: { httpStatusCode?: number } };
 	return failure.name === "NoSuchKey" || failure.name === "NotFound" || failure.$metadata?.httpStatusCode === 404;
@@ -171,8 +157,6 @@ function failWhenIdle<T extends Duplex | null | undefined>(socket: T, idleMs: nu
 	const arm = tcp.setTimeout.bind(tcp);
 	let waitedOnReader = false;
 	const onIdle = () => {
-		// A reader that stopped pulling (backpressure) paused the socket; the store is not stalled. Once it pulls again,
-		// the store gets a full period before silence counts, so a stall is caught within twice the limit.
 		if (tcp.isPaused() || waitedOnReader) {
 			waitedOnReader = tcp.isPaused();
 			arm(idleMs);
@@ -191,7 +175,6 @@ function failWhenIdle<T extends Duplex | null | undefined>(socket: T, idleMs: nu
 	return socket;
 }
 
-/** Agents whose sockets fail when idle; the limit starts when a socket exists, so waiting for a pooled one never counts. */
 function idleRequestHandler(idleMs: number) {
 	const options = { keepAlive: true, maxSockets: MAX_SOCKETS };
 	class IdleHttpAgent extends HttpAgent {
@@ -211,7 +194,6 @@ async function* once(bytes: Uint8Array): AsyncGenerator<Uint8Array> {
 	yield bytes;
 }
 
-/** Regroups a stream into pieces of exactly `size` bytes, except a shorter last one. */
 async function* parts(source: AsyncIterable<Uint8Array>, size: number): AsyncGenerator<Uint8Array> {
 	let held: Uint8Array[] = [];
 	let length = 0;
@@ -226,7 +208,6 @@ async function* parts(source: AsyncIterable<Uint8Array>, size: number): AsyncGen
 			rest = rest.subarray(take);
 		}
 		if (rest.length) {
-			// Copied: a caller may reuse the buffers it yields.
 			held.push(rest.slice());
 			length += rest.length;
 		}
@@ -244,11 +225,6 @@ function concat(pieces: Uint8Array[], length: number): Uint8Array {
 	return out;
 }
 
-/**
- * Uploads `read`, then the rest of `source`, as parts numbered in stream order, up to PART_CONCURRENCY at once, and
- * returns each answer in part order whatever order they finish in. After a failure no further part starts, and the
- * first failure is thrown once the parts already sending have settled, so the caller can abort with nothing in flight.
- */
 async function uploadParts<T>(
 	read: readonly Uint8Array[],
 	source: AsyncIterator<Uint8Array>,
@@ -280,7 +256,6 @@ async function uploadParts<T>(
 			start(next.value, partNumber);
 		}
 	} finally {
-		// A source that fails while parts are sending waits for them too.
 		await Promise.all(sending);
 	}
 	if (failure) throw failure.error;

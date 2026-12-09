@@ -1,4 +1,3 @@
-// A question from the bot with lettered choices, and what it is about when the bot gave it; once answered it shows the answer and dims the question.
 import type { Card } from "@bots/protocol";
 import { Markdown } from "../../../shared/rich/Markdown.tsx";
 
@@ -6,7 +5,6 @@ type QuestionCardData = Extract<Card, { type: "question" }>;
 
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
-/** Choices are keyed A, B, C...; the chosen one keeps its letter after answering. */
 export function QuestionCard({ card, onAnswer }: { card: QuestionCardData; onAnswer: (value: string) => void }) {
 	const answered = card.answer !== undefined;
 	const shown = answered ? card.choices.filter((choice) => choice === card.answer) : card.choices;
@@ -22,7 +20,6 @@ export function QuestionCard({ card, onAnswer }: { card: QuestionCardData; onAns
 				{card.content && <Markdown className="kb-prose kb-card-body" text={card.content} />}
 				<div className="kb-answers" role="group" aria-label="Your answer" data-ref="card-answer">
 					{answerShown.map((choice) => {
-						// An answer typed instead of picked has no letter of its own.
 						const index = card.choices.indexOf(choice);
 						const letter = index >= 0 ? (LETTERS[index] ?? "•") : "•";
 						return (

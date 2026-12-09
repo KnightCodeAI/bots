@@ -1,6 +1,3 @@
-// Write or edit a skill: a name, a one-line "when to use it", the steps, and the files that come with it (references the
-// bot reads, scripts and assets it uses on its computer). File changes are kept with the rest and saved together. A
-// skill a bot saved can be shared with all bots; catalog and app skills are read-only.
 import { ApiError, type Skill, type SkillFileUpload } from "@bots/protocol";
 import {
 	File as FileIcon,
@@ -35,7 +32,6 @@ import {
 	uploadSize,
 } from "../../shared/skill-files.ts";
 
-/** A file as the editor holds it: on the server as it is, or with new contents to save. */
 interface Entry {
 	path: string;
 	size: number;
@@ -44,7 +40,6 @@ interface Entry {
 
 const ICONS = { text: FileText, code: FileCode2, image: ImageIcon, binary: FileIcon } as const;
 
-/** New when `skill` is undefined. */
 export function SkillEditor({ skill, onClose, onSaved }: { skill?: Skill; onClose: () => void; onSaved: () => void }) {
 	const store = useStore();
 	const [name, setName] = useState(skill?.name ?? "");

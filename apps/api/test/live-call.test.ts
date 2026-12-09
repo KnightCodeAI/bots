@@ -1,6 +1,3 @@
-// Live calls against a real Postgres (skipped without BOTS_TEST_DATABASE_URL) and a stand-in for OpenAI's live voice
-// service: the browser's offer makes a session with the owner's key, which never reaches the browser; the server's
-// sideband hands what the owner said to the bot and its answer to the voice; a spoken "hang up" ends the call.
 import { testServerUrl } from "@bots/db/testing";
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -64,7 +61,6 @@ describe.skipIf(!testServerUrl)("live calls", () => {
 		const started = await start();
 		expect(started.status).toBe(200);
 		const call = (await started.json()) as { callId: string; sdp: string };
-		// The browser gets the session's answer, never the key.
 		expect(call.sdp).toBe("v=0 answer");
 		expect(JSON.stringify(call)).not.toContain("sk-live-test");
 		const session = sessions.at(-1)!;
@@ -77,7 +73,6 @@ describe.skipIf(!testServerUrl)("live calls", () => {
 			client: { data_channel: { allowed_client_events: ["session.close"] } },
 		});
 		expect(String(session.body.session.instructions)).toContain("You are Caller");
-		// One call at a time.
 		expect((await start()).status).toBe(409);
 
 		await expect.poll(() => sidebands.length, { timeout: 10_000 }).toBe(1);
@@ -89,21 +84,17 @@ describe.skipIf(!testServerUrl)("live calls", () => {
 		say({ type: "session.input_transcript.delta", delta: "What's on " });
 		say({ type: "session.input_transcript.delta", delta: "my plate today?" });
 		say({ type: "session.delegation.created", delegation: { id: "d1", target: "client" } });
-		// The voice is told the bot is on it, then given the bot's answer as words to say.
 		await expect.poll(() => side.got.map((event) => event.type), { timeout: 30_000 }).toContain("session.commentary.append");
 		expect(side.got[0]).toMatchObject({ type: "session.thinking.append", delegation_id: "d1" });
 		expect(side.got.find((event) => event.type === "session.commentary.append")).toMatchObject({ delegation_id: "d1", content: "You have two meetings today." });
-		// The request is in the chat as the owner's message.
 		const asked = ((await (await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__requests`)).json()) as { requests: { bot?: string; user: string }[] }).requests;
 		expect(asked.some((request) => request.bot === "Caller" && request.user.includes("What's on my plate today?"))).toBe(true);
 
-		// "Okay, bye, hang up": a goodbye, then the session is closed.
 		say({ type: "session.input_transcript.delta", delta: "Okay, bye, hang up." });
 		say({ type: "session.delegation.created", delegation: { id: "d2", target: "client" } });
 		await expect.poll(() => side.got.find((event) => event.type === "session.instructions.append" && event.delegation_id === "d2"), { timeout: 10_000 }).toMatchObject({ content: expect.stringMatching(/goodbye/) });
 		await expect.poll(() => side.got.some((event) => event.type === "session.close"), { timeout: 10_000 }).toBe(true);
 		say({ type: "session.closed", reason: "client" });
-		// Ended: a new call may start, and Hang up ends it (its session is told to close).
 		let next: Response | undefined;
 		await expect.poll(async () => (next = await start()).status, { timeout: 10_000 }).toBe(200);
 		const { callId } = (await next!.json()) as { callId: string };

@@ -1,5 +1,3 @@
-// Everything a recipe would create, each with its own checkbox, before anything is created. Things that act on their
-// own (routines, apps, running setup) and other people's memory start unticked; credential-like text never comes in.
 import type { Recipe } from "@bots/protocol";
 import type { ReactNode } from "react";
 import { Checkbox } from "../../primitives/Checkbox.tsx";
@@ -14,7 +12,6 @@ export interface RecipeSelection {
 	runSetup: boolean;
 }
 
-/** What starts ticked: instructions and skills; never memory, routines, apps or running setup. */
 export function defaultSelection(recipe: Recipe): RecipeSelection {
 	return {
 		instructions: true,
@@ -38,7 +35,6 @@ const CREDENTIAL_PATTERNS = [
 	/\b(?:password|passwd|passcode|api[ _-]?key|secret|token|pin)\b\s*(?:is|[:=])\s*\S+/gi,
 ];
 
-/** `text` with anything that looks like a credential replaced, and how many were removed. */
 export function redactCredentials(text: string): { text: string; removed: number } {
 	let removed = 0;
 	let out = text;
@@ -50,7 +46,6 @@ export function redactCredentials(text: string): { text: string; removed: number
 	return { text: out, removed };
 }
 
-/** `value` with credential-like text removed from every string in it, however deep. */
 function redactDeep<T>(value: T): T {
 	if (typeof value === "string") return redactCredentials(value).text as T;
 	if (Array.isArray(value)) return value.map(redactDeep) as T;
@@ -59,11 +54,6 @@ function redactDeep<T>(value: T): T {
 	return value;
 }
 
-/**
- * The recipe as it will be sent: credential-like text removed from every field (names included), unticked
- * instructions dropped, and memory reduced to the entries chosen. Memory keeps its positions, so the chosen indexes
- * still point at the right entries, but an entry that was not chosen, or that holds a credential, goes out empty.
- */
 export function cleanRecipe(recipe: Recipe, selection: RecipeSelection): Recipe {
 	const chosen = new Set([...selection.memory, ...selection.sharedMemory]);
 	const clean = redactDeep(recipe);
@@ -76,18 +66,15 @@ export function cleanRecipe(recipe: Recipe, selection: RecipeSelection): Recipe 
 	};
 }
 
-/** Memory entries holding a credential cannot be ticked at all. */
 export const memoryBlocked = (content: string) => redactCredentials(content).removed > 0;
 
 export interface RecipePreviewProps {
 	recipe: Recipe;
 	selection: RecipeSelection;
 	onChange: (selection: RecipeSelection) => void;
-	/** The answer came from the user's own agent through the copy prompt, so memory may go to shared memory. */
 	own: boolean;
 }
 
-/** The checklist. */
 export function RecipePreview({ recipe, selection, onChange, own }: RecipePreviewProps) {
 	const toggle = (key: "memory" | "sharedMemory" | "skills" | "routines" | "plugins", index: number, on: boolean) =>
 		onChange({ ...selection, [key]: on ? [...selection[key], index] : selection[key].filter((i) => i !== index) });

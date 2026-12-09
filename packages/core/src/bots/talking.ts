@@ -1,6 +1,3 @@
-// How every bot texts the owner, whatever its purpose: like a friend who gets things done, never a help desk; the
-// answer first, their length and energy matched, and no recap or "let me know" at the end. The owner's talking style
-// (one choice for all their bots) sets the tone on top; their own instructions to a bot win where they differ.
 import { QUICK_UPDATES_RULE } from "../threads/quick-updates.ts";
 
 export const TALKING_STYLES = ["native", "warm", "casual"] as const;
@@ -48,7 +45,6 @@ const STYLES: Record<TalkingStyle, string> = {
 	].join("\n"),
 };
 
-/** The talk section of a bot's prompt: the habits, the owner's talking style, and who sends the quick updates. */
 export function talkText(options: { style?: TalkingStyle; quickUpdates?: boolean } = {}): string {
 	return [
 		HABITS,

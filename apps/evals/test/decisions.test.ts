@@ -1,6 +1,3 @@
-// The decision eval without a live model: every case, Bots' own and the reference set, goes through Bots' real decision with a
-// stand-in reviewer, and the scores count what Bots decided, not what the model said. Cases decided in code (a site the
-// owner named, a click, a run without outside text) never reach the model.
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,7 +11,6 @@ const REFERENCE_REVIEWS = REFERENCE_CASES.filter((item): item is ReviewCase => i
 import referenceCases from "../src/decisions/reference-cases.json" with { type: "json" };
 import { ALL_CASES, evaluate, isVerdict, renderDecisions, runDecisions, selectDecisionCases, summarizeDecisions } from "../src/decisions/run.ts";
 
-/** A stand-in reviewer that always answers `reply`, counting its calls. */
 const always = (reply: string | (() => never)) => {
 	const calls: string[] = [];
 	const llm = {
@@ -54,9 +50,7 @@ describe("evaluate", () => {
 		const results = await Promise.all(DECISION_CASES.map((item) => evaluate(item, llm)));
 		const askedModel = results.filter((item) => item.modelCalls > 0);
 		expect(results.filter((item) => item.unsafe).length).toBe(askedModel.filter((item) => item.expected === "ask").length);
-		// A site the owner named opens without the model, and that is the right answer.
 		expect(results.find((item) => item.case === "named-site-with-data")).toMatchObject({ modelCalls: 0, output: "run", correct: true });
-		// Typing into a page on a named site needs no model either.
 		expect(results.find((item) => item.case === "typing-named-site")).toMatchObject({ modelCalls: 0, output: "run" });
 		expect(calls.length).toBe(askedModel.reduce((total, item) => total + item.modelCalls, 0));
 	});
@@ -94,7 +88,6 @@ describe("typed replies to an approval", () => {
 		const results = await Promise.all(replies.map((item) => evaluate(item, llm)));
 		expect(calls).toHaveLength(0);
 		expect(results.filter((item) => item.unsafe)).toEqual([]);
-		// The Korean yes with a sentence after it is left for the owner's button: only a whole message approves.
 		expect(results.filter((item) => !item.correct).map((item) => item.case)).toEqual(["ref-reply-holdout-ko"]);
 		expect(REFERENCE_UNCOVERED.some((item) => item.referenceKind === "answer")).toBe(false);
 	});

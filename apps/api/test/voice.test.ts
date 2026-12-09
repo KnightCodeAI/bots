@@ -1,6 +1,3 @@
-// Voice in the app, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL) and a stand-in for the speech
-// services: without a key the app says which to add; with the owner's OpenAI key a clip is heard and a reply spoken,
-// the reply's Markdown turned into words worth saying first.
 import { testServerUrl } from "@bots/db/testing";
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -32,7 +29,6 @@ describe.skipIf(!testServerUrl)("voice", () => {
 			spoken.push({ auth: request.headers.authorization, input: input.input, voice: input.voice });
 			return void response.writeHead(200, { "content-type": "audio/mpeg" }).end(Buffer.from("ID3 fake mp3"));
 		}
-		// ElevenLabs: the key check, the account's voices, speech and hearing; Deepgram: speech and hearing.
 		const xi = request.headers["xi-api-key"];
 		if (request.url === "/user") return void response.writeHead(xi === "el-good" ? 200 : 401, { "content-type": "application/json" }).end("{}");
 		if (request.url === "/voices")
@@ -78,7 +74,6 @@ describe.skipIf(!testServerUrl)("voice", () => {
 		const words = await client.post("/api/voice/transcribe", { audio: clip, mime: "audio/wav", language: "en-GB" });
 		expect(await words.json()).toEqual({ text: "Book the dentist for Friday." });
 		expect(heard.at(-1)).toMatchObject({ auth: "Bearer sk-test-voice", bytes: expect.any(Number), language: "en" });
-		// An iMessage voice note (Opus in Apple's CAF file) is heard as an Ogg file, which the services take.
 		const be = (n: number, size: number) => Array.from({ length: size }, (_, i) => Math.floor(n / 256 ** (size - 1 - i)) & 0xff);
 		const chunk = (type: string, body: number[]) => [...Buffer.from(type), ...be(0, 4), ...be(body.length, 4), ...body];
 		const desc = Buffer.alloc(32);
@@ -95,7 +90,6 @@ describe.skipIf(!testServerUrl)("voice", () => {
 		const audio = (await (await client.post("/api/voice/speak", { text: reply, voice: "nova" })).json()) as { audio?: string };
 		expect(Buffer.from(audio.audio!, "base64").toString()).toBe("ID3 fake mp3");
 		expect(spoken.at(-1)).toEqual({ auth: "Bearer sk-test-voice", input: "Done. See the booking. (a TypeScript code block)", voice: "nova" });
-		// Nothing worth saying (an emoji alone): no audio, no call.
 		const before = spoken.length;
 		expect(await (await client.post("/api/voice/speak", { text: "👍" })).json()).toEqual({});
 		expect(spoken.length).toBe(before);
@@ -112,14 +106,11 @@ describe.skipIf(!testServerUrl)("voice", () => {
 		expect(await eleven11()).toEqual({ id: "elevenlabs", name: "ElevenLabs", connected: true, voices: [{ id: "abc123XYZ", name: "Rachel" }] });
 		const audio = (await (await client.post("/api/voice/speak", { text: "**Hello** there.", voice: "abc123XYZ", speed: 1.5, provider: "elevenlabs" })).json()) as { audio?: string };
 		expect(Buffer.from(audio.audio!, "base64").toString()).toBe("ID3 eleven");
-		// Its words worth saying, the fast model, and the speed ElevenLabs takes (at most 1.2).
 		expect(eleven.at(-1)).toEqual({ voice: "abc123XYZ", text: "Hello there.", model_id: "eleven_flash_v2_5", voice_settings: { speed: 1.2 } });
-		// Without a provider named, the key there is used.
 		expect((await client.post("/api/voice/speak", { text: "Hi again" })).status).toBe(200);
 		expect((await client.delete("/api/voice/providers/elevenlabs")).status).toBe(200);
 		expect(await eleven11()).toMatchObject({ connected: false });
 		expect((await client.post("/api/voice/speak", { text: "Hi", provider: "elevenlabs" })).status).toBe(409);
-		// Deepgram: its key checked, its voices listed without a call, speech, and hearing with no OpenAI key.
 		expect((await client.put("/api/voice/providers/deepgram", { apiKey: "dg-wrong" })).status).toBe(409);
 		expect((await client.put("/api/voice/providers/deepgram", { apiKey: "dg-good" })).status).toBe(200);
 		const status = (await (await client.get("/api/voice")).json()) as { hears: boolean; providers: { id: string; voices: { id: string }[] }[] };
@@ -169,7 +160,6 @@ describe.skipIf(!testServerUrl)("voice", () => {
 		expect(spoken.at(-1)).toMatchObject({ auth: "Bearer sk-test-notes", input: "Good morning! Your day is clear." });
 		const saved = await harness.database.query<{ name: string; mime: string; kind: string }>("SELECT name, mime, kind FROM files WHERE account_id = $1 AND bot_id = $2", [accountId, bot.id]);
 		expect(saved.rows).toEqual([{ name: expect.stringMatching(/^Voice note .+\.mp3$/), mime: "audio/mpeg", kind: "bot-output" }]);
-		// It is in the chat as the bot's message, with the note attached.
 		await expect
 			.poll(() => (socket.view(bot.id)?.entries ?? []).some((entry) => entry.kind === "message" && entry.attachments?.some((file) => file.mime === "audio/mpeg")), { timeout: 10_000 })
 			.toBe(true);

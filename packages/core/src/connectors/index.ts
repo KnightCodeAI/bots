@@ -1,6 +1,3 @@
-// The connectors topic: the catalog, connecting and disconnecting apps, the MCP servers KnightCode reaches directly and
-// their sign-ins, the integration provider's app tools, MCP App panels, the plugin index, and the fetch that checks
-// every hop of a request users and third parties choose.
 export {
 	AccountConnectors,
 	type Connection,

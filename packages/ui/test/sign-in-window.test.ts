@@ -30,7 +30,6 @@ describe("the sign-in window", () => {
 		const opened: string[] = [];
 		const signIn = signInWindow((url) => (opened.push(url), null));
 		expect(signIn.go("https://accounts.example.com/consent")).toBe(false);
-		// One more try with the real address: a host that hands links to another browser answers null and still opens it.
 		expect(opened).toEqual(["", "https://accounts.example.com/consent"]);
 	});
 	it("opens a fresh one when the person closed the early window", () => {

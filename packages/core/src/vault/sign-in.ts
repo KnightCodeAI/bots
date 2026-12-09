@@ -1,7 +1,3 @@
-// Provider sign-ins that run from the website. A login stays alive in the process that started it while the page polls
-// it, and writes straight to the account's credentials, so no token ever passes through a browser or another computer.
-// Only flows that need no local callback server work here: a device code, or a code the user pastes back. `onChange`
-// hears every state, so bots-api can keep it where any replica reads it.
 import type { AuthInteraction, AuthPrompt } from "@knightcode/ai";
 import type { SignInState } from "@bots/protocol";
 
@@ -24,7 +20,6 @@ interface Attempt {
 	state: SignInState;
 	stop: AbortController;
 	answer?: (value: string) => void;
-	/** Wakes `begin` once the login has something to show. */
 	stepped: () => void;
 }
 
@@ -32,12 +27,10 @@ export class SignIns {
 	readonly #attempts = new Map<string, Attempt>();
 	readonly #onChange: (provider: string, state: SignInState) => void;
 
-	/** `onChange` hears each attempt's state as it changes, and `idle` when one is cancelled. */
 	constructor(onChange: (provider: string, state: SignInState) => void = () => undefined) {
 		this.#onChange = onChange;
 	}
 
-	/** Starts a login, replacing any unfinished one, and resolves at its first step. */
 	async begin(provider: string, login: (interaction: AuthInteraction) => Promise<unknown>): Promise<SignInState> {
 		this.cancel(provider);
 		const attempt: Attempt = {
@@ -65,7 +58,6 @@ export class SignIns {
 		return this.#attempts.get(provider)?.state ?? { status: "idle" };
 	}
 
-	/** The code the user pasted back. */
 	answer(provider: string, value: string): SignInState {
 		const attempt = this.#attempts.get(provider);
 		if (!attempt?.answer) return this.read(provider);
@@ -76,7 +68,6 @@ export class SignIns {
 		return attempt.state;
 	}
 
-	/** Whether a login for `provider` runs here now. */
 	holds(provider: string): boolean {
 		return this.#attempts.has(provider);
 	}
@@ -90,7 +81,6 @@ export class SignIns {
 	}
 
 	#finish(attempt: Attempt, state: SignInState) {
-		// A cancelled or replaced attempt's late ending changes nothing.
 		if (this.#attempts.get(attempt.provider) !== attempt) return attempt.stepped();
 		attempt.state = state;
 		this.#onChange(attempt.provider, state);
@@ -118,12 +108,10 @@ export class SignIns {
 	}
 
 	#prompt(attempt: Attempt, prompt: AuthPrompt, signal: AbortSignal): Promise<string> {
-		// The browser-free way in, wherever a flow offers a choice.
 		if (prompt.type === "select") {
 			const choice = prompt.options.find((option) => /device|copy code/i.test(option.label)) ?? prompt.options[0];
 			return Promise.resolve(choice?.id ?? "");
 		}
-		// ponytail: blank is GitHub Copilot's github.com; a GitHub Enterprise domain would need a real prompt.
 		if (prompt.type === "text") return Promise.resolve("");
 		if (prompt.type === "secret") return Promise.reject(new Error(`"${prompt.message}" cannot be answered here`));
 		return new Promise((resolve, reject) => {

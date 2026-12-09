@@ -1,11 +1,8 @@
-/* The transcript and composer. Rows, bubbles and cards follow the measured spacing and radii. */
-
 .kb-transcript {
 	position: absolute;
 	inset: 0;
 	overflow-y: auto;
 	padding: 0 var(--kb-space-16);
-	/* Always reserved, so the column does not shift when the scrollbar appears; the composer dock reserves the same. */
 	scrollbar-gutter: stable;
 }
 .kb-transcript__inner {
@@ -16,7 +13,6 @@
 	padding: 61px 0 120px;
 }
 
-/* An empty thread: the bot's mark and a first prompt, a little above the middle of the column. */
 .kb-transcript__empty {
 	display: flex;
 	flex-direction: column;
@@ -46,8 +42,6 @@
 	line-height: var(--kb-line-height-md);
 	text-wrap: pretty;
 }
-/* A bot's empty chat: the bot speaks first. Its greeting sits where its replies do, low in the column just above the
-   message box; the owner's first moves sit on their side as outlined bubbles in their own message colour. */
 .kb-transcript__inner:has(> .kb-intro) {
 	box-sizing: border-box;
 	min-height: 100%;
@@ -98,7 +92,6 @@
 	color: var(--kb-color-text-secondary);
 	text-wrap: pretty;
 }
-/* What it has to work with: its apps, its computer, apps to connect, and its routines. */
 .kb-intro__kit {
 	display: flex;
 	flex-direction: column;
@@ -172,7 +165,6 @@
 	color: var(--kb-color-text-tertiary);
 }
 
-/* The owner's side: first moves as outlined bubbles in their own message colour, each going into the message box. */
 .kb-intro__you {
 	display: flex;
 	flex-direction: column;
@@ -276,8 +268,6 @@
 	flex-direction: column;
 	padding: var(--kb-space-2) 0;
 }
-/* A message that starts a speaker's run sits 12px further down, except right under a day stamp (measured). The gap
-   is padding on the row, so the hover toolbar centres on the bubble alone. */
 .kb-entry--opens {
 	padding-top: calc(var(--kb-space-2) + var(--kb-space-12));
 }
@@ -321,7 +311,6 @@
 	transition: opacity var(--kb-duration-hover) var(--kb-ease-hover);
 	pointer-events: none;
 }
-/* The stamp covers the row's right edge and shows only when that edge is hovered, not the bubble. */
 .kb-time:hover {
 	opacity: 1;
 }
@@ -329,7 +318,6 @@
 .kb-bubble {
 	position: relative;
 	width: fit-content;
-	/* 560 px on wide screens, four fifths of the transcript on narrow ones. */
 	max-width: min(var(--kb-layout-message), 80%);
 	padding: 7px var(--kb-space-12);
 	border-radius: var(--kb-radius-bubble);
@@ -342,7 +330,6 @@
 	letter-spacing: var(--kb-tracking-base);
 	overflow-wrap: anywhere;
 }
-/* A message that is only files (a generated picture): the files show below, with no empty bubble above them. */
 .kb-bubble-row:has(> .kb-bubble > .kb-prose:empty):not(:has(.kb-reactions, .kb-bubble__quote, .kb-typing)) {
 	display: none;
 }
@@ -397,9 +384,6 @@
 	border-radius: 18px 6px 18px 18px;
 }
 
-/* A reply's prose: 15/20 like the bubble, blocks 10px
-   apart, a heading 18px from what comes before it, lists tight with quieter markers, and code, quotes and rules drawn in
-   washes of the text's own colour, so they sit as well in the owner's coloured bubble as in a bot's grey one. */
 .kb-prose {
 	display: flex;
 	flex-direction: column;
@@ -445,7 +429,6 @@
 .kb-prose li + li {
 	margin-top: var(--kb-space-4);
 }
-/* A loose list's items and a quote hold paragraphs: they keep the list's or the prose's spacing, not a browser's. */
 .kb-prose :is(li, blockquote) > * {
 	margin: 0;
 }
@@ -505,7 +488,6 @@
 	border: 0;
 	border-top: 1px solid color-mix(in oklch, currentColor 12%, transparent);
 }
-/* A code block: a header with its language and Copy over the code. */
 .kb-codeblock {
 	min-width: 0;
 	overflow: hidden;
@@ -533,9 +515,6 @@
 .kb-codeblock__bar .kb-copy {
 	margin-inline-start: auto;
 }
-/* A table is a card on the surface answer cards use: a header band over rows split by hairlines, as wide as its
-   columns need. Figures line up on the right. Its copy buttons wait in a gutter beside it, shown on hover or focus
-   (always on touch screens), so they never cover a column and leave no gap under it. */
 .kb-table {
 	position: relative;
 	display: flex;
@@ -643,7 +622,6 @@
 	color: inherit;
 	text-decoration: underline;
 }
-/* A link named in words (measured): the site's icon, then medium text over a faint underline. */
 .kb-prose .kb-link--named {
 	text-decoration: none;
 }
@@ -687,7 +665,6 @@
 	color: var(--kb-color-text-secondary);
 }
 
-/* Cards in the transcript */
 .kb-msg-card {
 	width: min(var(--kb-layout-message), 80%);
 	border-radius: var(--kb-radius-card);
@@ -831,15 +808,12 @@
 	letter-spacing: var(--kb-tracking-base);
 }
 
-/* Composer */
 .kb-composer-dock {
 	position: absolute;
 	left: 0;
 	right: 0;
 	bottom: 0;
 	z-index: 2;
-	/* The transcript's scrollbar gutter, reserved here too, so the composer spans exactly the message column. A gutter
-	   needs an overflow box: the top padding keeps the shadows above the composer unclipped, and lets clicks through. */
 	overflow: hidden;
 	scrollbar-gutter: stable;
 	padding: var(--kb-space-16);
@@ -848,8 +822,6 @@
 .kb-composer-dock > * {
 	pointer-events: auto;
 }
-/* With a mouse the scrollbar's 8px gutter takes half the right padding, so the column keeps the measured place of an
-   overlay scrollbar (touch screens overlay theirs). */
 @media (pointer: fine) {
 	.kb-transcript,
 	.kb-composer-dock {
@@ -864,7 +836,6 @@
 	border-radius: var(--kb-radius-composer);
 	background-color: var(--kb-color-surface);
 	box-shadow: var(--kb-shadow-composer);
-	/* The bar's spring: its height and its rounding ease on it as a draft grows or a reply strip opens. */
 	--kb-composer-spring: linear(
 		0,
 		0.01588 2%,
@@ -908,10 +879,6 @@
 		transition: border-color var(--kb-duration-hover);
 	}
 }
-/* The transcript scrolls under the dock: from the composer's middle down it is blank page, not messages. Starting at
-   the middle keeps the top corners open, so messages show around the curve (as the reference does) instead of being
-   cut by a flat line. The fill covers the border plus 1px beyond it, where the outline ring of a card at the column
-   edge would otherwise show as a grey line, and runs past the dock's bottom edge, which clips it. */
 .kb-composer::before {
 	content: "";
 	position: absolute;
@@ -919,7 +886,6 @@
 	inset: 50% -2px -100vh;
 	background-color: var(--kb-color-page);
 }
-/* Jump to the latest message: while the reader is scrolled up, centred 12 px above the composer. */
 .kb-jump {
 	display: flex;
 	align-items: center;
@@ -941,8 +907,6 @@
 .kb-composer:focus-within {
 	border-color: var(--kb-color-border-strong);
 }
-/* Animates to the body's measured height. While growing, the body is taller than the frame and sits on its bottom
-   edge, so the line being typed stays in view and the top is clipped until the frame catches up. */
 .kb-composer__frame {
 	display: flex;
 	flex-direction: column;
@@ -962,7 +926,6 @@
 	display: flex;
 	align-items: center;
 	min-height: 42px;
-	/* Clear of the buttons beside Send, which Composer measures (two buttons by default). */
 	padding: 0 var(--kb-composer-end, 80px) 0 44px;
 }
 .kb-composer__field:focus-visible {
@@ -971,7 +934,6 @@
 .kb-composer__field {
 	flex: 1;
 	min-height: 20px;
-	/* About seven lines, then the draft scrolls inside the bar. */
 	max-height: 9rem;
 	margin: 11px 0;
 	padding: 0;
@@ -993,7 +955,6 @@
 .kb-composer__leading,
 .kb-composer__trailing {
 	position: absolute;
-	/* Context and multiline drafts grow upward without lifting the controls off the bottom row. */
 	bottom: var(--kb-space-8);
 	display: flex;
 	gap: var(--kb-space-8);
@@ -1005,8 +966,6 @@
 	right: var(--kb-space-8);
 }
 
-/* The bot's model beside Send, when the owner turned it on: a quiet trigger that reads as part of the bar, not a
-   field. It answers a press at once and opens without motion, as a control used many times a day should. */
 .kb-composer__model {
 	display: inline-flex;
 	min-width: 0;
@@ -1046,8 +1005,6 @@
 	background: var(--kb-color-surface-hover, rgb(127 127 127 / 0.12));
 	color: var(--kb-color-text);
 }
-/* The bar's round buttons: the small controls (the +, the mic beside Send, Discard) are a faint fill with
-   a hairline ring; the one in Send's place is solid. A press eases them a little smaller. */
 .kb-composer-button {
 	display: inline-flex;
 	flex: none;
@@ -1089,7 +1046,6 @@
 	color: var(--kb-color-text-inverted);
 	filter: brightness(0.88);
 }
-/* Done while listening: the ink itself, so it reads as the end of talking rather than as Send. */
 .kb-composer-button--ink,
 .kb-composer-button--ink:hover:not(:disabled) {
 	background-color: var(--kb-color-text);
@@ -1103,7 +1059,6 @@
 	opacity: 0.4;
 	cursor: default;
 }
-/* Stop's square, small and softly cornered. */
 .kb-composer-stop {
 	display: block;
 	width: 10px;
@@ -1111,7 +1066,6 @@
 	border-radius: 2.5px;
 	background-color: currentColor;
 }
-/* The glyph in Send's place springs in when it changes (the mic for Send and back, Stop, Done). */
 [data-glyph-swap] .kb-composer-glyph {
 	animation: kb-composer-glyph-in 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -1135,8 +1089,6 @@
 		opacity: 0;
 	}
 }
-/* On touch screens the 28px circles keep their look but take a 44px-tall target; sideways only 4px each way, since
-   neighbouring buttons sit 8px apart and their targets must not overlap. */
 @media (pointer: coarse) {
 	.kb-composer-button {
 		position: relative;
@@ -1148,8 +1100,6 @@
 	}
 }
 
-/* "@" and "/" suggestions, above the composer on the menu surface */
-/* A manual popover in the top layer; the composer sets its left and bottom. */
 .kb-suggest {
 	position: fixed;
 	inset: auto;
@@ -1157,7 +1107,6 @@
 	height: auto;
 	margin: 0;
 	border: 0;
-	/* Stands in for the hairline edge, which the ring draws over. */
 	padding: 1px;
 	overflow: visible;
 	animation: none;
@@ -1225,14 +1174,12 @@
 	font-size: var(--kb-font-size-sm);
 }
 
-/* Draft context above the field: reply, quote and attachments */
 .kb-composer__context {
 	display: flex;
 	flex-wrap: wrap;
 	gap: var(--kb-space-6);
 	padding: var(--kb-space-8) var(--kb-space-12) 0;
 }
-/* The bot at work, after the last row: its avatar and what it is doing. */
 .kb-activity-mark {
 	display: flex;
 	align-items: center;
@@ -1252,8 +1199,6 @@
 	line-height: 22px;
 }
 
-/* The model has sent nothing for a while: one quiet line under the bot at work, with a way out. It eases in, as
-   anything that appears on its own should, and leaves at once when the first words arrive. */
 .kb-slow-start {
 	display: flex;
 	flex-wrap: wrap;
@@ -1287,8 +1232,6 @@
 	}
 }
 
-/* A long draft, a reply or a quote: the field spans the bar, the buttons drop to a row of their own below it, and the
-   bar rounds less (18px). */
 .kb-composer--stacked {
 	border-radius: var(--kb-radius-bubble);
 }
@@ -1330,7 +1273,6 @@
 	white-space: nowrap;
 	text-overflow: ellipsis;
 }
-/* The quote of the replied message above a sent bubble. */
 .kb-reply-quote {
 	display: flex;
 	align-items: center;
@@ -1421,8 +1363,6 @@
 	color: var(--kb-color-text);
 }
 
-/* A bubble and its hover toolbar */
-/* The full row, so a bubble's 80% is of the transcript and not of a row sized by the bubble itself. */
 .kb-bubble-row {
 	display: flex;
 	align-items: center;
@@ -1435,7 +1375,6 @@
 .kb-bubble-row .kb-bubble {
 	flex: 0 1 auto;
 }
-/* Beside your own message the toolbar mirrors, so Reply sits next to the bubble. */
 .kb-entry--user .kb-hover-actions {
 	flex-direction: row-reverse;
 }
@@ -1443,7 +1382,6 @@
 	display: flex;
 	flex: none;
 	gap: var(--kb-space-2);
-	/* The message's own text metrics, as measured; its buttons use the small size in the secondary colour. */
 	font-size: var(--kb-font-size-lg);
 	line-height: var(--kb-line-height-md);
 	opacity: 0;
@@ -1480,7 +1418,6 @@
 	background-color: var(--kb-color-fill);
 	color: var(--kb-color-text);
 }
-/* The reaction picker: a pill of quick reactions, then the full emoji picker in the same place. */
 .kb-floating.kb-reaction-popup {
 	min-width: 200px;
 	padding: 6px;
@@ -1610,7 +1547,6 @@
 	align-items: center;
 	flex: none;
 	gap: 6px;
-	/* A 24px row inset 4px from the picker's edges (measured), the glyph still 12px in. */
 	height: 24px;
 	margin: 4px 4px 4.8px;
 	padding: 0 8px;
@@ -1639,7 +1575,6 @@
 	color: var(--kb-color-text-secondary);
 }
 
-/* Reaction pills hang over the bubble's top outer corner, ringed in the page colour so they cut into it. */
 .kb-entry:has(.kb-bubble > .kb-reactions) {
 	padding-top: calc(var(--kb-space-2) + 14.3px);
 }
@@ -1701,7 +1636,6 @@
 	line-height: var(--kb-line-height-md);
 }
 
-/* Typing dots while a reply streams */
 .kb-typing {
 	display: inline-flex;
 	gap: 3px;
@@ -1733,7 +1667,6 @@
 	}
 }
 
-/* Rows and details under a message */
 .kb-files {
 	display: flex;
 	flex-wrap: wrap;
@@ -1796,7 +1729,6 @@
 	line-height: var(--kb-line-height-md);
 	font-weight: var(--kb-font-weight-medium);
 }
-/* Bot-to-bot rows (reference: system event row, gap 2; chip 24 high, 4/6/4/4 padding, 16 px face, gap 4, 120 ms). */
 .kb-event--exchange {
 	gap: 2px;
 }
@@ -1855,12 +1787,9 @@
 	background-color: var(--kb-color-fill-strong);
 }
 
-/* The exchange sheet (reference: chrome background over the chat, 300 ms rise of 20 px, messages end 64 px up,
-   a 40 px fade, Close Chat 12 px from the bottom). */
 .kb-exchange-sheet {
 	position: absolute;
 	inset: 0;
-	/* Over the composer dock (2); the header (raised below) stays on top. */
 	z-index: 3;
 	background-color: var(--kb-color-page);
 	animation: kb-exchange-in 300ms var(--kb-ease-out) both;
@@ -1925,7 +1854,6 @@
 	font-size: var(--kb-font-size-md);
 }
 
-/* The header while an exchange is open: both bots, an arrow between, not a button. */
 .kb-exchange-head {
 	gap: 0;
 	min-width: 0;
@@ -1933,10 +1861,6 @@
 	padding-inline-end: 13.5px;
 	cursor: default;
 }
-/* The reference's exchange tail (Grok Bot's sand-chat-header__exchange-tail, read from its CSS): a one-column grid
-   whose track grows 0fr -> 1fr while it fades in over the first 35%, 300 ms on the spring curve, so the pill widens
-   from the bot's own pill. Closing (as the sheet's 300 ms exit runs) plays it backwards: faded by 65%, track to 0fr.
-   Reduced motion: a 120 ms ease-out fade, no width change. */
 .kb-exchange-head__tail {
 	display: grid;
 	grid-template-columns: 1fr;
@@ -2022,7 +1946,6 @@
 	}
 }
 
-/* Card parts */
 .kb-tool-icon--soft {
 	border-color: var(--kb-color-border-subtle);
 	background-color: var(--kb-color-fill-active);
@@ -2120,7 +2043,6 @@
 	color: var(--kb-color-text-secondary);
 	font-size: var(--kb-font-size-sm);
 }
-/* A panel that will not open: a notice on its own tint, not another message bubble. */
 .kb-panel-blocked--notice {
 	display: flex;
 	align-items: flex-start;
@@ -2164,7 +2086,6 @@
 	font-size: var(--kb-font-size-sm);
 }
 
-/* Charts and diagrams in replies */
 .kb-chart,
 .kb-diagram {
 	margin: 0;
@@ -2234,12 +2155,10 @@
 	}
 }
 
-/* Teach a task's record mark in the composer menu. */
 .kb-record-icon {
 	color: var(--kb-color-danger);
 }
 
-/* An entry opened from a link: a brief wash that fades. */
 [data-entry][data-highlighted] {
 	animation: kb-entry-found 2.4s var(--kb-ease-out);
 	border-radius: var(--kb-radius-lg);
@@ -2253,7 +2172,6 @@
 	}
 }
 
-/* Images in messages: inline, opening full screen with their caption. */
 .kb-shots {
 	display: flex;
 	flex-direction: column;
@@ -2264,7 +2182,6 @@
 .kb-entry--user .kb-shots {
 	align-items: flex-end;
 }
-/* A video in the chat: as wide as a message, at the recording's own shape. */
 .kb-video {
 	display: block;
 	width: min(var(--kb-layout-message), 100%);
@@ -2275,7 +2192,6 @@
 .kb-video--loading {
 	aspect-ratio: 16 / 10;
 }
-/* A voice note: the browser's own player, as wide as a short message. */
 .kb-audio {
 	width: min(320px, 100%);
 	margin: var(--kb-space-4) 0;
@@ -2296,7 +2212,6 @@
 	width: 100%;
 	max-height: 70vh;
 }
-/* A picture in the chat is 192px tall at its own aspect (measured), no wider than a message. */
 .kb-shot {
 	display: block;
 	max-width: min(var(--kb-layout-message), 80%);
@@ -2322,7 +2237,6 @@
 .kb-shot {
 	position: relative;
 }
-/* A small mark that the picture opens larger, always in view; brighter on hover or focus. */
 .kb-shot__expand {
 	position: absolute;
 	top: var(--kb-space-8);
@@ -2375,7 +2289,6 @@
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	/* Dark in either theme, like any photo viewer (measured). */
 	padding: 44px 0 20px;
 	outline: 0;
 }
@@ -2423,7 +2336,6 @@
 	}
 }
 
-/* Takeover request (measured): a "Computer" header, what is needed, the screen's 350px frame, then the answers. */
 .kb-takeover__head {
 	display: flex;
 	align-items: flex-start;
@@ -2470,7 +2382,6 @@
 	line-height: var(--kb-line-height-md);
 	letter-spacing: var(--kb-tracking-base);
 }
-/* Answered: one line that opens again (measured: a tighter radius while folded). */
 .kb-takeover--folded {
 	border-radius: var(--kb-radius-bubble);
 }
@@ -2511,7 +2422,6 @@
 	height: 24px;
 	color: var(--kb-color-text-secondary);
 }
-/* The screen stays black in both themes, like the screen itself. */
 .kb-takeover__frame {
 	position: relative;
 	display: flex;
@@ -2566,7 +2476,6 @@
 	font-weight: var(--kb-font-weight-medium);
 }
 
-/* A card's kind line (approval): 20px icon box, the kind, and once answered a one-line summary and chevrons. */
 .kb-card-kind {
 	display: flex;
 	align-items: flex-start;
@@ -2636,7 +2545,6 @@
 	opacity: 1;
 }
 
-/* Approval (measured: 520 wide, radius 24 open and 18 folded, 32px pill buttons without a ring). */
 .kb-approval {
 	display: flex;
 	flex-direction: column;
@@ -2751,7 +2659,6 @@
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
-/* A sentence (Auto-Review's reason) wraps instead of being cut. */
 .kb-approval__rule--long {
 	white-space: normal;
 	overflow-wrap: anywhere;
@@ -2772,12 +2679,10 @@
 .kb-approval__actions .kb-button {
 	padding: var(--kb-space-6) var(--kb-space-14);
 }
-/* Measured: approval cards are narrower than the other message cards. */
 .kb-msg-card:has(> .kb-approval) {
 	width: min(520px, 80%);
 }
 
-/* A bot's run in a group (measured): its name over the first message in its colour, its 22px face beside the last. */
 .kb-entry--authored {
 	padding-left: 30px;
 }
@@ -2840,7 +2745,6 @@
 	color: var(--kb-author-magenta);
 }
 
-/* A coding run's card: the task, the branch, an error or KnightCode's summary, then Stop or the pull request. */
 .kb-coding__task {
 	/* Spacing below is a margin: padding inside a clamped box would show part of the next line. */
 	margin: 0 0 var(--kb-space-8);
@@ -2896,7 +2800,6 @@
 	color: var(--kb-color-text-tertiary);
 }
 
-/* A requested secret's "for this task only" choice, under its field. */
 .kb-secret-once {
 	padding: 0 var(--kb-space-16) var(--kb-space-16);
 	margin-top: calc(var(--kb-space-6) * -1);
@@ -2904,15 +2807,11 @@
 	font-size: var(--kb-font-size-sm);
 }
 
-/* Each paragraph, heading and list item runs in the direction of its own text, so Arabic or Hebrew reads right to left
-   beside English. */
 .kb-prose :is(p, li, h1, h2, h3, h4, h5, h6, blockquote, td, th) {
 	unicode-bidi: plaintext;
 	text-align: start;
 }
 
-/* "Your messages" (ChatHistory.tsx): over the transcript and under the composer dock. The transcript fades to half
-   under an 8px blur while the sent messages stack above the composer in their own bubbles. */
 .kb-history {
 	position: absolute;
 	inset: 0;
@@ -2945,15 +2844,12 @@
 	gap: var(--kb-space-8);
 	width: 100%;
 	max-width: var(--kb-layout-transcript);
-	/* As tall as the transcript, not the stack: it clips, and a message flies in from anywhere in the transcript. */
 	height: 100%;
 	margin: 0 auto;
-	/* Room for the composer dock below the stack. */
 	padding: var(--kb-space-16) 0 calc(var(--kb-history-composer, 64px) + var(--kb-space-32));
 	overflow-y: auto;
 	list-style: none;
 	scrollbar-width: none;
-	/* Bubbles fade out under the top edge rather than being cut by it. */
 	mask-image: linear-gradient(to bottom, transparent, black 1rem);
 }
 .kb-history__list[data-flying] {
@@ -2963,12 +2859,9 @@
 	display: flex;
 	flex-direction: column;
 }
-/* The stack sits on the composer; once it overflows, the auto margin collapses and it scrolls from the top. */
 .kb-history__list > li:first-child {
 	margin-top: auto;
 }
-/* Sized exactly like the message's own bubble in the transcript (whose text sits in .kb-prose), so the flight never
-   changes its shape. The flight animates `filter`, so hover tints the background instead. */
 .kb-history__bubble {
 	border: 0;
 	font: inherit;
@@ -3000,7 +2893,6 @@
 	}
 }
 
-/* The jump-to-latest arrow steps aside while the stack is up. */
 .kb-composer-dock .kb-jump {
 	transition: opacity 200ms var(--kb-ease-ring);
 }
@@ -3009,7 +2901,6 @@
 	pointer-events: none;
 }
 
-/* The history button swaps its clock for a close mark while the stack is open. */
 .kb-composer-button__swap {
 	display: grid;
 	place-items: center;
@@ -3032,7 +2923,6 @@
 	scale: 1;
 	filter: none;
 }
-/* The history button (off the bar for now): a ghost beside Send. */
 .kb-composer-button--history {
 	background-color: transparent;
 	box-shadow: none;
@@ -3043,8 +2933,6 @@
 	background-color: var(--kb-color-fill);
 }
 
-/* Talking to the box: the voice scrolls in from the right as bars in the text's
-   colour, with "Listening…" or "Transcribing…" at the end, in the field's place and on its line. */
 .kb-voice-strip {
 	display: flex;
 	flex: 1;
@@ -3059,7 +2947,6 @@
 	min-width: 0;
 	height: 20px;
 	color: var(--kb-color-text);
-	/* The oldest bars fade out at the left rather than being cut. */
 	mask-image: linear-gradient(to right, transparent, #000 48px);
 }
 .kb-voice-strip[data-voice="finishing"] .kb-voice-wave {
@@ -3072,7 +2959,6 @@
 	font-size: var(--kb-font-size-sm);
 	font-variant-numeric: tabular-nums;
 }
-/* Prepared work behind a nudge: the full draft as written, wrapped. */
 .kb-prepared__draft {
 	margin: var(--kb-space-12) 0;
 	padding: var(--kb-space-12);
@@ -3085,15 +2971,12 @@
 .kb-prepared__hint {
 	color: var(--kb-color-text-tertiary);
 }
-/* Seven answers do not fit one row of the dialog: they wrap, the main ones last. */
 .kb-prepared__actions {
 	flex-wrap: wrap;
 	justify-content: flex-end;
 	row-gap: var(--kb-space-8);
 }
 
-/* Touch screens and phone widths: row icon buttons (copy, delete) and a chip's remove keep their look but take a
-   bigger target, an invisible ring around them. */
 @media (pointer: coarse), (width <= 639px) {
 	.kb-hover-actions__button,
 	.kb-chip__remove {
@@ -3107,7 +2990,6 @@
 	}
 }
 
-/* The Quote button over text selected in a message (SelectionQuote.tsx): a small pill on the menu surface. */
 .kb-selection-quote {
 	position: fixed;
 	display: inline-flex;
@@ -3131,14 +3013,10 @@
 	background-color: var(--kb-color-fill);
 }
 
-/* Answer cards (a reply's ```card block): a quiet bordered card in the reply. A list of options as rows, tiles side by
-   side, or options compared in columns. Options to pick answer a press with a slight give; once one is chosen it keeps
-   a check and the others step back, with no movement beyond a short fade of colour. */
 .kb-acard {
 	display: flex;
 	flex-direction: column;
 	gap: var(--kb-space-10);
-	/* Room for tiles and columns side by side: the bubble it sits in grows to it, up to its own width. */
 	width: 480px;
 	max-width: 100%;
 	margin: var(--kb-space-8) 0;
@@ -3147,9 +3025,6 @@
 	border-radius: var(--kb-radius-card);
 	background: var(--kb-color-surface);
 }
-/* In the transcript a card is not boxed inside the reply's bubble: it stands on its own in the reply's order, in the
-   bubble's place when the reply opens with one (the bubble keeps its reactions and actions, without its fill), and
-   words after a card get a bubble of their own. */
 .kb-entry__pieces {
 	display: flex;
 	flex-direction: column;
@@ -3160,8 +3035,6 @@
 .kb-entry__pieces > .kb-acard {
 	width: min(480px, 80%);
 }
-/* A reply's table, on its own: as wide as its columns, up to the transcript's width less the gutter its copy buttons
-   and the message actions need. */
 .kb-entry__pieces > .kb-reply-table {
 	max-width: calc(100% - 44px);
 }
@@ -3169,7 +3042,6 @@
 	width: fit-content;
 	max-width: calc(100% - 82px);
 }
-/* One to three emoji and nothing else: large, with no bubble round them. */
 .kb-bubble.kb-bubble--emoji {
 	padding: 0;
 	background: none;
@@ -3431,7 +3303,6 @@ a.kb-acard__item:active,
 		transform: none;
 	}
 }
-/* Answer cards: labelled details, a schedule, a draft, and the sources line. */
 .kb-acard__facts {
 	display: grid;
 	gap: var(--kb-space-6);
@@ -3490,7 +3361,6 @@ a.kb-acard__item:active,
 	text-underline-offset: 2px;
 }
 
-/* A formula in a reply: a display one centred on its own line, scrolling sideways when wide. */
 .kb-math--display {
 	max-width: 100%;
 	overflow-x: auto;
@@ -3504,7 +3374,6 @@ a.kb-acard__item:active,
 	margin: 0;
 }
 
-/* Pinned messages: a small pill beside the chat's name, opening the list. */
 .kb-pinned {
 	display: inline-flex;
 	align-items: center;
@@ -3533,7 +3402,6 @@ a.kb-acard__item:active,
 	background-color: var(--kb-color-fill-hover);
 	color: var(--kb-color-text);
 }
-/* A pin takes two lines: who and when, then its first words. */
 .kb-menu__item:has(.kb-pinned__item) {
 	height: auto;
 	min-height: 32px;
@@ -3564,9 +3432,6 @@ a.kb-acard__item:active,
 	line-clamp: 2;
 }
 
-/* A routine's run: nobody typed it, so it is one short centered line: the routine in a pill tinted with its own colour
-   that holds the logo of what started the run, then a few words. The bot's answer follows as its own messages; the
-   line opens, in place, what started the run. It opens the run over the chat. Quiet runs of one routine in a row fold into one line that lists them. */
 .kb-run,
 .kb-run-group {
 	display: flex;
@@ -3595,7 +3460,6 @@ a.kb-acard__item:active,
 	cursor: pointer;
 	outline: none;
 }
-/* Hover keeps the row's shape, as its neighbours have it: the words brighten, the pill deepens, the chevron shows. */
 .kb-run-row__title,
 .kb-run-row__routine {
 	transition:
@@ -3725,8 +3589,6 @@ a.kb-acard__item:active,
 	font-variant-numeric: tabular-nums;
 }
 
-/* The run over the chat: the event as its sender sent it (a card on the left, the sender's logo on top), the
-   instruction, then the bot's words as its bubbles. */
 .kb-run-start {
 	display: flex;
 	flex-direction: column;
@@ -3867,7 +3729,6 @@ a.kb-acard__item:active,
 	}
 }
 
-/* A sign-in card: the logins already saved for the site, then username and password stacked over the buttons. */
 .kb-secret-saved {
 	display: flex;
 	flex-wrap: wrap;
@@ -3898,8 +3759,6 @@ a.kb-acard__item:active,
 	flex: none;
 }
 
-/* A voice call: a pill in the message box's place, with the bot's face, the voice, what is
-   happening now, mute and hang up; what the owner said last sits above it. */
 .kb-call {
 	display: flex;
 	flex-direction: column;
@@ -3970,7 +3829,6 @@ a.kb-acard__item:active,
 	color: var(--kb-color-danger, #d64545);
 	white-space: normal;
 }
-/* Hang up: the handset turned down, on red. */
 .kb-composer-button.kb-call__end {
 	background-color: var(--kb-color-danger, #d64545);
 	box-shadow: none;
@@ -3984,7 +3842,6 @@ a.kb-acard__item:active,
 	transform: rotate(135deg);
 }
 
-/* The mic and Send wear the bot's colour, as the owner's bubbles in its chat do; a group chat keeps the ink. */
 .kb-composer[data-bot-color="brown"] .kb-composer-button--primary:not(:disabled) {
 	background-color: var(--kb-bubble-user-brown);
 	color: var(--kb-bubble-user-text);
@@ -4022,7 +3879,6 @@ a.kb-acard__item:active,
 	color: var(--kb-bubble-user-text);
 }
 
-/* A new bot's first question: the question card's look, with a close button beside its title. */
 .kb-setup-card {
 	margin-top: var(--kb-space-8);
 	margin-left: calc(32px + var(--kb-space-10));
@@ -4071,13 +3927,10 @@ a.kb-acard__item:active,
 	margin-left: calc(32px + var(--kb-space-10));
 }
 
-/* The owner chose a neutral colour for their own messages (Settings, General), whatever the bot's colour. */
 :root[data-bubbles="neutral"] .kb-entry--user .kb-bubble[data-bot-color] {
 	background-color: var(--kb-bubble-user-default);
 }
 
-/* A notice about this chat, as a strip above the message box (ChatNotice): the paused bar's look, a mark in the
-   notice's tone, the headline and its detail on one line, and a close button. */
 .kb-chat-notice {
 	padding-right: var(--kb-space-8);
 }

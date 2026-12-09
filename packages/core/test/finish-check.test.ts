@@ -19,7 +19,6 @@ describe("the finish check", () => {
 			verdict: "continue",
 			missing: "Two pages left.",
 		});
-		// Sent on with nothing named, or an answer that is not a verdict: done.
 		expect(parseFinishVerdict('{"verdict": "continue"}')).toBeUndefined();
 		expect(parseFinishVerdict("It looks finished to me.")).toBeUndefined();
 		expect(parseFinishVerdict('{"verdict": "maybe", "missing": "x"}')).toBeUndefined();

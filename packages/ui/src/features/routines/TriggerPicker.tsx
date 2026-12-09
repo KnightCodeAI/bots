@@ -1,4 +1,3 @@
-// Every trigger kind a routine can have, and the fields for each. Trigger payloads reach the bot as outside text.
 import { GITHUB_EVENTS, type Trigger } from "@bots/protocol";
 import {
 	AtSign,
@@ -25,7 +24,6 @@ type Kind = Trigger["kind"];
 
 const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-/** The seven kinds, in menu order, with what a new one starts as. */
 export const TRIGGER_KINDS: { kind: Kind; label: string; icon: ReactNode; start: () => Trigger }[] = [
 	{
 		kind: "schedule",
@@ -58,13 +56,11 @@ export const TRIGGER_KINDS: { kind: Kind; label: string; icon: ReactNode; start:
 
 const label = (kind: Kind) => TRIGGER_KINDS.find((k) => k.kind === kind)!.label;
 
-/** The Add trigger menu. */
 export function AddTrigger({ onAdd }: { onAdd: (trigger: Trigger) => void }) {
 	return (
 		<Menu
 			label="Trigger kinds"
 			trigger={
-				// The same quiet text action as New routine beside the Routines heading.
 				<button type="button" className="kb-browser__more" aria-label="Add trigger">
 					<Plus size={12} /> Add trigger
 				</button>
@@ -79,10 +75,6 @@ export function AddTrigger({ onAdd }: { onAdd: (trigger: Trigger) => void }) {
 	);
 }
 
-/**
- * One trigger's card: its kind, its fields, and remove. `routineId` is set once the routine is saved; `onSaved` hears
- * the routine's new version when a field saves it on the spot (a webhook URL).
- */
 export function TriggerCard({
 	trigger,
 	onChange,
@@ -115,13 +107,8 @@ export function TriggerCard({
 	);
 }
 
-/** The event triggers that can wait for words. */
 const WORD_KINDS = new Set<Trigger["kind"]>(["github", "slack", "email", "composio", "webhook"]);
 
-/**
- * "Only when it mentions": words one of which the event must hold before the routine starts. Kept as typed text so a
- * trailing comma survives while the owner types the next word.
- */
 function WordsField({ trigger, onChange }: { trigger: Trigger; onChange: (t: Trigger) => void }) {
 	const saved = "words" in trigger ? (trigger.words ?? []) : [];
 	const [text, setText] = useState(saved.join(", "));
@@ -363,11 +350,9 @@ function AppEventFields({
 
 type WebhookTrigger = Extract<Trigger, { kind: "webhook" }>;
 
-/** A trigger's filters as the owner writes them: one "path = value" per line. */
 const filterLines = (trigger: WebhookTrigger) =>
 	(trigger.filters ?? []).map((f) => `${f.path} = ${f.equals}`).join("\n");
 
-/** The lines back as filters; a line without "=" or without a path is left out. */
 function parseFilters(text: string): NonNullable<WebhookTrigger["filters"]> {
 	return text
 		.split("\n")
@@ -389,10 +374,6 @@ function parseFilters(text: string): NonNullable<WebhookTrigger["filters"]> {
 		.slice(0, 20);
 }
 
-/**
- * The URL exists only in the mint response: shown once, never stored in the routine. The event type and the lines
- * under it narrow which requests start the routine; Send test event puts a made-up one through the saved routine.
- */
 function WebhookFields({
 	trigger,
 	onChange,
@@ -450,7 +431,6 @@ function WebhookFields({
 					onClick={() =>
 						void store.api.mintWebhook({ id: routineId }).then((r) => {
 							setUrl(r.url);
-							// The routine was saved with the new URL: the editor keeps its id and saves on top of that copy.
 							if (r.trigger.kind === "webhook" && r.trigger.id) onChange({ ...trigger, id: r.trigger.id });
 							if (r.updatedAt !== undefined) onSaved?.(r.updatedAt);
 						})

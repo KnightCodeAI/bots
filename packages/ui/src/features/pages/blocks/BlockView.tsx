@@ -1,5 +1,3 @@
-// Picks the renderer for a block. Every kind has one; none renders HTML or runs script from page data. A code page
-// (an `html` block) is not a block among others: PageView shows it whole in its sandboxed frame.
 import type { PageBlock } from "@bots/protocol";
 import { ButtonBlock } from "./ButtonBlock.tsx";
 import { ChartBlock } from "./ChartBlock.tsx";
@@ -9,7 +7,6 @@ import { TableBlock } from "./TableBlock.tsx";
 import { TextBlock } from "./TextBlock.tsx";
 import { WidgetBlock } from "./WidgetBlock.tsx";
 
-/** `botId`: the bot that made the page, whose face a button's notices show. */
 export function BlockView({ block, pageId, botId }: { block: PageBlock; pageId: string; botId?: string }) {
 	switch (block.type) {
 		case "text":

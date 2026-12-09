@@ -1,20 +1,14 @@
-// Mail to a bot's own address, optionally filtered by sender. By default only mail that passes SPF or DKIM fires a
-// routine; the receiving server's Authentication-Results header says which passed. The mail arrives raw from the
-// email-ingress forwarder, so its headers are read here.
 import type { Trigger } from "@bots/protocol";
 import { mailHeaders, mailText } from "../mail/mail.ts";
 import { asOutsideText, type TriggerEvent, type TriggerMatch } from "./triggers.ts";
 
-/** Whether SPF or DKIM passed, from Authentication-Results. */
 export function authenticated(headers: Map<string, string>): boolean {
 	const results = headers.get("authentication-results") ?? "";
 	return /\bspf=pass\b/i.test(results) || /\bdkim=pass\b/i.test(results);
 }
 
-/** The address part of "Name <a@b.c>". */
 export const addressOf = (value: string) => (/<([^>]+)>/.exec(value)?.[1] ?? value).trim().toLowerCase();
 
-/** A mail to the bot `botId` as a routine event (routed by the bot: any of its addresses delivers). */
 export function mailEvent(mail: { from: string; raw: string }, botId: string): TriggerEvent {
 	const headers = mailHeaders(mail.raw);
 	const subject = headers.get("subject") ?? "(no subject)";

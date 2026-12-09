@@ -63,7 +63,6 @@ describe("ThreadSocket", () => {
 				() => {
 					const opened = fake.connect();
 					sockets.push(opened);
-					// The first connection stops carrying anything, yet stays open: a server replaced during a deploy.
 					if (sockets.length === 1) {
 						const send = opened.send.bind(opened);
 						(opened as { send(data: string): void }).send = (data) => {
@@ -84,14 +83,12 @@ describe("ThreadSocket", () => {
 			socket.submit({ botId: "inbox" }, "hello");
 			await fake.clock.runAll();
 			expect(view?.entries.length).toBe(before);
-			// No acknowledgment in time: a new connection, and the message goes again on it.
 			await vi.advanceTimersByTimeAsync(ACK_MS + 1_000);
 			await fake.clock.runAll();
 			expect(sockets.length).toBe(2);
 			const sent = (view?.entries ?? []).filter((entry) => entry.kind === "message" && entry.text === "hello");
 			expect(sent).toHaveLength(1);
 			expect(lastText(view)).toBe(fake.state.replies.inbox);
-			// Acknowledged: nothing more is sent, and no further connection is opened.
 			await vi.advanceTimersByTimeAsync(ACK_MS * 2);
 			expect(sockets.length).toBe(2);
 		} finally {

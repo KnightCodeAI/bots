@@ -1,5 +1,3 @@
-// Tests only. An emulated Composio (v3 REST, the parts src/connectors/composio.ts uses), so tests never reach the real
-// service.
 import { createServer, type IncomingMessage } from "node:http";
 
 export const COMPOSIO_TEST_KEY = "composio-test-key";
@@ -8,13 +6,11 @@ const TOOLKITS = [
 	{ slug: "gmail", name: "Gmail", auth_schemes: ["OAUTH2"], composio_managed_auth_schemes: ["OAUTH2"], meta: { logo: "https://logos.example/gmail.png", description: "Email from Google.", categories: [{ name: "Productivity" }] } },
 	{ slug: "workday", name: "Workday", auth_schemes: ["OAUTH2", "API_KEY"], composio_managed_auth_schemes: ["OAUTH2"], meta: { logo: "https://logos.example/workday.png", description: "HR and payroll.", categories: [{ name: "Human Resources" }] } },
 	{ slug: "xero", name: "Xero", auth_schemes: ["OAUTH2"], composio_managed_auth_schemes: ["OAUTH2"], meta: { logo: "https://logos.example/xero.png", description: "Accounting.", categories: [{ name: "Accounting" }] } },
-	// No sign-in run by Composio: one connects with the owner's key, one also wants a subdomain, one only its own OAuth client.
 	{ slug: "github_mcp", name: "GitHub MCP", auth_schemes: ["API_KEY"], composio_managed_auth_schemes: [], meta: { description: "GitHub over MCP.", categories: [{ name: "Developer Tools" }] } },
 	{ slug: "deskly", name: "Deskly", auth_schemes: ["API_KEY"], composio_managed_auth_schemes: [], meta: { description: "A help desk.", categories: [{ name: "Support" }] } },
 	{ slug: "ownclient", name: "Own Client", auth_schemes: ["OAUTH2"], composio_managed_auth_schemes: [], meta: { description: "Needs its own OAuth app." } },
 ];
 
-/** What an API-key connection must carry, per toolkit (GET /api/v3/toolkits/:slug). */
 const KEY_FIELDS: Record<string, { name: string; displayName: string }[]> = {
 	github_mcp: [{ name: "generic_api_key", displayName: "GitHub Personal Access Token" }],
 	deskly: [
@@ -31,7 +27,6 @@ const TOOLS = [
 	{ slug: "GMAIL_SEND_EMAIL", name: "Send Email", description: "Send an email through Gmail.", toolkit: { slug: "gmail" }, input_parameters: { type: "object", properties: { to: { type: "string" } } }, tags: [], version: "test-version" },
 ];
 
-/** Event types. The list ignores its toolkit filter, as Composio's auth-config list once did, and has two pages. */
 const TRIGGER_TYPES: { slug: string; name: string; description: string; toolkit: { slug: string; name: string }; config: { required?: string[]; properties?: unknown } }[] = [
 	{ slug: "GMAIL_NEW_GMAIL_MESSAGE", name: "New Gmail Message", description: "A new message arrives in the mailbox.", toolkit: { slug: "gmail", name: "gmail" }, config: { properties: { labelIds: { type: "string", default: "INBOX" } } } },
 	{ slug: "GMAIL_EMAIL_SENT_TRIGGER", name: "Email Sent", description: "The user sends a message.", toolkit: { slug: "gmail", name: "gmail" }, config: {} },
@@ -52,11 +47,8 @@ export async function startComposio(): Promise<{ url: string; close(): Promise<v
 	const active = new Set<string>();
 	const expired = new Set<string>();
 	const owners = new Map<string, string>();
-	/** What each API-key connection was given, for tests (GET /api/v3/__keys). */
 	const keys = new Map<string, Record<string, string>>();
-	/** How many of the next deletes answer 503, for tests of an outage (POST /api/v3/__fail_deletes {count}). */
 	let failDeletes = 0;
-	/** Trigger instances by id, and how many of a user's next list or upsert calls answer 503 (POST /api/v3/__fail_triggers {count, user_id}; per user, since test files share this emulator). */
 	const instances = new Map<string, { trigger_name: string; connected_account_id: string; user_id: string }>();
 	let triggers = 0;
 	const failTriggers = new Map<string, number>();
@@ -65,14 +57,12 @@ export async function startComposio(): Promise<{ url: string; close(): Promise<v
 		if (left > 0) failTriggers.set(user!, left - 1);
 		return left > 0;
 	};
-	/** Tools run, for tests (GET /api/v3/__executed). */
 	const executed: { tool: string; connected_account_id: string; arguments: Record<string, unknown> }[] = [];
 	let receivedLabels = ["INBOX", "UNREAD"];
 	const origin = () => `http://127.0.0.1:${(server.address() as { port: number }).port}`;
 	const server = createServer(async (request, response) => {
 		const json = (status: number, body: unknown) => response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
 		const url = new URL(request.url ?? "/", "http://composio");
-		// Composio's hosted sign-in page: Allow goes back to the app's callback.
 		const page = /^\/connect\/(ca_\d+)$/.exec(url.pathname);
 		if (request.method === "GET" && page) {
 			const next = url.searchParams.get("next") ?? "/";
@@ -86,13 +76,11 @@ export async function startComposio(): Promise<{ url: string; close(): Promise<v
 		}
 		if (request.headers["x-api-key"] !== COMPOSIO_TEST_KEY) return json(401, { error: "bad key" });
 		if (request.method === "GET" && url.pathname === "/api/v3/__executed") return json(200, { executed });
-		// The received conversation's labels, which its version follows (POST /api/v3/__received {labelIds}).
 		if (request.method === "POST" && url.pathname === "/api/v3/__received") {
 			receivedLabels = (JSON.parse(await read(request)) as { labelIds: string[] }).labelIds;
 			return json(200, { ok: true });
 		}
 		if (request.method === "GET" && url.pathname === "/api/v3/toolkits") {
-			// Two pages, to exercise the cursor.
 			const second = url.searchParams.get("cursor") === "page-2";
 			return json(200, second ? { items: TOOLKITS.slice(2), next_cursor: null } : { items: TOOLKITS.slice(0, 2), next_cursor: "page-2" });
 		}
@@ -105,14 +93,12 @@ export async function startComposio(): Promise<{ url: string; close(): Promise<v
 		}
 		if (request.method === "GET" && url.pathname === "/api/v3/auth_configs") {
 			const toolkit = url.searchParams.get("toolkit_slug")!;
-			// A managed config exists only where Composio runs the sign-in; a key-only toolkit starts with none.
 			const managed = TOOLKITS.find((candidate) => candidate.slug === toolkit)?.composio_managed_auth_schemes.length !== 0;
 			return json(200, { items: managed ? [{ id: `ac_${toolkit}`, status: "ENABLED", is_composio_managed: true, toolkit: { slug: toolkit } }] : [] });
 		}
 		if (request.method === "POST" && url.pathname === "/api/v3/auth_configs") {
 			const body = JSON.parse(await read(request)) as { toolkit: { slug: string }; auth_config: { type: string; authScheme?: string } };
 			const found = TOOLKITS.find((toolkit) => toolkit.slug === body.toolkit.slug);
-			// As the real service: managed auth cannot be made for a toolkit that has none.
 			if (!found || (body.auth_config.type === "use_composio_managed_auth" && found.composio_managed_auth_schemes.length === 0)) return json(400, { error: "no managed auth for this toolkit" });
 			if (body.auth_config.type === "use_custom_auth" && body.auth_config.authScheme !== "API_KEY") return json(400, { error: "unsupported scheme" });
 			return json(201, { toolkit: { slug: found.slug }, auth_config: { id: `ackey_${found.slug}`, auth_scheme: body.auth_config.authScheme ?? "OAUTH2", is_composio_managed: body.auth_config.type !== "use_custom_auth" } });
@@ -201,14 +187,11 @@ export async function startComposio(): Promise<{ url: string; close(): Promise<v
 			const definition = TOOLS.find((candidate) => candidate.slug === tool[1]);
 			if (definition && body.version !== definition.version) return json(200, { data: null, successful: false, error: "tool version is required" });
 			executed.push({ tool: decodeURIComponent(tool[1]!), connected_account_id: body.connected_account_id, arguments: body.arguments });
-			// The mailbox's one received conversation: an overdue invoice a client wrote about.
 			const received = { messageId: "m-204", threadId: "t-204", sender: "ana@client.example", to: "owner@acme.com", subject: "Invoice INV-204", messageTimestamp: "2026-11-20T09:00:00Z", messageText: "Hi, invoice INV-204 for EUR 1,400 is now 14 days overdue. Could you confirm when it will be paid?", labelIds: receivedLabels };
 			if (tool[1] === "GMAIL_FETCH_MESSAGE_BY_THREAD_ID")
 				return json(200, { data: { messages: body.arguments.thread_id === "t-204" ? [received] : [] }, successful: true, error: null });
 			if (tool[1] === "GMAIL_FETCH_EMAILS" && !String(body.arguments.query ?? "").includes("in:sent"))
 				return json(200, { data: { messages: [received] }, successful: true, error: null });
-			// The owner's sent mail: one written by them with a quoted reply, and a newsletter. It names the account, so a test
-			// can script the style reply for one account's request alone.
 			if (tool[1] === "GMAIL_FETCH_EMAILS")
 				return json(200, { data: { messages: [
 					{ sender: "owner@acme.com", to: "bob@acme.com", messageText: `Hi Bob,\n\nAll set for Friday (${body.user_id}).\n\nCheers\n\nOn Mon, Bob wrote:\n> Are we on?`, labelIds: ["SENT"] },

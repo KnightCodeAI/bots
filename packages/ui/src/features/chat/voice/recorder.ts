@@ -1,7 +1,3 @@
-// The page records the microphone at 16 kHz, keeps the speech with a short lead before it and tail after it (silence
-// before anyone spoke is dropped), and hands it back as one WAV clip, which the API hears with the owner's own key. With
-// `endpointMs` (a call), quiet that long after speech ends the turn by itself; without it (dictation) only finish does.
-
 export const SAMPLE_RATE = 16_000;
 const FRAME_SAMPLES = 1024;
 export const FRAME_MS = (FRAME_SAMPLES / SAMPLE_RATE) * 1000;
@@ -20,10 +16,6 @@ export function rms(frame: Float32Array): number {
 
 export type Heard = "waiting" | "speaking" | "done";
 
-/**
- * `endpointMs` set: quiet that long after speech ends the turn (a function: asked again at every quiet frame, so the
- * length can follow the words heard so far). Unset: only the cap ends it.
- */
 export function createEndpointer(endpointMs: number | (() => number) | undefined, frameMs = FRAME_MS) {
 	const cap = endpointMs === undefined ? MANUAL_MAX_MS : CALL_TURN_MAX_MS;
 	let loud = 0;
@@ -46,7 +38,6 @@ export function createEndpointer(endpointMs: number | (() => number) | undefined
 	};
 }
 
-/** Keeps the last LEAD_MS before speech starts and, once it does, everything up to a short tail after the last loud frame. */
 export function createClip(frameMs = FRAME_MS) {
 	const lead = Math.ceil(LEAD_MS / frameMs) + SPEECH_FRAMES;
 	const tail = Math.ceil(TAIL_MS / frameMs);
@@ -94,7 +85,6 @@ export function encodeWav(frames: Float32Array[], rate = SAMPLE_RATE): Uint8Arra
 	return new Uint8Array(out.buffer);
 }
 
-/** Why the microphone could not be opened, in words the owner can act on. */
 export function micProblem(error: unknown): string {
 	const name = (error as { name?: string } | null)?.name;
 	if (name === "NotAllowedError")
@@ -103,19 +93,13 @@ export function micProblem(error: unknown): string {
 	return "The microphone could not be opened.";
 }
 
-/** One recording: its loudness as it goes, and its end. */
 export interface Recording {
-	/** Each frame's loudness (0 to about 1), for the waveform. Returns the way to stop listening. */
 	levels(listener: (level: number) => void): () => void;
-	/** Stops and gives the speech as a WAV clip; undefined when nobody spoke. */
 	finish(): Promise<Uint8Array | undefined>;
-	/** Stops and drops what was heard. */
 	cancel(): void;
-	/** Resolves once the turn ended by itself (a call's quiet after speech, or the length cap). */
 	ended: Promise<void>;
 }
 
-/** Opens the microphone and starts listening; throws when it cannot be opened (micProblem says why). */
 export async function record(options: { endpointMs?: number | (() => number) } = {}): Promise<Recording> {
 	const stream = await navigator.mediaDevices.getUserMedia({
 		audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
@@ -164,7 +148,6 @@ export async function record(options: { endpointMs?: number | (() => number) } =
 	};
 }
 
-/** The clip as base64, built in slices so a long one does not overflow the call stack. */
 export function clipToBase64(bytes: Uint8Array): string {
 	let binary = "";
 	for (let at = 0; at < bytes.length; at += 0x8000) binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));

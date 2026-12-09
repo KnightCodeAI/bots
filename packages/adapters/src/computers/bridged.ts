@@ -1,8 +1,3 @@
-// What every real computer shares: the bridge (apps/computer/bridge/server.ts) on one port inside the machine,
-// behind the token the computer issued. It runs knightcode-env as each bot's OS user, drives each bot's Chrome and
-// desktop, exports and imports the workspace, and runs the setup script. A provider only says how the machine starts,
-// sleeps and stops, how to reach that port, and how to open a WebSocket to it (with the headers the machine needs).
-// Screen URLs are issued by the computers' screens, and VNC is a channel over the bridge's socket.
 import { type Transport, webSocketTransport } from "@knightcode/env";
 import type {
 	BrowserRequest,
@@ -16,13 +11,10 @@ import type {
 
 export const BRIDGE_PORT = 8080;
 
-/** A WebSocket as `@knightcode/env` reads one (`ws`'s and the browser's both are). */
 export type BridgeSocket = Parameters<typeof webSocketTransport>[0];
 
 export abstract class BridgedComputerProvider implements ComputerProvider {
-	/** A request to the bridge; `path` includes any query. Implementations add the bridge token. */
 	abstract bridge(path: string, init?: RequestInit): Promise<Response>;
-	/** A WebSocket to the bridge at `path`, with the same headers as `bridge`. */
 	abstract bridgeSocket(path: string): Promise<BridgeSocket>;
 	abstract provision(id: string): Promise<void>;
 	abstract reconnect(id: string): Promise<boolean>;
@@ -35,7 +27,6 @@ export abstract class BridgedComputerProvider implements ComputerProvider {
 		return webSocketTransport(await this.bridgeSocket(`/env?user=${encodeURIComponent(botUser)}`));
 	}
 
-	/** The bridge relays the socket to the bot's x11vnc; resolves once it is open, undefined when it was refused. */
 	async vnc(_id: string, botUser: string): Promise<VncChannel | undefined> {
 		const socket = await this.bridgeSocket(`/vnc?user=${encodeURIComponent(botUser)}`);
 		socket.binaryType = "arraybuffer";
@@ -79,7 +70,6 @@ export abstract class BridgedComputerProvider implements ComputerProvider {
 	}
 
 	async *exportWorkspace(_id: string): AsyncIterable<Uint8Array> {
-		// The bridge closes every Chrome first, so profiles are consistent on disk.
 		const response = await this.bridge("/export", { method: "POST" });
 		if (!response.ok) throw new Error(`export failed (${response.status})`);
 		yield* chunks(response.body);

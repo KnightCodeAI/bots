@@ -67,7 +67,6 @@ function shownPage(call: Run['tools'][number]) {
   return parsed ? `${parsed.host}${parsed.pathname}` : undefined;
 }
 
-/** Target pages pictured after `since`: seen by the bot (a page or screen picture), or posted to the owner (show_screen). */
 function screenshotted(run: Run, since: number, posted: boolean) {
   const seen = new Set<string>();
   let shown: string | undefined;

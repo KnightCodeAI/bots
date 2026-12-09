@@ -1,6 +1,3 @@
-// Telegram: one KnightCode Bots Telegram bot for everyone. Its webhook carries the secret token set when the webhook
-// was registered; a chat is linked to a user's bot with a code from Settings, then its messages reach that bot's thread
-// and the bot's replies go back to it.
 import { safeEqual } from "@bots/core/auth";
 import {
 	type ChannelDelivery,
@@ -13,7 +10,6 @@ import {
 	toTelegramHtml,
 } from "@bots/core/channels";
 
-/** The bot's token (TELEGRAM_BOT_TOKEN), the webhook's secret (TELEGRAM_WEBHOOK_SECRET), and in tests the emulator. */
 export interface TelegramConfig {
 	token: string;
 	webhookSecret: string;
@@ -21,7 +17,6 @@ export interface TelegramConfig {
 }
 
 const LIMIT = 4_096;
-/** Markdown per message: HTML tags and escapes make the sent text longer than the Markdown. */
 const MARKDOWN_LIMIT = 3_500;
 
 type Entity = { type: string; offset: number; length: number };
@@ -32,24 +27,20 @@ type Message = {
 	from?: { id: number };
 	text?: string;
 	entities?: Entity[];
-	/** A file's own words, and their mentions. */
 	caption?: string;
 	caption_entities?: Entity[];
 	voice?: TelegramFile;
 	audio?: TelegramFile;
-	/** The same picture in several sizes, smallest first. */
 	photo?: (TelegramFile & { width: number; height: number })[];
 	document?: TelegramFile;
 	reply_to_message?: { from?: { id: number } };
 };
 type Update = { message?: Message };
 
-/** Telegram over `config`: reading its webhook, sending to chats, and notices outside a bot's thread. */
 export function telegram(config: TelegramConfig) {
 	const api = (method: string) => `${config.apiUrl ?? "https://api.telegram.org"}/bot${config.token}/${method}`;
 	let username: Promise<string | undefined> | undefined;
 
-	/** A group message meant for the bot: it names the bot (`@bot`, `/command@bot`) or replies to one of its messages. */
 	const addressed = async (message: Message): Promise<boolean> => {
 		if (message.reply_to_message?.from && String(message.reply_to_message.from.id) === config.token.split(":")[0])
 			return true;
@@ -70,7 +61,6 @@ export function telegram(config: TelegramConfig) {
 		);
 	};
 
-	/** A file of the message, fetched from Telegram only when the bot it reached keeps it. */
 	const attachment = (file: TelegramFile, name: string, mime: string, voice?: boolean): InboundAttachment => ({
 		name,
 		mime,
@@ -90,7 +80,6 @@ export function telegram(config: TelegramConfig) {
 		},
 	});
 
-	/** The voice note, audio, picture and document a message carries. */
 	const attachments = (message: Message): InboundAttachment[] => {
 		const files: InboundAttachment[] = [];
 		if (message.voice)
@@ -115,8 +104,6 @@ export function telegram(config: TelegramConfig) {
 	const sender: ChannelSender = {
 		async send(link: ChannelLink, message: ChannelOutbound): Promise<ChannelDelivery> {
 			let first: string | undefined;
-			// A reply that is only a picture has no text to send first.
-			// In order, one message at a time; each piece is whole Markdown, so its formatting and links survive the split.
 			for (const [index, piece] of (message.text.trim() ? splitMarkdown(message.text, MARKDOWN_LIMIT) : []).entries()) {
 				const sendPiece = (html: boolean) =>
 					fetch(api("sendMessage"), {
@@ -132,7 +119,6 @@ export function telegram(config: TelegramConfig) {
 						}),
 					});
 				let response = await sendPiece(true);
-				// Markup Telegram cannot parse: the same words, plain.
 				if (response.status === 400) response = await sendPiece(false);
 				if (!response.ok)
 					return {
@@ -152,10 +138,8 @@ export function telegram(config: TelegramConfig) {
 					first ??= String(((await sent.json()) as { result?: { message_id?: number } }).result?.message_id ?? "");
 					continue;
 				}
-				// The picture did not go: its data goes as text instead.
 				await notice(link.externalChat, image.fallback.slice(0, LIMIT)).catch(() => undefined);
 			}
-			// A voice note plays as one (Telegram takes MP3 as a voice message); one that cannot go is said in words.
 			let missed = 0;
 			for (const audio of message.audio ?? []) {
 				const form = new FormData();
@@ -175,7 +159,6 @@ export function telegram(config: TelegramConfig) {
 		},
 	};
 
-	/** Tells a chat something outside a bot's thread (link confirmations, "send your code"). */
 	const notice = async (chatId: string, text: string): Promise<Response> =>
 		fetch(api("sendMessage"), {
 			method: "POST",
@@ -186,7 +169,6 @@ export function telegram(config: TelegramConfig) {
 	return {
 		sender,
 		notice,
-		/** The messages a genuine webhook request carries; undefined when it is not genuine (trust boundary: the webhook). */
 		async verify(request: Request): Promise<InboundMessage[] | undefined> {
 			if (!(await safeEqual(request.headers.get("x-telegram-bot-api-secret-token") ?? "", config.webhookSecret)))
 				return undefined;

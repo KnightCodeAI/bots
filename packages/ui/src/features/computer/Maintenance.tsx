@@ -1,5 +1,3 @@
-// Maintenance: Stop, Update, Recover and Reset run as durable jobs that hold off new runs and show progress; Reset
-// asks first, since it drops unsaved changes. The setup script (extra system packages) is edited here too.
 import type { Bot, ComputerState } from "@bots/protocol";
 import { FileCode2, MoreHorizontal, Power, RefreshCw, RotateCcw, Wrench } from "../../primitives/icons/index.ts";
 import { useEffect, useState } from "react";
@@ -12,17 +10,14 @@ import { formatDay, formatTime } from "../../framework/time.ts";
 
 type Action = NonNullable<ComputerState["job"]>["action"];
 
-/** The "More computer actions" menu and its two dialogs. */
 export function Maintenance({ computer, bot }: { computer: ComputerState | undefined; bot: Bot }) {
 	const store = useStore();
-	// A bot with a computer of its own: these act on that one.
 	const scope = bot.privateComputer ? { botId: bot.id } : {};
 	const [confirmReset, setConfirmReset] = useState(false);
 	const [script, setScript] = useState<string>();
 	const busy = computer?.status === "maintenance";
 	const run = async (action: Action) => {
 		const next = await store.api.runMaintenance({ action, ...scope });
-		// The answer is the state as the job started; a job the socket already shows is its newer progress.
 		store.set<ComputerState>(computerKey(bot), (current) => (current?.job ? current : next));
 	};
 	return (

@@ -1,5 +1,3 @@
-// Composio file uploads follow its SDK: a presigned address for the file's MD5 (Files API v3.1), the bytes put there, and
-// { name, mimetype, s3key } for the tool.
 import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
 import { ComposioClient } from "../src/providers/integration/composio/index.ts";

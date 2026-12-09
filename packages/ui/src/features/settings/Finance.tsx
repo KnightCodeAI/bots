@@ -1,5 +1,3 @@
-// Bank data: a read-only Finance connector through Plaid lists linked bank, card, loan and brokerage accounts. Linking
-// opens Plaid's own window; each linked account costs a monthly fee from credits.
 import { Trash2 } from "../../primitives/icons/index.ts";
 import { Button } from "../../primitives/Button.tsx";
 import { useResource, useStore } from "../../client/store.ts";
@@ -10,7 +8,6 @@ type PlaidLink = { create: (config: { token: string; onSuccess: (publicToken: st
 
 const PLAID_SCRIPT = "https://cdn.plaid.com/link/v2/stable/link-initialize.js";
 
-/** Plaid's Link window, loaded from Plaid on first use. */
 async function plaid(): Promise<PlaidLink> {
 	const existing = (window as unknown as { Plaid?: PlaidLink }).Plaid;
 	if (existing) return existing;

@@ -27,17 +27,14 @@ describe("routines", () => {
 describe("the routines calendar", () => {
 	it("lays every month out in six weeks from Monday, so the grid keeps its height, with blanks around the month", () => {
 		const cells = monthCells(monthStart(new Date(2026, 11, 15).getTime()));
-		// December 2026 starts on a Tuesday and has 31 days: one blank before, ten after.
 		expect(cells).toHaveLength(42);
 		expect(cells[0]).toBeUndefined();
 		expect(new Date(cells[1]!).getDate()).toBe(1);
 		expect(new Date(cells[31]!).getDate()).toBe(31);
 		expect(cells.slice(32).every((cell) => cell === undefined)).toBe(true);
-		// February 2027 starts on a Monday and needs only four weeks; it still takes six rows.
 		const february = monthCells(monthStart(new Date(2027, 1, 10).getTime()));
 		expect(february).toHaveLength(42);
 		expect(february.filter((cell) => cell !== undefined)).toHaveLength(28);
-		// November 2026 starts on a Sunday and needs all six.
 		expect(monthCells(monthStart(new Date(2026, 10, 3).getTime())).filter((cell) => cell !== undefined)).toHaveLength(
 			30,
 		);

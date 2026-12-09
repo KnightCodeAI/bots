@@ -1,6 +1,3 @@
-// The memory topic: a bot's notes and their search, recall before each message, the notes and open work it always sees,
-// what it learns after a run and the daily consolidation, history search, shared memory, and the shortening of old
-// messages, and the owner's writing style learned from their sent email.
 export { KEEP_RECENT, shortenOldMessages } from "./context-rules.ts";
 export { absoluteDates, countRun, dream } from "./dream.ts";
 export { extractAfterRun, NOTE_FORMAT, parseNotes } from "./extract.ts";

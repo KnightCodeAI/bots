@@ -1,5 +1,3 @@
-// Connection tickets: short-lived, signed and scoped. The desktop app's main process trades its session for one, and a
-// WebSocket presents one in its first frame. Stateless: the signature and expiry are the check.
 import type { Database } from "@bots/ports";
 import { type Principal, sessionLive } from "./session.ts";
 import { base64url, fromBase64url, hmac, hmacVerify, randomToken } from "./util.ts";
@@ -16,7 +14,6 @@ interface TicketBody {
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-/** A ticket for `principal`, good for `ttlMs` (a minute by default) and only for `scope`. */
 export async function issueTicket(
 	secret: string,
 	principal: Principal,
@@ -28,7 +25,6 @@ export async function issueTicket(
 	return `${payload}.${await hmac(secret, `ticket:${payload}`)}`;
 }
 
-/** The principal a ticket stands for, if it is genuine, unexpired and (when given) for `scope`. */
 export async function verifyTicket(
 	secret: string,
 	db: Database,
@@ -46,7 +42,6 @@ export async function verifyTicket(
 	}
 	if (!(body.expiresAt > Date.now())) return undefined;
 	if (scope && body.scope !== scope) return undefined;
-	// A ticket lives no longer than the session it was issued from.
 	if (!body.principal.sessionId || !(await sessionLive(db, body.principal.accountId, body.principal.sessionId)))
 		return undefined;
 	return body.principal;

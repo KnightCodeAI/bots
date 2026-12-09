@@ -1,8 +1,5 @@
-// A link preview's text: HTML entities in a page's title or description, read as the characters they stand for.
-
 const NAMED_ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 
-/** A page's title or description as text: `&#39;` and `&amp;` become the characters they stand for. */
 export function decodeEntities(text: string): string {
 	return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, entity: string) => {
 		const lower = entity.toLowerCase();

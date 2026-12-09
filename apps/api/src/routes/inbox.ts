@@ -1,4 +1,3 @@
-// The inbox routes: the inbox and tasks, the catch-up after time away and Web Push subscriptions.
 import type { Principal } from "@bots/core/auth";
 import { touch } from "@bots/core/account";
 import { addSubscription, AWAY_MS, Inbox, type PushSubscription, removeSubscription } from "@bots/core/inbox";
@@ -40,12 +39,10 @@ export const INBOX_HANDLERS: Handlers = {
 		if (!task) throw notFound(`task ${id}`);
 		return task;
 	},
-	/** The catch-up for the time the owner was away (none when they were not away long); the visit itself counts. */
 	getCatchUp: async (deps, principal) => {
 		const { since, items } = await inInbox(deps, principal, async (inbox, sql) => {
 			const now = Date.now();
 			const seen = await touch(sql, principal.accountId, now);
-			// Since the owner was last here (an account never seen: the last four hours, the catch-up's own window).
 			const since = seen === now ? now - AWAY_MS : seen;
 			return { since, items: await inbox.since(since) };
 		});

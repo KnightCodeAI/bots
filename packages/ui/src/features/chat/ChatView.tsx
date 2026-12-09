@@ -1,5 +1,3 @@
-// A bot's chat: the identity pill that toggles the details pane, the transcript, and the composer, wired to the
-// socket (send, stop, answer) and the API (approvals, reactions, files, cards).
 import { getPrefs, usePref } from "../../framework/prefs.ts";
 import { type Bot, type ConversationView, previewLine } from "@bots/protocol";
 import {
@@ -55,19 +53,15 @@ export interface ChatViewProps {
 	paneOpen: boolean;
 }
 
-/** The middle column for one bot. */
 export function ChatView({ bot, paneOpen }: ChatViewProps) {
 	const target = useMemo(() => ({ botId: bot.id }), [bot.id]);
 	const view = useConversation(target);
 	const [isTyping, onType] = useMoment();
 	const [isUploading, setUploading] = useState(false);
 	const [reaction, react] = useAvatarReaction();
-	// A bot-to-bot row opened: the exchange covers the chat until it is closed. A routine's conversation does the same.
 	const exchange = useViewParam("exchange");
 	const routineParam = useViewParam("routine");
 	const routine = exchange ? null : routineParam;
-	// The chat shows each run as one line; what was said in a routine's conversation stays there, and so does the
-	// bot's work answering it.
 	const chatView = useMemo(
 		() => view && { ...view, entries: chatOnly(view.entries), running: view.running && !answeringInRoutine(view) },
 		[view],
@@ -87,12 +81,9 @@ export function ChatView({ bot, paneOpen }: ChatViewProps) {
 	}, [view]);
 	const { data: botList } = useBots();
 	const bots = useMemo(() => new Map((botList?.bots ?? []).map((b) => [b.id, b])), [botList]);
-	// The pill pops in when a chat opens, but not when an exchange closes: the exchange tail has already shrunk back
-	// into this bot's pill, so it is the same pill (as in the reference). Stays set until another bot's chat opens.
 	const quietPill = useRef<string | undefined>(undefined);
 	if (exchange || routine) quietPill.current = bot.id;
 	else if (quietPill.current !== bot.id) quietPill.current = undefined;
-	// Waiting on the user outranks everything; then the user's upload, the bot's turn, and the user typing.
 	const thread = threadState(view);
 	const state =
 		thread === "blocked" || thread === "waiting"
@@ -111,7 +102,6 @@ export function ChatView({ bot, paneOpen }: ChatViewProps) {
 					<div role="group" data-ref="chat-header" style={{ display: "flex", justifyContent: "center", minWidth: 0 }}>
 						<span role="heading" aria-level={1} aria-label={bot.name} style={{ display: "flex", minWidth: 0 }}>
 							<button
-								// Keyed by bot: opening another chat mounts a new pill, which pops in (shell.css).
 								key={bot.id}
 								type="button"
 								className="kb-identity kb-identity--details"
@@ -136,7 +126,6 @@ export function ChatView({ bot, paneOpen }: ChatViewProps) {
 					</div>
 				)}
 			</header>
-			{/* Keyed by bot: a draft, its reply and its files never carry over to another conversation. */}
 			<Thread
 				key={bot.id}
 				target={target}
@@ -151,8 +140,6 @@ export function ChatView({ bot, paneOpen }: ChatViewProps) {
 					exchange ? (
 						<ExchangeSheet botId={bot.id} entryId={exchange} bots={bots} />
 					) : routine ? (
-						// One sheet across routines: moving from one routine's conversation to another changes what it holds,
-						// never shows the chat underneath for a frame (RoutineSheet fades the new content in).
 						<RoutineSheet bot={bot} routineId={routine} view={view} />
 					) : undefined
 				}
@@ -161,7 +148,6 @@ export function ChatView({ bot, paneOpen }: ChatViewProps) {
 	);
 }
 
-/** The transcript and composer of any thread; group chats reuse it. */
 export function Thread({
 	target,
 	view,
@@ -182,30 +168,19 @@ export function Thread({
 	view: ConversationView | undefined;
 	name: string;
 	botId?: string;
-	/** Shown between the transcript and the composer. */
 	below?: ReactNode;
-	/** The transcript's last row while work goes on, instead of the bot's own (a group's). */
 	tail?: ReactNode;
-	/** Shown in place of the transcript and composer (an open bot exchange); the draft is kept underneath. */
 	cover?: ReactNode;
-	/** Called on every keystroke in the composer. */
 	onType?: () => void;
-	/** Called as attachments start and finish uploading. */
 	onUploading?: (isUploading: boolean) => void;
-	/** Called with how the bot takes something the user did (an approval, an answer, an emoji). */
 	onReact?: (state: AvatarState) => void;
-	/** A routine's conversation: what is sent here is written in it. */
 	routineId?: string;
-	/** The transcript's first row (a routine's conversation opens on the routine). */
 	intro?: ReactNode;
-	/** The message box's hint, instead of "Message <name>". */
 	placeholder?: string;
-	/** Actions beside the chat's own (opening a run's routine conversation from the chat). */
 	extraActions?: Partial<ChatActions>;
 }) {
 	const store = useStore();
 	const { notice, offline, notify, dismiss } = useChatNotice();
-	// What the owner says into the message box, heard with their own key.
 	const dictate = useMemo(
 		() => async (clip: Uint8Array) =>
 			(
@@ -219,13 +194,11 @@ export function Thread({
 	);
 	const { data } = useBots();
 	const bots = useMemo(() => new Map((data?.bots ?? []).map((b) => [b.id, b])), [data]);
-	/** This chat's bot: notices about its work show its face. */
 	const self = botId ? bots.get(botId) : undefined;
 	const mentions = useMentions(botId);
 	const { data: skillList } = useResource(`skills:${botId ?? "all"}`, (api) => api.listSkills({ botId }));
 	const skills = useMemo<Suggestion[]>(
 		() => [
-			// A bot's own chat also offers the built-in commands, first.
 			...(botId && "botId" in target
 				? BUILT_IN_COMMANDS.map((command) => ({
 						id: `command-${command.name}`,
@@ -253,22 +226,17 @@ export function Thread({
 		text?: string;
 		nonce: number;
 	}>();
-	// After Something else on a new bot's first question, the next message is the answer it sets itself up for.
 	const [setupNext, setSetupNext] = useState(false);
 	useEffect(() => setSetupNext(false), [botId]);
 	const entry = useViewParam("entry");
-	// Pins are a bot chat's own; a group chat has none.
 	const pinIds = new Set(usePins(botId && "botId" in target ? botId : undefined).map((pin) => pin.entryId));
 	const pin = usePinAction(botId && "botId" in target ? botId : undefined);
-	// A page open over the chat (from a page card); the composer stays, so changes can be asked for while it shows.
 	const openPage = useViewParam("page");
 	const [pageOpenedAt, setPageOpenedAt] = useState(0);
 	useEffect(() => setPageOpenedAt(Date.now()), [openPage]);
 	const transcript = useRef<HTMLDivElement>(null);
 	const [historyOpen, setHistoryOpen] = useState(false);
-	// On a voice call with this chat's bot: the call bar stands in for the message box.
 	const [calling, setCalling] = useState(false);
-	// A bot set to live calls rings live, unless the owner chose to take turns for this call (no OpenAI key).
 	const liveCalls = useVoicePrefs(botId).call === "live";
 	const [turnsThisCall, setTurnsThisCall] = useState(false);
 	useEffect(() => {
@@ -282,7 +250,6 @@ export function Thread({
 			behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
 		});
 	const refreshBots = () => store.reload(BOTS);
-	// A paused bot's chat says so above the message box, where Resume is.
 	const pausedBot = botId && bots.get(botId)?.paused ? bots.get(botId) : undefined;
 	const resume = async (bot: Bot) => {
 		await store.api.resumeBot({ botId: bot.id });
@@ -296,7 +263,6 @@ export function Thread({
 		},
 		connectApp: (appId) => navigate({ name: "connectors", appId }),
 		answerApproval: async (approval, decision) => {
-			// A purchase goes ahead only with the person's passkey over this exact action.
 			let passkey: unknown;
 			if (approval.action.spend && decision !== "deny") {
 				passkey = await confirmSpend(approval);
@@ -381,11 +347,9 @@ export function Thread({
 			? {
 					setup: (text?: string) => {
 						if (text === undefined) {
-							// The message box takes focus for the answer.
 							setSetupNext(true);
 							return setContext({ nonce: Date.now() });
 						}
-						// A built-in command goes to the bot as the words it stands for.
 						if (botId && "botId" in target) text = commandWords(text) ?? text;
 						const id = store.socket.submit(target, text, { setup: true });
 						setPending((p) => ({
@@ -422,7 +386,6 @@ export function Thread({
 		const attachments = await Promise.all(
 			draft.files.map(async (file) => (await uploadPicked(store.api, file, { kind: "attachment", botId })).id),
 		).finally(() => onUploading?.(false));
-		// A built-in command goes to the bot as the words it stands for.
 		if (botId && "botId" in target) text = commandWords(text) ?? text;
 		const id = store.socket.submit(target, text, {
 			attachments: attachments.length ? attachments : undefined,
@@ -432,7 +395,6 @@ export function Thread({
 			...(setupNext && text ? { setup: true } : {}),
 		});
 		if (text) setSetupNext(false);
-		// The server writes the message only after recalling memory (seconds); it shows here until then.
 		if (text)
 			setPending((p) => ({
 				after: p ? p.after : sent.at(-1)?.id,
@@ -441,10 +403,8 @@ export function Thread({
 	};
 
 	const streamReplies = usePref("streamReplies");
-	// The bot's model beside Send, in a chat with one bot, when the owner turned it on in Settings.
 	const modelInComposer = usePref("modelInComposer");
 	const chatBot = botId ? bots.get(botId) : undefined;
-	// Calls are with one bot, in its own chat (not a routine's conversation, nor while a page is open).
 	const callBot = "botId" in target && !routineId && !openPage && pausedBot === undefined ? chatBot : undefined;
 	const composerModel =
 		modelInComposer && chatBot ? (
@@ -471,13 +431,11 @@ export function Thread({
 	const sent: HistoryMessage[] = (view?.entries ?? []).flatMap((e) =>
 		e.kind === "message" && e.role === "user" ? [{ id: e.id, text: e.text }] : [],
 	);
-	// Sent messages the server has not written yet: the nth new user message in the view confirms the nth one sent.
 	const [pending, setPending] = useState<PendingSends>();
 	const unconfirmed = pending ? unconfirmedSends(sent, pending) : [];
 	useEffect(() => {
 		if (pending && unconfirmed.length === 0) setPending(undefined);
 	}, [pending, unconfirmed.length]);
-	// A refused message never arrives.
 	useEffect(() => store.socket.onError(() => setPending(undefined)), [store]);
 	const shown: ConversationView | undefined =
 		view && unconfirmed.length
@@ -498,12 +456,10 @@ export function Thread({
 	return (
 		<>
 			{cover}
-			{/* Under a cover: kept as it was (scroll, draft), out of reach until the cover closes. */}
 			<div inert={cover !== undefined} style={{ display: "contents" }}>
 				{openPage ? (
 					<PageStage pageId={openPage} onClose={() => setViewParam("page", null)} />
 				) : (
-					// A card's chosen option goes as the owner's reply, as if typed.
 					<AnswerSend.Provider value={(text) => void send(text, { files: [] })}>
 						<Transcript
 							view={streamReplies || !shown ? shown : withoutStreaming(shown)}
@@ -609,7 +565,6 @@ export function Thread({
 	);
 }
 
-/** A paused bot takes no work: the line says so above the message box, with Resume. */
 function PausedBar({ bot, onResume }: { bot: Bot; onResume: () => void }) {
 	return (
 		<div className="kb-page-activity kb-page-activity--status" role="status" data-ref="paused-bar">
@@ -624,21 +579,17 @@ function PausedBar({ bot, onResume }: { bot: Bot; onResume: () => void }) {
 	);
 }
 
-/** The view with the reply still being written left out: it shows once it is whole. */
 function withoutStreaming(view: ConversationView): ConversationView {
 	return { ...view, entries: view.entries.filter((entry) => !(entry.kind === "message" && entry.streaming)) };
 }
 
-/** While a page is open: what the bot is doing, then its latest reply, in one line above the composer. */
 function PageActivity({ view, since, bot }: { view: ConversationView | undefined; since: number; bot?: Bot }) {
 	const latest = view?.entries.findLast(
 		(entry) => entry.kind === "message" && entry.role === "assistant" && (entry.streaming || entry.createdAt >= since),
 	);
-	// One plain line, as the sidebar shows it: no Markdown marks.
 	const text = latest?.kind === "message" ? previewLine(latest.text, 500) : "";
 	if (!view?.running && !text) return null;
 	return (
-		// Pressing it closes the page, back to the chat where the whole reply is.
 		<button
 			type="button"
 			className="kb-page-activity"
@@ -659,14 +610,9 @@ function PageActivity({ view, since, bot }: { view: ConversationView | undefined
 	);
 }
 
-/** What the reference says before there is anything to name; one is drawn per run. */
 const THINKING = ["Thinking it through", "Mulling it over", "Putting it together"];
 const pickThinking = () => THINKING[Math.floor(Math.random() * THINKING.length)]!;
 
-/**
- * `text`, but each value stays at least `hold` ms so quick tool calls don't flicker; the newest one waits its turn.
- * While not `live` (nothing on screen) it follows at once, so a new run never opens on the last run's words.
- */
 function useHeldText(text: string, live: boolean, hold = 1200): string {
 	const [shown, setShown] = useState(text);
 	const since = useRef(performance.now());
@@ -685,13 +631,8 @@ function useHeldText(text: string, live: boolean, hold = 1200): string {
 	return shown;
 }
 
-/** How long a run may go without a word, a step or a status from the model before the chat says so. */
 export const SLOW_START_MS = 20_000;
 
-/**
- * Whether the run going now has had nothing from the model for SLOW_START_MS: no reply, no step, no status. Whatever
- * arrives ends it; a new run starts the count again.
- */
 function useSlowStart(view: ConversationView | undefined): boolean {
 	const running = view?.running ?? false;
 	const startedAt = useRef<number | undefined>(undefined);
@@ -701,7 +642,6 @@ function useSlowStart(view: ConversationView | undefined): boolean {
 		startedAt.current = Date.now();
 		seen.current = view?.entries.length ?? 0;
 	}
-	// Anything after the run began that is not the owner's own message is the model at work.
 	const answered =
 		Boolean(view?.activity) ||
 		(view?.entries ?? []).slice(seen.current).some((entry) => !(entry.kind === "message" && entry.role === "user"));
@@ -717,7 +657,6 @@ function useSlowStart(view: ConversationView | undefined): boolean {
 	return running && !answered && slow;
 }
 
-/** While the bot works and its reply has not started streaming (tools, the computer): its avatar and what it is doing. */
 function Working({ view, bot, onStop }: { view: ConversationView | undefined; bot?: Bot; onStop?: () => void }) {
 	const last = view?.entries.at(-1);
 	const running = view?.running ?? false;
@@ -727,21 +666,16 @@ function Working({ view, bot, onStop }: { view: ConversationView | undefined; bo
 		? (models.find((option) => option.provider === bot.model!.provider && option.modelId === bot.model!.modelId)
 				?.name ?? bot.model.modelId)
 		: "The model";
-	// One phrase per run, drawn while idle so the next run opens on it.
 	const [thinking, setThinking] = useState(pickThinking);
 	useEffect(() => {
 		if (!running) setThinking(pickThinking());
 	}, [running]);
-	// The status the bot set, else what its tool is doing, else thinking (the reference's phrases). Between tool
-	// calls the last named activity stays, so the line doesn't flip back to thinking after every call.
 	const named = useRef<string | undefined>(undefined);
 	if (!running) named.current = undefined;
 	else if (view?.activity) named.current = view.activity;
 	const label = useHeldText(named.current ?? thinking, running);
 	if (!view?.running || (last?.kind === "message" && last.streaming && getPrefs().streamReplies)) return null;
-	// A routine's run already says this on its row, with its dots; a later step ("Reading the diff") still shows here.
 	if (last?.kind === "routine-run" && last.status === "running" && last.label === label) return null;
-	// The face at work beside the words, not the thinking dots: the words already say it is thinking.
 	const state = threadState(view);
 	return (
 		<>
@@ -778,7 +712,6 @@ function Working({ view, bot, onStop }: { view: ConversationView | undefined; bo
 	);
 }
 
-/** Everything "@" can name: the user's other bots, group chats, routines and connected apps. */
 function useMentions(currentBot: string | undefined): Suggestion[] {
 	const { data } = useBots();
 	const { data: routines } = useResource("routines:all", (api) => api.listRoutines({}));
@@ -830,14 +763,8 @@ function useMentions(currentBot: string | undefined): Suggestion[] {
 	}, [data, routines, catalog, currentBot]);
 }
 
-/** Messages sent from this screen that the view has not shown yet; `after` is the last user message when they were sent. */
 export type PendingSends = { after?: string; rows: { id: string; text: string; at: number }[] };
 
-/**
- * The sends the view has not confirmed. New user messages are the ones after `after` (a long chat's view is a window,
- * so counting all user messages would stall when old ones leave it); the nth new one confirms the nth send. If `after`
- * has left the window, every message in it is new.
- */
 export function unconfirmedSends(sent: readonly { id: string }[], pending: PendingSends): PendingSends["rows"] {
 	const at = pending.after === undefined ? -1 : sent.findIndex((message) => message.id === pending.after);
 	const arrived = pending.after !== undefined && at < 0 ? sent.length : sent.length - (at + 1);

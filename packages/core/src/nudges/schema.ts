@@ -1,7 +1,3 @@
-// The shapes the observer's tools take and a source read returns (the source read, the saved matter and the
-// observation snapshot), compiled once. Trust boundary: model arguments and provider results are checked here before
-// the engine reads or writes anything; the checks schemas cannot say (trimmed text, control characters, instants,
-// distinct references) follow in the parse functions.
 import {
 	arr,
 	bool,
@@ -22,7 +18,6 @@ const text = (max: number) => str({ minLength: 1, maxLength: max });
 const sourceId = text(200);
 const resource = text(1024);
 
-/** read_source's input: a page, exact ids, a tool search or one tool call. */
 export const SourceReadSchema = union([
 	obj({ sourceId, ids: opt(arr(resource, { minItems: 1, maxItems: 10 })) }),
 	obj({ sourceId, query: text(1000) }),
@@ -33,7 +28,6 @@ export type SourceRead = Static<typeof SourceReadSchema>;
 const reference = obj({ sourceId, id: resource, version: text(1000) });
 const references = arr(reference, { minItems: 1, maxItems: 6 });
 
-/** A matter of prepared work as the observer saves it. */
 export const ProposalSchema = obj({
 	action: lit("save"),
 	matterKey: text(200),
@@ -59,7 +53,6 @@ export const ProposalSchema = obj({
 });
 export type Proposal = Static<typeof ProposalSchema> & { delivery: "private" | "offer" };
 
-/** proactive_issue's input: save, list, read or resolve a matter. */
 export const UpdateSchema = union([
 	ProposalSchema,
 	obj({ action: lit("list") }),
@@ -68,10 +61,8 @@ export const UpdateSchema = union([
 ]);
 export type Update = Exclude<Static<typeof UpdateSchema>, { action: "save" }> | Proposal;
 
-/** One cited record. */
 export type Evidence = Static<typeof reference>;
 
-/** What a sanitised source read returns. */
 export const SnapshotSchema = obj({
 	checkedAt: str({ format: "date-time" }),
 	records: arr(
@@ -96,7 +87,6 @@ const snapshot = compile(SnapshotSchema);
 const CONTROL = /[\u0000-\u001f]/;
 const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
 
-/** read_source's input, or a readable error. */
 export function parseSourceRead(raw: unknown): SourceRead {
 	if (!sourceRead.check(raw)) {
 		const input = (raw ?? {}) as Record<string, unknown>;
@@ -109,7 +99,6 @@ export function parseSourceRead(raw: unknown): SourceRead {
 	return raw;
 }
 
-/** proactive_issue's input, trimmed, with distinct references and checked instants, or a readable error. */
 export function parseUpdate(raw: unknown): Update {
 	if (!update.check(raw))
 		throw new Error(
@@ -146,12 +135,10 @@ export function parseUpdate(raw: unknown): Update {
 	};
 }
 
-/** A source read's result, or undefined when it does not have the snapshot's shape. */
 export function parseSnapshot(raw: unknown): Snapshot | undefined {
 	return snapshot.check(raw) && INSTANT.test(raw.checkedAt) ? raw : undefined;
 }
 
-/** The references sorted, as the delivery's version fingerprint takes them. */
 export function sourceVersions(sources: readonly Evidence[]): string[][] {
 	return sources
 		.map(({ sourceId, id, version }) => [sourceId, id, version])

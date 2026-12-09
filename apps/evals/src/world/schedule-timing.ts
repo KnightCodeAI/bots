@@ -1,4 +1,3 @@
-// A schedule's cron as people read it ("Every day at 08:00"), for the evidence a judge reads.
 export type ScheduleFrequency = 'daily' | 'weekdays' | 'weekends' | 'weekly' | 'monthly' | 'custom';
 export const scheduleWeekDays = [
   'Sunday',

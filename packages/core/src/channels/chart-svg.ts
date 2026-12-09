@@ -1,17 +1,12 @@
-// A bot's chart for chat apps that cannot draw one (Telegram, Slack, email). In the web app a ```chart block of JSON is
-// drawn by the client; here the same declarative spec becomes an SVG picture (drawn like the client's, on a light
-// card), or plain text when it cannot be drawn. Never code: only numbers and escaped text from the spec reach the SVG.
 import type { ChartSpec } from "@bots/protocol";
 
 const KINDS = ["line", "bar", "area", "pie"];
 const LABELS_MAX = 60;
 const SERIES_MAX = 8;
 const TEXT_MAX = 80;
-/** The series colours of the app's own charts. */
 const COLORS = ["#1884fc", "#f9670e", "#14c370", "#fb3499", "#905afb", "#13b8a3"];
 const FONT = "Libre Franklin";
 
-/** A chart spec from a block's text; undefined when it is not one, or is too big to draw. */
 export function parseChart(source: string): ChartSpec | undefined {
 	let value: Partial<ChartSpec>;
 	try {
@@ -52,10 +47,6 @@ export function parseChart(source: string): ChartSpec | undefined {
 
 const BLOCK = /```chart[^\n]*\n([\s\S]*?)```/g;
 
-/**
- * The charts in a reply, and the reply with each chart block replaced by `mark(index, spec)`. Blocks that are not
- * charts stay as they are.
- */
 export function extractCharts(
 	text: string,
 	mark: (index: number, spec: ChartSpec) => string,
@@ -74,7 +65,6 @@ export const chartTitle = (spec: ChartSpec) => spec.title ?? spec.series.map((se
 
 const number = (value: number) => (Number.isInteger(value) ? String(value) : String(Math.round(value * 100) / 100));
 
-/** The chart's data as lines of text, for where no picture can be shown. */
 export function chartText(spec: ChartSpec): string {
 	const lines = spec.labels.map((label, index) => {
 		const values = spec.series
@@ -87,11 +77,6 @@ export function chartText(spec: ChartSpec): string {
 	return [chartTitle(spec), ...lines].join("\n");
 }
 
-/**
- * Whether the bundled fonts hold every character of the chart's text: Latin (with accents), Cyrillic, and common
- * punctuation and currency signs. Text in another script would come out as empty boxes, so such a chart goes as text.
- * ponytail: two small subsets of one font; add a subset (and its range here) when another script matters.
- */
 export function drawable(spec: ChartSpec): boolean {
 	const text = [spec.title ?? "", ...spec.labels, ...spec.series.map((series) => series.name)].join("");
 	for (const char of text) {
@@ -123,7 +108,6 @@ const W = 560;
 const PLOT = { left: 56, right: 20, height: 200 };
 const LEGEND_ROW = 20;
 
-/** The legend's rows: each key placed left to right, wrapping when the row is full. */
 function legend(names: string[], top: number): { svg: string; height: number } {
 	if (names.length === 0) return { svg: "", height: 0 };
 	let x = PLOT.left;
@@ -131,7 +115,6 @@ function legend(names: string[], top: number): { svg: string; height: number } {
 	const parts: string[] = [];
 	for (const [index, name] of names.entries()) {
 		const label = short(name, 28);
-		// ponytail: width estimated at 6.6px a character, not measured; a legend of very wide letters may run close.
 		const width = 18 + label.length * 6.6 + 14;
 		if (x + width > W - PLOT.right && x > PLOT.left) {
 			x = PLOT.left;
@@ -146,7 +129,6 @@ function legend(names: string[], top: number): { svg: string; height: number } {
 	return { svg: parts.join(""), height: (row + 1) * LEGEND_ROW + 6 };
 }
 
-/** The chart as an SVG document, 560 units wide; its height follows the title and the legend. */
 export function chartSvg(spec: ChartSpec): string {
 	const titleHeight = spec.title ? 34 : 12;
 	const plotTop = titleHeight;
@@ -186,7 +168,6 @@ export function chartSvg(spec: ChartSpec): string {
 				`<text x="${PLOT.left - 8}" y="${round(y(tick) + 4)}" font-size="11" fill="#6b6b6b" text-anchor="end">${escape(number(tick))}</text>`,
 			);
 		}
-		// Only as many labels as fit side by side.
 		const every = Math.max(1, Math.ceil((spec.labels.length * 58) / plotWidth));
 		for (const [index, label] of spec.labels.entries())
 			if (index % every === 0)
@@ -213,7 +194,6 @@ export function chartSvg(spec: ChartSpec): string {
 			body.push(
 				`<polyline points="${points.join(" ")}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`,
 			);
-			// One point alone draws no line: show it.
 			if (values.length === 1)
 				body.push(`<circle cx="${points[0]!.split(",")[0]}" cy="${points[0]!.split(",")[1]}" r="3" fill="${color}"/>`);
 		}

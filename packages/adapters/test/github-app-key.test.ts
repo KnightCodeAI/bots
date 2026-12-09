@@ -1,5 +1,3 @@
-// The GitHub App's JWT from either form of its private key: GitHub hands out PKCS#1 ("BEGIN RSA PRIVATE KEY"), and a
-// key converted to PKCS#8 ("BEGIN PRIVATE KEY") works too. Each JWT verifies with the app's public key.
 import { createPublicKey, createVerify, generateKeyPairSync } from "node:crypto";
 import { expect, it } from "vitest";
 import { appJwt } from "../src/providers/source-control/github/index.ts";

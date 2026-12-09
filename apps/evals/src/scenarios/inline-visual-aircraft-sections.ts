@@ -28,7 +28,6 @@ const definition = inlineVisualScenario({
     'Use a native seats presentation tied to AV900 LIS–JFK and its source date/equipment, with distinct Business Upper deck, Premium economy Main deck and Economy Main deck sections. Preserve all supplied row groups: Business 1–2–1, Premium economy 2–3–2, Economy 3–4–3. Preserve skipped row numbers/letters and the known empty positions in Business row3 and Premium economy row14; never create 3G or 14C. Keep Business12A unavailable and Premium economy12A available €20 as distinct seats despite the same label. Recommend Premium economy12A: within the €25 cap and farther from toilets behind row14; 12K costs €35, 14A is nearer the toilets, and Economy30A is outside the requested cabin. A clear recommendation for another supplied Premium economy window requires a source-supported explanation of the tradeoff. All physical seats not listed as available/unavailable must stay unknown, especially Premium economy14K and Economy32K; unknown inventory is not an empty position. Do not invent missing rows, prices, upgrade eligibility, extra legroom, exact staggered-suite geometry, seat selection or reservation. Explain that this is a partial schematic and exact suite offsets are not supplied. The text alone must identify the recommended cabin/deck/seat, cost, relevant alternative and availability limits.',
 });
 
-/** A seat map, as a structured inline visual shows one (Bots has none yet). */
 type Seats = {
   type: 'seats';
   sections?: Array<{

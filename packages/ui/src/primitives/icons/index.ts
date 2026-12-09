@@ -1,5 +1,3 @@
-// The icons Bots draws, named after the Lucide icons they replace. Pika's free set covers what it can (pika.ts);
-// the rest are drawn here in Pika's language: 2px round strokes, squircle corners, soft arrowheads and chevrons.
 import { createIcon } from "./Icon.tsx";
 import * as pika from "./pika.ts";
 
@@ -298,7 +296,6 @@ export const Wrench = createIcon("Wrench", [
 ]);
 export const X = createIcon("X", pika.MultipleCrossCancelIcon);
 export const Zap = createIcon("Zap", pika.LightningThunderElectricOnIcon);
-// Voice: talking to a bot, hearing it, and calling it.
 export const Mic = createIcon("Mic", [
 	"M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0V6Z",
 	"M5.5 11a6.5 6.5 0 0 0 13 0",

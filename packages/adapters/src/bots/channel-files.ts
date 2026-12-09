@@ -1,7 +1,3 @@
-// Files a chat app message carries (a voice note, a picture, a document): kept in the bot's library as attachments, as
-// the files the owner attaches in the app are, and each voice note transcribed with the owner's own AI key, so the bot
-// reads what was said. An audio file sent as a file is only kept: transcribing a long recording is the owner's call,
-// through the bot's meetings tool. Nothing is fetched from the chat app before the message reached a bot that answers.
 import type { UserInput } from "@knightcode/durable";
 import { type FileStore, putFile } from "@bots/core/files";
 import type { ChannelLink, InboundAttachment } from "@bots/core/channels";
@@ -12,21 +8,15 @@ export const CHANNEL_FILE_MAX = 20 * 1024 * 1024;
 
 export interface ChannelFilesConfig {
 	files: FileStore;
-	/** A kept voice note's words, with the owner's own AI key; throws with a sentence the bot can pass on. */
 	transcribe(accountId: string, fileId: string): Promise<string>;
-	/** The owner's words with their kept files, as the model reads them (pictures as pictures, other files opened). */
 	content(accountId: string, botId: string, text: string, fileIds: readonly string[]): Promise<UserInput>;
 }
 
-/** What a message's files became: the words heard in its voice notes, the files kept, and why any were not. */
 export interface ReceivedFiles {
-	/** Lines for the message's text: each voice note's transcript, or why it has none, and each file not kept. */
 	heard: string[];
-	/** Files kept in the bot's library, other than voice notes (whose words are in `heard`). */
 	kept: { id: string; name: string }[];
 }
 
-/** Keeps `attachments` as the bot's library files and transcribes the voice notes among them. */
 export async function receiveChannelFiles(
 	config: ChannelFilesConfig,
 	link: Pick<ChannelLink, "accountId" | "botId">,

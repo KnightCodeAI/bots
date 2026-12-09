@@ -1,4 +1,3 @@
-// Draws a frame as SVG: the blob, a shaped body, or a blend of bodies with a morph overlay on top.
 import { bodyModel, eyeLoops, seatedEyes, type Rotation, type ShapedBody, silhouette } from "./bodies.ts";
 import type { Eye } from "./face.ts";
 import { fmt, matrixToEuler, type Mat3, quatToMatrix, type Quat, type Vec2 } from "./math.ts";
@@ -11,25 +10,18 @@ import { polygonsPath, unionPath } from "./union.ts";
 
 const L = CENTRE;
 
-/** How the avatar is painted: the body colour, and the eye colour (eyes are cut out when absent). */
 export interface Appearance {
 	ink: string;
 	eye?: string;
 }
 
 export interface RenderOptions {
-	/** The CSS size the SVG is shown at; small sizes tone down overlay zoom. */
 	displaySize?: number;
-	/** The SVG's width and height attribute. */
 	extent?: string | number;
-	/** A separate, eye-free selection ring that follows the animated silhouette. */
 	hasOutline?: boolean;
 }
 
-/** The canvas is this much bigger than the avatar so motion is not clipped. */
 export const canvasScale = (fill: number): number => fill / BASE_ZOOM;
-
-// ─── Shaped bodies ──────────────────────────────────────────────────────────
 
 const MIN_SPRITE = 144;
 const BODY_SHARE = 184 / 256;
@@ -42,21 +34,18 @@ const silhouettes = new Map<string, string[]>();
 let silhouetteCost = 0;
 const eyePaths = new Map<string, string[]>();
 
-/** Rotation in degrees from a rotation matrix, snapped to `step` and kept off exact side views. */
 function rotationOf(matrix: Mat3, step: number): Rotation {
 	const [x, y, z] = matrixToEuler(matrix);
 	const snap = (degrees: number) => (step > 0 ? Math.round(degrees / step) * step : degrees);
 	return { yaw: offEdge(snap(y * TO_DEGREES)), pitch: offEdge(snap(x * TO_DEGREES)), roll: snap(z * TO_DEGREES) };
 }
 
-/** The rotation of a frame, flipped to face forward and snapped finer as the avatar grows. */
 function frameRotation(quat: Quat, size: number, zoom: number): Rotation {
 	const step = 2 ** Math.floor(Math.log2((ROTATION_PRECISION / Math.max((size * zoom) / 2, 1)) * TO_DEGREES));
 	const m = quatToMatrix(quat);
 	return rotationOf(m[8]! >= 0 ? m : [-m[0]!, m[1]!, -m[2]!, -m[3]!, m[4]!, -m[5]!, -m[6]!, m[7]!, -m[8]!], step);
 }
 
-/** Nudges angles within half a degree of a side view off it, where the silhouette degenerates. */
 function offEdge(degrees: number): number {
 	const t = ((degrees % 180) + 180) % 180;
 	return Math.abs(t - 90) >= 0.5 ? degrees : degrees + (t <= 90 ? 89.5 - t : 90.5 - t);
@@ -111,7 +100,6 @@ function bodyEyePaths(body: ShapedBody, rotation: Rotation, sprite: number, eyes
 	return paths;
 }
 
-/** Where the sprite lands: scale x, scale y, then translation, as a matrix's a, d, e, f. */
 function spritePlacement(frame: Frame, size: number, pixels: number, sprite: number): [number, number, number, number] {
 	const half = size / 2;
 	const x = half + frame.offset[0] * frame.zoom * half;
@@ -199,17 +187,12 @@ function sphereSvg(
 	return svgRoot(paths.size, id, extent, children);
 }
 
-// ─── Blends ─────────────────────────────────────────────────────────────────
-// While bodies cross-fade or a morph overlay shows, every body is resampled as a radial outline around its centre
-// so the outlines can be averaged point by point.
-
 const TAU = Math.PI * 2;
 const ANGLE_EPSILON = 1e-7;
 const STATION_EPSILON = 1e-7;
 const ANGLE_BUCKETS = 720;
 const BASE_ANGLES = Array.from({ length: 192 }, (_, i) => (i / 192) * TAU);
 const BASE_STATIONS = Array.from({ length: 96 }, (_, i) => i / 96);
-/** Eyes nearer than this share of the radius are treated as the same eye across bodies. */
 const EYE_MATCH = 0.6;
 
 interface Outlines {
@@ -229,7 +212,6 @@ function uniqueSorted(lists: number[][], epsilon: number): number[] {
 	return all.filter((v, i) => i === 0 || v - all[i - 1]! > epsilon);
 }
 
-/** Each body edge filed under every angle bucket it spans, for ray casts. */
 function edgeBuckets(loops: Vec2[][], centre: Vec2): [Vec2, Vec2][][] {
 	const buckets: [Vec2, Vec2][][] = Array.from({ length: ANGLE_BUCKETS }, () => []);
 	for (const loop of loops)
@@ -265,7 +247,6 @@ function farthestHit(buckets: [Vec2, Vec2][][], [cx, cy]: Vec2, angle: number): 
 	return best;
 }
 
-/** Fills rays that missed with values interpolated from their neighbours around the circle. */
 function fillGaps(values: number[]): number[] {
 	const count = values.length;
 	const known = values.flatMap((v, i) => (Number.isNaN(v) ? [] : [i]));
@@ -286,7 +267,6 @@ function radialOutline(loops: Vec2[][], centre: Vec2, angles: number[]): Vec2[] 
 	return angles.map((a, i) => [centre[0] + Math.cos(a) * reach[i]!, centre[1] + Math.sin(a) * reach[i]!]);
 }
 
-/** Resamples a ring of points by angle around `centre`. */
 function byAngle(points: Vec2[], centre: Vec2, angles: number[]): Vec2[] {
 	const polar = points
 		.map(([x, y]) => ({ angle: angleAround(centre, x, y), reach: Math.hypot(x - centre[0], y - centre[1]) }))
@@ -331,7 +311,6 @@ const centroid = (points: Vec2[]): Vec2 => {
 	return [x / points.length, y / points.length];
 };
 
-/** Where a rightward ray from `point` last crosses the loop, to start the loop there. */
 function rightmostCrossing(points: Vec2[], [px, py]: Vec2): { edge: number; point: Vec2 } | null {
 	let best: { edge: number; point: Vec2 } | null = null;
 	for (let i = 0; i < points.length; i++) {
@@ -344,7 +323,6 @@ function rightmostCrossing(points: Vec2[], [px, py]: Vec2): { edge: number; poin
 	return best;
 }
 
-/** A loop made counter-clockwise, started at a stable point, with each point's share of the perimeter. */
 function withStations(loop: Vec2[]) {
 	const ordered = polygonArea(loop) < 0 ? [...loop].reverse() : loop;
 	const start = rightmostCrossing(ordered, centroid(ordered));
@@ -395,7 +373,6 @@ const lerpOutline = (a: Vec2[], b: Vec2[], t: number): Vec2[] =>
 const outlinePath = (points: Vec2[]): string =>
 	points.length === 0 ? "" : `M${points.map(([x, y]) => `${fmt(x)} ${fmt(y)}`).join("L")}Z`;
 
-/** Shaped-body outlines as point loops in screen space. */
 function shapeOutlines(frame: Frame, body: ShapedBody, size: number): Outlines {
 	const pixels = Math.max(8, Math.round((size * frame.zoom) / BODY_SHARE));
 	const sprite = Math.max(pixels, MIN_SPRITE);
@@ -413,7 +390,6 @@ function shapeOutlines(frame: Frame, body: ShapedBody, size: number): Outlines {
 	};
 }
 
-/** Reads back the "M x y x y ...Z" polygons this renderer writes. */
 function parsePolygons(d: string): Vec2[][] {
 	const loops: Vec2[][] = [];
 	for (const part of d.split("Z")) {
@@ -434,7 +410,6 @@ function parsePolygons(d: string): Vec2[][] {
 const outlinesFor = (frame: Frame, body: Body, size: number): Outlines =>
 	body === "sphere" ? sphereOutlines({ ...frame, body }, size) : shapeOutlines({ ...frame, body }, body, size);
 
-/** Pairs each body's eyes by position, then blends each pair's outlines. */
 function blendEyes(shapes: { shape: Outlines; weight: number }[]): Vec2[][] {
 	const reach = (shapes[0]?.shape.radius ?? 0) * EYE_MATCH;
 	const groups: { anchor: Vec2; loops: (Vec2[] | null)[] }[] = [];
@@ -663,9 +638,6 @@ function blendSvg(blend: Blend, appearance: Appearance, id: string, extent: stri
 	return svgRoot(size, id, extent, [...(defs.length === 0 ? [] : [el("defs", {}, defs)]), ...all]);
 }
 
-// ─── Entry points ───────────────────────────────────────────────────────────
-
-/** A frame as an SVG tree in a `size` pixel square with element ids prefixed by `id`. */
 export function renderTree(
 	frame: Frame,
 	appearance: Appearance,
@@ -675,7 +647,6 @@ export function renderTree(
 ): SvgNode {
 	const tree = drawTree(frame, appearance, size, id, options);
 	if (!options.hasOutline) return tree;
-	// Reuse the same frame and transforms, but omit eyes so only the outer silhouette gets a ring.
 	const silhouette = drawTree({ ...frame, eyes: null }, { ink: "#fff" }, size, `${id}-outline`, options);
 	const silhouetteId = `${id}-outline-silhouette`;
 	const gapId = `${id}-outline-gap`;
@@ -696,7 +667,6 @@ export function renderTree(
 	return tree;
 }
 
-/** Paint is inherited from each use; non-scaling strokes keep the gap uniform through body transforms. */
 function outlineGeometry(node: SvgNode): SvgNode {
 	const attrs = { ...node.attrs };
 	if (node.tag === "path" || node.tag === "use" || node.tag === "circle") {

@@ -1,5 +1,3 @@
-// The billing, payments and finance routes: the billing screen, Stripe Checkout for the plan and top-ups, cancelling,
-// the spending limit and auto top-up, usage, the wallet and each bot's spending limits, and bank links.
 import type { Principal } from "@bots/core/auth";
 import {
 	accountAllows,
@@ -32,7 +30,6 @@ import type { Sql } from "@bots/ports";
 import type { Handlers, RouteDependencies } from "./index.ts";
 import { HttpError } from "./index.ts";
 
-/** What the billing routes run on: Stripe, bank data (when set up), the site's origin for Checkout's return. */
 export interface BillingRoutes {
 	payments: BotPaymentsConfig;
 	finance?: FinanceConfig;
@@ -64,7 +61,6 @@ export const BILLING_HANDLERS: Handlers = {
 			accountId: principal.accountId,
 			returnUrl: `${deps.billingRoutes.appOrigin}/settings/billing`,
 		}),
-	// Stripe first: the plan shows as ending only once Stripe will no longer charge for it.
 	cancelSubscription: async (deps, principal) => {
 		const customer = (await inAccount(deps, principal, (sql) => billingState(sql, principal.accountId))).stripeCustomer;
 		if (!customer) throw new HttpError(409, "no_plan", "there is no plan to cancel");
@@ -87,7 +83,6 @@ export const BILLING_HANDLERS: Handlers = {
 	setSpendingLimit: async (deps, principal, { limit }) => {
 		const names = await inAccount(deps, principal, async (sql) => {
 			await setSpendingLimit(sql, principal.accountId, limit === null ? null : Math.round(limit * 100));
-			// The shared computer, and each bot's own: a running one stops now when the next block cannot be had.
 			const { rows } = await sql.query<{ bot_id: string }>("SELECT bot_id FROM bot_settings WHERE value->>'privateComputer' = 'true'");
 			return [computerName(principal.accountId), ...rows.map((row) => computerName(principal.accountId, row.bot_id))];
 		});
@@ -141,7 +136,6 @@ export const BILLING_HANDLERS: Handlers = {
 		const finance = financeFor(deps);
 		const linked = await linkBank(finance, principal.accountId, publicToken);
 		if (linked === "insufficient") throw new HttpError(402, "insufficient", "not enough credit for the month's bank-link fee");
-		// The next month's fee is paid when it is due.
 		await armBankRenewal(finance, deps.billingRoutes.jobs, principal.accountId);
 		return financeView(finance, principal.accountId);
 	},

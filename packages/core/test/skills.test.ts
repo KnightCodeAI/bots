@@ -1,6 +1,3 @@
-// A skill's files and where they come from, the pure parts: paths inside the skill's folder, text or bytes, a GitHub
-// repository's skills read from its tree, and a plugin skill's files. Storing them is in
-// apps/api/test/skills.test.ts.
 import { expect, it } from "vitest";
 import { fetchPluginSkillFiles, partsOf } from "../src/connectors/plugin-index.ts";
 import { skillFolderFiles } from "../src/skills/github-import.ts";
@@ -18,7 +15,6 @@ it("keeps paths inside the skill's folder and SKILL.md as the steps", () => {
 	expect(textOf(PNG)).toBeUndefined();
 });
 
-/** A GitHub repository with two skills, one inside the other's folder, as the tree and raw endpoints serve it. */
 function fakeGitHub(asked: string[] = []) {
 	const files: Record<string, string | Uint8Array<ArrayBuffer>> = {
 		"skills/pdf/SKILL.md": "---\nname: pdf\ndescription: Fill PDF forms\n---\nRun scripts/fill.py on the form.",
@@ -50,10 +46,8 @@ it("previews a GitHub skill's files from the tree listing and brings them when i
 	const asked: string[] = [];
 	const preview = await importFromGitHub("https://github.com/acme/skills", fakeGitHub(asked));
 	const pdf = preview.find((draft) => draft.name === "pdf")!;
-	// The nested skill's files are its own; hidden files and dependency folders are left out.
 	expect(pdf.files?.map((file) => file.path)).toEqual(["assets/blank.pdf", "references/forms.md", "scripts/fill.py"]);
 	expect(preview.find((draft) => draft.name === "pdf-extra")?.files).toEqual([{ path: "notes.md", size: 11 }]);
-	// The preview reads only the SKILL.md files.
 	expect(asked.filter((url) => url.includes("raw.githubusercontent.com"))).toHaveLength(2);
 	const { skills, missing } = await fetchGitHubSkills("https://github.com/acme/skills", ["pdf"], fakeGitHub());
 	expect(missing).toBe(0);
@@ -67,7 +61,6 @@ it("previews a GitHub skill's files from the tree listing and brings them when i
 		{ path: "references/forms.md", content: "# Forms\n" },
 		{ path: "scripts/fill.py", content: "print('filled')\n" },
 	]);
-	// Only what a skill's folder can hold is listed.
 	expect(
 		skillFolderFiles("", [
 			{ path: "SKILL.md", type: "blob" },
@@ -109,7 +102,6 @@ it("lists a plugin skill's files when indexing and reads them when it is connect
 			return new Response("contents");
 		},
 	);
-	// Within the budget: one file read, one left behind.
 	expect(brought).toEqual({ uploads: [{ path: "ooxml.md", content: "contents" }], missing: 1 });
 	expect(asked).toEqual(["https://raw.githubusercontent.com/owner/market/HEAD/p/skills/docx/ooxml.md"]);
 });

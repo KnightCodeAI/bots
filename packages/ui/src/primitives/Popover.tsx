@@ -1,4 +1,3 @@
-// A floating panel anchored to a trigger, for pickers and inline forms.
 import { Popover as PopoverPrimitive } from "radix-ui";
 import type { ReactElement, ReactNode } from "react";
 import { cx } from "./cx.ts";
@@ -11,15 +10,12 @@ export interface PopoverProps {
 	onOpenChange?: (open: boolean) => void;
 	align?: "start" | "center" | "end";
 	side?: "top" | "right" | "bottom" | "left";
-	/** Gap between the trigger and the panel, in pixels. */
 	sideOffset?: number;
 	label?: string;
 	className?: string;
-	/** Where focus goes on open; the panel's first focusable element by default. */
 	onOpenAutoFocus?: (event: Event) => void;
 }
 
-/** A popover on the menu surface. */
 export function Popover({
 	trigger,
 	children,

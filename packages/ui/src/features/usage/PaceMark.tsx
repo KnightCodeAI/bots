@@ -1,5 +1,3 @@
-// The pace tick on a usage bar (see pace.ts): where use would be by now if it went evenly through the period. The
-// caption under the bar says the same in words when use is ahead of it.
 export function PaceMark({ percent, period }: { percent: number; period: "day" | "month" }) {
 	return (
 		<span

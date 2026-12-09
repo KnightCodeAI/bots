@@ -1,4 +1,3 @@
-// The smaller cards: a settings change with Undo, a request for a secret, and "Run setup".
 import type { Card } from "@bots/protocol";
 import type { SecretAnswer } from "../../../shared/cards.ts";
 import { Hash, KeyRound, Settings2, Wand2 } from "../../../primitives/icons/index.ts";
@@ -7,7 +6,6 @@ import { Button } from "../../../primitives/Button.tsx";
 import { Input } from "../../../primitives/Input.tsx";
 import { Checkbox } from "../../../primitives/Checkbox.tsx";
 
-/** A change the bot made to its own settings from chat, with Undo. */
 export function SettingsChangeCard({
 	card,
 	onUndo,
@@ -50,11 +48,6 @@ const hostOf = (origin: string) => {
 	}
 };
 
-/**
- * The bot asks for a secret; it is typed here, shown its site first, and never appears in the chat. A sign-in is a
- * form (username and password), with the logins already saved for the site to pick from and a way to sign in on the
- * bot's screen by hand; a one-time code goes straight into the page and is gone when the task ends.
- */
 export function SecretRequestCard({
 	card,
 	onAnswer,
@@ -161,7 +154,6 @@ export function SecretRequestCard({
 	);
 }
 
-/** An imported bot's setup skill, run only when the user presses the button. */
 export function RunSetupCard({ card, onRun }: { card: Extract<Card, { type: "run-setup" }>; onRun: () => void }) {
 	return (
 		<div className="kb-msg-card" role="group" aria-label="Run setup">

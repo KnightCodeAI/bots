@@ -1,10 +1,3 @@
-// Files for app tools: a tool parameter the provider marks `file_uploadable` (a Drive upload, an email attachment)
-// takes a file from the bot's library, given by its id. The provider's own shape for it ({ name, mimetype, s3key }) names
-// an upload only the provider can issue, so the bot is never offered it. When the bot calls the tool the file is pinned
-// (its name, type, size and SHA-256) before the approval gate, so the owner approves that file and no other; when the
-// action runs, the file is read again, checked against the pin and uploaded, and the provider's reference replaces it.
-
-/** A file in the bot's library, as an app tool may use it. */
 export interface LibraryFile {
 	id: string;
 	name: string;
@@ -12,10 +5,8 @@ export interface LibraryFile {
 	bytes: Uint8Array;
 }
 
-/** The library file with this id when the bot may use it (the owner's attachment, or the bot's own file). */
 export type ReadLibraryFile = (id: string) => Promise<LibraryFile | undefined>;
 
-/** A library file fixed at the moment the bot asked: what the owner approves and what is sent. */
 export interface PinnedFile {
 	file: string;
 	name: string;
@@ -24,10 +15,8 @@ export interface PinnedFile {
 	sha256: string;
 }
 
-/** Uploads a file for one tool; the provider's reference to it. */
 export type UploadFile = (file: LibraryFile) => Promise<Record<string, unknown>>;
 
-/** The largest file an app tool takes (the provider's limit). */
 export const APP_FILE_MAX = 15 * 1024 * 1024;
 
 const SLOT_HINT = 'A file from the library: {"file": "<its id>"}, an attachment the owner sent or a file you shared.';
@@ -36,7 +25,6 @@ type Node = Record<string, unknown>;
 const isNode = (value: unknown): value is Node => typeof value === "object" && value !== null && !Array.isArray(value);
 const isSlot = (schema: Node) => schema.file_uploadable === true;
 
-/** The schema with each file parameter taking a library file instead of the provider's upload reference. */
 export function fileSlotSchemas(schema: unknown): unknown {
 	if (Array.isArray(schema)) return schema.map(fileSlotSchemas);
 	if (!isNode(schema)) return schema;
@@ -53,14 +41,12 @@ export function fileSlotSchemas(schema: unknown): unknown {
 	return Object.fromEntries(Object.entries(schema).map(([key, value]) => [key, fileSlotSchemas(value)]));
 }
 
-/** Whether the schema has a file parameter anywhere. */
 export function hasFileSlots(schema: unknown): boolean {
 	if (Array.isArray(schema)) return schema.some(hasFileSlots);
 	if (!isNode(schema)) return false;
 	return isSlot(schema) || Object.values(schema).some(hasFileSlots);
 }
 
-/** Each file parameter's value in `value`, mapped by `fn`, following the tool's original schema. */
 async function mapSlots(schema: unknown, value: unknown, fn: (value: unknown) => Promise<unknown>): Promise<unknown> {
 	if (!isNode(schema) || value === undefined || value === null) return value;
 	if (isSlot(schema)) return fn(value);
@@ -92,8 +78,6 @@ async function sha256(bytes: Uint8Array): Promise<string> {
 const idOf = (value: unknown): string | undefined =>
 	isNode(value) && typeof value.file === "string" && value.file.trim() ? value.file.trim() : undefined;
 
-/** The arguments with each library file pinned; throws, saying what to give, when a file is missing or unusable. */
-/** Whether `args` sets any of the tool's file parameters: a send without its optional attachment sets none. */
 export async function givesFiles(schema: unknown, args: Record<string, unknown>): Promise<boolean> {
 	let found = false;
 	await mapSlots(schema, args, async (value) => {
@@ -129,7 +113,6 @@ export async function pinFiles(
 	})) as Record<string, unknown>;
 }
 
-/** The files pinned anywhere in `args`, in order. */
 export function pinnedFiles(args: unknown): PinnedFile[] {
 	if (Array.isArray(args)) return args.flatMap(pinnedFiles);
 	if (!isNode(args)) return [];
@@ -138,10 +121,6 @@ export function pinnedFiles(args: unknown): PinnedFile[] {
 	return Object.values(args).flatMap(pinnedFiles);
 }
 
-/**
- * The arguments with each pinned file uploaded and replaced by the provider's reference. A file that changed or went
- * since it was pinned stops the action: the owner approved that file, not whatever has its id now.
- */
 export async function uploadFiles(
 	schema: unknown,
 	args: Record<string, unknown>,

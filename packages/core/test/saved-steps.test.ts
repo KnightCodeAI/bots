@@ -26,7 +26,6 @@ describe("saved steps", () => {
 			{ ref: "101", do: "type", text: "march" },
 			result("URL: https://bank.example/\n(The page did not change.)"),
 		);
-		// The step's word that nothing changed keeps what the page showed.
 		recorder.record(
 			"browser_act",
 			{ ref: "102", do: "click" },
@@ -35,7 +34,6 @@ describe("saved steps", () => {
 			),
 		);
 		recorder.record("browser_act", { ref: "150", do: "click" }, result("URL: https://bank.example/"));
-		// A failed step, or one on a ref it never saw, is not kept.
 		recorder.record("browser_act", { ref: "104", do: "click" }, result("No such element", true));
 		recorder.record("browser_act", { ref: "999", do: "click" }, result("URL: https://bank.example/"));
 		recorder.record("browser_act", { ref: "104", do: "type", text: "hunter2" }, result("URL: https://bank.example/"));
@@ -115,7 +113,6 @@ describe("saved steps", () => {
 			["browser_act", "502", undefined],
 		]);
 
-		// A page that no longer has the element: one look at the whole page, then the replay stops there.
 		calls.length = 0;
 		recorder.clear();
 		recorder.record("browser_navigate", { url: "https://bank.example/" }, result(view(100)));
@@ -142,7 +139,6 @@ describe("saved steps", () => {
 		});
 		expect(calls.map((call) => call.tool)).toEqual(["browser_navigate", "browser_snapshot"]);
 
-		// A typed secret: the replay pauses before it, naming the field's ref now; from the next step it goes on.
 		calls.length = 0;
 		recorder.clear();
 		recorder.record("browser_navigate", { url: "https://bank.example/" }, result(view(100)));
@@ -163,7 +159,6 @@ describe("saved steps", () => {
 		calls.length = 0;
 		const rest = await replaySteps(signIn, {}, tools, 3);
 		expect(rest).toMatchObject({ ok: true, ran: 1 });
-		// From a later step, the page is looked at once to find the element.
 		expect(calls.map((call) => [call.tool, call.args.ref])).toEqual([
 			["browser_snapshot", undefined],
 			["browser_act", "502"],

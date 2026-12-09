@@ -1,5 +1,3 @@
-// Chart pictures for chat apps that cannot draw a chart block: the PNG drawn with resvg in the bundled font, a reply's
-// charts as pictures or text, and Slack's three-step upload. Slack's Web API is a local server.
 import { createServer, type Server } from "node:http";
 import { afterEach, expect, it } from "vitest";
 import { chartPng, replyWithCharts } from "../src/channels/charts.ts";
@@ -22,7 +20,6 @@ it("draws the chart to a PNG, with its words drawn in the bundled font", async (
 	const png = await chartPng(bar);
 	expect(size(png)).toMatchObject({ signature: [0x89, 0x50, 0x4e, 0x47], width: 1120 });
 	expect(size(png).height).toBeGreaterThan(400);
-	// The same chart with another title is another picture: text is really drawn, not skipped for want of a font.
 	const other = await chartPng({ ...bar, title: "Salez" });
 	expect(other.length).toBeGreaterThan(2_000);
 	expect(Buffer.from(other).equals(Buffer.from(png))).toBe(false);
@@ -35,7 +32,6 @@ it("turns a reply's charts into pictures, and into text when they cannot be draw
 	expect(reply.text).toBe("Here:\n\n[Chart: Sales]\n\nAnd:\n\nबिक्री\nJan: 3\nFeb: 5");
 	expect(reply.images).toMatchObject([{ name: "chart-1.png", alt: "Sales", fallback: "Sales\nJan: 3\nFeb: 5" }]);
 	expect(await replyWithCharts("No charts here.")).toEqual({ text: "No charts here.", images: [] });
-	// A chat app shows the picture with its title, so the text does not name it again.
 	expect((await replyWithCharts(`Here:\n\n${block(bar)}\n\nDone.`, false)).text).toBe("Here:\n\nDone.");
 });
 
@@ -56,7 +52,6 @@ it("uploads a chart to Slack in its three steps, and posts the data when the app
 			const path = request.url ?? "";
 			const json = (value: unknown) =>
 				response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(value));
-			// Slack's Web API reads JSON or a form; the upload URL takes the file's bytes.
 			calls.push(`${path.replace("/api/", "")} ${path === "/up/1" ? `<${body.length} bytes>` : body.toString()}`);
 			if (path === "/api/chat.postMessage") return json({ ok: true, ts: "1.1" });
 			if (path === "/api/files.getUploadURLExternal")

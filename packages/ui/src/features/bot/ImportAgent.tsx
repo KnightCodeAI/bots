@@ -1,7 +1,3 @@
-// Import an agent from another app: copy a prompt to the old assistant, paste its answer (or pick the file it made),
-// or pick an OpenClaw or Hermes folder (or a zip of one), review every item, then create. Only pasted or picked
-// text is read, on this device; nothing is fetched from anywhere. A team file (several bots and their group chats) gets
-// its own review and adds them all at once.
 import { isTeamFile, parseRecipe, parseTeamFile, type Recipe, type TeamFile } from "@bots/protocol";
 import { Check, Copy, FileUp, FolderUp } from "../../primitives/icons/index.ts";
 import { type ReactNode, useRef, useState } from "react";
@@ -22,7 +18,6 @@ import { describeError } from "./CreateBot.tsx";
 import { cleanRecipe, defaultSelection, RecipePreview, type RecipeSelection } from "./RecipePreview.tsx";
 import { TeamPreview } from "./TeamPreview.tsx";
 
-/** The prompt the user sends to the assistant they are leaving. It asks for exactly the recipe format. */
 export const COPY_PROMPT = `I'm moving you to KnightCode Bots. Write yourself out as one JSON block in exactly this shape, and nothing else:
 
 {
@@ -36,13 +31,11 @@ export const COPY_PROMPT = `I'm moving you to KnightCode Bots. Write yourself ou
 
 Include every routine, skill and connected app you have, and everything you remember about me, one fact per memory entry. Give a routine's "schedule" only when it runs on a schedule, in that routine's own time zone; leave it out otherwise. Leave out passwords, keys, tokens and anything else secret. Leave out "gettingStarted" if there is no setup skill.`;
 
-/** The first JSON object in `text`, unwrapping a fenced code block if the answer came in one. */
 export function extractJson(text: string): string {
 	const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(text);
 	return (fenced ? fenced[1]! : text).trim();
 }
 
-/** The import view of the create dialog; it brings its own footer. */
 export function ImportAgent({ tabs, onCancel }: { tabs: ReactNode; onCancel: () => void }) {
 	const store = useStore();
 	const toast = useToast();
@@ -55,13 +48,10 @@ export function ImportAgent({ tabs, onCancel }: { tabs: ReactNode; onCancel: () 
 	const [busy, setBusy] = useState(false);
 	const file = useRef<HTMLInputElement>(null);
 	const folder = useRef<HTMLInputElement>(null);
-	// What a picked folder or zip held, for the note above the preview.
 	const [found, setFound] = useState<FolderImport & { name: string }>();
-	// A team file, and which of its bots are ticked.
 	const [team, setTeam] = useState<TeamFile>();
 	const [teamBots, setTeamBots] = useState<number[]>([]);
 
-	/** A picked folder or zip: read here, turned into a recipe, and shown in the same preview. */
 	const readAgent = async (work: Promise<ReadAgent>) => {
 		try {
 			const picked = await work;
@@ -77,7 +67,6 @@ export function ImportAgent({ tabs, onCancel }: { tabs: ReactNode; onCancel: () 
 			setSelection(defaultSelection(next.recipe));
 			setFound({ ...next, name: picked.name });
 			setProblem(undefined);
-			// Their own agent's folder: its memory is about them.
 			setOwn(true);
 		} catch (cause) {
 			setProblem(cause instanceof Error ? cause.message : "That could not be read.");
@@ -92,7 +81,6 @@ export function ImportAgent({ tabs, onCancel }: { tabs: ReactNode; onCancel: () 
 			setProblem(undefined);
 			return;
 		}
-		// A shared team's link: read through the server, then the same review.
 		if (/^https?:\/\/\S+$/i.test(value.trim())) {
 			setRecipe(undefined);
 			setProblem(undefined);
@@ -109,7 +97,6 @@ export function ImportAgent({ tabs, onCancel }: { tabs: ReactNode; onCancel: () 
 				);
 			return;
 		}
-		// A team file: its own review.
 		let json: unknown;
 		try {
 			json = JSON.parse(extractJson(value));
@@ -220,7 +207,6 @@ export function ImportAgent({ tabs, onCancel }: { tabs: ReactNode; onCancel: () 
 					<input
 						ref={(node) => {
 							folder.current = node;
-							// Not a React prop: it makes the picker choose a folder.
 							node?.setAttribute("webkitdirectory", "");
 						}}
 						type="file"

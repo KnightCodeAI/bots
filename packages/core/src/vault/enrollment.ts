@@ -1,11 +1,8 @@
-// "Connect to KnightCode Bots": the desktop app runs a fresh sign-in per provider and hands the cloud the result with a
-// one-time enrollment token: good for ten minutes, for one provider, used once.
 import type { Sql } from "@bots/ports";
 import { randomToken, sha256 } from "../auth/util.ts";
 
 const ENROLLMENT_TTL_MS = 10 * 60 * 1000;
 
-/** A new token for `provider`. Runs in the account's scope. */
 export async function beginEnrollment(
 	sql: Sql,
 	accountId: string,
@@ -23,7 +20,6 @@ export async function beginEnrollment(
 	return { token, expiresAt };
 }
 
-/** The provider the token was issued for, spending the token; undefined for an unknown, used or expired one. */
 export async function spendEnrollment(sql: Sql, token: string): Promise<string | undefined> {
 	const { rows } = await sql.query<{ provider: string; expires_at: string }>(
 		"DELETE FROM enrollments WHERE token_hash = $1 RETURNING provider, expires_at",

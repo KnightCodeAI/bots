@@ -1,14 +1,6 @@
-// GraphQL servers: an endpoint's schema, read by introspection, becomes a server
-// whose tools are its root fields. A Query field is a read; a Mutation field is a write, so it asks first as any app
-// write does. A tool's input is the field's arguments; what it returns is a fixed selection of the result's scalar
-// fields, two levels deep, so a call never asks for the whole graph.
 import { destroysByName } from "@bots/protocol";
 import type { ServerTool } from "./mcp-servers.ts";
 
-/**
- * The introspection query a check sends, reading type references `levels` deep. Gateways limit a query's depth (one
- * public endpoint refuses past 7), so a check asks with 3 levels and then 2; a reference cut short is then unknown.
- */
 export function introspection(levels: number): string {
 	let ref = "kind name";
 	for (let level = 0; level < levels; level++) ref = `kind name ofType { ${ref} }`;
@@ -27,7 +19,6 @@ export function introspection(levels: number): string {
 fragment Ref on __Type { ${ref} }`;
 }
 
-/** Whether a type reference was cut short by the introspection's depth: a wrapper with nothing inside. */
 const cutShort = (ref: Ref): boolean =>
 	ref.kind === "NON_NULL" || ref.kind === "LIST" ? !ref.ofType || cutShort(ref.ofType) : false;
 
@@ -46,7 +37,6 @@ const TOOLS_MAX = 200;
 const SELECTION_MAX = 2_000;
 const INPUT_DEPTH = 3;
 
-/** The schema's root fields as tools, each carrying the document it sends; throws when the answer is not a schema. */
 export function importGraphql(answer: unknown): ServerTool[] {
 	const schema = (answer as { data?: { __schema?: unknown } } | undefined)?.data?.__schema as
 		{ queryType?: { name: string } | null; mutationType?: { name: string } | null; types?: FullType[] } | undefined;
@@ -65,7 +55,6 @@ export function importGraphql(answer: unknown): ServerTool[] {
 		for (const field of (root ? types.get(root)?.fields : undefined) ?? []) {
 			if (tools.length >= TOOLS_MAX || field.name.startsWith("__")) continue;
 			const args = field.args ?? [];
-			// An argument whose type was cut short cannot be declared: the field is left out rather than sent wrong.
 			if (args.some((arg) => cutShort(arg.type))) continue;
 			const properties = Object.fromEntries(
 				args.map((arg) => [arg.name, describe(inputSchema(arg.type, types, 0), arg.description)]),
@@ -96,14 +85,12 @@ export function importGraphql(answer: unknown): ServerTool[] {
 const describe = (schema: Record<string, unknown>, description?: string | null) =>
 	description ? { ...schema, description: description.slice(0, 500) } : schema;
 
-/** A type reference as GraphQL writes it: `[ID!]!`. */
 function typeText(ref: Ref): string {
 	if (ref.kind === "NON_NULL") return `${typeText(ref.ofType!)}!`;
 	if (ref.kind === "LIST") return `[${typeText(ref.ofType!)}]`;
 	return ref.name ?? "String";
 }
 
-/** An argument's JSON schema: scalars, enums, lists and input objects (to a depth). */
 function inputSchema(ref: Ref, types: Map<string, FullType>, depth: number): Record<string, unknown> {
 	if (ref.kind === "NON_NULL") return inputSchema(ref.ofType!, types, depth);
 	if (ref.kind === "LIST") return { type: "array", items: inputSchema(ref.ofType!, types, depth) };
@@ -136,14 +123,12 @@ function inputSchema(ref: Ref, types: Map<string, FullType>, depth: number): Rec
 const named = (ref: Ref): Ref =>
 	ref.ofType && (ref.kind === "NON_NULL" || ref.kind === "LIST") ? named(ref.ofType) : ref;
 
-/** `{ a b c { d } }` for an object result: its scalar fields, and its object fields' scalars one level down. */
 function selectionOf(ref: Ref, types: Map<string, FullType>, depth: number): string {
 	const base = named(ref);
 	if (base.kind !== "OBJECT" && base.kind !== "INTERFACE") return "";
 	const fields = base.name ? (types.get(base.name)?.fields ?? []) : [];
 	const parts: string[] = [];
 	for (const field of fields) {
-		// A field that needs arguments cannot be selected without them.
 		if (field.args?.some((arg) => arg.type.kind === "NON_NULL")) continue;
 		const kind = named(field.type).kind;
 		if (kind === "SCALAR" || kind === "ENUM") parts.push(field.name);
@@ -152,7 +137,6 @@ function selectionOf(ref: Ref, types: Map<string, FullType>, depth: number): str
 			if (inner) parts.push(`${field.name} ${inner}`);
 		}
 	}
-	// An object with nothing selectable still needs a selection: its type name.
 	const text = `{ ${parts.length ? parts.join(" ") : "__typename"} }`;
 	return text.length > SELECTION_MAX
 		? `{ ${parts.filter((part) => !part.includes("{")).join(" ") || "__typename"} }`

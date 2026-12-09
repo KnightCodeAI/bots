@@ -1,4 +1,3 @@
-// The API's health endpoints, against a real Postgres (the readiness cases skip without BOTS_TEST_DATABASE_URL).
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { databasePackageDir, migrationFolders } from "@bots/db";
@@ -31,7 +30,6 @@ describe.skipIf(!testServerUrl)("readyz", () => {
 	beforeAll(async () => {
 		const migrated = await createTestDatabase();
 		const bare = await createTestDatabase();
-		// An unmigrated database: the migration history table dropped.
 		const owner = new pg.Client({ connectionString: bare.ownerUrl });
 		await owner.connect();
 		await owner.query("DROP TABLE _prisma_migrations");

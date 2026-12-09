@@ -1,4 +1,3 @@
-// An image from the user's file store, by file id; the page holds no URL of its own.
 import type { PageBlock } from "@bots/protocol";
 import { useResource } from "../../../client/store.ts";
 

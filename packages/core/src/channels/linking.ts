@@ -1,14 +1,8 @@
-// Linking a chat to an account: the user gets a code in Settings and sends it to the KnightCode Bots Telegram bot (or
-// mentions the Slack app with it) within ten minutes. Codes are single-use and stored hashed. Slack DMs are linked from
-// Settings ("Link DMs"). A link makes the chat the account's: each message goes to the bot it is for (router.ts),
-// unless the owner pinned the chat to one bot. Issuing runs in the account's scope; consuming and routing run in the
-// system scope, since a webhook does not know the account until the row says.
 import type { Sql } from "@bots/ports";
 import { sha256 } from "../auth/util.ts";
 import type { ChannelId, StoredLink } from "./contract.ts";
 
 const CODE_TTL_MS = 10 * 60_000;
-/** No 0/O or 1/I: the code is read off a screen and typed. */
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 export async function issueLinkCode(
@@ -28,7 +22,6 @@ export async function issueLinkCode(
 	return { code, expiresAt };
 }
 
-/** Links `externalChat` with a code sent from it: once, within ten minutes. Undefined for anything else. */
 export async function consumeLinkCode(
 	sql: Sql,
 	input: { channel: ChannelId; code: string; externalChat: string; group?: boolean },
@@ -52,7 +45,6 @@ export async function consumeLinkCode(
 	});
 }
 
-/** Links a chat to an account (pinned to a bot when `link.botId` is set); linking it again starts it afresh. */
 export async function setLink(sql: Sql, link: StoredLink, now = Date.now()): Promise<StoredLink> {
 	await sql.query(
 		"INSERT INTO channel_links (channel, external_chat, account_id, bot_id, mode, created_at) VALUES ($1, $2, $3, $4, $5, $6) " +
@@ -93,7 +85,6 @@ export async function linkFor(sql: Sql, channel: ChannelId, externalChat: string
 		: undefined;
 }
 
-/** A routed chat was just talking to `botId`. */
 export async function noteRouted(
 	sql: Sql,
 	channel: ChannelId,
@@ -107,7 +98,6 @@ export async function noteRouted(
 	);
 }
 
-/** The Slack user who installed the app in `team` for the account; undefined when the account did not install it. */
 export async function slackInstaller(
 	sql: Sql,
 	team: string,

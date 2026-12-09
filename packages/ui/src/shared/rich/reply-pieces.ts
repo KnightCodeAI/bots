@@ -1,6 +1,3 @@
-// A bot's reply as the transcript lays it out: its words in bubbles, and each answer card and table on its own between
-// them, in order. A table in a bubble is squeezed to the bubble's width and boxed inside its fill; on its own it is a
-// card as wide as its columns need, up to the transcript's.
 import { type AnswerCard, parseAnswerCard } from "@bots/protocol";
 
 export type ReplyPiece = { text: string } | { card: AnswerCard } | { table: string };
@@ -10,8 +7,6 @@ const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 const PIPE_ROW = /^ {0,3}\|/;
 const DELIMITER_ROW = /^ {0,3}\|?(?: *:?-+:? *\|)+(?: *:?-+:? *)?$/;
 
-/** A reply cut at its answer cards (complete ```card blocks that parse) and its tables. A reply with neither is one
- * piece of text. */
 export function splitReply(text: string): ReplyPiece[] {
 	const pieces: ReplyPiece[] = [];
 	let rest = 0;
@@ -26,10 +21,6 @@ export function splitReply(text: string): ReplyPiece[] {
 	return pieces.length ? pieces : [{ text }];
 }
 
-/**
- * Prose and the tables in it. A table starts at a line opening with "|" that a delimiter row follows, and runs while
- * lines open with "|"; nothing inside a code fence counts. Blank prose between two pieces is dropped.
- */
 export function splitTables(text: string): ReplyPiece[] {
 	const lines = text.split(/\r?\n/);
 	const pieces: ReplyPiece[] = [];
@@ -44,7 +35,6 @@ export function splitTables(text: string): ReplyPiece[] {
 		const line = lines[index]!;
 		const marker = FENCE.exec(line)?.[1];
 		if (fence) {
-			// A fence closes on a bare line of the same character, at least as long as the one that opened it.
 			if (marker && marker[0] === fence[0] && marker.length >= fence.length && line.trim() === marker) fence = null;
 			prose.push(line);
 			continue;
@@ -68,8 +58,6 @@ export function splitTables(text: string): ReplyPiece[] {
 	return pieces;
 }
 
-// One to three emoji and nothing else (skin tones, flags, joiners and keycaps included): drawn large, with no bubble.
-// Joiners, variation selectors and keycaps are matched one code point at a time on purpose.
 const EMOJI_RUN =
 	/^(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|[\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}\u{200D}\u{FE0F}\u{20E3}])+$/u;
 

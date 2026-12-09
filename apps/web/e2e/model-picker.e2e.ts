@@ -1,5 +1,3 @@
-// The model picker: a rail of provider marks and Favorites beside a search over every provider, a thinking column, and
-// stars kept on the account; sign-ins wear a badge. Runs on a world with several providers, the same model id under two of them, and a local server.
 import { defaultSeed, type FakeSeed } from "@bots/protocol";
 import type { Page } from "@playwright/test";
 import { expect, REAL, test } from "./fixtures.ts";
@@ -14,21 +12,17 @@ function pickerWorld(seed: FakeSeed) {
 	];
 }
 
-/** Opens `url` on the picker world, changed further by `change`. */
 async function open(page: Page, url: string, change?: (seed: FakeSeed) => void) {
 	const seed = defaultSeed();
 	pickerWorld(seed);
 	change?.(seed);
-	// The client takes letters and hyphens only.
 	const name = `picker-${Array.from({ length: 8 }, () => String.fromCharCode(97 + Math.floor(Math.random() * 26))).join("")}`;
 	await page.route(`**/__seed/${name}.json`, (route) => route.fulfill({ json: seed }));
 	await page.goto(`${url}${url.includes("?") ? "&" : "?"}seed=${name}`);
 }
 
-/** Moves within the app without reloading it, so the fake's state stays. */
 const go = (page: Page, path: string) =>
 	page.evaluate((to) => {
-		// As the app navigates: the path in the address, its query (and the session's seed) in the history entry.
 		const target = new URL(to, location.origin);
 		const view = new URLSearchParams((history.state as { kbView?: string } | null)?.kbView ?? "");
 		const next = new URLSearchParams(target.search);
@@ -66,7 +60,6 @@ test("tells the same model id apart by provider and moves the thinking level ove
 	await trigger(page).click();
 	await tab(page, "Other Provider").click();
 	await rows(page).filter({ hasText: "Fake Model" }).click();
-	// Same id, other provider: chosen, and High carries over since it offers High.
 	await expect(trigger(page)).toHaveText(/Fake Model · High/);
 	await expect(panel(page).getByRole("radiogroup", { name: "Thinking" }).getByRole("radio")).toHaveText(["Low", "High"]);
 	await expect(rows(page).first()).toHaveAttribute("aria-selected", "true");
@@ -82,7 +75,6 @@ test("falls back to the new model's first level, and closes on a model without l
 	await trigger(page).click();
 	await tab(page, "Other Provider").click();
 	await rows(page).click();
-	// Medium is not offered there: its first level.
 	await expect(trigger(page)).toHaveText(/Fake Model · Low/);
 	await tab(page, "Desk").click();
 	await rows(page).click();
@@ -101,7 +93,6 @@ test("searches every provider, picks with the keyboard, and says when nothing ma
 	await expect(rows(page).nth(1)).toHaveAttribute("data-highlighted", "");
 	await expect(search(page)).toHaveAttribute("aria-activedescendant", (await rows(page).nth(1).getAttribute("id"))!);
 	await page.keyboard.press("Enter");
-	// The other provider has no Medium: its first level.
 	await expect(trigger(page)).toHaveText("Fake Model · Low");
 	await page.keyboard.press("Escape");
 	await trigger(page).click();
@@ -142,7 +133,6 @@ test("stars models on the account: Favorites opens first, in every picker, until
 	await expect(rows(page)).toHaveText([/Claude Sonnet.*Anthropic/]);
 	await page.keyboard.press("Escape");
 
-	// Another picker, elsewhere in the app, shares them.
 	await go(page, "/settings/account");
 	await trigger(page, "Model for new bots").click();
 	await expect(tab(page, "Favorites")).toHaveAttribute("aria-selected", "true");
@@ -203,7 +193,6 @@ test("with one provider the rail shows it beside Favorites", async ({ page }) =>
 
 test("settings pickers keep their own choices: none, the reviewer, and the filtered lists", async ({ page }) => {
 	await open(page, "/settings/approvals");
-	// The reviewer stores no thinking level: no thinking column.
 	await trigger(page, "Reviewer model").click();
 	await expect(panel(page).getByRole("radiogroup")).toHaveCount(0);
 	await tab(page, "Anthropic").click();
@@ -218,7 +207,6 @@ test("settings pickers keep their own choices: none, the reviewer, and the filte
 	await panel(page).getByRole("option", { name: "None" }).click();
 	await expect(trigger(page, "Backup reviewer")).toHaveText("None");
 
-	// Coding runs only offer providers the account signed in to (the fake: Anthropic), and "each bot's own".
 	await go(page, "/settings/coding");
 	await trigger(page, "Model for coding runs").click();
 	await expect(panel(page).getByRole("tab")).toHaveText(["Favorites", "Anthropic", "Connect a provider"]);
@@ -239,7 +227,6 @@ test("backup models offer only the models not already in the list", async ({ pag
 	await rows(page).click();
 	await expect(page.getByRole("button", { name: "Move Claude Sonnet up" })).toBeVisible();
 	await add.click();
-	// Anthropic had only that model: its tab goes, and searching finds it no more.
 	await expect(tab(page, "Anthropic")).toHaveCount(0);
 	await page.keyboard.type("claude");
 	await expect(rows(page)).toHaveCount(0);
@@ -271,19 +258,15 @@ test("a sign-in wears a badge on the provider's mark, so it stands apart from th
 	await trigger(page).click();
 	const key = tab(page, "OpenAI");
 	const signIn = tab(page, "OpenAI Codex, signed in");
-	// One logo for both, the badge only on the sign-in.
 	const logo = async (locator: typeof key) => locator.locator("svg path").first().getAttribute("d");
 	expect(await logo(key)).toBeTruthy();
 	expect(await logo(key)).toBe(await logo(signIn));
 	await expect(key.locator("[data-sign-in]")).toHaveCount(0);
 	await expect(signIn.locator("[data-sign-in]")).toHaveCount(1);
-	// A provider without a logo shows its initial, a server on this computer a screen.
 	await expect(tab(page, "Fake Provider").locator(".kb-provider-mark__initial")).toHaveAttribute("data-initial", "F");
 	await expect(tab(page, "Desk").locator("svg.kb-icon-monitor")).toHaveCount(1);
-	// Hovering names the provider.
 	await signIn.hover();
 	await expect(page.getByRole("tooltip")).toHaveText(/OpenAI Codex · signed in/);
-	// Mixed rows show the mark too, and read out which is which.
 	await page.keyboard.type("gpt");
 	await expect(rows(page)).toHaveText([/^GPT-5OpenAI$/, /^GPT-5OpenAI Codex, signed in$/]);
 	await expect(rows(page).nth(1).locator("[data-sign-in]")).toHaveCount(1);
@@ -373,7 +356,6 @@ for (const place of [
 		});
 		await trigger(page, place.label).last().click();
 		const list = panel(page).getByRole("listbox");
-		// The list is shorter than its rows, and its own box scrolls.
 		const { clientHeight, scrollHeight } = await list.evaluate((el) => ({ clientHeight: el.clientHeight, scrollHeight: el.scrollHeight }));
 		expect(scrollHeight).toBeGreaterThan(clientHeight);
 		await list.hover();
@@ -385,7 +367,6 @@ for (const place of [
 test("a bot's picker gives the model to all bots when asked, and lists providers to connect", async ({ page }) => {
 	await open(page, "/bots/reviewer?pane=details");
 	await trigger(page).click();
-	// Providers not connected yet, under Connect, each with the way to connect it.
 	await tab(page, "Connect a provider").click();
 	const row = panel(page).locator(".kb-model-picker__connect", { hasText: "Fake Subscription" });
 	await expect(row).toContainText("Needs reconnecting");

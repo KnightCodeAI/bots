@@ -1,19 +1,13 @@
-// A notice about this chat as a thin strip above the message box, not a pop-up: the connection dropping ("Couldn't
-// reach the server"), or what just happened here (a pin, an approval that expired). It goes by itself after a moment,
-// or with its close button; the connection's stays until the app is back.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CircleAlert, CircleCheck, Info, X } from "../../primitives/icons/index.ts";
 import type { ToastMessage } from "../../primitives/Toast.tsx";
 import { useStore } from "../../client/store.ts";
 
-/** How long a notice stays, and how long the connection may be gone before the strip says so. */
 const NOTICE_MS = 5_000;
 const OFFLINE_GRACE_MS = 1_500;
 
-/** As a toast is given (its bot and mood are not shown in the strip). */
 export type ChatNoticeMessage = ToastMessage;
 
-/** The notice shown now, the way to show one, and whether the connection is gone. */
 export function useChatNotice() {
 	const store = useStore();
 	const [notice, setNotice] = useState<ChatNoticeMessage & { at: number }>();

@@ -1,4 +1,3 @@
-// apps/web/e2e/settings.e2e.ts
 import { expect, test } from "./fixtures.ts";
 import { compareToReference } from "./reference/compare.ts";
 test("billing enforces the $5 minimum and shows the fee", async ({ page }) => {
@@ -11,13 +10,11 @@ test("vault never shows values and the bots' one email address is human-friendly
 	await page.goto("/settings/vault");
 	await expect(page.getByTestId("vault-value")).toHaveCount(0);
 	await page.goto("/settings/channels");
-	// One address per account, the owner's handle: every bot sends from it under its own name.
 	await expect(page.getByText(/^[a-z0-9-]{3,20}@bots\.knightcode\.dev$/)).toBeVisible();
 });
 test("onboarding checklist items disappear when done", async ({ page }) => {
 	await page.goto("/?onboarding=1");
 	await expect(page.getByRole("list", { name: "Get started" }).getByRole("listitem")).toHaveCount(5);
-	// KnightCode's own baseline of the checklist (the reference has no onboarding screen).
 	await expect(page.getByRole("list", { name: "Get started" })).toHaveScreenshot("onboarding-checklist.png");
 });
 for (const screen of ["settings-account", "settings-approvals", "settings-vault", "settings-payments", "settings-channels", "settings-billing", "onboarding"])
@@ -26,7 +23,6 @@ for (const screen of ["settings-account", "settings-approvals", "settings-vault"
 test("General holds how bots talk to you and how the chat works on this device", async ({ page }) => {
 	await page.goto("/settings/account");
 	const dialog = page.getByRole("dialog");
-	// The plan lives on Usage now, not at the top of General.
 	await expect(dialog.getByText("How bots talk to you")).toBeVisible();
 	await dialog.getByRole("combobox", { name: "Talking style" }).click();
 	await page.getByRole("option", { name: "Casual" }).click();

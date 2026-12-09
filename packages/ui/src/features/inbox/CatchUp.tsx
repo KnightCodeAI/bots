@@ -1,5 +1,3 @@
-// "While you were away": after four hours or more with no activity, the first screen says what finished, what is
-// waiting and what failed across bots, each linking to its place. Shown only when something happened.
 import type { CatchUp as CatchUpData, InboxItem } from "@bots/protocol";
 import { Button } from "../../primitives/Button.tsx";
 import { navigate } from "../../framework/routes.ts";
@@ -9,14 +7,12 @@ import { KIND_LABELS } from "./Inbox.tsx";
 const AWAY_MS = 4 * 3_600_000;
 const LAST_ACTIVE = "kb.lastActive";
 
-/** How long the user was away: `?away=5h` (for previews), else since the last activity this browser saw. */
 export function awayFor(param: string | null, now = Date.now(), last = readLastActive()): number {
 	const match = param ? /^(\d+(?:\.\d+)?)(m|h|d)$/.exec(param) : null;
 	if (match) return Number(match[1]) * { m: 60_000, h: 3_600_000, d: 86_400_000 }[match[2] as "m" | "h" | "d"];
 	return last === undefined ? 0 : now - last;
 }
 
-/** True when the gap is long enough for a catch-up. */
 export const isAway = (ms: number) => ms >= AWAY_MS;
 
 function readLastActive(): number | undefined {
@@ -28,17 +24,13 @@ function readLastActive(): number | undefined {
 	}
 }
 
-/** Records activity; called on interaction, at most once a minute. */
 export function markActive(now = Date.now()): void {
 	try {
 		const last = readLastActive();
 		if (!last || now - last > 60_000) localStorage.setItem(LAST_ACTIVE, String(now));
-	} catch {
-		// Storage may be unavailable (private windows); the catch-up then waits for ?away.
-	}
+	} catch {}
 }
 
-/** The catch-up screen. */
 export function CatchUp({ catchUp, onDone }: { catchUp: CatchUpData; onDone: () => void }) {
 	const { data } = useBots();
 	const name = (item: InboxItem) => data?.bots.find((b) => b.id === item.botId)?.name ?? "A bot";

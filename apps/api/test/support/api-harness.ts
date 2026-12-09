@@ -1,7 +1,3 @@
-// Tests only. bots-api processes over one throwaway database, as copies of the image would run them, with the GitHub
-// emulator for sign-in, the fake model server for answers and one shared in-memory object store as the bucket; and
-// the browser's side: a cookie jar over fetch, GitHub sign-in through the emulator's consent page, and the UI socket
-// as the web app's ThreadSocket uses it. Skips with the suite when BOTS_TEST_DATABASE_URL is unset.
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { applyImmutable, type Op } from "@knightcode/chord/delta";
@@ -25,58 +21,41 @@ import { FAKE_MODELS, type Reply, startFakeModelServer } from "./fake-model-serv
 
 export const GITHUB = { clientId: "kb-node-github", clientSecret: "kb-node-github-secret" };
 const SECRET = "slice-session-secret";
-/** The key-encryption key of the tests: 32 zero bytes. */
 const TEST_ENCRYPTION_KEY = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
 
 export type FakeModels = Awaited<ReturnType<typeof startFakeModelServer>>;
 
-/** What a test file shares: the database, the emulator, the model server, the bucket, and the processes it started. */
 export interface ApiHarness {
 	database: TestDatabase & {
-		/** A query as the owner login, which sees every row: for a test to look at what was stored. */
 		query<R extends pg.QueryResultRow = pg.QueryResultRow>(text: string, values?: unknown[]): Promise<pg.QueryResult<R>>;
 	};
 	github: Emulator;
 	models: FakeModels;
 	storage: ReturnType<typeof memoryObjectStorage>;
-	/** The site's origin (APP_ORIGIN) every process shares, as behind one load balancer. */
 	origin: string;
 	processes: { api: ApiServer; composition: ApiComposition }[];
-	/** Starts one bots-api process: its own pool, fanout and job adder over the shared database. */
 	start(options?: {
 		idleMs?: number;
 		leaseTtlMs?: number;
 		modelUrl?: string;
 		devVaultOrigins?: string[];
 		adapters?: ReadonlyMap<string, WriteAdapter>;
-		/** Connectors: the provider (the Composio emulator), the hosts that may be private (the MCP emulator). */
 		connectors?: Partial<ConnectorSettings>;
-		/** Channels: the Telegram and Slack emulators, a recording mail sender, the inbound mail secret. */
 		channels?: Partial<ChannelSettings>;
-		/** Routine events: the GitHub App and the integration provider's event secret. */
 		events?: EventSettings;
-		/** Web Push's keys: the bots push to the owner's devices. */
 		push?: PushKeys;
-		/** Stripe (the emulator) and bank data (the Plaid emulator). */
 		payments?: ApiComposition["payments"];
-		/** The computers' provider (an in-memory fake); without it, the settings' E2B with no key. */
 		computerProvider?: ApiComposition["computerProvider"];
-		/** Who may make a new account; open by default. */
 		signups?: Signups;
-		/** Meetings: the meeting service (an emulator) and where recordings are transcribed. */
 		meetings?: ApiComposition["meetings"];
 	}): Promise<{ api: ApiServer; composition: ApiComposition; base: string }>;
-	/** Scripts the next replies of the model server at `url` (the shared one by default); `reset` clears it first. */
 	script(replies: Reply[], url?: string, reset?: boolean): Promise<Response>;
 	close(): Promise<void>;
 }
 
-/** Opens the harness; call in `beforeAll` and close in `afterAll`. */
 export async function openApiHarness(): Promise<ApiHarness> {
 	const created = await createTestDatabase();
 	const owner = new pg.Pool({ connectionString: created.ownerUrl, max: 2 });
-	// The pool's end resolves before its connections have closed, so the forced drop can terminate one still closing;
-	// the pool reports that as an error, which is expected here.
 	owner.on("error", () => undefined);
 	const database: ApiHarness["database"] = {
 		...created,
@@ -88,7 +67,6 @@ export async function openApiHarness(): Promise<ApiHarness> {
 	};
 	await migrateJobQueue(database.ownerUrl, "bots_app");
 	const models = await startFakeModelServer();
-	// A free port for the origin; the processes themselves listen on their own.
 	const probe = createServer();
 	await new Promise<void>((resolve) => probe.listen(0, "127.0.0.1", resolve));
 	const origin = `http://127.0.0.1:${(probe.address() as AddressInfo).port}`;
@@ -134,7 +112,6 @@ export async function openApiHarness(): Promise<ApiHarness> {
 				devRoutes: true,
 				devVaultOrigins: options.devVaultOrigins ?? [],
 				...(options.adapters ? { adapters: options.adapters } : {}),
-				// The origin is an IP address, so the panels' origin is set, as a deployment reached by address sets it.
 				connectors: { ...connectorSettingsFrom({ SANDBOX_ORIGIN: "http://sandbox.test" }, origin), ...options.connectors },
 				channels: { mailDomain: "bots.knightcode.dev", slack: {}, ...options.channels },
 				events: options.events ?? {},
@@ -170,7 +147,6 @@ export async function openApiHarness(): Promise<ApiHarness> {
 	};
 }
 
-/** A browser's cookie jar for one origin. */
 export function browser(base: string) {
 	const jar = new Map<string, string>();
 	const keep = (response: Response) => {
@@ -197,7 +173,6 @@ export function browser(base: string) {
 			return keep(await fetch(`${base}${path}`, { headers: { cookie: cookie() }, redirect: "manual" }));
 		},
 		post: (path: string, body: unknown) => send("POST", path, body),
-		/** A form's submit, as the browser sends it from this site: the redirect it answers is not followed. */
 		async submit(path: string) {
 			return keep(await fetch(`${base}${path}`, { method: "POST", headers: { cookie: cookie(), origin: base }, redirect: "manual" }));
 		},
@@ -210,17 +185,14 @@ export function browser(base: string) {
 
 export type Browser = ReturnType<typeof browser>;
 
-/** Signs in with GitHub through the emulator's consent page, as the browser does; the page it lands on. */
 export async function signInWithGitHub(client: Browser): Promise<string> {
 	return throughGitHub(client, await client.get("/auth/github?next=/"));
 }
 
-/** Links the emulator's GitHub user to the signed-in account, from account settings; where the browser lands. */
 export async function linkGitHub(client: Browser, next = "/settings/account"): Promise<string> {
 	return throughGitHub(client, await client.submit(`/auth/github/link?next=${encodeURIComponent(next)}`), 303);
 }
 
-/** From the redirect to GitHub's consent page, through consent, to the callback's redirect: where it lands. */
 async function throughGitHub(client: Browser, start: Response, status = 302): Promise<string> {
 	expect(start.status).toBe(status);
 	const page = await fetch(start.headers.get("location")!);
@@ -236,11 +208,9 @@ async function throughGitHub(client: Browser, start: Response, status = 302): Pr
 	return done.headers.get("location")!;
 }
 
-/** The UI socket, as the web app's ThreadSocket uses it: views by bot, with ops applied in version order. */
 export async function uiSocket(base: string, ticket: string) {
 	const ws = new WebSocket(`${base.replace("http", "ws")}/api/socket`);
 	const views = new Map<string, { version: number; view: ConversationView }>();
-	// A group chat is sent whole on every change.
 	const groupViews = new Map<string, ConversationView>();
 	const events: { kind: string }[] = [];
 	const errors: string[] = [];
@@ -285,7 +255,6 @@ export async function uiSocket(base: string, ticket: string) {
 	};
 }
 
-/** A signed-in test account (`/__dev/session`) with the fake model chosen for new bots, and a bot of it. */
 export async function accountWithBot(base: string, name: string): Promise<{ client: Browser; accountId: string; bot: { id: string; name: string } }> {
 	const client = browser(base);
 	const { accountId } = (await (await client.post("/__dev/session", {})).json()) as { accountId: string };
@@ -294,12 +263,10 @@ export async function accountWithBot(base: string, name: string): Promise<{ clie
 	return { client, accountId, bot };
 }
 
-/** A ticket for the UI socket. */
 export async function socketTicket(client: Browser): Promise<string> {
 	return ((await (await client.post("/api/tickets", { scope: "socket" })).json()) as { ticket: string }).ticket;
 }
 
-/** A delivery from the forwarding Worker, signed with `secret` as it signs them. */
 export async function postMail(base: string, secret: string, mail: { from: string; to: string; raw: string }): Promise<Response> {
 	const body = JSON.stringify(mail);
 	const timestamp = String(Math.floor(Date.now() / 1000));
@@ -310,7 +277,6 @@ export async function postMail(base: string, secret: string, mail: { from: strin
 	});
 }
 
-/** A raw mail with the headers a test needs. */
 export function rawMail(mail: { subject: string; body: string; messageId?: string; references?: string; authenticated?: boolean }): string {
 	return [
 		`Subject: ${mail.subject}`,

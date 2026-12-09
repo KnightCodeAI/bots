@@ -1,5 +1,3 @@
-// The vault: API credentials, website logins and command variables. Values are write-only: never shown, never returned
-// by the API, never given to the model. Items can be renamed only by replacing them.
 import type { VaultItem } from "@bots/protocol";
 import { ChevronDown, KeyRound, LogIn, Plus, Search, Terminal, Trash2, X } from "../../primitives/icons/index.ts";
 import { type ReactNode, useState } from "react";
@@ -22,7 +20,6 @@ const KINDS: { value: VaultItem["kind"] | "all"; label: string }[] = [
 	{ value: "env", label: "Variables" },
 ];
 
-/** The header button: a menu of the kinds an item can be; each opens the editor through ?new=<kind>. */
 export function NewVaultItem() {
 	return (
 		<Menu
@@ -49,13 +46,11 @@ const NEW_KINDS: { value: VaultItem["kind"]; label: string; icon: ReactNode }[] 
 	{ value: "env", label: "Variable", icon: <Terminal size={14} /> },
 ];
 
-/** The vault page. */
 export function Vault() {
 	const store = useStore();
 	const { data } = useResource("vault", (api) => api.listVault({}));
 	const [kind, setKind] = useState<VaultItem["kind"] | "all">("all");
 	const [query, setQuery] = useState("");
-	// A stored credential goes for good: deleting one is asked first.
 	const [deleting, setDeleting] = useState<VaultItem>();
 	const creating = useViewParam("new");
 	const items = data?.items ?? [];
@@ -169,7 +164,6 @@ export function Vault() {
 	);
 }
 
-/** New item: the value goes in once and is never read back. */
 function VaultEditor({ initialKind, onClose }: { initialKind: VaultItem["kind"]; onClose: () => void }) {
 	const store = useStore();
 	const [kind, setKind] = useState<VaultItem["kind"]>(initialKind);
@@ -178,7 +172,6 @@ function VaultEditor({ initialKind, onClose }: { initialKind: VaultItem["kind"];
 	const [injection, setInjection] = useState<NonNullable<VaultItem["injection"]>>("bearer");
 	const [header, setHeader] = useState("");
 	const [value, setValue] = useState("");
-	// A login is named fields: most sites want two, some want more (a member id, a phone number).
 	const [fields, setFields] = useState<{ name: string; value: string }[]>([
 		{ name: "username", value: "" },
 		{ name: "password", value: "" },
@@ -292,7 +285,6 @@ function VaultEditor({ initialKind, onClose }: { initialKind: VaultItem["kind"];
 									onChange={(e) => setField(index, { name: e.target.value })}
 								/>
 								<Input
-									// Only what is called a password (or a code, a pin) is hidden while typing.
 									type={/pass|secret|pin|code|token/i.test(field.name) ? "password" : "text"}
 									autoComplete="new-password"
 									aria-label={`${field.name.trim() || `Field ${index + 1}`} value`}

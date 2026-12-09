@@ -1,4 +1,3 @@
-// Runs with their status, time and result; a running one can be stopped. Used per routine and in Activity.
 import type { Run } from "@bots/protocol";
 import { formatDay } from "../../framework/time.ts";
 import { ChevronRight } from "../../primitives/icons/index.ts";
@@ -12,7 +11,6 @@ const STATUS: Record<Run["status"], string> = {
 	stopped: "Stopped",
 };
 
-/** "4m 10s" between start and end, or since start while running. */
 export function runDuration(run: Pick<Run, "startedAt" | "endedAt">, now = Date.now()): string {
 	const seconds = Math.max(0, Math.round(((run.endedAt ?? now) - run.startedAt) / 1000));
 	if (seconds < 60) return `${seconds}s`;
@@ -21,7 +19,6 @@ export function runDuration(run: Pick<Run, "startedAt" | "endedAt">, now = Date.
 	return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
-/** The list; `label` names each run's bot when runs span bots, and `onOpen` makes a run open where it happened. */
 export function RunHistory({
 	runs,
 	label,
@@ -65,7 +62,6 @@ export function RunHistory({
 							<span className="kb-runs__open-hint">Open the chat to see what went wrong.</span>
 						)}
 					</div>
-					{/* The whole row opens (its title's button covers it); every row's chevron says so, in one column. */}
 					{onOpen && <ChevronRight size={14} className="kb-runs__chevron" aria-hidden />}
 					{run.status === "running" && (
 						<button

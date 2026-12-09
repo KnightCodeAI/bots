@@ -1,10 +1,6 @@
-// A fresh bot's first VNC connection must receive the RFB greeting, not close before x11vnc starts listening.
-// Usage, from the repository root:
-//   bun apps/computer/test/vnc-check.ts <bridge URL> <token> <bot user>
 const [base, token, user] = process.argv.slice(2);
 if (!base || !token || !user) throw new Error("usage: vnc-check.ts <bridge URL> <token> <bot user>");
 
-// Bun accepts headers here; the repository's ambient WebSocket type only exposes the browser's protocols argument.
 const socket = new WebSocket(`${base.replace(/^http/, "ws")}/vnc?user=${user}`, {
 	headers: { "x-bridge-token": token },
 } as unknown as string[]);

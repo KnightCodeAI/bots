@@ -1,5 +1,3 @@
-// The pace mark on usage bars: the share of the period gone, and the day use at its rate so far would run out, given
-// only with a tenth of the period gone and only when that is before the period ends.
 import { describe, expect, it } from "vitest";
 import { capPeriod, paceOf, utcMonth } from "../src/features/usage/pace.ts";
 
@@ -16,7 +14,6 @@ describe("paceOf", () => {
 	});
 
 	it("says when use ahead of pace runs out, and nothing when it is behind, too early to tell, or already out", () => {
-		// 6 of 10 used a third of the way through: out at half way.
 		expect(paceOf({ start, end, now: start + 10 * DAY, used: 6, total: 10 }).runsOutAt).toBe(
 			start + 10 * DAY * (10 / 6),
 		);

@@ -1,7 +1,3 @@
-// A routine, the short way first: its name (optional: taken from what it does), when it runs, what to do, and an
-// optional page, feed or price it checks before waking the bot. Everything else (other triggers, the standing grant,
-// colour, model, when it stops, Active) folds under More options. Test run and run history for a saved one. Opens in a
-// sheet over the chat, its actions pinned to the sheet's foot.
 import {
 	ApiError,
 	type Bot,
@@ -33,13 +29,11 @@ import { mainSchedule, WhenPicker } from "./WhenPicker.tsx";
 
 const EMPTY_GRANT: Grant = { actions: [], targets: [], limits: {} };
 
-/** A time's calendar day in the owner's time zone, as a date input holds it (YYYY-MM-DD). */
 export function dayOf(at: number): string {
 	const date = new Date(at);
 	return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
-/** The end of a calendar day in the owner's time zone: the routine still runs on its last day. */
 export function endOfDay(day: string): number {
 	const [year, month, date] = day.split("-").map(Number);
 	return new Date(year!, month! - 1, date! + 1).getTime() - 1;
@@ -47,7 +41,6 @@ export function endOfDay(day: string): number {
 
 const NAME_CHARS = 48;
 
-/** A name from what a routine does: its first clause, cut at a word. */
 export function autoRoutineName(prompt: string): string {
 	const clause =
 		prompt
@@ -63,7 +56,6 @@ export function autoRoutineName(prompt: string): string {
 	return `${(space > 16 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }
 
-/** A watched address as typed, when it is one the server reads (http or https). */
 const watchable = (url: string) => {
 	try {
 		return ["http:", "https:"].includes(new URL(url.trim()).protocol);
@@ -78,7 +70,6 @@ const WATCH_KINDS = [
 	{ value: "price", label: "A price" },
 ];
 
-/** Why an ended routine stopped, in the owner's words and time zone. */
 export function endedText(routine: Pick<Routine, "ended" | "endsAt">): string {
 	if (routine.ended?.startsWith("Reached: ")) return `Ended: ${routine.ended.slice("Reached: ".length)}`;
 	return routine.endsAt
@@ -86,19 +77,15 @@ export function endedText(routine: Pick<Routine, "ended" | "endsAt">): string {
 		: "Ended";
 }
 
-/** The editor for `routineId`, or a new routine, in a sheet; `onClose` when it closes. */
 export function RoutineEditor({ bot, routineId, onClose }: { bot: Bot; routineId?: string; onClose: () => void }) {
 	const { data: existing } = useResource(`routine:${routineId ?? "new"}`, (api) =>
 		routineId ? api.getRoutine({ id: routineId }) : Promise.resolve(undefined),
 	);
 	const store = useStore();
-	// Opening a routine always reads it again: a copy loaded earlier may be older than the one saved since.
 	useEffect(() => {
 		if (routineId) store.reload(`routine:${routineId}`);
 	}, [store, routineId]);
-	// The sheet's foot, where the editor puts its actions (Delete, Test run, Save) so they stay in reach.
 	const [footer, setFooter] = useState<HTMLDivElement | null>(null);
-	// Unsaved changes ask before the sheet closes over them.
 	const dirty = useRef(false);
 	const [leaving, setLeaving] = useState(false);
 	const close = () => (dirty.current ? setLeaving(true) : onClose());
@@ -114,7 +101,6 @@ export function RoutineEditor({ bot, routineId, onClose }: { bot: Bot; routineId
 			dataRef="routine-sheet"
 			footer={<div ref={setFooter} className="kb-routine__footer" />}
 		>
-			{/* One editor per routine: a newer copy arriving while it is open is taken in by the editor itself. */}
 			{ready && (
 				<Editor
 					key={routineId ?? "new"}
@@ -141,12 +127,10 @@ export function RoutineEditor({ bot, routineId, onClose }: { bot: Bot; routineId
 	);
 }
 
-/** The editor's fields as a routine gives them, to start from and to tell whether the owner changed anything. */
 function formOf(routine: Routine | undefined, bot: Bot, skill: string | null) {
 	return {
 		name: routine?.name ?? "",
 		prompt: routine?.prompt ?? (skill ? `Use the "${skill}" skill.` : ""),
-		// A new one runs every day at 9 until the owner picks otherwise.
 		triggers: routine?.triggers ?? [{ kind: "schedule" as const, cron: "0 9 * * *", timeZone: localZone() }],
 		grant: routine?.grant ?? EMPTY_GRANT,
 		active: routine?.active ?? true,
@@ -194,7 +178,6 @@ function Editor({
 	const [beside, setBeside] = useState(start.beside);
 	const [watching, setWatching] = useState(start.watching);
 	const [watch, setWatch] = useState<RoutineWatch>(start.watch);
-	// More options starts open when the routine already uses one of them, so nothing it does is hidden.
 	const [more, setMore] = useState(
 		() =>
 			start.triggers.some((t) => t.kind !== "schedule") ||
@@ -206,17 +189,13 @@ function Editor({
 			!start.beside,
 	);
 	const { data: everyRoutine } = useResource("routines:all", (api) => api.listRoutines({}));
-	// A new routine starts on the colour it would get anyway: the account's least-used one.
 	const [color, setColor] = useState<RoutineColor | undefined>(start.color);
 	const shownColor =
 		color ?? freeRoutineColor((everyRoutine?.routines ?? []).filter((r) => r.id !== routine?.id).map((r) => r.color));
 	const [busy, setBusy] = useState(false);
 	const [deleting, setDeleting] = useState(false);
-	// The copy this editor started from: a save from it is refused once the routine changed elsewhere.
 	const [version, setVersion] = useState(routine?.updatedAt);
 	const base = useRef<Form>(start);
-	// A newer copy saved elsewhere (another tab, the bot, a run) while the owner has unsaved changes here: theirs stay,
-	// and the owner picks.
 	const [newer, setNewer] = useState<Routine>();
 	const runsKey = `runs:routine:${routine?.id}`;
 	const { data: runs } = useResource(runsKey, (api) =>
@@ -240,7 +219,6 @@ function Editor({
 	};
 	const dirty = JSON.stringify(current) !== JSON.stringify(base.current);
 	dirtyRef.current = dirty;
-	/** Starts the fields over from `next`, as if the editor had just opened it. */
 	const take = (next: Routine) => {
 		const form = formOf(next, bot, skill);
 		base.current = form;
@@ -261,12 +239,10 @@ function Editor({
 		setVersion(next.updatedAt);
 		setNewer(undefined);
 	};
-	// A copy newer than the one the fields came from: taken in at once when nothing was changed here, else offered.
 	useEffect(() => {
 		if (!routine || routine.updatedAt === undefined || routine.updatedAt === version) return;
 		if (dirty) setNewer(routine);
 		else take(routine);
-		// Only a new copy from the server starts this, not each keystroke.
 	}, [routine?.updatedAt]);
 
 	const scheduled = mainSchedule(triggers) !== -1;
@@ -282,14 +258,11 @@ function Editor({
 		model: ownModel ? model : undefined,
 		tellOnly,
 		whenBusy: beside ? ("alongside" as const) : ("wait" as const),
-		// Cleared on a saved routine is null, so the server drops it; left empty on a new one, nothing is sent.
 		endsAt: endDate ? endOfDay(endDate) : routine?.endsAt ? null : undefined,
 		until: until.trim() || (routine?.until ? null : undefined),
-		// Off on a saved routine that watched is null, so the server forgets it; off on a new one, nothing is sent.
 		watch: watchOn ? { ...watch, url: watch.url.trim() } : routine?.watch ? null : undefined,
 	};
 	const canSave = Boolean(prompt.trim() && fields.name) && !watchBad && !busy;
-	/** Saves the fields; `over` is the newer copy's time when the owner chose to keep their changes over it. */
 	const save = async (over?: number) => {
 		setBusy(true);
 		const seen = over ?? version;
@@ -300,7 +273,6 @@ function Editor({
 					...fields,
 					...(seen === undefined ? {} : { ifUpdatedAt: seen }),
 				});
-				// What was saved is now the copy the fields stand for.
 				base.current = current;
 				setVersion(saved.updatedAt);
 				setNewer(undefined);
@@ -310,16 +282,13 @@ function Editor({
 			}
 			store.reload(`routines:${bot.id}`);
 			store.reload("routines:all");
-			// Its next runs and history: the calendar shows the routine as saved.
 			store.reloadAll("routine-calendar:");
 			store.reloadAll("runs:");
 			toast({ text: `Saved "${fields.name}"`, tone: "success", bot, mood: "approving" });
-			// Saved: the sheet closes, back to the bot's details, where the routine's row shows the change.
 			dirtyRef.current = false;
 			onClose();
 		} catch (error) {
 			if (!(error instanceof ApiError && error.status === 409) || !routine) throw error;
-			// Saved elsewhere since this copy: read the latest, and the owner picks between it and their changes.
 			const latest = await store.api.getRoutine({ id: routine.id });
 			setNewer(latest);
 		} finally {
@@ -418,12 +387,10 @@ function Editor({
 								),
 						)}
 					</section>
-					{/* What outside text may make it do matters only once something outside can start it (not a schedule). */}
 					{(triggers.some((t) => t.kind !== "schedule") || grant.actions.length > 0 || grant.targets.length > 0) && (
 						<GrantEditor value={grant} onChange={setGrant} />
 					)}
 					<RoutineColorField value={shownColor} onChange={setColor} />
-					{/* Both on/off settings take the same switch, on the same row layout. */}
 					<section className="kb-settings__field">
 						<div className="kb-routine__head">
 							<span>Use its own model</span>
@@ -484,7 +451,6 @@ function Editor({
 				</div>
 			)}
 			{routine?.ended && !active && <p className="kb-settings__hint">{endedText(routine)}</p>}
-			{/* The sheet's foot: a change made elsewhere is told there, by the Save button, wherever the form is scrolled. */}
 			{footer &&
 				createPortal(
 					<>
@@ -500,7 +466,6 @@ function Editor({
 										size="sm"
 										disabled={!canSave}
 										onClick={() => {
-											// The owner's changes replace it: saved now, over the newer copy.
 											setVersion(newer.updatedAt);
 											void save(newer.updatedAt);
 										}}
@@ -569,7 +534,6 @@ function Editor({
 	);
 }
 
-/** The routine's colour on the calendar: one swatch per colour of the routine palette. */
 function RoutineColorField({ value, onChange }: { value: RoutineColor; onChange: (color: RoutineColor) => void }) {
 	return (
 		<div className="kb-settings__field">

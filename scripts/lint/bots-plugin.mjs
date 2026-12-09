@@ -1,4 +1,3 @@
-// Bots' own lint rules, loaded by .oxlintrc.json. Each error names what to use instead.
 const HOOKS = {
 	useEffect:
 		"UI code outside framework/ and client/ does not call useEffect. Load data with useResource (client/store.ts); listen with useEventListener, useMediaQuery or useResizeObserver and run on a clock with useInterval or useTimeout (framework/hooks.ts); compute derived values during render. A need these do not cover becomes a hook in framework/hooks.ts.",
@@ -19,13 +18,32 @@ const TIMERS = {
 const propertyName = (node) =>
 	!node.computed ? node.property.name : node.property.type === "Literal" && typeof node.property.value === "string" ? node.property.value : undefined;
 
+const DIRECTIVE = /^\s*(oxlint-|eslint-|@ts-expect-error|prettier-ignore)|^\/\s*<reference /;
+
 export default {
 	meta: { name: "bots" },
 	rules: {
+		"no-comments": {
+			meta: {
+				type: "suggestion",
+				messages: {
+					comment:
+						"No comments. Say it with a name, a type or a test. A non-obvious decision goes in docs/adr/; a workaround is an issue to fix, not a note. Run /delete-comment to sort existing ones.",
+				},
+			},
+			create(context) {
+				return {
+					Program() {
+						for (const comment of context.sourceCode.getAllComments())
+							if (comment.type !== "Shebang" && !DIRECTIVE.test(comment.value))
+								context.report({ loc: comment.loc, messageId: "comment" });
+					},
+				};
+			},
+		},
 		"no-raw-effects": {
 			meta: { type: "problem", messages: { ...HOOKS, ...TIMERS } },
 			create(context) {
-				/** Local names of React's effect hooks in this file, to the hook they stand for. */
 				const hooks = new Map();
 				return {
 					ImportDeclaration(node) {

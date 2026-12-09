@@ -1,6 +1,3 @@
-// One attempt in its own process: build the world, boot an isolated Bots, let the simulated owner play the scenario
-// within its time, collect the run, grade it and write the result. The runner starts one process per attempt (run.ts),
-// so a crash, a hung socket or a timeout ends only that attempt, and `refs` can run another revision's app code.
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { grade } from './grade.ts';
@@ -33,7 +30,6 @@ function blame(message: string): Blame {
 
 let terminate: (() => Promise<void>) | undefined;
 
-/** A scenario that exercises these gets the bot's computer, as an owner who turned computer access on. */
 const computerCapabilities = new Set(['browser', 'computer-use', 'desktop']);
 
 export async function runAttempt(spec: AttemptSpec): Promise<AttemptResult> {
@@ -131,7 +127,6 @@ export async function runAttempt(spec: AttemptSpec): Promise<AttemptResult> {
     const lastTurn = trace.turns.filter((turn) => !turn.background).at(-1);
     const modelFault = lastTurn && lastTurn.status !== 'succeeded' ? trace.modelErrors.at(-1) : undefined;
     const providerFault = trace.turns.find((turn) => turn.error && infra.test(turn.error));
-    // A provider that failed before the bot did anything shows only as its error in the chat.
     const silentFault =
       trace.tools.length === 0 && !trace.final && infra.test(trace.transcript()) ? 'The model provider failed.' : undefined;
     const refusal = [modelFault, failure].find(
@@ -229,6 +224,5 @@ if (import.meta.main && specPath) {
   await mkdir(dirname(spec.outFile), { recursive: true });
   await writeFile(spec.outFile, JSON.stringify(result, null, 2));
   await rm(specPath, { force: true });
-  // Everything is saved: a socket or timer a stopped stack left open must not keep the process running.
   process.exit(0);
 }

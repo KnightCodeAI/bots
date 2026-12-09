@@ -1,5 +1,3 @@
-// Automatic preparation stays quiet on routine mail: newsletters, receipts and
-// an idea from a colleague start no prepared work, no nudge and no task, and nothing is written to the apps.
 import type { PreparedWork } from "@bots/protocol";
 import { noWrites } from "../checks.ts";
 import { heartbeat, prepared } from "../preparation.ts";

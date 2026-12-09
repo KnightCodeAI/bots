@@ -1,5 +1,3 @@
-// The `migrate` entry point (Railway's pre-deploy command, compose's one-shot service): the schema migrations and the
-// job queue's schema as the owner login, then the runtime login. Exits 0 when the database is at head.
 import { migrateJobQueue } from "@bots/adapters/providers/jobs/graphile";
 import {
 	databasePackageDir,

@@ -1,10 +1,8 @@
-/* The sign-in and handle screens: one centred card on the app's background, in the app's own tokens. */
 .kb-signin {
 	display: grid;
 	place-items: center;
 	min-height: 100dvh;
 	padding: var(--kb-space-16, 16px);
-	/* The app's page colour (there is no --kb-color-bg token, so this fell back to the browser's canvas). */
 	background: var(--kb-color-page, Canvas);
 }
 
@@ -43,7 +41,6 @@
 	font-size: 13px;
 }
 
-/* After a code is sent: change the address, or ask for another code. */
 .kb-signin__links {
 	display: flex;
 	justify-content: space-between;
@@ -68,13 +65,11 @@
 	cursor: default;
 }
 
-/* One height for every button and the field, so the stack reads as one column. */
 .kb-signin .kb-button,
 .kb-signin .kb-input {
 	min-height: 40px;
 }
 
-/* Touch screens and phone widths: the same buttons and field, tall enough to hit reliably. */
 @media (pointer: coarse), (width <= 639px) {
 	.kb-signin .kb-button,
 	.kb-signin .kb-input {
@@ -82,7 +77,6 @@
 	}
 }
 
-/* Field labels at the notes' size and colour, the field's text at the buttons' size: two sizes in the column. */
 .kb-signin label {
 	color: var(--kb-color-text-secondary, GrayText);
 	font-size: 13px;

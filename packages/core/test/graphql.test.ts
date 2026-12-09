@@ -1,5 +1,3 @@
-// GraphQL servers: an introspected schema read into tools, one per root field, queries reads and mutations writes, each
-// with its arguments as input and a selection of the result's scalar fields.
 import { expect, it } from "vitest";
 import { importGraphql } from "../src/connectors/graphql.ts";
 
@@ -7,7 +5,6 @@ const scalar = (name: string) => ({ kind: "SCALAR", name });
 const nonNull = (ofType: object) => ({ kind: "NON_NULL", name: null, ofType });
 const object = (name: string) => ({ kind: "OBJECT", name });
 
-/** A small schema's introspection answer: items to read, one to create, and an owner nested in each item. */
 const SCHEMA = {
 	data: {
 		__schema: {
@@ -78,7 +75,6 @@ it("makes each root field a tool: queries read, mutations write, with a selectio
 			required: ["first"],
 		},
 	});
-	// Scalars and enums, the nested object's scalars, and never a field that needs an argument.
 	expect(items!.graphql).toBe(
 		"query ($q: String, $first: Int!) { items(q: $q, first: $first) { id name color owner { email } } }",
 	);

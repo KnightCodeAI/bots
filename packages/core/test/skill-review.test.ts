@@ -1,5 +1,3 @@
-// Skills proposed from a bot's work: its steps as short lines without secrets, the review's instructions and material,
-// and only a well-formed proposal without secrets is taken (an update only of one of the bot's own skills, with a change).
 import { expect, it } from "vitest";
 import { parseReview, reviewPrompt, stepLines } from "../src/skills/review.ts";
 
@@ -57,7 +55,6 @@ it("takes a new skill or a change to one of the bot's own, and nothing else", ()
 	expect(parseReview(`Here: ${JSON.stringify({ proposal: create })}`, skills)).toEqual(create);
 	expect(parseReview('{"proposal": null}', skills)).toBeUndefined();
 	expect(parseReview("not json", skills)).toBeUndefined();
-	// A new skill under a name the bot has, a secret, or no why: dropped.
 	expect(parseReview(JSON.stringify({ proposal: { ...create, name: "rail booking" } }), skills)).toBeUndefined();
 	expect(
 		parseReview(
@@ -80,7 +77,6 @@ it("takes a new skill or a change to one of the bot's own, and nothing else", ()
 		why: "The owner said to stop asking about seats.",
 	};
 	expect(parseReview(JSON.stringify({ proposal: update }), skills)).toMatchObject({ action: "update", skillId: "s1" });
-	// Not the bot's own, or no change: dropped.
 	expect(parseReview(JSON.stringify({ proposal: { ...update, skill: "Writing style" } }), skills)).toBeUndefined();
 	expect(
 		parseReview(JSON.stringify({ proposal: { ...update, content: "1. Open the site." } }), skills),

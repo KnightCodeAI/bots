@@ -1,5 +1,3 @@
-// The payment-wallet/stripe provider's calls: cancelling ends each live subscription at its period end, and a fee
-// Stripe reports in the settlement currency comes back in the payment's cents.
 import { expect, it, vi } from "vitest";
 import { StripeBilling } from "../src/providers/payment-wallet/stripe/index.ts";
 

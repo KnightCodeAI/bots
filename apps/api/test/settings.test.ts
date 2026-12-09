@@ -1,7 +1,3 @@
-// The account's model and network settings, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL) and the
-// fake model server: backup models (only the account's own, each once) and a run that carries on with the backup when
-// the bot's model fails, or says what failed when there is none; home routing, Tailscale and 1Password's settings. The
-// run is driven through the fake model server, which refuses on request.
 import { testServerUrl } from "@bots/db/testing";
 import type { Bot, HomeRouting, Tailscale } from "@bots/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -28,7 +24,6 @@ describe.skipIf(!testServerUrl)("settings", () => {
 		fetch(`${harness.models.url.replace(/\/v1$/, "")}${path}`, body === undefined ? {} : { method: "POST", body: JSON.stringify(body) });
 	const requests = async (bot: string) =>
 		((await (await model("/__requests")).json()) as { requests: { bot?: string; model: string; system: string }[] }).requests.filter((request) => request.bot === bot);
-	/** The rows the owner sees for `text`'s run, once it ends with `last` shown. */
 	const run = async (client: Parameters<typeof socketTicket>[0], botId: string, text: string, last: string) => {
 		const socket = await uiSocket(front, await socketTicket(client));
 		socket.send({ type: "subscribe", botId });
@@ -52,7 +47,6 @@ describe.skipIf(!testServerUrl)("settings", () => {
 				],
 			}),
 		);
-		// The fake models do not reason, so the level is dropped.
 		expect(kept.models).toEqual([{ provider: "fake", modelId: "fake-fast" }]);
 		expect((await json<{ models: unknown[] }>(await client.get("/api/settings/backup-models"))).models).toEqual(kept.models);
 	});
@@ -64,7 +58,6 @@ describe.skipIf(!testServerUrl)("settings", () => {
 		expect(await text.text()).toMatch(/cannot read images/);
 		const missing = await client.put("/api/settings/computer-model", { model: { provider: "elsewhere", modelId: "not-mine" } });
 		expect(missing.status).toBe(400);
-		// Nothing kept: bots use their own models.
 		expect(await json<{ model?: unknown }>(await client.get("/api/settings/computer-model"))).toEqual({});
 		expect(await json<{ model?: unknown }>(await client.put("/api/settings/computer-model", {}))).toEqual({});
 	});
@@ -79,10 +72,8 @@ describe.skipIf(!testServerUrl)("settings", () => {
 		await model("/__script", { forBot: { Faller: [{ error: "401 Unauthorized: invalid api key" }, "From the backup."] } });
 		const rows = await run(client, bot.id, "hello again", "From the backup.");
 		expect(rows.some((row) => /^event:.* did not answer\. Carrying on with /.test(row))).toBe(true);
-		// The backup answered; the bot's own model is still its setting.
 		expect((await requests("Faller")).at(-1)!.model).toBe("fake-fast");
 		expect((await json<{ model?: { modelId: string } }>(await client.get(`/api/bots/${bot.id}`))).model?.modelId).toBe("fake-model");
-		// It failed twice in a row, so it rests 6 minutes: the next run stays on the backup instead of trying it again.
 		const rests = async () =>
 			(await harness.database.query<{ value: Record<string, { until: number; failures: number }> }>("SELECT value FROM account_docs WHERE account_id = $1 AND key = 'model-rest'", [accountId])).rows[0]?.value ?? {};
 		const rested = (await rests())["fake/fake-model"]!;
@@ -91,7 +82,6 @@ describe.skipIf(!testServerUrl)("settings", () => {
 		await model("/__script", { forBot: { Faller: ["Still the backup."] } });
 		await run(client, bot.id, "and again", "Still the backup.");
 		expect((await requests("Faller")).at(-1)!.model).toBe("fake-fast");
-		// Once the rest is over, the next run goes back to the bot's own model, and its answer ends the failures.
 		await harness.database.query("UPDATE account_docs SET value = jsonb_set(value, '{fake/fake-model,until}', '0') WHERE account_id = $1 AND key = 'model-rest'", [accountId]);
 		await model("/__script", { forBot: { Faller: ["Home again."] } });
 		await run(client, bot.id, "and once more", "Home again.");
@@ -103,7 +93,6 @@ describe.skipIf(!testServerUrl)("settings", () => {
 		const { client, bot } = await accountWithBot(front, "Updater");
 		await model("/__script", {
 			forBot: { Updater: [{ tool: "set_status", args: { status: "Comparing the plans" }, delayMs: 2_000 }, { text: "Northwind is cheapest.", delayMs: 17_000 }] },
-			// A stock ack, then the line on what they will get (after an ack that names the goal there is no second line).
 			beatsFor: { Updater: ["GENERAL", "A short table of price and classes"] },
 		});
 		const rows = await run(client, bot.id, "Compare the three gym plans", "Northwind is cheapest.");
@@ -115,7 +104,6 @@ describe.skipIf(!testServerUrl)("settings", () => {
 		]);
 		const prompts = ((await (await model("/__beats")).json()) as { prompts: { bot: string; prompt: string }[] }).prompts.filter((item) => item.bot === "Updater");
 		expect(prompts[1]!.prompt).toContain("Comparing the plans");
-		// The bot's prompt says the app sends them, in the owner's talking style.
 		expect((await requests("Updater")).at(-1)!.system).toContain("the app sends a short ack in your name");
 
 		expect((await client.patch("/api/account", { quickUpdates: false, talkingStyle: "casual" })).status).toBe(200);
@@ -153,7 +141,6 @@ describe.skipIf(!testServerUrl)("settings", () => {
 		await expect
 			.poll(() => socket.view(bot.id)?.entries.some((entry) => entry.kind === "message" && entry.text === "Answered on the second try."), { timeout: 30_000 })
 			.toBe(true);
-		// The note no longer offers it, and a second tap asks the model nothing more.
 		expect(socket.view(bot.id)?.entries.find((entry) => entry.id === id)).not.toHaveProperty("retry");
 		const asked = (await requests("Retrier")).length;
 		socket.send({ type: "retry", botId: bot.id, entryId: id });

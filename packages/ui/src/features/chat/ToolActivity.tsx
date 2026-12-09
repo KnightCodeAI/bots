@@ -1,8 +1,6 @@
-// The tools behind a reply, shown only when the bot's "Show tools used" setting is on.
 import { ChevronRight, Wrench } from "../../primitives/icons/index.ts";
 import { useState } from "react";
 
-/** A collapsed "Used N tools" line that lists them when opened. */
 export function ToolActivity({ tools }: { tools: string[] }) {
 	const [open, setOpen] = useState(false);
 	if (tools.length === 0) return null;

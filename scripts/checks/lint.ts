@@ -1,8 +1,3 @@
-// scripts/checks/lint.ts — oxlint (.oxlintrc.json) over the repo, against a frozen baseline of existing findings.
-// A file may not gain findings of a rule beyond its baseline count, and the baseline only ever goes down:
-// `bun run lint` checks; after fixing findings, `bun run lint:update` lowers the counts and refuses while any finding
-// is new. A file moved since main keeps its counts (git's rename detection). `--freeze` is only for introducing a
-// rule: it records today's findings of every rule as the new baseline.
 import { execFileSync, spawnSync } from "node:child_process";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -56,7 +51,6 @@ if (process.argv.includes("--freeze")) {
 	process.exit(0);
 }
 
-/** Files renamed since the merge base with main, old path to new path. */
 function renames(): Map<string, string> {
 	const git = (...args: string[]) =>
 		execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });

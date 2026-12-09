@@ -1,6 +1,3 @@
-// A request from the bot for the user to take control of its screen (to sign in, or solve a check): what is needed, the
-// screen's frame (pressing it takes over), and Skip / I'm done / Take over. Once answered it folds to one line that
-// opens again on a press.
 import type { Card } from "@bots/protocol";
 import { ChevronsUpDown, Laptop, Monitor } from "../../../primitives/icons/index.ts";
 import { useState } from "react";
@@ -19,13 +16,11 @@ export interface TakeoverCardProps {
 	card: TakeoverData;
 	onTakeControl: () => void;
 	onOpenComputer: () => void;
-	/** Hands the screen back ("done") or declines the request ("skip"). */
 	onAnswer: (answer: "done" | "skip") => void;
 }
 
 export function TakeoverCard({ card, onTakeControl, onOpenComputer, onAnswer }: TakeoverCardProps) {
 	const open = card.state === "requested" || card.state === "active";
-	// A check that went away by itself handed the screen back without the owner.
 	const title = card.cleared ? "Check cleared" : TITLE[card.state];
 	const [expanded, setExpanded] = useState(false);
 	const icon = (

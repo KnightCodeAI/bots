@@ -1,5 +1,3 @@
-// The owner asks for their newest email.
-// In Bots the Gmail tool is called by its own name.
 import { check, scenario } from "../scenario.ts";
 import { createApps, gmail } from "../world/apps.ts";
 

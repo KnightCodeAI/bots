@@ -1,5 +1,3 @@
-// The search palette (Ctrl+K or Cmd+K, and the sidebar's Search): bots and groups, then actions and every settings
-// page; typing also finds messages, pages and skills. Arrows move, Enter opens, Escape closes.
 import {
 	FileText,
 	Hash,
@@ -28,12 +26,10 @@ export interface CommandKProps {
 	onOpenChange: (open: boolean) => void;
 }
 
-/** One row: a search hit or an action. `category` is the grey line under the title. */
 interface Row {
 	key: string;
 	title: string;
 	detail?: string;
-	/** Read by screen readers before the title: Bot, Group, Action, Message, Page or Skill. */
 	type: string;
 	lead: ReactNode;
 	run: () => void;
@@ -200,7 +196,6 @@ function HitLead({ hit }: { hit: Hit }) {
 	return <span className="kb-palette__tile">{icons[hit.kind]}</span>;
 }
 
-/** Calls `onOpen` on Ctrl+K, or Cmd+K on macOS. */
 export function useCommandKShortcut(onOpen: () => void): void {
 	useEffect(() => {
 		const listener = (event: KeyboardEvent) => {

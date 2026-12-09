@@ -1,8 +1,3 @@
-// Sealed archives: a stream, such as a computer's workspace snapshot, cut into 64 KiB segments sealed one by one. Each
-// segment's AAD binds the storage id, the generation, its index and whether it is the last, so a segment moved, altered
-// or taken from another archive or generation does not open. The manifest's tag is itself sealed: it holds a digest of
-// the ordered segment tags, with the segment count and byte total in its AAD, so a missing, extra or reordered segment
-// is refused and a truncated archive cannot pass with a rewritten manifest. Web Crypto only.
 import { base64url } from "../auth/util.ts";
 import { open, openBytes, seal, sealBytes } from "./envelope.ts";
 
@@ -28,7 +23,6 @@ async function digest(tags: Uint8Array[]): Promise<Uint8Array> {
 	return new Uint8Array(await crypto.subtle.digest("SHA-256", all));
 }
 
-/** `source` regrouped into 64 KiB pieces; the last may be shorter. */
 async function* pieces(source: AsyncIterable<Uint8Array>): AsyncIterable<Uint8Array> {
 	let buffer = new Uint8Array(SEGMENT_BYTES);
 	let filled = 0;
@@ -49,10 +43,6 @@ async function* pieces(source: AsyncIterable<Uint8Array>): AsyncIterable<Uint8Ar
 	if (filled > 0) yield buffer.subarray(0, filled);
 }
 
-/**
- * Seals `source` as it is read. `segments` yields each sealed segment; `manifest` settles once the last one has been
- * read (and rejects if sealing fails).
- */
 export function sealArchive(
 	key: CryptoKey,
 	source: AsyncIterable<Uint8Array>,
@@ -64,14 +54,12 @@ export function sealArchive(
 		settle = resolve;
 		fail = reject;
 	});
-	// Read before the consumer awaits it, so an unread rejection is not reported as unhandled.
 	manifest.catch(() => undefined);
 	async function* segments(): AsyncIterable<Uint8Array> {
 		try {
 			const tags: Uint8Array[] = [];
 			let bytes = 0;
 			let index = 0;
-			// One piece is held back so the last can be marked as last.
 			let pending: Uint8Array | undefined;
 			const emit = async (piece: Uint8Array, last: boolean) => {
 				const sealed = await sealBytes(key, piece, segmentAad(ids, index, last));
@@ -95,13 +83,11 @@ export function sealArchive(
 	return { segments: segments(), manifest };
 }
 
-/** The plaintext of an archive sealed by `sealArchive`; throws on any missing, extra, reordered or altered segment. */
 export async function* openArchive(
 	key: CryptoKey,
 	segments: AsyncIterable<Uint8Array>,
 	manifest: ArchiveManifest,
 ): AsyncIterable<Uint8Array> {
-	// The manifest opens only with its own count, byte total, storage id and generation.
 	const expected = await open(key, manifest.tag, manifestAad(manifest));
 	const tags: Uint8Array[] = [];
 	let bytes = 0;

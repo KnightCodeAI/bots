@@ -1,10 +1,6 @@
-// `knightcode-bots …`: KnightCode Bots from the command line, headless. Sends work to one of your bots and waits for
-// its answer, lists bots, reads a chat. Uses an API key from Settings, API & agents (`knightcode-bots login`, or
-// KNIGHTCODE_BOTS_KEY). Approvals stay with you in the app: work that waits on one says so and exits with code 3.
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-// The KnightCode CLI kept the key in its own config folder; the same file is read here so a saved key still works.
 const CONFIG_DIR_NAME = ".knightcode";
 
 export const DEFAULT_BOTS_URL = "https://bots.knightcode.dev";
@@ -28,7 +24,6 @@ export interface BotsCommandIo {
 	err(text: string): void;
 	fetch: typeof fetch;
 	env: Readonly<Record<string, string | undefined>>;
-	/** Where the saved key lives. */
 	file: string;
 	readStdin(): Promise<string>;
 }
@@ -58,7 +53,6 @@ const defaultIo = (): BotsCommandIo => ({
 	},
 });
 
-/** Runs `knightcode-bots …` with its arguments; the exit code. */
 export async function runBotsCommand(args: string[], io: BotsCommandIo = defaultIo()): Promise<number> {
 	try {
 		return await dispatch(args, io);
@@ -94,9 +88,7 @@ async function dispatch(args: string[], io: BotsCommandIo): Promise<number> {
 			writeFileSync(io.file, JSON.stringify({ url, key }, null, 2), { mode: 0o600 });
 			try {
 				chmodSync(io.file, 0o600);
-			} catch {
-				// Windows keeps the file to the user's own profile.
-			}
+			} catch {}
 			io.out(`Signed in to ${url}. This key reaches ${bots.length} ${bots.length === 1 ? "bot" : "bots"}.`);
 			return 0;
 		}
@@ -171,7 +163,6 @@ async function dispatch(args: string[], io: BotsCommandIo): Promise<number> {
 	}
 }
 
-/** Waits (when asked) until the work is done, failed or waits on the owner, then prints it; the exit code. */
 async function finish(
 	io: BotsCommandIo,
 	session: Session,
@@ -220,7 +211,6 @@ async function finish(
 
 type Session = { url: string; key: string };
 
-/** The saved key, or the environment's. */
 function signIn(io: BotsCommandIo): Session {
 	const saved = existsSync(io.file) ? (JSON.parse(readFileSync(io.file, "utf8")) as Partial<Session>) : {};
 	const key = io.env.KNIGHTCODE_BOTS_KEY?.trim() || saved.key;
@@ -252,7 +242,6 @@ async function call<T>(io: BotsCommandIo, session: Session, method: string, path
 	return data as T;
 }
 
-/** `--wait` alone waits until the work ends; `--wait 60` at most 60 seconds. Undefined: do not wait. */
 function waitFlag(flags: Flags): number | undefined {
 	if (!flags.wait) return undefined;
 	const seconds = Number(flags.values.wait);

@@ -1,4 +1,3 @@
-// The database package: the Postgres client, row-level security scopes, migrations and the readiness check.
 export {
 	type Database,
 	type DatabaseOptions,

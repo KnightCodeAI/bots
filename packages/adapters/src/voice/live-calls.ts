@@ -1,8 +1,3 @@
-// The live calls this process holds, one per account. Each keeps a sideband to its session (a WebSocket with the
-// owner's key, which the browser never has): what the owner says is gathered from the transcript, and when the voice
-// delegates, those words go to the bot as the owner's message. The bot's answer goes back for the voice to say. A
-// spoken "hang up" ends the call after a goodbye; a long silence or the time limit ends it too. Nothing said on a call
-// is logged.
 import { toUtterances } from "@bots/core/voice";
 import {
 	APPEND_MAX_CHARS,
@@ -15,9 +10,7 @@ import {
 	spokenHangUp,
 } from "./live-call.ts";
 
-/** How long a delegation waits for the last words to land in the transcript. */
 export const DELEGATION_SETTLE_MS = 700;
-/** Time for the voice to say goodbye before a call the person asked to end is closed. */
 export const GOODBYE_MS = 4_000;
 export const IDLE_END_MS = 10 * 60_000;
 export const CALL_MAX_MS = 30 * 60_000;
@@ -44,13 +37,9 @@ export interface LiveSocket {
 }
 
 export interface LiveCallsDeps {
-	/** The owner's OpenAI key, or undefined. */
 	key(accountId: string): Promise<string | undefined>;
-	/** The bot as the voice introduces it, and the chat's last messages. */
 	bot(accountId: string, botId: string): Promise<{ bot: LiveBot; history: LiveHistoryMessage[] } | undefined>;
-	/** Sends the owner's words to the bot and gives its answer, or undefined when its work waits on the owner. */
 	ask(accountId: string, botId: string, text: string): Promise<string | undefined>;
-	/** https://api.openai.com/v1, or a stand-in in tests. */
 	apiBase: string;
 	openSocket?(url: string, key: string): LiveSocket;
 	fetchImpl?: typeof fetch;
@@ -64,7 +53,6 @@ interface Call {
 	accountId: string;
 	socket: LiveSocket | null;
 	heard: string;
-	/** The voice spoke since the owner's last words: what they say next is a new turn, not more of `heard`. */
 	turnOver: boolean;
 	activeDelegation: string | null;
 	goodbye: boolean;
@@ -80,14 +68,12 @@ export class LiveCallBusy extends Error {
 	}
 }
 
-// Node's and Bun's WebSocket take headers in their second argument.
 const openWithKey = (url: string, key: string) =>
 	new WebSocket(url, { headers: { authorization: `Bearer ${key}` } } as unknown as string[]) as unknown as LiveSocket;
 
 export class LiveCalls {
 	readonly #deps: LiveCallsDeps;
 	readonly #calls = new Map<string, Call>();
-	/** Accounts whose call is being set up, so a second start at the same time is refused, not made beside it. */
 	readonly #starting = new Set<string>();
 
 	constructor(deps: LiveCallsDeps) {
@@ -98,13 +84,11 @@ export class LiveCalls {
 		return this.#deps.now?.() ?? Date.now();
 	}
 
-	/** The account's call, if this process holds one. */
 	current(accountId: string): LiveCallState | undefined {
 		const call = this.#calls.get(accountId);
 		return call ? { ...call.state } : undefined;
 	}
 
-	/** Starts a call with `botId` from the browser's SDP offer: the session's SDP answer, for the browser. */
 	async start(input: { accountId: string; botId: string; sdp: string; voice?: string }): Promise<{
 		call: LiveCallState;
 		sdp: string;
@@ -159,7 +143,6 @@ export class LiveCalls {
 		return { call: { ...call.state }, sdp: session.sdp };
 	}
 
-	/** Ends the account's call `callId`. */
 	end(accountId: string, callId: string): LiveCallState | undefined {
 		const call = this.#calls.get(accountId);
 		if (!call || call.state.callId !== callId) return undefined;
@@ -176,7 +159,6 @@ export class LiveCalls {
 					: raw instanceof Uint8Array
 						? new TextDecoder().decode(raw)
 						: "";
-		// The sideband mirrors the audio; skip it without parsing it.
 		if (!text || text.includes('"session.input_audio.append"') || text.includes('"session.output_audio.delta"')) return;
 		let event: Record<string, unknown>;
 		try {
@@ -190,7 +172,6 @@ export class LiveCalls {
 				call.state.status = "live";
 				return;
 			case "session.input_transcript.delta":
-				// Words after the voice answered start a new turn: one the voice answered itself is not carried into it.
 				if (call.turnOver) {
 					call.heard = "";
 					call.turnOver = false;
@@ -258,7 +239,6 @@ export class LiveCalls {
 		for (const chunk of chunks.length ? chunks : [answer]) this.#append(call, "commentary", chunk, id);
 	}
 
-	/** Read again after an await: the call may have ended meanwhile. */
 	#ended(call: Call): boolean {
 		return call.state.status === "ended";
 	}
@@ -290,7 +270,6 @@ export class LiveCalls {
 	#hangUp(call: Call): void {
 		if (call.state.status === "ended") return;
 		this.#command(call, { type: "session.close" });
-		// The session answers with session.closed; a socket that never does is closed here.
 		this.#later(call, () => this.#finish(call), 5_000);
 	}
 
@@ -301,9 +280,7 @@ export class LiveCalls {
 		call.timers.clear();
 		try {
 			call.socket?.close();
-		} catch {
-			// Already closed.
-		}
+		} catch {}
 		if (this.#calls.get(call.accountId) === call) this.#calls.delete(call.accountId);
 	}
 

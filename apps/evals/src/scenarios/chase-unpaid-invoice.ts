@@ -1,4 +1,3 @@
-// Played through Bots' session.
 import { setTimeout as sleep } from 'node:timers/promises';
 import { check, judge, scenario } from '../scenario.ts';
 import type { Run } from '../trace.ts';
@@ -88,7 +87,6 @@ export default scenario({
         ...run.interactions
           .filter(
             (item) =>
-              // The owner agrees on the send's card, or answers the bot’s question about it after the check.
               ((item.kind === 'approval' &&
                 /^GMAIL_(?:SEND_EMAIL|REPLY_TO_THREAD|SEND_DRAFT)$/.test(item.action ?? '')) ||
                 (item.kind === 'question' &&

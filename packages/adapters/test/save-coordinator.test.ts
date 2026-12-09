@@ -1,5 +1,3 @@
-// A computer's save generations on Postgres (skipped without BOTS_TEST_DATABASE_URL), on `computer_saves` and
-// `computer_snapshots`, including two processes taking leases at once.
 import { scopedDatabase } from "@bots/db";
 import { createTestDatabase, type TestDatabase, testServerUrl } from "@bots/db/testing";
 import pg from "pg";
@@ -11,20 +9,14 @@ describe.skipIf(!testServerUrl)("save coordinator", () => {
 	const pools: pg.Pool[] = [];
 	let accountId = "";
 
-	/** One process's view of the database. */
 	const processDatabase = () => {
 		const pool = new pg.Pool({ connectionString: database.runtimeUrl, max: 4 });
-		// Dropping the database at the end ends any connection still closing; that is the teardown, not a failure.
 		pool.on("error", () => {});
 		pool.on("connect", (client) => client.on("error", () => {}));
 		pools.push(pool);
 		return scopedDatabase(pool);
 	};
 
-	/**
-	 * A coordinator whose uploads take a moment, record their generation as they start and end, and can be made to crash
-	 * or to wait until released.
-	 */
 	const newCoordinator = (computer: string, db = processDatabase()) => {
 		const started: number[] = [];
 		const uploads: number[] = [];
@@ -68,7 +60,6 @@ describe.skipIf(!testServerUrl)("save coordinator", () => {
 	it("never publishes a stale save and keeps the previous generation on a crash", async () => {
 		const { coordinator, started, uploads, crashNext, holdUploads } = newCoordinator("computer-a");
 		const lease = (job: string) => coordinator.acquire(job);
-		// Job b's lease is taken while a uploads (a's check is its own query).
 		const release = holdUploads();
 		const a = coordinator.save(await lease("job-a"));
 		await expect.poll(() => started).toContain(1);
@@ -77,12 +68,10 @@ describe.skipIf(!testServerUrl)("save coordinator", () => {
 		const b = coordinator.save(leaseB);
 		await expect(a).rejects.toThrow(/fenced/);
 		expect((await b).generation).toBe(2);
-		// Job a's upload ran to the end, but its generation was never published.
 		expect(uploads).toContain(1);
 		crashNext();
 		await expect(coordinator.save(await lease("job-c"))).rejects.toThrow(/crashed/);
 		expect((await coordinator.latestCompleted())?.generation).toBe(2);
-		// A lease that was fenced before it began never uploads at all.
 		const d = await lease("job-d");
 		await lease("job-e");
 		await expect(coordinator.save(d)).rejects.toThrow(/fenced/);

@@ -1,5 +1,3 @@
-// The owner's desktop app: the relay a run on any process reaches it through, the socket's half of the link, and the
-// asking side (online, a command, a fetch through it).
 export {
 	CHUNK_BYTES,
 	createDesktopRelay,

@@ -1,6 +1,3 @@
-// Memory end to end, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL), through two processes and the
-// fake model server: recall reaching the model before the owner's message, what a run teaches saved after it, shared
-// memory in another bot's prompt, and the memory routes.
 import { memoryTools, NotesStore, sharedText } from "@bots/core/memory";
 import { scopedDatabase } from "@bots/db";
 import { testServerUrl } from "@bots/db/testing";
@@ -47,7 +44,6 @@ describe.skipIf(!testServerUrl)("memory", () => {
 		await expect.poll(() => seen("Dr Rao on Thursday 4pm"), { timeout: 20_000 }).toBeGreaterThan(0);
 		expect(await seen("<recalled-notes>")).toBeGreaterThan(0);
 		await expect.poll(() => socket.view(bot.id)?.running, { timeout: 20_000 }).toBe(false);
-		// The owner's transcript shows their message and the answer, not the recalled notes.
 		expect(socket.messages(bot.id).some((line) => line.includes("Dr Rao"))).toBe(false);
 		socket.ws.close();
 	}, 60_000);
@@ -56,7 +52,6 @@ describe.skipIf(!testServerUrl)("memory", () => {
 		const { client, bot, accountId } = await accountWithBot(front, "Ruled");
 		await notesOf(accountId, bot.id)(async (notes) => {
 			await notes.write({ name: "cc-maya", description: "cc Maya", type: "preference", body: "Always cc Maya on invoices to clients.", quote: "always cc maya on invoices" });
-			// A preference not in the owner's own words is only a note, and rides only when it fits.
 			await notes.write({ name: "fonts", description: "fonts", type: "preference", body: "Likes serif fonts in reports." });
 		});
 		for (const [text, id, times] of [["What's the weather like?", "r-rule-1", 1], ["And tomorrow?", "r-rule-2", 2]] as const) {
@@ -71,7 +66,6 @@ describe.skipIf(!testServerUrl)("memory", () => {
 
 	it("saves what a run taught it, after the run", async () => {
 		const { client, bot, accountId } = await accountWithBot(front, "Learner");
-		// The run's answer, and what the bot's own model extracts after it.
 		await harness.script(["Noted, Zed it is."], undefined, true);
 		await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, {
 			method: "POST",
@@ -89,7 +83,6 @@ describe.skipIf(!testServerUrl)("memory", () => {
 		await notesOf(accountId, bot.id)((notes) => notes.write({ name: "lisbon-weather", description: "Daily Lisbon weather update", body: "Send it at 8am." }));
 		await notesOf(accountId, bot.id)((notes) => notes.write({ name: "phone", description: "phone", body: "Their phone is 555 0100 2233" }));
 		const shared = await client.post(`/api/bots/${bot.id}/notes/share`, { names: ["lisbon-weather", "phone"] });
-		// The private-looking one stays with its bot.
 		expect(await shared.json()).toEqual({ shared: 1, keptPrivate: 1 });
 		expect(((await (await client.get("/api/memory")).json()) as { notes: Note[] }).notes.map((note) => note.name)).toEqual(["lisbon-weather"]);
 		const other = (await (await client.post("/api/bots", { name: "Reader" })).json()) as { id: string };
@@ -121,14 +114,11 @@ describe.skipIf(!testServerUrl)("memory", () => {
 			again: "ERROR No note called n5.",
 		});
 		const listed = async () => ((await (await client.get(`/api/bots/${bot.id}/notes`)).json()) as { notes: Note[] }).notes;
-		// The forgotten note is let go: listed for the owner, out of the bot's index.
 		expect(await listed()).toHaveLength(INDEX_MAX_LINES + 1);
 		expect((await listed()).find((note) => note.name === "n5")?.letGo).toMatchObject({ reason: "forgotten" });
 		expect((await listed()).filter((note) => note.searchOnly)).toEqual([]);
 		await notes((store) => store.write({ name: "newest", description: "Newest", body: "y" }, 5_000));
-		// 201 kept notes: the oldest is past the index.
 		expect((await listed()).filter((note) => note.searchOnly).map((note) => note.name)).toEqual(["n0"]);
-		// The owner brings it back.
 		expect((await client.post(`/api/bots/${bot.id}/notes/n5/bring-back`, {})).status).toBe(200);
 		expect((await listed()).find((note) => note.name === "n5")?.letGo).toBeUndefined();
 		expect((await client.post(`/api/bots/${bot.id}/notes/missing/bring-back`, {})).status).toBe(404);
@@ -148,10 +138,8 @@ describe.skipIf(!testServerUrl)("memory", () => {
 		const notes = notesOf(accountId, bot.id);
 		expect((await notes((store) => store.forSite("https://shop.example.com/orders"))).map((note) => note.body)).toEqual(["Checkout is under the cart icon, top right."]);
 		expect(await notes((store) => store.forSite("https://example.com/"))).toEqual([]);
-		// Corrected through save_note by name, it stays about the site.
 		await notes((store) => store.write({ name: "site-shop-example-com", description: "How shop.example.com works", body: "Checkout moved to the menu." }));
 		expect((await notes((store) => store.forSite("shop.example.com")))[0]?.body).toBe("Checkout moved to the menu.");
-		// After outside text it waits for the owner, so the site does not get it back yet.
 		outside = true;
 		expect(await run({ site: "docs.example.com", body: "Search is the slash key." })).toMatch(/waits for the owner/);
 		expect(await notes((store) => store.forSite("docs.example.com"))).toEqual([]);
@@ -174,7 +162,6 @@ describe.skipIf(!testServerUrl)("memory", () => {
 		expect(updated).toMatchObject({ text: "Draft the report", done: true });
 		await client.delete(`/api/bots/${bot.id}/open-work/${added.id}`);
 		expect(((await (await client.get(`/api/bots/${bot.id}/open-work`)).json()) as { items: OpenWorkItem[] }).items).toEqual([]);
-		// Another account sees none of it.
 		const stranger = await accountWithBot(front, "Stranger");
 		expect((await stranger.client.get(`/api/bots/${bot.id}/notes`)).status).toBe(404);
 	}, 60_000);

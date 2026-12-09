@@ -1,23 +1,14 @@
-// The computer/docker provider: the computer runs as a container the computer supervisor (infra/src/supervisor/)
-// starts from the computer image on the same machine, and its bridge is reached through the supervisor, behind the
-// supervisor's token and the bridge's own. Disk only: a computer that sleeps is removed and starts again from its image
-// and the last save. Chosen with COMPUTER_PROVIDER=docker.
 import { WebSocket } from "ws";
 import { type BridgeSocket, BridgedComputerProvider } from "../../../computers/bridged.ts";
 import type { SnapshotHandle } from "@bots/core/computers";
 
-/** The image pulls nothing at start, but its desktop and Chrome take a while on a small machine. */
 const READY_TIMEOUT_MS = 120_000;
 
 export interface DockerOptions {
-	/** The supervisor's URL on the server's own network (`http://supervisor:8090`). */
 	supervisorUrl: string;
 	supervisorToken: string;
-	/** This provider's computer. */
 	computer: string;
-	/** The token the bridge accepts, stored with the computer and handed to the container at start. */
 	bridgeToken(): Promise<string>;
-	/** Environment for the bridge, read at each start: the owner's time zone, language, proxy settings. */
 	env?(): Promise<Record<string, string>>;
 }
 
@@ -59,9 +50,7 @@ export class DockerComputerProvider extends BridgedComputerProvider {
 		for (;;) {
 			try {
 				if ((await this.bridge("/health")).ok) return;
-			} catch {
-				// Not listening yet.
-			}
+			} catch {}
 			if (Date.now() > deadline) throw new Error("the computer did not start");
 			await new Promise((resolve) => setTimeout(resolve, 500));
 		}
@@ -78,7 +67,6 @@ export class DockerComputerProvider extends BridgedComputerProvider {
 		const answer = await this.#supervisor("");
 		if (!answer.ok) throw new Error(`the computer supervisor is unavailable (${answer.status})`);
 		if (!((await answer.json()) as { running: boolean }).running) return false;
-		// A health failure is not a lost disk: leave its leases and reservation intact for a retry.
 		if (!(await this.bridge("/health")).ok) throw new Error("the computer bridge is unavailable");
 		return true;
 	}
@@ -92,7 +80,6 @@ export class DockerComputerProvider extends BridgedComputerProvider {
 		await this.stop(id);
 	}
 
-	// ponytail: no Docker snapshots (a commit per save fills the disk with images); a wake restores the save's archive.
 	snapshot(_id: string, _generation: number): Promise<SnapshotHandle> {
 		return Promise.reject(new Error("Docker computers keep no snapshots"));
 	}

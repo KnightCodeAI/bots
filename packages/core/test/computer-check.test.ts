@@ -1,5 +1,3 @@
-// What the bot does on a computer after outside text: commands and typing that could send data off it are put to the
-// reviewer; clicks, scrolls and screenshots are not, and nothing is asked in a run without outside text.
 import { describe, expect, it } from "vitest";
 import type { OwnerWords } from "../src/bots/bots.ts";
 import {
@@ -40,7 +38,6 @@ describe("what is checked", () => {
 			page: "https://a.site",
 			types: "hi",
 		});
-		// An answer to a page's prompt is typed into the page.
 		expect(
 			computerActionShown("browser_act", { ref: "dialog", do: "accept", text: "Groceries" }, "https://a.site/x"),
 		).toEqual({
@@ -52,7 +49,6 @@ describe("what is checked", () => {
 			on: "the desktop",
 			presses: ["ctrl+v"],
 		});
-		// The owner's own screen: what is typed and pressed, never the clicks around it.
 		expect(
 			computerActionShown("my_screen_act", {
 				actions: [

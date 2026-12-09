@@ -1,4 +1,3 @@
-// The round blob: an ellipse body with eyes painted on the sphere, clipped to the visible half and the squashed outline.
 import { contours } from "./contour.ts";
 import type { Eye } from "./face.ts";
 import { EYE_FRAMES, type EyeFrame, fmt2, mat3Apply, type Mat3, quatToMatrix, type Vec2, type Vec3 } from "./math.ts";
@@ -11,14 +10,11 @@ const MAX_ARC = Math.PI * 0.999;
 const OUTLINE_POINTS = 192;
 const ARC_STEP = Math.PI / 48;
 
-/** Whether an eye frame is left-handed, so its outlines run backward after mapping. */
 const isMirrored = ({ M, T, C }: EyeFrame): boolean => {
 	const n = [C[1] * T[2] - C[2] * T[1], C[2] * T[0] - C[0] * T[2], C[0] * T[1] - C[1] * T[0]];
 	return n[0]! * M[0] + n[1]! * M[1] + n[2]! * M[2] < 0;
 };
 const MIRRORED = EYE_FRAMES.map(isMirrored);
-
-// ─── Eye outlines in eye space ──────────────────────────────────────────────
 
 const BASE_TOLERANCE = 0.02;
 const MAX_LEVEL = 16;
@@ -28,7 +24,6 @@ const CACHE_LIMIT = 512;
 const SEGMENT_STRIDE = 5;
 const outlineCache = new Map<string, Vec2[][]>();
 
-/** An eye's outline, traced finely enough for `pixels` of eye on screen. */
 function eyeOutline(eye: Eye, pixels: number): Vec2[][] {
 	const level = Math.min(MAX_LEVEL, Math.max(0, Math.ceil(Math.log2(Math.max(pixels, 1)))));
 	const key = `${level}|${eye.wid}|${eye.oval.join()}|${eye.ovalMix}|${eye.pts.join()}`;
@@ -144,9 +139,6 @@ function trace(field: EyeField, deviation: number): Vec2[][] {
 	);
 }
 
-// ─── Eyes on the sphere ─────────────────────────────────────────────────────
-
-/** Maps an eye outline onto the sphere and keeps the part facing the viewer, as unit-circle segments. */
 function eyeOnSphere(eye: Eye, frame: EyeFrame, mirrored: boolean, rotation: Mat3, pixels: number): Segment[][] {
 	const loops = eyeOutline(eye, pixels * Math.max(1, eye.lidY));
 	if (loops.length === 0) return [];
@@ -180,7 +172,6 @@ function eyeOnSphere(eye: Eye, frame: EyeFrame, mirrored: boolean, rotation: Mat
 	return result;
 }
 
-/** Where the edge from `a` to `b` crosses the silhouette (z = 0), on the unit circle. */
 function horizonPoint(a: Vec3, b: Vec3): Vec2 {
 	const t = a[2] / (a[2] - b[2]);
 	const x = a[0] + (b[0] - a[0]) * t;
@@ -204,7 +195,6 @@ function horizonArc(from: Vec2, to: Vec2, facing: number): Segment {
 	};
 }
 
-/** Clips a loop on the sphere to the visible hemisphere, closing it along the silhouette. */
 function frontHalf(points: Vec3[], facing: number): Segment[] | null {
 	const count = points.length;
 	let start = -1;
@@ -243,7 +233,6 @@ function ellipsePoint(radii: Vec2, angle: number): Vec2 {
 
 const lerpPoint = (a: Vec2, b: Vec2, t: number): Vec2 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 
-/** Where a line from `a` to `b` crosses the ellipse x²·kx + y²·ky = 1, as fractions in (0, 1). */
 function lineCrossings(a: Vec2, b: Vec2, kx: number, ky: number): number[] {
 	const dx = b[0] - a[0];
 	const dy = b[1] - a[1];
@@ -257,7 +246,6 @@ function lineCrossings(a: Vec2, b: Vec2, kx: number, ky: number): number[] {
 	return [q / qa, qc / q].filter((t) => t > 0 && t < 1).sort((x, y) => x - y);
 }
 
-/** Where a circular arc of `radius` crosses the ellipse, as fractions of its sweep. */
 function arcCrossings(radius: number, start: number, sweep: number, kx: number, ky: number): number[] {
 	if (kx === ky || sweep === 0) return [];
 	const cosSq = (1 / (radius * radius) - ky) / (kx - ky);
@@ -278,7 +266,6 @@ interface Piece {
 	isInside: boolean;
 }
 
-/** Cuts a loop wherever it crosses the ellipse, marking each piece inside or outside. */
 function piecesAgainst(segments: Segment[], radii: Vec2): Piece[] {
 	const kx = 1 / (radii[0] * radii[0]);
 	const ky = 1 / (radii[1] * radii[1]);
@@ -332,7 +319,6 @@ const fullEllipse = (radii: Vec2, direction: number): Segment[] => [
 	{ kind: "arc", to: [radii[0], 0], radii, sweep: direction * Math.PI },
 ];
 
-/** Clips a loop to the inside of the squashed body ellipse, following the rim where it leaves. */
 function clipToBody(segments: Segment[], radii: Vec2): Segment[] | null {
 	const pieces = piecesAgainst(segments, radii);
 	const count = pieces.length;
@@ -371,7 +357,6 @@ interface Run {
 	segments: Segment[];
 }
 
-/** The body with the eyes cut out: the rim, split where eyes touch it, plus each eye's inner edge reversed. */
 function bodyWithHoles(radii: Vec2, loops: Segment[][]): Segment[][] {
 	const isRim = (s: Segment) => s.kind === "arc" && s.radii[0] === radii[0] && s.radii[1] === radii[1];
 	const holes: Segment[][] = [];
@@ -414,7 +399,6 @@ function reversedRun(start: Vec2, segments: Segment[]): Run {
 	return { from: points[points.length - 1]!, to: start, segments: reversed };
 }
 
-/** The rim arcs between eye touch points that no eye covers. */
 function openRim(radii: Vec2, covered: { from: Vec2; sweep: number }[], points: Vec2[]): Run[] {
 	const sorted = points
 		.map((point) => ({ point, angle: positiveAngle(Math.atan2(point[1], point[0])) }))
@@ -439,7 +423,6 @@ function coverage(arc: { from: Vec2; sweep: number }, angle: number): number {
 		: 0;
 }
 
-/** Joins runs end to start into closed loops. */
 function chain(runs: Run[]): Segment[][] {
 	const key = (p: Vec2) => `${p[0]} ${p[1]}`;
 	const byStart = new Map<string, Run[]>();
@@ -463,7 +446,6 @@ function chain(runs: Run[]): Segment[][] {
 	return loops;
 }
 
-/** Each eye's visible outline on the sphere, in unit sphere space (y up). */
 export function sphereEyes(frame: Frame, pixels: number): Segment[][] {
 	if (frame.eyes === null) return [];
 	const rotation = quatToMatrix(frame.quat);
@@ -478,8 +460,6 @@ export function sphereEyes(frame: Frame, pixels: number): Segment[][] {
 	});
 	return loops;
 }
-
-// ─── Paths ──────────────────────────────────────────────────────────────────
 
 function arcCommand(
 	from: Vec2,
@@ -515,7 +495,6 @@ export interface SpherePaths {
 	eyes: string;
 }
 
-/** The blob's body and eye paths in a `size` pixel square. Cut-out eyes become holes in the body. */
 export function spherePaths(frame: Frame, size: number, isCutout: boolean): SpherePaths {
 	const radius = (frame.zoom * size) / 2;
 	const [sx, sy] = frame.squash;
@@ -533,7 +512,6 @@ export function spherePaths(frame: Frame, size: number, isCutout: boolean): Sphe
 	};
 }
 
-/** The blob as point outlines for blending with other bodies. */
 export function sphereOutlines(frame: Frame, size: number) {
 	const scale = (frame.zoom * size) / 2;
 	const [sx, sy] = frame.squash;

@@ -1,5 +1,3 @@
-// The socket endpoints on a real node HTTP server and a real WebSocket client: an upgrade to a bot's socket path is
-// served, any other upgrade is refused (skipped without BOTS_TEST_DATABASE_URL: the bot socket reads Postgres).
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { appendAccountEvent, appendFrame, type Fanout, openFanout } from "@bots/db";
@@ -28,9 +26,7 @@ describe.skipIf(!testServerUrl)("socket endpoints", () => {
 		hub = new SocketHub(fanout);
 		server = createServer((_request, response) => response.end("http"));
 		closeSockets = serveSockets(server, {
-			// Screens have their own tests (computers.test.ts); here every screen is refused.
 			screens: noScreens,
-			// The desktop link has its own tests (desktop.test.ts); here no ticket is good for it.
 			desktop: { pool, relay: undefined as never, verifyTicket: async () => undefined, sessionLive: async () => false },
 			bot: {
 				pool,
@@ -95,7 +91,6 @@ describe.skipIf(!testServerUrl)("socket endpoints", () => {
 		await expect.poll(() => received.map((frame) => frame.version).filter(Boolean)).toEqual([7]);
 		await appendAccountEvent(pool, "acct-ws", { kind: "bot-status", botId: "uibot", status: "working" });
 		await expect.poll(() => received.filter((frame) => frame.type === "event").map((frame) => frame.event?.kind)).toEqual(["bot-status"]);
-		// A message the server holds is acknowledged, so the client stops keeping it to send again.
 		ws.send(JSON.stringify({ type: "submit", botId: "uibot", text: "hi", requestId: "r-acked" }));
 		await expect.poll(() => received.filter((frame) => frame.type === "ack")).toEqual([{ type: "ack", requestId: "r-acked" }]);
 		ws.close();

@@ -1,30 +1,18 @@
-// The computer supervisor: the one process with the Docker socket. It runs each computer as its own container from the
-// computer image (apps/computer), on a network of its own so computers never reach each other or the server's
-// services, with CPU, memory and process limits and no raw sockets. bots-api and bots-worker never touch Docker: they
-// ask the supervisor, behind its token, to start, check and remove a computer, and reach the computer's bridge through
-// it (HTTP and the env WebSocket). The bridge keeps its own token check, and the image keeps its own egress rules
-// (netguard: no mail ports, no private ranges, no mining pools).
 import { createHash, timingSafeEqual } from "node:crypto";
 import http from "node:http";
 import net from "node:net";
 import type { Duplex } from "node:stream";
 import { type Engine, expectStatus } from "./engine.ts";
 
-/** What the supervisor runs on. */
 export interface SupervisorOptions {
 	engine: Engine;
-	/** The bearer token bots-api and bots-worker send. */
 	token: string;
-	/** The computer image. */
 	image: string;
-	/** This supervisor's own container, joined to each computer's network to reach its bridge. */
 	self: string;
 	limits: { cpus: number; memoryMb: number; pids: number };
-	/** The bridge's port in the computer: 8080, or a test's fake bridge. */
 	bridgePort?: number;
 }
 
-/** The supervisor's HTTP server, not yet listening. */
 export function createSupervisor(options: SupervisorOptions): http.Server {
 	const bridgePort = options.bridgePort ?? 8080;
 	const server = http.createServer((request, response) => {
@@ -39,7 +27,6 @@ export function createSupervisor(options: SupervisorOptions): http.Server {
 	return server;
 }
 
-/** `/computers/<name>`, and `/computers/<name>/bridge/<path>` for the computer's bridge. */
 const ROUTE = /^\/computers\/([^/]+)(?:\/bridge(\/.*))?$/;
 
 async function serve(
@@ -79,7 +66,6 @@ function authorized(options: SupervisorOptions, request: http.IncomingMessage): 
 	return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
-/** A container and network name Docker accepts, stable per computer (computer names hold `:`). */
 export function containerOf(computer: string): string {
 	return `kcb-${createHash("sha256").update(computer).digest("hex").slice(0, 20)}`;
 }
@@ -90,7 +76,6 @@ export function containerOf(computer: string): string {
  */
 export const bridgeOf = (id: string) => id.slice(0, 15);
 
-/** Wire input: the computer's environment, from a caller holding the token. */
 function environmentOf(body: unknown): string[] {
 	const env = (body as { env?: unknown } | undefined)?.env ?? {};
 	if (typeof env !== "object" || env === null) throw new Error("env must be an object");
@@ -100,7 +85,6 @@ function environmentOf(body: unknown): string[] {
 	});
 }
 
-/** Starts the computer; a running one is left as it is, a stopped leftover is replaced by a fresh one. */
 async function start(options: SupervisorOptions, id: string, computer: string, env: string[]): Promise<void> {
 	const { engine } = options;
 	const existing = await engine.call("GET", `/containers/${id}/json`);
@@ -124,9 +108,7 @@ async function start(options: SupervisorOptions, id: string, computer: string, e
 			PidsLimit: options.limits.pids,
 			// Chrome needs more shared memory than Docker's 64 MB.
 			ShmSize: 1024 * 1024 * 1024,
-			// The bridge starts many processes; an init reaps the ones whose parents went first.
 			Init: true,
-			// Raw sockets would go around the image's egress guard, which sees only connect().
 			CapDrop: ["NET_RAW", "MKNOD"],
 			SecurityOpt: ["no-new-privileges"],
 		},
@@ -135,10 +117,6 @@ async function start(options: SupervisorOptions, id: string, computer: string, e
 	expectStatus(await engine.call("POST", `/containers/${id}/start`), "starting the computer", 204, 304);
 }
 
-/**
- * The computer's own network, joined by the supervisor. ponytail: one bridge network per computer keeps computers apart;
- * Docker's default address pools allow about 30 networks, so a server with more computers widens them in daemon.json.
- */
 async function ensureNetwork(options: SupervisorOptions, id: string, computer: string): Promise<void> {
 	const { engine } = options;
 	if ((await engine.call("GET", `/networks/${id}`)).status === 404) {
@@ -157,7 +135,6 @@ async function ensureNetwork(options: SupervisorOptions, id: string, computer: s
 	if (!already) expectStatus(joined, "joining the computer's network", 200);
 }
 
-/** Removes the computer and its network; a computer that is already gone is fine. */
 async function remove(options: SupervisorOptions, id: string): Promise<void> {
 	const { engine } = options;
 	expectStatus(await engine.call("DELETE", `/containers/${id}?force=true`), "removing the computer", 204, 404);
@@ -165,7 +142,6 @@ async function remove(options: SupervisorOptions, id: string): Promise<void> {
 	expectStatus(await engine.call("DELETE", `/networks/${id}`), "removing the computer's network", 204, 404);
 }
 
-/** The running computer's address on its own network; undefined when it is not running. */
 async function bridgeAddress(options: SupervisorOptions, id: string): Promise<string | undefined> {
 	const inspected = await options.engine.call("GET", `/containers/${id}/json`);
 	if (inspected.status !== 200) return undefined;
@@ -177,7 +153,6 @@ async function bridgeAddress(options: SupervisorOptions, id: string): Promise<st
 	return container.NetworkSettings?.Networks?.[id]?.IPAddress || undefined;
 }
 
-/** Hop-by-hop and supervisor-only headers stay here; the bridge checks its own token. */
 const DROPPED = new Set(["authorization", "host", "connection", "keep-alive", "transfer-encoding", "upgrade"]);
 
 function proxy(
@@ -199,7 +174,6 @@ function proxy(
 	request.pipe(upstream);
 }
 
-/** A WebSocket to the bridge (the env channel): the upgrade request is replayed to it, then bytes flow both ways. */
 async function upgrade(
 	options: SupervisorOptions,
 	bridgePort: number,
@@ -228,7 +202,6 @@ async function upgrade(
 	socket.on("error", () => upstream.destroy());
 }
 
-/** Wire input, capped: the start request's body. */
 async function readJson(request: http.IncomingMessage): Promise<unknown> {
 	const chunks: Buffer[] = [];
 	let size = 0;

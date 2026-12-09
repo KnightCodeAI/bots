@@ -1,6 +1,3 @@
-// bots-worker's entry point: starts the job runner, the bot runner, the recovery scan and the health endpoint. On
-// SIGTERM or SIGINT it stops claiming jobs and bots, lets running jobs and the current step of each bot finish, closes
-// the bots (releasing their leases) and exits.
 import { serve } from "@hono/node-server";
 import { armPreparedBots, createBotRunner, registerSignInFlows, startRecovery } from "@bots/adapters";
 import { startWorker } from "@bots/adapters/providers/jobs/graphile";
@@ -28,12 +25,10 @@ const bots = createBotRunner({
 		composition.inputs.onClose(bot);
 		await composition.host.onClose(bot);
 	},
-	// The host arms the bot's alarm from its wake and its routines' deadlines.
 	onWake: (bot, wake) => composition.host.onWake(bot, wake),
 });
 composition.useRunner(bots);
 const stopRecovery = startRecovery(composition.pool, bots);
-// Every bot with preparation on has its heartbeat (one already pending keeps its time).
 void armPreparedBots(composition.nudges).catch((error: unknown) => console.error("preparation sweep failed", error));
 
 const runner = await startWorker({
@@ -63,7 +58,6 @@ async function shutdown(signal: string): Promise<void> {
 	stopping = true;
 	console.info(`bots-worker: ${signal}, draining`);
 	stopRecovery();
-	// Stops claiming new jobs and waits for the running ones, then hands the bots back.
 	await runner.stop(signal);
 	await bots.drain();
 	await new Promise<void>((resolve) => health.close(() => resolve()));

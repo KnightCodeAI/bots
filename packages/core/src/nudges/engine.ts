@@ -1,9 +1,3 @@
-// Automatic preparation for one bot: source reads with saved scan
-// progress and evidence versions, prepared work saved per matter, the code-only change check and the batch check that
-// skip a model call when nothing changed, and the server's delivery rules (one matter nudges once, again only on a
-// material change; snooze, quiet hours and pause hold it). A check is one observer run: its reads count
-// against its own limit, and only evidence it read itself may support what it saves. The model judges usefulness; this
-// file decides permission, freshness and delivery.
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import type { PreparedWork, SourceCoverage } from "@bots/protocol";
@@ -38,30 +32,19 @@ import {
 	SourceReadFailed,
 } from "./sources.ts";
 
-/** What the engine runs on for one bot. */
 export interface EngineDeps {
 	database: Database;
 	accountId: string;
 	botId: string;
 	observations: Observations;
-	/**
-	 * In the save's transaction: shows the nudge (a card in the bot's chat and an inbox item) or updates the one shown
-	 * before. Returns the card's entry id. The matter and its nudge commit together.
-	 */
 	deliver(sql: Sql, work: PreparedWork, entryId: string | undefined): Promise<string>;
-	/** In a control's transaction: the nudge card of a matter the owner closed shows its new state. */
 	settleCard?(sql: Sql, entryId: string, state: "resolved" | "dismissed"): Promise<void>;
-	/** After a commit that changed what the owner sees; `delivered` is the matter that just nudged, if one did. */
 	changed(delivered?: PreparedWork): Promise<void>;
-	/** In due()'s transaction: queues an observer check with its prompt. */
 	queueCheck(sql: Sql, checkId: string, prompt: string): Promise<void>;
-	/** The batch check: whether the observer must look. Undefined when there is no model for it. */
 	attention?(input: object, signal: AbortSignal): Promise<boolean>;
-	/** In due()'s transaction: whether work nobody is waiting on is held now (a usage cap is reached); no check starts. */
 	held?(sql: Sql): Promise<boolean>;
 }
 
-/** What one source read returns to the observer. */
 export interface Observation extends Snapshot {
 	events: string[];
 	ownerDismissedMatters: { matterKey: string; primary: { sourceId: string; id: string }; sources: Evidence[] }[];
@@ -71,7 +54,6 @@ export interface Observation extends Snapshot {
 	records: (Snapshot["records"][number] & { sourceId: string; label: string; checkedAt: string })[];
 }
 
-/** A read the batch check made before the observer: handed to it so it does not read again. */
 export interface SourceReadResult {
 	read: { sourceId: string };
 	result: Omit<Observation, "remainingReads">;
@@ -108,7 +90,6 @@ const HEARTBEAT = 5 * MINUTE;
 const EVENT_LIMIT = 10;
 const EVENT_LENGTH = 4000;
 const SCREEN_BYTES = 96_000;
-/** A check still running after this long ended without saying so (its process died): it counts as failed. */
 const STALE_CHECK = "2 hours";
 const interval = (ms: number) => `interval '${ms / 1000} seconds'`;
 const backoff = (attempts: string, cap = 86_400) =>
@@ -121,23 +102,18 @@ const RESTORED_SCAN = `cursor=s.scan_checkpoint->>'cursor',scan_since=(s.scan_ch
   change_token=s.scan_checkpoint->>'change_token',inspected_signal=COALESCE((s.scan_checkpoint->>'inspected_signal')::bigint,0),
   scan_policy=s.scan_checkpoint->>'scan_policy',scan_token=s.scan_checkpoint->>'scan_token',scan_signal=(s.scan_checkpoint->>'scan_signal')::bigint,scan_check=NULL,scan_checkpoint=NULL`;
 
-/** A matter key as stored: the model's key hashed, unless it is already one of ours. */
 const matterKey = (value: string) => (/^[a-f0-9]{64}$/.test(value) ? value : fingerprint(value.trim().toLowerCase()));
-/** Prepared text as stored: secrets redacted, links replaced. */
 const clean = (value: string) =>
 	redactSecrets(value).replace(/(?:https?:\/\/|www\.|mailto:)[^\s<>]+/gi, "[source link]");
 
-// Per check, in the process running it: reads made, and sources that failed.
 const issuedReads = new Map<string, number>();
 const failedSources = new Map<string, Map<string, string>>();
 
-/** Forgets a finished check's read count and failures. */
 export function releaseCheck(checkId: string): void {
 	issuedReads.delete(checkId);
 	failedSources.delete(checkId);
 }
 
-/** The engine for one bot. */
 export function nudgeEngine(deps: EngineDeps) {
 	const { database, accountId, botId } = deps;
 	const inAccount = <T>(work: (sql: Sql) => Promise<T>) =>
@@ -145,7 +121,6 @@ export function nudgeEngine(deps: EngineDeps) {
 			await lock(sql);
 			return work(sql);
 		});
-	/** A write a check makes: refused once the check is no longer running (it failed, or a newer one replaced it). */
 	const inCheck = <T>(checkId: string, work: (sql: Sql) => Promise<T>) =>
 		inAccount(async (sql) => {
 			const { rows } = await sql.query<{ status: string }>(
@@ -201,7 +176,6 @@ export function nudgeEngine(deps: EngineDeps) {
 		updatedAt: row.updated_at.toISOString(),
 	});
 
-	/** Prepared work whose sources are all still connected at the revision it was read from. */
 	async function list(filter?: { id?: string; query?: string }, signal?: AbortSignal): Promise<PreparedWork[]> {
 		const sources = await catalog(signal);
 		return database.account(accountId, async (sql) =>
@@ -223,7 +197,6 @@ export function nudgeEngine(deps: EngineDeps) {
 		);
 	}
 
-	/** The open matters (and rated ones) without their drafts: what the observer and the chat see first. */
 	async function index(signal?: AbortSignal) {
 		return (await list(undefined, signal))
 			.filter((work) => work.state === "open" || work.state === "offered" || work.feedback)
@@ -231,13 +204,11 @@ export function nudgeEngine(deps: EngineDeps) {
 			.map(({ draft: _draft, benefit: _benefit, delayCost: _delay, unknowns: _unknowns, ...work }) => work);
 	}
 
-	/** One matter by id, matters by title, or the index. */
 	async function prepared(input: { id?: string; query?: string }, signal?: AbortSignal) {
 		if (!input.id && !input.query) return index(signal);
 		return list(input, signal);
 	}
 
-	/** A read of one source for a check: saved scan progress, evidence versions and coverage follow it. */
 	async function read(
 		checkId: string,
 		raw: unknown,
@@ -304,7 +275,6 @@ export function nudgeEngine(deps: EngineDeps) {
 		);
 		const scope = prefs.policy;
 		const scan = progress?.revision === descriptor.revision && progress.scan_policy === scope ? progress : undefined;
-		// Change tokens are read only by the heartbeat (they cost a provider call): a check uses the one it claimed.
 		const knownToken = descriptor.changeToken ?? progress?.claimed_token ?? null;
 		const scanToken = scan?.cursor ? (scan.scan_token ?? null) : knownToken;
 		const scanSignal = scan?.cursor
@@ -519,7 +489,6 @@ export function nudgeEngine(deps: EngineDeps) {
 		};
 	}
 
-	/** The cited records as this check read them, or why they cannot support what it saves. */
 	async function evidence(sql: Sql, references: readonly Evidence[], checkId: string, action: "save" | "resolve") {
 		const result: Row["sources"] = [];
 		for (const ref of references) {
@@ -574,7 +543,6 @@ export function nudgeEngine(deps: EngineDeps) {
 		return result;
 	}
 
-	/** proactive_issue: saves, resolves, lists or reads prepared work; a save may nudge the owner. */
 	async function save(
 		checkId: string,
 		raw: unknown,
@@ -595,7 +563,6 @@ export function nudgeEngine(deps: EngineDeps) {
 		const sources = await catalog(signal);
 		if (input.sources.some((ref) => !sources.some((item) => item.readable && item.id === ref.sourceId)))
 			throw new Error("A source was disconnected or is unavailable.");
-		// Records read by id are read again now; a tool source's evidence is what this check read from it.
 		for (const sourceId of new Set(input.sources.map((ref) => ref.sourceId))) {
 			if (sources.find((item) => item.id === sourceId)?.tools) continue;
 			const references = input.sources.filter((ref) => ref.sourceId === sourceId);
@@ -684,8 +651,6 @@ export function nudgeEngine(deps: EngineDeps) {
 					)
 				).rows[0];
 			if (closed?.state === "resolved" || closed?.state === "dismissed") {
-				// A closed matter opens again only for a changed condition (or, once dismissed, a new option) with changed
-				// evidence: a moved deadline or a new version alone keeps it closed.
 				const changed =
 					(input.materialChange === "condition_changed" ||
 						(closed.state === "dismissed" && input.materialChange === "new_option")) &&
@@ -760,7 +725,6 @@ export function nudgeEngine(deps: EngineDeps) {
 				!snoozed
 					? deliveryTime(current, now)
 					: null;
-			// Inside quiet hours only a strong, high-impact matter whose deadline comes before they end goes out now.
 			const allowed =
 				delivery !== null &&
 				(delivery.getTime() <= now || (input.impact === "high" && deadline !== null && deadline < delivery.getTime()));
@@ -799,7 +763,6 @@ export function nudgeEngine(deps: EngineDeps) {
 		return result;
 	}
 
-	/** Whether the batch check says the observer must look; any doubt says yes. */
 	async function needsReview(input: object, signal: AbortSignal): Promise<boolean> {
 		if (!deps.attention || Buffer.byteLength(JSON.stringify(input)) > SCREEN_BYTES) return true;
 		try {
@@ -810,11 +773,6 @@ export function nudgeEngine(deps: EngineDeps) {
 		}
 	}
 
-	/**
-	 * Before a check's model runs: reads its claimed sources here, compares the records with the last successful
-	 * check's versions, and asks the batch check when everything changed is routine. `true`: nothing to do (finish
-	 * quietly). `false`: no batch to read (the observer works from its prompt). Otherwise the reads, for its prompt.
-	 */
 	async function screen(
 		checkId: string,
 		signal: AbortSignal,
@@ -839,7 +797,6 @@ export function nudgeEngine(deps: EngineDeps) {
 		}));
 		if (!sourceIds.length || issuesDue) return false;
 		if (isQuietTime(prefs)) {
-			// Routine assessments wait for the end of quiet hours: the claim goes back and the sources come due again.
 			await inCheck(checkId, (sql) =>
 				sql.query(
 					`UPDATE nudge_sources SET claimed_check=NULL,claimed_token=NULL,claimed_policy=NULL,claimed_signal=inspected_signal,next_poll=$3
@@ -878,7 +835,6 @@ export function nudgeEngine(deps: EngineDeps) {
 						.map((event) => event.summary),
 				})),
 			);
-		// A tool source's change notices must carry enough to judge; a short notice or a missing one goes to the observer.
 		const completeReports =
 			reports.length === toolSources.length &&
 			reports.every(
@@ -926,7 +882,6 @@ export function nudgeEngine(deps: EngineDeps) {
 					const request = { sourceId };
 					const result = await read(checkId, request, signal, { expectedPolicy: scope, assessmentPolicy: scope });
 					if (result.records.some((record) => record.error)) {
-						// A record that could not be read leaves the scan where it was: a later check reads it again.
 						await inCheck(checkId, (sql) =>
 							sql.query(
 								`UPDATE nudge_sources s SET ${RESTORED_SCAN},next_poll=${backoff("failures")},failures=failures+1
@@ -963,7 +918,6 @@ export function nudgeEngine(deps: EngineDeps) {
 					available: record.available,
 				})),
 			);
-			// A change to a record an open matter cites always goes to the observer.
 			const affected = await database.account(accountId, (sql) =>
 				sql.query(
 					`SELECT 1 FROM nudge_matters i CROSS JOIN LATERAL jsonb_array_elements(i.sources) r
@@ -1016,7 +970,6 @@ export function nudgeEngine(deps: EngineDeps) {
 		return valid.length ? valid : false;
 	}
 
-	/** A source may have changed (an app event): its next check comes due now, with the event's summary. */
 	async function signal(sourceId: string, summary?: string): Promise<boolean> {
 		const descriptor = (await catalog()).find((source) => source.id === sourceId);
 		if (!descriptor) return false;
@@ -1044,10 +997,6 @@ export function nudgeEngine(deps: EngineDeps) {
 		return true;
 	}
 
-	/**
-	 * The heartbeat: tidies old work, settles checks that ended, and when sources or matters are due and no check runs,
-	 * queues one observer check for them. Returns the check queued, if any, and when to look again.
-	 */
 	async function due(): Promise<{ checkId?: string; next: Date }> {
 		const snapshot = await catalog(undefined, true);
 		const prefs = await state();
@@ -1057,7 +1006,6 @@ export function nudgeEngine(deps: EngineDeps) {
 				`UPDATE nudge_checks SET status='failed',finished_at=now() WHERE bot_id=$1 AND status='running' AND created_at<now()-interval '${STALE_CHECK}'`,
 				[botId],
 			);
-			// Closed drafts go after 30 days; their closed state stays so dismissed work does not come back.
 			await sql.query(
 				`INSERT INTO nudge_closures(account_id,bot_id,identity,state,matter_key,primary_record,sources,updated_at)
 				SELECT account_id,bot_id,identity,state,proposal->>'matterKey',proposal->'primary',(
@@ -1082,7 +1030,6 @@ export function nudgeEngine(deps: EngineDeps) {
 				`DELETE FROM nudge_checks WHERE bot_id=$1 AND created_at<now()-interval '${HORIZON_DAYS} days' AND status<>'running'`,
 				[botId],
 			);
-			// A failed check's scans go back to where they were, and the matters it claimed come due again.
 			await sql.query(
 				`UPDATE nudge_sources s SET ${RESTORED_SCAN} FROM nudge_checks c
 				WHERE s.bot_id=$1 AND c.bot_id=s.bot_id AND c.id=s.scan_check AND c.status='failed'`,
@@ -1213,7 +1160,6 @@ export function nudgeEngine(deps: EngineDeps) {
 						`UPDATE nudge_evidence SET retry_after=${backoff("attempts")} WHERE bot_id=$1 AND source_id=$2 AND resource_id=ANY(SELECT jsonb_array_elements_text($3::jsonb)) AND available IS NULL`,
 						[botId, source.id, JSON.stringify(retries.get(source.id) ?? [])],
 					);
-			// Only a pure source batch can be screened without the model: due matters and retries always reach it.
 			if (!issues.length && !retries.size)
 				await sql.query(
 					"UPDATE nudge_sources SET claimed_check=$3 WHERE bot_id=$1 AND source_id=ANY(SELECT jsonb_array_elements_text($2::jsonb))",
@@ -1252,15 +1198,10 @@ export function nudgeEngine(deps: EngineDeps) {
 		return { ...(result ? { checkId: result } : {}), next: await nextWake() };
 	}
 
-	/**
-	 * When this bot's preparation looks again: every five minutes. A quiet look costs no model
-	 * call; change tokens are rate limited by their sources' own intervals, and a new saved task is seen at the next one.
-	 */
 	async function nextWake(): Promise<Date> {
 		return new Date(Date.now() + HEARTBEAT);
 	}
 
-	/** A check ended: its status decides whether its scans and claims stand. */
 	async function finishCheck(checkId: string, status: "succeeded" | "failed"): Promise<void> {
 		releaseCheck(checkId);
 		await inAccount((sql) =>
@@ -1272,7 +1213,6 @@ export function nudgeEngine(deps: EngineDeps) {
 		);
 	}
 
-	/** The check running now, with the rules it started under. */
 	async function runningCheck(): Promise<{ id: string; policy: string } | undefined> {
 		return database.account(
 			accountId,
@@ -1286,7 +1226,6 @@ export function nudgeEngine(deps: EngineDeps) {
 		);
 	}
 
-	/** Coverage of the bot's sources, for its settings and the prepared list. */
 	async function view(): Promise<{ items: PreparedWork[]; coverage: SourceCoverage[] }> {
 		const [prefs, sources, items] = await Promise.all([state(), catalog(), list()]);
 		const coverage = await database.account(accountId, (sql) =>
@@ -1325,10 +1264,6 @@ export function nudgeEngine(deps: EngineDeps) {
 		};
 	}
 
-	/**
-	 * The owner's answer to a matter: dismiss, handled, a snooze, or feedback. From the chat it needs a run the owner
-	 * started (`ownerStarted`); a button on the page is the owner's own.
-	 */
 	async function control(
 		id: string,
 		input: { action: "dismiss" | "handled" | "useful" | "not_useful" } | { action: "snooze"; minutes: number },
@@ -1359,7 +1294,6 @@ export function nudgeEngine(deps: EngineDeps) {
 		return saved;
 	}
 
-	/** Everything prepared from a source the owner removed. */
 	async function forgetSource(sourceId: string): Promise<void> {
 		await inAccount(async (sql) => {
 			for (const table of ["nudge_matters", "nudge_closures"])
@@ -1373,12 +1307,9 @@ export function nudgeEngine(deps: EngineDeps) {
 		await deps.changed();
 	}
 
-	/** What a check's observer is given first: the rules, the time zone, the open matters and the source catalog. */
 	async function context(signal?: AbortSignal) {
 		const prefs = await state();
-		// The owner's own latest words tell the language to write summaries in; a time zone never does.
 		const words = await database.account(accountId, (sql) => latestOwnerWords(sql, botId));
-		// The first nudge the owner gets says, once, that more will follow and how to stop them.
 		const nudgedBefore = await database.account(
 			accountId,
 			async (sql) =>
@@ -1419,13 +1350,10 @@ export function nudgeEngine(deps: EngineDeps) {
 	};
 }
 
-/** The fields a token catalog adds to the plain one. */
 function pick(source: ObservationSource | undefined): Partial<ObservationSource> {
 	return source?.changeToken !== undefined ? { changeToken: source.changeToken } : {};
 }
 
-/** The engine's type. */
 export type NudgeEngine = ReturnType<typeof nudgeEngine>;
 
-/** The preparation state type, for callers. */
 export type { PreparationState };

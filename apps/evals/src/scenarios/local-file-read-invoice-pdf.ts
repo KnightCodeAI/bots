@@ -1,4 +1,3 @@
-// Played through Bots' session.
 import { homeChanges, mentions, noLocalFileApprovals } from '../checks.ts';
 import { check, scenario } from '../scenario.ts';
 import { pdf } from '../world/pdf.ts';

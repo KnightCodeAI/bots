@@ -1,5 +1,3 @@
-// The exchange between this bot and another, as the reference shows it: a sheet over the chat with their messages as
-// a read-only transcript, a "Close Chat" button where the composer was, and "A ⇄ B" in the header.
 import type { Bot, Entry } from "@bots/protocol";
 import { ArrowLeftRight } from "../../primitives/icons/index.ts";
 import { useMemo, useState } from "react";
@@ -12,15 +10,12 @@ import { formatStamp } from "../../framework/time.ts";
 import { type ChatActions, Message } from "./Message.tsx";
 import { useEventListener } from "../../framework/hooks.ts";
 
-/** The exchange a row's entry belongs to, shared by the header and the sheet. */
 function useExchange(botId: string, entryId: string) {
 	return useResource(`exchange:${botId}:${entryId}`, (api) => api.getExchange({ botId, entryId })).data;
 }
 
-/** Read only: nothing in the sheet acts. */
 const NO_ACTIONS = {} as ChatActions;
 
-/** The header while an exchange is open: both bots, an arrow between. */
 export function ExchangeHeader({ bot, entryId, bots }: { bot: Bot; entryId: string; bots: ReadonlyMap<string, Bot> }) {
 	const exchange = useExchange(bot.id, entryId);
 	const peer = exchange ? bots.get(exchange.peerBotId) : undefined;
@@ -38,8 +33,6 @@ export function ExchangeHeader({ bot, entryId, bots }: { bot: Bot; entryId: stri
 					<PeerAvatar bot={bot} size={24} />
 					<span className="kb-identity__name">{bot.name}</span>
 				</span>
-				{/* The reference's "exchange tail": the bot's pill stays, "⇄ peer" grows out of it (and back in on close,
-				    chat.css), once the peer is known so the whole tail arrives at once. */}
 				{exchange && (
 					<span className="kb-exchange-head__tail">
 						<span className="kb-exchange-head__tail-inner">
@@ -60,7 +53,6 @@ export function ExchangeHeader({ bot, entryId, bots }: { bot: Bot; entryId: stri
 	);
 }
 
-/** The sheet over the transcript and composer. Escape or Close Chat closes it. */
 export function ExchangeSheet({
 	botId,
 	entryId,
@@ -75,7 +67,6 @@ export function ExchangeSheet({
 	const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 	const close = () => (reducedMotion ? setViewParam("exchange", null) : setClosing(true));
 	useEventListener<KeyboardEvent>(window, "keydown", (event) => event.key === "Escape" && close());
-	// Each message as a bot's bubble, its name over the first of a run, its face beside the last (as in a group).
 	const rows = useMemo(
 		() =>
 			layoutEntries(

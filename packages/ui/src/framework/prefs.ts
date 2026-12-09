@@ -1,22 +1,12 @@
-// How this person likes the app to behave, kept in this browser: whether Enter sends, whether replies appear as they
-// are written, and whether a link out of the app asks first. The app works the same when storage is unavailable; the
-// choices then last until the page closes.
 import { useSyncExternalStore } from "react";
 
 export interface Prefs {
-	/** Enter sends and Shift+Enter breaks the line; off, Enter breaks the line and Ctrl/Cmd+Enter sends. */
 	sendWithEnter: boolean;
-	/** Show a reply as it is written; off, it appears when it is finished. */
 	streamReplies: boolean;
-	/** Ask before opening a link to another site. */
 	confirmLinks: boolean;
-	/** Show the bot's model and thinking beside Send in a chat with one bot, to change them there. */
 	modelInComposer: boolean;
-	/** A message sent while a bot works waits until it is done, instead of joining what it is doing. */
 	waitWhileBusy: boolean;
-	/** The owner's own messages in a neutral colour, instead of the bot's. */
 	neutralBubbles: boolean;
-	/** A short sound when a bot finishes answering while this window is in the background. */
 	replySound: boolean;
 }
 
@@ -56,7 +46,6 @@ export function getPrefs(): Prefs {
 	return current;
 }
 
-/** The preferences styles follow, on the page's root: the owner's messages in a neutral colour. */
 function markDocument(prefs: Prefs): void {
 	if (typeof document === "undefined") return;
 	if (prefs.neutralBubbles) document.documentElement.dataset.bubbles = "neutral";
@@ -67,9 +56,7 @@ export function setPref<K extends keyof Prefs>(name: K, value: Prefs[K]): void {
 	current = { ...getPrefs(), [name]: value };
 	try {
 		localStorage.setItem(KEY, JSON.stringify(current));
-	} catch {
-		// Kept for this page only.
-	}
+	} catch {}
 	markDocument(current);
 	for (const listener of listeners) listener();
 }
@@ -79,7 +66,6 @@ function subscribe(listener: () => void): () => void {
 	return () => listeners.delete(listener);
 }
 
-/** One preference; re-renders when it changes. */
 export function usePref<K extends keyof Prefs>(name: K): Prefs[K] {
 	return useSyncExternalStore(
 		subscribe,

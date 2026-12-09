@@ -1,12 +1,7 @@
-// An answer card in a reply (a ```card block): a list or tiles of options, options compared side by side, a few
-// labelled details, a schedule, or a draft the owner can send as it is. When the card asks the owner to pick, each
-// option is a button that sends its name as their reply, and a draft's Send it sends "Send it", where the chat can send
-// (AnswerSend); elsewhere the card is shown without buttons. Its sources and "as of" line sit at the foot.
 import { type AnswerCard as Card, answerChoices, SEND_DRAFT } from "@bots/protocol";
 import { createContext, type ReactNode, useContext, useState } from "react";
 import { Check } from "../../primitives/icons/index.ts";
 
-/** How a card's chosen option is sent as the owner's reply; absent where nothing can be sent. */
 export const AnswerSend = createContext<((text: string) => void) | undefined>(undefined);
 
 export function AnswerCard({ card }: { card: Card }) {

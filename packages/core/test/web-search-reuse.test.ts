@@ -27,13 +27,11 @@ describe("web search", () => {
 		expect(first.output[0]!.text).toContain("Rust 1.99 released");
 		expect(together.output[0]!.text).toBe(first.output[0]!.text);
 		expect(calls).toBe(1);
-		// Another query is its own search; a failed one is tried again next time.
 		fail = true;
 		expect((await run("rust editions")).isError).toBe(true);
 		fail = false;
 		expect((await run("rust editions")).isError).toBeUndefined();
 		expect(calls).toBe(3);
-		// Another bot's tools search for themselves.
 		const other = webTools(undefined, false, { fetch }).find((tool) => tool.name === "web_search")!;
 		await other.execute({ query: "rust release" } as never, undefined as never, undefined as never);
 		expect(calls).toBe(4);

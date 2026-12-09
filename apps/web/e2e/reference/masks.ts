@@ -1,11 +1,5 @@
-// Solid mask boxes for pixel comparisons, painted the same way on the reference captures and on KnightCode's screens.
-// Each matching element gets a box in its own layer: inside its open popover or modal dialog when it sits in the top
-// layer, else on the body. Boxes are clipped to the element's scrolling ancestors, so scrolled-out content is not
-// painted over what is visible.
-
 export interface MaskTarget {
 	selector: string;
-	/** Only this match; every match when omitted. */
 	nth?: number;
 }
 
@@ -14,17 +8,11 @@ export interface MaskBox {
 	y: number;
 	width: number;
 	height: number;
-	/** Painted inside the top layer (an open popover or modal dialog), above it, rather than on the body. */
 	top?: boolean;
 }
 
 export const MASK_COLOR = "#FF00FF";
 
-/**
- * Runs in the page (self-contained, passed to `page.evaluate`). Removes earlier masks, then paints `boxes` (a `top` box
- * goes into the most recently opened top-layer element) and a box over every element each target matches. Returns what
- * it painted. With `css: null` it only clears.
- */
 export function paintMasksInPage(input: {
 	targets: MaskTarget[];
 	boxes: MaskBox[];

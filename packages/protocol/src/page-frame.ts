@@ -1,8 +1,3 @@
-// The document a code page runs in (a page whose block is `html`): the bot's HTML with its data, the app's theme and a
-// small runtime, behind a policy that allows no network at all. The client loads it into a frame sandboxed to scripts
-// only, so the page has an opaque origin, no cookies or storage of the app, and reaches the app only by messages.
-
-/** The theme a page can use, as CSS custom properties. The host passes its own values; these are the fallbacks. */
 export const PAGE_THEME_VARS = [
 	"--bg",
 	"--surface",
@@ -22,14 +17,12 @@ export const PAGE_THEME_VARS = [
 
 export type PageTheme = Partial<Record<(typeof PAGE_THEME_VARS)[number], string>>;
 
-/** What a page's runtime sends the app. */
 export type PageMessage =
 	| { kbPage: 1; type: "height"; height: number }
 	| { kbPage: 1; type: "link"; url: string }
 	| { kbPage: 1; type: "routine"; routineId: string; label?: string }
 	| { kbPage: 1; type: "action"; appId: string; tool: string; args: Record<string, unknown>; label?: string };
 
-/** A message from a page's runtime, checked; anything else is ignored. */
 export function pageMessage(data: unknown): PageMessage | undefined {
 	if (!data || typeof data !== "object" || (data as { kbPage?: unknown }).kbPage !== 1) return undefined;
 	const message = data as Record<string, unknown>;
@@ -65,7 +58,6 @@ export function pageMessage(data: unknown): PageMessage | undefined {
 	return undefined;
 }
 
-/** No network, no forms, no plugins: inline styles and scripts, and images, fonts and media from data. */
 export const PAGE_CSP =
 	"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; form-action 'none'; base-uri 'none'";
 
@@ -107,7 +99,6 @@ const vars = (theme: PageTheme) =>
 		.map(([name, value]) => `${name}:${value}`)
 		.join(";");
 
-/** JSON that is safe inside a script element. */
 const scriptJson = (value: unknown) =>
 	JSON.stringify(value ?? {})
 		.replace(/</g, "\\u003c")
@@ -143,7 +134,6 @@ button:active{transform:scale(.97)}
 .scroll{overflow-x:auto}
 `;
 
-/** The runtime: `page.data`, `page.theme`, actions and links through the app, and the content height for previews. */
 const RUNTIME = `(function(){
 var send=function(m){m.kbPage=1;try{parent.postMessage(m,"*")}catch(e){}};
 window.page={data:__DATA__,theme:__THEME__,
@@ -162,15 +152,11 @@ schedule();
 export interface PageDocumentOptions {
 	html: string;
 	data?: unknown;
-	/** The host's theme values; missing ones fall back to the built-in light or dark set. */
 	theme?: PageTheme;
-	/** "auto" follows the viewer's system setting (a shared page, outside the app). */
 	scheme?: "light" | "dark" | "auto";
-	/** A preview: no scrollbars, nothing clickable. */
 	preview?: boolean;
 }
 
-/** The whole document for a frame's `srcdoc` (or a shared page's response). */
 export function pageDocument(options: PageDocumentOptions): string {
 	const scheme = options.scheme ?? "dark";
 	const auto = scheme === "auto";
@@ -178,7 +164,6 @@ export function pageDocument(options: PageDocumentOptions): string {
 	const colors = auto
 		? `:root{${vars(theme)}}@media (prefers-color-scheme: dark){:root{${vars(DARK)}}}`
 		: `:root{${vars(theme)}}`;
-	// A preview sits on its card, so the page's background is the card's.
 	const preview = options.preview
 		? ":root{--bg:var(--surface)!important}html,body{overflow:hidden!important}body{pointer-events:none}"
 		: "";
@@ -188,7 +173,6 @@ export function pageDocument(options: PageDocumentOptions): string {
 	return `<!doctype html><html lang="en"${auto ? "" : ` data-theme="${scheme}"`}><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${PAGE_CSP}"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${colors}${BASE_CSS}${preview}</style><script>${runtime}</script></head><body>${bodyOf(options.html)}</body></html>`;
 }
 
-/** A whole document's contents without its document, head and body tags (models often write a full document). */
 function bodyOf(html: string): string {
 	return html.replace(/<!doctype[^>]*>|<\/?(html|head|body)\b[^>]*>|<meta\b[^>]*>|<title>[\s\S]*?<\/title>/gi, "");
 }

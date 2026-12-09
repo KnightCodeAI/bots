@@ -1,20 +1,12 @@
-// A software passkey for tests: an ES256 key whose public half is stored as the account's passkey (COSE, as a browser
-// registers it), and assertions signed with it the way an authenticator signs them (WebAuthn level 2: the authenticator
-// data, then a signature over it and the client data's hash). The server verifies them with the real library, so a
-// purchase is confirmed in a test exactly as in the browser.
 import { base64url, fromBase64url } from "@bots/core/auth";
 
 export interface TestPasskey {
 	id: string;
-	/** The public key as COSE (what the `passkeys` table stores). */
 	publicKey: Uint8Array;
-	/** An assertion for `challenge` (base64url) made on `origin`. */
 	assert(challenge: string, origin: string): Promise<unknown>;
-	/** A registration answer for `challenge` made on `origin`: the public key, attested with format "none". */
 	register(challenge: string, origin: string): Promise<unknown>;
 }
 
-/** A new passkey. */
 export async function testPasskey(): Promise<TestPasskey> {
 	const keys = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"])) as CryptoKeyPair;
 	const raw = new Uint8Array((await crypto.subtle.exportKey("raw", keys.publicKey)) as ArrayBuffer);
@@ -28,7 +20,6 @@ export async function testPasskey(): Promise<TestPasskey> {
 			const clientData = new TextEncoder().encode(JSON.stringify({ type: "webauthn.create", challenge, origin, crossOrigin: false }));
 			const rpIdHash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(new URL(origin).hostname)));
 			const credentialId = fromBase64url(id);
-			// User present, user verified, attested credential data; counter 0; an all-zero AAGUID.
 			const authData = concat(
 				rpIdHash,
 				Uint8Array.of(0x45),
@@ -38,7 +29,6 @@ export async function testPasskey(): Promise<TestPasskey> {
 				credentialId,
 				publicKey,
 			);
-			// CBOR: { "fmt": "none", "attStmt": {}, "authData": bytes }.
 			const text = (value: string) => concat(Uint8Array.of(0x60 + value.length), new TextEncoder().encode(value));
 			const attestationObject = concat(
 				Uint8Array.of(0xa3),
@@ -62,7 +52,6 @@ export async function testPasskey(): Promise<TestPasskey> {
 			const clientData = new TextEncoder().encode(JSON.stringify({ type: "webauthn.get", challenge, origin, crossOrigin: false }));
 			const rpIdHash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(new URL(origin).hostname)));
 			counter++;
-			// User present and user verified; the signature count big-endian.
 			const authenticatorData = concat(rpIdHash, Uint8Array.of(0x05), Uint8Array.of(counter >>> 24, counter >>> 16, counter >>> 8, counter));
 			const clientHash = new Uint8Array(await crypto.subtle.digest("SHA-256", clientData));
 			const signature = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, keys.privateKey, concat(authenticatorData, clientHash)));
@@ -81,12 +70,10 @@ export async function testPasskey(): Promise<TestPasskey> {
 	};
 }
 
-/** An EC2 P-256 key as CBOR: { 1: 2 (EC2), 3: -7 (ES256), -1: 1 (P-256), -2: x, -3: y }. */
 function coseKey(x: Uint8Array, y: Uint8Array): Uint8Array {
 	return concat(Uint8Array.of(0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21, 0x58, 0x20), x, Uint8Array.of(0x22, 0x58, 0x20), y);
 }
 
-/** WebCrypto's raw r||s signature as the ASN.1 DER sequence WebAuthn carries. */
 function derSignature(raw: Uint8Array): Uint8Array {
 	const integer = (bytes: Uint8Array) => {
 		let start = 0;

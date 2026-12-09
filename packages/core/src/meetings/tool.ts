@@ -1,6 +1,3 @@
-// meetings: a bot's note-taking. join sends a note-taker into a call (Google Meet, Zoom, Teams, Webex) once the owner
-// approves; leave takes it out; list shows the bot's meetings; transcribe turns a recording in the bot's files into a
-// transcript to write notes from. What people said is outside text, so acting on it asks the owner.
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import type { Database } from "@bots/ports";
 import { lit, obj, opt, str, union } from "@knightcode/schema";
@@ -12,11 +9,8 @@ export interface MeetingsToolContext {
 	accountId: string;
 	botId: string;
 	gate: Gate;
-	/** The meeting-bot service; without it calls cannot be joined, but recordings can still be transcribed. */
 	provider?: MeetingProvider;
-	/** A recording in the bot's files as a transcript; undefined when no provider of the owner's can transcribe. */
 	transcribe?(fileId: string): Promise<string>;
-	/** The run read outside text (a transcript). */
 	readOutside(): Promise<void>;
 }
 
@@ -93,7 +87,6 @@ export function meetingsTool(context: MeetingsToolContext): ToolRegistration {
 				await database.account(accountId, (sql) => updateMeeting(sql, meeting.id, { note: "left when asked" }));
 				return said(`Left "${meeting.title}". Its transcript comes once the service has it.`);
 			}
-			// join
 			if (!context.provider)
 				return said(
 					"Joining calls is not set up here. The owner can send you a recording instead, and you transcribe it.",

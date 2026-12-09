@@ -1,10 +1,8 @@
-// Export a bot as a recipe file: the shareable form of a bot, readable here or in any app that reads the format.
 import type { Bot } from "@bots/protocol";
 import { Download } from "../../primitives/icons/index.ts";
 import { Button } from "../../primitives/Button.tsx";
 import { type BotsStore, useStore } from "../../client/store.ts";
 
-/** Downloads `<name>.json`. */
 export async function exportRecipe(store: BotsStore, bot: Bot): Promise<void> {
 	const recipe = await store.api.exportBot({ botId: bot.id });
 	const url = URL.createObjectURL(new Blob([JSON.stringify(recipe, null, 2)], { type: "application/json" }));
@@ -15,7 +13,6 @@ export async function exportRecipe(store: BotsStore, bot: Bot): Promise<void> {
 	URL.revokeObjectURL(url);
 }
 
-/** The button in a bot's settings. */
 export function ExportBot({ bot }: { bot: Bot }) {
 	const store = useStore();
 	return (

@@ -1,10 +1,3 @@
-// scripts/check-lockfile-commit.ts — run by the husky pre-commit hook.
-//
-// A staged bun.lock that resolves a different set of external packages is a
-// dependency change and gets reviewed as code (see "Dependency and Install
-// Security" in AGENTS.md). Refuse it unless KNIGHTCODE_ALLOW_LOCKFILE_CHANGE is
-// set. Changes confined to workspace metadata (a workspace's own version,
-// dependency ranges, bin) resolve nothing new and pass.
 import { execFileSync } from "node:child_process";
 
 type Lockfile = Record<string, unknown> & {
@@ -33,12 +26,10 @@ function readLockfileFromGit(ref: string): Lockfile | undefined {
 	}
 }
 
-// A workspace package's entry is `["@knightcode/ai@workspace:packages/ai"]`.
 function isWorkspaceEntry(entry: unknown[] | undefined): boolean {
 	return typeof entry?.[0] === "string" && entry[0].includes("@workspace:");
 }
 
-// Returns undefined when either side cannot be read, which is treated as an external change.
 function getExternalChanges(): { external: string[]; packages: PackageChange[] } | undefined {
 	const before = readLockfileFromGit("HEAD:bun.lock");
 	const after = readLockfileFromGit(":bun.lock");
@@ -65,7 +56,6 @@ function getExternalChanges(): { external: string[]; packages: PackageChange[] }
 	return { external, packages };
 }
 
-// The first element of an entry is its resolution, `name@version`.
 function versionOf(entry: unknown[] | undefined): string {
 	const resolution = typeof entry?.[0] === "string" ? entry[0] : "";
 	const at = resolution.lastIndexOf("@");

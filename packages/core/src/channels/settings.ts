@@ -1,6 +1,3 @@
-// Chat apps in Settings: the account's linked chats (each shared by all its bots, or pinned to one), their modes and
-// room rules, the codes that link a Telegram chat or a Slack channel, the owner's Slack DMs, and the account's mail
-// address. A linked group's name and rules stay in the account's "channel-links" document.
 import type { Channels, ChannelLink as ProtocolChannelLink } from "@bots/protocol";
 import type { Sql } from "@bots/ports";
 import { markOnboarding } from "../account/account.ts";
@@ -14,10 +11,8 @@ type Extras = Record<string, { rules?: string; title?: string }>;
 const EXTRAS = "channel-links";
 const noExtras = (): Extras => ({});
 
-/** The account's chat apps: links, whether Slack is installed, and its mail address. */
 export async function channels(sql: Sql, accountId: string, mailDomain?: string): Promise<Channels> {
 	const links = await sql.query<{
-		// Work sent through the API is never a linked chat.
 		channel: Exclude<ChannelId, "api">;
 		external_chat: string;
 		bot_id: string | null;
@@ -31,7 +26,6 @@ export async function channels(sql: Sql, accountId: string, mailDomain?: string)
 	const extras = await readDoc(sql, accountId, EXTRAS, noExtras);
 	const handle = (await sql.query<{ handle: string }>("SELECT handle FROM handles WHERE account_id = $1", [accountId]))
 		.rows[0]?.handle;
-	// A chat by what the owner knows it as: their direct messages, or a group or channel by its name.
 	const label = (row: { channel: string; external_chat: string; mode: string }) => {
 		if (row.channel === "email") return row.external_chat;
 		if (row.mode === "direct") return "Direct messages";
@@ -58,14 +52,9 @@ export async function channels(sql: Sql, accountId: string, mailDomain?: string)
 	};
 }
 
-/**
- * A code to link a chat (sent to the Telegram bot, or mentioning the Slack app in a channel, or to another chat app):
- * the chat becomes the account's, shared by its bots.
- */
 export const linkCode = (sql: Sql, accountId: string, channel: Exclude<ChannelId, "email" | "api">) =>
 	issueLinkCode(sql, { channel, accountId });
 
-/** Links the owner's own Slack DMs with the app (those of the Slack user who installed it) for all the bots. */
 export async function linkSlackDms(sql: Sql, accountId: string, now = Date.now()): Promise<ProtocolChannelLink> {
 	const { rows } = await sql.query<{ team_id: string; owner_user_id: string | null }>(
 		"SELECT team_id, owner_user_id FROM slack_teams WHERE account_id = $1 LIMIT 1",
@@ -73,7 +62,6 @@ export async function linkSlackDms(sql: Sql, accountId: string, now = Date.now()
 	);
 	const team = rows[0];
 	if (!team) throw new BotError(400, "slack_not_installed", "Slack is not installed for this account");
-	// The DMs of the Slack user who installed the app (inbound DMs are keyed "<team>:<user>"); nobody else's.
 	if (!team.owner_user_id)
 		throw new BotError(400, "slack_reinstall", "Reinstall the Slack app to link your direct messages");
 	const externalChat = `${team.team_id}:${team.owner_user_id}`;
@@ -92,10 +80,6 @@ export async function linkSlackDms(sql: Sql, accountId: string, now = Date.now()
 	};
 }
 
-/**
- * Pins a link to a bot (`botId`) or shares it with every bot again (`botId: null`), changes a room's mode, or sets its
- * rules; the link as it is now.
- */
 export async function updateChannelLink(
 	sql: Sql,
 	accountId: string,
@@ -121,14 +105,12 @@ export async function updateChannelLink(
 	return (await channels(sql, accountId)).links.find((link) => link.id === id);
 }
 
-/** A linked group's name, as its chat app gave it. */
 export async function setChannelTitle(sql: Sql, accountId: string, id: string, title: string): Promise<void> {
 	await updateDoc(sql, accountId, EXTRAS, noExtras, (extras) => {
 		extras[id] = { ...extras[id], title: title.slice(0, 200) };
 	});
 }
 
-/** The owner's rules for a room the bot is in. */
 export async function channelRules(sql: Sql, accountId: string, id: string): Promise<string | undefined> {
 	return (await readDoc(sql, accountId, EXTRAS, noExtras))[id]?.rules;
 }

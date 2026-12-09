@@ -1,7 +1,3 @@
-// Everything about one bot that is not in the details pane: name, what it is for, instructions and their history,
-// model, knowledge files, the sites it may open, notifications, tools shown, and export. The avatar is edited on the
-// pane's avatar. Opened from the pane's settings button, the row menu, or /bots/<id>/settings?edit=1. Credentials,
-// tools and approval rules stay out of chat; here they are explicit.
 import { ApiError, type Bot, type Notify, SITE_RULES_MAX, type SiteRules, siteName } from "@bots/protocol";
 import { type ReactNode, useEffect, useState } from "react";
 import { X } from "../../primitives/icons/index.ts";
@@ -44,14 +40,9 @@ type Patch = Partial<
 	>
 >;
 
-/** The pages the bot panel's Advanced tab opens, each one group of these settings. */
 export type SettingsPage =
 	"about" | "instructions" | "knowledge" | "apps" | "tools" | "sites" | "computer" | "team" | "caps" | "share";
 
-/**
- * The settings. As a dialog (`onClose`) they are all there; inside the panel (`page`) only that page's group shows. Each
- * field saves when it changes; instructions save as a new version.
- */
 export function BotSettings({ bot, onClose, page }: { bot: Bot; onClose?: () => void; page?: SettingsPage }) {
 	const show = (group: SettingsPage) => page === undefined || page === group;
 	const store = useStore();
@@ -77,7 +68,6 @@ export function BotSettings({ bot, onClose, page }: { bot: Bot; onClose?: () => 
 		if (field === "name") setNameError(undefined);
 		if (trimmed !== bot[field])
 			void update({ [field]: trimmed }).catch((error: unknown) => {
-				// Another bot has the name: say so under the field and keep the old one.
 				if (!(error instanceof ApiError && error.code === "name_taken")) throw error;
 				setName(bot.name);
 				setNameError(error.message);
@@ -232,7 +222,6 @@ export function BotSettings({ bot, onClose, page }: { bot: Bot; onClose?: () => 
 					/>
 				</Field>
 			)}
-			{/* In the panel these switches are rows of the Advanced tab itself. */}
 			{page === undefined && (
 				<>
 					<Field
@@ -342,7 +331,6 @@ export function BotSettings({ bot, onClose, page }: { bot: Bot; onClose?: () => 
 	);
 }
 
-/** All the settings in a dialog, or one page of them in place inside the panel. */
 function Frame({
 	bot,
 	page,
@@ -368,9 +356,7 @@ function Frame({
 	);
 }
 
-/** The bot's own tools, each with a switch; folded until asked for, with how many are off. */
 function BotTools({ bot, open, onChange }: { bot: Bot; open?: boolean; onChange: (disabled: string[]) => void }) {
-	// The list depends on the bot's powers (computer access adds the shell and browser).
 	const { data } = useResource(`bot-tools:${bot.id}:${bot.computerAccess}`, (api) =>
 		api.listBotTools({ botId: bot.id }),
 	);
@@ -407,7 +393,6 @@ function BotTools({ bot, open, onChange }: { bot: Bot; open?: boolean; onChange:
 	);
 }
 
-/** The bot's site rules: any site or only those listed, and the sites it never opens. */
 function BotSites({ bot, onChange }: { bot: Bot; onChange: (sites: SiteRules) => Promise<void> }) {
 	const sites = bot.sites ?? {};
 	const save = (next: SiteRules) => onChange(next);
@@ -446,7 +431,6 @@ function BotSites({ bot, onChange }: { bot: Bot; onChange: (sites: SiteRules) =>
 	);
 }
 
-/** One list of sites as chips, with a field to add one. */
 function SiteList({
 	title,
 	empty,

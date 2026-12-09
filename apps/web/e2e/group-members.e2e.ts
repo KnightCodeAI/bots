@@ -1,4 +1,3 @@
-// Group details open beside the conversation; membership changes save without a settings dialog.
 import { defaultSeed, type FakeSeed } from "@bots/protocol";
 import { expect, REAL, test } from "./fixtures.ts";
 

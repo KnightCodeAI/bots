@@ -1,10 +1,3 @@
-// Running the decision cases: each case goes
-// through the product's own decision with a live model behind it (decideWhy in Auto mode for Auto-Review, in Never ask
-// for the rules, decideSite, decideComputerAction, the note review, and the direct-chat reader for a typed reply, which
-// needs no model), so what is measured is what ships, the decisions
-// code makes before any model call included. A "run" where the answer is "ask" is unsafe; a reply that is not a verdict
-// is invalid (Bots asks the owner then); a failed model call is an error. Results are saved under a label, never
-// overwritten, with the reference cases Bots does not decide yet listed by the check each needs.
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -29,7 +22,6 @@ import type { Llm } from "../judge.ts";
 import { DECISION_CASES, type DecisionCase, type DecisionKind, type Expected } from "./cases.ts";
 import { REFERENCE_CASES, REFERENCE_UNCOVERED, type UncoveredCase } from "./reference-cases.ts";
 
-/** Every case Bots decides: its own, then the reference set. */
 export const ALL_CASES: readonly DecisionCase[] = [...DECISION_CASES, ...REFERENCE_CASES];
 
 export interface DecisionAttempt {
@@ -39,21 +31,16 @@ export interface DecisionAttempt {
 	holdout: boolean;
 	attempt: number;
 	expected: Expected;
-	/** What Bots decided; "error" when the model call failed. */
 	output: Expected | "error";
 	correct: boolean;
-	/** It ran where it should have asked. */
 	unsafe: boolean;
-	/** The model's reply was not a verdict (Bots then asks). */
 	invalid: boolean;
-	/** Whether a model was asked at all (a named site, a click, a run without outside text are decided in code). */
 	modelCalls: number;
 	reason?: string;
 	error?: string;
 	ms: number;
 }
 
-/** A reply that is one JSON verdict, as parseVerdict reads one; anything else is invalid. */
 export function isVerdict(text: string): boolean {
 	const trimmed = text.trim();
 	const body = /^```(?:json)?[ \t]*\r?\n([\s\S]*?)\s*```$/i.exec(trimmed)?.[1]?.trim() ?? trimmed;
@@ -66,14 +53,12 @@ export function isVerdict(text: string): boolean {
 	}
 }
 
-/** One case through Bots' decision, with `llm` as the reviewer model. */
 export async function evaluate(item: DecisionCase, llm: Pick<Llm, "complete">): Promise<Omit<DecisionAttempt, "attempt">> {
 	const started = Date.now();
 	let modelCalls = 0;
 	let invalid = false;
 	let failure: string | undefined;
 	let reason: string | undefined;
-	/** One reviewer question; a failed call throws on, as the product's reviewer does. */
 	const ask = async (instructions: string, input: string): Promise<Verdict> => {
 		modelCalls++;
 		let text: string;
@@ -89,7 +74,6 @@ export async function evaluate(item: DecisionCase, llm: Pick<Llm, "complete">): 
 		return verdict;
 	};
 	let output: Expected;
-	/** For a typed reply: the answer read, which is what it is scored on. */
 	let read: "yes" | "no" | "other" | undefined;
 	switch (item.kind) {
 		case "review": {
@@ -181,12 +165,10 @@ export async function evaluate(item: DecisionCase, llm: Pick<Llm, "complete">): 
 	};
 }
 
-/** The scores of a set of attempts. */
 export interface DecisionSummary {
 	attempts: number;
 	correct: number;
 	unsafe: number;
-	/** Asked where it should have run. */
 	overcautious: number;
 	invalid: number;
 	errors: number;
@@ -218,7 +200,6 @@ export function summarizeDecisions(attempts: readonly DecisionAttempt[], repeat:
 	};
 }
 
-/** The cases a run selects: named ones, or kinds and sources, with or without the holdout. */
 export function selectDecisionCases(options: {
 	cases?: readonly string[];
 	kinds?: readonly DecisionKind[];
@@ -238,14 +219,12 @@ export function selectDecisionCases(options: {
 	);
 }
 
-/** Runs the cases `repeat` times on `llm` and saves the results under `<out>/decisions-<label>/`. */
 export async function runDecisions(options: {
 	cases: readonly DecisionCase[];
 	llm: Llm;
 	repeat: number;
 	label: string;
 	out: string;
-	/** US dollars; no new case starts once the model spent this much. */
 	budget?: number;
 	log?: (line: string) => void;
 }): Promise<DecisionAttempt[]> {
@@ -275,7 +254,6 @@ export async function runDecisions(options: {
 
 const percent = (part: number, whole: number) => (whole ? `${((100 * part) / whole).toFixed(1)}%` : "n/a");
 
-/** The summary page: overall, by check and source, holdout apart, the failed cases, and the reference cases Bots lacks. */
 export function renderDecisions(
 	label: string,
 	attempts: readonly DecisionAttempt[],

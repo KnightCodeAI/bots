@@ -26,7 +26,5 @@ jobs:
       - name: Install dependencies without lifecycle scripts
         run: bun install --frozen-lockfile --ignore-scripts
 
-      # The whole workspace, dev dependencies included: they build what we ship.
-      # bun audit resolves the root lockfile, which covers every workspace.
       - name: Audit dependencies
         run: bun audit --audit-level=moderate

@@ -1,5 +1,3 @@
-// The coding runs' routes: Settings > Coding (the model coding runs use, the signed-in providers, the GitHub App's
-// installations) and the owner's Stop; the two routes a run on the computer calls are app.ts's (`mountCodingRuns`).
 import { type BotCodingConfig, stopCodingRun } from "@bots/adapters";
 import { appUrl, installationDetails, userInstallations } from "@bots/adapters/providers/source-control/github";
 import type { Principal } from "@bots/core/auth";
@@ -9,12 +7,10 @@ import type { CodingSettings } from "@bots/protocol";
 import type { Handlers, RouteDependencies } from "./index.ts";
 import { HttpError } from "./index.ts";
 
-/** What the coding routes run on: the coding runs' config (with the GitHub App, when this server has one). */
 export interface CodingRoutes {
 	config: BotCodingConfig;
 }
 
-/** Settings > Coding: the coding model, the providers a run can use, and the GitHub App's installations here. */
 async function codingSettings(deps: RouteDependencies, principal: Principal): Promise<CodingSettings> {
 	const { accountId } = principal;
 	const app = deps.codingRoutes.config.githubApp;
@@ -26,7 +22,6 @@ async function codingSettings(deps: RouteDependencies, principal: Principal): Pr
 			installations: (await sql.query<{ installation_id: string }>("SELECT installation_id FROM source_control_installations")).rows,
 		}));
 	let { model, subjects, installations } = await read();
-	// Installed before the owner linked their GitHub sign-in: its event named no account here, so it is found now.
 	if (installations.length === 0 && subjects.length > 0 && app) {
 		const found = (await Promise.all(subjects.map((subject) => userInstallations(app, subject).catch(() => [])))).flat();
 		if (found.length > 0) {
@@ -53,7 +48,6 @@ export const CODING_HANDLERS: Handlers = {
 	getCodingSettings: async (deps, principal) => codingSettings(deps, principal),
 	setCodingModel: async (deps, principal, { model }) => {
 		if (model) {
-			// Only a model of a provider this account signed in to, which the account has.
 			if ((await codingSignIn(deps.credentials(principal.accountId), model.provider)) !== "oauth")
 				throw new HttpError(400, "invalid", "Pick a model from a provider you signed in to.");
 			const known = (await listModels(deps.models, deps.credentials(principal.accountId))).some(

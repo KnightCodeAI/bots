@@ -1,5 +1,3 @@
-// Pages, the pure parts: blocks are checked and free of markup, and live widgets refresh by reading data. Storing pages
-// is in apps/api/test/pages.test.ts.
 import type { PageBlock } from "@bots/protocol";
 import { expect, it } from "vitest";
 import { PageRefused, validateBlocks } from "../src/pages/pages.ts";
@@ -10,7 +8,6 @@ it("rejects a block carrying HTML or script", () => {
 	expect(() => validateBlocks([{ type: "text", id: "t1", text: '<img src=x onerror="alert(1)">' }])).toThrow(
 		/HTML or script/,
 	);
-	// A code page's own HTML is allowed (it runs only in the client's sandboxed frame); its data is still scanned.
 	expect(validateBlocks([{ type: "html", id: "h1", html: "<b>x</b><script>page.data</script>" }])).toHaveLength(1);
 	expect(() =>
 		validateBlocks([{ type: "html", id: "h1", html: "<b>x</b>", data: { note: "<script>x</script>" } }]),
@@ -18,11 +15,9 @@ it("rejects a block carrying HTML or script", () => {
 	expect(() => validateBlocks([{ type: "table", id: "t2", columns: ["a"], rows: [["javascript:alert(1)"]] }])).toThrow(
 		PageRefused,
 	);
-	// Markdown and structured blocks are fine.
 	expect(validateBlocks([{ type: "text", id: "t1", text: "# Report\n\n**Revenue** is up 3% (a < b)." }])).toHaveLength(
 		1,
 	);
-	// At most 500 blocks, and only the block types the contract names.
 	expect(() =>
 		validateBlocks(Array.from({ length: 501 }, (_, index) => ({ type: "text", id: `t${index}`, text: "x" }))),
 	).toThrow(/at most 500/);
@@ -55,7 +50,6 @@ it("refreshes widgets by reading data", async () => {
 		},
 	);
 	expect(blocks[1]).toMatchObject({ data: ["one", "two"] });
-	// A source that cannot be read leaves the widget as it was.
 	expect(
 		await refreshWidget(widget, { ...readers, routineOutput: async () => Promise.reject(new Error("down")) }),
 	).toBe(widget);

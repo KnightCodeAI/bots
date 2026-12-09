@@ -1,6 +1,3 @@
-// Routing a message in a chat shared by all of an account's bots: naming a bot reaches it, a quick follow-up stays,
-// anything else is the router model's pick, and every way the router can fail lands on the main bot. The database is a
-// stand-in that answers the candidate reads; the model call is a function.
 import type { ModelRef } from "@bots/protocol";
 import type { Database, Sql } from "@bots/ports";
 import { describe, expect, it } from "vitest";
@@ -89,7 +86,6 @@ describe("routerPrompt", () => {
 	});
 });
 
-/** A database whose account scope answers the reads routeCandidates and routerModel make, from `bots`. */
 function standIn(bots: RouteCandidate[], router?: ModelRef): Database {
 	const sql = {
 		query: async (text: string, params: unknown[] = []) => {
@@ -175,7 +171,6 @@ describe("pickBot", () => {
 				now,
 			),
 		).toEqual({ botId: "b1", how: "router" });
-		// Without a router, a conversation going on stays with its bot.
 		expect(await pickBot(database, undefined, { accountId: "a", text: "and main?", last }, now)).toMatchObject({
 			botId: "b2",
 			how: "follow-up",
@@ -225,7 +220,6 @@ describe("pickBot", () => {
 			await pickBot(standIn([ada, { ...pip, paused: true }]), judge("{}"), { accountId: "a", text: "anything" }),
 		).toEqual({ botId: "b1", how: "only" });
 		expect(calls).toEqual([]);
-		// A paused bot named outright still gets the message: it answers that it is paused.
 		expect(
 			await pickBot(standIn([ada, { ...pip, paused: true }]), judge("{}"), { accountId: "a", text: "@Pip hi" }),
 		).toEqual({ botId: "b2", how: "named" });

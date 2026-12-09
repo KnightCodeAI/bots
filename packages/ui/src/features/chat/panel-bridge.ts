@@ -17,17 +17,13 @@ type Message = {
 };
 
 export interface PanelHost {
-	/** Posts to the panel's window, at the sandbox origin. */
 	post(message: Message): void;
 	theme(): "light" | "dark";
-	/** The call's arguments and the server's whole result, as the card carries them. */
 	input: unknown;
 	result: unknown;
-	/** The tool's text result, for a result too large to travel with the card. */
 	fallbackText: string;
 	tool: string;
 	onSize(height: number): void;
-	/** Sends a `tools/call` from the panel for the owner's approval. */
 	callTool(name: string, args: Record<string, unknown>): Promise<void>;
 	openLink(url: string): void;
 }
@@ -42,7 +38,6 @@ export class PanelBridge {
 		this.#host = host;
 	}
 
-	/** One message from the panel's window (the caller has already checked its source and origin). */
 	async receive(data: unknown): Promise<void> {
 		const message = data as Message;
 		if (
@@ -113,7 +108,6 @@ export class PanelBridge {
 						: {};
 				if (!name) throw failure(-32602, "a tool name is required");
 				await this.#host.callTool(name, args);
-				// The owner approves it in the chat; the bot gets the result, the panel only this note.
 				return {
 					content: [{ type: "text", text: "Sent to the owner for approval. The bot gets the result once it runs." }],
 				};
@@ -130,7 +124,6 @@ export class PanelBridge {
 	}
 }
 
-/** Parses the card's JSON text; undefined when absent or not JSON. */
 export function parsePanelData(text: string | undefined): unknown {
 	if (text === undefined) return undefined;
 	try {

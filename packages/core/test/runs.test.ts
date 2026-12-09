@@ -1,5 +1,3 @@
-// Coding runs, the pure parts: repositories, branch names and titles as GitHub and people write them, the rules and
-// script a run carries, and the run token (one run, refused when changed or expired).
 import { expect, it } from "vitest";
 import { parseRepo } from "../src/runs/coding-runs.ts";
 import { branchFor, CLOUD_AUTH_EXTENSION, RUN_SCRIPT, runRules, titleFor } from "../src/runs/run-script.ts";
@@ -26,11 +24,8 @@ it("reads repositories, branch names and titles the way GitHub and people write 
 	expect(branchFor("¿¡", "code_0123456789abcdef")).toBe("knightcode/change-abcdef");
 	expect(titleFor("Fix the footer\nand more")).toBe("Fix the footer");
 	expect(titleFor("x".repeat(100))).toHaveLength(72);
-	// The agent is told not to add attribution of its own; the commits are the bot's.
 	expect(runRules({ botName: "Finley", branch: "b" })).toMatch(/do not add Co-Authored-By/);
-	// A task that asks for a pull request is not reported as left undone: the host opens it.
 	expect(runRules({ botName: "Finley", branch: "b" })).toMatch(/the pull request is opened for you/);
-	// Nothing in the script or the extension may be read as a JavaScript template placeholder by mistake.
 	expect(RUN_SCRIPT).not.toContain("undefined");
 	expect(RUN_SCRIPT).toContain('"${2:-}"');
 	expect(CLOUD_AUTH_EXTENSION).toContain('from "@knightcode/ai/providers/all"');

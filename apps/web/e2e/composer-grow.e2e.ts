@@ -1,4 +1,3 @@
-// The message box eases to its new height as lines are added or removed, instead of jumping a line at a time.
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 
@@ -20,7 +19,6 @@ test.describe("composer height", () => {
 		const oneLine = (await frameAndBody(page)).frame;
 
 		await field.fill("one\ntwo\nthree\nfour");
-		// Mid-transition the frame trails the content, and the field's last line still sits inside the frame.
 		const during = await frameAndBody(page);
 		expect(during.body).toBeGreaterThan(oneLine);
 		expect(during.frame).toBeLessThan(during.body);

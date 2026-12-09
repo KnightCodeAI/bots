@@ -1,17 +1,11 @@
-// A code page in its frame: the bot's HTML in a sandbox that allows scripts only (an opaque origin with no access to
-// the app, its cookies or storage) and, by its policy, no network. The app's theme is passed in as CSS variables. The
-// page reaches the app only by messages: open a link, run a routine, or run an app action (both under the approval
-// rules, as the owner's own press).
 import { type Page, type PageTheme, pageDocument, pageMessage } from "@bots/protocol";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "../../primitives/Toast.tsx";
 import { useBot, useStore } from "../../client/store.ts";
 import { useResolvedTheme } from "../../framework/theme.ts";
 
-/** Frames are given scripts and nothing else: no same-origin, forms, popups or top navigation. */
 export const PAGE_SANDBOX = "allow-scripts";
 
-/** The page's code block, when it is a code page. */
 export function pageCode(page: Page) {
 	const block = page.blocks.find((candidate) => candidate.type === "html");
 	return block?.type === "html" ? block : undefined;
@@ -34,7 +28,6 @@ const THEME_SOURCES: Record<keyof PageTheme, string> = {
 	"--mono": "--kb-font-mono",
 };
 
-/** The app's current theme as a page's variables (only the ones the app defines). */
 function hostTheme(): PageTheme {
 	const style = getComputedStyle(document.documentElement);
 	const theme: PageTheme = {};
@@ -47,7 +40,6 @@ function hostTheme(): PageTheme {
 
 export interface PageFrameProps {
 	page: Page;
-	/** A small, non-interactive preview (the chat card). */
 	preview?: boolean;
 	className?: string;
 }
@@ -60,7 +52,6 @@ export function PageFrame({ page, preview, className }: PageFrameProps) {
 	const frame = useRef<HTMLIFrameElement>(null);
 	const code = pageCode(page);
 	const [height, setHeight] = useState<number>();
-	// The theme is read when the scheme changes; the document only changes with the page's version.
 	const srcDoc = useMemo(
 		() => (code ? pageDocument({ html: code.html, data: code.data, theme: hostTheme(), scheme, preview }) : ""),
 		[code, scheme, preview],
@@ -68,7 +59,6 @@ export function PageFrame({ page, preview, className }: PageFrameProps) {
 	useEffect(() => {
 		if (!code) return;
 		const listener = (event: MessageEvent) => {
-			// Only this frame's own window; its origin is opaque ("null"), so the window is the check.
 			if (event.source !== frame.current?.contentWindow) return;
 			const message = pageMessage(event.data);
 			if (!message) return;
