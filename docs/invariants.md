@@ -1,0 +1,253 @@
+# Implicit invariants
+
+What the code relies on without checking it, in the modules where a broken invariant costs money or security:
+billing, usage caps, sign-in, signed tokens, schedules, standing grants, redaction, webhooks and the vault. Each is
+proved below, or refuted by a counterexample.
+
+Proved invariants have a proof from the code. Where the input domain is small enough, the check in
+`packages/core/test/invariants.test.ts` is exhaustive. Otherwise it runs against a brute-force oracle on seeded
+random inputs. The SQL invariants rest on two assumptions that hold in this code: each call runs in one
+transaction, and per-account tables sit behind row-level security (`0015_billing` puts `reservations`,
+`credit_grants` and `balances` there).
+
+Scope: `packages/core` modules with state, money, time or trust boundaries. The UI, the adapters and the
+evals were not audited.
+
+## Counterexamples, all fixed on this branch
+
+C1 to C5 came from the first pass; C6 to C11 were open questions there, decided and fixed since.
+
+### C1. `safeNext` let a sign-in redirect leave the site (open redirect)
+
+Invariant: the result is a path on this origin.
+
+Counterexample: `safeNext("/.//evil.example")` returned `//evil.example`. The URL parser removes the `.` segment and
+leaves a path that starts with `//`; the origin check passes because the base origin is kept, but a browser reads
+`Location: //evil.example` as another host. Trace: `GET /auth/google?next=/.//evil.example` stores it in
+`oauth_states.next`; after sign-in `completeOAuth` answers `location: stored.next`. `/x/..//e` and `/%2e//e` do the
+same.
+
+Fix: `auth/util.ts` also refuses a pathname that starts with `//`. Check: every input of up to four tokens from
+`/ \ . .. %2e TAB e ? # @ :` after the leading slash.
+
+### C2. Cron refused Sunday as 7 at the end of a range
+
+Invariant (stated in the code): "7 also means Sunday".
+
+Counterexample: `0 9 * * 5-7` and `0 9 * * fri-sun` threw "out of range". The 7 was folded to 0 before the range
+check, so `5-0` had `from > to`.
+
+Fix: weekdays parse on 0..7 and fold 7 into 0 after expanding; a named range ending on `sun` ends on 7. Check: every
+`a-b/step` with `0 <= a <= b <= 7`, `1 <= step <= 8`, stays within 0..6.
+
+### C3. Cron accepted values that are not numbers
+
+Counterexample: `0 , * * *` parsed as hour 0, `0 1e1 * * *` as hour 10, `0x1` as 1, because `Number("")` is 0 and
+`Number` reads exponents and hex.
+
+Fix: a value is a name or digits only.
+
+### C4. A daily schedule skipped the day the clocks jump at midnight
+
+Invariant (stated): "a time the clocks skip fires once just after the jump".
+
+Counterexample: Chile starts daylight saving on Sunday 2026-09-06, 00:00 (-04) becoming 01:00 (-03) at 04:00 UTC.
+`nextFire("0 0 * * *", "America/Santiago", 2026-09-05T12:00Z)` returned 2026-09-07T03:00Z, so the 6th never ran.
+The gap check required `t.day === before.day`, and the jump crosses midnight.
+
+Fix: the gap is measured in wall-clock minutes from a full wall-clock date (year included), so a jump across
+midnight is a gap and a fall-back is never one. The skipped minutes are rebuilt from that date, so their day and
+weekday are right. Checks: the Chile case; a year of firings in four zones (New York, London, Santiago, Lord Howe's
+30-minute shift) never repeats a wall-clock minute; random UTC schedules match a minute-by-minute oracle.
+
+### C5. A usage cap could be saved as 0 or Infinity
+
+Invariant (stated): "only positive, finite numbers".
+
+Counterexample: `capLimits({ dailyUsd: 0.004 })` gave `{ dailyUsd: 0 }` (the cap silently does nothing: `statesOf`
+skips a falsy limit), `{ dailyTokens: 0.4 }` gave 0, and `{ dailyUsd: 1e307 }` gave `Infinity`, which JSON stores as
+`null`. The check ran before rounding.
+
+Fix: checked after rounding.
+
+### C6. A leap-day schedule never ran
+
+`nextFire` looked 366 days ahead. From 2026-12-06, `0 9 29 2 *` next fires on 2028-02-29, 450 days out, so it returned
+`undefined`; `nextScheduledAt` dropped the trigger and the routine was never scheduled. `missedSince` also answered
+false after an outage longer than 366 days.
+
+Fix: it looks eight years and a day ahead, the longest gap between two 29 Februaries (2096 to 2104). Checks: from
+2026-12-06 it finds 2028-02-29, and from 2096-03-01 it finds 2104-02-29.
+
+### C7. A schedule that never fires blocked the event loop
+
+`* * 31 2 *` (31 February) was accepted at save, since `parseCron` only parsed. Each `nextFire` then walked every
+minute of a year: about 0.8 s of CPU on the API's event loop, measured.
+
+Fix:
+- `parseCron` refuses a schedule whose day of the month must match when no month in it has that day ("never fires").
+  It doesn't refuse one where a weekday can match instead.
+- `nextFire` skips days that cannot match. It jumps to three hours before the day ends, then goes by hours, so no
+  shift of the clocks can carry a jump into the next day.
+
+A rare yearly schedule in New York now takes about 35 ms. Checks: every one of the 12 x 31 month and day pairs is
+refused exactly when that month cannot have that day. The UTC oracle covers restricted months and stepped days over
+the full eight years.
+
+### C8. A refund took back more credit than the payment gave
+
+Top-up credit is `floor((paid - fee) / 1.1)`; a refund took back `floor(refunded / 1.1)`. A $5.00 top-up with a $0.45
+fee gave 413 credits; a full refund took 454, leaving the owner at -41. Only top-up charges reach this path: an
+invoice's charge carries no account in its metadata, so `charge.refunded` for a plan invoice is ignored.
+
+Fix: `billingChanges` reads the charge's `amount` and recomputes what that payment credited, from the same fee lookup
+the checkout used. `applyBilling` then takes back `floor(credited * min(total, amount) / amount)`, so a refund takes
+back the refunded share of what was credited, never more (P3). An event without the charge's amount falls back to the
+old rate. Checks: on 200 random payments the refund carries exactly the checkout's credit. Against Postgres, a $5
+top-up refunded half then in full, then replayed, ends at 0 (`apps/api/test/billing.test.ts`).
+
+### C9. "Five wrong tries per hour" held per window, not per sliding hour
+
+The try counter resets when a code is sent after its window (`window_start`) is an hour old. Five tries at W+59 min and
+a new code at W+60 min allow five more: ten tries in about two minutes. The bound that holds is at most five compares
+per window, with windows starting at least an hour apart. At one in a million per guess this is harmless.
+
+Fix: the comment in `auth/email-code.ts` now states that bound. A sliding hour would need a time stored per try, for
+no gain in safety.
+
+### C10. Redaction missed a secret followed by word characters
+
+The token patterns ended on `\b`. `AKIA…xyz`, `4111 1111 1111 1111password` and `AIza…` with more letters after them
+were left in place. `ghp_…_old` was worse: the greedy match backtracked to nothing, because `_` is a word character
+outside the token's alphabet.
+
+Fix: the trailing boundary is gone (cards use `(?!\d)`, so a longer digit run is still not a card). The leading `\b`
+stays, so `task-management-…` is not read as an `sk-` key. Check: random mixes in which text runs straight on from a
+secret (`_old`, `password: `) have every secret removed, and redaction is idempotent.
+
+### C11. Cron's day rule differed from Vixie cron for stepped wildcards
+
+`dayOr` was true when both day fields differed from `*`, so `0 0 */2 * 1` meant every second day or Monday. Vixie cron,
+which most cron documentation describes, treats a field starting with `*` as unrestricted and requires both to match.
+
+Fix: `dayOr` holds only when neither field starts with `*`. A stored routine with a stepped day and a weekday now fires
+on days that satisfy both. Check: the UTC oracle carries its own copy of the rule.
+
+## Proved
+
+### P1. A signed token of one kind never verifies as another
+
+Signed texts are `<label>:<payload>`. The labels are `ticket`, `coding-run`, `screen`, `panel`, `slack` and
+`email-code`: none contains `:`, and they are pairwise distinct. The label is therefore the text before the first
+`:`, so `(label, payload) -> text` is injective. A MAC that verifies under label A is a MAC on a text that no
+verifier for label B ever asks about. Accepting it as B would take an HMAC-SHA-256 forgery. Each verifier checks the
+signature before parsing anything; `verifyTicket` checks it before reading the database. Check: run, screen and
+panel tokens cross-verified against every other verifier and against `verifyTicket` with a database that throws if
+reached.
+
+### P2. A refund never cancels a grant, and grants apply once
+
+Grant keys are `topup:`, `trial:`, `invoice:`, `seed:`, `evals:` and `live:`; refund keys are
+`refund:<charge>:<total>`. They are disjoint by prefix, and `credit_grants` is unique on `(account_id, key)`. So
+`ON CONFLICT DO NOTHING` drops only a replay of the same change. `grantCredits` returns false and adds nothing on
+a replay.
+
+### P3. Refunds on a charge take back exactly the refunded share of its credit, never more
+
+`applyBilling` reads `refunded[charge]` (call it `a`) under `FOR UPDATE` on the billing doc (`updateDoc`). For a
+reported total `T`:
+
+- If `T <= a`, nothing happens.
+- Otherwise it sets `a := T` and revokes `share(T) - share(a)`, keyed by `T`. Here
+  `share(t) = floor(credited * min(t, amount) / amount)`, which is non-decreasing in `t` and at most `credited`.
+
+Over any order of deliveries, replays included, the applied totals form an increasing sequence `a0 = 0 < T1 < … <
+Tk = max T`. The revocations telescope to `share(Tk) <= credited`. A retry of the same step finds `T <= a` and does
+nothing, and the revoke key holds `T`, so a partly applied step is not applied twice. An event without the charge's
+amount uses `share(t) = floor(t / 1.1)`, which telescopes the same way, but without the cap (C8).
+
+### P4. Reservations keep within credits and within the spending limit
+
+`state()` locks the account's `balances` row (`FOR UPDATE`) before every change, so one account's changes run one
+after the other. Let `R` be the sum of open reservations, `C` the credits, `S` this month's spend and `L` the limit.
+
+- `reserve` adds `c` only when `C - R >= c` and `S + R + c <= L`. Afterwards `C - R >= 0` and `S + R <= L`.
+- `settle` locks the reservation and acts only while it is `open`, so settling twice changes nothing. It charges
+  `u = min(c, ceil(units) * cost) <= c`, so `C - R` changes by `c - u >= 0` and `S + R` by `u - c <= 0`.
+- A new month sets `S := 0`, which only lowers `S + R`.
+
+So, without `revokeCredits` (allowed to go negative, by design) and without the owner lowering `L` below
+`S + R`, `C - R >= 0` and `S + R <= L` always hold. `reservedCents` has no account filter; row-level security on
+`reservations` supplies it.
+
+### P5. Email codes are uniform and work once
+
+Uniform: `4_294_000_000 = 4294 * 10^6 <= 2^32`. Rejection sampling keeps `v` uniform on `[0, 4294 * 10^6)`, so
+`v mod 10^6` is uniform.
+
+Single use: the matching row is removed with `DELETE … WHERE code_hash = $2`, and a sign-in happens only when that
+delete hit one row. Of concurrent verifies, only one can delete it.
+
+Bounded tries: the try is counted in the same `UPDATE … WHERE attempts < 5 RETURNING` that hands out the hash, so
+each compare uses one of the window's five.
+
+### P6. Cap periods contain `now`
+
+`day = Date.UTC(y, m, d) <= now < day + 86_400_000 = dayEnd`, since UTC has no daylight saving and JavaScript time
+has no leap seconds. `month = Date.UTC(y, m, 1) <= day`, and `monthEnd = Date.UTC(y, m + 1, 1)` (December rolls over
+to January), so `dayEnd <= monthEnd` and a month is 28 to 31 days. Check: 2,000 instants from 1970 to 2100, the
+year's last millisecond and 29 February included.
+
+### P7. The blocking cap is the reached cap that resets last
+
+`blockingCap` folds the list, keeping a reached state whose `resetsAt` is strictly greater than the one kept so far.
+By induction, it returns `undefined` when no state is reached, and otherwise the first reached state with the largest
+`resetsAt`. Check: 500 random lists.
+
+### P8. A reached cap always shows as close
+
+`reached` means `spent >= limit`, and `statesOf` only builds states with `limit > 0`. So `spent / limit >= 1`,
+`percent = min(999, round(>= 100)) >= 100 >= 80`, and `warn` is true.
+
+### P9. `nextFire` moves forward and finds the first firing
+
+The scan starts at `floor(after / 1 min) * 1 min + 1 min > after` and only increases, so a result is minute-aligned,
+later than `after`, and at most eight years and a day on. Hour skips jump to minute 59 of an hour that cannot match, so they pass
+over no matching minute. Day skips stop three hours before the day ends, and a clock shift is under three hours, so
+they too stay within a day that cannot match. Minimality in UTC is checked against a brute-force oracle on 60 random schedules.
+Across daylight-saving changes, see C4. `missedSince` follows from minimality, within the eight-year horizon (C6).
+
+### P10. Standing grants are monotone in use
+
+`withinGrant` is false without a target or for an unlisted tool. It is false when either count is at its limit, and
+lowering a count never turns true into false. Check: every combination of 5 patterns, 6 targets, 4 x 4 limits and
+4 x 4 counts.
+
+### P11. Webhook filter values are bounded
+
+`leaves` adds at most one value per call, and only after finding fewer than 300 stored. It stops descending at depth
+8. So a body gives at most 300 values, none deeper than eight path segments. Check: 200 random nested bodies.
+
+### P12. Authenticator keys decode exactly
+
+The base32 decoder shifts 5 bits into a 32-bit buffer and takes a byte whenever 8 bits are buffered. Only the lowest
+`bits + 5 <= 12` bits are read, so the 32-bit truncation drops nothing used. Lengths are limited to those with no
+partial character (`length mod 8` in {0, 2, 4, 5, 7}). Check: random keys of every length from 10 to 160 bytes,
+encoded by a reference encoder, decode to the same bytes. The codes match RFC 6238's vectors (`authenticator.test.ts`).
+
+### P13. Redaction removes every known shape and is idempotent
+
+The order is fixed patterns, query values, URL passwords, card numbers (Luhn), then labelled values. Each replaces a
+match with `[redacted]`, which none of the patterns matches again, except the labelled, query and URL-password
+forms, which match their own output and rewrite it unchanged. Check: 3,000 random mixes of the shapes with text between them, every secret removed
+and `redact(redact(x)) = redact(x)`. A secret must start on a word boundary; text may follow it directly (C10).
+
+### P14. Expired or malformed signed tokens are refused
+
+Every verifier compares with `expiresAt > now` (or `x > now`). A missing or non-numeric expiry makes that `false`.
+
+### P15. One account per handle, one data key per account
+
+`handles` is keyed by `handle`, and the claim is `INSERT … ON CONFLICT DO NOTHING` followed by a read. Two accounts
+racing for the same handle both read the one row that won. `accountDataKey` stores with `ON CONFLICT DO NOTHING` and
+re-reads, so two processes creating a key at once both unwrap the first one stored.

@@ -30,6 +30,33 @@ jobs:
       - name: Check the engine pin
         run: bash scripts/check-engine-pin.sh
 
+  pull-request:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Check commit subjects, the PR title and description
+        env:
+          RANGE: ${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          node --experimental-strip-types scripts/checks/commit-message.ts --range "$RANGE"
+          node --experimental-strip-types scripts/checks/commit-message.ts --title-env PR_TITLE
+          node --experimental-strip-types scripts/checks/commit-message.ts --body-env PR_BODY
+
+      - name: Check that migrations on main are unchanged
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: node --experimental-strip-types scripts/checks/frozen-migrations.ts "$BASE"
+
   build-check:
     runs-on: ubuntu-latest
     permissions:
@@ -62,6 +89,20 @@ jobs:
       - name: Check the server layering
         run: bun run check:boundaries
 
+      - name: Check the folder structure
+        run: bun run check:structure
+
+      - name: Check the agent skills copy
+        run: bun run check:skills
+
+      - name: Check the verify-bots citations and the agent context budget
+        run: |
+          bun run check:verification-docs
+          bun run check:agent-context
+
+      - name: Lint
+        run: bun run lint
+
       - name: Check formatting
         run: bun run format:check
 
@@ -69,19 +110,19 @@ jobs:
         run: bun run check-types
 
       - name: Check the web app's types
-        working-directory: apps/bots/web
+        working-directory: apps/web
         run: bun run typecheck
 
       - name: Check the UI package's types
-        working-directory: packages/bots-ui
+        working-directory: packages/ui
         run: bun run typecheck
 
-      # The same bundles the server image runs (infra/bots/Dockerfile).
+      # The same bundles the server image runs (infra/Dockerfile).
       - name: Build the server bundles
-        run: node infra/bots/build.ts
+        run: node infra/build.ts
 
       - name: Build the web app
-        working-directory: apps/bots/web
+        working-directory: apps/web
         run: bun run build
 
   test:
@@ -101,7 +142,7 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-      # S3-compatible storage for the object-storage conformance cases (packages/bots-adapters).
+      # S3-compatible storage for the object-storage conformance cases (packages/adapters).
       storage:
         image: chrislusf/seaweedfs:4.54@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15
         env:
@@ -143,11 +184,71 @@ jobs:
       # in the public repository.
       - name: Test
         env:
-          # The server suites (packages/bots-db, apps/bots-api, apps/bots-worker) create a database each here.
+          # The server suites (packages/db, apps/api, apps/worker) create a database each here.
           BOTS_TEST_DATABASE_URL: postgres://bots_owner:bots_owner@127.0.0.1:5432/postgres
           # The S3 object store's conformance cases; the bucket is created on the first upload.
           BOTS_TEST_S3_URL: http://bots_test:bots_test_secret@127.0.0.1:8333/bots-test
         run: bun run test
+
+  # The verify-bots driver (.agents/skills/verify-bots) runs the chat journey from its feature map, so a change that
+  # breaks the driver or the map's first journey fails here rather than in a contributor's agent session.
+  verify-driver:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.3.3
+
+      # The driver runs TypeScript as is, which needs Node 22.18 or later.
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Hydrate model data
+        run: bun run hydrate:model-data
+
+      - name: Install Chromium
+        working-directory: apps/web
+        run: bunx playwright install --with-deps chromium
+
+      - name: Drive the chat journey
+        run: |
+          drive() { node .agents/skills/verify-bots/scripts/drive.ts "$@"; }
+          drive start
+          drive goto bots/reviewer
+          drive fill --role textbox --name Message --value "Review PR 12"
+          drive press Enter
+          drive wait --role button --name Stop --exact
+          drive wait --role button --name Stop --exact --gone --timeout 30000
+          drive snapshot --within main --out .verify/evidence/chat/replied.aria.txt
+          drive screenshot .verify/evidence/chat/replied.png
+          grep -q "Review PR 12" .verify/evidence/chat/replied.aria.txt
+
+      - name: Stop the driver
+        if: always()
+        run: node .agents/skills/verify-bots/scripts/drive.ts stop || true
+
+      - name: Upload the evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: verify-driver
+          path: .verify/
+          include-hidden-files: true
+          retention-days: 7
 
   # The Bots desktop app: its renderer's types, its build, and Playwright driving the built app (in-memory backend).
   desktop:
@@ -173,18 +274,18 @@ jobs:
         run: bun run hydrate:model-data
 
       - name: Check the renderer's types
-        working-directory: apps/bots-desktop
+        working-directory: apps/desktop
         run: bun run typecheck
 
       - name: Build
-        working-directory: apps/bots-desktop
+        working-directory: apps/desktop
         run: bun run build
 
       - name: Install a virtual display
         run: sudo apt-get update && sudo apt-get install -y xvfb
 
       - name: End-to-end tests
-        working-directory: apps/bots-desktop
+        working-directory: apps/desktop
         run: xvfb-run -a bun run e2e
 
       - name: Upload the end-to-end results
@@ -192,5 +293,5 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: bots-desktop-e2e
-          path: apps/bots-desktop/test-results/
+          path: apps/desktop/test-results/
           retention-days: 7

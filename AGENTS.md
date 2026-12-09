@@ -12,24 +12,25 @@ Bun workspaces. Source runs directly under Node or Bun; there is no build step f
 
 | Path | What it is |
 | --- | --- |
-| `apps/bots/web` | The web app (Vite + React), mounting `BotsApp` from `packages/bots-ui` |
-| `apps/bots/computer` | The user's computer image (Ubuntu, the env daemon, the bridge) |
-| `apps/bots/docs` | The help pages and the invariants record |
-| `apps/bots-api` | The API server (Node) |
-| `apps/bots-worker` | The background worker (Node) |
-| `apps/bots-evals` | Evals for the bots' decisions and replies |
-| `apps/bots-desktop` | The Bots desktop app, its own app. Holds the main-process client today; the shell is still to be built (see its README) |
-| `apps/bots-cli` | Bots from the command line |
-| `packages/bots-core` | Product logic: bots, runs, connectors, vault, nudges |
-| `packages/bots-adapters` | Implementations of the ports: providers, storage, computers, messaging |
-| `packages/bots-ports` | Provider-neutral interfaces and the job definitions |
-| `packages/bots-protocol` | The API contract (routes, entities) and the in-memory fake backend |
-| `packages/bots-db` | Prisma schema, migrations and the database client |
-| `packages/bots-ui` | The React components of the web app |
-| `infra/bots` | The server image (`Dockerfile`), the bundles, migrate, compose and Railway setup |
+| `apps/web` | The web app (Vite + React), mounting `BotsApp` from `packages/ui` |
+| `apps/computer` | The user's computer image (Ubuntu, the env daemon, the bridge) |
+| `docs` | The help pages and the invariants record |
+| `apps/api` | The API server (Node) |
+| `apps/worker` | The background worker (Node) |
+| `apps/evals` | Evals for the bots' decisions and replies |
+| `apps/desktop` | The Bots desktop app, its own app. Holds the main-process client today; the shell is still to be built (see its README) |
+| `apps/cli` | Bots from the command line |
+| `packages/core` | Product logic: bots, runs, connectors, vault, nudges |
+| `packages/adapters` | Implementations of the ports: providers, storage, computers, messaging |
+| `packages/ports` | Provider-neutral interfaces and the job definitions |
+| `packages/protocol` | The API contract (routes, entities) and the in-memory fake backend |
+| `packages/db` | Prisma schema, migrations and the database client |
+| `packages/ui` | The React components of the web app |
+| `infra` | The server image (`Dockerfile`), the bundles, migrate, compose and Railway setup |
 | `vendor/knightcode` | The KnightCode engine: a git submodule of the public repository at a pinned commit |
+| `.agents/skills` | The skills every contributor's agent gets. `.claude/skills` is a copy made by `bun run sync:skills`; edit only `.agents/skills` |
 
-The root `tsconfig.json` maps every `@knightcode/*` specifier to package source, the engine's to
+The root `tsconfig.json` maps every `@bots/*` specifier to package source and the engine's `@knightcode/*` to
 `vendor/knightcode/packages/*`, so imports resolve without a build.
 
 ## The engine (`vendor/knightcode`)
@@ -63,26 +64,62 @@ Bots uses these engine packages from the public repository: `ai`, `chord`, `code
 
 - Read files in full before wide-ranging changes, before editing files you have not fully inspected, and when asked to investigate or audit. Do not rely on search snippets for broad changes.
 - Formatting is Prettier, configured in `.prettierrc`: tabs, 120 columns, LF. `bun run format` formats `.ts`/`.tsx`. `.prettierignore` keeps it out of `apps/` (never run `prettier --write` there) and `vendor/`. Prose is not formatted — Markdown is hand-wrapped, keep it that way.
-- No `any` unless absolutely necessary.
+- No `any`; `bun run lint` fails on a new one. Where one is truly needed, disable the rule on that line
+  (`// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`).
 - Inline single-line helpers that have only one call site.
 - Check `node_modules` for external API types; don't guess.
 - Never remove or downgrade code to fix type errors from outdated deps; upgrade the dep instead.
 - The root config sets `erasableSyntaxOnly`: no parameter properties, `enum`, `namespace`/`module`, `import =`, `export =`, or other constructs needing JS emit.
-- The server packages keep to their layering: `bun run check:boundaries` (`scripts/checks/bots-import-boundaries.test.mjs`). Old violations are frozen in its allowlist with a reason; nothing new is added there.
 - Always ask before removing functionality or code that appears intentional.
 - The model catalog (`vendor/knightcode/packages/ai/src/providers/data/`) is generated, not committed: nothing type-checks, tests or builds until you run `bun run hydrate:model-data`. From a home connection the generator also rewrites the one committed file, `agentrouter.json` (CI runners are refused by AgentRouter and keep the committed one), which can break the type check: restore it with `git -C vendor/knightcode checkout -- packages/ai/src/providers/data/agentrouter.json`.
 - Code must work on Windows as well as POSIX. Path joins, spawned shells, and line endings are the usual breakages.
+
+## Rules the repo enforces
+
+Agents copy what the code already does, so a rule lives in the code where it can: architecture first, then types,
+then a check whose error names the fix, then a test. Prose here is last, for judgment calls only.
+
+When the user corrects you, fix the mistake, then make it impossible with the `correct` skill and add or update a row
+below. A rule enforced by nothing that is broken again is moved up a level in the same change.
+
+| Rule | Enforced by |
+| --- | --- |
+| Prettier formatting | `bun run format:check` (CI, pre-commit) |
+| Erasable TypeScript syntax only; scripts type-check too | `bun run check-types` (`tsconfig.json`, `tsconfig.scripts.json`) |
+| Server packages keep to their layering | `bun run check:boundaries` (CI) |
+| `main` pins an engine commit on public `main` | `bun run check:engine-pin` (CI) |
+| A lockfile change to external packages is reviewed | `scripts/check-lockfile-commit.ts` (pre-commit) |
+| `.claude/skills` matches `.agents/skills` | `bun run check:skills` (CI) |
+| No new oxlint findings: correctness rules and no `any` | `bun run lint` (CI, pre-commit); `.oxlintrc.json`, baseline in `scripts/checks/lint-baseline.json` |
+| No AI attribution in commits or PRs; subjects and PR titles read `type(bots): message`; a PR's `## Verification` holds evidence | `scripts/checks/commit-message.ts` (commit-msg hook, CI) |
+| `packages/ui/src`: `framework` <- `client`, `primitives` <- `shared` <- `features/<name>` <- `shell`; a feature never imports another (its chat cards go in its `card.tsx`) | `bun run check:structure` (CI, pre-commit) |
+| Desktop `main`, `preload` and `renderer` share code only through `shared/`, not even types | `bun run check:structure` |
+| `packages/core/src` folders import each other in no cycle | `bun run check:structure` |
+| UI feature code uses `framework/hooks.ts` and `useResource`, not raw effects or timers | `bun run lint` (`bots/no-raw-effects`, `scripts/lint/bots-plugin.mjs`) |
+| Migrations already on `main` are never edited; new ones sort last | `bun run check:migrations` (CI, pre-commit) |
+| `verify-bots` cites only real commands, screens and files, and lists every UI feature folder | `bun run check:verification-docs`; CI drives the chat journey |
+| AGENTS.md and skill descriptions stay within budget; `CLAUDE.md` is only `@AGENTS.md` | `bun run check:agent-context` (CI) |
+| Code works on Windows (path joins, shells, line endings) | nothing yet |
+
+## Verification
+
+Prove a change on the real artifact before calling it done: run the feature, read the actual value, inspect the
+diff. "It compiles" and "the tests pass" are not proof of behavior. The PR's `Verification` section carries the
+evidence a reviewer checks instead of rereading the code: commands with their output, screenshots, recordings.
+For the web app, the `verify-bots` skill drives it in a real browser and saves screenshots and accessibility snapshots;
+its `features/` map says how to reach and prove each feature, and `maintain-verification-skill` keeps the map in step
+with the app. `blast-radius` finds what a change breaks outside its diff.
 
 ## Commands
 
 Run from the repo root unless stated otherwise.
 
 - First time: `git submodule update --init`, `bun install`, `bun run hydrate:model-data`, `bun run generate:db`.
-- After code changes (not docs): `bun run check-types` (full output, no tail), and for the web app and the UI package their own `bun run typecheck`. Fix every error before committing.
+- After code changes (not docs): `bun run check-types` (full output, no tail), `bun run lint`, and for the web app and the UI package their own `bun run typecheck`. Fix every error before committing. Fixing an old lint finding: `bun run lint:update` lowers the baseline.
 - Tests are per-package: `bun x vitest --run test/specific.test.ts` from the package root. The server suites need Postgres (`BOTS_TEST_DATABASE_URL`) and the object-store cases S3-compatible storage (`BOTS_TEST_S3_URL`); see `.github/workflows/ci.yml`.
 - `bun run test` runs every Bots workspace's suite one after another; `--engine` adds the engine packages' suites.
 - The capability evals call live models and cost money; tests never run them. `bun run evals doctor --fix`, then
-  `bun run evals run --tier pr --repeat 1 --budget 5`; see `apps/bots-evals/README.md`.
+  `bun run evals run --tier pr --repeat 1 --budget 5`; see `apps/evals/README.md`.
 - If you create or modify a test file, run it and iterate on test or implementation until it passes.
 - For ad-hoc scripts, write them to a temp file, run, edit if needed, remove when done.
 - Never commit unless the user asks.
@@ -104,8 +141,6 @@ outside your own changes will stomp on other sessions' work. Follow these rules:
 
 - Only commit files YOU changed in THIS session. Stage explicit paths; never `git add -A` / `git add .`.
 - Before committing, run `git status` and verify you are only staging your files.
-- Message format: `{feat,fix,docs,refactor,chore,test}(bots): <message>`. Informative and concise.
-- Never add `Co-Authored-By` or other AI-attribution trailers to commit messages.
 - Never run `git reset --hard`, `git checkout .`, `git clean -fd`, `git stash`, or `git commit --no-verify`.
 - If a rebase or merge conflicts in a file you did not modify, abort and ask the user. Never force push.
 - This repository is private and must stay so. Never push Bots code to the public `KnightCodeAI/knightcode`
@@ -113,11 +148,11 @@ outside your own changes will stomp on other sessions' work. Follow these rules:
 
 ## Deploying
 
-Railway runs `infra/bots/Dockerfile` (`railway up` for `api`, then `worker`; see `infra/bots/railway/README.md`).
+Railway runs `infra/Dockerfile` (`railway up` for `api`, then `worker`; see `infra/railway/README.md`).
 The build context is the repository root including `vendor/knightcode`, so initialize the submodule before
 `railway up` or `docker build`. Plain `railway up` uploads the working tree, other sessions' uncommitted edits
 included, and `git archive` alone leaves `vendor/knightcode` empty: deploy a clean export made with
-`infra/bots/railway/export.sh <dir>`, then `railway up <dir> --path-as-root --service api` (then `worker`).
+`infra/railway/export.sh <dir>`, then `railway up <dir> --path-as-root --service api` (then `worker`).
 
 ## User Override
 

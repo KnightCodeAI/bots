@@ -1,10 +1,10 @@
 name: Evals
 run-name: "Evals · ${{ github.ref_name }}${{ inputs.baseline && format(' vs {0}', inputs.baseline) || '' }}"
 
-# The capability evals (apps/bots-evals) against live models. Their scores never gate CI, deployments or releases: a
+# The capability evals (apps/evals) against live models. Their scores never gate CI, deployments or releases: a
 # low score does not fail this workflow, a shard or baseline that left no results does. Every night the full tier runs
 # on main with three attempts per case; by hand, any tier can run alone or against a baseline, with a GO, NO-GO or
-# INCONCLUSIVE verdict from the proven gate scenarios (apps/bots-evals/gate.json). Run only a branch you trust: its
+# INCONCLUSIVE verdict from the proven gate scenarios (apps/evals/gate.json). Run only a branch you trust: its
 # code runs with the eval keys.
 on:
   schedule:
@@ -135,7 +135,7 @@ jobs:
           fi
 
           # The app code the evals exercise: everything but the web app, its UI package, the desktop app and the CLI.
-          app_paths=(apps/bots-api apps/bots-worker packages ':(exclude)packages/bots-ui' vendor/knightcode package.json bun.lock)
+          app_paths=(apps/api apps/worker packages ':(exclude)packages/ui' vendor/knightcode package.json bun.lock)
           if [ -n "$base" ]; then
             baseline_name="$(git rev-parse --short=7 "$base")"
             if [ "$base" = "$(git rev-parse "$BASELINE^{commit}")" ]; then baseline_name="$BASELINE"; fi
@@ -155,7 +155,7 @@ jobs:
           # A nightly run already scored the baseline: reuse it when nothing the harness itself runs has changed since.
           baseline_run=""
           if [ -n "$base" ] && [ "$FRESH_BASELINE" != "true" ] && [ "$TIER" = "full" ] \
-            && [ -z "$SCENARIO$CAPABILITY$BUDGET" ] && git diff --quiet "$base" HEAD -- apps/bots-evals apps/bots-api/test/support; then
+            && [ -z "$SCENARIO$CAPABILITY$BUDGET" ] && git diff --quiet "$base" HEAD -- apps/evals apps/api/test/support; then
             nightly="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow evals.yml --event schedule \
               --branch main --commit "$base" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty' || true)"
             if [ -n "$nightly" ] && gh run download "$nightly" --repo "$GITHUB_REPOSITORY" \
@@ -242,7 +242,7 @@ jobs:
         run: timeout 60 sh -c 'until docker exec evals-postgres pg_isready -h 127.0.0.1 -U bots_owner; do sleep 1; done'
       # The browser and computer scenarios run the bot's real computer; the run starts its supervisor.
       - name: Build the computer image
-        run: docker build -f apps/bots/computer/Dockerfile -t knightcode-computer:local .
+        run: docker build -f apps/computer/Dockerfile -t knightcode-computer:local .
       - name: Run shard
         env:
           OPENAI_API_KEY: ${{ secrets.EVALS_OPENAI_API_KEY }}

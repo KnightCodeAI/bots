@@ -1,0 +1,1993 @@
+/* Settings: 900 x 702 on the page colour, a 198 px nav and a 700 px panel (as measured). */
+
+.kb-settings-dialog {
+	height: min(702px, calc(100vh - 113.3px));
+	background-color: var(--kb-color-page);
+}
+.kb-settings-dialog__layout {
+	display: flex;
+	height: 100%;
+	min-height: 0;
+}
+.kb-settings-nav {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	gap: var(--kb-space-2);
+	width: 198px;
+	/* The bottom clears the fade below, so the last section scrolls fully into view in a short window. */
+	padding: var(--kb-space-16) var(--kb-space-12) 28px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	/* In a window too short for every section, the list fades out at the bottom edge instead of being cut there, which
+	   says there is more below. With room to spare nothing reaches the fade. */
+	mask-image: linear-gradient(to bottom, black calc(100% - 24px), transparent);
+}
+.kb-settings-nav__item {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 9px;
+	width: 173px;
+	/* At least the measured 32px: a label made larger (browser text size, a longer word) grows the row, never spills. */
+	min-height: 32px;
+	padding: 7px 9px;
+	border: 0;
+	border-radius: var(--kb-radius-sm);
+	background: transparent;
+	color: var(--kb-color-text);
+	font: inherit;
+	font-size: var(--kb-font-size-sm);
+	line-height: var(--kb-line-height-sm);
+	letter-spacing: var(--kb-tracking-wide);
+	text-align: start;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+	transition: background-color var(--kb-duration-hover) var(--kb-ease-hover);
+}
+/* Sections that belong together sit together: the space between groups is several times the space inside one. */
+.kb-settings-nav__item[data-group-start] {
+	margin-top: var(--kb-space-12);
+}
+/* Only a real pointer hovers: on touch a tapped row would keep the wash and read as a second selected section. */
+@media (hover: hover) {
+	.kb-settings-nav__item:hover {
+		background-color: var(--kb-color-fill);
+	}
+}
+.kb-settings-nav__item[aria-current="page"] {
+	background-color: var(--kb-color-fill-active);
+}
+.kb-settings-nav__icon {
+	display: inline-flex;
+	flex: none;
+	color: var(--kb-color-text-secondary);
+	transition: color var(--kb-duration-hover) var(--kb-ease-hover);
+}
+/* The open section's icon takes the text colour too, so it is marked by more than a wash a shade off the hover's. */
+.kb-settings-nav__item[aria-current="page"] .kb-settings-nav__icon {
+	color: var(--kb-color-text);
+}
+.kb-settings-nav__label {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+/* The phone's section picker; the side nav does this job on wider screens. */
+.kb-settings-picker {
+	display: none;
+}
+.kb-settings-panel {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+}
+.kb-settings-panel__header {
+	flex: none;
+	height: 62px;
+	padding: 32px 54px 6px 32px;
+}
+/* The title starts on the cards' edge: no card reaches past the page's own heading. */
+.kb-settings-panel__title {
+	margin: 0;
+	font-size: var(--kb-font-size-xl);
+	line-height: 24px;
+	font-weight: var(--kb-font-weight-medium);
+	letter-spacing: var(--kb-tracking-base);
+}
+.kb-settings-panel__body {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	/* Scrolling past the end of a section stops here; it never moves the chat behind the dialog. */
+	overscroll-behavior: contain;
+	/* Reserved whether or not the page scrolls, so cards keep one width from section to section. */
+	scrollbar-gutter: stable;
+	/* Rows fade out under the dialog's edge instead of being cut; the content's bottom padding clears the last one. */
+	mask-image: linear-gradient(to bottom, black calc(100% - 24px), transparent);
+}
+.kb-settings-panel__content {
+	display: flex;
+	flex-direction: column;
+	gap: 28px;
+	/* The bottom clears the body's 24px fade, so the last control can scroll fully into view. The right side is 8px
+	   short of the left because the body reserves a scrollbar gutter beside it: the cards sit evenly in the panel. */
+	padding: 22px 24px 46px 32px;
+	font-size: var(--kb-font-size-sm);
+	line-height: normal;
+}
+
+/* Usage */
+.kb-plan-card {
+	display: flex;
+	gap: 14px;
+	/* 14px like the settings rows, so its words share their left edge. */
+	padding: 14px;
+	border-radius: var(--kb-radius-lg);
+	background-color: var(--kb-color-page);
+	box-shadow: 0 0 0 1px var(--kb-color-fill);
+}
+.kb-plan-card__copy {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--kb-space-16);
+	width: 340px;
+}
+.kb-plan-card__text {
+	display: flex;
+	flex-direction: column;
+	gap: var(--kb-space-4);
+}
+.kb-plan-card__title {
+	margin: 0;
+	font-weight: var(--kb-font-weight-medium);
+	line-height: 21px;
+}
+.kb-plan-card__description {
+	margin: 0;
+	color: var(--kb-color-text-secondary);
+	letter-spacing: var(--kb-tracking-tight);
+}
+.kb-plan-card__button.kb-button {
+	margin-top: auto;
+	height: 32px;
+	padding: 6px 12px;
+}
+.kb-plan-card__art {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	justify-content: center;
+	gap: 7px;
+	height: 127px;
+	border-radius: var(--kb-radius-sm);
+	background-color: var(--kb-color-fill);
+}
+.kb-plan-card__avatar {
+	display: flex;
+	width: 32px;
+	height: 32px;
+}
+.kb-usage-section {
+	display: flex;
+	flex-direction: column;
+	gap: 24px;
+}
+.kb-usage-block {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+.kb-usage-block__title {
+	margin: 0 0 2px;
+	padding: 0 var(--kb-space-4) 0 0;
+	color: var(--kb-color-text-secondary);
+	font-size: var(--kb-font-size-xs);
+	line-height: var(--kb-line-height-xs);
+	font-weight: var(--kb-font-weight-regular);
+}
+/* The same hairline edge as the settings cards, so they hold their shape on the light theme. */
+.kb-usage-meter-card {
+	border-radius: 14px;
+	background-color: var(--kb-color-surface);
+	box-shadow: var(--kb-shadow-card);
+}
+.kb-usage-meter {
+	display: flex;
+	flex-direction: column;
+	gap: var(--kb-space-10);
+	padding: var(--kb-space-16) 14px;
+}
+.kb-usage-meter__top {
+	display: flex;
+	flex-direction: column;
+	gap: var(--kb-space-12);
+}
+.kb-usage-meter__header {
+	display: flex;
+	height: 18px;
+	letter-spacing: var(--kb-tracking-tight);
+}
+.kb-usage-meter__header > span,
+.kb-usage-meter__unit,
+.kb-usage-row__copy > :first-child {
+	line-height: var(--kb-line-height-sm);
+}
+.kb-usage-meter__value {
+	display: flex;
+	align-items: baseline;
+	gap: var(--kb-space-4);
+	height: 28px;
+}
+.kb-usage-meter__number {
+	font-size: 22px;
+	line-height: 28px;
+	letter-spacing: var(--kb-tracking-base);
+	font-variant-numeric: tabular-nums;
+}
+.kb-usage-meter__unit {
+	color: var(--kb-color-text-tertiary);
+}
+.kb-usage-meter__bottom {
+	display: flex;
+	flex-direction: column;
+	gap: var(--kb-space-6);
+}
+.kb-usage-meter__track {
+	position: relative;
+	height: 4px;
+	overflow: hidden;
+	border-radius: var(--kb-radius-full);
+	background-color: var(--kb-color-fill);
+}
+.kb-usage-meter__fill {
+	position: absolute;
+	inset: 0 auto 0 0;
+	border-radius: inherit;
+	background-color: var(--kb-color-text);
+	transition: width var(--kb-duration-enter) var(--kb-ease-out);
+}
+/* Where an even pace would be by now: a short tick across the bar, standing out above and below it. */
+.kb-usage-meter__track:has(.kb-usage-meter__pace) {
+	overflow: visible;
+}
+.kb-usage-meter__pace {
+	position: absolute;
+	top: -3px;
+	bottom: -3px;
+	width: 2px;
+	margin-inline-start: -1px;
+	border-radius: 1px;
+	background-color: var(--kb-color-text-tertiary);
+	box-shadow: 0 0 0 1px var(--kb-color-surface);
+}
+.kb-usage-meter__caption {
+	color: var(--kb-color-text-secondary);
+	font-size: 11px;
+	line-height: 14px;
+}
+.kb-usage-note {
+	margin: 0;
+	padding: 0 var(--kb-space-4) 0 0;
+	color: var(--kb-color-text-tertiary);
+	font-size: 11px;
+	line-height: 16px;
+}
+.kb-usage-card {
+	border-radius: 14px;
+	background-color: var(--kb-color-surface);
+	box-shadow: var(--kb-shadow-card);
+}
+.kb-usage-card--rows {
+	padding: var(--kb-space-8) 0;
+}
+.kb-usage-card--rows .kb-usage-row {
+	padding: var(--kb-space-12) 14px;
+}
+.kb-usage-card--plan {
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+	padding: var(--kb-space-16) 14px;
+}
+.kb-usage-card--plan .kb-usage-row__copy {
+	gap: 0;
+}
+.kb-usage-card--plan .kb-usage-row__copy > :first-child {
+	display: flex;
+	align-items: center;
+	height: 20px;
+}
+.kb-usage-card--plan .kb-usage-row__hint {
+	font-size: var(--kb-font-size-sm);
+	line-height: var(--kb-line-height-sm);
+}
+.kb-usage-card--plan .kb-usage-row--plain:last-child {
+	height: 24px;
+}
+.kb-usage-card--plan .kb-button {
+	height: 24px;
+	padding: 0 var(--kb-space-10);
+}
+.kb-usage-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--kb-space-8) 20px;
+	letter-spacing: var(--kb-tracking-tight);
+}
+.kb-usage-row__copy {
+	display: flex;
+	flex-direction: column;
+	gap: var(--kb-space-2);
+}
+.kb-usage-row__hint {
+	color: var(--kb-color-text-secondary);
+	font-size: var(--kb-font-size-xs);
+	line-height: var(--kb-line-height-xs);
+}
+.kb-usage-row .kb-select__trigger {
+	height: 32px;
+	padding: 4px 8px 4px 10px;
+}
+.kb-usage-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-variant-numeric: tabular-nums;
+}
+.kb-usage-table th,
+.kb-usage-table td {
+	padding: var(--kb-space-8) 14px;
+	border-bottom: 1px solid var(--kb-color-border-subtle);
+	text-align: start;
+}
+.kb-usage-table th {
+	color: var(--kb-color-text-secondary);
+	font-weight: var(--kb-font-weight-regular);
+}
+
+/* Activity */
+.kb-activity {
+	display: flex;
+	flex-direction: column;
+	gap: var(--kb-space-16);
+}
+.kb-activity__filters {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--kb-space-12);
+}
+.kb-activity__filters .kb-chips {
+	margin: 0;
+	padding: 0;
+}
+
+/* Settings parts (see parts.tsx), as measured */
+.kb-set-section {
+	display: flex;
+	flex-direction: column;
+	gap: var(--kb-space-8);
+}
+.kb-set-section__head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--kb-space-16);
+	/* Headings start on the cards' edge, so no card reaches past the words that name it; rows keep their 14px inside. */
+	padding: 0 var(--kb-space-4) 0 0;
+}
+/* A note set straight in a section or page (not under a heading) starts on the headings' edge too. */
+.kb-set-section > .kb-set-section__hint,
+.kb-settings-panel__content > .kb-set-section__hint {
+	margin: 0;
+	padding: 0;
+}
+.kb-set-section__head--hint {
+	align-items: flex-end;
+	padding-right: 0;
+}
+.kb-set-section__title-row,
+.kb-set-row__title {
+	gap: var(--kb-space-4);
+}
+.kb-set-section__title-row {
+	display: flex;
+	align-items: center;
+	height: 16px;
+}
+/* The 20 px button overhangs the 16 px heading, as measured. */
+.kb-set-section__title-row .kb-copy-link {
+	margin: -2px 0;
+}
+.kb-copy-link {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 20px;
+	height: 20px;
+	padding: 0;
+	border: 0;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--kb-color-text-close);
+	opacity: 0;
+	cursor: pointer;
+	transition:
+		opacity var(--kb-duration-hover) var(--kb-ease-hover),
+		background-color var(--kb-duration-hover) var(--kb-ease-hover);
+}
+.kb-set-row:hover .kb-copy-link,
+.kb-set-section__title-row:hover .kb-copy-link,
+.kb-copy-link:focus-visible,
+.kb-copy-link[data-copied] {
+	opacity: 1;
+}
+.kb-copy-link:hover {
+	background-color: var(--kb-color-fill-hover);
+}
+.kb-settings-dialog .kb-dialog__close {
+	color: var(--kb-color-text-tertiary);
+}
+.kb-set-section__titles {
+	display: flex;
+	flex-direction: column;
+	gap: var(--kb-space-2);
+	min-width: 0;
+}
+.kb-set-section__title {
+	margin: 0;
+	color: var(--kb-color-text-secondary);
+	font-size: var(--kb-font-size-xs);
+	line-height: var(--kb-line-height-xs);
+	font-weight: var(--kb-font-weight-regular);
+	letter-spacing: var(--kb-tracking-base);
+}
+.kb-set-section__hint {
+	margin: 0;
+	color: var(--kb-color-text-tertiary);
+	font-size: var(--kb-font-size-xs);
+	line-height: var(--kb-line-height-xs);
+	text-wrap: pretty;
+}
+.kb-set-card {
+	padding: var(--kb-space-8) 0;
+	border-radius: 14px;
+	background-color: var(--kb-color-surface);
+	/* A hairline edge: on the light theme a white card on the near-white page had none. */
+	box-shadow: var(--kb-shadow-card);
+}
+.kb-set-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--kb-space-8) 20px;
+	min-height: 48px;
+	padding: var(--kb-space-10) 14px;
+}
+/* A bot's email address stays on one line (its Copy button holds the whole of it). */
+.kb-set-address {
+	display: block;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+.kb-set-row__copy {
+	display: flex;
+	flex: 0 1 auto;
+	flex-direction: column;
+	gap: 0;
+	min-width: 0;
+}
+.kb-set-row__title {
+	display: flex;
+	align-items: center;
+	min-height: 20px;
+	line-height: var(--kb-line-height-sm);
+	letter-spacing: var(--kb-tracking-tight);
+}
+.kb-set-row__hint {
+	margin: 0;
+	color: var(--kb-color-text-secondary);
+	line-height: var(--kb-line-height-sm);
+	letter-spacing: var(--kb-tracking-tight);
+	/* No lone word on a hint's last line. */
+	text-wrap: pretty;
+}
+.kb-set-row__control {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--kb-space-8);
+	margin-left: auto;
+}
+.kb-set-row .kb-select__trigger {
+	height: 28px;
+	margin-right: 0;
+	padding: 4px 8px 4px 10px;
+}
+.kb-set-add.kb-button {
+	box-shadow: none;
+	height: 24px;
+	padding: 0 var(--kb-space-8);
+	font-size: var(--kb-font-size-xs);
+	line-height: var(--kb-line-height-xs);
+}
+.kb-set-pad {
+	display: flex;
+	flex-direction: column;
+	gap: var(--kb-space-8);
+	padding: var(--kb-space-8) 14px;
+}
+.kb-set-inline {
+	display: flex;
+	align-items: center;
+	gap: var(--kb-space-8);
+}
+.kb-set-signin {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: var(--kb-space-8);
+}
+.kb-set-inline--wrap {
+	flex: 0 1 400px;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+}
+.kb-set-inline .kb-input {
+	width: 160px;
+	height: 32px;
+}
+.kb-set-pad.kb-set-inline .kb-input {
+	flex: 1;
+	width: auto;
+}
+.kb-set-end {
+	align-items: flex-end;
+}
+.kb-set-error {
+	color: var(--kb-color-danger);
+}
+
+/* Same height as a plain header, the button sitting on the title's line, so titles do not move between sections. */
+.kb-settings-panel__header--action {
+	display: flex;
+	align-items: flex-end;
+	justify-content: space-between;
+}
+.kb-set-header-button.kb-button {
+	background-color: var(--kb-color-inverse);
+	height: 30px;
+	padding: 6px 12px;
+	font-size: var(--kb-font-size-sm);
+	line-height: var(--kb-line-height-sm);
+}
+
+/* A setting in your own words (SettingsNote): the card is the field. Its words start on the rows' 14px inset, it
+   grows with them up to a scroll, and focus draws the card's edge in the 3:1 control colour instead of a box inside. */
+.kb-set-note {
+	display: flex;
+	flex-direction: column;
+	padding: 0;
+	transition: box-shadow var(--kb-duration-hover) var(--kb-ease-hover);
+}
+.kb-set-note:focus-within {
+	box-shadow: 0 0 0 1px var(--kb-color-text-tertiary);
+	/* Forced colours drop shadows; a transparent outline is drawn in the system colour instead. */
+	outline: 1px solid transparent;
+}
+.kb-textarea.kb-set-note__field {
+	min-height: 0;
+	padding: 12px 14px 4px;
+	border: 0;
+	border-radius: 14px 14px 0 0;
+	background: transparent;
+	text-wrap: pretty;
+}
+@supports (field-sizing: content) {
+	.kb-textarea.kb-set-note__field {
+		field-sizing: content;
+		min-height: calc(var(--kb-note-rows, 3) * 1lh + 16px);
+		max-height: 320px;
+		resize: none;
+	}
+}
+.kb-set-note__foot {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--kb-space-8);
+	padding: 0 var(--kb-space-8) var(--kb-space-8) 14px;
+}
+.kb-set-note__count {
+	margin-inline-end: auto;
+	color: var(--kb-color-text-tertiary);
+	font-size: var(--kb-font-size-xs);
+	line-height: var(--kb-line-height-xs);
+	font-variant-numeric: tabular-nums;
+}
+/* One-line fields on a settings page match the note fields: a soft fill and no hard box, the edge drawn only on focus.
+   The 1px border stays, transparent, so sizes hold and forced colours still draw an edge. */
+.kb-settings-panel .kb-input,
+.kb-settings-panel .kb-vault__search {
+	border-color: transparent;
+	background-color: var(--kb-color-fill-active);
+	transition:
+		background-color var(--kb-duration-hover) var(--kb-ease-hover),
+		border-color var(--kb-duration-hover) var(--kb-ease-hover);
+}
+@media (hover: hover) {
+	.kb-settings-panel .kb-input:hover:not(:focus, :disabled),
+	.kb-settings-panel .kb-vault__search:hover:not(:focus-within) {
+		background-color: var(--kb-color-fill-strong);
+	}
+}
+.kb-settings-panel .kb-input:focus,
+.kb-settings-panel .kb-vault__search:focus-within {
+	border-color: var(--kb-color-text-tertiary);
+}
+.kb-settings-panel .kb-input[aria-invalid="true"] {
+	border-color: var(--kb-color-danger);
+}
+.kb-settings-panel .kb-input:disabled {
+	opacity: 0.6;
+}
+/* On a touch phone a field under 16px zooms the whole page when tapped. */
+@media (width <= 639px) and (pointer: coarse) {
+	.kb-textarea.kb-set-note__field,
+	.kb-settings-panel .kb-input,
+	.kb-settings-panel .kb-vault__search input {
+		font-size: 16px;
+	}
+	.kb-textarea.kb-set-note__field {
+		line-height: 22px;
+	}
+}
+
+/* Account */
+.kb-account-card {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	padding: 14px var(--kb-space-16);
+}
+.kb-account-card__avatar {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+	border: 1px solid var(--kb-color-border-subtle);
+	border-radius: var(--kb-radius-full);
+	background-color: var(--kb-color-fill);
+	color: var(--kb-color-text-secondary);
+	font-size: var(--kb-font-size-xl);
+	font-weight: var(--kb-font-weight-medium);
+}
+.kb-account-card__body {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+}
+.kb-account-card__name {
+	width: 100%;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--kb-color-text);
+	font: inherit;
+	font-weight: var(--kb-font-weight-medium);
+	line-height: var(--kb-line-height-sm);
+	letter-spacing: var(--kb-tracking-wide);
+	outline: none;
+}
+.kb-account-card__name::placeholder {
+	color: var(--kb-color-text-secondary);
+}
+.kb-account-card__meta {
+	display: flex;
+	align-items: center;
+	gap: var(--kb-space-8);
+	min-width: 0;
+	color: var(--kb-color-text-secondary);
+	line-height: var(--kb-line-height-sm);
+	/* A long address breaks inside itself rather than running under the buttons beside it. */
+	overflow-wrap: anywhere;
+}
+.kb-account-card__actions {
+	display: flex;
+	gap: var(--kb-space-8);
+}
+
+/* Vault */
+.kb-vault__bar {
+	display: flex;
+	align-items: center;
+	gap: var(--kb-space-12);
+	height: 32px;
+	margin-bottom: -16px;
+}
+.kb-vault__tabs {
+	display: flex;
+	gap: var(--kb-space-4);
+}
+.kb-vault__tab {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--kb-space-6);
+	height: 28px;
+	padding: 5px 9.5px;
+	border: 0;
+	border-radius: var(--kb-radius-full);
+	background: transparent;
+	color: var(--kb-color-text-secondary);
+	font: inherit;
+	font-size: var(--kb-font-size-sm);
+	line-height: var(--kb-line-height-sm);
+	letter-spacing: var(--kb-tracking-wide);
+	/* "API keys 1" is one label: it never breaks between its words and its count. */
+	white-space: nowrap;
+	cursor: pointer;
+}
+.kb-vault__tab[aria-selected="true"] {
+	background-color: var(--kb-color-fill);
+	color: var(--kb-color-text);
+}
+.kb-vault__tab-label {
+	font-weight: var(--kb-font-weight-medium);
+}
+.kb-vault__tab-count {
+	color: var(--kb-color-text-tertiary);
+}
+.kb-vault__search {
+	display: flex;
+	align-items: center;
+	gap: var(--kb-space-6);
+	height: 32px;
+	margin-left: auto;
+	/* The border's pixel comes out of the padding, so the field stays where it was measured. */
+	padding: 0 8px 0 9px;
+	border: 1px solid var(--kb-color-border-control);
+	border-radius: var(--kb-radius-full);
+	background-color: var(--kb-color-fill);
+	color: var(--kb-color-text-tertiary);
+}
+.kb-vault__search:focus-within {
+	border-color: var(--kb-color-text-tertiary);
+}
+.kb-vault__search input {
+	width: 119px;
+	height: 18px;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--kb-color-text);
+	font: inherit;
+	font-size: var(--kb-font-size-sm);
+	line-height: var(--kb-line-height-sm);
+	outline: none;
+}
+.kb-vault__empty {
+	padding: 0;
+}
+
+/* Providers: what it is, its status, and whether coding runs can use it, one line each. */
+/* AI providers: each provider is a row of its letter tile, its name (with a badge once connected), a line on what it
+   is, and its buttons. Adding a key opens a panel under the row instead of a field on every row, so the list reads
+   as names until one is picked. Rows are split by hairlines; a row being filled in is tinted. */
+.kb-prov {
+	display: flex;
+	flex-direction: column;
+	padding: var(--kb-space-12) 14px;
+	transition: background-color 160ms ease;
+}
+.kb-prov + .kb-prov {
+	border-top: 1px solid var(--kb-color-border-faint);
+}
+.kb-prov[data-open] {
+	background-color: var(--kb-color-fill-hover);
+}
+.kb-prov__head {
+	display: flex;
+	align-items: center;
+	gap: var(--kb-space-12);
+}
+.kb-prov__head > .kb-providers__mark {
+	width: 32px;
+	height: 32px;
+	border-radius: 9px;
+	font-size: var(--kb-font-size-sm);
+	align-self: flex-start;
+	margin-top: 1px;
+}
+/* A logo in the tile, in the text colour (the marks are one colour each). */
+.kb-prov__head > .kb-providers__mark[data-logo] {
+	color: var(--kb-color-text);
+}
+.kb-prov__head > .kb-providers__mark > svg {
+	width: 18px;
+	height: 18px;
+}
+.kb-prov__copy {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+.kb-prov__title {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--kb-space-8);
+	color: var(--kb-color-text);
+	font-size: var(--kb-font-size-md);
+	font-weight: var(--kb-font-weight-medium);
+}
+.kb-prov__about {
+	color: var(--kb-color-text-secondary);
+	font-size: var(--kb-font-size-sm);
+	text-wrap: pretty;
+}
+.kb-prov__note,
+.kb-prov__muted {
+	color: var(--kb-color-text-tertiary);
+	font-size: var(--kb-font-size-xs);
+	text-wrap: pretty;
+}
+.kb-prov__badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 1px 8px;
+	border-radius: var(--kb-radius-full);
+	background-color: color-mix(in srgb, var(--kb-avatar-green) 14%, transparent);
+	color: var(--kb-avatar-green);
+	font-size: var(--kb-font-size-xs);
+	font-weight: var(--kb-font-weight-medium);
+}
+.kb-prov__badge[data-status="reconnect"] {
+	background-color: color-mix(in srgb, var(--kb-color-danger) 14%, transparent);
+	color: var(--kb-color-danger);
+}
+.kb-prov__actions {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--kb-space-6);
+}
+.kb-prov__panel {
+	display: flex;
+	flex-direction: column;
+	gap: var(--kb-space-10);
+	margin: var(--kb-space-12) 0 var(--kb-space-2) 44px;
+}
+.kb-prov__field {
+	display: flex;
+	flex-direction: column;
+	gap: var(--kb-space-4);
+	color: var(--kb-color-text-secondary);
+	font-size: var(--kb-font-size-xs);
+}
+.kb-prov__field .kb-input,
+.kb-prov__inline .kb-input {
+	width: 100%;
+	height: 34px;
+}
+.kb-prov__inline {
+	display: flex;
+	gap: var(--kb-space-8);
+}
+.kb-prov__panel-foot {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--kb-space-8);
+}
+.kb-prov__panel-buttons {
+	display: flex;
+	gap: var(--kb-space-6);
+	margin-left: auto;
+}
+.kb-prov__link {
+	width: fit-content;
+	color: var(--kb-color-accent);
+	font-size: var(--kb-font-size-sm);
+}
+
+/* Billing */
+.kb-billing {
+	display: flex;
+	flex-direction: column;
+	gap: 28px;
+	scroll-margin-top: 16px;
+}
+.kb-topup {
+	display: flex;
+	flex-direction: column;
+	gap: var(--kb-space-10);
+	padding: var(--kb-space-10) 14px;
+}
+.kb-topup__presets,
+.kb-topup__custom,
+.kb-topup__auto {
+	display: flex;
+	align-items: center;
+	gap: var(--kb-space-8);
+}
+.kb-topup__auto {
+	padding: 0 14px var(--kb-space-10);
+}
+.kb-topup__field {
+	display: flex;
+	align-items: center;
+	gap: var(--kb-space-4);
+	color: var(--kb-color-text-secondary);
+}
+.kb-topup__field .kb-input,
+.kb-topup__auto .kb-input {
+	width: 110px;
+	height: 32px;
+}
+.kb-code-chip {
+	align-self: flex-start;
+	padding: var(--kb-space-6) var(--kb-space-12);
+	border-radius: var(--kb-radius-md);
+	background-color: var(--kb-color-fill-active);
+	font-family: var(--kb-font-mono);
+	font-size: var(--kb-font-size-lg);
+	letter-spacing: 0.12em;
+}
+.kb-link-row .kb-set-row {
+	padding: 0;
+}
+
+/* Onboarding */
+.kb-checklist__dot {
+	flex: none;
+	width: 14px;
+	height: 14px;
+	border: 1.5px solid var(--kb-color-border-strong);
+	border-radius: var(--kb-radius-full);
+}
+
+/* A login's named fields in the vault editor. */
+.kb-vault-fields {
+	display: flex;
+	flex-direction: column;
+	gap: var(--kb-space-8);
+}
+.kb-vault-fields__row {
+	display: grid;
+	grid-template-columns: 2fr 3fr 20px;
+	align-items: center;
+	gap: var(--kb-space-8);
+}
+.kb-vault-fields__row .kb-chip__remove:disabled {
+	visibility: hidden;
+}
+.kb-vault-fields__add {
+	align-self: flex-start;
+}
+
+/* Backup models: order number and the row's move / remove buttons. */
+.kb-backup__rank {
+	display: inline-block;
+	min-width: 14px;
+	color: var(--kb-color-text-tertiary);
+	font-variant-numeric: tabular-nums;
+}
+.kb-backup__actions {
+	display: flex;
+	gap: var(--kb-space-2);
+}
+.kb-backup__actions button:disabled {
+	opacity: 0.3;
+	cursor: default;
+}
+
+/* Coding: the page's opening line, and an installation's account with GitHub's mark. */
+.kb-coding-settings__intro {
+	margin: 0 0 var(--kb-space-16);
+}
+.kb-coding-settings__account {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--kb-space-6);
+}
+.kb-set-row__control .kb-pill {
+	text-decoration: none;
+}
+
+/* The security log's rows: a small mark for the kind, then what happened. */
+.kb-security__title {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--kb-space-8);
+}
+.kb-security__icon {
+	display: inline-flex;
+	flex: none;
+	color: var(--kb-color-text-tertiary);
+}
+
+/* The MCP registry's servers in Add your own: each row fills in the address and name. */
+.kb-registry {
+	display: grid;
+	gap: 2px;
+	max-height: 200px;
+	margin: 0;
+	padding: 4px;
+	overflow-y: auto;
+	list-style: none;
+	border: 1px solid var(--kb-color-border);
+	border-radius: var(--kb-radius-md);
+}
+.kb-registry button {
+	display: grid;
+	gap: 2px;
+	width: 100%;
+	padding: 6px 8px;
+	text-align: left;
+	border-radius: var(--kb-radius-sm);
+	cursor: pointer;
+}
+.kb-registry button:hover {
+	background: var(--kb-color-fill-hover);
+}
+.kb-registry__title {
+	font-size: var(--kb-font-size-sm);
+	font-weight: 500;
+}
+.kb-registry__meta {
+	overflow-wrap: anywhere;
+	color: var(--kb-color-text-secondary);
+	font-size: var(--kb-font-size-xs);
+}
+
+/* Local models: the models a server has, ticked when bots may use them. */
+.kb-local-models {
+	display: grid;
+	gap: 2px;
+	max-height: 168px;
+	margin: 0;
+	padding: 4px;
+	overflow-y: auto;
+	list-style: none;
+	border: 1px solid var(--kb-color-border);
+	border-radius: var(--kb-radius-md);
+}
+.kb-local-models label {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 5px 8px;
+	border-radius: var(--kb-radius-sm);
+	cursor: pointer;
+}
+.kb-local-models label:hover {
+	background: var(--kb-color-fill-hover);
+}
+.kb-local-models span {
+	overflow-wrap: anywhere;
+	font-size: var(--kb-font-size-sm);
+}
+/* A chosen model's row also says whether it reads images, at the row's end. */
+.kb-local-models li {
+	display: flex;
+	align-items: center;
+}
+.kb-local-models li > label:first-child {
+	flex: 1;
+	min-width: 0;
+}
+.kb-local-models .kb-local-models__vision {
+	flex: none;
+	color: var(--kb-color-text-secondary);
+}
+/* In a dialog the name box takes the row's width beside its button. */
+.kb-add-server .kb-set-inline {
+	display: flex;
+	gap: 8px;
+}
+.kb-add-server .kb-set-inline .kb-input {
+	flex: 1;
+	width: auto;
+	min-width: 0;
+}
+
+/* Providers: a small initial tile before each name, the search in the section head, and the connect dialog. */
+.kb-providers__name {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--kb-space-10);
+}
+.kb-providers__name[data-dim] {
+	color: var(--kb-color-text-tertiary);
+}
+.kb-providers__mark {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 24px;
+	border-radius: 7px;
+	background-color: var(--kb-color-fill);
+	color: var(--kb-color-text-secondary);
+	font-size: var(--kb-font-size-xs);
+	font-weight: var(--kb-font-weight-medium);
+}
+.kb-providers__search {
+	flex: 0 1 200px;
+	height: 28px;
+}
+.kb-providers__dialog {
+	display: flex;
+	flex-direction: column;
+	gap: var(--kb-space-16);
+}
+.kb-providers__block,
+.kb-providers__steps {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: var(--kb-space-8);
+}
+.kb-providers__row .kb-input {
+	flex: 1;
+	width: auto;
+	min-width: 0;
+}
+.kb-providers__link {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--kb-space-4);
+	width: fit-content;
+}
+.kb-providers__code {
+	align-self: flex-start;
+	padding: var(--kb-space-6) var(--kb-space-10);
+	border-radius: var(--kb-radius-sm);
+	background-color: var(--kb-color-fill);
+	font-size: var(--kb-font-size-md);
+	letter-spacing: 0.12em;
+	user-select: all;
+}
+.kb-providers__or {
+	display: flex;
+	align-items: center;
+	gap: var(--kb-space-10);
+	color: var(--kb-color-text-tertiary);
+	font-size: var(--kb-font-size-xs);
+}
+.kb-providers__or::before,
+.kb-providers__or::after {
+	content: "";
+	flex: 1;
+	height: 1px;
+	background-color: var(--kb-color-border);
+}
+
+/* The page column is a container: its rows follow the width they get, not the window's. A tablet-width window keeps
+   the nav beside a narrower page, and that page wraps its rows as a phone does. */
+.kb-settings-panel__body {
+	container: kb-settings-page / inline-size;
+}
+
+/* A narrow page: a row's control goes under its text instead of squeezing it to a word a line and running off the
+   edge (an API key field, Save and Sign in side by side). */
+@container kb-settings-page (width < 600px) {
+	/* A section heading's control (the provider search) goes under the heading and its hint, at full width. */
+	.kb-set-section__head {
+		flex-wrap: wrap;
+		gap: var(--kb-space-8);
+	}
+	.kb-set-section__head > .kb-vault__search {
+		flex: 1 1 100%;
+		margin-left: 0;
+	}
+	.kb-set-section__head > .kb-vault__search input {
+		flex: 1;
+		width: auto;
+	}
+	/* A provider's buttons go under its name and line, and its panel uses the row's whole width. */
+	.kb-prov__head {
+		flex-wrap: wrap;
+	}
+	.kb-prov__actions {
+		width: 100%;
+		padding-left: 44px;
+	}
+	.kb-prov__panel {
+		margin-left: 0;
+	}
+	/* Activity: status chips get the row; the date range goes on a line of its own under them. */
+	.kb-activity__filters {
+		flex-wrap: wrap;
+		justify-content: flex-start;
+	}
+	/* The plan card's picture would squeeze its words into a column a word wide: the words take the row alone. */
+	.kb-plan-card__art {
+		display: none;
+	}
+	.kb-plan-card__copy {
+		width: auto;
+	}
+	/* A short control (a select, a toggle) stays beside its words; a wide one wraps under them, right-aligned. */
+	.kb-set-row {
+		flex-wrap: wrap;
+	}
+	.kb-set-row__copy {
+		flex: 1 1 160px;
+	}
+	/* A row with only a short title (Telegram's Bot) sizes its words to themselves, so its controls fit beside them. */
+	.kb-set-row:not(:has(.kb-set-row__hint)) .kb-set-row__copy {
+		flex-basis: auto;
+	}
+	/* Payments' limits stay one row per bot: the name takes what the two fields leave, cut short if it must be. */
+	.kb-set-row:has(.kb-limits) {
+		flex-wrap: nowrap;
+	}
+	.kb-set-row:has(.kb-limits) .kb-set-row__copy {
+		flex: 1 1 0;
+		min-width: 0;
+	}
+	.kb-set-row:has(.kb-limits) .kb-set-row__title span {
+		min-width: 0;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+	.kb-set-row:has(.kb-limits) .kb-set-row__control {
+		flex: none;
+		margin-left: 0;
+	}
+	/* Narrower fields leave the bot's name room to be read (beats the base rule further down this file). */
+	.kb-set-row .kb-limits {
+		grid-template-columns: repeat(2, 80px);
+	}
+	/* An address is the row's content: on a narrow page it wraps to a second line rather than being cut. */
+	.kb-set-address {
+		white-space: normal;
+	}
+	.kb-set-address__part {
+		white-space: nowrap;
+	}
+	/* The header names the columns in a word each. */
+	.kb-limits__head .kb-limits__long {
+		display: none;
+	}
+	.kb-limits__head .kb-limits__short {
+		display: inline;
+		white-space: nowrap;
+	}
+
+	/* A row with a hint (a provider, a model choice) gives its words the full width; the control goes under them. */
+	.kb-set-row:has(.kb-set-row__hint):not(
+			:has(.kb-set-row__control > .kb-switch, .kb-set-row__control > .kb-hover-actions__button, .kb-set-row__control > .kb-icon-button)
+		)
+		.kb-set-row__copy {
+		flex-basis: 100%;
+	}
+	.kb-set-row__control {
+		flex: 0 1 auto;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		min-width: 0;
+		margin-left: auto;
+	}
+	.kb-set-inline--wrap {
+		flex: 1 1 100%;
+	}
+	.kb-set-inline .kb-input {
+		flex: 1 1 140px;
+		min-width: 0;
+	}
+	/* The vault's kind tabs fill the row (a tab that does not fit starts a second one); its search box goes on a line
+	   of its own. */
+	.kb-vault__bar {
+		flex-wrap: wrap;
+		height: auto;
+		margin-bottom: 0;
+	}
+	.kb-vault__tabs {
+		flex-wrap: wrap;
+	}
+	.kb-vault__search {
+		flex: 1 1 100%;
+		margin-left: 0;
+	}
+	.kb-vault__search input {
+		flex: 1;
+		width: auto;
+	}
+}
+
+/* The account card's three buttons take most of the desktop page: on anything narrower they get a row of their own
+   under the name and address, which keep the card's width. */
+@container kb-settings-page (width < 672px) {
+	.kb-account-card {
+		flex-wrap: wrap;
+	}
+	.kb-account-card__body {
+		flex: 1 1 0;
+	}
+	.kb-account-card__meta {
+		flex-wrap: wrap;
+	}
+	.kb-account-card__actions {
+		flex: 1 1 100%;
+		flex-wrap: wrap;
+	}
+}
+
+/* Phone width (PHONE_QUERY in framework/platform.ts): the dialog itself changes shape. */
+@media (width <= 639px) {
+	/* The nav gives way to the section picker above the page (here, not in shell.css: this file loads later and its
+	   desktop rules would win). The picker stops short of the dialog's close button. */
+	.kb-settings-dialog__layout {
+		flex-direction: column;
+	}
+	.kb-settings-nav {
+		display: none;
+	}
+	/* Stacked under the picker, the panel must be allowed to shrink, or it grows to its content inside the dialog's
+	   clipped box and the page cannot scroll (rows past the fold, and pinned bars, were out of reach). */
+	.kb-settings-panel {
+		min-height: 0;
+	}
+	.kb-settings-picker {
+		display: flex;
+		padding: var(--kb-space-12) 52px 0 var(--kb-space-16);
+	}
+	.kb-settings-picker .kb-select__trigger {
+		flex: 1;
+		justify-content: space-between;
+		height: 36px;
+	}
+	/* The picker already names the section: the page title would say it twice. It stays for screen readers. */
+	.kb-settings-panel__header:not(.kb-settings-panel__header--action) {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+	.kb-settings-panel__header--action .kb-settings-panel__title {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+	/* The header's button ends where the cards do: the body below reserves a scrollbar gutter, so this does too. */
+	.kb-settings-panel__header--action {
+		justify-content: flex-end;
+		overflow: hidden;
+		scrollbar-gutter: stable;
+	}
+	.kb-settings-panel__header {
+		height: auto;
+		padding: var(--kb-space-12) var(--kb-space-16) var(--kb-space-4);
+	}
+	.kb-settings-panel__content {
+		padding: var(--kb-space-16);
+	}
+}
+
+/* A page whose data did not load: the notice and Try again, in the page's own column. */
+.kb-not-loaded {
+	display: flex;
+	flex-direction: column;
+	gap: var(--kb-space-12);
+}
+
+/* Payments' limits per bot: two equal columns, named once in a header row over the fields. */
+.kb-limits {
+	display: grid;
+	grid-template-columns: repeat(2, 112px);
+	gap: var(--kb-space-8);
+}
+.kb-limits__head {
+	min-height: 32px;
+	color: var(--kb-color-text-tertiary);
+	font-size: var(--kb-font-size-xs);
+	line-height: var(--kb-line-height-xs);
+}
+/* Over each field's text: its 10px padding and 1px border. */
+.kb-limits__head .kb-limits > span {
+	padding-left: 11px;
+}
+.kb-limits__save {
+	position: sticky;
+	/* Above the panel's 24px bottom fade, so the action and its status are never dimmed by it. */
+	bottom: 24px;
+	z-index: 1;
+	border-top: 1px solid var(--kb-color-border-subtle);
+	border-radius: 0 0 14px 14px;
+	background-color: var(--kb-color-surface);
+	/* Rows fade out just above the bar, so a half-hidden one reads as "more above", not as cut. */
+	/* A fade above it, and the card's colour filling the 24px below it, so no row peeks out under the bar. */
+	box-shadow:
+		0 -28px 20px -8px var(--kb-color-surface),
+		0 24px 0 0 var(--kb-color-surface);
+}
+/* The header's short column names are for phones. */
+.kb-limits__short {
+	display: none;
+}
+/* Vault's Add variable starts on its section's heading edge, its + under the hint's first letter. */
+.kb-vault__add {
+	margin-left: 0;
+	padding-left: 0;
+}
+/* A form's submit sits at its right edge, as a pill like every other settings action. */
+.kb-set-submit.kb-button {
+	align-self: flex-end;
+}
+
+/* Apps bots stay out of: the owner's list as chips that wrap, a field to add one, and a line when a name will not do.
+   A chip that is added fades and settles in; one that is removed goes at once, as the list it leaves should not wait. */
+.kb-kept-out__list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.kb-kept-out__list .kb-chip {
+	opacity: 1;
+	transform: scale(1);
+	transition:
+		opacity 150ms var(--kb-ease-out),
+		transform 150ms var(--kb-ease-out);
+	@starting-style {
+		opacity: 0;
+		transform: scale(0.95);
+	}
+}
+.kb-kept-out__problem {
+	color: var(--kb-color-danger);
+	font-size: var(--kb-font-size-sm);
+	line-height: 18px;
+}
+@media (prefers-reduced-motion: reduce) {
+	.kb-kept-out__list .kb-chip {
+		transform: none;
+		@starting-style {
+			transform: none;
+		}
+	}
+}
+
+/* Usage caps: four small fields per set of caps (a dollar sign inside the dollar ones), then each cap's use as a line
+   and a bar that is quiet below 80%, amber from there and red once reached. Fields wrap on a narrow screen. */
+.kb-caps__row {
+	flex-wrap: wrap;
+	gap: var(--kb-space-12);
+}
+.kb-caps__editor {
+	display: flex;
+	flex-direction: column;
+	gap: var(--kb-space-6);
+	min-width: 0;
+}
+.kb-caps__fields {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(96px, 1fr));
+	gap: var(--kb-space-8);
+}
+.kb-caps__field {
+	display: flex;
+	flex-direction: column;
+	gap: var(--kb-space-4);
+	min-width: 0;
+}
+.kb-caps__field-name {
+	color: var(--kb-color-text-secondary);
+	font-size: var(--kb-font-size-xs);
+	white-space: nowrap;
+}
+.kb-caps__input {
+	position: relative;
+	display: flex;
+	align-items: center;
+}
+.kb-caps__input .kb-input {
+	width: 100%;
+	height: 32px;
+	font-variant-numeric: tabular-nums;
+}
+.kb-caps__input[data-unit="usd"] .kb-input {
+	padding-inline-start: 20px;
+}
+.kb-caps__prefix {
+	position: absolute;
+	inset-inline-start: 9px;
+	color: var(--kb-color-text-tertiary);
+	font-size: var(--kb-font-size-sm);
+	pointer-events: none;
+}
+.kb-caps__problem {
+	color: var(--kb-color-danger);
+	font-size: var(--kb-font-size-sm);
+	line-height: 18px;
+}
+.kb-caps__uses {
+	display: flex;
+	flex-direction: column;
+	gap: var(--kb-space-12);
+	margin: var(--kb-space-12) 0 0;
+	padding: 0 var(--kb-space-4);
+	list-style: none;
+}
+.kb-caps__use {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+.kb-caps__use-top {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--kb-space-4) var(--kb-space-12);
+	font-size: var(--kb-font-size-sm);
+}
+.kb-caps__who {
+	color: var(--kb-color-text);
+}
+.kb-caps__amount {
+	color: var(--kb-color-text-secondary);
+	font-variant-numeric: tabular-nums;
+}
+.kb-caps__caption {
+	color: var(--kb-color-text-tertiary);
+	font-size: var(--kb-font-size-xs);
+}
+.kb-caps__use[data-tone="close"] .kb-caps__fill {
+	background-color: rgb(217 145 30);
+}
+.kb-caps__use[data-tone="reached"] .kb-caps__fill {
+	background-color: var(--kb-color-danger);
+}
+.kb-caps__use[data-tone="reached"] .kb-caps__caption {
+	color: var(--kb-color-danger);
+}
+.kb-caps__sub {
+	margin-top: var(--kb-space-16);
+}
+/* A bot's row of caps: its face and name in place of a hint. */
+.kb-usage-row__copy.kb-caps__bot {
+	flex-direction: row;
+	align-items: center;
+	gap: var(--kb-space-8);
+}
+/* The spending limit: the list, and after Custom a dollar field beside it; a problem shows under both. */
+.kb-spend {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: var(--kb-space-6);
+	min-width: 0;
+}
+.kb-spend__controls {
+	display: flex;
+	align-items: center;
+	gap: var(--kb-space-8);
+}
+.kb-spend .kb-caps__input {
+	width: 112px;
+}
+.kb-spend .kb-caps__problem {
+	max-width: 280px;
+	text-align: end;
+}
+@media (max-width: 640px) {
+	.kb-caps__fields {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+/* API & agents: a key or a snippet in a code box, its copy button in the corner. */
+.kb-api-code {
+	position: relative;
+	margin-top: var(--kb-space-8);
+	border-radius: var(--kb-radius-md);
+	background-color: var(--kb-color-fill-active);
+}
+.kb-api-code pre {
+	margin: 0;
+	padding: var(--kb-space-12) 44px var(--kb-space-12) var(--kb-space-12);
+	overflow-x: auto;
+	font-family: var(--kb-font-mono);
+	font-size: var(--kb-font-size-xs);
+	line-height: 1.6;
+	white-space: pre-wrap;
+	word-break: break-all;
+	user-select: all;
+}
+.kb-api-code .kb-hover-actions__button {
+	position: absolute;
+	top: var(--kb-space-6);
+	right: var(--kb-space-6);
+}
+.kb-api-task {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+.kb-set-between {
+	justify-content: space-between;
+	align-items: flex-start;
+}
+
+/* Usage & billing, Computer: the spending limit sits in the hours card, under a hairline. */
+.kb-usage-spend {
+	padding: var(--kb-space-12) 14px;
+	border-top: 1px solid var(--kb-color-border-faint);
+}
+
+/* Model use: one row per bot (all bots first) with what it used and its caps in words. The cap nearest its end shows
+   as a bar under the row; the caps open in a panel under their row, one row at a time. */
+.kb-use {
+	padding: var(--kb-space-4) 0;
+}
+.kb-use__row {
+	padding: var(--kb-space-12) 14px;
+}
+.kb-use__row + .kb-use__row {
+	border-top: 1px solid var(--kb-color-border-faint);
+}
+/* All bots heads the list: a little more room under it says the rows below are its parts. */
+.kb-use__row:first-child {
+	padding-bottom: var(--kb-space-16);
+}
+.kb-use__head {
+	display: flex;
+	align-items: center;
+	gap: var(--kb-space-12);
+}
+.kb-use__mark {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 24px;
+	height: 24px;
+}
+.kb-use__row:first-child .kb-use__mark {
+	border-radius: 7px;
+	background-color: var(--kb-color-fill-active);
+	color: var(--kb-color-text-secondary);
+}
+.kb-use__copy {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+.kb-use__name {
+	overflow: hidden;
+	color: var(--kb-color-text);
+	line-height: var(--kb-line-height-sm);
+	letter-spacing: var(--kb-tracking-tight);
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+.kb-use__stats {
+	color: var(--kb-color-text-secondary);
+	font-size: var(--kb-font-size-xs);
+	line-height: var(--kb-line-height-xs);
+	font-variant-numeric: tabular-nums;
+}
+.kb-use__cost {
+	color: var(--kb-color-text);
+}
+/* The caps in words, as a pill that opens the editor; with none set it is a quiet "Add cap" that fills on hover. */
+.kb-use__caps {
+	flex: none;
+	max-width: 55%;
+	height: 28px;
+	padding: 0 var(--kb-space-12);
+	overflow: hidden;
+	border: 0;
+	border-radius: var(--kb-radius-full);
+	background-color: transparent;
+	color: var(--kb-color-text-secondary);
+	font: inherit;
+	font-size: var(--kb-font-size-sm);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+	transition:
+		background-color var(--kb-duration-hover) var(--kb-ease-hover),
+		color var(--kb-duration-hover) var(--kb-ease-hover);
+}
+.kb-use__caps[data-set] {
+	background-color: var(--kb-color-fill-active);
+	color: var(--kb-color-text);
+}
+@media (hover: hover) {
+	.kb-use__caps:hover {
+		background-color: var(--kb-color-fill-strong);
+		color: var(--kb-color-text);
+	}
+}
+.kb-use__caps[aria-expanded="true"] {
+	background-color: var(--kb-color-inverse);
+	color: var(--kb-color-page);
+}
+.kb-use__meter {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin: var(--kb-space-10) 0 0 36px;
+}
+.kb-use__meter-line {
+	color: var(--kb-color-text-tertiary);
+	font-size: var(--kb-font-size-xs);
+	line-height: var(--kb-line-height-xs);
+	font-variant-numeric: tabular-nums;
+	text-wrap: pretty;
+}
+.kb-use__meter[data-tone="close"] .kb-caps__fill {
+	background-color: rgb(217 145 30);
+}
+.kb-use__meter[data-tone="reached"] .kb-caps__fill {
+	background-color: var(--kb-color-danger);
+}
+.kb-use__meter[data-tone="reached"] .kb-use__meter-line {
+	color: var(--kb-color-danger);
+}
+.kb-use__note {
+	padding: 0;
+}
+/* The editor: a tinted panel under its row, columns named once, the row's words starting on the name's edge. */
+.kb-cap-editor {
+	display: flex;
+	flex-direction: column;
+	gap: var(--kb-space-10);
+	margin: var(--kb-space-12) 0 var(--kb-space-2) 36px;
+	padding: var(--kb-space-12);
+	border-radius: var(--kb-radius-md);
+	background-color: var(--kb-color-fill);
+	opacity: 1;
+	transition: opacity 200ms var(--kb-ease-out);
+	@starting-style {
+		opacity: 0;
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	.kb-cap-editor {
+		translate: 0 0;
+		transition:
+			opacity 200ms var(--kb-ease-out),
+			translate 200ms var(--kb-ease-out);
+		@starting-style {
+			translate: 0 -4px;
+		}
+	}
+}
+.kb-cap-editor__grid {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
+	align-items: center;
+	gap: var(--kb-space-6) var(--kb-space-8);
+}
+.kb-cap-editor__col {
+	padding-left: 11px;
+	color: var(--kb-color-text-tertiary);
+	font-size: var(--kb-font-size-xs);
+	line-height: var(--kb-line-height-xs);
+}
+.kb-cap-editor__unit {
+	padding-right: var(--kb-space-8);
+	color: var(--kb-color-text-secondary);
+	font-size: var(--kb-font-size-sm);
+}
+/* On the tinted panel the fields take the card's colour, so they still stand out from what is around them. */
+.kb-settings-panel .kb-cap-editor .kb-input {
+	background-color: var(--kb-color-surface);
+}
+.kb-cap-editor__foot {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--kb-space-6);
+}
+.kb-cap-editor__hint {
+	margin-inline-end: auto;
+	color: var(--kb-color-text-tertiary);
+	font-size: var(--kb-font-size-xs);
+	line-height: var(--kb-line-height-xs);
+}
+
+/* Credits: pick an amount from a segmented row or type one, then Add credits. */
+.kb-topup__row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--kb-space-8);
+}
+.kb-topup__presets {
+	display: inline-flex;
+	gap: 2px;
+	padding: 2px;
+	border-radius: var(--kb-radius-full);
+	background-color: var(--kb-color-fill-active);
+}
+.kb-topup__preset {
+	height: 28px;
+	padding: 0 var(--kb-space-12);
+	border: 0;
+	border-radius: var(--kb-radius-full);
+	background-color: transparent;
+	color: var(--kb-color-text-secondary);
+	font: inherit;
+	font-size: var(--kb-font-size-sm);
+	font-variant-numeric: tabular-nums;
+	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+	transition:
+		background-color var(--kb-duration-hover) var(--kb-ease-hover),
+		color var(--kb-duration-hover) var(--kb-ease-hover);
+}
+@media (hover: hover) {
+	.kb-topup__preset:hover {
+		color: var(--kb-color-text);
+	}
+}
+.kb-topup__preset[aria-pressed="true"] {
+	background-color: var(--kb-color-inverse);
+	color: var(--kb-color-page);
+}
+.kb-topup__amount {
+	width: 104px;
+}
+.kb-topup__auto {
+	flex-wrap: wrap;
+	color: var(--kb-color-text-secondary);
+}
+.kb-topup__auto .kb-caps__input {
+	width: 88px;
+}
+
+@container kb-settings-page (width < 600px) {
+	/* The bar and the editor use the row's whole width; the stats wrap under the name. */
+	.kb-use__meter,
+	.kb-cap-editor {
+		margin-left: 0;
+	}
+	.kb-use__caps {
+		max-width: 45%;
+	}
+	/* The hint takes a line of its own, so the three buttons stay together on the next. */
+	.kb-cap-editor__hint {
+		flex-basis: 100%;
+	}
+}
+
+/* Settings, Voice: the speech services as rows of the card, not a second card inside it. */
+.kb-set-card .kb-voice-services {
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: none;
+}
+.kb-set-card .kb-voice-services .kb-group__row {
+	min-height: 48px;
+	padding: var(--kb-space-10) 14px;
+}
+
+/* Usage: the 14-day spend card above the detail. The headline is the total, or the day pointed at; the bars are the
+   accent colour, the rest fading while one is pointed at, over faint dashed guides. */
+.kb-usage-chart {
+	display: flex;
+	flex-direction: column;
+	gap: var(--kb-space-12);
+	max-width: 560px;
+	padding: var(--kb-space-16);
+	border: 0.5px solid var(--kb-color-border-subtle);
+	border-radius: var(--kb-radius-card);
+	background-color: var(--kb-color-surface);
+}
+.kb-usage-chart__head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: var(--kb-space-12);
+}
+.kb-usage-chart__figure {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+.kb-usage-chart__label,
+.kb-usage-chart__sub {
+	color: var(--kb-color-text-tertiary);
+	font-size: var(--kb-font-size-sm);
+}
+.kb-usage-chart__value {
+	color: var(--kb-color-text);
+	font-size: 28px;
+	font-weight: 600;
+	line-height: 1.15;
+	letter-spacing: -0.02em;
+	font-variant-numeric: tabular-nums;
+}
+.kb-usage-chart__trend {
+	flex-shrink: 0;
+	padding: 3px var(--kb-space-8);
+	border-radius: var(--kb-radius-full);
+	background-color: var(--kb-color-fill);
+	color: var(--kb-color-text-secondary);
+	font-size: var(--kb-font-size-xs);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+/* Spending more reads as a caution, spending less as calm: money out, not a score. */
+.kb-usage-chart__trend[data-trend="up"] {
+	background-color: color-mix(in srgb, var(--kb-color-danger) 12%, transparent);
+	color: var(--kb-color-danger);
+}
+.kb-usage-chart__plot {
+	position: relative;
+	width: 100%;
+	border-radius: var(--kb-radius-sm);
+	outline: none;
+	touch-action: pan-y;
+}
+.kb-usage-chart__plot:focus-visible {
+	box-shadow: 0 0 0 2px var(--kb-color-accent);
+}
+.kb-usage-chart__plot svg {
+	display: block;
+	overflow: visible;
+}
+.kb-usage-chart__guide line {
+	stroke: var(--kb-color-border-subtle);
+	stroke-dasharray: 3 4;
+}
+.kb-usage-chart__guide line[data-base] {
+	stroke: var(--kb-color-border);
+	stroke-dasharray: none;
+}
+.kb-usage-chart__guide text,
+.kb-usage-chart__day {
+	fill: var(--kb-color-text-tertiary);
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+}
+.kb-usage-chart__day[data-pointed] {
+	fill: var(--kb-color-text);
+	font-weight: 600;
+}
+.kb-usage-chart__bar {
+	fill: var(--kb-color-accent);
+	transition:
+		y 520ms cubic-bezier(0.22, 1, 0.36, 1),
+		height 520ms cubic-bezier(0.22, 1, 0.36, 1),
+		opacity 150ms ease-out;
+}
+.kb-usage-chart__bar[data-empty] {
+	fill: var(--kb-color-fill-strong);
+}
+.kb-usage-chart__bar[data-faded] {
+	opacity: 0.3;
+}
+@media (prefers-reduced-motion: reduce) {
+	.kb-usage-chart__bar {
+		transition: opacity 150ms ease-out;
+	}
+}

@@ -1,0 +1,26 @@
+{
+	"$schema": "./node_modules/oxlint/configuration_schema.json",
+	"plugins": ["typescript", "unicorn", "oxc", "react", "import"],
+	"jsPlugins": ["./scripts/lint/bots-plugin.mjs"],
+	"categories": {
+		"correctness": "error"
+	},
+	"rules": {
+		"typescript/no-explicit-any": "error"
+	},
+	"overrides": [
+		{
+			"files": [
+				"packages/ui/src/features/**",
+				"packages/ui/src/shared/**",
+				"packages/ui/src/shell/**",
+				"packages/ui/src/primitives/**",
+				"packages/ui/src/app.tsx"
+			],
+			"rules": {
+				"bots/no-raw-effects": "error"
+			}
+		}
+	],
+	"ignorePatterns": ["vendor/**", "**/dist/**", "**/generated/**"]
+}

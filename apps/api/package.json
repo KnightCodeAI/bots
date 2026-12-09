@@ -1,0 +1,28 @@
+{
+	"name": "@bots/api",
+	"version": "0.1.0",
+	"private": true,
+	"description": "KnightCode Bots' API server: routes, auth, webhooks, the realtime sockets and the web app",
+	"type": "module",
+	"scripts": {
+		"start": "node dist/main.js",
+		"dev": "node --experimental-strip-types src/main.ts",
+		"test": "vitest --run"
+	},
+	"dependencies": {
+		"@hono/node-server": "2.1.1",
+		"@bots/adapters": "workspace:*",
+		"@bots/core": "workspace:*",
+		"@bots/db": "workspace:*",
+		"@bots/ports": "workspace:*",
+		"@bots/protocol": "workspace:*",
+		"hono": "4.13.13",
+		"pg": "8.23.1",
+		"ws": "8.21.3"
+	},
+	"devDependencies": {
+		"@types/pg": "8.23.1",
+		"@types/ws": "8.18.2",
+		"vitest": "4.1.12"
+	}
+}

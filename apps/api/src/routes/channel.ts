@@ -1,0 +1,103 @@
+// The channels' routes: Settings' chat apps (links, codes, Slack's install and DMs, each for all the account's bots)
+// and its mail address.
+import { BotError, ownedBot } from "@bots/core/bots";
+import {
+	CHAT_APP_HOW,
+	CHAT_APPS,
+	type ChatAppId,
+	channels,
+	deleteChannelLink,
+	linkCode,
+	linkSlackDms,
+	updateChannelLink,
+} from "@bots/core/channels";
+import { recordSecurityEvent } from "@bots/core/account";
+import type { Sql } from "@bots/ports";
+import type { Principal } from "@bots/core/auth";
+import type { Handlers, RouteDependencies } from "./index.ts";
+import { HttpError } from "./index.ts";
+
+/** What the channel routes need besides the shared dependencies. */
+export interface ChannelRoutes {
+	/** The bots' mail domain (MAIL_DOMAIN). */
+	mailDomain: string;
+	/** Where "Add to Slack" sends the browser; undefined when the Slack app is not set up. */
+	slackInstallUrl?(accountId: string): Promise<string>;
+	/** The chat apps set up on this site (iMessage is always offered: it runs on the owner's Mac). */
+	chatApps: readonly ChatAppId[];
+	/** The owner's own iMessage server. */
+	imessage: {
+		connect(accountId: string, input: { url: string; password: string }): Promise<{ webhookUrl: string }>;
+		disconnect(accountId: string): Promise<void>;
+		status(accountId: string): Promise<{ url: string } | undefined>;
+	};
+}
+
+const inAccount = <T>(deps: RouteDependencies, principal: Principal, work: (sql: Sql) => Promise<T>): Promise<T> =>
+	deps.database.account(principal.accountId, async (sql) => {
+		try {
+			return await work(sql);
+		} catch (error) {
+			if (error instanceof BotError) throw new HttpError(error.status, error.code, error.message);
+			throw error;
+		}
+	});
+
+export const CHANNEL_HANDLERS: Handlers = {
+	getChannels: async (deps, principal) => {
+		const listed = await inAccount(deps, principal, (sql) => channels(sql, principal.accountId, deps.channelRoutes.mailDomain));
+		const imessage = await deps.channelRoutes.imessage.status(principal.accountId).catch(() => undefined);
+		return {
+			...listed,
+			chatApps: [...new Set([...deps.channelRoutes.chatApps, "imessage" as const])].map((id) => ({ id, name: CHAT_APPS[id], how: CHAT_APP_HOW[id] })),
+			...(imessage ? { imessage } : {}),
+		};
+	},
+	createChatAppCode: async (deps, principal, { app }) => {
+		if (app === "imessage" ? !(await deps.channelRoutes.imessage.status(principal.accountId)) : !deps.channelRoutes.chatApps.includes(app))
+			throw new HttpError(503, "unavailable", app === "imessage" ? "Connect your iMessage server first." : `${CHAT_APPS[app]} is not set up here.`);
+		return inAccount(deps, principal, async (sql) => linkCode(sql, principal.accountId, app));
+	},
+	connectIMessage: async (deps, principal, { url, password }) => {
+		try {
+			const connected = await deps.channelRoutes.imessage.connect(principal.accountId, { url, password });
+			await inAccount(deps, principal, (sql) => recordSecurityEvent(sql, principal.accountId, { kind: "app", text: `Connected your iMessage server at ${new URL(url).host}` }));
+			return connected;
+		} catch (error) {
+			throw new HttpError(400, "imessage", (error instanceof Error ? error.message : String(error)).slice(0, 300));
+		}
+	},
+	disconnectIMessage: async (deps, principal) => {
+		await deps.channelRoutes.imessage.disconnect(principal.accountId);
+		await inAccount(deps, principal, async (sql) => {
+			await sql.query("DELETE FROM channel_links WHERE channel = 'imessage' AND account_id = $1", [principal.accountId]);
+			await recordSecurityEvent(sql, principal.accountId, { kind: "app", text: "Disconnected your iMessage server" });
+		});
+		return { ok: true };
+	},
+	createTelegramCode: async (deps, principal) => inAccount(deps, principal, async (sql) => linkCode(sql, principal.accountId, "telegram")),
+	createSlackChannelCode: async (deps, principal) => inAccount(deps, principal, async (sql) => linkCode(sql, principal.accountId, "slack")),
+	slackInstall: async (deps, principal) => {
+		const installUrl = deps.channelRoutes.slackInstallUrl;
+		if (!installUrl) throw new HttpError(503, "unavailable", "Slack is not set up");
+		return { url: await installUrl(principal.accountId) };
+	},
+	linkSlackDms: async (deps, principal) => inAccount(deps, principal, async (sql) => linkSlackDms(sql, principal.accountId)),
+	updateChannelLink: async (deps, principal, { id, botId, mode, rules }) => {
+		const link = await inAccount(deps, principal, async (sql) => {
+			if (botId) await ownedBot(sql, botId);
+			return updateChannelLink(sql, principal.accountId, id, {
+				...(botId !== undefined ? { botId } : {}),
+				...(mode !== undefined ? { mode } : {}),
+				...(rules !== undefined ? { rules } : {}),
+			});
+		});
+		if (!link) throw new HttpError(404, "not_found", `no channel link ${id}`);
+		return link;
+	},
+	deleteChannelLink: async (deps, principal, { id }) => {
+		await inAccount(deps, principal, (sql) => deleteChannelLink(sql, principal.accountId, id));
+		return { ok: true };
+	},
+
+};

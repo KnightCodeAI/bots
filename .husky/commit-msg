@@ -1,0 +1,3 @@
+#!/bin/sh
+
+node --experimental-strip-types scripts/checks/commit-message.ts "$1"
