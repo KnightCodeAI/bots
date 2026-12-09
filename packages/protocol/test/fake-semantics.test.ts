@@ -37,6 +37,15 @@ describe("webhooks", () => {
 	});
 });
 
+// Found by Bombadil: Export data handed out a file id the fake never stored, so opening it threw.
+describe("exports", () => {
+	it("stores the account and page exports as files that open", async () => {
+		const { api } = client();
+		for (const { fileId } of [await api.exportAccount({}), await api.exportPage({ id: "roadmap", format: "markdown" })])
+			expect((await api.getFile({ id: fileId })).file.kind).toBe("bot-output");
+	});
+});
+
 describe("provider enrollment", () => {
 	it("accepts an enrollment token once", async () => {
 		const { api } = client();

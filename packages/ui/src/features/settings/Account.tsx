@@ -63,17 +63,25 @@ export function Account() {
 	const zone = account?.timeZone ?? "UTC";
 	const zones = ZONES.includes(zone) ? ZONES : [zone, ...ZONES];
 	const exportData = async () => {
-		// An account with a passkey proves it is the owner before everything it holds leaves in one file.
-		const { challenge } = await store.api.exportChallenge({});
-		let passkey: unknown;
-		if (challenge) {
-			passkey = await confirmWithPasskey(challenge);
-			if (passkey === undefined)
-				return toast({ text: "Export cancelled", detail: "The passkey check did not finish.", tone: "warning" });
+		try {
+			// An account with a passkey proves it is the owner before everything it holds leaves in one file.
+			const { challenge } = await store.api.exportChallenge({});
+			let passkey: unknown;
+			if (challenge) {
+				passkey = await confirmWithPasskey(challenge);
+				if (passkey === undefined)
+					return toast({ text: "Export cancelled", detail: "The passkey check did not finish.", tone: "warning" });
+			}
+			const { fileId } = await store.api.exportAccount(passkey === undefined ? {} : { passkey });
+			const { url } = await store.api.getFile({ id: fileId });
+			window.open(url, "_blank", "noopener");
+		} catch (cause) {
+			toast({
+				text: "Your data could not be exported",
+				detail: cause instanceof Error ? cause.message : undefined,
+				tone: "error",
+			});
 		}
-		const { fileId } = await store.api.exportAccount(passkey === undefined ? {} : { passkey });
-		const { url } = await store.api.getFile({ id: fileId });
-		window.open(url, "_blank", "noopener");
 	};
 	// An export file brings its bots and skills back; it is read here, on this device.
 	const importFile = useRef<HTMLInputElement>(null);

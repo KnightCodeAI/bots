@@ -139,6 +139,12 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 	>();
 	const newId = (prefix: string) => `${prefix}-${++counter}`;
 	const now = () => clock.now();
+	// An export is a file the account holds, as the API stores it, so the getFile that opens it finds it.
+	const exported = (name: string, mime: string, size: number, botId?: string) => {
+		const file = { id: newId("file"), name, mime, size, kind: "bot-output" as const, botId, createdAt: now() };
+		state.files.push(file);
+		return { fileId: file.id };
+	};
 	/** Each skill's files: path to its content as sent. */
 	const skillFiles = new Map<string, Map<string, { content: string; encoding?: "utf8" | "base64" }>>();
 	/** Each bot chat's pinned messages, newest pin first. */
@@ -463,7 +469,8 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			return { ok: true };
 		},
 		listApiTasks: () => ({ tasks: state.apiTasks }),
-		exportAccount: () => ({ fileId: newId("export") }),
+		exportAccount: () =>
+			exported(`knightcode-bots-export-${new Date(now()).toISOString().slice(0, 10)}.json`, "application/json", 2048),
 		deleteAccount: ({ confirm }) => {
 			if (confirm !== state.account.handle)
 				throw new FakeHttpError(400, "confirm_mismatch", "type your handle to confirm");
@@ -1649,7 +1656,10 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			state.approvals.push(approval);
 			return { approval };
 		},
-		exportPage: ({ id }) => ({ fileId: `${find(state.pages, id, "page").id}-export-${++counter}` }),
+		exportPage: ({ id }) => {
+			const page = find(state.pages, id, "page");
+			return exported(`${page.title}.md`, "text/markdown", 1024, page.ownerBotId);
+		},
 		getPageShare: ({ id }) => {
 			find(state.pages, id, "page");
 			return shared.has(id) ? { access: "link", url: `https://fake/p/${shared.get(id)}` } : { access: "private" };

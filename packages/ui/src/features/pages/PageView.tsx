@@ -9,6 +9,7 @@ import { Menu, MenuItem } from "../../primitives/Menu.tsx";
 import { navigate } from "../../framework/routes.ts";
 import { useBots, useResource, useStore } from "../../client/store.ts";
 import { ErrorBoundary } from "../../primitives/ErrorBoundary.tsx";
+import { useToast } from "../../primitives/Toast.tsx";
 import { pageIcon, pagesHref } from "./Library.tsx";
 import { BlockView } from "./blocks/BlockView.tsx";
 import { PageFrame, pageCode } from "./PageFrame.tsx";
@@ -21,6 +22,7 @@ export function shownVersion(preview: { pageId: string; page: Page } | undefined
 /** The page at /pages/<id>. */
 export function PageView({ pageId }: { pageId: string }) {
 	const store = useStore();
+	const toast = useToast();
 	const key = `page:${pageId}`;
 	const { data: page, error } = useResource(key, (api) => api.getPage({ id: pageId }));
 	const { data: bots } = useBots();
@@ -41,9 +43,17 @@ export function PageView({ pageId }: { pageId: string }) {
 			store.reload("pages");
 		});
 	const exportAs = async (format: "markdown" | "pdf") => {
-		const { fileId } = await store.api.exportPage({ id: page.id, format });
-		const { url } = await store.api.getFile({ id: fileId });
-		window.open(url, "_blank", "noopener");
+		try {
+			const { fileId } = await store.api.exportPage({ id: page.id, format });
+			const { url } = await store.api.getFile({ id: fileId });
+			window.open(url, "_blank", "noopener");
+		} catch (cause) {
+			toast({
+				text: "The page could not be exported",
+				detail: cause instanceof Error ? cause.message : undefined,
+				tone: "error",
+			});
+		}
 	};
 	return (
 		<div className="kb-view kb-page">
