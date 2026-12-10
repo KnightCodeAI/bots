@@ -1,7 +1,7 @@
 import type { Database } from "@bots/ports";
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import { lit, num, obj, opt, str, union } from "@knightcode/schema";
-import { type NoteInput, noteEndDate, NotesStore, siteOf } from "./notes.ts";
+import { type NoteInput, noteEndDate, NotesStore, siteOf, type StoredNote } from "./notes.ts";
 import { redactSecrets } from "./redact.ts";
 import { OpenWork } from "./open-work.ts";
 
@@ -24,6 +24,28 @@ const text = (value: string, isError = false) => ({
 });
 
 export const SITE_NOTE_MAX = 1500;
+
+const PAST_NOTES_SHOWN = 20;
+const PAST_NOTES_MAX = 8000;
+
+const isoDay = (at: number) => new Date(at).toISOString().slice(0, 10);
+
+export function pastNotesText(found: StoredNote[]): string {
+	const lines = ["These notes are no longer in force; say so if you use one.", ""];
+	for (const note of found) {
+		const when =
+			note.letGo?.reason === "contradicted"
+				? `replaced by a newer note on ${isoDay(note.letGo.at)}`
+				: `ended ${note.endsOn ?? isoDay(note.letGo?.at ?? note.updatedAt)}`;
+		const entry = `- ${note.name} (${when}): ${note.description}\n  ${note.body.replace(/\s*\n\s*/g, " ")}`;
+		if (lines.join("\n").length + entry.length > PAST_NOTES_MAX) {
+			lines.push("(more not shown; pass a narrower query)");
+			break;
+		}
+		lines.push(entry);
+	}
+	return lines.join("\n");
+}
 
 export function memoryTools(context: MemoryToolContext): ToolRegistration[] {
 	const { database, accountId, botId } = context;
@@ -117,6 +139,22 @@ export function memoryTools(context: MemoryToolContext): ToolRegistration[] {
 				return forgotten
 					? text(`Forgot ${args.name.trim()}. The owner can bring it back from Memory for 30 days.`)
 					: text(`No note called ${args.name}.`, true);
+			},
+		}) as ToolRegistration,
+		defineTool({
+			name: "past_notes",
+			description:
+				"Look up notes that are no longer in force: ones that ended on their until day or that a newer note replaced, from the last 30 days. Use it when the owner asks about the past (the old address, last week's plan, what they used to prefer) and your notes do not have it. Never treat them as true now. `query`: a few words to find; leave it out to list the newest.",
+			deferred: true,
+			parameters: obj({ query: opt(str()) }),
+			execute: async (args) => {
+				const query = args.query?.trim() || undefined;
+				const found = await notes((store) => store.past(query, PAST_NOTES_SHOWN));
+				if (found.length === 0)
+					return text(
+						query ? `No past note matches "${query}". Leave out query to list the newest.` : "No past notes.",
+					);
+				return text(pastNotesText(found));
 			},
 		}) as ToolRegistration,
 		defineTool({
