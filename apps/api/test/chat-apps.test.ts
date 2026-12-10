@@ -1,3 +1,4 @@
+import { withoutRoomNotes } from "@bots/core/threads";
 import { hmacHex } from "@bots/core/auth";
 import { testServerUrl } from "@bots/db/testing";
 import type { Channels } from "@bots/protocol";
@@ -26,7 +27,7 @@ describe.skipIf(!testServerUrl)("chat apps", () => {
 	const models = (path: string) => `${harness.models.url.replace(/\/v1$/, "")}${path}`;
 	const answering = (bot: string, replies: string[]) => fetch(models("/__script"), { method: "POST", body: JSON.stringify({ forBot: { [bot]: replies } }) });
 	const userMessages = async (bot: string) =>
-		((await (await fetch(models("/__requests"))).json()) as { requests: { bot?: string; user: string }[] }).requests.filter((r) => r.bot === bot).map((r) => r.user);
+		((await (await fetch(models("/__requests"))).json()) as { requests: { bot?: string; user: string }[] }).requests.filter((r) => r.bot === bot).map((r) => withoutRoomNotes(r.user));
 	const code = async (client: Browser, app: string) =>
 		((await (await client.post(`/api/channels/apps/${app}/code`, {})).json()) as { code: string }).code;
 	const sentTo = (app: string, to: string) => apps.sent.filter((one) => one.app === app && one.to === to).map((one) => one.text);
