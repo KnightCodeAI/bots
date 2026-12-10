@@ -63,14 +63,16 @@ export async function usageReport(sql: Sql, accountId: string, period: UsagePeri
 	);
 	const outcomes = new Map(
 		(
-			await sql.query<{ routine_id: string; runs: string; quiet: string; failed: string }>(
-				`SELECT routine_id, COUNT(*) AS runs, COUNT(*) FILTER (WHERE quiet) AS quiet, COUNT(*) FILTER (WHERE failed) AS failed
+			await sql.query<{ routine_id: string; runs: string; reported: string; quiet: string; failed: string }>(
+				`SELECT routine_id, COUNT(*) AS runs,
+				   COUNT(*) FILTER (WHERE ended_at IS NOT NULL AND NOT quiet AND NOT failed AND NOT stopped) AS reported,
+				   COUNT(*) FILTER (WHERE quiet) AS quiet, COUNT(*) FILTER (WHERE failed) AS failed
 				 FROM routine_runs WHERE fired_at >= $1 GROUP BY routine_id`,
 				[since],
 			)
 		).rows.map((row) => [
 			row.routine_id,
-			{ runs: Number(row.runs), quiet: Number(row.quiet), failed: Number(row.failed) },
+			{ runs: Number(row.runs), reported: Number(row.reported), quiet: Number(row.quiet), failed: Number(row.failed) },
 		]),
 	);
 	const lines = [
@@ -82,13 +84,11 @@ export async function usageReport(sql: Sql, accountId: string, period: UsagePeri
 			.map((row) => `- ${bots.get(row.key) ?? "A deleted bot"}: ${usd(row.cost)}, ${tokens(row.tokens)} tokens`),
 	];
 	if (byRoutine.length) {
-		lines.push("", "By routine (runs that reported / found nothing / failed):");
+		lines.push("", "By routine (runs that reported / found nothing / failed; the rest were stopped or are running):");
 		for (const row of byRoutine.slice(0, SHOWN)) {
 			const routine = routines.get(row.key);
 			const runs = outcomes.get(row.key);
-			const said = runs
-				? `; ${runs.runs - runs.quiet - runs.failed} / ${runs.quiet} / ${runs.failed} of ${runs.runs} runs`
-				: "";
+			const said = runs ? `; ${runs.reported} / ${runs.quiet} / ${runs.failed} of ${runs.runs} runs` : "";
 			lines.push(
 				`- "${routine?.name ?? "A deleted routine"}"${routine ? ` (${bots.get(routine.bot_id) ?? "a bot"}, ${routine.id})` : ""}: ${usd(row.cost)}, ${tokens(row.tokens)} tokens${said}`,
 			);
