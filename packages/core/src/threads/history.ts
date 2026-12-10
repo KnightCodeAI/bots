@@ -21,6 +21,12 @@ export function viewOfFrames(frames: readonly FrameText[]): ConversationView {
 	return view;
 }
 
+export function sinceCleared(view: ConversationView, clearedAt: number | undefined): ConversationView {
+	if (clearedAt === undefined) return view;
+	const entries = view.entries.filter((entry) => entry.createdAt >= clearedAt);
+	return entries.length === view.entries.length ? view : { ...view, entries, hasEarlier: false };
+}
+
 /** Up to `limit` entries before the entry `before` (or the newest), with whether there are earlier ones. */
 export function historyPage(view: ConversationView, before?: string, limit = 50): ConversationView {
 	const end = before ? view.entries.findIndex((entry) => entry.id === before) : view.entries.length;
