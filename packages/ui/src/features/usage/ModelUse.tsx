@@ -11,7 +11,7 @@ import { around, capPeriod, paceOf } from "./pace.ts";
 import { PaceMark } from "./PaceMark.tsx";
 import { limitsOf } from "../../shared/UsageCaps.tsx";
 import { useLayoutMeasure } from "../../framework/hooks.ts";
-import { downloadCsv, usageCsv } from "./usage-csv.ts";
+import { downloadCsv, routineNamer, usageCsv } from "./usage-csv.ts";
 
 type Field = keyof CapLimits;
 type Draft = Record<Field, string>;
@@ -173,14 +173,9 @@ export function ModelUse({
 					disabled={rows.length === 0}
 					onClick={() => {
 						const names = new Map([...bots, ...archived].map((bot) => [bot.id, bot.name]));
-						const routineNames = new Map((routines?.routines ?? []).map((routine) => [routine.id, routine.name]));
 						downloadCsv(
 							`usage-${new Date().toISOString().slice(0, 10)}.csv`,
-							usageCsv(
-								rows,
-								(id) => names.get(id) ?? "A deleted bot",
-								(id) => routineNames.get(id) ?? "A deleted routine",
-							),
+							usageCsv(rows, (id) => names.get(id) ?? "A deleted bot", routineNamer(routines?.routines)),
 						);
 					}}
 				>

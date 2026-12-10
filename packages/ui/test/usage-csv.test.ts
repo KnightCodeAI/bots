@@ -1,6 +1,6 @@
 import type { UsageRow } from "@bots/protocol";
 import { describe, expect, it } from "vitest";
-import { usageCsv } from "../src/features/usage/usage-csv.ts";
+import { routineNamer, usageCsv } from "../src/features/usage/usage-csv.ts";
 
 describe("usage CSV", () => {
 	it("writes one line per day, bot, routine and model, oldest first, with names and quoted commas", () => {
@@ -60,5 +60,12 @@ describe("usage CSV", () => {
 				() => "-2+3",
 			).split("\n")[1],
 		).toBe(`2026-12-03,"'=HYPERLINK(""http://x.example"",""Inbox"")",'-2+3,openai/gpt-5,1,1,1,0.5000`);
+	});
+
+	it("names a routine by its id while the routine list has not loaded, and calls it deleted only once it has", () => {
+		expect(routineNamer(undefined)("rt_42")).toBe("rt_42");
+		const named = routineNamer([{ id: "rt_1", name: "Morning brief" }]);
+		expect(named("rt_1")).toBe("Morning brief");
+		expect(named("rt_42")).toBe("A deleted routine");
 	});
 });
