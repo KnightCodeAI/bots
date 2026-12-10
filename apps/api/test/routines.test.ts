@@ -825,7 +825,8 @@ describe.skipIf(!testServerUrl)("routines", () => {
 		const stored = async () => (await scopedDatabase(pool).account(accountId, (sql) => sql.query<{ triggers: { kind: string }[] }>("SELECT triggers FROM routines WHERE bot_id = $1 AND name = 'New issues'", [bot.id]))).rows[0]!.triggers;
 		expect(await stored()).toEqual([{ kind: "composio", appId: "github", event: "GITHUB_ISSUE_ADDED_EVENT", words: ["bug"] }]);
 		const id = /- (\S+) "New issues"/.exec(made)![1]!;
-		await call({ action: "update", id, cron: "0 9 * * *" });
+		expect(await call({ action: "update", id, app_event: "none" })).toMatch(/^ERROR That would leave the routine nothing to start it/);
+		await call({ action: "update", id, cron: "0 9 * * *", app_event: "" });
 		expect((await stored()).map((trigger) => trigger.kind).sort()).toEqual(["composio", "schedule"]);
 		await call({ action: "update", id, app_event: "none" });
 		expect((await stored()).map((trigger) => trigger.kind)).toEqual(["schedule"]);

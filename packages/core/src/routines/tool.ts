@@ -423,7 +423,7 @@ export function myRoutinesTool(context: RoutineToolContext): ToolRegistration {
 				if (typeof trigger === "string") return say(trigger, true);
 				patch.triggers = [trigger, ...routine.triggers.filter((one) => one.kind !== "schedule")];
 			}
-			const clearsEvent = ["none", ""].includes(args.app_event?.trim().toLowerCase() ?? "x");
+			const clearsEvent = args.app_event?.trim().toLowerCase() === "none";
 			const onEvent = clearsEvent ? undefined : await appTrigger();
 			if (typeof onEvent === "string") return say(onEvent, true);
 			if (onEvent || clearsEvent)
@@ -431,6 +431,12 @@ export function myRoutinesTool(context: RoutineToolContext): ToolRegistration {
 					...(patch.triggers ?? routine.triggers).filter((one) => one.kind !== "composio"),
 					...(onEvent ? [onEvent] : []),
 				];
+			if (
+				clearsEvent &&
+				patch.triggers?.length === 0 &&
+				!("chain" in patch ? patch.chain : routine.chain)?.after?.length
+			)
+				return say("That would leave the routine nothing to start it: give it a schedule, or cancel it.", true);
 			const updated = await change(`Changed the routine "${patch.name ?? routine.name}"`, async (store, sql) => {
 				const saved = await store.update(routine.id, patch);
 				return { value: saved, appEvents: await indexRoutine(sql, saved, accountId) };
