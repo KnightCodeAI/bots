@@ -57,7 +57,7 @@ export function ownerCardTools(context: OwnerCardsContext): ToolRegistration[] {
 				await context.waiting(
 					question,
 					true,
-					args.choices.slice(0, 6).map((choice) => choice.slice(0, 80)),
+					more.length ? [] : args.choices.slice(0, 6).map((choice) => choice.slice(0, 80)),
 				);
 				return asked;
 			},

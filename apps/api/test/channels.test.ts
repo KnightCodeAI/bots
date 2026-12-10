@@ -171,8 +171,8 @@ describe.skipIf(!testServerUrl)("channels", () => {
 
 	it("recalls the bot's notes for the owner's chat-app message, never for a stranger's", async () => {
 		const { bot, accountId } = await owner("Barista");
-		await setLink(accountId, bot.id, "telegram", "571");
-		await setLink(accountId, bot.id, "telegram", "-4171", "listen");
+		await setLink(accountId, bot.id, "telegram", "581");
+		await setLink(accountId, bot.id, "telegram", "-4181", "listen");
 		await answering("Barista", ["Noted.", "Oat milk, no sugar."]);
 		const pool = new pg.Pool({ connectionString: harness.database.runtimeUrl, max: 2 });
 		try {
@@ -183,10 +183,10 @@ describe.skipIf(!testServerUrl)("channels", () => {
 			await pool.end();
 		}
 		const seen = async () => ((await (await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__seen?text=Kettlewick`)).json()) as { count: number }).count;
-		await postTelegramUpdate(front, -4171, "how does the owner take their coffee?", undefined, { type: "group", from: 977 });
+		await postTelegramUpdate(front, -4181, "how does the owner take their coffee?", undefined, { type: "group", from: 977 });
 		await expect.poll(async () => (await userMessages("Barista")).join(" "), { timeout: 20_000 }).toContain("how does the owner take their coffee?");
 		expect(await seen()).toBe(0);
-		await postTelegramUpdate(front, 571, "how do I take my coffee?");
+		await postTelegramUpdate(front, 581, "how do I take my coffee?");
 		await expect.poll(seen, { timeout: 20_000 }).toBeGreaterThan(0);
 	}, 60_000);
 
@@ -263,6 +263,8 @@ describe.skipIf(!testServerUrl)("channels", () => {
 			{ tool: "send_email", args: { to: "dana@example.com", subject: "Hi", body: "hello" } },
 			"",
 			"Sent.",
+			{ tool: "ask_owner", args: { question: "Which day?", choices: ["Tuesday", "Thursday"], more: [["What time?", "Morning", "Afternoon"]] } },
+			"",
 		]);
 		await setLink(accountId, bot.id, "telegram", "571");
 		type Sent = { text: string; message_id?: number; reply_markup?: { inline_keyboard: { text: string; callback_data: string }[][] } };
@@ -287,6 +289,9 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		expect(approval.reply_markup?.inline_keyboard.flat().map((button) => button.text)).toEqual(["Yes", "No"]);
 		expect((await tap("Yes", 900_002)).status).toBe(200);
 		await expect.poll(async () => (await sent()).map((m) => m.text), { timeout: 30_000 }).toEqual(expect.arrayContaining([expect.stringMatching(/^Allowed: Email dana@example\.com/)]));
+		await postTelegramUpdate(front, 571, "Plan a call");
+		await expect.poll(async () => (await sent()).find((m) => m.text.startsWith("Which day? / What time?")), { timeout: 20_000 }).toBeDefined();
+		expect((await sent()).find((m) => m.text.startsWith("Which day? / What time?"))!.reply_markup).toBeUndefined();
 	}, 90_000);
 
 	it("posts what the bot says between steps to the chat, at most one line every 20 seconds", async () => {
