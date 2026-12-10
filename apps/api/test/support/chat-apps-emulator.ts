@@ -73,8 +73,8 @@ export async function startChatApps() {
 		}
 		const wa = /^\/graph\/([^/]+)\/messages$/.exec(path);
 		if (wa) {
-			const message = parsed() as { to: string; text?: { body?: string } };
-			sent.push({ app: "whatsapp", to: message.to, text: message.text?.body ?? "", body: message });
+			const message = parsed() as { to: string; text?: { body?: string }; interactive?: { body?: { text?: string } } };
+			sent.push({ app: "whatsapp", to: message.to, text: message.text?.body ?? message.interactive?.body?.text ?? "", body: message });
 			return json(response, 200, { messages: [{ id: `wamid.${sent.length}` }] });
 		}
 		const teams = /^\/teams\/v3\/conversations\/([^/]+)\/activities$/.exec(path);

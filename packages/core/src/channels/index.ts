@@ -89,7 +89,14 @@ export {
 	setChannelTitle,
 	updateChannelLink,
 } from "./settings.ts";
-export { slackChannelMessages, type SlackDownload, slackDirectMessages, verifySlack } from "./slack-events.ts";
+export {
+	slackChannelMessages,
+	slackChoice,
+	type SlackChoice,
+	type SlackDownload,
+	slackDirectMessages,
+	verifySlack,
+} from "./slack-events.ts";
 export {
 	accountAddress,
 	botAddress,

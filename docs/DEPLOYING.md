@@ -66,6 +66,7 @@ Each service sends its webhooks to the app's origin (`APP_ORIGIN`):
 | --- | --- |
 | GitHub App webhook | `/hooks/github` |
 | Slack Events API | `/hooks/slack` |
+| Slack Interactivity (the Request URL; choice buttons in DMs) | `/hooks/slack` |
 | Slack OAuth redirect | `/auth/slack/callback` |
 | Telegram `setWebhook` (with the secret token) | `/hooks/telegram` |
 | Stripe webhook | `/hooks/stripe` |

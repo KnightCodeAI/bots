@@ -1,5 +1,5 @@
 import { hmac, hmacVerify, randomToken } from "@bots/core/auth";
-import type { ChannelDelivery, ChannelLink, ChannelOutbound, ChannelSender } from "@bots/core/channels";
+import type { ChannelDelivery, ChannelLink, ChannelOutbound, ChannelSender, SlackChoice } from "@bots/core/channels";
 import { speakerLine, splitMarkdown, toSlackMrkdwn } from "@bots/core/channels";
 
 export interface SlackConfig {
@@ -45,11 +45,16 @@ export function slack(config: SlackConfig) {
 			const target = channel || link.externalChat.split(":")[1]!;
 			const renamed = message.speaker ? ((await config.canRename?.(link.accountId, team!)) ?? false) : false;
 			const said = message.speaker && !renamed ? speakerLine(message.speaker, message.text) : message.text;
-			const post = async (text: string) => {
+			const post = async (text: string, blocks?: unknown[]) => {
 				const response = await fetch(`${api}/chat.postMessage`, {
 					method: "POST",
 					headers: { authorization: `Bearer ${token}`, "content-type": "application/json; charset=utf-8" },
-					body: JSON.stringify({ channel: target, text, ...(renamed ? { username: message.speaker } : {}) }),
+					body: JSON.stringify({
+						channel: target,
+						text,
+						...(blocks ? { blocks } : {}),
+						...(renamed ? { username: message.speaker } : {}),
+					}),
 				});
 				return {
 					status: response.status,
@@ -57,8 +62,14 @@ export function slack(config: SlackConfig) {
 				};
 			};
 			let ts: string | undefined;
-			for (const piece of said.trim() ? splitMarkdown(said, 3_500) : []) {
-				const { status, body } = await post(toSlackMrkdwn(piece));
+			const choices = message.choices?.slice(0, 25) ?? [];
+			const pieces = said.trim() ? splitMarkdown(said, choices.length ? SECTION_LIMIT : 3_500) : [];
+			for (const [index, piece] of pieces.entries()) {
+				const text = toSlackMrkdwn(piece);
+				const { status, body } = await post(
+					text,
+					choices.length && index === pieces.length - 1 ? choiceBlocks(text, choices) : undefined,
+				);
 				if (!body.ok)
 					return { ok: false, error: `Slack: ${body.error ?? status}`, retryable: status >= 500 || status === 429 };
 				ts ??= body.ts;
@@ -89,6 +100,17 @@ export function slack(config: SlackConfig) {
 
 	return {
 		sender,
+		async clearChoices(choice: SlackChoice): Promise<void> {
+			const url = choice.responseUrl;
+			if (!url || !(url.startsWith("https://hooks.slack.com/") || (config.apiUrl && url.startsWith(config.apiUrl))))
+				return;
+			await fetch(url, {
+				method: "POST",
+				headers: { "content-type": "application/json; charset=utf-8" },
+				body: JSON.stringify({ replace_original: true, text: choice.shown.text, blocks: choice.shown.blocks }),
+				signal: AbortSignal.timeout(2_000),
+			}).catch(() => undefined);
+		},
 		async download(accountId: string, team: string, url: string): Promise<Uint8Array> {
 			if (!url.startsWith("https://files.slack.com/") && !(config.apiUrl && url.startsWith(config.apiUrl)))
 				throw new Error("not a Slack file");
@@ -162,6 +184,23 @@ export function slack(config: SlackConfig) {
 }
 
 export type Slack = ReturnType<typeof slack>;
+
+const SECTION_LIMIT = 3_000;
+
+function choiceBlocks(text: string, choices: readonly string[]): unknown[] {
+	return [
+		{ type: "section", text: { type: "mrkdwn", text: text.slice(0, SECTION_LIMIT) } },
+		{
+			type: "actions",
+			elements: choices.map((choice, index) => ({
+				type: "button",
+				action_id: `choice-${index}`,
+				text: { type: "plain_text", text: choice.slice(0, 75) },
+				value: choice.slice(0, 2_000),
+			})),
+		},
+	];
+}
 
 async function upload(
 	api: string,

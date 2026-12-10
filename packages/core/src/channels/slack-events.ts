@@ -110,3 +110,47 @@ export function slackChannelMessages(raw: string, download?: SlackDownload): Inb
 		},
 	];
 }
+type SlackBlock = { type?: string };
+
+type SlackTap = {
+	type?: string;
+	user?: { id?: string; team_id?: string };
+	team?: { id?: string };
+	channel?: { id?: string };
+	container?: { message_ts?: string; channel_id?: string };
+	message?: { ts?: string; text?: string; blocks?: SlackBlock[] };
+	response_url?: string;
+	actions?: { value?: string }[];
+};
+
+export type SlackChoice = {
+	message: InboundMessage;
+	responseUrl?: string;
+	shown: { text: string; blocks: SlackBlock[] };
+};
+
+export function slackChoice(raw: string): SlackChoice | undefined {
+	const payload = new URLSearchParams(raw).get("payload");
+	if (!payload) return undefined;
+	const body = JSON.parse(payload) as SlackTap;
+	const value = body.actions?.[0]?.value;
+	const team = body.team?.id ?? body.user?.team_id;
+	const user = body.user?.id;
+	const channel = body.channel?.id ?? body.container?.channel_id;
+	const ts = body.container?.message_ts ?? body.message?.ts;
+	if (body.type !== "block_actions" || !value || !team || !user || !channel?.startsWith("D") || !ts) return undefined;
+	return {
+		message: {
+			channel: "slack",
+			externalChat: `${team}:${user}`,
+			externalUser: user,
+			text: value,
+			messageId: `${channel}:${ts}`,
+		},
+		...(body.response_url ? { responseUrl: body.response_url } : {}),
+		shown: {
+			text: body.message?.text ?? "",
+			blocks: (body.message?.blocks ?? []).filter((block) => block.type !== "actions"),
+		},
+	};
+}

@@ -398,6 +398,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 				},
 				...(channels.telegram ? { telegram: channels.telegram } : {}),
 				slackDownload: (accountId, team, url) => channels.slack.download(accountId, team, url),
+				slackClearChoices: (choice) => channels.slack.clearChoices(choice),
 				...(composition.channels.slack.signingSecret ? { slackSigningSecret: composition.channels.slack.signingSecret } : {}),
 				...(channels.inboundMailSecret ? { inboundMailSecret: channels.inboundMailSecret } : {}),
 				...(composition.meetings?.provider

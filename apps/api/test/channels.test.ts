@@ -294,6 +294,31 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		expect((await sent()).find((m) => m.text.startsWith("Which day? / What time?"))!.reply_markup).toBeUndefined();
 	}, 90_000);
 
+	it("answers a question with a tap on a Slack DM's choice button, and ignores a tap in a channel", async () => {
+		const { bot, accountId } = await owner("Slacktap");
+		await answering("Slacktap", [{ tool: "ask_owner", args: { question: "Which city?", choices: ["Paris", "Rome"] } }, "", "Rome it is."]);
+		await setLink(accountId, bot.id, "slack", "T55:U55");
+		await postSlack(front, { type: "event_callback", team_id: "T55", event: { type: "message", channel_type: "im", channel: "D55", user: "U55", text: "Book me a trip", ts: "5.1" } });
+		const question = () =>
+			harness.database.query<{ answer: string | null }>("SELECT entry->'card'->>'answer' AS answer FROM host_entries WHERE bot_id = $1 AND entry->'card'->>'type' = 'question'", [bot.id]);
+		await expect.poll(async () => (await question()).rows.length, { timeout: 20_000 }).toBe(1);
+		const tap = (channel: string) =>
+			postSlackForm(front, {
+				type: "block_actions",
+				user: { id: "U55", team_id: "T55" },
+				team: { id: "T55" },
+				channel: { id: channel },
+				container: { message_ts: "5.2", channel_id: channel },
+				message: { ts: "5.2", text: "Which city?", blocks: [] },
+				response_url: "https://hooks.slack.com/actions/T55/1/x",
+				actions: [{ action_id: "choice-1", value: "Rome" }],
+			});
+		expect((await tap("C55")).status).toBe(200);
+		expect((await question()).rows[0]?.answer).toBeNull();
+		expect((await tap("D55")).status).toBe(200);
+		await expect.poll(async () => (await question()).rows[0]?.answer, { timeout: 30_000 }).toBe("Rome");
+	}, 60_000);
+
 	it("posts what the bot says between steps to the chat, at most one line every 20 seconds", async () => {
 		const { bot, accountId } = await owner("Stepper");
 		await answering("Stepper", [
@@ -666,6 +691,16 @@ describe.skipIf(!testServerUrl)("channels", () => {
 	async function telegramPhotos(chatId: number): Promise<{ caption: string; name: string; bytes: number; png: boolean }[]> {
 		const all = (await (await fetch(`${telegram.url}/test/photos`)).json()) as { chat_id: string; caption: string; name: string; bytes: number; png: boolean }[];
 		return all.filter((photo) => photo.chat_id === String(chatId));
+	}
+
+	async function postSlackForm(base: string, payload: unknown): Promise<Response> {
+		const body = new URLSearchParams({ payload: JSON.stringify(payload) }).toString();
+		const timestamp = String(Math.floor(Date.now() / 1000));
+		return fetch(`${base}/hooks/slack`, {
+			method: "POST",
+			headers: { "x-slack-request-timestamp": timestamp, "x-slack-signature": `v0=${await hmacHex(SLACK_SECRET, `v0:${timestamp}:${body}`)}`, "content-type": "application/x-www-form-urlencoded" },
+			body,
+		});
 	}
 
 	async function postSlack(base: string, payload: unknown): Promise<Response> {
