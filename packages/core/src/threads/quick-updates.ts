@@ -1,7 +1,7 @@
 export type BeatKind = "ack" | "plan" | "milestone";
 
 export const ACK_AFTER_MS = 4_000;
-export const ACK_SILENT_MS = 6_000;
+export const ACK_SILENT_MS = 10_000;
 export const PLAN_AFTER_MS = 15_000;
 export const MILESTONE_QUIET_MS = 60_000;
 export const MAX_MILESTONES = 5;

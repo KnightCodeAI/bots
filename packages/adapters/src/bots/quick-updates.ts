@@ -59,7 +59,7 @@ export function watchQuickUpdates(deps: QuickUpdatesDeps): () => void {
 		const kind = dueBeat({
 			elapsedMs: now() - started,
 			quietMs: now() - lastSaidAt,
-			working: steps.length > 0 || view.running,
+			working: steps.length > 0,
 			botSpoke: botSpokeCount > 0,
 			sent,
 			ackSaidGoal,
