@@ -60,6 +60,28 @@ describe.skipIf(!testServerUrl)("routines", () => {
 	const mailTo = (address: string, body: string, authenticated = true) =>
 		postMail(other, MAIL_SECRET, { from: "Dana <dana@example.com>", to: address, raw: rawMail({ subject: "Review", body, authenticated }) });
 
+	it("shows what each routine run cost, from the usage recorded during it", async () => {
+		const { client, bot, accountId } = await accountWithBot(front, "Coster");
+		const routine = await create(client, bot.id, { name: "Prices", prompt: "Check prices.", triggers: [], grant: noGrant });
+		const runAt = async (id: string, fired: number, ended: number) =>
+			harness.database.query("INSERT INTO routine_runs (id, account_id, bot_id, routine_id, fired_at, title, started_by, late_ms, ended_at) VALUES ($1, $2, $3, $4, $5, 'Ran on its schedule', 'routine', 0, $6)", [id, accountId, bot.id, routine.id, fired, ended]);
+		const usageAt = async (at: number, cost: number) =>
+			harness.database.query("INSERT INTO usage (account_id, bot_id, routine_id, model, input, output, cost, at) VALUES ($1, $2, $3, 'fake/m', 10, 10, $4, $5)", [accountId, bot.id, routine.id, cost, at]);
+		const hour = 3_600_000;
+		const day = Date.UTC(2026, 2, 1);
+		await runAt("run-a", day, day + 60_000);
+		await runAt("run-b", day + hour, day + hour + 60_000);
+		await runAt("run-c", day + 2 * hour, day + 2 * hour + 60_000);
+		await usageAt(day + 30_000, 0.02);
+		await usageAt(day + 62_000, 0.015);
+		await usageAt(day + hour + 70_000, 0.004);
+		const runs = await runsOf(client, routine.id);
+		expect(Object.fromEntries(runs.map((run) => [run.id, run.costUsd]))).toEqual({ "run-a": 0.035, "run-b": 0.004, "run-c": undefined });
+		const tool = myRoutinesTool({ database: scopedDatabase(pool), accountId, botId: bot.id, outside: async () => false, changed: async () => undefined });
+		const out = (await tool.execute({ action: "list" } as never, undefined as never, undefined as never)) as { output: { text: string }[] };
+		expect(out.output[0]!.text).toContain("; about $0.02 a run)");
+	}, 60_000);
+
 	it("gives each new routine the account's least-used colour, keeps one chosen, and lets the owner change it", async () => {
 		const { client, bot } = await accountWithBot(front, "Painter");
 		const made: Routine[] = [];

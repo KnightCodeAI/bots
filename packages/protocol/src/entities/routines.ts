@@ -168,6 +168,7 @@ export const RunSchema = Type.Object({
 	summary: Opt(Type.String()),
 	/** A catch-up run started after its scheduled time. */
 	late: Opt(Type.Boolean()),
+	costUsd: Opt(Type.Number()),
 });
 
 export type Run = Static<typeof RunSchema>;
