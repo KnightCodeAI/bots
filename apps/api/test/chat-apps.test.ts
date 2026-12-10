@@ -25,7 +25,7 @@ describe.skipIf(!testServerUrl)("chat apps", () => {
 	});
 
 	const models = (path: string) => `${harness.models.url.replace(/\/v1$/, "")}${path}`;
-	const answering = (bot: string, replies: string[]) => fetch(models("/__script"), { method: "POST", body: JSON.stringify({ forBot: { [bot]: replies } }) });
+	const answering = (bot: string, replies: (string | { tool: string; args: Record<string, unknown> })[]) => fetch(models("/__script"), { method: "POST", body: JSON.stringify({ forBot: { [bot]: replies } }) });
 	const userMessages = async (bot: string) =>
 		((await (await fetch(models("/__requests"))).json()) as { requests: { bot?: string; user: string }[] }).requests.filter((r) => r.bot === bot).map((r) => withoutRoomNotes(r.user));
 	const code = async (client: Browser, app: string) =>
@@ -87,6 +87,27 @@ describe.skipIf(!testServerUrl)("chat apps", () => {
 		await expect.poll(() => userMessages("Whats"), { timeout: 20_000 }).toContain("Can you **confirm** the booking?");
 		await expect.poll(() => sentTo("whatsapp", "15551234567"), { timeout: 20_000 }).toContain("*Sure*, done.");
 		expect(apps.sent.findLast((one) => one.app === "whatsapp")?.body).toMatchObject({ messaging_product: "whatsapp", context: { message_id: "w2" } });
+	}, 60_000);
+
+	it("WhatsApp: a question's choices go out as reply buttons, and a tap answers it", async () => {
+		const { client, bot } = await accountWithBot(front, "Watap");
+		await answering("Watap", [{ tool: "ask_owner", args: { question: "Which city?", choices: ["Paris", "Rome"] } }, "", "Rome it is."]);
+		const deliver = async (message: Record<string, unknown>) => {
+			const body = JSON.stringify({ entry: [{ changes: [{ value: { messages: [{ from: "15557654321", ...message }] } }] }] });
+			return fetch(`${front}/hooks/whatsapp`, { method: "POST", headers: { "content-type": "application/json", "x-hub-signature-256": `sha256=${await hmacHex("wa-secret", body)}` }, body });
+		};
+		await deliver({ id: "q1", type: "text", text: { body: await code(client, "whatsapp") } });
+		await deliver({ id: "q2", type: "text", text: { body: "Book me a trip" } });
+		const asked = () => apps.sent.find((one) => one.app === "whatsapp" && one.to === "15557654321" && one.text.startsWith("Which city?"));
+		await expect.poll(asked, { timeout: 20_000 }).toBeDefined();
+		expect(asked()!.body).toMatchObject({
+			type: "interactive",
+			interactive: { type: "button", action: { buttons: [{ reply: { id: "Paris", title: "Paris" } }, { reply: { id: "Rome", title: "Rome" } }] } },
+		});
+		expect((await deliver({ id: "q3", type: "interactive", interactive: { type: "button_reply", button_reply: { id: "Rome", title: "Rome" } } })).status).toBe(200);
+		await expect.poll(() => sentTo("whatsapp", "15557654321"), { timeout: 30_000 }).toContain("Rome it is.");
+		const card = await harness.database.query<{ answer: string }>("SELECT entry->'card'->>'answer' AS answer FROM host_entries WHERE bot_id = $1 AND entry->'card'->>'type' = 'question'", [bot.id]);
+		expect(card.rows[0]?.answer).toBe("Rome");
 	}, 60_000);
 
 	it("WhatsApp and Discord: a picture with its caption and a voice note reach the bot as attachments of the message", async () => {

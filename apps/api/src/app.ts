@@ -60,6 +60,8 @@ import {
 	receiveMail,
 	slackChannelMessages,
 	slackChannelPost,
+	slackChoice,
+	type SlackChoice,
 	slackDirect,
 	slackDirectMessages,
 	type SlackDownload,
@@ -117,6 +119,7 @@ export interface AppDependencies {
 			telegram?: { verify(request: Request): Promise<InboundMessage[] | undefined> };
 			slackSigningSecret?: string;
 			slackDownload?: SlackDownload;
+			slackClearChoices?: (choice: SlackChoice) => Promise<void>;
 			inboundMailSecret?: string;
 			completeSlackInstall(query: { state?: string; code?: string }): Promise<string>;
 			meetings?: {
@@ -353,6 +356,14 @@ function mountHooks(app: Hono, routes: Routes): void {
 	app.post("/hooks/slack", async (c) => {
 		const body = await verifySlack(c.req.raw, channels.slackSigningSecret);
 		if (body === undefined) return c.json({ error: "unauthorized" }, 401);
+		if (body.startsWith("payload=")) {
+			const tapped = slackChoice(body);
+			if (tapped) {
+				await channels.slackClearChoices?.(tapped);
+				await slackDirect(channels.routing, [tapped.message]);
+			}
+			return c.json({ ok: true });
+		}
 		const parsed = JSON.parse(body) as { type?: string; challenge?: string };
 		if (parsed.type === "url_verification") return c.json({ challenge: parsed.challenge });
 		// Slack resends an event it did not hear back about within 3 s; the first delivery is still being handled.

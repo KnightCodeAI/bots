@@ -31,6 +31,7 @@ type Delivery = {
 					id: string;
 					type: string;
 					text?: { body?: string };
+					interactive?: { button_reply?: { id?: string }; list_reply?: { id?: string } };
 					audio?: Media & { voice?: boolean };
 					image?: Media;
 					document?: Media & { filename?: string };
@@ -55,10 +56,24 @@ export function whatsapp(config: WhatsAppConfig) {
 	const sender: ChannelSender = {
 		async send(link: ChannelLink, message: ChannelOutbound): Promise<ChannelDelivery> {
 			let first: string | undefined;
-			for (const [index, piece] of (message.text.trim() ? splitMarkdown(message.text, LIMIT - 200) : []).entries()) {
+			const pieces = message.text.trim() ? splitMarkdown(message.text, LIMIT - 200) : [];
+			const last = toWhatsApp(pieces.at(-1) ?? "");
+			const fits = pieces.length > 0 && last.length <= BODY_LIMIT;
+			const buttons = message.choices?.length
+				? choiceMessage(fits ? last : "Tap an answer.", message.choices)
+				: undefined;
+			const carried = buttons && fits ? pieces.length - 1 : -1;
+			const sends = [
+				...pieces.map((piece, index) =>
+					index === carried
+						? buttons!
+						: { type: "text", text: { body: toWhatsApp(piece).slice(0, LIMIT), preview_url: true } },
+				),
+				...(buttons && carried < 0 ? [buttons] : []),
+			];
+			for (const [index, body] of sends.entries()) {
 				const response = await send(link.externalChat, {
-					type: "text",
-					text: { body: toWhatsApp(piece).slice(0, LIMIT), preview_url: true },
+					...body,
 					...(index === 0 && message.replyTo ? { context: { message_id: message.replyTo } } : {}),
 				});
 				if (!response.ok) {
@@ -158,7 +173,12 @@ export function whatsapp(config: WhatsAppConfig) {
 							message.type === "video"
 								? message[message.type]
 								: undefined;
-						const text = message.text?.body ?? media?.caption ?? "";
+						const text =
+							message.text?.body ??
+							message.interactive?.button_reply?.id ??
+							message.interactive?.list_reply?.id ??
+							media?.caption ??
+							"";
 						if (!text && !media) continue;
 						messages.push({
 							channel: "whatsapp",
@@ -177,3 +197,37 @@ export function whatsapp(config: WhatsAppConfig) {
 }
 
 export type WhatsApp = ReturnType<typeof whatsapp>;
+
+const BODY_LIMIT = 1_024;
+const ID_LIMIT = 200;
+
+function choiceMessage(body: string, choices: readonly string[]): Record<string, unknown> {
+	const shown = choices.slice(0, 10);
+	const interactive =
+		shown.length <= 3 && shown.every((choice) => choice.length <= 20)
+			? {
+					type: "button",
+					action: {
+						buttons: shown.map((choice) => ({
+							type: "reply",
+							reply: { id: choice.slice(0, ID_LIMIT), title: choice },
+						})),
+					},
+				}
+			: {
+					type: "list",
+					action: {
+						button: "Choose",
+						sections: [
+							{
+								rows: shown.map((choice) => ({
+									id: choice.slice(0, ID_LIMIT),
+									title: choice.length <= 24 ? choice : `${choice.slice(0, 23)}…`,
+									...(choice.length > 24 ? { description: choice.slice(0, 72) } : {}),
+								})),
+							},
+						],
+					},
+				};
+	return { type: "interactive", interactive: { ...interactive, body: { text: body } } };
+}
