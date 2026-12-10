@@ -11,6 +11,8 @@
 		"./styles.css": "./src/styles.css",
 		"./components.css": "./src/components.css",
 		"./icons": "./src/primitives/icons/index.ts",
+		"./avatar": "./src/primitives/avatar/BotAvatarView.tsx",
+		"./tokens": "./src/framework/tokens/tokens.ts",
 		"./package.json": "./package.json"
 	},
 	"scripts": {
