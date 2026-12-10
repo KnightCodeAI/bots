@@ -229,6 +229,18 @@ export function defaultSeed(): FakeSeed {
 				allowOther: true,
 			},
 		},
+		{
+			kind: "card",
+			id: "i5",
+			createdAt: minutes(6),
+			card: {
+				type: "question",
+				question: "Which day suits the dentist?",
+				choices: ["Tuesday", "Thursday"],
+				allowOther: true,
+				more: [{ question: "Morning or afternoon?", choices: ["Morning", "Afternoon"] }],
+			},
+		},
 	];
 	const socialThread: Entry[] = [
 		message(
