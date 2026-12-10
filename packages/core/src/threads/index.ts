@@ -29,7 +29,8 @@ export {
 	withReplyContext,
 	type ReplyContext,
 } from "./reply-context.ts";
-export { type Reactions, toggleReaction } from "./reactions.ts";
+export { addReaction, type Reactions, toggleReaction } from "./reactions.ts";
+export { latestOwnerEntry, reactTool } from "./react-tool.ts";
 export { decodeEntities } from "./entities.ts";
 export {
 	continueNote,

@@ -64,7 +64,7 @@ import {
 } from "@bots/core/payments";
 import { myRoutinesTool } from "@bots/core/routines";
 import { prepareSkill, skillTools } from "@bots/core/skills";
-import { addCard, isKept, isQuiet, patchCard } from "@bots/core/threads";
+import { addCard, addReaction, isKept, isQuiet, latestOwnerEntry, patchCard, reactTool } from "@bots/core/threads";
 import { accountCredentials } from "@bots/core/vault";
 import { appendAccountEvent } from "@bots/db";
 import type { ToolRegistration } from "@knightcode/durable";
@@ -258,6 +258,19 @@ export function hostExtensions(ctx: HostContext) {
 					? (inboxTools({ database, accountId, botId, mailDomain: config.channels.mailDomain }) as ToolRegistration[])
 					: []),
 				...skills.tools,
+				reactTool(async (conversationId, emoji) => {
+					const harness = config.runner().held(botId)?.harness;
+					const conversation = await harness?.conversation(conversationId as never, context).catch(() => undefined);
+					const page = await conversation?.entries({ order: "descending" }, 40, undefined, context);
+					const entryId = page ? latestOwnerEntry(page.items) : undefined;
+					if (!entryId) return false;
+					await database.account(accountId, async (sql) => {
+						const reactions = JSON.parse((await meta(sql, botId, "reactions")) || "{}");
+						await setMeta(sql, accountId, botId, "reactions", JSON.stringify(addReaction(reactions, entryId, emoji)));
+					});
+					await cardsChanged(pool, botId);
+					return true;
+				}),
 				messageBotTool({
 					directory: { bots: () => otherBots(database, accountId, botId) },
 					hop: () => chainHop(database, accountId, botId),

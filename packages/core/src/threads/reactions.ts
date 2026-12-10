@@ -8,3 +8,9 @@ export function toggleReaction(reactions: Reactions, entryId: string, emoji: str
 	else Object.assign(existing, { count: existing.count + 1, mine: true });
 	return { ...reactions, [entryId]: list.filter((reaction) => reaction.count > 0) };
 }
+
+export function addReaction(reactions: Reactions, entryId: string, emoji: string): Reactions {
+	const list = reactions[entryId] ?? [];
+	if (list.some((reaction) => reaction.emoji === emoji)) return reactions;
+	return { ...reactions, [entryId]: [...list, { emoji, count: 1, mine: false }] };
+}
