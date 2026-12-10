@@ -35,7 +35,7 @@ export const VOICE_HANDLERS: Handlers = {
 		return { ok: true };
 	},
 	transcribeVoice: async (deps, principal, { audio, mime, language }) => {
-		if (!deps.voice || !/^audio\//.test(mime)) throw new HttpError(400, "invalid", "Send an audio clip.");
+		if (!deps.voice || !mime.startsWith("audio/")) throw new HttpError(400, "invalid", "Send an audio clip.");
 		const bytes = Uint8Array.from(atob(audio), (char) => char.charCodeAt(0));
 		if (!bytes.byteLength || bytes.byteLength > CLIP_MAX_BYTES) throw new HttpError(400, "invalid", "A clip goes up to 25 MB.");
 		return { text: await voiceCall(() => deps.voice!.transcribe(principal.accountId, bytes, mime, language)) };

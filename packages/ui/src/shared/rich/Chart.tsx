@@ -105,12 +105,14 @@ function Pie({ spec }: { spec: ChartSpec }) {
 	const cx = WIDTH / 2;
 	const cy = HEIGHT / 2;
 	const r = HEIGHT / 2 - 12;
-	let angle = -Math.PI / 2;
+	const ends = values.map(
+		(_, i) => -Math.PI / 2 + (values.slice(0, i + 1).reduce((a, b) => a + b, 0) / total) * Math.PI * 2,
+	);
 	return (
 		<g>
 			{values.map((v, i) => {
-				const start = angle;
-				angle += (v / total) * Math.PI * 2;
+				const start = i === 0 ? -Math.PI / 2 : ends[i - 1]!;
+				const angle = ends[i]!;
 				const large = angle - start > Math.PI ? 1 : 0;
 				const d = `M${cx},${cy} L${cx + r * Math.cos(start)},${cy + r * Math.sin(start)} A${r},${r} 0 ${large} 1 ${cx + r * Math.cos(angle)},${cy + r * Math.sin(angle)} Z`;
 				return (

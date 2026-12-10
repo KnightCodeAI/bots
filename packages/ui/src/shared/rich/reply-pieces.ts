@@ -59,7 +59,7 @@ export function splitTables(text: string): ReplyPiece[] {
 }
 
 const EMOJI_RUN =
-	/^(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|[\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}\u{200D}\u{FE0F}\u{20E3}])+$/u;
+	/^(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|[\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}]|\u{200D}|\u{FE0F}|\u{20E3})+$/u;
 
 export function emojiOnly(text: string): boolean {
 	const bare = text.replace(/\s/g, "");

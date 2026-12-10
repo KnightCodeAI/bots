@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { createEngine } from "../src/primitives/avatar/motion.ts";
-import { renderTree, type RenderOptions } from "../src/primitives/avatar/render.ts";
-import type { SvgNode } from "../src/primitives/avatar/svg.ts";
+import { createEngine } from "../src/framework/avatar/motion.ts";
+import { renderTree, type RenderOptions } from "../src/framework/avatar/render.ts";
+import type { SvgNode } from "../src/framework/avatar/svg.ts";
 
 const descendants = (node: SvgNode): SvgNode[] => [node, ...node.children.flatMap(descendants)];
 const geometry = (node: SvgNode): SvgNode => ({

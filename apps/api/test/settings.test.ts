@@ -29,8 +29,11 @@ describe.skipIf(!testServerUrl)("settings", () => {
 		socket.send({ type: "subscribe", botId });
 		await expect.poll(() => socket.view(botId), { timeout: 10_000 }).toBeDefined();
 		socket.send({ type: "submit", botId, text, requestId: `r-${crypto.randomUUID()}` });
-		const rows = () =>
-			(socket.view(botId)?.entries ?? []).flatMap((entry) => (entry.kind === "message" || entry.kind === "event" ? [`${entry.kind}:${entry.text}`] : []));
+		const said = () =>
+			(socket.view(botId)?.entries ?? []).flatMap((entry) =>
+				(entry.kind === "message" && !entry.streaming) || entry.kind === "event" ? [entry] : [],
+			);
+		const rows = () => said().map((entry) => `${entry.kind}:${entry.text}`);
 		await expect.poll(() => rows().some((row) => row.includes(last)), { timeout: 30_000 }).toBe(true);
 		socket.ws.close();
 		return rows();

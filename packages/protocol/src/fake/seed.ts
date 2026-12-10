@@ -1,6 +1,7 @@
 import type {
-	Ticket,
 	Account,
+	ApiKey,
+	ApiTask,
 	Approval,
 	ApprovalSettings,
 	Billing,
@@ -15,19 +16,16 @@ import type {
 	Finance,
 	Group,
 	HomeRouting,
-	NotificationChoices,
 	InboxItem,
 	InstructionsVersion,
 	ModelOption,
 	Note,
+	NotificationChoices,
 	Onboarding,
 	OnePassword,
 	OpenWorkItem,
 	Page,
 	Passkey,
-	SignedInDevice,
-	ApiKey,
-	ApiTask,
 	Payments,
 	PreparationSettings,
 	PreparedWork,
@@ -36,13 +34,17 @@ import type {
 	Run,
 	Section,
 	SignInMethod,
+	SignedInDevice,
 	Skill,
 	Tailscale,
 	Task,
 	Template,
+	Ticket,
 	UsageRow,
 	VaultItem,
 } from "../entities.ts";
+import { bot, days, hours, message, minutes } from "./seed-helpers.ts";
+import { seedSettings } from "./seed-settings.ts";
 import { FAKE_EPOCH } from "./stream.ts";
 
 export interface FakeSeed {
@@ -94,67 +96,6 @@ export interface FakeSeed {
 	tailscale: Tailscale;
 	channels: Channels;
 	billing: Billing;
-}
-
-const minutes = (n: number) => FAKE_EPOCH - n * 60_000;
-const hours = (n: number) => minutes(n * 60);
-const days = (n: number) => hours(n * 24);
-
-const FAKE_MODEL = { provider: "fake", modelId: "fake-model", thinking: "medium" };
-
-function bot(fields: Pick<Bot, "id" | "name" | "purpose" | "instructions" | "avatar"> & Partial<Bot>): Bot {
-	return {
-		instructionsVersion: 1,
-		model: FAKE_MODEL,
-		approvals: "default",
-		computerAccess: true,
-		notify: "input",
-		preparation: false,
-		showTools: false,
-		appIds: [],
-		status: "idle",
-		pinned: false,
-		archived: false,
-		unread: 0,
-		needsYou: false,
-		lastActivityAt: minutes(30),
-		createdAt: days(12),
-		...fields,
-	};
-}
-
-function message(
-	id: string,
-	role: "user" | "assistant",
-	text: string,
-	at: number,
-	extra: Partial<Extract<Entry, { kind: "message" }>> = {},
-): Entry {
-	return { kind: "message", id, role, text, createdAt: at, ...extra };
-}
-
-const permissions = { reads: "auto", writes: "approval", tools: {} } as const;
-
-function app(
-	id: string,
-	name: string,
-	maker: string,
-	category: CatalogEntry["category"],
-	description: string,
-	extra: Partial<CatalogEntry> = {},
-): CatalogEntry {
-	return {
-		id,
-		name,
-		maker,
-		category,
-		icon: id,
-		description,
-		auth: "oauth",
-		skills: [],
-		permissions: { ...permissions, tools: {} },
-		...extra,
-	};
 }
 
 export function defaultSeed(): FakeSeed {
@@ -510,108 +451,8 @@ export function defaultSeed(): FakeSeed {
 		...extra,
 	});
 	return {
-		account: {
-			id: "acct-raghav",
-			workspaceId: "ws-raghav",
-			name: "Raghav",
-			email: "raghav@example.com",
-			handle: "raghav",
-			timeZone: "Asia/Kolkata",
-			plan: "trial",
-			defaultModel: FAKE_MODEL,
-			helperModels: {},
-			favoriteModels: [],
-			createdAt: days(2),
-		},
-		signIn: {
-			methods: [
-				{ kind: "github", label: "GitHub (raghav)" },
-				{ kind: "email", label: "raghav@example.com" },
-			],
-			passkeys: [{ id: "pk-laptop", name: "Windows Hello on this laptop", createdAt: days(2), lastUsedAt: hours(3) }],
-		},
-		devices: [
-			{ id: "dev-this", name: "Chrome on Windows", signedInAt: days(2), lastSeenAt: hours(0), current: true },
-			{ id: "dev-phone", name: "Safari on iOS", signedInAt: days(1), lastSeenAt: hours(5), current: false },
-			{ id: "dev-desk", name: "Desktop app on Windows", signedInAt: days(2), lastSeenAt: hours(26), current: false },
-		],
-		apiKeys: [
-			{
-				id: "key-ci",
-				name: "Nightly report script",
-				hint: "Q7xa",
-				scope: "work",
-				outside: false,
-				createdAt: days(6),
-				lastUsedAt: hours(9),
-			},
-		],
-		apiTasks: [],
-		providers: [
-			{ provider: "fake", name: "Fake Provider", kind: "api_key", status: "connected" },
-			{
-				provider: "fake-oauth",
-				name: "Fake Subscription",
-				kind: "oauth",
-				status: "reconnect",
-				note: "Sign in again to keep using it from your bots.",
-			},
-		],
-		models: [
-			{
-				provider: "fake",
-				providerName: "Fake Provider",
-				modelId: "fake-model",
-				name: "Fake Model",
-				thinking: ["low", "medium", "high"],
-				images: true,
-			},
-			{
-				provider: "fake",
-				providerName: "Fake Provider",
-				modelId: "fake-fast",
-				name: "Fake Fast",
-				thinking: [],
-				images: false,
-			},
-		],
+		...seedSettings(),
 		bots,
-		groups: [
-			{
-				id: "launch",
-				name: "Launch",
-				memberIds: ["reviewer", "social", "chief"],
-				leadId: "chief",
-				turnBudget: 12,
-				pinned: false,
-				unread: 0,
-				needsYou: false,
-				createdAt: days(3),
-			},
-			{
-				id: "operations",
-				name: "Operations",
-				memberIds: ["reviewer", "inbox", "social", "chief"],
-				leadId: "chief",
-				turnBudget: 12,
-				pinned: false,
-				unread: 0,
-				needsYou: false,
-				createdAt: days(2),
-			},
-			{
-				id: "all-hands",
-				name: "All Hands",
-				memberIds: ["reviewer", "inbox", "social", "chief", "researcher", "designer", "analyst"],
-				leadId: "chief",
-				turnBudget: 14,
-				pinned: false,
-				unread: 0,
-				needsYou: false,
-				createdAt: days(1),
-			},
-		],
-		sections: [{ id: "sec-work", name: "Work", itemIds: ["reviewer", "inbox"] }],
 		threads: {
 			"bot:reviewer": view(reviewerThread),
 			"bot:inbox": view(inboxThread),
@@ -697,7 +538,6 @@ export function defaultSeed(): FakeSeed {
 				[{ version: 1, text: bot.instructions, createdAt: bot.createdAt, author: { kind: "user" } }],
 			]),
 		),
-		managed: { chief: ["reviewer", "inbox", "social"] },
 		notes: {
 			reviewer: [
 				note(
@@ -731,79 +571,7 @@ export function defaultSeed(): FakeSeed {
 			social: [{ id: "ow-2", text: "Schedule Thursday's launch post", done: false, createdAt: hours(5) }],
 			chief: [],
 		},
-		files: [
-			{
-				id: "f-brand",
-				name: "brand-guide.pdf",
-				size: 482_133,
-				mime: "application/pdf",
-				kind: "knowledge",
-				botId: "social",
-				createdAt: days(10),
-			},
-			{
-				id: "f-report",
-				name: "pr-11-review.md",
-				size: 2_048,
-				mime: "text/markdown",
-				kind: "bot-output",
-				botId: "reviewer",
-				createdAt: hours(2.9),
-			},
-		],
 		approvals: [inboxApproval],
-		approvalSettings: {
-			mode: "auto",
-			allow: [{ id: "rule-gh", kind: "tool", value: "github.comment" }],
-			block: [{ id: "rule-bank", kind: "site", value: "https://bank.example.com" }],
-			reviewer: FAKE_MODEL,
-		},
-		preparation: {
-			paused: false,
-			rule: "",
-			quietHours: { enabled: false, start: "22:00", end: "07:00" },
-			allowanceUsd: 5,
-		},
-		prepared: [
-			{
-				id: "prep-invoices",
-				botId: "chief",
-				matterKey: "overdue-invoices",
-				category: "Overdue invoices",
-				title: "Chase three overdue invoices",
-				summary: "Three invoices are 14 days overdue. I drafted a polite reminder to each client. Want to see them?",
-				benefit: "Gets EUR 4,200 paid sooner.",
-				delayCost: "Each week late pushes payment into next month's close.",
-				draft: [
-					"Subject: Invoice INV-204 is overdue",
-					"",
-					"Hello Ana,",
-					"",
-					"Invoice INV-204 for EUR 1,400 was due on 3 November. Could you let me know when it will be paid?",
-					"",
-					"Thank you,",
-					"Raghav",
-				].join("\n"),
-				unknowns: ["Whether a payment is already on its way."],
-				sources: [
-					{
-						sourceId: "apps:gmail",
-						id: "thread-204",
-						version: "v1",
-						label: "Gmail",
-						checkedAt: new Date(minutes(51)).toISOString(),
-					},
-				],
-				state: "offered",
-				impact: "medium",
-				deadline: null,
-				nextCheck: null,
-				snoozedUntil: null,
-				notifiedAt: new Date(minutes(50)).toISOString(),
-				feedback: null,
-				updatedAt: new Date(minutes(50)).toISOString(),
-			},
-		],
 		routines,
 		runs: [
 			run("run-1", "reviewer", "Review new pull requests", "succeeded", hours(2.95), {
@@ -827,129 +595,6 @@ export function defaultSeed(): FakeSeed {
 				late: true,
 			}),
 		],
-		usage: [
-			{
-				botId: "reviewer",
-				routineId: "rt-pr",
-				model: FAKE_MODEL,
-				runs: 14,
-				inputTokens: 412_000,
-				outputTokens: 38_400,
-				costUsd: 3.12,
-				day: "2026-11-01",
-			},
-			{
-				botId: "inbox",
-				model: FAKE_MODEL,
-				runs: 9,
-				inputTokens: 120_500,
-				outputTokens: 14_200,
-				costUsd: 0.88,
-				day: "2026-11-01",
-			},
-			{
-				botId: "chief",
-				routineId: "rt-briefing",
-				model: FAKE_MODEL,
-				runs: 5,
-				inputTokens: 66_000,
-				outputTokens: 9_100,
-				costUsd: 0.47,
-				day: "2026-10-31",
-			},
-			{
-				botId: "social",
-				model: { provider: "fake", modelId: "fake-fast" },
-				runs: 3,
-				inputTokens: 18_000,
-				outputTokens: 4_000,
-				costUsd: 0.06,
-				day: "2026-10-31",
-			},
-		],
-		catalog: [
-			app("github", "GitHub", "GitHub", "developer", "Pull requests, issues and repositories", {
-				connection: { status: "connected", connectedAt: days(12) },
-				skills: [{ name: "pr-review", description: "Review a pull request" }],
-			}),
-			app("linear", "Linear", "Linear", "developer", "Issues, projects and cycles", {
-				connection: { status: "connected", connectedAt: days(11) },
-			}),
-			app("sentry", "Sentry", "Sentry", "developer", "Errors and performance issues"),
-			app("notion", "Notion", "Notion", "productivity", "Pages, databases and comments", {
-				connection: { status: "connected", connectedAt: days(10) },
-			}),
-			app("slack", "Slack", "Slack", "productivity", "Channels, messages and files", {
-				connection: { status: "connected", connectedAt: days(9) },
-			}),
-			app("gmail", "Gmail", "Google", "google-workspace", "Read, label and draft email", {
-				skills: [
-					{ name: "gmail-triage", description: "Sort a Gmail inbox into labels" },
-					{ name: "gmail-drafts", description: "Draft replies that wait for approval" },
-				],
-				usageNote: "Always draft, never send.",
-				notice: "Gmail connects through Composio, which holds its tokens and passes calls through.",
-			}),
-			app("google-calendar", "Google Calendar", "Google", "google-workspace", "Events and availability", {
-				connection: { status: "connected", connectedAt: days(8) },
-			}),
-			app("google-drive", "Google Drive", "Google", "google-workspace", "Files you choose to share"),
-			app("outlook", "Outlook", "Microsoft", "microsoft-365", "Mail and calendar"),
-			app("teams", "Teams", "Microsoft", "microsoft-365", "Chats and channels"),
-			app("hubspot", "HubSpot", "HubSpot", "crm-sales", "Contacts, deals and notes"),
-			app("salesforce", "Salesforce", "Salesforce", "crm-sales", "Accounts, leads and opportunities"),
-			app("buffer", "Buffer", "Buffer", "marketing-social", "Schedule posts to social networks", {
-				connection: { status: "reconnect", connectedAt: days(7) },
-			}),
-			app("mailchimp", "Mailchimp", "Intuit", "marketing-social", "Audiences and campaigns"),
-			app("search-console", "Search Console", "Google", "seo", "Search performance for your sites"),
-			app("semrush", "Semrush", "Semrush", "seo", "Keywords, rankings and site audits", { auth: "api_key" }),
-			app("zendesk", "Zendesk", "Zendesk", "support", "Tickets and help center"),
-			app("intercom", "Intercom", "Intercom", "support", "Conversations and contacts"),
-			app("workday", "Workday", "Workday", "hr", "Workers, time off and recruiting"),
-			app("bamboohr", "BambooHR", "BambooHR", "hr", "Employees and time off", { auth: "api_key" }),
-			app("quickbooks", "QuickBooks", "Intuit", "finance", "Invoices, bills and reports"),
-			app("stripe", "Stripe", "Stripe", "finance", "Payments, customers and invoices", { auth: "api_key" }),
-			app("bigquery", "BigQuery", "Google", "data", "Query your warehouse"),
-			app("airtable", "Airtable", "Airtable", "data", "Bases, tables and records"),
-		],
-		skills: [
-			{
-				id: "sk-triage",
-				name: "inbox-triage",
-				description: "Sort a morning inbox into reply, read and archive",
-				content: "1. Read unread mail.\n2. Archive newsletters.\n3. Draft replies to customers.",
-				scope: "user",
-				updatedAt: days(4),
-			},
-			{
-				id: "sk-pr",
-				name: "pr-review-checklist",
-				description: "Review a pull request against the team checklist",
-				content: "Check tests, migrations, error handling and docs.",
-				scope: "bot",
-				botId: "reviewer",
-				updatedAt: days(2),
-			},
-			{
-				id: "sk-gmail",
-				name: "gmail-drafts",
-				description: "Draft replies that wait for approval",
-				content: "Draft in Gmail; never send.",
-				scope: "app",
-				appId: "gmail",
-				updatedAt: days(6),
-			},
-			{
-				id: "sk-seo",
-				name: "seo-audit",
-				description: "Audit a page for title, headings and links",
-				content: "Check the title, meta description, headings and broken links.",
-				scope: "catalog",
-				updatedAt: days(30),
-			},
-		],
-		templates: [],
 		pages: [
 			{
 				id: "weekly",
@@ -1023,18 +668,6 @@ export function defaultSeed(): FakeSeed {
 			},
 		],
 		inbox,
-		tasks: [
-			{
-				id: "task-1",
-				title: "Confirm the launch date with design",
-				ownerBotId: "chief",
-				status: "open",
-				due: FAKE_EPOCH + 2 * 86_400_000,
-				source: "bot",
-				createdAt: hours(6),
-			},
-			{ id: "task-2", title: "Renew the domain", status: "open", source: "user", createdAt: days(1) },
-		],
 		catchUp: {
 			since: hours(5),
 			summary:
@@ -1043,52 +676,6 @@ export function defaultSeed(): FakeSeed {
 			waiting: [inbox[0]!, inbox[1]!],
 			failed: [inbox[4]!],
 		},
-		onboarding: {
-			items: [
-				{ id: "providers", done: false },
-				{ id: "bot", done: false },
-				{ id: "app", done: false },
-				{ id: "approvals", done: false },
-				{ id: "chat-app", done: false },
-			],
-		},
-		computer: {
-			status: "awake",
-			lastSavedAt: minutes(12),
-			generation: 41,
-			screens: [{ botId: "reviewer", controller: "bot" }],
-			hoursUsed: 1.5,
-			hoursIncluded: 6,
-		},
-		setupScript: "apt-get install -y ripgrep jq\n",
-		vault: [
-			{
-				id: "v-search",
-				kind: "api",
-				name: "Search API key",
-				origin: "https://api.search.example",
-				injection: "bearer",
-				createdAt: days(5),
-			},
-			{ id: "v-crm", kind: "login", name: "CRM login", origin: "https://crm.example.com", createdAt: days(4) },
-			{ id: "v-npm", kind: "env", name: "NPM_TOKEN", createdAt: days(3) },
-		],
-		onePassword: { connected: false },
-		payments: { available: true, linked: false, limits: [{ botId: "inbox", perPurchase: 50, perMonth: 200 }] },
-		finance: {
-			available: true,
-			accounts: [
-				{
-					id: "acc-checking",
-					name: "Everyday Checking",
-					type: "bank",
-					mask: "4821",
-					balance: 4210.55,
-					currency: "USD",
-				},
-			],
-		},
-		homeRouting: { enabled: false, route: "desktop", failClosed: true, allowedPrivateHosts: [] },
 		notificationChoices: {
 			needsYou: true,
 			replies: true,
@@ -1096,31 +683,6 @@ export function defaultSeed(): FakeSeed {
 			prepared: true,
 			problems: true,
 			previews: false,
-		},
-		tailscale: { joined: false, hasKey: false },
-		channels: {
-			links: [
-				{
-					id: "ch-tg",
-					channel: "telegram",
-					botId: "chief",
-					externalId: "tg:5521",
-					label: "@raghav on Telegram",
-					createdAt: days(2),
-				},
-			],
-			slackInstalled: true,
-			address: "raghav@bots.knightcode.dev",
-		},
-		billing: {
-			plan: "trial",
-			trialEndsAt: FAKE_EPOCH + 86_400_000,
-			computerHours: { used: 1.5, included: 6 },
-			storage: { usedBytes: 1_288_490_188, includedBytes: 10 * 1024 ** 3 },
-			credits: 12.96,
-			spendingLimit: 20,
-			autoTopUp: { enabled: false },
-			receipts: [{ id: "rc-1", at: days(1), amount: 15, fee: 0.74, credited: 12.96 }],
 		},
 	};
 }

@@ -8,7 +8,7 @@ import { AccountState } from "../account/state.ts";
 import { accountModels, listProviders, type ModelsConfig } from "../bots/models.ts";
 import type { AccountCredentials } from "./credentials.ts";
 import { spendEnrollment } from "./enrollment.ts";
-import { ProviderError } from "./provider-fields.ts";
+import { ProviderError } from "../bots/provider-fields.ts";
 
 export interface ProviderAccess {
 	database: Database;

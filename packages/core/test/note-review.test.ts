@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { foldQuote, noteReviewInput, quoteFound } from "../src/memory/note-review.ts";
+import { foldQuote, noteReviewInput, quoteFound } from "../src/approvals/note-review.ts";
 
 const said = ["Remember that my sister Ana lives in Porto now.", "Book the Café Brasileira table for Friday"];
 

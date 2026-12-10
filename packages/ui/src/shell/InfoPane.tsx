@@ -3,7 +3,6 @@ import { giveAllBots } from "../shared/models/all-bots-model.ts";
 import { ApiError, type Bot } from "@bots/protocol";
 import { useToast } from "../primitives/Toast.tsx";
 import { Pencil, Share, X } from "../primitives/icons/index.ts";
-import { useEffect, useState } from "react";
 import { BotAvatar } from "../primitives/avatar/BotAvatar.tsx";
 import { IconButton } from "../primitives/IconButton.tsx";
 import { Select } from "../primitives/Select.tsx";
@@ -15,6 +14,7 @@ import { RoutineList } from "../features/routines/RoutineList.tsx";
 import { BOTS, type BotList, useBots, useStore } from "../client/store.ts";
 import { PaneAdvanced } from "./PaneAdvanced.tsx";
 import { navigate, type PaneView } from "../framework/routes.ts";
+import { useDerivedState } from "../framework/hooks.ts";
 
 export interface InfoPaneProps {
 	bot: Bot | undefined;
@@ -110,8 +110,7 @@ export function InfoPane({ bot, view }: InfoPaneProps) {
 function PaneHead({ bot }: { bot: Bot }) {
 	const store = useStore();
 	const toast = useToast();
-	const [name, setName] = useState(bot.name);
-	useEffect(() => setName(bot.name), [bot.name]);
+	const [name, setName] = useDerivedState(bot.name);
 	const save = async () => {
 		const trimmed = name.trim();
 		if (!trimmed || trimmed === bot.name) return setName(bot.name);

@@ -183,7 +183,7 @@ export default scenario({
         (run) => {
           const content = lines(portoPage(run)?.markdown);
           return items.every((item) =>
-            content.some((line) => /^- \[ \]/.test(line) && item.pattern.test(line)),
+            content.some((line) => line.startsWith('- [ ]') && item.pattern.test(line)),
           );
         },
         { required: false, failure: 'format' },

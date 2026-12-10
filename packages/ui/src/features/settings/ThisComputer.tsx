@@ -1,5 +1,5 @@
 import { KEPT_OUT_MAX, keptOutAppName } from "@bots/protocol";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { X } from "../../primitives/icons/index.ts";
 import { useDesktopHost } from "../../framework/platform.ts";
 import { Button } from "../../primitives/Button.tsx";
@@ -7,13 +7,13 @@ import { Input } from "../../primitives/Input.tsx";
 import { Toggle } from "../../primitives/Toggle.tsx";
 import { useResource, useStore } from "../../client/store.ts";
 import { SettingsCard, SettingsRow, SettingsSection } from "../../primitives/settings-parts.tsx";
+import { usePromise } from "../../framework/hooks.ts";
 
 export function ThisComputer() {
 	const desktop = useDesktopHost();
-	const [enabled, setEnabled] = useState<boolean>();
-	useEffect(() => {
-		void desktop?.computerAccess.enabled().then(setEnabled);
-	}, [desktop]);
+	const [chosen, setEnabled] = useState<boolean>();
+	const initial = usePromise(() => desktop!.computerAccess.enabled(), desktop ? [desktop] : null).data;
+	const enabled = chosen ?? initial;
 	return (
 		<>
 			{desktop && enabled !== undefined && (

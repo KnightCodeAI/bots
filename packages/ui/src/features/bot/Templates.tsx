@@ -3,7 +3,7 @@ import { ArrowDownToLine, ChevronRight } from "../../primitives/icons/index.ts";
 import { BotAvatarView } from "../../primitives/avatar/BotAvatarView.tsx";
 import { StarBadge } from "../../primitives/avatar/StarBadge.tsx";
 import { useResource } from "../../client/store.ts";
-import { TEMPLATE_AREAS } from "./templates-data.ts";
+import { TEMPLATE_AREAS } from "@bots/protocol/templates";
 
 export function Templates({ onPick, onImport }: { onPick: (template: Template) => void; onImport: () => void }) {
 	const { data } = useResource("templates", (api) => api.listTemplates({}));

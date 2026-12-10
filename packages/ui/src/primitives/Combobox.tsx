@@ -3,7 +3,7 @@ import { Popover as PopoverPrimitive } from "radix-ui";
 import { type KeyboardEvent, type ReactNode, useId, useMemo, useRef, useState } from "react";
 import { CheckMark } from "./Checkbox.tsx";
 import { cx } from "./cx.ts";
-import { useLayer } from "./layer.tsx";
+import { useLayer } from "../framework/layer.tsx";
 
 export interface ComboOption {
 	value: string;
@@ -72,7 +72,6 @@ function ListPopup({
 	multiple?: boolean;
 }) {
 	const layer = useLayer();
-	let lastGroup: string | undefined;
 	return (
 		<PopoverPrimitive.Root open={list.open} onOpenChange={list.setOpen}>
 			<PopoverPrimitive.Anchor asChild>{children}</PopoverPrimitive.Anchor>
@@ -91,8 +90,7 @@ function ListPopup({
 					<div id={id} role="listbox" aria-multiselectable={multiple || undefined} className="kb-combo__list">
 						{list.visible.length === 0 && <p className="kb-combo__empty">No matches</p>}
 						{list.visible.map((option, i) => {
-							const heading = option.group !== lastGroup ? option.group : undefined;
-							lastGroup = option.group;
+							const heading = option.group !== list.visible[i - 1]?.group ? option.group : undefined;
 							const selected = isSelected(option.value);
 							return (
 								<div key={option.value} role="presentation">

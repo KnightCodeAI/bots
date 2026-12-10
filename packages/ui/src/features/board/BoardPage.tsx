@@ -1,5 +1,5 @@
 import { type Bot, TICKET_STATUSES, type Ticket, type TicketStatus } from "@bots/protocol";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Checkbox } from "../../primitives/Checkbox.tsx";
 import { Plus } from "../../primitives/icons/index.ts";
 import { Button } from "../../primitives/Button.tsx";
@@ -7,6 +7,7 @@ import { Dialog } from "../../primitives/Dialog.tsx";
 import { Input, Textarea } from "../../primitives/Input.tsx";
 import { Select } from "../../primitives/Select.tsx";
 import { useBots, useResource, useStore } from "../../client/store.ts";
+import { useInterval } from "../../framework/hooks.ts";
 
 export const STATUS_NAMES: Record<TicketStatus, string> = {
 	todo: "To do",
@@ -41,10 +42,7 @@ export function BoardPage({ onClose }: { onClose: () => void }) {
 	const [open, setOpen] = useState<string>();
 	const [adding, setAdding] = useState(false);
 	const [handing, setHanding] = useState(false);
-	useEffect(() => {
-		const timer = setInterval(() => store.reload(BOARD), REFRESH_MS);
-		return () => clearInterval(timer);
-	}, [store]);
+	useInterval(() => store.reload(BOARD), REFRESH_MS);
 	const tickets = data?.tickets ?? [];
 	const opened = tickets.find((ticket) => ticket.id === open);
 	const nameOf = (id: string | undefined) => (id ? (bots.find((bot) => bot.id === id)?.name ?? "A bot") : undefined);

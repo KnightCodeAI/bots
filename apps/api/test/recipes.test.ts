@@ -2,7 +2,7 @@ import { NotesStore } from "@bots/core/memory";
 import { scopedDatabase } from "@bots/db";
 import { testServerUrl } from "@bots/db/testing";
 import type { Bot, Recipe, Routine, Skill } from "@bots/protocol";
-import { TEMPLATES } from "@bots/ui/templates";
+import { TEMPLATES } from "@bots/protocol/templates";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, openApiHarness } from "./support/api-harness.ts";

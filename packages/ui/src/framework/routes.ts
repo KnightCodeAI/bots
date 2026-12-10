@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 export type PaneView = "details" | "library" | "computer" | "settings" | "memory" | "routines" | "routine-new";
 
@@ -177,10 +177,23 @@ export const currentHref = (): string => snapshot();
 
 export const viewParam = (name: string): string | null => new URL(snapshot(), "http://local").searchParams.get(name);
 
+export function useRedirect(to: Route | string | undefined): void {
+	const href = to === undefined ? undefined : typeof to === "string" ? to : formatRoute(to);
+	useEffect(() => {
+		if (href !== undefined) navigate(href, { replace: true });
+	}, [href]);
+}
+
 export function useRoute(): Route {
 	const href = useSyncExternalStore(subscribe, snapshot, snapshot);
 	const url = new URL(href, "http://local");
 	return parseRoute(url.pathname, url.search);
+}
+
+export function withoutViewParam(name: string): string {
+	const url = new URL(snapshot(), "http://local");
+	url.searchParams.delete(name);
+	return `${url.pathname}${url.search}`;
 }
 
 export function setViewParam(name: string, value: string | null, options: { replace?: boolean } = {}): void {

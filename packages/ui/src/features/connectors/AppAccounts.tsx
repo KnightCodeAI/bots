@@ -1,5 +1,5 @@
 import type { AppAccount, CatalogEntry } from "@bots/protocol";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Plus } from "../../primitives/icons/index.ts";
 import { Badge } from "../../primitives/Badge.tsx";
 import { Button } from "../../primitives/Button.tsx";
@@ -7,6 +7,7 @@ import { Confirm } from "../../primitives/Confirm.tsx";
 import { Input } from "../../primitives/Input.tsx";
 import { useResource, useStore } from "../../client/store.ts";
 import { signInWindow } from "./sign-in-window.ts";
+import { useEventListener, pageWindow } from "../../framework/hooks.ts";
 
 export function AppAccounts({ entry, onChange }: { entry: CatalogEntry; onChange: () => void }) {
 	const store = useStore();
@@ -21,12 +22,7 @@ export function AppAccounts({ entry, onChange }: { entry: CatalogEntry; onChange
 		onChange();
 	};
 	const pending = accounts.some((account) => account.status === "pending");
-	useEffect(() => {
-		if (!pending) return;
-		const onFocus = () => store.reload(key);
-		window.addEventListener("focus", onFocus);
-		return () => window.removeEventListener("focus", onFocus);
-	});
+	useEventListener(pending ? pageWindow : null, "focus", () => store.reload(key));
 	if (accounts.length === 0) return null;
 	return (
 		<section className="kb-settings__field" data-ref="app-accounts">

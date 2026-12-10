@@ -9,6 +9,7 @@
 	"exports": {
 		".": "./src/index.ts",
 		"./account": "./src/account/index.ts",
+		"./agent": "./src/agent/index.ts",
 		"./actions": "./src/actions/index.ts",
 		"./api": "./src/api/index.ts",
 		"./approvals": "./src/approvals/index.ts",
@@ -23,7 +24,6 @@
 		"./groups": "./src/groups/index.ts",
 		"./help": "./src/help/index.ts",
 		"./inbox": "./src/inbox/index.ts",
-		"./mail": "./src/mail/index.ts",
 		"./meetings": "./src/meetings/index.ts",
 		"./memory": "./src/memory/index.ts",
 		"./nudges": "./src/nudges/index.ts",
@@ -45,15 +45,14 @@
 		"@bots/ports": "workspace:*",
 		"@bots/protocol": "workspace:*",
 		"@knightcode/chord": "workspace:*",
-		"@knightcode/codemode": "workspace:*",
 		"@knightcode/durable": "workspace:*",
-		"@knightcode/schema": "workspace:*",
-		"yaml": "2.9.0"
+		"@knightcode/schema": "workspace:*"
 	},
 	"scripts": {
 		"test": "vitest --run"
 	},
 	"devDependencies": {
+		"@knightcode/codemode": "workspace:*",
 		"vitest": "4.1.12"
 	}
 }

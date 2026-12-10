@@ -1,5 +1,6 @@
 import { Tabs as TabsPrimitive } from "radix-ui";
-import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
+import { type ReactNode, type RefObject, useRef } from "react";
+import { useLayoutMeasure, useResizeObserver } from "../framework/hooks.ts";
 import { cx } from "./cx.ts";
 
 export interface TabItem {
@@ -19,24 +20,19 @@ export interface TabsProps {
 	refs?: { list?: string; active?: string; inactive?: string };
 }
 
+function measurePill(el: HTMLElement) {
+	const tab = el.querySelector<HTMLElement>(':scope > [role="tab"][data-state="active"]');
+	if (!tab) return;
+	el.style.setProperty("--kb-tab-left", `${tab.offsetLeft}px`);
+	el.style.setProperty("--kb-tab-top", `${tab.offsetTop}px`);
+	el.style.setProperty("--kb-tab-width", `${tab.offsetWidth}px`);
+	el.style.setProperty("--kb-tab-height", `${tab.offsetHeight}px`);
+	el.dataset.measured = "";
+}
+
 function useSlidingPill(list: RefObject<HTMLDivElement | null>, value: string) {
-	useLayoutEffect(() => {
-		const el = list.current;
-		if (!el) return;
-		const measure = () => {
-			const tab = el.querySelector<HTMLElement>(':scope > [role="tab"][data-state="active"]');
-			if (!tab) return;
-			el.style.setProperty("--kb-tab-left", `${tab.offsetLeft}px`);
-			el.style.setProperty("--kb-tab-top", `${tab.offsetTop}px`);
-			el.style.setProperty("--kb-tab-width", `${tab.offsetWidth}px`);
-			el.style.setProperty("--kb-tab-height", `${tab.offsetHeight}px`);
-			el.dataset.measured = "";
-		};
-		measure();
-		const observer = new ResizeObserver(measure);
-		observer.observe(el);
-		return () => observer.disconnect();
-	}, [list, value]);
+	useLayoutMeasure(list, measurePill, [value]);
+	useResizeObserver(list, (entry) => measurePill(entry.target as HTMLElement));
 }
 
 export function Tabs({ items, value, onValueChange, label, size = "sm", className, listClassName, refs }: TabsProps) {

@@ -6,6 +6,7 @@ import type { Approval, ConversationView, Entry, PreparedWork, Routine, SourceCo
 import type { Simulator } from "./judge.ts";
 import type { UserScript } from "./scenario.ts";
 import type { Stack } from "./stack.ts";
+import type { Json } from "./json.ts";
 
 export interface Interaction {
 	kind: "question" | "approval" | "follow-up" | "chat" | "secret" | "method" | "handoff" | "unanswered" | "stalled";
@@ -44,7 +45,7 @@ export interface Session {
 	interruptWhen(first: string, ready: () => Promise<boolean>): Promise<void>;
 	sayDuringWithAttachments(first: string, interjection: string, attach: string[]): Promise<void>;
 	upload(name: string, bytes: Buffer, mimeType?: string): Promise<string>;
-	api(method: string, path: string, body?: unknown): Promise<{ status: number; body: any }>;
+	api(method: string, path: string, body?: unknown): Promise<{ status: number; body: Json }>;
 	proactivity: {
 		poll(): Promise<string | undefined>;
 		view(): Promise<ProactivityView>;
@@ -328,7 +329,7 @@ export async function openSession(
 	const latestCheck = async () =>
 		(await stack.query<{ id: string }>("SELECT id FROM nudge_checks WHERE bot_id = $1 ORDER BY created_at DESC LIMIT 1", [botId])).rows[0]?.id;
 
-	async function suiteRoute(method: string, path: string, sent?: unknown): Promise<{ status: number; body: any } | undefined> {
+	async function suiteRoute(method: string, path: string, sent?: unknown): Promise<{ status: number; body: Json } | undefined> {
 		const read = async (route: string) => {
 			const response = await client.request("GET", route);
 			if (response.status >= 400) throw new Error(`${route} failed (${response.status}).`);
@@ -387,7 +388,7 @@ export async function openSession(
 		if (method === "PUT" && path === "/api/trust/limit") {
 			const { monthlyUsd } = sent as { monthlyUsd: number | null };
 			const { usageCaps } = await account();
-			return client.request("PATCH", "/api/account", { usageCaps: { ...(usageCaps ?? {}), account: { ...(usageCaps?.account ?? {}), ...(monthlyUsd === null ? {} : { monthlyUsd }) } } });
+			return client.request("PATCH", "/api/account", { usageCaps: { ...usageCaps, account: { ...usageCaps?.account, ...(monthlyUsd === null ? {} : { monthlyUsd }) } } });
 		}
 		if (method === "GET" && path === "/api/schedules") {
 			const { routines } = (await client.request("POST", "/api/routines/query", { botId })).body as { routines: Routine[] };

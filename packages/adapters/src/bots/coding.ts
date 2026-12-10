@@ -2,7 +2,7 @@ import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import type { Gate, WriteAdapter } from "@bots/core/actions";
 import { markOutside } from "@bots/core/approvals";
 import { botModel, SettingsStore } from "@bots/core/bots";
-import { botAddress } from "@bots/core/mail";
+import { botAddress } from "@bots/core/channels";
 import {
 	branchFor,
 	CLI_TIMEOUT_SECONDS,

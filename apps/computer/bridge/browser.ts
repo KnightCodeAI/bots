@@ -133,7 +133,7 @@ async function afterStart(user: string, session: Session): Promise<void> {
 		const file = sessionCookiesFile(user);
 		if (!existsSync(file)) return;
 		try {
-			const cookies = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>[];
+			const cookies = JSON.parse(readFileSync(file, "utf8")) as SessionCookie[];
 			if (cookies.length) await send("Storage.setCookies", { cookies });
 		} catch (error) {
 			console.error(`bridge: ${user}'s session cookies were not put back`, error);
@@ -152,8 +152,8 @@ async function connect(url: string): Promise<Connection> {
 		socket.addEventListener("error", () => reject(new Error("DevTools connection failed")), { once: true });
 	});
 	let next = 1;
-	const pending = new Map<number, { resolve: (value: any) => void; reject: (error: Error) => void }>();
-	const listeners = new Map<string, ((params: any) => void)[]>();
+	const pending = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
+	const listeners = new Map<string, ((params: unknown) => void)[]>();
 	socket.addEventListener("message", (event) => {
 		const message = JSON.parse(String(event.data)) as {
 			id?: number;
@@ -162,25 +162,26 @@ async function connect(url: string): Promise<Connection> {
 			method?: string;
 			params?: unknown;
 		};
-		if (message.method) for (const listener of [...(listeners.get(message.method) ?? [])]) listener(message.params ?? {});
+		if (message.method) for (const listener of Array.from(listeners.get(message.method) ?? [])) listener(message.params ?? {});
 		const waiter = message.id === undefined ? undefined : pending.get(message.id);
 		if (!waiter) return;
 		pending.delete(message.id!);
 		if (message.error) waiter.reject(new Error(message.error.message));
 		else waiter.resolve(message.result);
 	});
-	const send = (method: string, params: object = {}) =>
-		new Promise<any>((resolve, reject) => {
+	// Chrome's reply is trusted to have the shape its protocol declares for the command.
+	const send: Send = (method, params) =>
+		new Promise((resolve, reject) => {
 			const id = next++;
-			pending.set(id, { resolve, reject });
-			socket.send(JSON.stringify({ id, method, params }));
+			pending.set(id, { resolve: resolve as (value: unknown) => void, reject });
+			socket.send(JSON.stringify({ id, method, params: params ?? {} }));
 		});
 	socket.addEventListener("close", () => {
 		for (const waiter of pending.values()) waiter.reject(new Error("DevTools connection closed"));
 		pending.clear();
 	});
 	const on: On = (method, handler) => {
-		listeners.set(method, [...(listeners.get(method) ?? []), handler]);
+		listeners.set(method, [...(listeners.get(method) ?? []), handler as (params: unknown) => void]);
 		return () => listeners.set(method, (listeners.get(method) ?? []).filter((item) => item !== handler));
 	};
 	return { url, socket, send, on };
@@ -207,7 +208,7 @@ async function pageSession(user: string, target: string): Promise<Connection> {
 	});
 	watchDialogs(connection.on, user);
 	void connection.send("Page.enable").catch(() => undefined);
-	connection.on("Fetch.requestPaused", (params: { requestId: string; request: { url: string; headers: Record<string, string> } }) => {
+	connection.on("Fetch.requestPaused", (params) => {
 		const header = httpSignIns.get(user)?.get(originOf(params.request.url));
 		void connection
 			.send("Fetch.continueRequest", {
@@ -220,8 +221,8 @@ async function pageSession(user: string, target: string): Promise<Connection> {
 	});
 	connection.on(
 		"Fetch.authRequired",
-		(params: { requestId: string; request: { url: string }; authChallenge: { source?: string; realm?: string } }) => {
-			const respond = (authChallengeResponse: object) =>
+		(params) => {
+			const respond = (authChallengeResponse: { response: "Default" | "CancelAuth" | "ProvideCredentials" }) =>
 				connection.send("Fetch.continueWithAuth", { requestId: params.requestId, authChallengeResponse }).catch(() => undefined);
 			if (params.authChallenge.source === "Proxy") return void respond({ response: "Default" });
 			const origin = originOf(params.request.url);
@@ -432,15 +433,47 @@ export async function quiesceBrowsers(sessions: Session[]): Promise<void> {
 	);
 }
 
-export function sessionCookies(cookies: readonly Record<string, unknown>[]): Record<string, unknown>[] {
-	const kept = ["name", "value", "domain", "path", "secure", "httpOnly", "sameSite", "priority", "sourceScheme", "sourcePort", "partitionKey"];
+export type SessionCookie = {
+	name: string;
+	value: string;
+	domain?: string;
+	path?: string;
+	secure?: boolean;
+	httpOnly?: boolean;
+	sameSite?: "Strict" | "Lax" | "None";
+	priority?: "Low" | "Medium" | "High";
+	sourceScheme?: "Unset" | "NonSecure" | "Secure";
+	sourcePort?: number;
+	partitionKey?: { topLevelSite: string; hasCrossSiteAncestor: boolean };
+};
+
+const KEPT_COOKIE_FIELDS = [
+	"name",
+	"value",
+	"domain",
+	"path",
+	"secure",
+	"httpOnly",
+	"sameSite",
+	"priority",
+	"sourceScheme",
+	"sourcePort",
+	"partitionKey",
+] as const satisfies readonly (keyof SessionCookie)[];
+
+export function sessionCookies(cookies: readonly (SessionCookie & { session: boolean })[]): SessionCookie[] {
 	return cookies
-		.filter((cookie) => cookie.session === true)
-		.map((cookie) => Object.fromEntries(kept.filter((key) => cookie[key] !== undefined).map((key) => [key, cookie[key]])));
+		.filter((cookie) => cookie.session)
+		.map(
+			(cookie) =>
+				Object.fromEntries(
+					KEPT_COOKIE_FIELDS.filter((key) => cookie[key] !== undefined).map((key) => [key, cookie[key]]),
+				) as SessionCookie,
+		);
 }
 
 async function keepSessionCookies(user: string, send: Send): Promise<void> {
-	const { cookies } = (await send("Storage.getCookies")) as { cookies: Record<string, unknown>[] };
+	const { cookies } = await send("Storage.getCookies");
 	const kept = sessionCookies(cookies);
 	if (kept.length === 0) return;
 	const file = sessionCookiesFile(user);

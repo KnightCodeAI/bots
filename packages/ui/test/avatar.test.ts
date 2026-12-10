@@ -2,9 +2,9 @@ import { AVATAR_SHAPES, type ComputerState, type ConversationView } from "@bots/
 import { expect, it } from "vitest";
 import { botState, computerState, threadState } from "../src/primitives/avatar/BotAvatar.tsx";
 import { SHAPE_BODIES } from "../src/primitives/avatar/BotAvatarView.tsx";
-import { createEngine } from "../src/primitives/avatar/motion.ts";
-import { renderSvg } from "../src/primitives/avatar/render.ts";
-import { AVATAR_STATES, bridgeState, createSequencer } from "../src/primitives/avatar/sequencer.ts";
+import { createEngine } from "../src/framework/avatar/motion.ts";
+import { renderSvg } from "../src/framework/avatar/render.ts";
+import { AVATAR_STATES, bridgeState, createSequencer } from "../src/framework/avatar/sequencer.ts";
 
 function render(shape: (typeof AVATAR_SHAPES)[number], state: (typeof AVATAR_STATES)[number], seconds: number): string {
 	const engine = createEngine({ body: SHAPE_BODIES[shape] });

@@ -1,3 +1,4 @@
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { viewParam } from "./routes.ts";
 
 type Listener = (text: string) => void;
@@ -47,4 +48,12 @@ export function takeDraftFor(botId: string | undefined): string | undefined {
 export function onShareSent(listener: Listener): () => void {
 	listeners.add(listener);
 	return () => listeners.delete(listener);
+}
+
+export function useShareSent(listener: Listener): void {
+	const latest = useRef(listener);
+	useLayoutEffect(() => {
+		latest.current = listener;
+	});
+	useEffect(() => onShareSent((botId) => latest.current(botId)), []);
 }

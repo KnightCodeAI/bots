@@ -1,4 +1,5 @@
-import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type RefObject, useRef, useState } from "react";
+import { useLayoutMeasure, useUnmount } from "../../framework/hooks.ts";
 
 export interface HistoryMessage {
 	id: string;
@@ -81,72 +82,80 @@ function fly(
 	return flights.then(() => delete list.dataset.flying);
 }
 
+function scrollBy(box: HTMLElement, delta: number): void {
+	box.scrollTop += delta;
+}
+
+function giveBack(emptied: Set<HTMLElement>): void {
+	for (const home of emptied) home.style.visibility = "";
+	emptied.clear();
+}
+
 export function ChatHistory({ open, messages, scroller, color, onClose }: ChatHistoryProps) {
 	const [shown, setShown] = useState(open);
 	const [closing, setClosing] = useState(false);
 	const list = useRef<HTMLOListElement>(null);
 	const emptied = useRef(new Set<HTMLElement>());
-	useEffect(
-		() => () => {
-			for (const home of emptied.current) home.style.visibility = "";
-			emptied.current.clear();
+	useUnmount(() => giveBack(emptied.current));
+
+	if (open && (!shown || closing)) {
+		setShown(true);
+		setClosing(false);
+	} else if (!open && shown && !closing) setClosing(true);
+
+	useLayoutMeasure(
+		list,
+		(stack) => {
+			if (!shown || closing || !scroller.current) return;
+			const composer = scroller.current.parentElement?.querySelector<HTMLElement>(
+				'[data-ref="composer-dock"] .kb-composer',
+			);
+			if (composer) {
+				const gap = scroller.current.getBoundingClientRect().bottom - composer.getBoundingClientRect().top;
+				stack.style.setProperty("--kb-history-composer", `${Math.max(0, gap)}px`);
+			}
+			stack.scrollTop = stack.scrollHeight;
+			void fly(stack, scroller.current, "in", emptied.current);
+			stack.querySelector<HTMLButtonElement>("li:last-child button")?.focus({ preventScroll: true });
 		},
-		[],
+		[shown, closing, scroller],
 	);
 
-	useLayoutEffect(() => {
-		if (open) {
-			setShown(true);
-			setClosing(false);
-		} else if (shown) setClosing(true);
-	}, [open, shown]);
+	useLayoutMeasure(
+		scroller,
+		(el) => {
+			el.inert = shown && !closing;
+			return () => {
+				el.inert = false;
+			};
+		},
+		[shown, closing],
+	);
 
-	useLayoutEffect(() => {
-		if (!shown || closing || !list.current || !scroller.current) return;
-		const composer = scroller.current.parentElement?.querySelector<HTMLElement>(
-			'[data-ref="composer-dock"] .kb-composer',
-		);
-		if (composer) {
-			const gap = scroller.current.getBoundingClientRect().bottom - composer.getBoundingClientRect().top;
-			list.current.style.setProperty("--kb-history-composer", `${Math.max(0, gap)}px`);
-		}
-		list.current.scrollTop = list.current.scrollHeight;
-		void fly(list.current, scroller.current, "in", emptied.current);
-		list.current.querySelector<HTMLButtonElement>("li:last-child button")?.focus({ preventScroll: true });
-	}, [shown, closing, scroller]);
-
-	useEffect(() => {
-		const el = scroller.current;
-		if (!el) return;
-		el.inert = shown && !closing;
-		return () => {
-			el.inert = false;
-		};
-	}, [shown, closing, scroller]);
-
-	useLayoutEffect(() => {
-		if (!closing || !list.current || !scroller.current) return;
-		let live = true;
-		void fly(list.current, scroller.current, "out", emptied.current).then(() => {
-			for (const home of emptied.current) home.style.visibility = "";
-			emptied.current.clear();
-			if (!live) return;
-			setShown(false);
-			setClosing(false);
-		});
-		return () => {
-			live = false;
-		};
-	}, [closing, scroller]);
+	useLayoutMeasure(
+		list,
+		(stack) => {
+			if (!closing || !scroller.current) return;
+			let live = true;
+			void fly(stack, scroller.current, "out", emptied.current).then(() => {
+				giveBack(emptied.current);
+				if (!live) return;
+				setShown(false);
+				setClosing(false);
+			});
+			return () => {
+				live = false;
+			};
+		},
+		[closing, scroller],
+	);
 
 	if (!shown) return null;
 
 	const pick = (id: string) => {
 		const el = scroller.current;
 		const target = el?.querySelector<HTMLElement>(`[data-entry="${CSS.escape(id)}"]`);
-		if (el && target) {
-			el.scrollTop += target.getBoundingClientRect().top - el.getBoundingClientRect().top - PICK_TOP;
-		}
+		if (el && target) scrollBy(el, target.getBoundingClientRect().top - el.getBoundingClientRect().top - PICK_TOP);
 		onClose();
 	};
 

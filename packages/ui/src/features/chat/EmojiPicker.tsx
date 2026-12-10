@@ -1,5 +1,6 @@
 import { Search } from "../../primitives/icons/index.ts";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { usePromise, useLayoutMeasure } from "../../framework/hooks.ts";
 
 interface Emoji {
 	unicode: string;
@@ -41,19 +42,14 @@ export interface EmojiPickerProps {
 	onPin: (emoji: string) => void;
 }
 
+const NO_SECTIONS: Section[] = [];
+
 export function EmojiPicker({ onPick, onPin }: EmojiPickerProps) {
-	const [sections, setSections] = useState<Section[]>([]);
+	const sections = usePromise(loadSections, []).data ?? NO_SECTIONS;
 	const [query, setQuery] = useState("");
 	const [active, setActive] = useState<Emoji>();
 	const search = useRef<HTMLInputElement>(null);
-	useEffect(() => {
-		let live = true;
-		void loadSections().then((all) => live && setSections(all));
-		return () => {
-			live = false;
-		};
-	}, []);
-	useEffect(() => search.current?.focus(), []);
+	useLayoutMeasure(search, (field) => field.focus(), []);
 	const shown = useMemo(() => {
 		const needle = query.trim().toLowerCase();
 		if (!needle) return sections;

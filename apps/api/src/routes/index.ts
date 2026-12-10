@@ -1,6 +1,6 @@
 import type { Bot, RouteName, RouteRequest, RouteResponse, SignInState } from "@bots/protocol";
 import { onboarding, readAccount, updateAccount, AccountState, listSecurityEvents, recordSecurityEvent } from "@bots/core/account";
-import { type BotInboxConfig, type BotsVoice, type LiveCalls, resolveInboxItem, setPaused, wakeBot, wakeRun } from "@bots/adapters";
+import { type BotInboxConfig, type BotsVoice, type LiveCalls, resolveInboxItem, setPaused } from "@bots/adapters";
 import { claimHandle, issueTicket, listDevices, type Principal, signOutDevices } from "@bots/core/auth";
 import { ApiKeyError, createApiKey, listApiKeys, listApiTasks, revokeApiKey } from "@bots/core/api";
 import {
@@ -10,6 +10,7 @@ import {
 	instructionVersions,
 	listBots,
 	managedBotIds,
+	meta,
 	setManagedBots,
 	SettingsStore,
 	listModels,
@@ -38,7 +39,7 @@ import {
 } from "@bots/core/vault";
 import { listGroups } from "@bots/core/groups";
 import { RoutineStore } from "@bots/core/routines";
-import { addHostEntry, COMPUTER_DENIED_NOTE, historyPage, routineConversation, viewOfFrames } from "@bots/core/threads";
+import { COMPUTER_DENIED_NOTE, historyPage, routineConversation, sinceCleared, viewOfFrames } from "@bots/core/threads";
 import { answerClientApproval, approvalSettings, botApprovals, clientApproval, type GateContext, getApproval, replayRule, updateApprovalSettings } from "@bots/core/approvals";
 import {
 	deleteFile,
@@ -55,7 +56,7 @@ import {
 } from "@bots/core/files";
 import { appendAccountEvent, framesSince } from "@bots/db";
 import type { Database, Sql } from "@bots/ports";
-import { TEMPLATES } from "@bots/ui/templates";
+import { TEMPLATES } from "@bots/protocol/templates";
 import type pg from "pg";
 import { CHANNEL_HANDLERS, type ChannelRoutes } from "./channel.ts";
 import { GROUP_HANDLERS } from "./group.ts";
@@ -458,10 +459,18 @@ export const HANDLERS: Handlers = {
 	listTemplates: async () => ({ templates: TEMPLATES }),
 
 	getHistory: async (deps, principal, { botId, before, limit, routineId }) => {
-		await botCall(() => inAccount(deps, principal, (sql) => ownedBot(sql, botId)));
+		const cleared = await botCall(() =>
+			inAccount(deps, principal, async (sql) => {
+				await ownedBot(sql, botId);
+				return meta(sql, botId, "cleared_at");
+			}),
+		);
 		const routine = routineId ? await inAccount(deps, principal, (sql) => new RoutineStore(sql, principal.accountId, botId).get(routineId)) : undefined;
 		if (routineId && !routine) throw notFound(`routine ${routineId}`);
-		const view = viewOfFrames(await framesSince(deps.pool, principal.accountId, botId, undefined));
+		const view = sinceCleared(
+			viewOfFrames(await framesSince(deps.pool, principal.accountId, botId, undefined)),
+			cleared ? Number(cleared) : undefined,
+		);
 		return historyPage(routine ? routineConversation(view, routine) : view, before, limit);
 	},
 

@@ -1,10 +1,11 @@
 import type { FileRef } from "@bots/protocol";
 import { Download, FileText, ImageIcon } from "../../primitives/icons/index.ts";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button } from "../../primitives/Button.tsx";
 import { Dialog } from "../../primitives/Dialog.tsx";
 import { useStore } from "../../client/store.ts";
 import { InlineImage, useFileUrl } from "./ImageView.tsx";
+import { usePromise } from "../../framework/hooks.ts";
 
 export function FileList({ files, caption }: { files: FileRef[]; caption?: string }) {
 	const [open, setOpen] = useState<FileRef>();
@@ -65,24 +66,15 @@ export function InlineAudio({ file }: { file: FileRef }) {
 
 export function FilePreview({ file, onClose }: { file: FileRef; onClose: () => void }) {
 	const store = useStore();
-	const [url, setUrl] = useState<string>();
-	const [text, setText] = useState<string>();
-	useEffect(() => {
-		let live = true;
-		void store.api.getFile({ id: file.id }).then(async (result) => {
-			if (!live) return;
-			setUrl(result.url);
-			if (file.mime.startsWith("text/") || file.mime === "application/json") {
-				const body = await fetch(result.url)
-					.then((r) => (r.ok ? r.text() : undefined))
-					.catch(() => undefined);
-				if (live) setText(body);
-			}
-		});
-		return () => {
-			live = false;
-		};
-	}, [store, file]);
+	const url = usePromise(() => store.api.getFile({ id: file.id }), [store, file]).data?.url;
+	const isText = file.mime.startsWith("text/") || file.mime === "application/json";
+	const { data: text } = usePromise(
+		(signal) =>
+			fetch(url!, { signal })
+				.then((r) => (r.ok ? r.text() : undefined))
+				.catch(() => undefined),
+		url && isText ? [url] : null,
+	);
 	return (
 		<Dialog
 			open

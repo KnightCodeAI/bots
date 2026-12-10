@@ -4,8 +4,8 @@ import { createProvider, type MutableModels, type Provider } from "@knightcode/a
 import { builtinModels } from "@knightcode/ai/providers/all";
 import { affordable } from "./affordable.ts";
 import type { ModelOption, ProviderConnection } from "@bots/protocol";
-import { providerFields } from "../vault/provider-fields.ts";
-import { hasWebSignIn } from "../vault/sign-in.ts";
+import { providerFields } from "./provider-fields.ts";
+import { hasWebSignIn } from "./provider-sign-in.ts";
 
 export interface ModelsConfig {
 	devModel?: { url: string; ids: readonly string[]; vision?: boolean };

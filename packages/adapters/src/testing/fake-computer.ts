@@ -411,7 +411,7 @@ export class FakeComputerProvider implements ComputerProvider {
 				downloads: [...this.files.keys()].filter((path) => path.startsWith(`/home/${botUser}/Downloads/`)),
 			};
 		const pointer =
-			request.action === "act" && (/click$/.test(request.do) || request.do === "hover")
+			request.action === "act" && (request.do.endsWith("click") || request.do === "hover")
 				? { pointer: { x: Number(request.ref) || 0, y: 100 } }
 				: {};
 		return { url, title: url === "https://shop.example/checkout" ? "Checkout" : new URL(url).host, ...pointer };

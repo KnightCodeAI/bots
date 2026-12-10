@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { unconfirmedSends } from "../src/features/chat/ChatView.tsx";
+import { unconfirmedSends } from "../src/features/chat/Thread.tsx";
 
 const row = (id: string) => ({ id, text: id, at: 0 });
 const msgs = (...ids: string[]) => ids.map((id) => ({ id }));

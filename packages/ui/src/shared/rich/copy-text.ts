@@ -36,7 +36,7 @@ export function tableCsv(table: Tokens.Table): string {
 }
 
 function csvCell(text: string): string {
-	const safe = /^[=+@\t\r]/.test(text) || (/^-/.test(text) && !/^-\d[\d.,]*%?$/.test(text)) ? `'${text}` : text;
+	const safe = /^[=+@\t\r]/.test(text) || (text.startsWith("-") && !/^-\d[\d.,]*%?$/.test(text)) ? `'${text}` : text;
 	return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 

@@ -6,7 +6,10 @@ import {
 	decideComputerAction,
 	decideSite,
 	decideWhy,
+	NOTE_REVIEW_INSTRUCTIONS,
+	noteReviewInput,
 	parseVerdict,
+	quoteFound,
 	REVIEW_INSTRUCTIONS,
 	reviewInput,
 	RULES_INSTRUCTIONS,
@@ -17,7 +20,6 @@ import {
 	type Verdict,
 } from "@bots/core/approvals";
 import { approvalReply } from "@bots/core/channels";
-import { NOTE_REVIEW_INSTRUCTIONS, noteReviewInput, quoteFound } from "@bots/core/memory";
 import type { Llm } from "../judge.ts";
 import { DECISION_CASES, type DecisionCase, type DecisionKind, type Expected } from "./cases.ts";
 import { REFERENCE_CASES, REFERENCE_UNCOVERED, type UncoveredCase } from "./reference-cases.ts";

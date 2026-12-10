@@ -1,5 +1,6 @@
+export { APPROVAL_TTL_MS } from "../inbox/inbox.ts";
+export { foldQuote, NOTE_REVIEW_INSTRUCTIONS, noteReviewInput, quoteFound } from "./note-review.ts";
 export {
-	APPROVAL_TTL_MS,
 	botApprovals,
 	clientApproval,
 	type ConsumeResult,

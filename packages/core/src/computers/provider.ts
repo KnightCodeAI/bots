@@ -46,7 +46,7 @@ export interface ComputerProvider {
 
 export async function botUserFor(botId: string): Promise<string> {
 	const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(botId)));
-	return `bot_${[...digest.slice(0, 8)].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
+	return `bot_${Array.from(digest.subarray(0, 8), (b) => b.toString(16).padStart(2, "0")).join("")}`;
 }
 
 export const chromeProfileDir = (botUser: string) => `/home/${botUser}/.config/chromium`;

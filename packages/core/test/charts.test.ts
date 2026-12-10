@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { abilitiesText } from "../src/bots/agent.ts";
+import { abilitiesText } from "../src/agent/agent.ts";
 import { chartSvg, chartText, drawable, extractCharts, parseChart } from "../src/channels/chart-svg.ts";
 
 const bar = {
@@ -64,11 +64,6 @@ it("draws only text the fonts hold, and never lets a label become markup", () =>
 		/NaN|Infinity/,
 	);
 });
-
-const size = (png: Uint8Array) => {
-	const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
-	return { signature: [...png.subarray(0, 4)], width: view.getUint32(16), height: view.getUint32(20) };
-};
 
 it("tells the bot the chart block's shape, and that shape is one the app draws", () => {
 	const line = abilitiesText(false)

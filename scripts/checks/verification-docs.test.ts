@@ -46,7 +46,7 @@ test("every repository file the skill cites exists", () => {
 	assert.deepEqual(missing, [], "Cited files that do not exist");
 });
 
-test("every UI feature folder is mapped or listed as not mapped yet, with a reason", () => {
+test("every UI feature folder links the feature files that verify it", () => {
 	const featuresDir = join(skill, "features");
 	const index = readFileSync(join(featuresDir, "README.md"), "utf8");
 	const section = index.split(/^## UI feature folders$/m)[1]?.split(/^## /m)[0];
@@ -66,10 +66,10 @@ test("every UI feature folder is mapped or listed as not mapped yet, with a reas
 	const linked = new Set<string>();
 	for (const [name, rest] of entries) {
 		const links = [...rest.matchAll(/\]\(([\w-]+\.md)\)/g)].map((match) => match[1]);
-		if (links.length === 0) {
-			assert.match(rest, /^not mapped yet: \S.{8,}/, `${name}: link its feature files or say why it is not mapped yet`);
-			continue;
-		}
+		assert.ok(
+			links.length > 0,
+			`${name}: write its feature file (see "Feature file contract" in features/README.md), drive its journey, and link it here`,
+		);
 		for (const link of links) {
 			assert.ok(existsSync(join(featuresDir, link)), `${name} links ${link}, which does not exist`);
 			linked.add(link);

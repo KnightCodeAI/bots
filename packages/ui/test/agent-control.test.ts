@@ -10,7 +10,7 @@ import {
 	TRAIL_POINTS,
 	Trail,
 	Tween,
-} from "../src/features/computer/agent-effect.ts";
+} from "../src/framework/agent-effect.ts";
 import { stepScreen } from "../src/client/cursor.ts";
 
 const item = (over: Partial<InboxItem>): InboxItem => ({

@@ -157,7 +157,7 @@ describe.skipIf(!testServerUrl)("skills", () => {
 			},
 			exec: async (command: string[]) => {
 				commands.push(command);
-				if (command[0] === "rm") for (const path of [...files.keys()]) if (path.startsWith(`${command[2]}/`)) files.delete(path);
+				if (command[0] === "rm") for (const path of files.keys()) if (path.startsWith(`${command[2]}/`)) files.delete(path);
 				return { ok: true, value: { exitCode: 0 } };
 			},
 		};

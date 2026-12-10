@@ -1,11 +1,13 @@
 import type { Bot, CatalogEntry, Routine } from "@bots/protocol";
-import { type CSSProperties, type KeyboardEvent, useEffect, useState } from "react";
+import { type CSSProperties, type KeyboardEvent } from "react";
 import { BotAvatar } from "../../primitives/avatar/BotAvatar.tsx";
 import { AppTile } from "../../primitives/browser.tsx";
 import { ArrowUp, CalendarClock, Monitor, Plus, X } from "../../primitives/icons/index.ts";
 import { triggerWords } from "../../framework/schedule-words.ts";
 import { navigate } from "../../framework/routes.ts";
 import { useResource } from "../../client/store.ts";
+import { useDerivedState, usePromise } from "../../framework/hooks.ts";
+import { delay } from "../../framework/time.ts";
 
 export function firstTasks(bot: Pick<Bot, "starters" | "computerAccess">): string[] {
 	if (bot.starters?.length) return bot.starters;
@@ -74,20 +76,11 @@ export function BotIntro({
 	const { data: catalog } = useResource("catalog", (api) => api.listCatalog({}));
 	const { data: routineList } = useResource(`routines:${bot.id}`, (api) => api.listRoutines({ botId: bot.id }));
 	const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-	const [typed, setTyped] = useState(still);
-	useEffect(() => {
-		if (still) return;
-		setTyped(false);
-		const timer = window.setTimeout(() => setTyped(true), TYPING_MS);
-		return () => window.clearTimeout(timer);
-	}, [bot.id, still]);
+	const [typed, setTyped] = useDerivedState(still, [bot.id, still]);
+	usePromise((signal) => delay(TYPING_MS, signal).then(() => setTyped(true)), still ? null : [bot.id]);
 
-	const [closed, setClosed] = useState(() => wasClosed(bot.id));
-	const [askedOther, setAskedOther] = useState(false);
-	useEffect(() => {
-		setClosed(wasClosed(bot.id));
-		setAskedOther(false);
-	}, [bot.id]);
+	const [closed, setClosed] = useDerivedState(wasClosed(bot.id), [bot.id]);
+	const [askedOther, setAskedOther] = useDerivedState(false, [bot.id]);
 	const offer = onSetup !== undefined && blankBot(bot) && !closed;
 	const kit = introKit(bot, catalog?.entries ?? [], routineList?.routines ?? []);
 	const tasks = onPick && !bot.archived && !offer ? firstTasks(bot) : [];

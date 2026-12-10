@@ -1,7 +1,7 @@
 import { ChevronDown } from "./icons/index.ts";
 import { Select as SelectPrimitive } from "radix-ui";
 import { cx } from "./cx.ts";
-import { useLayer } from "./layer.tsx";
+import { useLayer } from "../framework/layer.tsx";
 
 export interface SelectOption {
 	value: string;
@@ -16,9 +16,19 @@ export interface SelectProps {
 	className?: string;
 	disabled?: boolean;
 	dataRef?: string;
+	onCloseAutoFocus?: (event: Event) => void;
 }
 
-export function Select({ value, onValueChange, options, label, className, disabled, dataRef }: SelectProps) {
+export function Select({
+	value,
+	onValueChange,
+	options,
+	label,
+	className,
+	disabled,
+	dataRef,
+	onCloseAutoFocus,
+}: SelectProps) {
 	const layer = useLayer();
 	return (
 		<SelectPrimitive.Root value={value} onValueChange={onValueChange} disabled={disabled}>
@@ -35,6 +45,7 @@ export function Select({ value, onValueChange, options, label, className, disabl
 					align="end"
 					sideOffset={4}
 					collisionPadding={8}
+					onCloseAutoFocus={onCloseAutoFocus}
 				>
 					<SelectPrimitive.Viewport className="kb-select__viewport">
 						{options.map((option) => (

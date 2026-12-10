@@ -11,17 +11,17 @@ import {
 	Trash2,
 } from "../primitives/icons/index.ts";
 import { HoverCard } from "radix-ui";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { BotAvatar } from "../primitives/avatar/BotAvatar.tsx";
 import { FilePreview } from "../shared/files/FilePreview.tsx";
 import { ImageLightbox, useFileUrl } from "../shared/files/ImageView.tsx";
 import { formatAge, formatStamp, libraryGroup } from "../framework/time.ts";
-import { SharePopover } from "../features/pages/PageStage.tsx";
+import { SharePopover } from "../shared/pages/PageStage.tsx";
 import { Button } from "../primitives/Button.tsx";
 import { Dialog } from "../primitives/Dialog.tsx";
-import { useLayer } from "../primitives/layer.tsx";
+import { useLayer } from "../framework/layer.tsx";
 import { Menu, MenuItem } from "../primitives/Menu.tsx";
-import { useResource, useStore } from "../client/store.ts";
+import { useResource, useStore, useReloadOnOpen } from "../client/store.ts";
 import { setViewParam } from "../framework/routes.ts";
 
 type Item = { key: string; at: number; pinned: boolean } & ({ page: PageSummary } | { file: FileRef });
@@ -36,10 +36,9 @@ const STEP = 5;
 export function PaneLibrary({ bot }: { bot: Bot }) {
 	const { data: pages } = useResource("pages", (api) => api.listPages({}));
 	const filesKey = `files:${bot.id}:bot-output`;
-	const { data: files, reload } = useResource(filesKey, (api) => api.listFiles({ botId: bot.id, kind: "bot-output" }));
-	useEffect(() => {
-		reload();
-	}, [reload]);
+	const { data: files } = useResource(filesKey, (api) => api.listFiles({ botId: bot.id, kind: "bot-output" }));
+	useReloadOnOpen([filesKey]);
+	const [now] = useState(Date.now);
 	const items: Item[] = [
 		...(pages?.pages ?? [])
 			.filter((page) => page.ownerBotId === bot.id)
@@ -48,7 +47,6 @@ export function PaneLibrary({ bot }: { bot: Bot }) {
 	].sort((a, b) => b.at - a.at);
 	if (pages === undefined || files === undefined) return null;
 	if (items.length === 0) return <p className="kb-pane__empty">Pages, files, and apps this bot makes show up here</p>;
-	const now = Date.now();
 	const groups = [
 		{ key: "pinned", label: "Pinned", items: items.filter((item) => item.pinned) },
 		...GROUPS.map(([key, label]) => ({

@@ -18,7 +18,6 @@ export {
 	siteOf,
 	type StoredNote,
 } from "./notes.ts";
-export { foldQuote, NOTE_REVIEW_INSTRUCTIONS, noteReviewInput, quoteFound } from "./note-review.ts";
 export { OpenWork } from "./open-work.ts";
 export {
 	ageLabel,

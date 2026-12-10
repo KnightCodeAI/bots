@@ -1,7 +1,8 @@
 import type { Bot, PointedElement } from "@bots/protocol";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "../../primitives/Button.tsx";
 import { useStore } from "../../client/store.ts";
+import { useEventListener, useLayoutMeasure, pageWindow } from "../../framework/hooks.ts";
 
 export function elementNoteMessage(element: PointedElement, url: string | undefined, note: string): string {
 	const what = `${element.role}${element.name ? ` “${element.name}”` : ""}`;
@@ -24,19 +25,24 @@ export function PointLayer({ bot, onDone }: { bot: Bot; onDone: () => void }) {
 	const [found, setFound] = useState<Found>();
 	const [note, setNote] = useState("");
 	const card = useRef<HTMLDivElement>(null);
-	useEffect(() => {
-		const key = (event: KeyboardEvent) => {
+	useEventListener<KeyboardEvent>(
+		pageWindow,
+		"keydown",
+		(event) => {
 			if (event.key !== "Escape") return;
 			event.stopPropagation();
 			if (found) setFound(undefined);
 			else onDone();
-		};
-		window.addEventListener("keydown", key, true);
-		return () => window.removeEventListener("keydown", key, true);
-	}, [found, onDone]);
-	useEffect(() => {
-		if (found?.state === "found") card.current?.querySelector("textarea")?.focus();
-	}, [found?.state]);
+		},
+		{ capture: true },
+	);
+	useLayoutMeasure(
+		card,
+		(element) => {
+			if (found?.state === "found") element.querySelector("textarea")?.focus();
+		},
+		[found?.state],
+	);
 	const point = async (event: React.PointerEvent<HTMLElement>) => {
 		const box = event.currentTarget.getBoundingClientRect();
 		const x = (event.clientX - box.left) / box.width;

@@ -63,8 +63,6 @@ const AVATARS = "[data-avatar-box]";
 const HIDE_TEXT = fileURLToPath(new URL("./hide-text.css", import.meta.url));
 const TRANSCRIPT = '[data-ref="transcript"]';
 const PANE = '[data-ref="info-pane"]';
-const TABPANEL = '[data-ref="info-tabpanel"]';
-const SETTINGS_BODY = '[data-ref="settings-body"]';
 const SETTINGS_LAYER = ".kb-layer:popover-open";
 const CONNECT_CARD = '[data-card="connect-app"]';
 

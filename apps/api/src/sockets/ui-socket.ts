@@ -171,8 +171,8 @@ export function uiSocket(socket: ServerSocket, dependencies: UiSocketDependencie
 			}
 		},
 		closed(): void {
-			for (const botId of [...watched.keys()]) unwatch(botId);
-			for (const groupId of [...groups.keys()]) unwatchGroup(groupId);
+			for (const botId of watched.keys()) unwatch(botId);
+			for (const groupId of groups.keys()) unwatchGroup(groupId);
 			dependencies.hub.drop(accountMember);
 		},
 	};

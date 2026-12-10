@@ -47,7 +47,7 @@ export class SocketHub {
 	}
 
 	drop(socket: HubSocket): void {
-		for (const topic of [...(this.#sockets.get(socket) ?? [])]) this.leave(socket, topic);
+		for (const topic of this.#sockets.get(socket) ?? []) this.leave(socket, topic);
 		this.#sockets.delete(socket);
 	}
 

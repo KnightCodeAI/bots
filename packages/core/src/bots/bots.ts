@@ -1,5 +1,5 @@
 import { answerCardsAsText, type Bot, type Section, SITE_RULES_MAX, type SiteRules, siteName } from "@bots/protocol";
-import { capLimits } from "../billing/caps.ts";
+import { capLimits } from "../account/cap-limits.ts";
 import type { Sql } from "@bots/ports";
 import { markOnboarding, readAccount } from "../account/account.ts";
 import { AccountState, type BotFlags, type Sidebar } from "../account/state.ts";

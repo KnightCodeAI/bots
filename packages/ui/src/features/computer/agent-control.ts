@@ -1,8 +1,11 @@
 import type { InboxItem } from "@bots/protocol";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useTimeout } from "../../framework/hooks.ts";
 import type { ScreenStep } from "../../client/cursor.ts";
 
-export type ControlMode = "agent" | "asking" | "user" | "watching";
+import type { ControlMode } from "../../framework/agent-effect.ts";
+
+export type { ControlMode };
 
 export const AGENT_STEP_MS = 90_000;
 
@@ -30,13 +33,13 @@ export function openTakeover(
 }
 
 export function useControlMode(input: Omit<ControlInput, "now">): ControlMode {
-	const [, setTick] = useState(0);
-	const mode = controlMode({ ...input, now: performance.now() });
+	const [checked, setChecked] = useState(() => performance.now());
+	const now = Math.max(checked, input.step?.at ?? 0);
+	const mode = controlMode({ ...input, now });
 	const staleAt = input.step ? input.step.at + AGENT_STEP_MS : undefined;
-	useEffect(() => {
-		if (mode !== "agent" || staleAt === undefined) return;
-		const timer = setTimeout(() => setTick((tick) => tick + 1), Math.max(0, staleAt - performance.now()) + 50);
-		return () => clearTimeout(timer);
-	}, [mode, staleAt]);
+	useTimeout(
+		() => setChecked(performance.now()),
+		mode === "agent" && staleAt !== undefined ? Math.max(0, staleAt - now) + 50 : null,
+	);
 	return mode;
 }

@@ -12,6 +12,10 @@ type Diagnostic = {
 };
 type Counts = Record<string, Record<string, number>>;
 
+const UNBASELINED = ["bots(", "react(", "react-hooks("];
+const RATCHETED = new Set(["bots(no-comments)"]);
+const unbaselined = (rule: string) => !RATCHETED.has(rule) && UNBASELINED.some((prefix) => rule.startsWith(prefix));
+
 const root = join(import.meta.dirname, "..", "..");
 const baselinePath = join(import.meta.dirname, "lint-baseline.json");
 const oxlint = join(dirname(createRequire(import.meta.url).resolve("oxlint/package.json")), "bin", "oxlint");
@@ -46,7 +50,14 @@ const sorted = (counts: Counts): Counts =>
 const write = (counts: Counts) => writeFileSync(baselinePath, `${JSON.stringify(sorted(counts), null, "\t")}\n`);
 
 if (process.argv.includes("--freeze")) {
-	write(current);
+	write(
+		Object.fromEntries(
+			Object.entries(current).map(([file, rules]) => [
+				file,
+				Object.fromEntries(Object.entries(rules).filter(([rule]) => !unbaselined(rule))),
+			]),
+		),
+	);
 	console.log(`Baseline frozen: ${diagnostics.length} findings in ${Object.keys(current).length} files.`);
 	process.exit(0);
 }
@@ -68,7 +79,20 @@ function renames(): Map<string, string> {
 
 const baseline: Counts = {};
 const moved = renames();
-for (const [file, rules] of Object.entries(JSON.parse(readFileSync(baselinePath, "utf8")) as Counts)) {
+const frozen = JSON.parse(readFileSync(baselinePath, "utf8")) as Counts;
+const smuggled = Object.entries(frozen).flatMap(([file, rules]) =>
+	Object.keys(rules)
+		.filter(unbaselined)
+		.map((rule) => `${file}: ${rule}`),
+);
+if (smuggled.length > 0) {
+	console.error(
+		`The baseline holds findings of rules it never takes (${UNBASELINED.join(", ")}). Remove them from ` +
+			`scripts/checks/lint-baseline.json and fix the code; each rule's message says how.\n${smuggled.join("\n")}`,
+	);
+	process.exit(1);
+}
+for (const [file, rules] of Object.entries(frozen)) {
 	const target = moved.get(file) ?? file;
 	const into = (baseline[target] ??= {});
 	for (const [rule, count] of Object.entries(rules)) into[rule] = (into[rule] ?? 0) + count;

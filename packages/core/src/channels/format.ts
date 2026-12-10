@@ -46,6 +46,7 @@ function shelter(markdown: string, block: (lang: string, code: string) => string
 		.replace(/`([^`\n]+)`/g, (_match, code: string) => keep(span(code)));
 	return {
 		text,
+		// oxlint-disable-next-line no-control-regex -- U+0000 marks a kept block because no message text contains it
 		restore: (out: string) => out.replace(/\u0000(\d+)\u0000/g, (_match, index: string) => kept[Number(index)]!),
 	};
 }
@@ -105,4 +106,14 @@ export function speakerLine(name: string, markdown: string): string {
 	if (!markdown.trim()) return markdown;
 	const block = /^\s*(?:#|```|[-*+] |\d+[.)] |>|\|)/.test(markdown);
 	return `**${name}:**${block ? "\n" : " "}${markdown.trimStart()}`;
+}
+
+export function toWhatsApp(markdown: string): string {
+	return markdown
+		.replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1 ($2)")
+		.replace(/\*\*([^*]+)\*\*/g, "*$1*")
+		.replace(/__([^_]+)__/g, "*$1*")
+		.replace(/~~([^~]+)~~/g, "~$1~")
+		.replace(/^#{1,6}\s+(.+)$/gm, "*$1*")
+		.replace(/^\s*[-*]\s+/gm, "• ");
 }

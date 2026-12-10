@@ -1,4 +1,3 @@
-import type { CodemodeTool, InlineCodemodeSandbox } from "@knightcode/codemode/portable";
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import { END_TURN } from "../actions/action-tools.ts";
 import { obj, str } from "@knightcode/schema";
@@ -8,6 +7,21 @@ export const BROWSER_RUN_MS = 120_000;
 const RUN_OUTPUT_CHARS = 12_000;
 
 export const BROWSER_RUN_DESCRIPTION = `Run a short JavaScript program that drives your browser in one call: a known sequence (search, open a result, read it) or a loop (page through results, collect rows). The code is the body of an async function with a page object; there is no network, files or timers. Each page call returns the page as text, as the tool would: await page.open(url), page.view(), page.read({offset?, selector?}), page.click(ref), page.doubleClick(ref), page.type(ref, text), page.press(ref, key), page.select(ref, value), page.check(ref), page.uncheck(ref), page.hover(ref), page.drag(ref, toRef), page.scroll("down"|"up"), page.fill(ref, vaultItem, field), page.wait({text?, url?, ms?}), page.evaluate(expression), page.back(), page.tabs(), page.switchTab(id), page.newTab(url). await page.find(name) gives the ref of the element in the latest view whose name contains name (or null). A failed step throws; steps before it stay done. Log with console.log; return a value to get only it, or nothing to get the final page. At most ${BROWSER_RUN_STEPS} page calls and ${BROWSER_RUN_MS / 1000} s.`;
+
+export interface PageFunction {
+	name: string;
+	spread: boolean;
+	execute(args: unknown): Promise<unknown> | unknown;
+}
+
+export type ProgramResult = { output: ({ type: "text"; text: string } | { type: "image" })[] } & (
+	{ ok: true; value: unknown } | { ok: false; error: { message: string } }
+);
+
+export interface ProgramSandbox {
+	execute(script: string, options: { signal: AbortSignal; timeoutMs: number }): Promise<ProgramResult>;
+	close(): Promise<void>;
+}
 
 export type BrowserRunTools = Partial<
 	Record<"browser_navigate" | "browser_snapshot" | "browser_act" | "browser_page", ToolRegistration>
@@ -20,7 +34,7 @@ const textOf = (result: ToolResult) =>
 
 export function browserRunTool(
 	tools: () => BrowserRunTools,
-	sandbox: (globals: CodemodeTool[]) => InlineCodemodeSandbox,
+	sandbox: (globals: PageFunction[]) => ProgramSandbox,
 ): ToolRegistration {
 	return defineTool({
 		name: "browser_run",
@@ -56,12 +70,12 @@ export function browserRunTool(
 			};
 			const act = (doing: string) => (ref: string, extra?: Record<string, unknown>) =>
 				step("browser_act", { ref: String(ref), do: doing, ...extra });
-			const fn = (name: string, run: (args: unknown[]) => Promise<unknown> | unknown, spread = true): CodemodeTool => ({
+			const fn = (name: string, run: (args: unknown[]) => Promise<unknown> | unknown, spread = true): PageFunction => ({
 				name: `page.${name}`,
 				spread,
 				execute: (args) => run(args as unknown[]),
 			});
-			const globals: CodemodeTool[] = [
+			const globals: PageFunction[] = [
 				fn("open", ([url]) => step("browser_navigate", { url: String(url) })),
 				fn("view", () => step("browser_snapshot", {})),
 				fn("read", ([options]) => step("browser_page", { action: "read", ...((options ?? {}) as object) })),

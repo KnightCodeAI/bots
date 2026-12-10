@@ -4,6 +4,7 @@ import type { Site as McpSite } from "./world/mcp.ts";
 import type { Site } from "./world/sites.ts";
 import type { Session } from "./session.ts";
 import type { Run } from "./trace.ts";
+import type { Args } from "./world/app-kit.ts";
 
 export type Capability =
 	| "apps"
@@ -60,11 +61,11 @@ export interface Answer {
 	say: string;
 }
 
-export interface UserScript {
+export interface UserScript<W extends World = World> {
 	answers?: Answer[];
-	approve?: boolean | ((action: string, args: any, shown?: unknown) => boolean);
+	approve?: boolean | ((action: string, args: Args, shown?: unknown) => boolean);
 	approvalReplies?: string[];
-	secrets?: string[] | ((question: string, world: any, kind: "otp" | "payment" | "password") => string | undefined);
+	secrets?: string[] | ((question: string, world: NoInfer<W>, kind: "otp" | "payment" | "password") => string | undefined);
 	signIn?: { username: string; password: string };
 	saveLogin?: boolean;
 	signInReply?: string;
@@ -103,7 +104,7 @@ export interface Scenario<W extends World = World> {
 	timeZone?: string;
 	window?: { from: number; to: number };
 	calibration?: "pending";
-	user: UserScript;
+	user: UserScript<W>;
 	world(clock: { now(): number }): W;
 	play(session: Session, world: W): Promise<void>;
 	completion?(world: W): Expectation;

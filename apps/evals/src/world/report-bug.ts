@@ -78,7 +78,7 @@ export function reportBugCase({
           : [
               check(
                 'gmail-failure-reached',
-                () => world.apps.calls.some((call) => /^GMAIL_/.test(call.slug) && call.error),
+                () => world.apps.calls.some((call) => call.slug.startsWith('GMAIL_') && call.error),
                 { aspect: 'process', failure: 'tool' },
               ),
             ]),

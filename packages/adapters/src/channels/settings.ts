@@ -5,9 +5,11 @@ import {
 	type ChatAppId,
 	notSetUp,
 	speakerLine,
+	DEFAULT_MAIL_DOMAIN,
+	emailSender,
+	type MailConfig,
 } from "@bots/core/channels";
 import { SettingsStore } from "@bots/core/bots";
-import { DEFAULT_MAIL_DOMAIN, emailSender, type MailConfig } from "@bots/core/mail";
 import { accountCredentials } from "@bots/core/vault";
 import type { Database, MailSender } from "@bots/ports";
 import { apiSender } from "./api.ts";

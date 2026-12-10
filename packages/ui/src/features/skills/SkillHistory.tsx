@@ -1,25 +1,21 @@
-import type { Skill, SkillRevision } from "@bots/protocol";
-import { useEffect, useState } from "react";
+import type { Skill } from "@bots/protocol";
+import { useState } from "react";
 import { formatStamp } from "../../framework/time.ts";
 import { Button } from "../../primitives/Button.tsx";
 import { useBots, useStore } from "../../client/store.ts";
+import { usePromise } from "../../framework/hooks.ts";
 
 export function SkillHistory({ skill, onRestored }: { skill: Skill; onRestored: (skill: Skill) => void }) {
 	const store = useStore();
 	const { data: bots } = useBots();
 	const [open, setOpen] = useState(false);
-	const [revisions, setRevisions] = useState<SkillRevision[]>();
 	const [shown, setShown] = useState<number>();
 	const [restoring, setRestoring] = useState<number>();
 	const [loads, setLoads] = useState(0);
-	useEffect(() => {
-		if (!open) return;
-		let live = true;
-		void store.api.listSkillRevisions({ id: skill.id }).then(({ revisions: list }) => live && setRevisions(list));
-		return () => {
-			live = false;
-		};
-	}, [open, skill.id, loads, store]);
+	const revisions = usePromise(
+		() => store.api.listSkillRevisions({ id: skill.id }),
+		open ? [skill.id, loads, store] : null,
+	).data?.revisions;
 	const who = (by: string | undefined) =>
 		by === "owner" ? "you" : (bots?.bots.find((bot) => bot.id === by)?.name ?? (by ? "a bot" : "someone"));
 	const restore = async (version: number) => {

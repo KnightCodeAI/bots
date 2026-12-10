@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { summarize } from './aggregate.ts';
 import { cards, comparisonChart } from './chart.ts';
@@ -356,7 +357,7 @@ export async function main(args: Args) {
       await writeFile(join(root, `${name}.report.html`), comparisonChart(runs));
       console.log(`Rendered ${files.length} images in ${directory}`);
       if (has(args, 'desktop')) {
-        const target = join(process.env.HOME ?? process.env.USERPROFILE ?? '.', 'Desktop', `bots-evals-${name}`);
+        const target = join(homedir(), 'Desktop', `bots-evals-${name}`);
         await mkdir(target, { recursive: true });
         for (const file of files) await copyFile(file, join(target, file.split(/[\\/]/).pop()!));
         console.log(`Copied to ${target}`);

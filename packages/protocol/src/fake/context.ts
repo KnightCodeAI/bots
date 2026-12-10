@@ -1,0 +1,386 @@
+import { AVATAR_SHAPES, type AvatarShape } from "../avatars.ts";
+import type {
+	Approval,
+	Bot,
+	ConversationView,
+	Entry,
+	FileKind,
+	InboxItem,
+	LocalModelServer,
+	ModelRef,
+	Onboarding,
+	Page,
+	PinnedMessage,
+	Run,
+	SavedSteps,
+	Skill,
+	SkillRevision,
+} from "../entities.ts";
+import { type FakeSeed, defaultSeed } from "./seed.ts";
+import { FakeHub, type ThreadKey } from "./socket.ts";
+import { type FakeClock, manualClock } from "./stream.ts";
+import {
+	COMPUTER_TOUR,
+	DEFAULT_REPLY,
+	FakeHttpError,
+	POINTER_PATH,
+	TOUR_STEP_MS,
+	WANTS_COMPUTER,
+	WANTS_SIGN_IN,
+	defined,
+} from "./support.ts";
+
+export function fakeContext(seed: FakeSeed = defaultSeed(), options: { clock?: FakeClock } = {}) {
+	const vars: {
+		counter: number;
+		backupModels: ModelRef[];
+		computerModel: ModelRef | undefined;
+		feed: number | undefined;
+		localServers: LocalModelServer[];
+		codingModel: { provider: string; modelId: string; thinking?: string } | undefined;
+	} = {
+		counter: 0,
+		backupModels: [],
+		computerModel: undefined,
+		feed: undefined,
+		localServers: [],
+		codingModel: undefined,
+	};
+	const state: FakeSeed = structuredClone(seed);
+	for (const managerId of Object.keys(state.managed)) {
+		const manager = state.bots.find((b) => b.id === managerId);
+		if (manager) manager.manager = true;
+	}
+	const clock = options.clock ?? manualClock();
+	const executions = new Map<string, number>();
+	const enrollments = new Map<string, { provider: string; expiresAt: number }>();
+	const pageHistory = new Map<string, Page[]>();
+	const shared = new Map<string, string>();
+	const uploads = new Map<
+		string,
+		{ meta: { name: string; mime: string; kind: FileKind; botId?: string }; size: number; received: Set<number> }
+	>();
+	const newId = (prefix: string) => `${prefix}-${++vars.counter}`;
+	const now = () => clock.now();
+	const exported = (name: string, mime: string, size: number, botId?: string) => {
+		const file = { id: newId("file"), name, mime, size, kind: "bot-output" as const, botId, createdAt: now() };
+		state.files.push(file);
+		return { fileId: file.id };
+	};
+	const skillFiles = new Map<string, Map<string, { content: string; encoding?: "utf8" | "base64" }>>();
+	const pins = new Map<string, PinnedMessage[]>();
+	const savedSteps = new Map<string, SavedSteps[]>();
+	const skillRevisions = new Map<string, SkillRevision[]>();
+	const fileSize = (file: { content: string; encoding?: string }) =>
+		file.encoding === "base64"
+			? Math.floor((file.content.length * 3) / 4) - (file.content.match(/=+$/)?.[0].length ?? 0)
+			: new TextEncoder().encode(file.content).length;
+	const withFiles = (
+		skill: Skill,
+		files: { path: string; content: string; encoding?: "utf8" | "base64" }[] = [],
+	): Skill => {
+		const own = skillFiles.get(skill.id) ?? new Map();
+		for (const file of files) own.set(file.path, { content: file.content, encoding: file.encoding });
+		skillFiles.set(skill.id, own);
+		const list = [...own]
+			.map(([path, file]) => ({ path, size: fileSize(file) }))
+			.sort((a, b) => a.path.localeCompare(b.path));
+		if (list.length) skill.files = list;
+		else delete skill.files;
+		skill.updatedAt = now();
+		return skill;
+	};
+	const hub: FakeHub = new FakeHub(structuredClone(state.threads), {
+		clock,
+		accountId: state.account.id,
+		replyFor: (botId) => state.replies[botId] ?? DEFAULT_REPLY,
+		group: (groupId) => {
+			const group = state.groups.find((g) => g.id === groupId);
+			if (!group) return undefined;
+			const names = Object.fromEntries(state.bots.map((b) => [b.id, b.name]));
+			return { memberIds: group.memberIds, leadId: group.leadId, names };
+		},
+		onRunState: (botId, running, prompt) => {
+			const bot = state.bots.find((b) => b.id === botId);
+			if (!bot) return;
+			bot.status = running ? "working" : "idle";
+			bot.lastActivityAt = now();
+			hub.emit({ kind: "bot", bot });
+			const tour = state.computer.status === "awake" && WANTS_COMPUTER.test(prompt);
+			if (running && state.computer.status === "awake" && !tour)
+				POINTER_PATH.forEach(([x, y, click], index) =>
+					clock.setTimeout(() => hub.emit({ kind: "cursor", botId, x, y, click }), 300 + index * 700),
+				);
+			if (running && tour)
+				COMPUTER_TOUR.forEach((step, index) =>
+					clock.setTimeout(
+						() => {
+							if (bot.status !== "working") return;
+							hub.emit({ kind: "screen-step", botId, label: step.label });
+							if (step.at) {
+								const [x, y, click] = step.at;
+								hub.emit({ kind: "cursor", botId, x, y, click });
+							}
+						},
+						200 + index * TOUR_STEP_MS,
+					),
+				);
+			if (!running && tour && WANTS_SIGN_IN.test(prompt)) {
+				const reason = "Sign in to example.com";
+				const entryId = hub.postCard(botId, { type: "takeover", reason, state: "requested" });
+				const item: InboxItem = {
+					id: `in-${entryId}-${botId}`,
+					kind: "takeover",
+					botId,
+					title: reason,
+					entryId,
+					createdAt: now(),
+					pinned: false,
+					done: false,
+					read: false,
+				};
+				state.inbox.push(item);
+				hub.emit({ kind: "inbox", item });
+				changed(Object.assign(bot, { needsYou: true }));
+			}
+		},
+		computerTime: (_botId, prompt) =>
+			state.computer.status === "awake" && WANTS_COMPUTER.test(prompt) ? COMPUTER_TOUR.length * TOUR_STEP_MS : 0,
+		onAnswered: (entryId) => {
+			for (const item of state.inbox)
+				if (item.entryId === entryId && item.kind === "takeover") {
+					const screens = state.computer.screens.filter((s) => s.botId !== item.botId);
+					state.computer.screens = [...screens, { botId: item.botId, controller: "bot" }];
+					hub.emit({ kind: "computer", state: state.computer });
+				}
+			settleInbox((item) => item.entryId === entryId);
+		},
+	});
+	const threadView = (key: ThreadKey) => hub.view(key);
+	const find = <T extends { id: string }>(list: T[], id: string, what: string): T => {
+		const item = list.find((entry) => entry.id === id);
+		if (!item) throw new FakeHttpError(404, "not_found", `no ${what} ${id}`);
+		return item;
+	};
+	const bot = (id: string) => find(state.bots, id, "bot");
+	const changed = (b: Bot) => {
+		hub.emit({ kind: "bot", bot: b });
+		return b;
+	};
+	function settleInbox(match: (item: InboxItem) => boolean): void {
+		for (const item of state.inbox.filter(match)) {
+			item.done = true;
+			item.read = true;
+			hub.emit({ kind: "inbox", item });
+			const waiting = state.inbox.some(
+				(other) =>
+					other.botId === item.botId && !other.done && (other.kind === "approval" || other.kind === "question"),
+			);
+			const owner = state.bots.find((b) => b.id === item.botId);
+			if (owner && owner.needsYou && !waiting) changed(Object.assign(owner, { needsYou: false }));
+		}
+	}
+	const localModels = () => ({ servers: vars.localServers, desktopOnline: true });
+	const codingSettings = () => ({
+		...(vars.codingModel ? { model: vars.codingModel } : {}),
+		signedIn: ["anthropic"],
+		installUrl: "https://github.com/apps/knightcode-bots/installations/new",
+		githubLinked: true,
+		installations: [
+			{
+				id: "1",
+				account: "ada-test",
+				organization: false,
+				repositories: "selected" as const,
+				manageUrl: "https://github.com/settings/installations/1",
+			},
+		],
+	});
+	function slug(name: string, taken: (candidate: string) => boolean): string {
+		const base =
+			name
+				.toLowerCase()
+				.replace(/[^a-z0-9]+/g, "-")
+				.replace(/^-|-$/g, "") || "bot";
+		let candidate = base;
+		for (let n = 2; taken(candidate); n++) candidate = `${base}-${n}`;
+		return candidate;
+	}
+	function chosenModel(model: Bot["model"] | undefined): Bot["model"] {
+		const chosen = model ?? state.account.defaultModel;
+		if (!chosen) throw new FakeHttpError(400, "model_required", "choose a model for this bot");
+		return chosen;
+	}
+	function makeBot(fields: Partial<Bot> & Pick<Bot, "name" | "model">): Bot {
+		const id = slug(fields.name, (candidate) => state.bots.some((b) => b.id === candidate));
+		const shape: AvatarShape = AVATAR_SHAPES[state.bots.length % AVATAR_SHAPES.length]!;
+		const created: Bot = {
+			id,
+			purpose: "",
+			instructions: "",
+			instructionsVersion: 1,
+			avatar: { shape, color: "blue" },
+			approvals: "default",
+			computerAccess: true,
+			notify: "input",
+			preparation: true,
+			suggestSkills: true,
+			finishCheck: true,
+			showTools: false,
+			appIds: state.catalog.filter((entry) => entry.connection?.status === "connected").map((entry) => entry.id),
+			status: "idle",
+			pinned: false,
+			archived: false,
+			unread: 0,
+			needsYou: false,
+			createdAt: now(),
+			...fields,
+		};
+		state.bots.push(created);
+		state.instructionVersions[id] = [
+			{ version: 1, text: created.instructions, createdAt: now(), author: { kind: "user" } },
+		];
+		return changed(created);
+	}
+	function updateBot(id: string, patch: Partial<Bot>): Bot {
+		const target = bot(id);
+		const fields = defined(patch);
+		if (fields.instructions !== undefined && fields.instructions !== target.instructions) {
+			target.instructionsVersion += 1;
+			(state.instructionVersions[id] ??= []).push({
+				version: target.instructionsVersion,
+				text: fields.instructions,
+				createdAt: now(),
+				author: { kind: "user" },
+			});
+		}
+		return changed(Object.assign(target, fields));
+	}
+	const speechKeys = new Set<string>();
+	function startRun(botId: string, title: string, routineId?: string): Run {
+		const run: Run = {
+			id: newId("run"),
+			botId,
+			routineId,
+			title,
+			startedBy: routineId ? "routine" : "user",
+			status: "running",
+			startedAt: now(),
+		};
+		state.runs.unshift(run);
+		clock.setTimeout(() => {
+			if (run.status !== "running") return;
+			run.status = "succeeded";
+			run.endedAt = now();
+		}, 1_500);
+		return run;
+	}
+	const message = (entry: Entry) => (entry.kind === "message" ? entry : undefined);
+	function settleApproval(approval: Approval, outcome: "allowed" | "denied" | "expired"): void {
+		approval.state = outcome;
+		hub.patchCards(
+			(e) => e.kind === "card" && e.card.type === "approval" && e.card.approval.id === approval.id,
+			(index) => [["s", ["entries", index, "card", "approval", "state"], outcome]],
+		);
+		settleInbox((item) => item.approvalId === approval.id);
+		hub.emit({ kind: "approval", approval });
+	}
+	function expireDue(): void {
+		for (const approval of state.approvals)
+			if (approval.state === "pending" && now() > approval.expiresAt) settleApproval(approval, "expired");
+	}
+	function history(key: ThreadKey, before: string | undefined, limit: number | undefined): ConversationView {
+		const view = threadView(key);
+		const end = before ? view.entries.findIndex((e) => e.id === before) : view.entries.length;
+		const stop = end < 0 ? view.entries.length : end;
+		const start = Math.max(0, stop - (limit ?? 50));
+		return { entries: view.entries.slice(start, stop), running: view.running, hasEarlier: start > 0 };
+	}
+	function react(key: ThreadKey, entryId: string, emoji: string): { ok: true } {
+		const index = threadView(key).entries.findIndex((e) => e.id === entryId);
+		const entry = index < 0 ? undefined : message(threadView(key).entries[index]!);
+		if (!entry) throw new FakeHttpError(404, "not_found", `no message ${entryId}`);
+		const reactions = (entry.reactions ?? []).map((r) => ({ ...r }));
+		const existing = reactions.find((r) => r.emoji === emoji);
+		if (!existing) reactions.push({ emoji, count: 1, mine: true });
+		else if (existing.mine) Object.assign(existing, { count: existing.count - 1, mine: false });
+		else Object.assign(existing, { count: existing.count + 1, mine: true });
+		hub.commit(key, [["s", ["entries", index, "reactions"], reactions.filter((r) => r.count > 0)]]);
+		return { ok: true };
+	}
+	function savePage(page: Page, patch: Partial<Page>): Page {
+		const versions = pageHistory.get(page.id) ?? [];
+		versions.push(structuredClone(page));
+		pageHistory.set(page.id, versions);
+		return Object.assign(page, patch, { version: page.version + 1, updatedAt: now() });
+	}
+	function pageVersion(id: string, version: string): Page {
+		const page = find(state.pages, id, "page");
+		const wanted = Number(version);
+		const found = page.version === wanted ? page : pageHistory.get(id)?.find((p) => p.version === wanted);
+		if (!found) throw new FakeHttpError(404, "not_found", `no version ${version} of ${id}`);
+		return found;
+	}
+	function testRoutineId(routineId: string): string {
+		const routine = find(state.routines, routineId, "routine");
+		return startRun(routine.botId, routine.name, routine.id).id;
+	}
+	function cardEntry(entryId: string): { matterId?: string } | undefined {
+		for (const b of state.bots)
+			for (const entry of threadView(`bot:${b.id}`).entries)
+				if (entry.id === entryId && entry.kind === "card" && entry.card.type === "nudge")
+					return { matterId: entry.card.matterId };
+		return undefined;
+	}
+
+	const markOnboarding = (id: Onboarding["items"][number]["id"]) => {
+		const item = state.onboarding.items.find((candidate) => candidate.id === id);
+		if (item) item.done = true;
+	};
+
+	return {
+		vars,
+		markOnboarding,
+		state,
+		clock,
+		executions,
+		enrollments,
+		pageHistory,
+		shared,
+		uploads,
+		newId,
+		now,
+		exported,
+		skillFiles,
+		pins,
+		savedSteps,
+		skillRevisions,
+		fileSize,
+		withFiles,
+		hub,
+		threadView,
+		find,
+		bot,
+		changed,
+		settleInbox,
+		localModels,
+		codingSettings,
+		slug,
+		chosenModel,
+		makeBot,
+		updateBot,
+		speechKeys,
+		startRun,
+		message,
+		settleApproval,
+		expireDue,
+		history,
+		react,
+		savePage,
+		pageVersion,
+		testRoutineId,
+		cardEntry,
+	};
+}
+
+export type FakeContext = ReturnType<typeof fakeContext>;

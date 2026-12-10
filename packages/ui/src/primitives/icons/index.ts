@@ -3,6 +3,7 @@ import * as pika from "./pika.ts";
 
 export { createIcon, type IconComponent, type IconPaths, type IconProps } from "./Icon.tsx";
 export * as pika from "./pika.ts";
+export { RecordMark } from "./RecordMark.tsx";
 
 export const Activity = createIcon("Activity", [
 	"M2.5 12L4.8 12Q6 12 6.446 10.886L8.554 5.614Q9 4.5 9.446 5.614L14.554 18.386Q15 19.5 15.446 18.386L17.554 13.114Q18 12 19.2 12L21.5 12",

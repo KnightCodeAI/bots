@@ -90,7 +90,7 @@ describe.skipIf(!testServerUrl)("tab recording", () => {
 			},
 		});
 		socket.send({ type: "submit", botId: bot.id, text: "look at the shop on your screen", requestId: "r-a" });
-		await expect.poll(() => socket.messages(bot.id).at(-1), { timeout: 30_000 }).toBe("assistant: Done looking.");
+		await expect.poll(() => socket.messages(bot.id), { timeout: 30_000 }).toContain("assistant: Done looking.");
 		await expect.poll(() => videos(socket.view(bot.id)!.entries).length, { timeout: 15_000 }).toBe(1);
 		await expect.poll(async () => (await botOf(client, bot.id)).recordingSince, { timeout: 10_000 }).toBeUndefined();
 

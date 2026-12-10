@@ -7,7 +7,6 @@ import { fileURLToPath } from "node:url";
 import { extractImports } from "./bots-import-boundaries.test.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const ALLOWLIST_FILE = "scripts/checks/feature-structure.allowlist.json";
 const SOURCE = /\.(?:[cm]?[jt]sx?)$/;
 const isTestCode = (file) => /(?:^|\/)(?:test|e2e)\//.test(file) || /\.(?:test|spec)\.[^/]+$/.test(file);
 
@@ -142,18 +141,11 @@ function trackedSources() {
 const key = ({ file, specifier, reason }) => `${file} | ${specifier} | ${reason.split(":")[0]}`;
 
 test("the folder structure holds", () => {
-	const allowed = new Set(
-		JSON.parse(readFileSync(path.join(root, ALLOWLIST_FILE), "utf8")).entries.map((entry) => entry.key),
-	);
-	const found = findViolations(trackedSources());
-	const fresh = found.filter((violation) => !allowed.has(key(violation)));
 	assert.deepEqual(
-		fresh.map((violation) => `${key(violation)}\n    ${violation.reason}`),
+		findViolations(trackedSources()).map((violation) => `${key(violation)}\n    ${violation.reason}`),
 		[],
-		`New structure violations. Fix them, or (old code only) add each key to ${ALLOWLIST_FILE} with a reason.`,
+		"Structure violations. Fix each as its reason says: code two features need goes in shared/ or a lower layer, a screen that combines features goes in shell/, and core folders share a piece through the lower folder that owns it. This check takes no exceptions.",
 	);
-	const stale = [...allowed].filter((entry) => !found.some((violation) => key(violation) === entry));
-	assert.deepEqual(stale, [], `Remove these ${ALLOWLIST_FILE} entries: the violations are gone.`);
 });
 
 const rule = (file, source) => findViolations({ [file]: source }).map((violation) => violation.reason);

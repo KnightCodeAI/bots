@@ -1,5 +1,5 @@
 import type { Trigger } from "@bots/protocol";
-import { mailHeaders, mailText } from "../mail/mail.ts";
+import { mailHeaders, mailText } from "../channels/mail.ts";
 import { asOutsideText, type TriggerEvent, type TriggerMatch } from "./triggers.ts";
 
 export function authenticated(headers: Map<string, string>): boolean {

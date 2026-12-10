@@ -1,4 +1,4 @@
-export { historyPage, type FrameText, routineConversation, viewOfFrames } from "./history.ts";
+export { historyPage, type FrameText, routineConversation, sinceCleared, viewOfFrames } from "./history.ts";
 export { addCard, addHostEntry, findCard, hostEntries, hostEntry, patchCard } from "./host-entries.ts";
 export {
 	botMessageInput,

@@ -1,11 +1,13 @@
 import type { Bot } from "@bots/protocol";
 import { ApiError } from "@bots/protocol";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { BotAvatar } from "../../../primitives/avatar/BotAvatar.tsx";
 import { Mic, MicOff, PhoneCall } from "../../../primitives/icons/index.ts";
 import { useStore } from "../../../client/store.ts";
 import { spokenWith } from "../../../framework/voice-prefs.ts";
 import { VoiceWaveform } from "./VoiceStrip.tsx";
+import { useEventListener, useLatest, usePromise, pageWindow } from "../../../framework/hooks.ts";
+import { delay } from "../../../framework/time.ts";
 
 type Phase = "starting" | "live" | "ended" | "failed";
 
@@ -29,13 +31,14 @@ export function applyCaption(
 function iceGathered(peer: RTCPeerConnection, ms: number): Promise<void> {
 	if (peer.iceGatheringState === "complete") return Promise.resolve();
 	return new Promise((resolve) => {
+		const waited = new AbortController();
 		const done = () => {
 			peer.removeEventListener("icegatheringstatechange", check);
-			clearTimeout(timer);
+			waited.abort();
 			resolve();
 		};
 		const check = () => peer.iceGatheringState === "complete" && done();
-		const timer = setTimeout(done, ms);
+		void delay(ms, waited.signal).then(done, () => undefined);
 		peer.addEventListener("icegatheringstatechange", check);
 	});
 }
@@ -48,114 +51,114 @@ export function LiveCallBar({ bot, onEnd, onTakeTurns }: { bot: Bot; onEnd: () =
 	const [words, setWords] = useState({ caption: "", heard: "" });
 	const microphone = useRef<MediaStream | null>(null);
 	const hangUp = useRef<() => void>(() => undefined);
+	const ended = useLatest(onEnd);
 
-	useEffect(() => {
-		let live = true;
-		let peer: RTCPeerConnection | undefined;
-		let channel: RTCDataChannel | undefined;
-		let callId: string | undefined;
-		let startedAt: number | undefined;
-		let connectTimer: ReturnType<typeof setTimeout> | undefined;
-		const audio = Object.assign(document.createElement("audio"), { autoplay: true });
-		const release = () => {
-			clearTimeout(connectTimer);
-			try {
-				if (channel?.readyState === "open") channel.send(JSON.stringify({ type: "session.close" }));
-			} catch {}
-			for (const track of microphone.current?.getTracks() ?? []) track.stop();
-			microphone.current = null;
-			peer?.close();
-			audio.srcObject = null;
-			if (callId) void store.api.endLiveCall({ callId }).catch(() => undefined);
-			if (callId && startedAt)
-				void store.api
-					.recordCall({ botId: bot.id, startedAt, endedAt: Date.now(), turns: 0, approvals: 0, live: true })
-					.catch(() => undefined);
-			callId = undefined;
-		};
-		const fail = (text: string, noKey = false) => {
-			if (!live) return;
-			release();
-			setProblem({ text, noKey });
-			setPhase("failed");
-		};
-		hangUp.current = () => {
-			release();
-			onEnd();
-		};
-		void (async () => {
-			try {
-				if (typeof RTCPeerConnection === "undefined" || !navigator.mediaDevices?.getUserMedia)
-					return fail("Live calls need a microphone, and this window can't use one.");
-				const stream = await navigator.mediaDevices.getUserMedia({
-					audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-				});
-				if (!live) return void stream.getTracks().forEach((track) => track.stop());
-				microphone.current = stream;
-				peer = new RTCPeerConnection();
-				peer.ontrack = (event) => {
-					audio.srcObject = new MediaStream([event.track]);
-					void audio.play().catch(() => undefined);
-				};
-				peer.onconnectionstatechange = () => {
-					if (peer?.connectionState === "connected") clearTimeout(connectTimer);
-					if (peer?.connectionState === "failed") fail("The call dropped.");
-				};
-				for (const track of stream.getAudioTracks()) peer.addTrack(track, stream);
-				// The event channel must exist before the offer is made.
-				channel = peer.createDataChannel("oai-events");
-				channel.onmessage = (event) => {
-					let parsed: { type?: unknown; delta?: unknown };
-					try {
-						parsed = JSON.parse(String(event.data)) as typeof parsed;
-					} catch {
-						return;
-					}
-					if (parsed.type === "session.started") setPhase("live");
-					if (parsed.type === "session.closed") {
-						release();
-						setPhase("ended");
-						onEnd();
-						return;
-					}
-					setWords((current) => applyCaption(current, parsed));
-				};
-				channel.onopen = () => live && setPhase("live");
-				await peer.setLocalDescription(await peer.createOffer());
-				await iceGathered(peer, ICE_MS);
-				const sdp = peer.localDescription?.sdp;
-				if (!live) return;
-				if (!sdp) return fail("The call could not start: no connection offer.");
-				const chosen = spokenWith(bot.id);
-				const voice = chosen.provider === "openai" ? chosen.voice : undefined;
-				const answer = await store.api.startLiveCall({ botId: bot.id, sdp, ...(voice ? { voice } : {}) });
-				callId = answer.callId;
-				startedAt = Date.now();
-				if (!live) return release();
-				await peer.setRemoteDescription({ type: "answer", sdp: answer.sdp });
-				connectTimer = setTimeout(() => fail("The call dropped: the audio could not connect."), CONNECT_MS);
-			} catch (error) {
-				if (error instanceof ApiError && error.code === "no_voice_key") return fail(error.message, true);
-				if (error instanceof DOMException && error.name === "NotAllowedError")
-					return fail("The microphone is blocked. Allow it for this site in your browser, then try again.");
-				if (error instanceof DOMException && error.name === "NotFoundError")
-					return fail("No microphone was found. Connect one, then try again.");
-				fail(error instanceof Error ? error.message : String(error));
-			}
-		})();
-		return () => {
-			live = false;
-			release();
-		};
-	}, [store, bot.id]);
+	usePromise(
+		async (signal) => {
+			let peer: RTCPeerConnection | undefined;
+			let channel: RTCDataChannel | undefined;
+			let callId: string | undefined;
+			let startedAt: number | undefined;
+			let connecting: AbortController | undefined;
+			const audio = Object.assign(document.createElement("audio"), { autoplay: true });
+			const release = () => {
+				connecting?.abort();
+				try {
+					if (channel?.readyState === "open") channel.send(JSON.stringify({ type: "session.close" }));
+				} catch {}
+				for (const track of microphone.current?.getTracks() ?? []) track.stop();
+				microphone.current = null;
+				peer?.close();
+				audio.srcObject = null;
+				if (callId) void store.api.endLiveCall({ callId }).catch(() => undefined);
+				if (callId && startedAt)
+					void store.api
+						.recordCall({ botId: bot.id, startedAt, endedAt: Date.now(), turns: 0, approvals: 0, live: true })
+						.catch(() => undefined);
+				callId = undefined;
+			};
+			const fail = (text: string, noKey = false) => {
+				if (signal.aborted) return;
+				release();
+				setProblem({ text, noKey });
+				setPhase("failed");
+			};
+			hangUp.current = () => {
+				release();
+				ended.current();
+			};
+			signal.addEventListener("abort", release, { once: true });
+			await (async () => {
+				try {
+					if (typeof RTCPeerConnection === "undefined" || !navigator.mediaDevices?.getUserMedia)
+						return fail("Live calls need a microphone, and this window can't use one.");
+					const stream = await navigator.mediaDevices.getUserMedia({
+						audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+					});
+					if (signal.aborted) return void stream.getTracks().forEach((track) => track.stop());
+					microphone.current = stream;
+					peer = new RTCPeerConnection();
+					peer.ontrack = (event) => {
+						audio.srcObject = new MediaStream([event.track]);
+						void audio.play().catch(() => undefined);
+					};
+					peer.onconnectionstatechange = () => {
+						if (peer?.connectionState === "connected") connecting?.abort();
+						if (peer?.connectionState === "failed") fail("The call dropped.");
+					};
+					for (const track of stream.getAudioTracks()) peer.addTrack(track, stream);
+					// The event channel must exist before the offer is made.
+					channel = peer.createDataChannel("oai-events");
+					channel.onmessage = (event) => {
+						let parsed: { type?: unknown; delta?: unknown };
+						try {
+							parsed = JSON.parse(String(event.data)) as typeof parsed;
+						} catch {
+							return;
+						}
+						if (parsed.type === "session.started") setPhase("live");
+						if (parsed.type === "session.closed") {
+							release();
+							setPhase("ended");
+							ended.current();
+							return;
+						}
+						setWords((current) => applyCaption(current, parsed));
+					};
+					channel.onopen = () => !signal.aborted && setPhase("live");
+					await peer.setLocalDescription(await peer.createOffer());
+					await iceGathered(peer, ICE_MS);
+					const sdp = peer.localDescription?.sdp;
+					if (signal.aborted) return;
+					if (!sdp) return fail("The call could not start: no connection offer.");
+					const chosen = spokenWith(bot.id);
+					const voice = chosen.provider === "openai" ? chosen.voice : undefined;
+					const answer = await store.api.startLiveCall({ botId: bot.id, sdp, ...(voice ? { voice } : {}) });
+					callId = answer.callId;
+					startedAt = Date.now();
+					if (signal.aborted) return release();
+					await peer.setRemoteDescription({ type: "answer", sdp: answer.sdp });
+					connecting = new AbortController();
+					void delay(CONNECT_MS, connecting.signal).then(
+						() => fail("The call dropped: the audio could not connect."),
+						() => undefined,
+					);
+				} catch (error) {
+					if (error instanceof ApiError && error.code === "no_voice_key") return fail(error.message, true);
+					if (error instanceof DOMException && error.name === "NotAllowedError")
+						return fail("The microphone is blocked. Allow it for this site in your browser, then try again.");
+					if (error instanceof DOMException && error.name === "NotFoundError")
+						return fail("No microphone was found. Connect one, then try again.");
+					fail(error instanceof Error ? error.message : String(error));
+				}
+			})();
+		},
+		[store, bot.id],
+	);
 
-	useEffect(() => {
-		const onKey = (event: KeyboardEvent) => {
-			if (event.key === "Escape") hangUp.current();
-		};
-		window.addEventListener("keydown", onKey);
-		return () => window.removeEventListener("keydown", onKey);
-	}, []);
+	useEventListener<KeyboardEvent>(pageWindow, "keydown", (event) => {
+		if (event.key === "Escape") hangUp.current();
+	});
 
 	const mute = (next: boolean) => {
 		for (const track of microphone.current?.getAudioTracks() ?? []) track.enabled = !next;

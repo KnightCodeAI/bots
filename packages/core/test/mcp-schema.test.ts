@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
 import { cleanSchema } from "../src/connectors/index.ts";
 
+type Schema = { type?: string; description?: string; properties: Record<string, Schema> };
+
 it("writes out a recursive schema to a depth, and leaves no reference or definitions", () => {
 	const schema = {
 		type: "object",
@@ -12,7 +14,7 @@ it("writes out a recursive schema to a depth, and leaves no reference or definit
 			},
 		},
 	};
-	const cleaned = cleanSchema(schema) as Record<string, any>;
+	const cleaned = cleanSchema(schema) as Schema;
 	const text = JSON.stringify(cleaned);
 	expect(text).not.toContain('"$ref":');
 	expect(text).not.toContain("$defs");
@@ -36,7 +38,7 @@ it("writes out a reference to the root and to definitions, and keeps what sits b
 		type: "object",
 		properties: { child: { $ref: "#", description: "a nested node" }, tag: { $ref: "#/definitions/tag" } },
 		definitions: { tag: { type: "string" } },
-	}) as Record<string, any>;
+	}) as Schema;
 	expect(cleaned.properties.tag).toEqual({ type: "string" });
 	expect(cleaned.properties.child.description).toBe("a nested node");
 	expect(cleaned.properties.child.type).toBe("object");

@@ -1,5 +1,5 @@
 import type { Billing } from "@bots/protocol";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { BotAvatarView } from "../../primitives/avatar/BotAvatarView.tsx";
 import { Button } from "../../primitives/Button.tsx";
 import { Input } from "../../primitives/Input.tsx";
@@ -11,6 +11,7 @@ import { ModelUse } from "./ModelUse.tsx";
 import { UsageChart } from "./UsageChart.tsx";
 import { around, paceOf, utcMonth } from "./pace.ts";
 import { PaceMark } from "./PaceMark.tsx";
+import { flushSync } from "react-dom";
 
 const LIMITS = [
 	{ value: "none", label: "None" },
@@ -29,12 +30,6 @@ function SpendingLimit({ value }: { value: number | null }) {
 	const [typing, setTyping] = useState<string>();
 	const [problem, setProblem] = useState<string>();
 	const field = useRef<HTMLInputElement>(null);
-	const open = typing !== undefined;
-	useEffect(() => {
-		if (!open) return;
-		const timer = setTimeout(() => field.current?.focus(), 0);
-		return () => clearTimeout(timer);
-	}, [open]);
 	const current = value == null ? "none" : String(value);
 	const options = [
 		...(LIMITS.some((l) => l.value === current)
@@ -95,6 +90,11 @@ function SpendingLimit({ value }: { value: number | null }) {
 				<Select
 					label="Spending limit"
 					value={typing !== undefined ? CUSTOM : current}
+					onCloseAutoFocus={(event) => {
+						if (!field.current) return;
+						event.preventDefault();
+						field.current.focus();
+					}}
 					options={options}
 					onValueChange={(next) => {
 						if (next === CUSTOM) return setTyping(value == null ? "" : String(value));
@@ -141,8 +141,8 @@ export function PlanCard() {
 					className="kb-plan-card__button"
 					data-ref="kit-button"
 					onClick={() => {
-						navigate({ name: "settings", section: "billing" });
-						requestAnimationFrame(showBilling);
+						flushSync(() => navigate({ name: "settings", section: "billing" }));
+						showBilling();
 					}}
 				>
 					{subscribed ? "Manage plan" : "Get started"}
@@ -167,6 +167,7 @@ export function Usage() {
 	} = useResource("billing", (api) => api.getBilling({}));
 	const { data: usage } = useResource("usage", (api) => api.listUsage({ from: Date.now() - 30 * DAY }));
 	const { data: bots } = useBots();
+	const [now] = useState(() => new Date());
 	const { data: archived } = useResource("bots:archived", (api) => api.listBots({ archived: true }));
 	if (!billing)
 		return (
@@ -185,7 +186,6 @@ export function Usage() {
 	const used = billing?.computerHours.used ?? 0;
 	const included = billing?.computerHours.included ?? 0;
 	const percent = included ? Math.min(100, Math.round((used / included) * 100)) : 0;
-	const now = new Date();
 	const resets = Math.max(
 		1,
 		Math.ceil((Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1) - now.getTime()) / DAY),

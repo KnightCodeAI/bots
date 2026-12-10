@@ -137,7 +137,8 @@ describe.skipIf(!testServerUrl)("public api", () => {
 		const { client } = await accountWithBot(front, "Agented");
 		await answering("Agented", ["Done from MCP."]);
 		const { key } = await makeKey(client, { name: "Claude", scope: "work" });
-		const rpc = async (body: unknown) => (await (await v1(front, key, "/v1/mcp", { method: "POST", body })).json()) as Record<string, any>;
+		type Reply = { result: { tools: { name: string }[]; isError?: boolean; content: { text: string }[] } };
+		const rpc = async (body: unknown) => (await (await v1(front, key, "/v1/mcp", { method: "POST", body })).json()) as Reply;
 		const init = await rpc({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } } });
 		expect(init.result).toMatchObject({ protocolVersion: "2025-06-18", serverInfo: { name: "knightcode-bots" }, capabilities: { tools: {} } });
 		expect((await v1(front, key, "/v1/mcp", { method: "POST", body: { jsonrpc: "2.0", method: "notifications/initialized" } })).status).toBe(202);

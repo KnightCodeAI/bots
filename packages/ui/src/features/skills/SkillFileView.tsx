@@ -1,6 +1,6 @@
 import type { SkillFileUpload } from "@bots/protocol";
 import { Download } from "../../primitives/icons/index.ts";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "../../primitives/Button.tsx";
 import { Dialog } from "../../primitives/Dialog.tsx";
 import { Input, Textarea } from "../../primitives/Input.tsx";
@@ -13,6 +13,8 @@ import {
 	sizeText,
 	uploadBytes,
 } from "../../shared/skill-files.ts";
+import { usePromise, useDerivedState } from "../../framework/hooks.ts";
+import { delay } from "../../framework/time.ts";
 
 export type FileSource = { upload: SkillFileUpload } | { load: () => Promise<{ text?: string; base64?: string }> };
 
@@ -31,42 +33,41 @@ export function SkillFileView({
 	onSave: (upload: SkillFileUpload) => void;
 	onClose: () => void;
 }) {
-	const [bytes, setBytes] = useState<Uint8Array | undefined>(
+	const [given] = useState(() =>
 		source && "upload" in source ? uploadBytes(source.upload) : path ? undefined : new Uint8Array(),
 	);
-	const [problem, setProblem] = useState<string>();
+	const loaded = usePromise(
+		() =>
+			(source as Extract<FileSource, { load: unknown }>)
+				.load()
+				.then((file) =>
+					file.text !== undefined ? new TextEncoder().encode(file.text) : fromBase64(file.base64 ?? ""),
+				),
+		source && "load" in source ? [source] : null,
+	);
+	const bytes = loaded.data ?? given;
+	const problem =
+		loaded.error === undefined
+			? undefined
+			: loaded.error instanceof Error
+				? loaded.error.message
+				: "The file could not be read.";
 	const [name, setName] = useState("references/");
-	const [text, setText] = useState<string>();
-	useEffect(() => {
-		if (!source || !("load" in source)) return;
-		let live = true;
-		source
-			.load()
-			.then(
-				(file) =>
-					live &&
-					setBytes(file.text !== undefined ? new TextEncoder().encode(file.text) : fromBase64(file.base64 ?? "")),
-			)
-			.catch(
-				(error: unknown) => live && setProblem(error instanceof Error ? error.message : "The file could not be read."),
-			);
-		return () => {
-			live = false;
-		};
-	}, [source]);
 	const original = useMemo(() => (bytes ? decodeText(bytes) : undefined), [bytes]);
-	useEffect(() => setText(original), [original]);
+	const [text, setText] = useDerivedState(original);
 	const isNew = path === undefined;
 	const shownPath = isNew ? name.trim() : path;
 	const look = lookOf(shownPath);
 	const isText = bytes !== undefined && original !== undefined && look !== "image";
-	const [imageUrl, setImageUrl] = useState<string>();
-	useEffect(() => {
-		if (!bytes || look !== "image") return setImageUrl(undefined);
-		const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: imageType(shownPath) }));
-		setImageUrl(url);
-		return () => URL.revokeObjectURL(url);
-	}, [bytes, look, shownPath]);
+	const image = usePromise(
+		async (signal) => {
+			const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: imageType(shownPath) }));
+			signal.addEventListener("abort", () => URL.revokeObjectURL(url));
+			return url;
+		},
+		bytes && look === "image" ? [bytes, look, shownPath] : null,
+	);
+	const imageUrl = bytes && look === "image" && !image.loading ? image.data : undefined;
 	const nameProblem = isNew
 		? (pathProblem(name) ?? (taken.includes(name.trim()) ? "The skill already has a file at that path." : undefined))
 		: undefined;
@@ -77,7 +78,7 @@ export function SkillFileView({
 		link.href = URL.createObjectURL(new Blob([bytes as BlobPart]));
 		link.download = shownPath.split("/").pop() || "file";
 		link.click();
-		setTimeout(() => URL.revokeObjectURL(link.href), 1_000);
+		void delay(1_000).then(() => URL.revokeObjectURL(link.href));
 	};
 	return (
 		<Dialog

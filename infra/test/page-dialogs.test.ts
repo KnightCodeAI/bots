@@ -1,9 +1,15 @@
 import { browserOutput, outputText } from "@bots/core/computers";
 import { expect, it } from "vitest";
-import { NOT_ANSWERING, type On, pageRequest, type Send } from "../../apps/computer/bridge/page.ts";
+import {
+	type DevToolsEvents,
+	NOT_ANSWERING,
+	type On,
+	pageRequest,
+	type Send,
+} from "../../apps/computer/bridge/page.ts";
 
 function fakePage(options: { clickOpens?: { type: string; message: string }; leaveCheck?: boolean } = {}) {
-	const listeners = new Map<string, ((params: any) => void)[]>();
+	const listeners = new Map<string, ((params: unknown) => void)[]>();
 	const page = {
 		dialog: undefined as { type: string; message: string } | undefined,
 		sent: [] as string[],
@@ -11,22 +17,22 @@ function fakePage(options: { clickOpens?: { type: string; message: string }; lea
 		url: "https://shop.example/cart",
 	};
 	let release: () => void = () => {};
-	const emit = (method: string, params: object) => {
-		for (const listener of [...(listeners.get(method) ?? [])]) listener(params);
+	const emit = <E extends keyof DevToolsEvents>(method: E, params: DevToolsEvents[E]) => {
+		for (const listener of Array.from(listeners.get(method) ?? [])) listener(params);
 	};
 	const show = (dialog: { type: string; message: string }) => {
 		page.dialog = dialog;
 		emit("Page.javascriptDialogOpening", dialog);
 	};
 	const on: On = (method, handler) => {
-		listeners.set(method, [...(listeners.get(method) ?? []), handler]);
+		listeners.set(method, [...(listeners.get(method) ?? []), handler as (params: unknown) => void]);
 		return () =>
 			listeners.set(
 				method,
 				(listeners.get(method) ?? []).filter((item) => item !== handler),
 			);
 	};
-	const send: Send = async (method, params = {}) => {
+	const send = (async (method: string, params: object = {}) => {
 		const args = params as { expression?: string; type?: string; accept?: boolean; promptText?: string; url?: string };
 		page.sent.push(method);
 		switch (method) {
@@ -36,7 +42,7 @@ function fakePage(options: { clickOpens?: { type: string; message: string }; lea
 				if (!page.dialog) throw new Error("No dialog is showing");
 				page.answered.push({ type: page.dialog.type, ...args });
 				page.dialog = undefined;
-				emit("Page.javascriptDialogClosed", {});
+				emit("Page.javascriptDialogClosed", { result: true, userInput: "" });
 				release();
 				return {};
 			case "Page.navigate":
@@ -64,7 +70,7 @@ function fakePage(options: { clickOpens?: { type: string; message: string }; lea
 			default:
 				return {};
 		}
-	};
+	}) as Send;
 	const raiseUnseen = (dialog: { type: string; message: string }) => (page.dialog = dialog);
 	return { page, send, on, raiseUnseen };
 }

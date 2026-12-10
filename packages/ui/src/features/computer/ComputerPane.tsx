@@ -9,7 +9,7 @@ import {
 	Minimize2,
 	SquareTerminal,
 } from "../../primitives/icons/index.ts";
-import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { BotAvatarView } from "../../primitives/avatar/BotAvatarView.tsx";
 import { useResolvedTheme } from "../../framework/theme.ts";
@@ -25,10 +25,19 @@ import { Maintenance } from "./Maintenance.tsx";
 import { PointLayer } from "./PointNote.tsx";
 import { ProtectedInput } from "./ProtectedInput.tsx";
 import { SavedStepsDock } from "./SavedStepsDock.tsx";
-import { type ScreenFailure, type ScreenState, ScreenViewer } from "./ScreenViewer.tsx";
+import { type ScreenFailure, type ScreenState, ScreenViewer, useScreenLoad } from "./ScreenViewer.tsx";
 import { RecordingBar, TeachBanner, useElapsed } from "./TeachBar.tsx";
 import { setControl, stopRecording, useRecording } from "./teach.ts";
 import { TerminalDock } from "./TerminalDock.tsx";
+import {
+	useInterval,
+	usePromise,
+	useFollowBox,
+	useLayoutMeasure,
+	useEventListener,
+	pageWindow,
+} from "../../framework/hooks.ts";
+import { delay } from "../../framework/time.ts";
 
 export type Stage =
 	| { kind: "asleep" }
@@ -91,11 +100,7 @@ export function ComputerPane({ bot }: { bot: Bot }) {
 		reload: reloadState,
 	} = useResource(computerKey(bot), (api) => api.getComputer(bot.privateComputer ? { botId: bot.id } : {}));
 	const jobRunning = computer?.job !== undefined;
-	useEffect(() => {
-		if (!jobRunning) return;
-		const timer = setInterval(reloadState, JOB_RECHECK_MS);
-		return () => clearInterval(timer);
-	}, [jobRunning, reloadState]);
+	useInterval(reloadState, jobRunning ? JOB_RECHECK_MS : null);
 	const askControl = useViewParam("control") !== null;
 	const handoff = useViewParam("handoff");
 	const armed = useViewParam("teach") !== null;
@@ -119,25 +124,22 @@ export function ComputerPane({ bot }: { bot: Bot }) {
 	const busy = status === "maintenance" || status === "saving";
 	const asleep = status === "off" || status === "sleeping";
 	const requested = computer !== undefined && !busy && (!asleep || woken || full || recordingHere !== undefined);
-	useEffect(() => {
-		if (status === "awake") setWoken(false);
-	}, [status]);
+	if (status === "awake" && woken) setWoken(false);
 	const inControl = controlling && full;
 	const { url, error, retry } = useCapability(bot.id, requested);
-	const [screen, setScreen] = useState<Omit<ScreenState, "retry">>({ loading: true });
+	const screenError = error ? "Could not connect to the computer." : undefined;
+	const screen = useScreenLoad(url, screenError);
 	const [paneSlot, setPaneSlot] = useState<HTMLDivElement | null>(null);
 	const [fullSlot, setFullSlot] = useState<HTMLDivElement | null>(null);
 	const [fullOverlay, setFullOverlay] = useState<HTMLDivElement | null>(null);
 	const layerId = useId();
 
-	const asked = useRef(false);
-	useEffect(() => {
-		if (!askControl) asked.current = false;
-		else if (computer && !asked.current) {
-			asked.current = true;
-			if (!controlling) void setControl(store, bot.id, true);
-		}
-	});
+	usePromise(
+		async () => {
+			if (!controlling) await setControl(store, bot.id, true);
+		},
+		askControl && computer !== undefined ? [askControl] : null,
+	);
 	const path = `/bots/${encodeURIComponent(bot.id)}/computer`;
 	const open = () => navigate(`${path}?full=1`);
 	const close = () => {
@@ -150,12 +152,16 @@ export function ComputerPane({ bot }: { bot: Bot }) {
 	};
 	const handedOver = useRef(new Set<string>());
 	const takeoverId = takeover?.entryId;
-	useEffect(() => {
-		if (!full || !takeoverId || status !== "awake" || handedOver.current.has(takeoverId)) return;
-		handedOver.current.add(takeoverId);
-		if (!controlling) void setControl(store, bot.id, true);
-		if (handoff !== takeoverId) navigate(`${path}?full=1&handoff=${encodeURIComponent(takeoverId)}`, { replace: true });
-	}, [full, takeoverId, status, controlling, handoff, path, store, bot.id]);
+	usePromise(
+		async () => {
+			if (!takeoverId || handedOver.current.has(takeoverId)) return;
+			handedOver.current.add(takeoverId);
+			if (!controlling) void setControl(store, bot.id, true);
+			if (handoff !== takeoverId)
+				navigate(`${path}?full=1&handoff=${encodeURIComponent(takeoverId)}`, { replace: true });
+		},
+		full && takeoverId && status === "awake" ? [takeoverId] : null,
+	);
 
 	const paneOverlay = (state: ScreenState) => {
 		const stage = previewStage(computer, requested, state, stateError !== undefined);
@@ -321,10 +327,10 @@ export function ComputerPane({ bot }: { bot: Bot }) {
 						<ScreenViewer
 							capabilityUrl={url}
 							mode={inControl ? "control" : "view"}
-							error={error ? "Could not connect to the computer." : undefined}
+							error={screenError}
 							onRetry={retry}
 							title={`${bot.name}'s ${bot.privateComputer ? "own computer" : "screen"}`}
-							onState={setScreen}
+							load={screen}
 							overlay={full ? () => <div ref={setFullOverlay} className="kb-screen__overlay" /> : paneOverlay}
 						/>
 					</ScreenLayer>
@@ -349,43 +355,7 @@ function ScreenLayer({
 	children: ReactNode;
 }) {
 	const layer = useRef<HTMLDivElement>(null);
-	useLayoutEffect(() => {
-		const element = layer.current;
-		if (!element || !slot) return;
-		const clips: Element[] = [];
-		for (let at = slot.parentElement; at && at !== document.body; at = at.parentElement)
-			if (getComputedStyle(at).overflow !== "visible") clips.push(at);
-		let last = "";
-		let next = 0;
-		const follow = () => {
-			next = requestAnimationFrame(follow);
-			const frame = slot.getBoundingClientRect();
-			let { top, right, bottom, left } = frame;
-			for (const clip of clips) {
-				const box = clip.getBoundingClientRect();
-				top = Math.max(top, box.top);
-				right = Math.min(right, box.right);
-				bottom = Math.min(bottom, box.bottom);
-				left = Math.max(left, box.left);
-			}
-			const inset = [top - frame.top, frame.right - right, frame.bottom - bottom, left - frame.left].map((edge) =>
-				Math.max(0, edge),
-			);
-			const key = `${frame.left},${frame.top},${frame.width},${frame.height},${inset}`;
-			if (key === last) return;
-			last = key;
-			// left/top, not a transform: layout snaps them to pixels, so the screen stays as sharp as it was in place.
-			element.style.left = `${frame.left}px`;
-			element.style.top = `${frame.top}px`;
-			element.style.width = `${frame.width}px`;
-			element.style.height = `${frame.height}px`;
-			element.style.clipPath = inset.some((edge) => edge > 0)
-				? `inset(${inset.map((edge) => `${edge}px`).join(" ")})`
-				: "";
-		};
-		follow();
-		return () => cancelAnimationFrame(next);
-	}, [slot]);
+	useFollowBox(layer, slot);
 	return (
 		<div
 			ref={layer}
@@ -542,26 +512,19 @@ function FullView({
 	onTeachDone: () => void;
 }) {
 	const [hint, setHint] = useState(0);
+	usePromise((signal) => delay(2500, signal).then(() => setHint(0)), hint === 0 ? null : [hint]);
 	const [pointing, setPointing] = useState(false);
-	useEffect(() => {
-		if (hint === 0) return;
-		const timer = setTimeout(() => setHint(0), 2500);
-		return () => clearTimeout(timer);
-	}, [hint]);
 	// A phone's keyboard covers the bottom of the window without resizing it: the view ends where the keyboard begins,
 	// so the screen being typed into stays in sight. (Zooming the page is not a keyboard: the scale cancels it out.)
 	const root = useRef<HTMLDivElement>(null);
-	useEffect(() => {
-		const viewport = window.visualViewport;
+	const viewport = pageWindow?.visualViewport ?? null;
+	const fit = (element: HTMLElement) => {
 		if (!viewport) return;
-		const fit = () => {
-			const covered = Math.max(0, Math.round(window.innerHeight - viewport.height * viewport.scale));
-			root.current?.style.setProperty("--kb-keyboard-inset", `${covered}px`);
-		};
-		fit();
-		viewport.addEventListener("resize", fit);
-		return () => viewport.removeEventListener("resize", fit);
-	}, []);
+		const covered = Math.max(0, Math.round(window.innerHeight - viewport.height * viewport.scale));
+		element.style.setProperty("--kb-keyboard-inset", `${covered}px`);
+	};
+	useLayoutMeasure(root, fit, []);
+	useEventListener(viewport, "resize", () => root.current && fit(root.current));
 	const hasControl = controlling || handoff;
 	const status = computer?.status;
 	const job = computer?.job;
@@ -914,23 +877,15 @@ function PointerWindow() {
 
 function useCapability(botId: string, wanted: boolean) {
 	const store = useStore();
-	const [url, setUrl] = useState<string>();
-	const [error, setError] = useState(false);
-	const [attempt, setAttempt] = useState(0);
-	useEffect(() => {
-		setUrl(undefined);
-		setError(false);
-		if (!wanted) return;
-		let live = true;
-		store.api.getScreen({ botId, mode: "view" }).then(
-			(result) => live && setUrl(result.url),
-			() => live && setError(true),
-		);
-		return () => {
-			live = false;
-		};
-	}, [store, botId, wanted, attempt]);
-	return { url, error, retry: () => setAttempt((current) => current + 1) };
+	const screen = usePromise(
+		() => store.api.getScreen({ botId, mode: "view" }).then((result) => result.url),
+		wanted ? [store, botId] : null,
+	);
+	return {
+		url: wanted && !screen.loading ? screen.data : undefined,
+		error: wanted && screen.error !== undefined,
+		retry: screen.retry,
+	};
 }
 
 export function TabRecordingBar({ bot, since }: { bot: Bot; since: number }) {

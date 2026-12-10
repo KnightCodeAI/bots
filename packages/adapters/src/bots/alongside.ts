@@ -4,7 +4,7 @@ import { RoutineStore, takeRunVerdict } from "@bots/core/routines";
 import { addHostEntry, hostEntry, isQuiet, statusOf, viewOfFrames } from "@bots/core/threads";
 import { framesSince } from "@bots/db";
 import type { Database, Sql } from "@bots/ports";
-import type { Grant, RoutineRunEntry } from "@bots/protocol";
+import type { RoutineRunEntry } from "@bots/protocol";
 import type { Extension, SubmissionId } from "@knightcode/durable";
 import type pg from "pg";
 import type { BotRunner, RunningBot } from "../runs/runner.ts";

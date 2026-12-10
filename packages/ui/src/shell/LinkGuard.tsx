@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ArrowUpRight, Check, Copy, Globe, TriangleAlert } from "../primitives/icons/index.ts";
 import { getPrefs, setPref } from "../framework/prefs.ts";
 import { Button } from "../primitives/Button.tsx";
 import { Checkbox } from "../primitives/Checkbox.tsx";
 import { Dialog } from "../primitives/Dialog.tsx";
 import { IconButton } from "../primitives/IconButton.tsx";
+import { useEventListener, useMoment, pageDocument } from "../framework/hooks.ts";
 
 export function outsideLink(target: EventTarget | null, origin: string): URL | undefined {
 	const anchor = target instanceof Element ? target.closest("a[href]") : null;
@@ -29,29 +30,23 @@ export function linkWarnings(url: URL): string[] {
 
 export function LinkGuard() {
 	const [url, setUrl] = useState<URL>();
-	useEffect(() => {
-		const onClick = (event: MouseEvent) => {
-			if (!getPrefs().confirmLinks || event.defaultPrevented) return;
-			const link = outsideLink(event.target, location.origin);
-			if (!link) return;
-			event.preventDefault();
-			event.stopPropagation();
-			setUrl(link);
-		};
-		document.addEventListener("click", onClick, true);
-		document.addEventListener("auxclick", onClick, true);
-		return () => {
-			document.removeEventListener("click", onClick, true);
-			document.removeEventListener("auxclick", onClick, true);
-		};
-	}, []);
+	const onClick = (event: MouseEvent) => {
+		if (!getPrefs().confirmLinks || event.defaultPrevented) return;
+		const link = outsideLink(event.target, location.origin);
+		if (!link) return;
+		event.preventDefault();
+		event.stopPropagation();
+		setUrl(link);
+	};
+	useEventListener(pageDocument, "click", onClick, { capture: true });
+	useEventListener(pageDocument, "auxclick", onClick, { capture: true });
 	if (!url) return null;
 	return <LinkGuardDialog key={url.href} url={url} onClose={() => setUrl(undefined)} />;
 }
 
 function LinkGuardDialog({ url, onClose }: { url: URL; onClose: () => void }) {
 	const [stopAsking, setStopAsking] = useState(false);
-	const [copied, setCopied] = useState(false);
+	const [copied, tick] = useMoment(1500);
 	const warnings = linkWarnings(url);
 	const userinfo = url.username && `${url.username}${url.password && `:${url.password}`}@`;
 	const rest = `${url.port && `:${url.port}`}${url.pathname}${url.search}${url.hash}`;
@@ -110,12 +105,7 @@ function LinkGuardDialog({ url, onClose }: { url: URL; onClose: () => void }) {
 						variant="ghost"
 						size={28}
 						icon={copied ? <Check size={14} strokeWidth={2} /> : <Copy size={14} strokeWidth={1.75} />}
-						onClick={() =>
-							void navigator.clipboard.writeText(url.href).then(() => {
-								setCopied(true);
-								setTimeout(() => setCopied(false), 1500);
-							})
-						}
+						onClick={() => void navigator.clipboard.writeText(url.href).then(tick)}
 					/>
 				</div>
 				{warnings.length > 0 && (

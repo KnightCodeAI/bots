@@ -25,7 +25,7 @@ export {
 	type OnePasswordProvider,
 	UnsetOnePassword,
 } from "./onepassword.ts";
-export { checkedFields, ProviderError, providerFields } from "./provider-fields.ts";
+export { checkedFields, ProviderError, providerFields } from "../bots/provider-fields.ts";
 export {
 	completeEnrollment,
 	connectApiKey,
@@ -34,7 +34,7 @@ export {
 	resolveAuth,
 	signedInToProvider,
 } from "./providers.ts";
-export { hasWebSignIn, SignIns } from "./sign-in.ts";
+export { hasWebSignIn, SignIns } from "../bots/provider-sign-in.ts";
 export {
 	callWithSecret,
 	devVaultOrigins,

@@ -1,7 +1,7 @@
 import type { ToolExecutionResult, ToolHookCall } from "@knightcode/durable";
 import { describe, expect, it } from "vitest";
 import { OWN_GATE_REPLIES } from "../src/actions/action-tools.ts";
-import { fenceOutsideResult, outsideClose, outsideOpen } from "../src/bots/outside-results.ts";
+import { fenceOutsideResult, outsideClose, outsideOpen } from "../src/agent/outside-results.ts";
 import { ASKED_OWNER } from "../src/threads/model-reply.ts";
 
 const call = (name: string, extra: Partial<ToolHookCall> = {}) =>

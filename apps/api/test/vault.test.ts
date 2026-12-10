@@ -250,7 +250,7 @@ describe.skipIf(!testServerUrl)("the vault", () => {
 		let calls = 0;
 		globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 			const url = input instanceof Request ? input.url : String(input);
-			if (/\/oauth\/token$/.test(new URL(url).pathname)) {
+			if (new URL(url).pathname.endsWith("/oauth/token")) {
 				calls++;
 				await new Promise((resolve) => setTimeout(resolve, 50));
 				return Response.json({ access_token: "fresh-access", refresh_token: "refresh-2", expires_in: 3600 });

@@ -1,7 +1,7 @@
 import type { ProviderConnection, SignInState } from "@bots/protocol";
 import { providerMark } from "../../shared/models/provider-marks.ts";
 import { Search } from "../../primitives/icons/index.ts";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useDesktopHost } from "../../framework/platform.ts";
 import { Button } from "../../primitives/Button.tsx";
 import { Confirm } from "../../primitives/Confirm.tsx";
@@ -9,6 +9,7 @@ import { Input } from "../../primitives/Input.tsx";
 import { useToast } from "../../primitives/Toast.tsx";
 import { useResource, useStore } from "../../client/store.ts";
 import { SettingsCard, SettingsRow, SettingsSection } from "../../primitives/settings-parts.tsx";
+import { useInterval } from "../../framework/hooks.ts";
 
 const STATUS: Record<ProviderConnection["status"], string> = {
 	connected: "Connected",
@@ -217,14 +218,10 @@ function ProviderRow({
 		if (next.status === "idle") failed(new Error("the sign-in stopped, so start it again"));
 	};
 	const waiting = step !== undefined;
-	useEffect(() => {
-		if (!waiting) return;
-		const timer = setInterval(
-			() => void store.api.readSignIn({ provider: provider.provider }).then(show, failed),
-			2000,
-		);
-		return () => clearInterval(timer);
-	}, [waiting, provider.provider]);
+	useInterval(
+		() => void store.api.readSignIn({ provider: provider.provider }).then(show, failed),
+		waiting ? 2000 : null,
+	);
 	const connected = provider.status === "connected";
 	const reconnect = provider.status === "reconnect";
 	const about = ABOUT[provider.provider];

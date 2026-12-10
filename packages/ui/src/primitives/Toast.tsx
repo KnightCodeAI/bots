@@ -1,7 +1,9 @@
 // clear of the toolbar and lifted above any control along the foot of the window. Dialogs and sheets
 // live in the browser's top layer, so the island gets a top-layer host of its own, raised over them for each notice.
 import type { Bot } from "@bots/protocol";
-import { createContext, type ReactNode, useCallback, useContext, useLayoutEffect, useRef, useState } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useRef, useState } from "react";
+import { useAnimationFrame, useInterval, useLayoutMeasure } from "../framework/hooks.ts";
+import { usePopoverHost } from "../framework/layer.tsx";
 import { createPortal } from "react-dom";
 import { type SileoOptions, sileo, Toaster } from "sileo";
 import { BotAvatar } from "./avatar/BotAvatar.tsx";
@@ -48,18 +50,10 @@ export function useToast(): (message: ToastMessage) => void {
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
-	const [host, setHost] = useState<HTMLDivElement>();
 	const [spoken, setSpoken] = useState("");
-	const hostRef = useRef<HTMLDivElement>(undefined);
-
-	useLayoutEffect(() => {
-		const element = document.createElement("div");
-		element.className = "kb-layer kb-toast-layer";
-		element.setAttribute("popover", "manual");
-		document.body.append(element);
-		hostRef.current = element;
-		setHost(element);
-		let timer: ReturnType<typeof setInterval> | undefined;
+	const [saying, setSaying] = useState<string>();
+	const [showing, setShowing] = useState(false);
+	const host = usePopoverHost("kb-layer kb-toast-layer", (element) => {
 		// The island's own markup: the screen reader hears the notice once, from the status line below, not again from
 		// the island's live region or its drawing.
 		const observer = new MutationObserver(() => {
@@ -67,35 +61,28 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 				node.removeAttribute("aria-live");
 			for (const node of element.querySelectorAll("[data-sileo-canvas]:not([aria-hidden])"))
 				node.setAttribute("aria-hidden", "true");
-			const showing = element.querySelector("[data-sileo-toast]") !== null;
-			if (showing && timer === undefined) timer = setInterval(() => place(element), PLACE_EVERY_MS);
-			if (!showing) {
-				clearInterval(timer);
-				timer = undefined;
-				if (element.matches(":popover-open")) element.hidePopover?.();
-			}
+			const now = element.querySelector("[data-sileo-toast]") !== null;
+			setShowing(now);
+			if (!now && element.matches(":popover-open")) element.hidePopover?.();
 		});
 		observer.observe(element, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-exiting"] });
-		return () => {
-			observer.disconnect();
-			clearInterval(timer);
-			element.remove();
-		};
-	}, []);
+		return () => observer.disconnect();
+	});
+	useInterval(() => host && place(host), showing ? PLACE_EVERY_MS : null);
+	useAnimationFrame(() => {
+		setSpoken(saying ?? "");
+		setSaying(undefined);
+		return false;
+	}, saying !== undefined);
 
-	const show = useCallback((message: ToastMessage) => {
-		requestAnimationFrame(() => present(message));
-	}, []);
-
-	const present = useCallback((message: ToastMessage) => {
+	const present = (message: ToastMessage) => {
 		const tone = message.tone ?? "info";
-		const element = hostRef.current;
-		if (element) {
-			place(element);
+		if (host) {
+			place(host);
 			// The top layer stacks in the order things were shown: showing the host again puts it over a dialog or sheet
 			// that opened after it.
-			if (element.matches(":popover-open")) element.hidePopover?.();
-			element.showPopover?.();
+			if (host.matches(":popover-open")) host.hidePopover?.();
+			host.showPopover?.();
 		}
 		const options: SileoOptions = {
 			title: message.text,
@@ -126,8 +113,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 		const id = sileo[tone](options);
 		// Cleared first, so the same words twice are still read out.
 		setSpoken("");
-		requestAnimationFrame(() => setSpoken(message.detail ? `${message.text}. ${message.detail}` : message.text));
+		setSaying(message.detail ? `${message.text}. ${message.detail}` : message.text);
+	};
+
+	const queued = useRef<ToastMessage[]>([]);
+	const [asked, setAsked] = useState(0);
+	const show = useCallback((message: ToastMessage) => {
+		queued.current.push(message);
+		setAsked((count) => count + 1);
 	}, []);
+	useLayoutMeasure(host, () => {
+		for (const message of queued.current.splice(0)) present(message);
+	}, [asked]);
 
 	const island = <Toaster position="bottom-right" />;
 	return (

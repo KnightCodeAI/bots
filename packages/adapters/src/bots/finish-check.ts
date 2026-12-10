@@ -14,7 +14,6 @@ import {
 	ROUTINE_RUN_ENTRY,
 	worthChecking,
 } from "@bots/core/threads";
-import type { Database } from "@bots/ports";
 import { UserEntry } from "@knightcode/durable";
 import type pg from "pg";
 import type { BotRunner, RunningBot } from "../runs/runner.ts";

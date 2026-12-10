@@ -103,7 +103,7 @@ export async function vaultPut(
 	input: VaultInput,
 	localOrigins: readonly string[] = [],
 ): Promise<VaultItem> {
-	if (input.kind !== "env" && !/^https:\/\//.test(input.origin ?? "") && !localOrigins.includes(input.origin ?? ""))
+	if (input.kind !== "env" && !input.origin?.startsWith("https://") && !localOrigins.includes(input.origin ?? ""))
 		throw new VaultInputError("a credential needs an https origin");
 	validateVaultInput(input);
 	const replaced = await sql.query("DELETE FROM vault_items WHERE kind = $1 AND lower(name) = lower($2)", [

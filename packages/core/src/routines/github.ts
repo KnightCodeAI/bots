@@ -4,7 +4,24 @@ import { hmacHex, sameSignature } from "../auth/util.ts";
 import { markedBot } from "../runs/coding-runs.ts";
 import { asOutsideText, type TriggerEvent, type TriggerMatch } from "./triggers.ts";
 
-type Payload = Record<string, any>;
+interface Issue {
+	number?: number;
+	title?: string;
+	body?: string | null;
+	html_url?: string;
+	pull_request?: object;
+}
+interface Payload {
+	action?: string;
+	repository?: { full_name?: string };
+	sender?: { id?: number; login?: string };
+	installation?: { id?: number };
+	pull_request?: Issue & { merged?: boolean; base?: { ref?: string } };
+	issue?: Issue;
+	review?: { state?: string; body?: string | null };
+	comment?: { body?: string; performed_via_github_app?: { id?: number } | null };
+	check_suite?: { conclusion?: string | null; head_branch?: string | null };
+}
 
 export function eventName(event: string, payload: Payload): string | undefined {
 	const action = payload.action as string | undefined;

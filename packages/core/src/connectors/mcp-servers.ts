@@ -13,7 +13,6 @@ import type { Database, Sql } from "@bots/ports";
 import { readDoc, updateDoc } from "../account/docs.ts";
 import { type FetchPolicy, guardedFetch, guardedFetcher } from "../web/guarded-fetch.ts";
 import { connectMcp, type McpConnection } from "./mcp.ts";
-import { parse as parseYaml } from "yaml";
 import { importGraphql, introspection } from "./graphql.ts";
 import { importOpenApi, type OpenApiOperation, openApiRequest } from "./openapi.ts";
 import { mcpAppOf, PANEL_HTML_MAX, type ToolApp } from "./mcp-apps.ts";
@@ -79,6 +78,7 @@ export interface McpServersDeps {
 	allowPrivate: string[];
 	builtin(id: string): { url: string; auth: ServerAuth["kind"] } | undefined;
 	transport?: FetchPolicy["fetch"];
+	readYaml(text: string): unknown;
 }
 
 const DOC = "mcp-servers";
@@ -116,12 +116,12 @@ export function describeFailure(error: unknown): string {
 	return message.slice(0, 300);
 }
 
-function readDocument(text: string): unknown {
+function readDocument(text: string, readYaml: (text: string) => unknown): unknown {
 	try {
 		return JSON.parse(text);
 	} catch {
 		try {
-			return parseYaml(text, { maxAliasCount: 100 });
+			return readYaml(text);
 		} catch {
 			throw new Error("The OpenAPI document is neither JSON nor YAML.");
 		}
@@ -668,7 +668,7 @@ export class McpServers {
 		if (!response.ok) throw new Error(`The OpenAPI document answered ${response.status}.`);
 		const text = await response.text();
 		if (text.length > DOCUMENT_MAX) throw new Error("The OpenAPI document is larger than 5 MB.");
-		const document = readDocument(text);
+		const document = readDocument(text, this.#deps.readYaml);
 		const imported = importOpenApi(document, url);
 		if (new URL(imported.base).origin !== new URL(url).origin && Object.keys(headers).length > 0)
 			throw new Error("The API is on another site than its document, so the sign-in would go elsewhere.");

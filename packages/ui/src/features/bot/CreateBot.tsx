@@ -1,9 +1,10 @@
+import { useMoment } from "../../framework/hooks.ts";
 import { ApiError, AVATAR_COLORS, type Avatar, type Template } from "@bots/protocol";
 import { ChevronLeft } from "../../primitives/icons/index.ts";
 import { useRef, useState } from "react";
-import { useAvatarReaction, useMoment } from "../../primitives/avatar/BotAvatar.tsx";
+import { useAvatarReaction } from "../../primitives/avatar/BotAvatar.tsx";
 import { BotAvatarView } from "../../primitives/avatar/BotAvatarView.tsx";
-import { PICKER_SHAPES } from "../../primitives/avatar/shapes.ts";
+import { PICKER_SHAPES } from "../../framework/avatar/shapes.ts";
 import { Button } from "../../primitives/Button.tsx";
 import { Dialog } from "../../primitives/Dialog.tsx";
 import { Input } from "../../primitives/Input.tsx";
@@ -12,6 +13,7 @@ import { navigate } from "../../framework/routes.ts";
 import { BOTS, useStore } from "../../client/store.ts";
 import { ImportAgent } from "./ImportAgent.tsx";
 import { Templates } from "./Templates.tsx";
+import { flushSync } from "react-dom";
 
 export type CreateTab = "create" | "templates" | "import";
 
@@ -177,8 +179,7 @@ export function AvatarPicker({ value, onChange }: { value: Avatar; onChange: (av
 					const next = step(PICKER_SHAPES, value.shape, event.key);
 					if (!next) return;
 					event.preventDefault();
-					onChange({ ...value, shape: next });
-					focusChecked(event.currentTarget);
+					focusChecked(event.currentTarget, () => onChange({ ...value, shape: next }));
 				}}
 			>
 				{PICKER_SHAPES.map((shape, i) => (
@@ -208,8 +209,7 @@ export function AvatarPicker({ value, onChange }: { value: Avatar; onChange: (av
 					const next = step(AVATAR_COLORS, value.color, event.key);
 					if (!next) return;
 					event.preventDefault();
-					onChange({ ...value, color: next });
-					focusChecked(event.currentTarget);
+					focusChecked(event.currentTarget, () => onChange({ ...value, color: next }));
 				}}
 			>
 				{AVATAR_COLORS.map((color, i) => (
@@ -239,8 +239,9 @@ function step<T>(options: readonly T[], current: T, key: string): T | undefined 
 	return options[(index + by + options.length) % options.length];
 }
 
-function focusChecked(group: HTMLElement) {
-	requestAnimationFrame(() => group.querySelector<HTMLElement>('[aria-checked="true"]')?.focus());
+function focusChecked(group: HTMLElement, change: () => void) {
+	flushSync(change);
+	group.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
 }
 
 export function describeError(cause: unknown): string {

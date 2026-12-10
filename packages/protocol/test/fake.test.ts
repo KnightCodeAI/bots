@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { createApiClient, createFakeBackend, decodeFrame, encodeFrame } from "../src/index.ts";
+import { createApiClient, createFakeBackend, decodeFrame, encodeFrame, type Frame } from "../src/index.ts";
 
 it("creates a bot through the API", async () => {
 	const fake = createFakeBackend();
@@ -11,14 +11,14 @@ it("creates a bot through the API", async () => {
 it("streams a reply as view, ops, and a final assistant entry", async () => {
 	const fake = createFakeBackend();
 	const socket = fake.connect();
-	const frames: unknown[] = [];
+	const frames: Frame[] = [];
 	socket.addEventListener("message", (e) => frames.push(decodeFrame(String(e.data))));
 	socket.send(encodeFrame({ type: "auth", ticket: "fake" }));
 	socket.send(encodeFrame({ type: "subscribe", botId: fake.seed.bots[0].id }));
 	socket.send(encodeFrame({ type: "submit", botId: fake.seed.bots[0].id, text: "hello", requestId: "r1" }));
 	await fake.clock.runAll();
-	expect(frames.some((f: any) => f.type === "view")).toBe(true);
-	expect(frames.filter((f: any) => f.type === "ops").length).toBeGreaterThan(1);
+	expect(frames.some((f) => f.type === "view")).toBe(true);
+	expect(frames.filter((f) => f.type === "ops").length).toBeGreaterThan(1);
 });
 
 it("runs an approved action once even when answered twice", async () => {
@@ -38,7 +38,7 @@ it("works its computer with labelled steps when asked to browse, then hands the 
 	const botId = fake.seed.bots[0].id;
 	expect((await api.getComputer({})).status).toBe("awake");
 	const socket = fake.connect();
-	const frames: any[] = [];
+	const frames: Frame[] = [];
 	socket.addEventListener("message", (e) => frames.push(decodeFrame(String(e.data))));
 	socket.send(encodeFrame({ type: "auth", ticket: "fake" }));
 	socket.send(encodeFrame({ type: "subscribe", botId }));
@@ -46,8 +46,8 @@ it("works its computer with labelled steps when asked to browse, then hands the 
 		encodeFrame({ type: "submit", botId, text: "Open the browser and sign in to example.com", requestId: "r1" }),
 	);
 	await fake.clock.runAll();
-	const events = frames.filter((f) => f.type === "event").map((f) => f.event);
-	const steps = events.filter((e) => e.kind === "screen-step" && e.botId === botId).map((e) => e.label);
+	const events = frames.flatMap((f) => (f.type === "event" ? [f.event] : []));
+	const steps = events.flatMap((e) => (e.kind === "screen-step" && e.botId === botId ? [e.label] : []));
 	expect(steps[0]).toBe("Opening example.com");
 	expect(steps).toContain("Typing");
 	expect(events.some((e) => e.kind === "cursor" && e.botId === botId)).toBe(true);
@@ -56,8 +56,7 @@ it("works its computer with labelled steps when asked to browse, then hands the 
 	);
 	expect(inbox.map((item) => item.title)).toEqual(["Sign in to example.com"]);
 	const card = frames
-		.filter((f) => f.type === "ops")
-		.flatMap((f) => f.ops)
-		.some((op: unknown) => JSON.stringify(op).includes("Sign in to example.com"));
+		.flatMap((f) => (f.type === "ops" ? f.ops : []))
+		.some((op) => JSON.stringify(op).includes("Sign in to example.com"));
 	expect(card).toBe(true);
 });

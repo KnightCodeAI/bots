@@ -1,5 +1,3 @@
-import type { Helper } from "../memory/recall.ts";
-
 export const AWAY_MS = 4 * 60 * 60_000;
 
 export interface AwayEvents {
@@ -20,7 +18,7 @@ export async function catchUp(input: {
 	lastActivityAt: number;
 	now?: number;
 	events: AwayEvents;
-	helper: Helper;
+	helper: (system: string, user: string) => Promise<string>;
 }): Promise<CatchUpSummary | undefined> {
 	const now = input.now ?? Date.now();
 	if (now - input.lastActivityAt < AWAY_MS) return undefined;

@@ -1,0 +1,304 @@
+import {
+	AppAccountSchema,
+	CapStateSchema,
+	CatalogCategorySchema,
+	CatalogEntrySchema,
+	ConnectorPermissionsSchema,
+	RoutineSchema,
+	RunSchema,
+	RunStatusSchema,
+	ServerAuthSchema,
+	SkillDraftSchema,
+	SkillFileUploadSchema,
+	SkillRevisionSchema,
+	SkillSchema,
+	SkillScopeSchema,
+	TriggerSchema,
+	UsageRowSchema,
+} from "../entities.ts";
+import { Id, None, Obj, Ok, Opt, RoutineFields, SkillFields, route } from "./define.ts";
+import { Type } from "typebox";
+
+export const CONNECTOR_ROUTES = [
+	route(
+		"listCatalog",
+		"POST",
+		"/api/catalog",
+		Obj({ q: Opt(Type.String()), category: Opt(CatalogCategorySchema) }),
+		Obj({ entries: Type.Array(CatalogEntrySchema) }),
+	),
+	/** The bot's own tools (not its apps', which have their own permissions), each on or off. */
+	route(
+		"listBotTools",
+		"GET",
+		"/api/bots/:botId/tools",
+		Obj({ botId: Id }),
+		Obj({ tools: Type.Array(Obj({ name: Type.String(), description: Type.String(), enabled: Type.Boolean() })) }),
+	),
+	route("getCatalogEntry", "GET", "/api/catalog/:appId", Obj({ appId: Id }), CatalogEntrySchema),
+	route(
+		"listAppEvents",
+		"GET",
+		"/api/catalog/:appId/events",
+		Obj({ appId: Id }),
+		Obj({ events: Type.Array(Obj({ id: Id, name: Type.String(), description: Type.String() })) }),
+	),
+	route(
+		"connectApp",
+		"POST",
+		"/api/connections/:appId",
+		Obj({ appId: Id, skills: Type.Boolean(), apiKey: Opt(Type.String()) }),
+		Obj({ entry: CatalogEntrySchema, authorizeUrl: Opt(Type.String()) }),
+	),
+	route("disconnectApp", "DELETE", "/api/connections/:appId", Obj({ appId: Id }), Ok),
+	/** A connected app's accounts: the main one first. */
+	route(
+		"listAppAccounts",
+		"GET",
+		"/api/connections/:appId/accounts",
+		Obj({ appId: Id }),
+		Obj({ accounts: Type.Array(AppAccountSchema) }),
+	),
+	/** Another account of a connected app: its sign-in page, or connected at once with its API key. */
+	route(
+		"addAppAccount",
+		"POST",
+		"/api/connections/:appId/accounts",
+		Obj({ appId: Id, label: Type.String({ minLength: 1, maxLength: 40 }), apiKey: Opt(Type.String()) }),
+		Obj({ authorizeUrl: Opt(Type.String()) }),
+	),
+	route(
+		"renameAppAccount",
+		"PATCH",
+		"/api/connections/:appId/accounts/:id",
+		Obj({ appId: Id, id: Id, label: Type.String({ minLength: 1, maxLength: 40 }) }),
+		Ok,
+	),
+	route("removeAppAccount", "DELETE", "/api/connections/:appId/accounts/:id", Obj({ appId: Id, id: Id }), Ok),
+	route(
+		"updateConnection",
+		"PATCH",
+		"/api/connections/:appId",
+		Obj({
+			appId: Id,
+			usageNote: Opt(Type.String({ maxLength: 500 })),
+			permissions: Opt(ConnectorPermissionsSchema),
+			/** A new name for a server the owner added themselves (its id, and so its bots' tool names, stay). */
+			name: Opt(Type.String({ minLength: 1, maxLength: 60 })),
+		}),
+		CatalogEntrySchema,
+	),
+	route(
+		"addCustomServer",
+		"POST",
+		"/api/connections",
+		Obj({
+			name: Type.String({ minLength: 1, maxLength: 60 }),
+			url: Type.String(),
+			auth: Opt(ServerAuthSchema),
+			/** openapi: `url` is an OpenAPI 3 document (JSON), its operations the tools; graphql: `url` is the endpoint, its root fields the tools. */
+			kind: Opt(Type.Union([Type.Literal("mcp"), Type.Literal("openapi"), Type.Literal("graphql")])),
+		}),
+		CatalogEntrySchema,
+	),
+	/** Servers the public MCP registry lists for the owner's search words (only those KnightCode can connect to). */
+	route(
+		"searchServerRegistry",
+		"POST",
+		"/api/servers/registry",
+		Obj({ q: Type.String({ minLength: 2, maxLength: 100 }) }),
+		Obj({
+			servers: Type.Array(
+				Obj({
+					name: Type.String(),
+					title: Type.String(),
+					description: Type.String(),
+					url: Type.String(),
+					website: Opt(Type.String()),
+				}),
+			),
+		}),
+	),
+	/** Tries a server before it is added: connects with the given sign-in and lists its tools. Nothing is saved. */
+	route(
+		"testServer",
+		"POST",
+		"/api/servers/test",
+		Obj({
+			url: Type.String(),
+			auth: Opt(ServerAuthSchema),
+			kind: Opt(Type.Union([Type.Literal("mcp"), Type.Literal("openapi"), Type.Literal("graphql")])),
+		}),
+		Obj({
+			ok: Type.Boolean(),
+			tools: Type.Array(Type.String()),
+			/** The server wants an OAuth sign-in; that happens after it is added. */
+			needsSignIn: Opt(Type.Boolean()),
+			error: Opt(Type.String()),
+		}),
+	),
+	/** Checks a connected server now: refreshes its tool list and health. */
+	route("checkConnection", "POST", "/api/connections/:appId/check", Obj({ appId: Id }), CatalogEntrySchema),
+	route("removeCustomServer", "DELETE", "/api/servers/:appId", Obj({ appId: Id }), Ok),
+
+	route(
+		"listHelperPresets",
+		"GET",
+		"/api/helper-presets",
+		None,
+		Obj({ presets: Type.Array(Obj({ name: Type.String(), description: Type.String(), appId: Id })) }),
+	),
+	route(
+		"listSkills",
+		"POST",
+		"/api/skills/query",
+		Obj({ scope: Opt(SkillScopeSchema), botId: Opt(Id), q: Opt(Type.String()) }),
+		Obj({ skills: Type.Array(SkillSchema) }),
+	),
+	route(
+		"createSkill",
+		"POST",
+		"/api/skills",
+		Obj({ ...SkillFields, botId: Opt(Id), files: Opt(Type.Array(SkillFileUploadSchema)) }),
+		SkillSchema,
+	),
+	route(
+		"updateSkill",
+		"PATCH",
+		"/api/skills/:id",
+		Obj({ id: Id, ...Type.Partial(Obj(SkillFields)).properties }),
+		SkillSchema,
+	),
+	route("deleteSkill", "DELETE", "/api/skills/:id", Obj({ id: Id }), Ok),
+	/** The skill's earlier versions (the newest 20), newest first. */
+	route(
+		"listSkillRevisions",
+		"GET",
+		"/api/skills/:id/revisions",
+		Obj({ id: Id }),
+		Obj({ revisions: Type.Array(SkillRevisionSchema) }),
+	),
+	/** Puts an earlier version back; the text it replaces becomes a version too. */
+	route(
+		"restoreSkillRevision",
+		"POST",
+		"/api/skills/:id/revisions/:version/restore",
+		Obj({ id: Id, version: Type.String({ pattern: "^[0-9]{1,6}$" }) }),
+		SkillSchema,
+	),
+	route("shareSkill", "POST", "/api/skills/:id/share", Obj({ id: Id }), SkillSchema),
+	/** One of a skill's files: `text` when it is UTF-8 text, else `base64`. */
+	route(
+		"readSkillFile",
+		"POST",
+		"/api/skills/:id/file",
+		Obj({ id: Id, path: Type.String() }),
+		Obj({ path: Type.String(), size: Type.Number(), text: Opt(Type.String()), base64: Opt(Type.String()) }),
+	),
+	/** Adds a file to a skill, or replaces the one at `path`. */
+	route("putSkillFile", "PUT", "/api/skills/:id/file", Obj({ id: Id, file: SkillFileUploadSchema }), SkillSchema),
+	route("deleteSkillFile", "DELETE", "/api/skills/:id/file", Obj({ id: Id, path: Type.String() }), SkillSchema),
+	route(
+		"previewGitHubSkills",
+		"POST",
+		"/api/skills/github/preview",
+		Obj({ url: Type.String() }),
+		Obj({ skills: Type.Array(SkillDraftSchema) }),
+	),
+	route(
+		"addGitHubSkills",
+		"POST",
+		"/api/skills/github",
+		Obj({ url: Type.String(), names: Type.Array(Type.String()) }),
+		/** `missing`: files of the added skills that could not be brought (too many, or they did not arrive). */
+		Obj({ skills: Type.Array(SkillSchema), missing: Opt(Type.Number()) }),
+	),
+
+	route(
+		"listRoutines",
+		"POST",
+		"/api/routines/query",
+		Obj({ botId: Opt(Id) }),
+		Obj({ routines: Type.Array(RoutineSchema) }),
+	),
+	route("getRoutine", "GET", "/api/routines/:id", Obj({ id: Id }), RoutineSchema),
+	/** Every usage cap that is set, the account's and each bot's, with its use this day or month. */
+	route("usageCaps", "GET", "/api/usage-caps", None, Obj({ caps: Type.Array(CapStateSchema) })),
+	/** The runs the account's routines have scheduled from `from` to `to` (up to six weeks), in time order. */
+	route(
+		"routineCalendar",
+		"POST",
+		"/api/routine-calendar",
+		Obj({ from: Type.Number(), to: Type.Number() }),
+		Obj({ runs: Type.Array(Obj({ routineId: Id, botId: Id, at: Type.Number() })) }),
+	),
+	route("createRoutine", "POST", "/api/routines", Obj({ botId: Id, ...RoutineFields }), RoutineSchema),
+	route(
+		"updateRoutine",
+		"PATCH",
+		"/api/routines/:id",
+		/** ifUpdatedAt: the updatedAt of the copy being saved; 409 conflict when the routine changed since. */
+		Obj({ id: Id, ...Type.Partial(Obj(RoutineFields)).properties, ifUpdatedAt: Opt(Type.Number()) }),
+		RoutineSchema,
+	),
+	route("deleteRoutine", "DELETE", "/api/routines/:id", Obj({ id: Id }), Ok),
+	route("testRoutine", "POST", "/api/routines/:id/test", Obj({ id: Id }), RunSchema),
+	/** The account's routines as a calendar feed: whether one is on (its URL is shown only when made). */
+	route(
+		"routineFeed",
+		"GET",
+		"/api/routine-feed",
+		Obj({}),
+		Obj({ on: Type.Boolean(), createdAt: Opt(Type.Number()), lastReadAt: Opt(Type.Number()) }),
+	),
+	/** A new feed URL, the only response that carries it; an earlier URL stops working. */
+	route("mintRoutineFeed", "POST", "/api/routine-feed", Obj({}), Obj({ url: Type.String(), createdAt: Type.Number() })),
+	route("stopRoutineFeed", "DELETE", "/api/routine-feed", Obj({}), Ok),
+	/** The only response that carries the webhook's secret URL; `updatedAt` is the routine's after the change. */
+	route(
+		"mintWebhook",
+		"POST",
+		"/api/routines/:id/webhook",
+		Obj({ id: Id }),
+		Obj({ trigger: TriggerSchema, url: Type.String(), updatedAt: Opt(Type.Number()) }),
+	),
+	/**
+	 * A made-up event through the saved routine's webhook, as a sender's would come (no sender signs it): it runs the
+	 * routine when the routine's type and filters take it. `ignored` says why it did not.
+	 */
+	route(
+		"testWebhook",
+		"POST",
+		"/api/routines/:id/webhook/test",
+		Obj({ id: Id }),
+		Obj({ fired: Type.Number(), ignored: Opt(Type.String()) }),
+	),
+	route(
+		"estimateWatch",
+		"POST",
+		"/api/routines/estimate",
+		Obj({ trigger: TriggerSchema }),
+		Obj({ computerHoursPerMonth: Type.Number() }),
+	),
+	route(
+		"listRuns",
+		"POST",
+		"/api/runs",
+		Obj({
+			botId: Opt(Id),
+			routineId: Opt(Id),
+			status: Opt(RunStatusSchema),
+			from: Opt(Type.Number()),
+			to: Opt(Type.Number()),
+		}),
+		Obj({ runs: Type.Array(RunSchema) }),
+	),
+	route("stopRun", "POST", "/api/runs/:id/stop", Obj({ id: Id }), RunSchema),
+	route(
+		"listUsage",
+		"POST",
+		"/api/usage",
+		Obj({ from: Opt(Type.Number()), to: Opt(Type.Number()) }),
+		Obj({ rows: Type.Array(UsageRowSchema) }),
+	),
+] as const;

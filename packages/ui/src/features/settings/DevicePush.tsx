@@ -1,8 +1,9 @@
 import type { NotificationChoices } from "@bots/protocol";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Toggle } from "../../primitives/Toggle.tsx";
 import { useResource, useStore } from "../../client/store.ts";
 import { SettingsCard, SettingsRow, SettingsSection } from "../../primitives/settings-parts.tsx";
+import { usePromise } from "../../framework/hooks.ts";
 
 const KINDS: { key: keyof NotificationChoices; title: string; hint: string }[] = [
 	{ key: "needsYou", title: "When a bot needs you", hint: "Approvals, questions and sign-ins." },
@@ -66,9 +67,10 @@ const HINTS: Record<Exclude<State, "unsupported">, string> = {
 
 export function DevicePush() {
 	const store = useStore();
-	const [state, setState] = useState<State>();
+	const [chosen, setState] = useState<State>();
+	const initial = usePromise(currentState, []).data;
+	const state = chosen ?? initial;
 	const [failed, setFailed] = useState(false);
-	useEffect(() => void currentState().then(setState), []);
 	const device = state !== undefined && state !== "unsupported";
 	const turn = async (on: boolean) => {
 		setFailed(false);

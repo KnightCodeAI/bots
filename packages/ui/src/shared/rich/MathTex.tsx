@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { usePromise } from "../../framework/hooks.ts";
 
 type KatexModule = typeof import("katex").default;
 let loading: Promise<KatexModule> | undefined;
@@ -29,20 +30,13 @@ export function renderTex(katex: KatexModule, tex: string, display: boolean): st
 }
 
 export function MathTex({ tex, display }: { tex: string; display: boolean }) {
-	const [html, setHtml] = useState(() => (loaded ? renderTex(loaded, tex, display) : undefined));
-	const [failed, setFailed] = useState(false);
-	useEffect(() => {
-		let live = true;
-		void loadKatex().then((katex) => {
-			if (!live) return;
-			const out = renderTex(katex, tex, display);
-			setHtml(out);
-			setFailed(out === undefined);
-		});
-		return () => {
-			live = false;
-		};
-	}, [tex, display]);
+	const [first] = useState(() => (loaded ? renderTex(loaded, tex, display) : undefined));
+	const { data: drawn } = usePromise(
+		async () => ({ html: renderTex(await loadKatex(), tex, display) }),
+		[tex, display],
+	);
+	const html = drawn ? drawn.html : first;
+	const failed = drawn !== undefined && drawn.html === undefined;
 	if (html)
 		return display ? (
 			<div className="kb-math kb-math--display" dangerouslySetInnerHTML={{ __html: html }} />

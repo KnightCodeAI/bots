@@ -30,24 +30,34 @@ An H1 and one paragraph on the user-visible behaviour, then four H2s in order: `
 - [Approvals](approvals.md): allow or deny an action a bot asks to take.
 - [Routines](routines.md): give a bot a task that runs on a schedule.
 - [Create a bot](create-bot.md): a new bot from scratch.
+- [Activity](activity.md): every bot's runs and the account's security events.
+- [Board](board.md): tickets in columns, handed to bots.
+- [Computer](computer.md): watch a bot's computer and take control of it.
+- [Connectors](connectors.md): connect an app with a usage note and permissions.
+- [Groups](groups.md): a chat with several bots.
+- [Inbox](inbox.md): what waits on the user, and their tasks.
+- [Onboarding](onboarding.md): the Get started list.
+- [Pages](pages.md): pages bots write, full screen and over the chat.
+- [Settings](settings.md): the settings dialog's sections.
+- [Skills](skills.md): procedures bots follow.
+- [Usage](usage.md): model use, computer hours and caps.
 
 ## UI feature folders
 
-Every folder under `packages/ui/src/features` has a line here: the feature files that cover it, or
-`not mapped yet:` and why. `bun run check:verification-docs` fails when a folder is missing, so a new feature is
-mapped or knowingly left out. Mapping one is writing its feature file and replacing its line.
+Every folder under `packages/ui/src/features` has a line here linking the feature files that cover it.
+`bun run check:verification-docs` fails when a folder has none, so a new feature folder comes with its journey.
 
 - `chat`: [chat.md](chat.md), [approvals.md](approvals.md)
 - `bot`: [create-bot.md](create-bot.md)
 - `routines`: [routines.md](routines.md)
-- `activity`: not mapped yet: no journey written.
-- `board`: not mapped yet: no journey written.
-- `computer`: not mapped yet: no journey written.
-- `connectors`: not mapped yet: no journey written.
-- `groups`: not mapped yet: no journey written.
-- `inbox`: not mapped yet: no journey written.
-- `onboarding`: not mapped yet: no journey written.
-- `pages`: not mapped yet: on the fake backend a block page opens with an empty stage, so a journey has nothing to prove.
-- `settings`: not mapped yet: no journey written.
-- `skills`: not mapped yet: no journey written.
-- `usage`: not mapped yet: no journey written.
+- `activity`: [activity.md](activity.md)
+- `board`: [board.md](board.md)
+- `computer`: [computer.md](computer.md)
+- `connectors`: [connectors.md](connectors.md)
+- `groups`: [groups.md](groups.md)
+- `inbox`: [inbox.md](inbox.md)
+- `onboarding`: [onboarding.md](onboarding.md)
+- `pages`: [pages.md](pages.md)
+- `settings`: [settings.md](settings.md)
+- `skills`: [skills.md](skills.md)
+- `usage`: [usage.md](usage.md)

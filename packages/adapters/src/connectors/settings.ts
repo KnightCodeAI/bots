@@ -1,5 +1,6 @@
 import { sandboxOrigin } from "@bots/core/connectors";
 import type { IntegrationProvider } from "@bots/ports";
+import { parse as parseYaml } from "yaml";
 import { publicOnlyFetch } from "../network/public-fetch.ts";
 import { ComposioClient } from "../providers/integration/composio/index.ts";
 
@@ -9,6 +10,7 @@ export interface ConnectorSettings {
 	transport: (url: URL, init: RequestInit) => Promise<Response>;
 	sandboxOrigin: string;
 	panelAncestors: readonly string[];
+	readYaml(text: string): unknown;
 }
 
 function panelOrigin(configured: string | undefined, appOrigin: string): string {
@@ -40,6 +42,7 @@ export function connectorSettingsFrom(
 			: {}),
 		allowPrivate,
 		transport: publicOnlyFetch(allowPrivate),
+		readYaml: (text) => parseYaml(text, { maxAliasCount: 100 }),
 		sandboxOrigin: panelOrigin(env.SANDBOX_ORIGIN?.trim(), appOrigin),
 		panelAncestors: (env.PANEL_ANCESTORS ?? "")
 			.split(",")

@@ -1,10 +1,11 @@
 import type { SpendLimit } from "@bots/protocol";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button } from "../../primitives/Button.tsx";
 import { Input } from "../../primitives/Input.tsx";
 import { useBots, useResource, useStore } from "../../client/store.ts";
 import { Finance } from "./Finance.tsx";
 import { NotLoaded, SettingsCard, SettingsRow, SettingsSection } from "../../primitives/settings-parts.tsx";
+import { useDerivedState } from "../../framework/hooks.ts";
 
 const AMOUNT = /^(\d+(\.\d{0,2})?)?$/;
 
@@ -12,8 +13,7 @@ export function Payments() {
 	const store = useStore();
 	const { data, error, reload } = useResource("payments", (api) => api.getPayments({}));
 	const { data: bots } = useBots();
-	const [limits, setLimits] = useState<SpendLimit[]>([]);
-	useEffect(() => setLimits(data?.limits ?? []), [data]);
+	const [limits, setLimits] = useDerivedState<SpendLimit[]>(data?.limits ?? [], [data]);
 	const [typed, setTyped] = useState<Record<string, string>>({});
 	const [saving, setSaving] = useState<"saving" | "saved" | "failed">();
 	const invalid = Object.values(typed).some((text) => !AMOUNT.test(text.trim()));

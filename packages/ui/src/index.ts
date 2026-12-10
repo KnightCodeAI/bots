@@ -58,4 +58,3 @@ export {
 	viewParam,
 } from "./framework/routes.ts";
 export { type BotsClient, useBot, useBots, useConversation, useResource, useStore } from "./client/store.ts";
-export { TEMPLATE_AREAS, TEMPLATES } from "./features/bot/templates-data.ts";

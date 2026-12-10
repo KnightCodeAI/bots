@@ -1,7 +1,6 @@
 import { getSupportedThinkingLevels } from "@knightcode/ai/models";
 import { isOutside } from "@bots/core/approvals";
 import {
-	accountModels,
 	botEntity,
 	type BotSettings,
 	type ModelsConfig,
@@ -12,7 +11,6 @@ import {
 	updateBotFromChat,
 } from "@bots/core/bots";
 import { addCard } from "@bots/core/threads";
-import { accountCredentials } from "@bots/core/vault";
 import { appendAccountEvent, publish, topics } from "@bots/db";
 import type { Database, Sql } from "@bots/ports";
 import type pg from "pg";

@@ -1,4 +1,5 @@
 import { readdirSync, statSync } from "node:fs";
+import type { CDPSession } from "playwright-core";
 
 export type ActKind =
 	| "click"
@@ -213,7 +214,7 @@ async function pointedAt(send: Send, screenX: number, screenY: number) {
 	return { ...info, element: { ref: String(ref), role, name: name || (text ?? "").slice(0, 80), ...(selector ? { selector } : {}), ...(text ? { text } : {}) } };
 }
 
-export type Send = (method: string, params?: object) => Promise<any>;
+export type Send = CDPSession["send"];
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -642,7 +643,7 @@ async function act(send: Send, user: string, request: Extract<BrowserRequest, { 
 			const times = request.do === "double_click" ? 2 : 1;
 			started = true;
 			for (let count = 1; count <= times; count++)
-				for (const type of ["mousePressed", "mouseReleased"])
+				for (const type of ["mousePressed", "mouseReleased"] as const)
 					await send("Input.dispatchMouseEvent", { type, x, y, button, clickCount: count });
 		}
 		await sleep(300);
@@ -664,7 +665,19 @@ async function withDownloads<T extends object>(page: T, user: string, before: Re
 
 export type PageDialog = { type: string; message: string };
 
-export type On = (method: string, handler: (params: any) => void) => () => void;
+export type On = <E extends keyof DevToolsEvents>(method: E, handler: (params: DevToolsEvents[E]) => void) => () => void;
+
+export type DevToolsEvents = {
+	"Page.javascriptDialogOpening": { type: string; message: string };
+	"Page.javascriptDialogClosed": { result: boolean; userInput: string };
+	"Page.screencastFrame": { data: string; sessionId: number };
+	"Fetch.requestPaused": { requestId: string; request: { url: string; headers: Record<string, string> } };
+	"Fetch.authRequired": {
+		requestId: string;
+		request: { url: string };
+		authChallenge: { source?: "Server" | "Proxy"; origin: string; scheme: string; realm: string };
+	};
+};
 
 export function dialogError(dialog: PageDialog): string {
 	const words = dialog.message.replace(/\s+/g, " ").trim().slice(0, 500);

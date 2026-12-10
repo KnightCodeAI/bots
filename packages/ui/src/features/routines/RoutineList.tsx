@@ -2,10 +2,9 @@ import { type Bot, isReminder, type Routine } from "@bots/protocol";
 import { CalendarClock, Plus } from "../../primitives/icons/index.ts";
 import { Toggle } from "../../primitives/Toggle.tsx";
 import { useToast } from "../../primitives/Toast.tsx";
-import { navigate } from "../../framework/routes.ts";
+import { navigate, setViewParam } from "../../framework/routes.ts";
 import { useResource, useStore } from "../../client/store.ts";
 import { triggerWords } from "../../framework/schedule-words.ts";
-import { openRoutineConversation } from "./RoutineConversation.tsx";
 import { PHONE_QUERY } from "../../framework/platform.ts";
 
 export function routineState(routine: Routine): string {
@@ -98,7 +97,7 @@ function RoutineRow({ bot, routine }: { bot: Bot; routine: Routine }) {
 				onClick={() =>
 					matchMedia(PHONE_QUERY).matches
 						? navigate(`/bots/${encodeURIComponent(bot.id)}?routine=${encodeURIComponent(routine.id)}`)
-						: openRoutineConversation(routine.id)
+						: setViewParam("routine", routine.id)
 				}
 			>
 				<span className="kb-routine-row__name">{routine.name}</span>

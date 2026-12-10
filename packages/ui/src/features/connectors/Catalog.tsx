@@ -3,7 +3,7 @@ import { ArrowUpRight, ChevronRight, CircleAlert, Plus } from "../../primitives/
 import { useState } from "react";
 import { BotAvatarView } from "../../primitives/avatar/BotAvatarView.tsx";
 import { AppTile, BrowserDialog, Chips, Row, SearchRow, Section } from "../../primitives/browser.tsx";
-import { navigate, setViewParam, useViewParam } from "../../framework/routes.ts";
+import { navigate, setViewParam, useViewParam, currentHref } from "../../framework/routes.ts";
 import { useResource } from "../../client/store.ts";
 import { AddServer } from "./AddServer.tsx";
 import { ConnectorPage } from "./ConnectorPage.tsx";
@@ -85,6 +85,9 @@ export function catalogSections(
 
 let lastCatalog = "/connectors";
 export const catalogHref = () => lastCatalog;
+const rememberCatalog = () => {
+	lastCatalog = currentHref();
+};
 
 function CatalogBrowser({ entries }: { entries: CatalogEntry[] }) {
 	const query = useViewParam("q") ?? "";
@@ -101,8 +104,6 @@ function CatalogBrowser({ entries }: { entries: CatalogEntry[] }) {
 		view === "connected" || view === "recommended" || categories.includes(view as CatalogCategory)
 			? (view as Filter)
 			: "all";
-	const params = new URLSearchParams({ ...(query && { q: query }), ...(filter !== "all" && { view: filter }) });
-	lastCatalog = `/connectors${params.size ? `?${params}` : ""}`;
 	const found = entries.filter(matches);
 	const sections =
 		needle && filter === "all"
@@ -203,11 +204,15 @@ function AppRow({ entry }: { entry: CatalogEntry }) {
 						: (oneLine(entry.description) ?? (entry.maker !== entry.name ? entry.maker : undefined))
 			}
 			href={href}
+			onOpen={rememberCatalog}
 			action={
 				<button
 					type="button"
 					className="kb-pill"
-					onClick={() => navigate(state === "connected" ? href : `${href}?connect=1`)}
+					onClick={() => {
+						rememberCatalog();
+						navigate(state === "connected" ? href : `${href}?connect=1`);
+					}}
 					aria-label={`${state === "connected" ? "Manage" : state === "reconnect" ? "Reconnect" : "Connect"} ${entry.name}`}
 				>
 					{state === "connected" ? "Manage" : state === "reconnect" ? "Reconnect" : "Connect"}

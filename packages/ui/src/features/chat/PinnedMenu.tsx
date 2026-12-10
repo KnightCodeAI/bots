@@ -33,8 +33,10 @@ export function usePinAction(botId: string | undefined) {
 function showEntry(entryId: string) {
 	const row = document.querySelector(`[data-ref="transcript"] [data-entry="${CSS.escape(entryId)}"]`);
 	if (!row) return setViewParam("entry", entryId);
+	// A fresh attribute restarts the highlight's animation: off, a layout read so the browser sees it off, on again.
 	row.removeAttribute("data-highlighted");
-	requestAnimationFrame(() => row.setAttribute("data-highlighted", ""));
+	void (row as HTMLElement).offsetWidth;
+	row.setAttribute("data-highlighted", "");
 	row.scrollIntoView({
 		block: "center",
 		behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",

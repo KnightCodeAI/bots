@@ -17,6 +17,12 @@ export function viewOfFrames(frames: readonly FrameText[]): ConversationView {
 	return view;
 }
 
+export function sinceCleared(view: ConversationView, clearedAt: number | undefined): ConversationView {
+	if (clearedAt === undefined) return view;
+	const entries = view.entries.filter((entry) => entry.createdAt >= clearedAt);
+	return entries.length === view.entries.length ? view : { ...view, entries, hasEarlier: false };
+}
+
 export function historyPage(view: ConversationView, before?: string, limit = 50): ConversationView {
 	const end = before ? view.entries.findIndex((entry) => entry.id === before) : view.entries.length;
 	const stop = end < 0 ? view.entries.length : end;

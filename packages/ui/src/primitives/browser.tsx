@@ -220,6 +220,7 @@ export function Row({
 					href={href}
 					onClick={(event) => {
 						event.preventDefault();
+						onOpen?.();
 						navigate(href);
 					}}
 				>

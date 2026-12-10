@@ -1,8 +1,14 @@
-import { receiveMail } from "@bots/core/channels";
-import { admitSend, INBOX_DAILY_LIMIT, inboxTools, keepMail } from "@bots/core/mail";
+import {
+	receiveMail,
+	admitSend,
+	INBOX_DAILY_LIMIT,
+	inboxTools,
+	keepMail,
+	type ChannelOutbound,
+	type ChannelSenders,
+} from "@bots/core/channels";
 import { scopedDatabase } from "@bots/db";
 import { createTestDatabase, type TestDatabase, testServerUrl } from "@bots/db/testing";
-import type { ChannelOutbound, ChannelSenders } from "@bots/core/channels";
 import type { Database } from "@bots/ports";
 import { emailWriteAdapter } from "../src/bots/channels.ts";
 import { getFile } from "@bots/core/files";

@@ -1,17 +1,11 @@
-import type { CapLimits, CapState, UsageCaps } from "@bots/protocol";
+import type { CapLimits, CapState } from "@bots/protocol";
 import type { Sql } from "@bots/ports";
+import { CAP_FIELDS, capLimits } from "../account/cap-limits.ts";
 import { AccountState } from "../account/state.ts";
 import { SettingsStore } from "../bots/settings.ts";
 import { addHostEntry, hostEntry } from "../threads/host-entries.ts";
 
 export const CAP_WARN_PERCENT = 80;
-
-const FIELDS = [
-	{ field: "dailyUsd", period: "day", unit: "usd" },
-	{ field: "monthlyUsd", period: "month", unit: "usd" },
-	{ field: "dailyTokens", period: "day", unit: "tokens" },
-	{ field: "monthlyTokens", period: "month", unit: "tokens" },
-] as const;
 
 type Used = { usd: number; tokens: number };
 type Totals = { day: Used; month: Used };
@@ -26,17 +20,6 @@ export function capPeriods(now: number): { day: number; month: number; dayEnd: n
 		dayEnd: day + 86_400_000,
 		monthEnd: Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1),
 	};
-}
-
-export function capLimits(limits: CapLimits | undefined): CapLimits {
-	const out: CapLimits = {};
-	for (const { field, unit } of FIELDS) {
-		const value = limits?.[field];
-		if (typeof value !== "number") continue;
-		const rounded = unit === "tokens" ? Math.round(value) : Math.round(value * 100) / 100;
-		if (Number.isFinite(rounded) && rounded > 0) out[field] = rounded;
-	}
-	return out;
 }
 
 async function usageTotals(sql: Sql, now: number): Promise<{ account: Totals; bots: Map<string, Totals> }> {
@@ -78,7 +61,7 @@ function statesOf(
 	now: number,
 ): CapState[] {
 	const periods = capPeriods(now);
-	return FIELDS.flatMap(({ field, period, unit }) => {
+	return CAP_FIELDS.flatMap(({ field, period, unit }) => {
 		const limit = limits[field];
 		if (!limit) return [];
 		const spent = used?.[period][unit] ?? 0;

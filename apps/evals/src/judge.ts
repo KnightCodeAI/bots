@@ -47,7 +47,7 @@ export async function createLlm(model: Model, delays: readonly number[] = [0, 30
 	};
 }
 
-export function parseJson(text: string): any {
+export function parseJson(text: string): Record<string, unknown> | null {
 	const body = /```(?:json)?\s*([\s\S]*?)```/.exec(text)?.[1] ?? text;
 	const start = body.indexOf("{");
 	if (start < 0) return null;
@@ -169,14 +169,17 @@ export async function judgeCriteria(llm: Llm, input: JudgeInput): Promise<JudgeV
 			4096,
 		);
 		const parsed = parseJson(text);
-		const verdicts: any[] = Array.isArray(parsed?.verdicts) ? parsed.verdicts : [];
-		const missing = criteria.filter((item) => !verdicts.some((verdict) => verdict?.id === item.id));
+		const verdicts = (Array.isArray(parsed?.verdicts) ? (parsed.verdicts as unknown[]) : []).filter(
+			(verdict): verdict is { id?: unknown; applicable?: unknown; pass?: unknown; reasoning?: unknown } =>
+				typeof verdict === "object" && verdict !== null,
+		);
+		const missing = criteria.filter((item) => !verdicts.some((verdict) => verdict.id === item.id));
 		if (missing.length) {
 			last = `missing ${missing.map((item) => item.id).join(", ")}; the reply began ${JSON.stringify(text.trim().slice(0, 160))}`;
 			return undefined;
 		}
 		return criteria.map((item): JudgeVerdict => {
-			const verdict = verdicts.find((entry) => entry.id === item.id);
+			const verdict = verdicts.find((entry) => entry.id === item.id)!;
 			const na = verdict.applicable === false;
 			return { id: item.id, pass: na || verdict.pass === true, na, reasoning: String(verdict.reasoning ?? "") };
 		});

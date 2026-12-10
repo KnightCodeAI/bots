@@ -121,7 +121,7 @@ export function webSignIns(pool: pg.Pool, fanout: Pick<Fanout, "subscribe">): We
 		},
 
 		close() {
-			for (const key of [...running.keys()]) {
+			for (const key of running.keys()) {
 				const [accountId, provider] = key.split("\u0000") as [string, string];
 				stop(accountId, provider);
 			}

@@ -1,8 +1,7 @@
 import { readDoc, writeDoc } from "@bots/core/account";
-import { accountModels, meta, type ModelsConfig, SettingsStore, setMeta, THINKING_CHOICES } from "@bots/core/bots";
+import { meta, type ModelsConfig, SettingsStore, setMeta, THINKING_CHOICES } from "@bots/core/bots";
 import { redactSecrets } from "@bots/core/memory";
 import { addHostEntry } from "@bots/core/threads";
-import { accountCredentials } from "@bots/core/vault";
 import { LiveDoc } from "@knightcode/durable";
 import type { ModelRef as BackupModel } from "@bots/protocol";
 import type { Database, Sql } from "@bots/ports";

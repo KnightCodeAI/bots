@@ -43,7 +43,8 @@ describe("a call that sends no file", () => {
 
 describe("file slot schemas", () => {
 	it("offers a library file id in place of the provider's upload reference, everywhere it appears", () => {
-		const offered = fileSlotSchemas(SCHEMA) as { properties: Record<string, any> };
+		type Slot = { description?: string; required?: string[]; items: Slot; anyOf: Slot[] };
+		const offered = fileSlotSchemas(SCHEMA) as { properties: Record<string, Slot> };
 		expect(offered.properties.folder).toEqual({ type: "string" });
 		expect(offered.properties.file).toMatchObject({ required: ["file"], properties: { file: { type: "string" } } });
 		expect(offered.properties.file.description).toMatch(/^The file to upload\. A file from the library/);

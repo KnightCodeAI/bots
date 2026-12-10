@@ -1,6 +1,7 @@
 import type { InboxItem, InboxKind, Task } from "@bots/protocol";
 import type { Sql } from "@bots/ports";
-import { APPROVAL_TTL_MS } from "../approvals/approvals.ts";
+
+export const APPROVAL_TTL_MS = 24 * 60 * 60_000;
 
 type ItemRow = {
 	id: string;

@@ -12,7 +12,7 @@ export function skillFilePath(path: string): string {
 		throw new Error(`"${path}" is not a path inside the skill's folder.`);
 	if (parts.some((part) => !part || part === "." || part === ".."))
 		throw new Error(`"${path}" is not a path inside the skill's folder.`);
-	if (/[\u0000-\u001f\u007f]/.test(clean)) throw new Error(`"${path}" has characters a file name cannot have.`);
+	if (/\p{Cc}/u.test(clean)) throw new Error(`"${path}" has characters a file name cannot have.`);
 	if (clean.length > PATH_MAX) throw new Error(`A file path is at most ${PATH_MAX} characters.`);
 	if (clean.toLowerCase() === "skill.md") throw new Error("SKILL.md is the skill's steps; edit them above instead.");
 	return clean;

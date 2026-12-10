@@ -1,4 +1,4 @@
-import { createAssistantMessageEventStream, type MutableModels } from "@knightcode/ai";
+import { type AssistantMessage, createAssistantMessageEventStream, type MutableModels } from "@knightcode/ai";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { FIRST_OUTPUT_MS, quickToAnswer } from "../src/bots/quick-to-answer.ts";
 
@@ -77,4 +77,33 @@ it("gives a model asked to think hard a minute", async () => {
 	expect(asked).toEqual([]);
 	await vi.advanceTimersByTimeAsync(60_000);
 	expect(await done).toEqual(["start", "error"]);
+});
+
+it("dates a reply from its first output, when the chat starts showing it, not from when the request began", async () => {
+	const reply = { timestamp: Date.now() } as AssistantMessage;
+	const begun = reply.timestamp;
+	const slow = {
+		streamSimple: () => {
+			const stream = createAssistantMessageEventStream();
+			stream.push({ type: "start", partial: reply });
+			setTimeout(() => {
+				stream.push({ type: "text_delta", contentIndex: 0, delta: "Hi", partial: reply });
+				stream.push({ type: "done", reason: "stop", message: reply });
+				stream.end();
+			}, 7_000);
+			return stream;
+		},
+	} as unknown as MutableModels;
+	const stamps: number[] = [];
+	const done = (async () => {
+		for await (const event of quickToAnswer(slow, { onSilent: async () => "wait" }).streamSimple(
+			model as never,
+			{} as never,
+			{},
+		) as AsyncIterable<{ partial?: AssistantMessage; message?: AssistantMessage }>)
+			stamps.push((event.partial ?? event.message)!.timestamp);
+	})();
+	await vi.advanceTimersByTimeAsync(7_010);
+	await done;
+	expect(stamps.slice(1)).toEqual([begun + 7_000, begun + 7_000]);
 });

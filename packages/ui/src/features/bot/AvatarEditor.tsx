@@ -1,8 +1,9 @@
 import type { Avatar, Bot } from "@bots/protocol";
-import { type ReactElement, useEffect, useRef, useState } from "react";
+import { type ReactElement, useRef, useState } from "react";
 import { Popover } from "../../primitives/Popover.tsx";
 import { BOTS, type BotList, type BotsStore, useStore } from "../../client/store.ts";
 import { AvatarPicker } from "./CreateBot.tsx";
+import { useEventListener, pageWindow } from "../../framework/hooks.ts";
 
 const DEFAULT_AVATAR: Avatar = { shape: "blob", color: "blue" };
 
@@ -118,15 +119,11 @@ function UploadZone({ bot, onUploaded }: { bot: Bot; onUploaded: (imageId: strin
 			setBusy(false);
 		}
 	};
-	useEffect(() => {
-		const onPaste = (event: ClipboardEvent) => {
-			const file = [...(event.clipboardData?.files ?? [])].find((item) => item.type.startsWith("image/"));
-			if (!file) return;
-			event.preventDefault();
-			void take(file);
-		};
-		window.addEventListener("paste", onPaste);
-		return () => window.removeEventListener("paste", onPaste);
+	useEventListener<ClipboardEvent>(pageWindow, "paste", (event) => {
+		const file = [...(event.clipboardData?.files ?? [])].find((item) => item.type.startsWith("image/"));
+		if (!file) return;
+		event.preventDefault();
+		void take(file);
 	});
 	return (
 		<div

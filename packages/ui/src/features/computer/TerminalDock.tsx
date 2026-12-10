@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
 import { Button } from "../../primitives/Button.tsx";
 import { useStore } from "../../client/store.ts";
 import { ScreenViewer } from "./ScreenViewer.tsx";
+import { usePromise } from "../../framework/hooks.ts";
 
 export function TerminalDock({
 	botId,
@@ -15,16 +15,12 @@ export function TerminalDock({
 	onClose: () => void;
 }) {
 	const store = useStore();
-	const [url, setUrl] = useState<string>();
-	useEffect(() => {
-		if (!controlling) return setUrl(undefined);
-		let live = true;
-		// The fragment never reaches the server, so the signed capability stays as issued.
-		void store.api.getScreen({ botId, mode: "control" }).then((result) => live && setUrl(`${result.url}#terminal`));
-		return () => {
-			live = false;
-		};
-	}, [store, botId, controlling]);
+	// The fragment never reaches the server, so the signed capability stays as issued.
+	const terminal = usePromise(
+		() => store.api.getScreen({ botId, mode: "control" }).then((result) => `${result.url}#terminal`),
+		controlling ? [store, botId] : null,
+	);
+	const url = controlling && !terminal.loading ? terminal.data : undefined;
 	return (
 		<section className="kb-dock" aria-label="Terminal">
 			<header className="kb-dock__head">

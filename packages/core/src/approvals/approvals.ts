@@ -2,8 +2,6 @@ import type { Approval, ApprovalWhy } from "@bots/protocol";
 import type { Sql } from "@bots/ports";
 import type { ActionIntent } from "../actions/actions.ts";
 
-export const APPROVAL_TTL_MS = 24 * 60 * 60_000;
-
 export type ConsumeResult = "ok" | "used" | "changed" | "expired" | "revoked";
 
 function canonical(value: unknown): string {

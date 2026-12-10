@@ -1,12 +1,13 @@
 import type { ReactNode, RefObject } from "react";
 import type { Bot, ConversationView } from "@bots/protocol";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useMemo, useRef } from "react";
 import { ErrorBoundary } from "../../primitives/ErrorBoundary.tsx";
 import { BotIntro } from "./BotIntro.tsx";
 import { layoutEntries } from "./layout.ts";
 import { formatStamp } from "../../framework/time.ts";
 import { type ChatActions, Message } from "./Message.tsx";
 import { SelectionQuote } from "./SelectionQuote.tsx";
+import { useLayoutMeasure } from "../../framework/hooks.ts";
 
 export interface TranscriptProps {
 	view: ConversationView | undefined;
@@ -60,24 +61,27 @@ export function Transcript({
 		}
 		return older;
 	}, [view?.entries]);
-	useLayoutEffect(() => {
-		const el = scroller.current;
-		if (!el) return;
-		if (focus && focused.current !== focus) {
-			const target = el.querySelector(`[data-entry="${CSS.escape(focus)}"]`);
-			if (target) {
-				focused.current = focus;
-				pinned.current = false;
-				target.setAttribute("data-highlighted", "");
-				target.scrollIntoView({ block: "center" });
-				previousHeight.current = el.scrollHeight;
-				return;
+	useLayoutMeasure(
+		scroller,
+		(el) => {
+			if (focus && focused.current !== focus) {
+				const target = el.querySelector(`[data-entry="${CSS.escape(focus)}"]`);
+				if (target) {
+					focused.current = focus;
+					pinned.current = false;
+					target.setAttribute("data-highlighted", "");
+					target.scrollIntoView({ block: "center" });
+					previousHeight.current = el.scrollHeight;
+					return;
+				}
 			}
-		}
-		if (previousHeight.current > 0) pinned.current = stayPinned(previousHeight.current, el.scrollTop, el.clientHeight);
-		if (pinned.current) el.scrollTop = el.scrollHeight;
-		previousHeight.current = el.scrollHeight;
-	}, [view]);
+			if (previousHeight.current > 0)
+				pinned.current = stayPinned(previousHeight.current, el.scrollTop, el.clientHeight);
+			if (pinned.current) el.scrollTop = el.scrollHeight;
+			previousHeight.current = el.scrollHeight;
+		},
+		[view],
+	);
 	return (
 		<div
 			ref={scroller}

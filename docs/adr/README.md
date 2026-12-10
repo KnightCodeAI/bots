@@ -324,6 +324,7 @@ The `/delete-comment` skill moves decision comments here.
 
 ### ui
 
+- [0229. A bot's screen URL is fetched once per view and never renewed](0229-screen-capability-checked-once.md)
 - [0209. The browser's speech recognizer only decides when a turn ends](0209-browser-speech-only-ends-turns.md)
 - [0210. The message stack's flights start in layout effects](0210-chat-history-flies-in-layout-effects.md)
 - [0211. The cloud signs in to providers itself, never with local tokens](0211-cloud-provider-sign-ins-are-fresh.md)

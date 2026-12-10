@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
 	ALL_BOTS,
 	ownVoicePrefs,
@@ -13,6 +13,7 @@ import { Input } from "../primitives/Input.tsx";
 import { Select } from "../primitives/Select.tsx";
 import { useToast } from "../primitives/Toast.tsx";
 import { useResource, useStore } from "../client/store.ts";
+import { useEventListener } from "../framework/hooks.ts";
 
 const SYSTEM_DEFAULT = "system";
 
@@ -20,13 +21,9 @@ function useComputerVoices(): SpeechSynthesisVoice[] {
 	const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() =>
 		typeof speechSynthesis === "undefined" ? [] : speechSynthesis.getVoices(),
 	);
-	useEffect(() => {
-		if (typeof speechSynthesis === "undefined") return;
-		const update = () => setVoices(speechSynthesis.getVoices());
-		update();
-		speechSynthesis.addEventListener("voiceschanged", update);
-		return () => speechSynthesis.removeEventListener("voiceschanged", update);
-	}, []);
+	useEventListener(typeof speechSynthesis === "undefined" ? null : speechSynthesis, "voiceschanged", () =>
+		setVoices(speechSynthesis.getVoices()),
+	);
 	return voices;
 }
 

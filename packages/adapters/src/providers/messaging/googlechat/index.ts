@@ -7,10 +7,10 @@ import {
 	chatAddress,
 	type InboundAttachment,
 	splitMarkdown,
+	toWhatsApp,
 } from "@bots/core/channels";
 import type { Database } from "@bots/ports";
-import { bearerToken, cachedToken, verifyJwt } from "../jwt.ts";
-import { toWhatsApp } from "../whatsapp/index.ts";
+import { bearerToken, cachedToken, verifyJwt } from "../../../channels/jwt.ts";
 
 export interface GoogleChatConfig {
 	audiences: readonly string[];

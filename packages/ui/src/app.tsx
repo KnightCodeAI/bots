@@ -1,14 +1,14 @@
 import { type ApiClient, type CatchUp as CatchUpData, type WebSocketLike } from "@bots/protocol";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useState } from "react";
 import { MemoryViewer } from "./features/bot/MemoryViewer.tsx";
 import { ClearChat } from "./features/bot/ClearChat.tsx";
 import { LinkGuard } from "./shell/LinkGuard.tsx";
 import { SharePicker } from "./shell/SharePicker.tsx";
 import { takeShareFromLocation } from "./framework/share.ts";
 import { CreateBot } from "./features/bot/CreateBot.tsx";
-import { ChatView } from "./features/chat/ChatView.tsx";
+import { ChatView } from "./shell/ChatView.tsx";
 import { Catalog } from "./features/connectors/Catalog.tsx";
-import { GroupChat } from "./features/groups/GroupChat.tsx";
+import { GroupChat } from "./shell/GroupChat.tsx";
 import { GroupPane } from "./features/groups/GroupPane.tsx";
 import { CreateGroup } from "./features/groups/CreateGroup.tsx";
 import { awayFor, CatchUp, isAway, markActive } from "./features/inbox/CatchUp.tsx";
@@ -27,9 +27,8 @@ import { SkillsLibrary } from "./features/skills/Library.tsx";
 import { RoutineCalendar } from "./features/routines/RoutineCalendar.tsx";
 import { BoardPage } from "./features/board/BoardPage.tsx";
 import { Button } from "./primitives/Button.tsx";
-import { trackScrollHover } from "./primitives/scrollbars.ts";
 import { ToastProvider } from "./primitives/Toast.tsx";
-import { applyThemePreference } from "./framework/theme.ts";
+import { useAppBadge, useInputModality, useScrollHover, useThemeOnPage } from "./framework/document.ts";
 import { CommandK, useCommandKShortcut } from "./shell/CommandK.tsx";
 import { InfoPane } from "./shell/InfoPane.tsx";
 import { RoutineEditor } from "./features/routines/RoutineEditor.tsx";
@@ -41,12 +40,13 @@ import {
 	type Route,
 	routeInMemory,
 	useViewParam,
+	useRedirect,
 	useRoute,
 	viewParam,
 } from "./framework/routes.ts";
 import { Sidebar, sidebarBotOrder } from "./shell/Sidebar.tsx";
-import { ThreadSocket } from "./client/socket.ts";
-import { BotsStore, StoreContext, useBots, useResource } from "./client/store.ts";
+import { StoreContext, useBots, useBotsStore, useReloadOnOpen, useResource } from "./client/store.ts";
+import { useDerivedState, useEventListener, pageWindow } from "./framework/hooks.ts";
 
 export interface BotsAppProps {
 	api: ApiClient;
@@ -58,38 +58,10 @@ export interface BotsAppProps {
 
 export function BotsApp({ api, connect, platform, sidebarHeader, desktop }: BotsAppProps) {
 	useState(() => platform === "desktop" && routeInMemory());
-	const store = useMemo(
-		() =>
-			new BotsStore(api, new ThreadSocket(connect, async () => (await api.issueTicket({ scope: "socket" })).ticket)),
-		[api, connect],
-	);
-	// React runs this twice in development (setup, cleanup, setup), so setup reopens what cleanup closed.
-	useEffect(() => {
-		store.socket.reopen();
-		return () => store.socket.close();
-	}, [store]);
-	useEffect(() => trackScrollHover(), []);
-	// Programmatic focus restoration can match :focus-visible after a mouse click, especially on a fresh page.
-	// Track input on the document so chat controls and portalled menus share the same fallback-ring policy.
-	useEffect(() => {
-		const root = document.documentElement;
-		const pointer = () => {
-			root.dataset.kbInput = "pointer";
-		};
-		const keyboard = (event: KeyboardEvent) => {
-			if (!event.metaKey && !event.altKey && !event.ctrlKey) root.dataset.kbInput = "keyboard";
-		};
-		document.addEventListener("pointerdown", pointer, true);
-		document.addEventListener("keydown", keyboard, true);
-		return () => {
-			document.removeEventListener("pointerdown", pointer, true);
-			document.removeEventListener("keydown", keyboard, true);
-			delete root.dataset.kbInput;
-		};
-	}, []);
-	useEffect(() => {
-		if (platform === "web") applyThemePreference();
-	}, [platform]);
+	const store = useBotsStore(api, connect);
+	useScrollHover();
+	useInputModality();
+	useThemeOnPage(platform === "web");
 	return (
 		<PlatformContext.Provider value={platform}>
 			<DesktopHostContext.Provider value={desktop}>
@@ -111,77 +83,58 @@ function Shell({ sidebarHeader }: { sidebarHeader?: ReactNode }) {
 	const { data } = useBots();
 	const waiting = (data?.bots ?? []).filter((b) => !b.archived && b.needsYou).length;
 	const unread = (data?.bots ?? []).filter((b) => !b.archived).reduce((sum, b) => sum + b.unread, 0);
-	useEffect(() => {
-		const badge = navigator as Navigator & {
-			setAppBadge?: (count?: number) => Promise<void>;
-			clearAppBadge?: () => Promise<void>;
-		};
-		const count = waiting || unread;
-		void (count > 0 ? badge.setAppBadge?.(count) : badge.clearAppBadge?.())?.catch(() => undefined);
-	}, [waiting, unread]);
+	useAppBadge(waiting || unread);
 	const [paletteOpen, setPaletteOpen] = useState(false);
 	const openPalette = useCallback(() => setPaletteOpen(true), []);
 	useCommandKShortcut(openPalette);
-	const lastBot = useRef<string | undefined>(undefined);
-	if (route.name === "bot") lastBot.current = route.botId;
+	const [lastBot, setLastBot] = useState<string>();
+	if (route.name === "bot" && route.botId !== lastBot) setLastBot(route.botId);
 
 	const firstBot = data?.bots.find((b) => !b.archived);
 	// Ctrl+Tab and Ctrl+Shift+Tab step through the bots (the desktop app; browsers keep those keys for their own
 	// tabs, so Alt+Down and Alt+Up do the same everywhere).
-	useEffect(() => {
-		const onKey = (event: KeyboardEvent) => {
-			const tab = event.ctrlKey && event.key === "Tab";
-			const arrow =
-				event.altKey && !event.ctrlKey && !event.metaKey && (event.key === "ArrowDown" || event.key === "ArrowUp");
-			if (!tab && !arrow) return;
-			const bots = sidebarBotOrder(
-				(data?.bots ?? []).filter((b) => !b.archived),
-				data?.sections ?? [],
-				data?.pins ?? [],
-			);
-			if (bots.length < 2) return;
-			const back = tab ? event.shiftKey : event.key === "ArrowUp";
-			const at = bots.findIndex((b) => b.id === lastBot.current);
-			const next = bots[(at + (back ? -1 : 1) + bots.length) % bots.length]!;
-			event.preventDefault();
-			navigate({ name: "bot", botId: next.id, pane: "closed" });
-		};
-		window.addEventListener("keydown", onKey);
-		return () => window.removeEventListener("keydown", onKey);
-	}, [data?.bots, data?.sections, data?.pins]);
+	useEventListener<KeyboardEvent>(pageWindow, "keydown", (event) => {
+		const tab = event.ctrlKey && event.key === "Tab";
+		const arrow =
+			event.altKey && !event.ctrlKey && !event.metaKey && (event.key === "ArrowDown" || event.key === "ArrowUp");
+		if (!tab && !arrow) return;
+		const bots = sidebarBotOrder(
+			(data?.bots ?? []).filter((b) => !b.archived),
+			data?.sections ?? [],
+			data?.pins ?? [],
+		);
+		if (bots.length < 2) return;
+		const back = tab ? event.shiftKey : event.key === "ArrowUp";
+		const at = bots.findIndex((b) => b.id === lastBot);
+		const next = bots[(at + (back ? -1 : 1) + bots.length) % bots.length]!;
+		event.preventDefault();
+		navigate({ name: "bot", botId: next.id, pane: "closed" });
+	});
 	const catchUp = useCatchUp(route.name === "home");
 	const onboarding = useOnboarding(route.name === "home" && catchUp === null);
 	const toChat = useCallback(
 		(replace = false) =>
-			firstBot && navigate({ name: "bot", botId: lastBot.current ?? firstBot.id, pane: "closed" }, { replace }),
-		[firstBot],
+			firstBot && navigate({ name: "bot", botId: lastBot ?? firstBot.id, pane: "closed" }, { replace }),
+		[firstBot, lastBot],
 	);
-	useEffect(() => {
-		if (route.name === "home" && catchUp === null && onboarding === null) toChat(true);
-	}, [route.name, catchUp, onboarding, toChat]);
-	useEffect(() => {
-		const active = () => markActive();
-		active();
-		window.addEventListener("pointerdown", active);
-		window.addEventListener("keydown", active);
-		return () => {
-			window.removeEventListener("pointerdown", active);
-			window.removeEventListener("keydown", active);
-		};
-	}, []);
+	useRedirect(
+		route.name === "home" && catchUp === null && onboarding === null && firstBot
+			? { name: "bot", botId: lastBot ?? firstBot.id, pane: "closed" }
+			: undefined,
+	);
+	useEventListener(pageWindow, "pointerdown", () => markActive());
+	useEventListener(pageWindow, "keydown", () => markActive());
 
 	const view = mainView(route, catchUp, onboarding);
-	const botId =
-		route.name === "bot" ? route.botId : isOverlay(route) || view ? (lastBot.current ?? firstBot?.id) : undefined;
+	const botId = route.name === "bot" ? route.botId : isOverlay(route) || view ? (lastBot ?? firstBot?.id) : undefined;
 	const bot = data?.bots.find((b) => b.id === botId);
 	const group = route.name === "group" ? data?.groups.find((g) => g.id === route.groupId) : undefined;
 	const pane = route.name === "bot" ? route.pane : route.name === "page" ? "library" : "closed";
 	const phone = useIsPhone();
 	const shownPane = phone && route.name !== "bot" ? "closed" : pane;
 	const groupPane = route.name === "group" ? (route.pane ?? "closed") : "closed";
-	const [navOpen, setNavOpen] = useState(false);
 	const path = formatRoute(route);
-	useEffect(() => setNavOpen(false), [path]);
+	const [navOpen, setNavOpen] = useDerivedState(false, [path]);
 	const clearing = useViewParam("clear") !== null;
 	const backToChat = () =>
 		botId ? navigate({ name: "bot", botId, pane: route.name === "bot" ? route.pane : "closed" }) : navigate("/");
@@ -293,13 +246,10 @@ function MainContent({
 function useOnboarding(home: boolean): OnboardingItem[] | null | undefined {
 	const forced = useViewParam("onboarding") !== null;
 	const [skipped, setSkipped] = useState(onboardingSkipped);
-	useEffect(() => {
-		const skip = () => setSkipped(true);
-		window.addEventListener(ONBOARDING_SKIPPED, skip);
-		return () => window.removeEventListener(ONBOARDING_SKIPPED, skip);
-	}, []);
+	useEventListener(pageWindow, ONBOARDING_SKIPPED, () => setSkipped(true));
 	const wanted = home && (forced || !skipped);
 	const { data } = useResource(wanted ? "onboarding" : null, (api) => api.getOnboarding({}));
+	useReloadOnOpen(wanted ? ["onboarding"] : []);
 	if (!home) return undefined;
 	if (!wanted) return null;
 	if (data === undefined) return undefined;
@@ -309,7 +259,11 @@ function useOnboarding(home: boolean): OnboardingItem[] | null | undefined {
 
 function useCatchUp(home: boolean): CatchUpData | null | undefined {
 	const away = useViewParam("away");
-	const [gap] = useState(() => awayFor(away));
+	const [gap] = useState(() => {
+		const since = awayFor(away);
+		markActive();
+		return since;
+	});
 	const { data } = useResource(home && isAway(away ? awayFor(away) : gap) ? "catch-up" : null, (api) =>
 		api.getCatchUp({}),
 	);

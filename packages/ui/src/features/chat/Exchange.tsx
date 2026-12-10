@@ -8,7 +8,7 @@ import { PeerAvatar } from "./BotMessageRow.tsx";
 import { layoutEntries } from "./layout.ts";
 import { formatStamp } from "../../framework/time.ts";
 import { type ChatActions, Message } from "./Message.tsx";
-import { useEventListener } from "../../framework/hooks.ts";
+import { useEventListener, pageWindow } from "../../framework/hooks.ts";
 
 function useExchange(botId: string, entryId: string) {
 	return useResource(`exchange:${botId}:${entryId}`, (api) => api.getExchange({ botId, entryId })).data;
@@ -66,7 +66,7 @@ export function ExchangeSheet({
 	const [closing, setClosing] = useState(false);
 	const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 	const close = () => (reducedMotion ? setViewParam("exchange", null) : setClosing(true));
-	useEventListener<KeyboardEvent>(window, "keydown", (event) => event.key === "Escape" && close());
+	useEventListener<KeyboardEvent>(pageWindow, "keydown", (event) => event.key === "Escape" && close());
 	const rows = useMemo(
 		() =>
 			layoutEntries(

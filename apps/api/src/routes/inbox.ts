@@ -1,8 +1,7 @@
 import type { Principal } from "@bots/core/auth";
 import { touch } from "@bots/core/account";
 import { addSubscription, AWAY_MS, Inbox, type PushSubscription, removeSubscription } from "@bots/core/inbox";
-import { cardAnswerNote, findCard, patchCard } from "@bots/core/threads";
-import { needsYouChanged, resolveInboxItem } from "@bots/adapters";
+import { needsYouChanged } from "@bots/adapters";
 import { appendAccountEvent } from "@bots/db";
 import type { Sql } from "@bots/ports";
 import type { Handlers, RouteDependencies } from "./index.ts";

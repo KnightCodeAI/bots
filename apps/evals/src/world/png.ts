@@ -3,7 +3,7 @@ import { crc32, deflateSync } from 'node:zlib';
 const font = Object.fromEntries(
   'Aehhvhhh Buhhuhhu Cehggghe Duhhhhhu Evgguggv Fvgguggg Gehgnhhf Hhhhvhhh Ie44444e J72222ic Khikokih Lggggggv Mhrllhhh Nhhpljhh Oehhhhhe Puhhuggg Qehhhlid Ruhhukih Sfgge11u Tv444444 Uhhhhhhe Vhhhhha4 Whhhllla Xhha4ahh Yhha4444 Zv1248gv 0ehjlphe 14c4444e 2eh1248v 3v2421he 426aiv22 5vgu11he 668guhhe 7v124888 8ehhehhe 9ehhf12c :0cc0cc0 -000v000 .00000cc ?eh12404'
     .split(' ')
-    .map((glyph) => [glyph[0]!, [...glyph.slice(1)].map((row) => parseInt(row, 32))]),
+    .map((glyph) => [glyph[0]!, Array.from(glyph.slice(1), (row) => parseInt(row, 32))]),
 );
 const scale = 5;
 const margin = 40;

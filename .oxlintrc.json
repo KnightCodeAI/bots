@@ -7,6 +7,8 @@
 	},
 	"rules": {
 		"typescript/no-explicit-any": "error",
+		"eslint/no-unused-vars": ["error", { "argsIgnorePattern": "^_", "ignoreRestSiblings": true }],
+		"bots/windows-portable": "error",
 		"bots/no-comments": "error"
 	},
 	"overrides": [
@@ -20,6 +22,12 @@
 			],
 			"rules": {
 				"bots/no-raw-effects": "error"
+			}
+		},
+		{
+			"files": ["apps/computer/**", "packages/ui/**", "apps/web/src/**"],
+			"rules": {
+				"bots/windows-portable": "off"
 			}
 		}
 	],

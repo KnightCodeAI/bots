@@ -1,5 +1,5 @@
 import { ApiError, type Bot, type Notify, SITE_RULES_MAX, type SiteRules, siteName } from "@bots/protocol";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { X } from "../../primitives/icons/index.ts";
 import { Button } from "../../primitives/Button.tsx";
 import { AppTile } from "../../primitives/browser.tsx";
@@ -17,6 +17,7 @@ import { KnowledgeFiles } from "./KnowledgeFiles.tsx";
 import { ManagedBots } from "./ManagedBots.tsx";
 import { ModelPicker } from "../../shared/models/ModelPicker.tsx";
 import { CapFields } from "../../shared/UsageCaps.tsx";
+import { useDerivedState } from "../../framework/hooks.ts";
 
 type Patch = Partial<
 	Pick<
@@ -52,12 +53,12 @@ export function BotSettings({ bot, onClose, page }: { bot: Bot; onClose?: () => 
 	const connectedApps = (catalog?.entries ?? []).filter((entry) => entry.connection?.status === "connected");
 	const [name, setName] = useState(bot.name);
 	const [purpose, setPurpose] = useState(bot.purpose);
-	const [instructions, setInstructions] = useState(bot.instructions);
+	const [instructions, setInstructions] = useDerivedState(bot.instructions);
 	const [starters, setStarters] = useState((bot.starters ?? []).join("\n"));
 	const [history, setHistory] = useState(false);
 	const [computerError, setComputerError] = useState<string>();
 	const [nameError, setNameError] = useState<string>();
-	useEffect(() => setInstructions(bot.instructions), [bot.instructions]);
+
 	const update = async (patch: Patch) => {
 		const next = await store.api.updateBot({ botId: bot.id, ...patch });
 		store.set<BotList>(BOTS, (list) => list && { ...list, bots: list.bots.map((b) => (b.id === next.id ? next : b)) });

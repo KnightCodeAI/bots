@@ -65,8 +65,8 @@ import {
 	type SlackDownload,
 	telegramMessages,
 	verifySlack,
+	verifyInboundMail,
 } from "@bots/core/channels";
-import { verifyInboundMail } from "@bots/core/mail";
 import {
 	appDelivery,
 	asOutsideText,

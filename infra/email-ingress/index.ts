@@ -1,3 +1,5 @@
+// (core/src/channels/mail.ts) checks: HMAC-SHA256 hex of `<timestamp>.<body>` with INBOUND_MAIL_SECRET. Mail to
+
 interface Env {
 	HOOK_URL: string;
 	INBOUND_MAIL_SECRET: string;

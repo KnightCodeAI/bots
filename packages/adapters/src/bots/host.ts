@@ -1,141 +1,52 @@
-import type { AssistantMessage } from "@knightcode/ai";
-import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
-import { type ConversationView, encodeFrame, previewLine, type ServerFrame } from "@bots/protocol";
-import { modelHelper } from "@bots/core/memory";
+import { accountModelsWithLocal } from "../desktop/local-models.ts";
+import type { DesktopRelay } from "../desktop/relay.ts";
+import type { BotMeetingsConfig } from "../meetings/index.ts";
+import type { BotHarnessOptions, BotRunner, RunningBot } from "../runs/runner.ts";
+import { type InputHooks, wakeRun } from "../runs/wake.ts";
+import type { BotsVoice } from "../voice/index.ts";
+import { type BotActionsConfig, RUN_KEY, cardsChanged, gateContext, viewExtras } from "./actions.ts";
+import { resumeAlongside, startAlongside } from "./alongside.ts";
+import { backupModels, fallBack, returnToOwnModel } from "./backup-models.ts";
+import { type BotChannelsConfig, channelInputAdmitted, deliverReplies } from "./channels.ts";
+import type { CodingStartConfig } from "./coding.ts";
+import { returnFromComputer } from "./computer-model.ts";
+import type { BotComputersConfig } from "./computers.ts";
+import { checkFinished } from "./finish-check.ts";
+import { offerFleet } from "./fleet.ts";
+import { type Hosted, context, hostContext, lastMaskValues } from "./host-context.ts";
+import { hostExtensions } from "./host-extensions.ts";
+import { type PushKeys, notifyOwner } from "./inbox.ts";
+import { learnFromRun, recallBeforeInput } from "./memory.ts";
+import { botRequestAdmitted, chainHop, returnResults } from "./messages.ts";
+import { type BotNudgesConfig, resumeObserverCheck, startObserverCheck } from "./nudges.ts";
+import type { BotPaymentsConfig } from "./payments.ts";
+import { rearmBot, routineInputAdmitted, routineOutcome, storeWake } from "./routines.ts";
+import { reviewSkills } from "./skill-review.ts";
+import { isOutside, noteChecker } from "@bots/core/approvals";
+import { planCovered, recordUsage, usageByModel } from "@bots/core/billing";
+import { dispatchReady, ticketPrompt } from "@bots/core/board";
 import {
-	type BotAgent,
-	botExtensions,
-	botModel,
-	choosableTools,
-	meta,
 	type ModelsConfig,
-	accountModels,
+	botModel,
+	meta,
 	noteActivity,
 	noteBotSaid,
 	noteCurrentTime,
 	quickToAnswer,
-	talkingStyleOf,
 	setBotStatus,
 	setMeta,
-	SettingsStore,
-	updateBotTool,
 } from "@bots/core/bots";
-import { AccountState } from "@bots/core/account";
-import { pendingReplies, progressLine } from "@bots/core/channels";
-import type { WebAccess } from "@bots/core/web";
-import { markOutside } from "@bots/core/approvals";
-import { actionsTool, recentActions } from "@bots/core/actions";
-import { publicOnlyFetch } from "../network/public-fetch.ts";
-import { updateOwnSettings } from "./self-settings.ts";
-import { backupModels, fallBack, returnToOwnModel } from "./backup-models.ts";
-import { watchQuickUpdates } from "./quick-updates.ts";
-import { accountModelsWithLocal } from "../desktop/local-models.ts";
-import { desktopExec } from "../desktop/desktop.ts";
-import type { DesktopRelay } from "../desktop/relay.ts";
-import { myComputerTool } from "./my-computer.ts";
-import { myScreenTools } from "./my-screen.ts";
-import { readAccount } from "@bots/core/account";
-import {
-	availableImageModels,
-	botKnowledge,
-	botOutput,
-	getFile,
-	imageTool,
-	readFileTool,
-	voiceNoteTool,
-} from "@bots/core/files";
-import { type BotsVoice, NoVoiceKey } from "../voice/index.ts";
-import { accountCredentials, scrub, vaultDelete, vaultMaskValues } from "@bots/core/vault";
-import {
-	approvalSettings,
-	computerChecker,
-	gate,
-	isOutside,
-	noteChecker,
-	rulesTool,
-	siteChecker,
-} from "@bots/core/approvals";
-import { fleetTools, messageBotTool, startHelperTool, teamText } from "@bots/core/groups";
-import { billingState, planCovered, recordUsage, usageByModel } from "@bots/core/billing";
-import {
-	bankAccounts,
-	bankAccountsTool,
-	buyTool,
-	checkLimits,
-	fillCardTool,
-	financeAvailable,
-	paymentsAvailable,
-} from "@bots/core/payments";
-import { addCard, addHostEntry, patchCard } from "@bots/core/threads";
-import { pageTools, refreshRoutineWidgets } from "@bots/core/pages";
-import { myRoutinesTool } from "@bots/core/routines";
-import { boardTool, dispatchReady, ticketPrompt } from "@bots/core/board";
-import { ALONGSIDE, type AlongsideConfig, resumeAlongside, startAlongside } from "./alongside.ts";
-import { meetingsTool } from "@bots/core/meetings";
-import { type BotMeetingsConfig, transcribeFile } from "../meetings/index.ts";
-import { wakeRun } from "../runs/wake.ts";
-import { inboxTools } from "@bots/core/mail";
-import { followComputerUse, returnFromComputer } from "./computer-model.ts";
-import { prepareSkill, skillTools, stepLines } from "@bots/core/skills";
-import { forgetPageOf, readSavedSteps, savedStepsText } from "@bots/core/computers";
-import { isKept, isQuiet, LiveView, type ViewExtras } from "@bots/core/threads";
-import { appendAccountEvent, appendFrame, type Fanout, latestFrameVersion, scopedDatabase, topics } from "@bots/db";
 import type { ConnectorsConfig } from "@bots/core/connectors";
-import { createRegistry, type Extension, type Registry, type ToolRegistration, type Wake } from "@knightcode/durable";
-import type { Database, ObjectStorage } from "@bots/ports";
-import type pg from "pg";
-import type { BotHarnessOptions, BotRunner, RunningBot } from "../runs/runner.ts";
-import type { InputHooks } from "../runs/wake.ts";
-import {
-	type BotActionsConfig,
-	cardsChanged,
-	gateContext,
-	OTHERS_KEY,
-	postFiles,
-	RUN_KEY,
-	viewExtras,
-} from "./actions.ts";
-import { needsYouChanged, notifyOwner, type PushKeys } from "./inbox.ts";
-import {
-	botRequestAdmitted,
-	type BotMessagesConfig,
-	chainHop,
-	otherBots,
-	returnResults,
-	sendBotMessage,
-} from "./messages.ts";
-import { type BotChannelsConfig, channelInputAdmitted, deliverReplies, sendProgress } from "./channels.ts";
-import { ownerCards } from "./owner-cards.ts";
-import { botVaultTools } from "./vault.ts";
-import { botCodingTool, type CodingStartConfig } from "./coding.ts";
-import { type BotMemoryConfig, helperOf, learnFromRun, memoryAgent, recallBeforeInput } from "./memory.ts";
-import { checkFinished } from "./finish-check.ts";
-import { reviewSkills } from "./skill-review.ts";
-import { accountConnectors, botApps, checkBotTool } from "./connectors.ts";
-import { fleetDeps, offerFleet } from "./fleet.ts";
-import { type BotPaymentsConfig, purchaseCredential } from "./payments.ts";
-import { type BotComputer, botComputer, checkedComputerTool, computerAllowed } from "./bot-computer.ts";
-import type { BotComputersConfig } from "./computers.ts";
-import {
-	type BotRoutinesConfig,
-	chainedReport,
-	rearmBot,
-	routinesChanged,
-	routineInputAdmitted,
-	routineOutcome,
-	runGrant,
-	storeWake,
-} from "./routines.ts";
-import {
-	type BotNudgesConfig,
-	botPreparedTools,
-	observerExtension,
-	resumeObserverCheck,
-	startObserverCheck,
-} from "./nudges.ts";
-
-const context = BACKGROUND_CONTEXT;
-const PROGRESS_GAP_MS = 20_000;
+import { refreshRoutineWidgets } from "@bots/core/pages";
+import { stepLines } from "@bots/core/skills";
+import { LiveView, type ViewExtras, addHostEntry } from "@bots/core/threads";
+import { accountCredentials, scrub, vaultDelete } from "@bots/core/vault";
+import type { WebAccess } from "@bots/core/web";
+import { type Fanout, appendAccountEvent, appendFrame, latestFrameVersion, topics } from "@bots/db";
+import type { ObjectStorage } from "@bots/ports";
+import { type ServerFrame, encodeFrame, previewLine } from "@bots/protocol";
+import { type Wake, createRegistry } from "@knightcode/durable";
+import pg from "pg";
 
 export interface BotHost {
 	inputHooks: InputHooks;
@@ -144,21 +55,6 @@ export interface BotHost {
 	onWake(bot: RunningBot, wake: Wake): Promise<void>;
 	onClose(bot: RunningBot): Promise<void>;
 	toolChoices(botId: string, accountId: string): Promise<{ name: string; description: string; enabled: boolean }[]>;
-}
-
-interface Hosted {
-	stopWatch(): Promise<unknown>;
-	stopCards(): void;
-	stopTools(): void;
-	writing: Promise<void>;
-	lastReply?: string;
-	quiet?: boolean;
-	responses: AssistantMessage[];
-	view?: () => ConversationView;
-	stopUpdates?: () => void;
-	runsEnded?: number;
-	updatesFor?: string;
-	recentAcks: string[];
 }
 
 export interface BotHostConfig {
@@ -187,533 +83,31 @@ export interface BotHostConfig {
 }
 
 export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
-	const database = scopedDatabase(pool);
-	const files = { database, storage: config.storage, kek: config.kek };
-	const connectors: ConnectorsConfig | undefined = config.connectors && {
-		...config.connectors,
+	const ctx = hostContext(pool, config);
+	const {
 		database,
-		storage: config.storage,
-	};
-	const actions: BotActionsConfig = {
-		pool,
-		database,
-		models: config.models,
-		kek: config.kek,
-		jobs: config.jobs,
-		...(config.adapters ? { adapters: config.adapters } : {}),
-		...(config.tellBot ? { tellBot: config.tellBot } : {}),
-		...(connectors ? { connectors } : {}),
-		...(config.channels ? { channels: config.channels } : {}),
-		harnessOf: (botId) => config.runner().held(botId)?.harness,
-		...(config.githubApp ? { githubApp: config.githubApp } : {}),
-		...(config.push ? { push: config.push } : {}),
-		...(config.payments ? { payments: config.payments } : {}),
-		...(config.devVaultOrigins ? { devVaultOrigins: config.devVaultOrigins } : {}),
-		...(config.coding ? { coding: config.coding } : {}),
-		...(config.meetings ? { meetings: config.meetings } : {}),
-	};
-	const routines: BotRoutinesConfig = {
-		pool,
-		database,
-		runner: config.runner,
-		jobs: config.jobs,
-		...(config.push ? { push: config.push } : {}),
-		...(connectors
-			? {
-					appEventsChanged: (accountId: string) =>
-						accountConnectors(connectors, config.kek, accountId)
-							.syncAppTriggers()
-							.then(() => undefined),
-				}
-			: {}),
-	};
-	const alongsideFor = (accountId: string): AlongsideConfig => ({
-		pool,
-		database,
-		runner: config.runner,
-		reported: (sql, store, routineId, report) => chainedReport(routines, sql, accountId, store, routineId, report),
-	});
-	const memoryConfig: BotMemoryConfig = { database, models: config.models, kek: config.kek };
-	const nudges: BotNudgesConfig = {
-		pool,
-		database,
-		models: config.models,
-		kek: config.kek,
-		jobs: config.jobs,
-		runner: config.runner,
-		...(connectors ? { connectors } : {}),
-		...(config.push ? { push: config.push } : {}),
-		...(config.observations ? { observations: config.observations } : {}),
-	};
-	const observers = new Map<string, Extension>();
-	const messages: BotMessagesConfig = {
-		pool,
-		database,
-		runner: config.runner,
-		files: { database, storage: config.storage, kek: config.kek },
-		...(config.computers ? { computers: config.computers } : {}),
-	};
-	const fallBackConfig = {
-		pool,
-		database,
-		models: config.models,
-		kek: config.kek,
-		...(config.desktop ? { relay: config.desktop } : {}),
-	};
-	const hosted = new Map<string, Hosted>();
-	const delivering = new Map<string, Promise<void>>();
-	const opening = new Map<string, { extensions: Extension[]; registry: Registry }>();
-	const settingsOf = (botId: string, accountId: string) =>
-		database.account(accountId, (sql) => new SettingsStore(sql, accountId, botId).read());
-	const modelRefresh = new Map<string, () => void>();
-	const choices = new Map<string, { name: string; description: string }[]>();
-	const progressAt = new Map<string, number>();
-	const answeringRequests = async (
-		accountId: string,
-		botId: string,
-		from?: { conversationId: string },
-	): Promise<string[]> => {
-		const harness = config.runner().held(botId)?.harness;
-		if (!harness || !from) return [];
-		if (String((await harness.root(context)).id) !== from.conversationId) return [];
-		const pending = await database.account(accountId, (sql) => pendingReplies(sql, botId));
-		const answers: string[] = [];
-		for (const row of pending) {
-			const submission = await harness.submission(row.submissionId as never, context);
-			if (submission && (await submission.status(context)).status === "placed") answers.push(row.requestId);
-		}
-		return answers;
-	};
-	const startQuickUpdates = async (entry: Hosted, accountId: string, botId: string) => {
-		const view = entry.view!;
-		const newest = [...view().entries].reverse().find((item) => item.kind === "message" && item.role === "user");
-		if (!newest || Date.now() - newest.createdAt > 60_000) return;
-		if (entry.updatesFor === newest.id) return;
-		entry.updatesFor = newest.id;
-		const run = entry.runsEnded ?? 0;
-		const setup = await database.account(accountId, async (sql) => {
-			const profile = await new AccountState(sql, accountId).profile();
-			if (profile.quickUpdates === false) return undefined;
-			if (await meta(sql, botId, "routine_input")) return undefined;
-			const settings = await new SettingsStore(sql, accountId, botId).read();
-			const model = profile.helperModels.updates ?? settings.model;
-			return model ? { model, name: settings.name, purpose: settings.purpose } : undefined;
-		});
-		if (!setup || (await chainHop(database, accountId, botId)) > 0) return;
-		if ((entry.runsEnded ?? 0) !== run || entry.stopUpdates) return;
-		const helper = modelHelper(
-			accountModels(config.models, accountCredentials(database, config.kek, accountId)),
-			setup.model,
-		);
-		entry.stopUpdates = watchQuickUpdates({
-			name: setup.name,
-			...(setup.purpose ? { purpose: setup.purpose } : {}),
-			view,
-			write: (prompt) => helper(prompt, "Write the message."),
-			post: async (id, text) => {
-				await database.account(accountId, (sql) =>
-					addHostEntry(sql, accountId, botId, { kind: "message", id, role: "assistant", text, createdAt: Date.now() }),
-				);
-				await cardsChanged(pool, botId);
-			},
-			recentAcks: entry.recentAcks,
-		});
-	};
-	const slowSaid = new Map<string, string>();
-	const aliveAt = new Map<string, number>();
-	const computers = new Map<string, BotComputer>();
-	const computerOf = async (botId: string, accountId: string) => {
-		if (!config.computers) return undefined;
-		const existing = computers.get(botId);
-		if (existing) return existing;
-		const made = await botComputer(config.computers, actions, { storage: config.storage }, accountId, botId);
-		computers.set(botId, made);
-		return made;
-	};
-	const extensionsOf = async (botId: string, accountId: string) => {
-		const apps = connectors
-			? await botApps(connectors, actions, accountId, botId).catch((error: unknown) => {
-					console.error(`bot ${botId}: its apps were not loaded`, error);
-					return undefined;
-				})
-			: undefined;
-		const outside = () => database.account(accountId, (sql) => isOutside(sql, botId, RUN_KEY));
-		const memory = memoryAgent(
-			memoryConfig,
-			accountId,
-			botId,
-			() => config.runner().held(botId)!.harness.root(context),
-			outside,
-			noteChecker(gateContext(actions, accountId, botId)),
-		);
-		const settings = await settingsOf(botId, accountId);
-		const skills = skillTools({
-			database,
-			accountId,
-			botId,
-			outside,
-			prepare: async (draft) => {
-				const helper = await helperOf(memoryConfig, accountId, botId);
-				return helper ? prepareSkill(helper, draft) : draft;
-			},
-			...(settings.computerAccess && config.computers
-				? { computer: { allowed: computerAllowed(actions, accountId, botId) } }
-				: {}),
-			apps: async () => {
-				if (!connectors) return [];
-				const appIds = (await settingsOf(botId, accountId)).appIds ?? [];
-				const entries = await accountConnectors(connectors, config.kek, accountId).catalog({ ids: appIds });
-				return entries.map((entry) => ({ name: entry.name, connected: entry.connection?.status === "connected" }));
-			},
-			presets: async () => (connectors ? accountConnectors(connectors, config.kek, accountId).helperPresets() : []),
-			changed: () => cardsChanged(pool, botId),
-		});
-		const cloudModels = accountModels(config.models, accountCredentials(database, config.kek, accountId));
-		const images = await availableImageModels(cloudModels);
-		const country = await database.account(accountId, async (sql) => (await billingState(sql, accountId)).country);
-		const payments = config.payments;
-		const bank = payments?.bank;
-		const money: ToolRegistration[] = [];
-		if (payments && paymentsAvailable(payments.stripe.paymentsCountries, country)) {
-			money.push(
-				buyTool({
-					spendCheck: (amount) => database.account(accountId, (sql) => checkLimits(sql, botId, amount)),
-					gate: (intent, options) => gate(gateContext(actions, accountId, botId), intent, options),
-				}),
-			);
-			if (settings.computerAccess && config.computers)
-				money.push(
-					fillCardTool({
-						credential: (approvalId) => purchaseCredential(payments, database, accountId, botId, approvalId),
-						fill: async (ref, value, label) => {
-							const computer = await computerOf(botId, accountId);
-							if (!computer) return { error: "This bot has no computer." };
-							return computer.fillCard(ref, value, label);
-						},
-					}),
-				);
-		}
-		if (bank && financeAvailable(country))
-			money.push(bankAccountsTool(() => bankAccounts({ database, kek: config.kek, bank }, accountId)));
-		let ownTools: readonly ToolRegistration[] = [];
-		const helper = {
-			...startHelperTool({
-				tools: () => ownTools,
-				inherit: async () => {},
-				presets: async () => (connectors ? accountConnectors(connectors, config.kek, accountId).helperPresets() : []),
-				card: async (helperId, card) => {
-					const id = `helper-${helperId}`;
-					await database.account(accountId, async (sql) => {
-						if (!(await patchCard(sql, botId, id, () => ({ type: "helper", ...card }))))
-							await addCard(sql, accountId, botId, { type: "helper", ...card }, Date.now(), id);
-					});
-					await cardsChanged(pool, botId);
-				},
-			}),
-			deferred: true as const,
-		} as ToolRegistration;
-		const agent: BotAgent = {
-			...(apps ? { apps } : {}),
-			settings: () => settingsOf(botId, accountId),
-			computer: settings.computerAccess && config.computers !== undefined,
-			talk: async () => {
-				const profile = await database.account(accountId, (sql) => new AccountState(sql, accountId).profile());
-				return { style: talkingStyleOf(profile.talkingStyle), quickUpdates: profile.quickUpdates !== false };
-			},
-			web: {
-				transport: publicOnlyFetch(),
-				...(config.searchKey ? { searchKey: config.searchKey } : {}),
-				...config.web,
-				entered: () => database.account(accountId, (sql) => markOutside(sql, accountId, botId, RUN_KEY, "web")),
-				checkSite: siteChecker(gateContext(actions, accountId, botId)),
-				seesImages: async () => {
-					const model = await database.account(accountId, (sql) => botModel(sql, botId));
-					const models = accountModels(config.models, accountCredentials(database, config.kek, accountId));
-					return model !== undefined && (models.getModel(model.provider, model.modelId)?.input ?? []).includes("image");
-				},
-			},
-			disabled: settings.disabledTools ?? [],
-			secrets: maskValues(database, config.kek, accountId),
-			onCompacted: () => forgetPageOf(botId),
-			knowledge: botKnowledge(files, accountId, botId),
-			gate: (intent, options) => gate(gateContext(actions, accountId, botId), intent, options),
-			memory: memory.memory,
-			skills: skills.section,
-			...(settings.computerAccess && config.computers
-				? {
-						savedSteps: async () =>
-							savedStepsText(await database.account(accountId, (sql) => readSavedSteps(sql, botId))),
-					}
-				: {}),
-			team: async () => teamText(await otherBots(database, accountId, botId)),
-			tools: [
-				actionsTool((since) => database.account(accountId, (sql) => recentActions(sql, botId, since))),
-				readFileTool(async (id) => {
-					const found = await getFile(files, accountId, id).catch(() => undefined);
-					if (!found || !(found.ref.botId === botId || (found.ref.kind === "attachment" && !found.ref.botId)))
-						return undefined;
-					return { name: found.ref.name, mime: found.ref.mime, bytes: found.body };
-				}),
-				rulesTool({
-					gate: (intent, options) => gate(gateContext(actions, accountId, botId), intent, options),
-					read: () => database.account(accountId, async (sql) => (await approvalSettings(sql, accountId)).rules ?? ""),
-					...(connectors
-						? { check: (tool, target) => checkBotTool(connectors, actions, accountId, botId, tool, target) }
-						: {}),
-				}),
-				updateBotTool((input) =>
-					updateOwnSettings(
-						{
-							pool,
-							database,
-							models: config.models,
-							kek: config.kek,
-							...(config.desktop ? { relay: config.desktop } : {}),
-						},
-						accountId,
-						botId,
-						input,
-					),
-				) as ToolRegistration,
-				...(config.desktop
-					? [
-							checkedComputerTool(
-								myComputerTool((session, command) =>
-									desktopExec(config.desktop!, accountId, { botId, session, command }),
-								),
-								computerChecker(gateContext(actions, accountId, botId)),
-							),
-							...myScreenTools(
-								(session, command) => desktopExec(config.desktop!, accountId, { botId, session, command }),
-								() => database.account(accountId, async (sql) => (await readAccount(sql, accountId)).keptOutApps ?? []),
-							).map((tool) =>
-								tool.name === "my_screen_act"
-									? checkedComputerTool(tool, computerChecker(gateContext(actions, accountId, botId)))
-									: tool,
-							),
-						]
-					: []),
-				...memory.tools,
-				...(config.channels?.mailDomain
-					? (inboxTools({ database, accountId, botId, mailDomain: config.channels.mailDomain }) as ToolRegistration[])
-					: []),
-				...skills.tools,
-				messageBotTool({
-					directory: { bots: () => otherBots(database, accountId, botId) },
-					hop: () => chainHop(database, accountId, botId),
-					send: (message) =>
-						sendBotMessage(
-							messages,
-							accountId,
-							botId,
-							message,
-							settings.computerAccess
-								? async (path) =>
-										(await computerOf(botId, accountId))?.readFile(path) ?? { error: "This bot has no computer." }
-								: undefined,
-						),
-				}) as ToolRegistration,
-				...botPreparedTools(nudges, accountId, botId, async () => {
-					if (await outside()) return false;
-					if ((await chainHop(database, accountId, botId)) > 0) return false;
-					const harness = config.runner().held(botId)?.harness;
-					return !harness || !(await runGrant(database, harness, accountId, botId));
-				}),
-				...pageTools({
-					database,
-					accountId,
-					botId,
-					image: async (fileId) => {
-						const file = await getFile(files, accountId, fileId);
-						return file && { mime: file.ref.mime, bytes: file.body };
-					},
-					saved: async (page) => {
-						await cardsChanged(pool, botId);
-						await appendAccountEvent(pool, accountId, { kind: "page", pageId: page.id, version: page.version });
-					},
-				}),
-				meetingsTool({
-					database,
-					accountId,
-					botId,
-					gate: (intent, options) => gate(gateContext(actions, accountId, botId), intent, options),
-					...(config.meetings?.provider ? { provider: config.meetings.provider } : {}),
-					transcribe: (fileId) =>
-						transcribeFile(
-							{
-								files,
-								credentials: (id) => accountCredentials(database, config.kek, id),
-								...(config.meetings?.transcribeUrl ? { apiUrl: config.meetings.transcribeUrl } : {}),
-							},
-							accountId,
-							fileId,
-						),
-					readOutside: () =>
-						database.account(accountId, (sql) => markOutside(sql, accountId, botId, RUN_KEY, "channel")),
-				}),
-				boardTool({
-					database,
-					accountId,
-					botId,
-					bots: () =>
-						database.account(
-							accountId,
-							async (sql) => (await sql.query<{ id: string; name: string }>("SELECT id, name FROM bots")).rows,
-						),
-					changed: () => appendAccountEvent(pool, accountId, { kind: "board" }).catch(() => undefined),
-					assigned: async (ticket, to) => {
-						const name = await database.account(
-							accountId,
-							async (sql) => (await new SettingsStore(sql, accountId, botId).read()).name,
-						);
-						await wakeRun(pool, config.runner(), accountId, to, {
-							requestId: `ticket:${ticket.id}:${ticket.updatedAt}`,
-							content: ticketPrompt(ticket, name),
-							whenBusy: "followUp",
-						});
-					},
-				}),
-				myRoutinesTool({
-					database,
-					accountId,
-					botId,
-					outside: () => database.account(accountId, (sql) => isOutside(sql, botId, OTHERS_KEY)),
-					changed: async (appEvents) => {
-						await rearmBot(routines, accountId, botId);
-						await cardsChanged(pool, botId);
-						await routinesChanged(pool, accountId, botId);
-						if (appEvents) await routines.appEventsChanged?.(accountId);
-					},
-					routineRun: async (conversationId) => {
-						const held = config.runner().held(botId);
-						const chat = held ? String((await held.harness.root(context)).id) : undefined;
-						return database.account(accountId, async (sql) => {
-							const beside = JSON.parse((await meta(sql, botId, ALONGSIDE)) || "null") as {
-								requestId: string;
-								conversationId?: string;
-							} | null;
-							if (beside?.conversationId === conversationId)
-								return { requestId: beside.requestId, test: false, lane: "alongside" as const };
-							if (chat !== undefined && conversationId !== chat) return undefined;
-							const pending = JSON.parse((await meta(sql, botId, "routine_input")) || "null") as {
-								requestId: string;
-								submission?: string;
-								run?: { test?: boolean };
-							} | null;
-							return pending?.submission
-								? { requestId: pending.requestId, test: pending.run?.test === true, lane: "chat" as const }
-								: undefined;
-						});
-					},
-					quieted: () => {
-						const entry = hosted.get(botId);
-						if (!entry) return;
-						entry.quiet = true;
-						entry.lastReply = undefined;
-					},
-				}),
-				helper,
-				...ownerCards(actions, settings.computerAccess ? config.computers : undefined, accountId, botId),
-				...botVaultTools(actions, accountId, botId),
-				...(fleetTools(fleetDeps(actions, accountId, botId)) as ToolRegistration[]),
-				...money,
-				...(config.voice
-					? [
-							voiceNoteTool({
-								speak: async (text) => {
-									try {
-										return (
-											(await config.voice!.speak(accountId, text))?.bytes ?? {
-												error: "There was nothing in it to say.",
-											}
-										);
-									} catch (error) {
-										return {
-											error:
-												error instanceof NoVoiceKey
-													? "voice notes use the owner's own OpenAI key, and none is added (Settings, AI providers)."
-													: "the speech service did not answer.",
-										};
-									}
-								},
-								save: botOutput(files, accountId, botId),
-								post: postFiles(actions, accountId, botId, (from) => answeringRequests(accountId, botId, from)),
-							}),
-						]
-					: []),
-				...(images.length > 0
-					? [
-							imageTool({
-								models: cloudModels,
-								available: images,
-								save: botOutput(files, accountId, botId),
-								post: postFiles(actions, accountId, botId),
-							}),
-						]
-					: []),
-				...(settings.computerAccess ? ((await computerOf(botId, accountId))?.tools() ?? []) : []),
-				...(settings.computerAccess && config.coding
-					? [
-							botCodingTool(
-								config.coding,
-								(intent, options) => gate(gateContext(actions, accountId, botId), intent, options),
-								accountId,
-								botId,
-							),
-						]
-					: []),
-			],
-			onReply: (text) => {
-				const entry = hosted.get(botId);
-				if (entry && !isQuiet(text) && !isKept(text) && !entry.quiet) entry.lastReply = text;
-			},
-			onToolCalls: (names) => {
-				const bot = config.runner().held(botId);
-				if (bot)
-					void followComputerUse(database, bot, names).catch((error: unknown) =>
-						console.error(`bot ${botId}: computer model`, error),
-					);
-			},
-			onResponse: (message) => {
-				hosted.get(botId)?.responses.push(message);
-				if (Date.now() - (aliveAt.get(botId) ?? 0) >= 60_000) {
-					aliveAt.set(botId, Date.now());
-					void database
-						.account(accountId, (sql) => setMeta(sql, accountId, botId, "progress_at", String(Date.now())))
-						.catch((error: unknown) => console.error(`bot ${botId}: stuck guard`, error));
-				}
-				const line = progressLine(message);
-				const channels = config.channels;
-				if (!line || !channels || Date.now() - (progressAt.get(botId) ?? 0) < PROGRESS_GAP_MS) return;
-				progressAt.set(botId, Date.now());
-				void sendProgress(database, channels, accountId, botId, line).catch((error: unknown) =>
-					console.error(`bot ${botId}: progress`, error),
-				);
-			},
-		};
-		choices.set(
-			botId,
-			choosableTools(agent).map((tool) => ({ name: tool.name, description: tool.description })),
-		);
-		const { core, toolSearch } = botExtensions(agent);
-		ownTools = core.tools ?? [];
-		observers.set(
-			botId,
-			observerExtension(nudges, accountId, botId, {
-				identity: async () => {
-					const current = await settingsOf(botId, accountId);
-					return [
-						`You are ${current.name}${current.purpose ? `, ${current.purpose}` : ""}.`,
-						...(current.instructions ? ["", current.instructions] : []),
-					].join("\n");
-				},
-				shared: memory.memory.shared,
-				own: memory.memory.own,
-				onResponse: (message) => hosted.get(botId)?.responses.push(message),
-			}),
-		);
-		return [core, toolSearch];
-	};
+		actions,
+		routines,
+		alongsideFor,
+		memoryConfig,
+		nudges,
+		observers,
+		messages,
+		fallBackConfig,
+		hosted,
+		delivering,
+		opening,
+		settingsOf,
+		modelRefresh,
+		choices,
+		progressAt,
+		startQuickUpdates,
+		slowSaid,
+		aliveAt,
+		computers,
+		computerOf,
+	} = ctx;
+	const { extensionsOf } = hostExtensions(ctx);
 
 	return {
 		async toolChoices(botId: string, accountId: string) {
@@ -1061,25 +455,4 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 			await entry.writing;
 		},
 	};
-}
-
-const maskCache = new Map<string, { at: number; values: Promise<readonly string[]>; last: readonly string[] }>();
-
-function maskValues(database: Database, kek: CryptoKey, accountId: string): () => Promise<readonly string[]> {
-	return () => {
-		const held = maskCache.get(accountId);
-		if (held && Date.now() - held.at <= 30_000) return held.values;
-		const values = database.account(accountId, (sql) => vaultMaskValues(sql, kek, accountId));
-		const entry = { at: Date.now(), values, last: held?.last ?? [] };
-		maskCache.set(accountId, entry);
-		values.then(
-			(read) => (entry.last = read),
-			() => maskCache.delete(accountId),
-		);
-		return values;
-	};
-}
-
-function lastMaskValues(accountId: string): readonly string[] {
-	return maskCache.get(accountId)?.last ?? [];
 }

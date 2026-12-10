@@ -1,5 +1,5 @@
 import { defaultSeed, type FakeSeed, seedFrom } from "@bots/protocol";
-import { TEMPLATES } from "@bots/ui/templates";
+import { TEMPLATES } from "@bots/protocol/templates";
 import { appendFileSync, existsSync, readFileSync, rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { test as base, expect, type Page } from "@playwright/test";
@@ -7,7 +7,7 @@ import { test as base, expect, type Page } from "@playwright/test";
 export const REAL = process.env.BOTS_BACKEND === "real";
 
 const LEFTOVERS = fileURLToPath(new URL("../.e2e/leftover-accounts", import.meta.url));
-const leftovers = () => (existsSync(LEFTOVERS) ? readFileSync(LEFTOVERS, "utf8").split("\n").filter(Boolean) : []);
+const leftovers = () => (existsSync(LEFTOVERS) ? readFileSync(LEFTOVERS, "utf8").split(/\r?\n/).filter(Boolean) : []);
 
 export const test = base.extend<{ seedName: string | undefined; extendSeed: ((seed: FakeSeed) => void) | undefined; account: string | undefined }>({
 	seedName: [undefined, { option: true }],
@@ -36,18 +36,19 @@ export const test = base.extend<{ seedName: string | undefined; extendSeed: ((se
 			const passInGroups = seed.groups.flatMap((group) => group.memberIds.filter((_, index) => index % 2 === 1).map((id) => seed.bots.find((bot) => bot.id === id)?.name ?? id));
 			await context.request.post(`${process.env.BOTS_FAKE_MODEL_URL!.replace(/\/v1$/, "")}/__script`, { data: { byBot, passInGroups } });
 			const { accountId } = (await session.json()) as { accountId: string };
+			let failure: { error: unknown } | undefined;
 			try {
 				const seeded = await context.request.post("/__dev/seed", { data: seed, timeout: 90_000 });
 				expect(seeded.ok(), await seeded.text()).toBe(true);
 				await use(accountId);
-			} finally {
-				for (const open of context.pages()) await open.close().catch(() => undefined);
-				const deleted = await context.request.post("/__dev/delete", { data: { accountId }, timeout: 90_000 }).catch(() => undefined);
-				if (!deleted?.ok()) {
-					appendFileSync(LEFTOVERS, `${accountId}\n`);
-					throw new Error(`the test account was not deleted: ${await deleted?.text()}`);
-				}
+			} catch (error) {
+				failure = { error };
 			}
+			for (const open of context.pages()) await open.close().catch(() => undefined);
+			const deleted = await context.request.post("/__dev/delete", { data: { accountId }, timeout: 90_000 }).catch(() => undefined);
+			if (!deleted?.ok()) appendFileSync(LEFTOVERS, `${accountId}\n`);
+			if (failure) throw failure.error;
+			if (!deleted?.ok()) throw new Error(`the test account was not deleted: ${await deleted?.text()}`);
 		},
 		{ auto: true },
 	],

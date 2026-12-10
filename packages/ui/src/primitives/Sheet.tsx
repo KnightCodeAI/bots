@@ -3,7 +3,7 @@ import { Dialog as DialogPrimitive } from "radix-ui";
 import type { CSSProperties, ReactNode } from "react";
 import { cx } from "./cx.ts";
 import { IconButton } from "./IconButton.tsx";
-import { LayerProvider, useTopLayer } from "./layer.tsx";
+import { LayerProvider, useTopLayer } from "../framework/layer.tsx";
 
 export interface SheetProps {
 	open: boolean;

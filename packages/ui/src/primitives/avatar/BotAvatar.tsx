@@ -1,8 +1,8 @@
 import type { Bot, ComputerState, ConversationView } from "@bots/protocol";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { BotAvatarView, type BotAvatarViewProps } from "./BotAvatarView.tsx";
-import type { AvatarReaction } from "./driver.ts";
-import type { AvatarState } from "./sequencer.ts";
+import type { AvatarReaction } from "../../framework/avatar/driver.ts";
+import type { AvatarState } from "../../framework/avatar/sequencer.ts";
 
 export function botState(bot: Pick<Bot, "status" | "needsYou">): AvatarState {
 	if (bot.status === "sleeping") return "sleeping";
@@ -77,18 +77,6 @@ export function useAvatarReaction(): [AvatarReaction | undefined, (state: Avatar
 	return [reaction, react];
 }
 
-export function useMoment(ms = 1500): [boolean, () => void] {
-	const [isOn, setOn] = useState(false);
-	const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-	useEffect(() => () => clearTimeout(timer.current), []);
-	const poke = useCallback(() => {
-		setOn(true);
-		clearTimeout(timer.current);
-		timer.current = setTimeout(() => setOn(false), ms);
-	}, [ms]);
-	return [isOn, poke];
-}
-
 export interface BotAvatarProps extends Omit<BotAvatarViewProps, "shape" | "color" | "state"> {
 	bot: Bot;
 	state?: AvatarState;
@@ -96,11 +84,11 @@ export interface BotAvatarProps extends Omit<BotAvatarViewProps, "shape" | "colo
 
 export function BotAvatar({ bot, state, reaction, ...props }: BotAvatarProps) {
 	const [arrival, react] = useAvatarReaction();
-	const unread = useRef(bot.unread);
-	useEffect(() => {
-		if (bot.unread > unread.current) react("notifying");
-		unread.current = bot.unread;
-	}, [bot.unread, react]);
+	const [unread, setUnread] = useState(bot.unread);
+	if (bot.unread !== unread) {
+		setUnread(bot.unread);
+		if (bot.unread > unread) react("notifying");
+	}
 	const latest = reaction && (!arrival || reaction.key > arrival.key) ? reaction : arrival;
 	if (bot.avatar.imageId)
 		return (

@@ -28,7 +28,8 @@
 		"graphile-worker": "0.18.0",
 		"pg": "8.23.1",
 		"undici": "8.12.3",
-		"ws": "8.21.3"
+		"ws": "8.21.3",
+		"yaml": "2.9.0"
 	},
 	"devDependencies": {
 		"@knightcode/schema": "workspace:*",

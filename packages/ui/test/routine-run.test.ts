@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventParts, runLabel } from "../src/features/chat/RoutineRun.tsx";
+import { eventParts, runLabel } from "../src/shared/routines/RoutineRun.tsx";
 
 describe("a routine's run in the chat", () => {
 	it("names what started a run in a few words for its row", () => {

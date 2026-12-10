@@ -11,7 +11,6 @@ export const pagesHref = () => lastPages;
 export function PagesLibrary() {
 	const query = useViewParam("q") ?? "";
 	const setQuery = (value: string) => setViewParam("q", value || null, { replace: true });
-	lastPages = query ? `/pages?${new URLSearchParams({ q: query })}` : "/pages";
 	const { data, error, reload } = useResource("pages", (api) => api.listPages({}));
 	const { data: bots } = useBots();
 	const needle = query.trim().toLowerCase();
@@ -49,6 +48,7 @@ export function PagesLibrary() {
 										href={`/pages/${encodeURIComponent(page.id)}`}
 										onClick={(event) => {
 											event.preventDefault();
+											lastPages = query ? `/pages?${new URLSearchParams({ q: query })}` : "/pages";
 											navigate({ name: "page", pageId: page.id });
 										}}
 									>

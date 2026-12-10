@@ -41,3 +41,26 @@ export function libraryGroup(at: number, now = Date.now()): "today" | "week" | "
 export function formatTime(at: number, timeZone?: string): string {
 	return new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", minute: "2-digit" }).format(at);
 }
+
+export function delay(ms: number, signal?: AbortSignal): Promise<void> {
+	return new Promise((resolve, reject) => {
+		if (signal?.aborted) return reject(signal.reason);
+		const abort = () => {
+			clearTimeout(timer);
+			reject(signal?.reason);
+		};
+		const timer = setTimeout(() => {
+			signal?.removeEventListener("abort", abort);
+			resolve();
+		}, ms);
+		signal?.addEventListener("abort", abort, { once: true });
+	});
+}
+
+export function withTimeout<T>(work: Promise<T>, ms: number, error: () => Error): Promise<T> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const late = new Promise<never>((_, reject) => {
+		timer = setTimeout(() => reject(error()), ms);
+	});
+	return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}

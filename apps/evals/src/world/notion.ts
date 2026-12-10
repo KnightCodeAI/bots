@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { iso, list, obj, str, words } from './app-kit.ts';
+import { type Args, iso, list, obj, str, words } from './app-kit.ts';
 import type { McpTool } from './mcp.ts';
 
 type Value = string | number | boolean | string[] | null;
@@ -297,7 +297,7 @@ export function notion(
       .slice(0, limit)
       .map(({ score: _score, ...item }) => item);
   };
-  const create = (parent: string, database: Database | undefined, input: Record<string, any>) => {
+  const create = (parent: string, database: Database | undefined, input: Args) => {
     const page: StoredPage = {
       id: randomUUID(),
       parent,
@@ -313,7 +313,7 @@ export function notion(
     pages.push(page);
     return page;
   };
-  const query = (data: Record<string, any>) => {
+  const query = (data: Args) => {
     if (data.mode === 'view')
       throw new Error('Saved views are not available in this workspace. Use sql or rows mode.');
     const urls: string[] =
@@ -345,11 +345,11 @@ export function notion(
         const rows = db.prepare(`SELECT * FROM "collection://${database.source}"`).all() as Array<
           Record<string, unknown>
         >;
-        const test = (row: Record<string, unknown>, filter: Record<string, any>): boolean => {
+        const test = (row: Record<string, unknown>, filter: Args): boolean => {
           if (filter.type === 'group')
             return filter.operator === 'or'
-              ? filter.filters.some((item: any) => test(row, item))
-              : filter.filters.every((item: any) => test(row, item));
+              ? filter.filters.some((item: Args) => test(row, item))
+              : filter.filters.every((item: Args) => test(row, item));
           const value =
             database.schema[filter.property]?.type === 'date'
               ? row[`date:${filter.property}:start`]
@@ -513,7 +513,7 @@ export function notion(
           database?.id ?? (parent.page_id ? findPage(parent.page_id).id : 'workspace');
         const created = [args.pages ?? []]
           .flat()
-          .map((input: Record<string, any>) => create(parentId, database, input));
+          .map((input: Args) => create(parentId, database, input));
         return {
           pages: created.map((page) => ({
             id: page.id,

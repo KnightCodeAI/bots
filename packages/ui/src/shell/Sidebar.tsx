@@ -38,8 +38,6 @@ import {
 	type ReactElement,
 	type ReactNode,
 	type RefObject,
-	useEffect,
-	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
@@ -51,7 +49,7 @@ import { GroupAvatar } from "../features/groups/GroupAvatar.tsx";
 import { AppTile } from "../primitives/browser.tsx";
 import { greetingLine } from "../features/chat/BotIntro.tsx";
 import { IconButton } from "../primitives/IconButton.tsx";
-import { useLayer } from "../primitives/layer.tsx";
+import { useLayer } from "../framework/layer.tsx";
 import { Menu, MenuItem, MenuSeparator, MenuSub } from "../primitives/Menu.tsx";
 import { usePlatform } from "../framework/platform.ts";
 import { MobileApp } from "./MobileApp.tsx";
@@ -63,6 +61,7 @@ import { BOTS, type BotList, useBots, useConversation, useResource, useStore } f
 import { chatMarkdown, exportFileName } from "../features/chat/export-markdown.ts";
 import { navigate, type Route, useRoute } from "../framework/routes.ts";
 import { type DropArea, type PinDrag, type PinDragHandlers, usePinDrag } from "./usePinDrag.tsx";
+import { useEventListener, useLayoutMeasure, pageWindow } from "../framework/hooks.ts";
 
 const ARCHIVED_BOTS = "bots:archived";
 
@@ -162,16 +161,12 @@ export function Sidebar({ route, onSearch, header }: SidebarProps) {
 		landing,
 		bind,
 	};
-	useEffect(() => {
-		const onKey = (event: globalThis.KeyboardEvent) => {
-			if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key === "\\") {
-				event.preventDefault();
-				layout.setCollapsed(!layout.collapsed);
-			}
-		};
-		window.addEventListener("keydown", onKey);
-		return () => window.removeEventListener("keydown", onKey);
-	}, [layout]);
+	useEventListener<globalThis.KeyboardEvent>(pageWindow, "keydown", (event) => {
+		if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key === "\\") {
+			event.preventDefault();
+			layout.setCollapsed(!layout.collapsed);
+		}
+	});
 	const row = (item: Item) =>
 		collapsed ? (
 			<RailItem key={item.id} item={item} from="list" ctx={ctx} />
@@ -354,8 +349,8 @@ function Pins({
 	const empty = children.length === 0;
 	const ref = useRef<HTMLDivElement>(null);
 	const last = useRef<{ order: string; collapsed: boolean; at: Map<string, { x: number; y: number }> }>(undefined);
-	useLayoutEffect(() => {
-		const tiles = [...(ref.current?.querySelectorAll<HTMLElement>(":scope > [data-item-id]") ?? [])];
+	useLayoutMeasure(ref, (pins) => {
+		const tiles = [...pins.querySelectorAll<HTMLElement>(":scope > [data-item-id]")];
 		const at = new Map(tiles.map((tile) => [tile.dataset.itemId ?? "", { x: tile.offsetLeft, y: tile.offsetTop }]));
 		const order = [...at.keys()].join();
 		const before = last.current;
@@ -569,14 +564,16 @@ function ScrollList({
 		setScrolled(list.scrollTop > SCROLL_TOP_AFTER);
 		setMore(list.scrollHeight - list.scrollTop - list.clientHeight > 1);
 	};
-	useEffect(() => {
-		const list = listRef.current;
-		if (!list) return;
-		const observer = new ResizeObserver(() => measure(list));
-		observer.observe(list);
-		if (list.firstElementChild) observer.observe(list.firstElementChild);
-		return () => observer.disconnect();
-	}, [listRef]);
+	useLayoutMeasure(
+		listRef,
+		(list) => {
+			const observer = new ResizeObserver(() => measure(list));
+			observer.observe(list);
+			if (list.firstElementChild) observer.observe(list.firstElementChild);
+			return () => observer.disconnect();
+		},
+		[],
+	);
 	return (
 		<div className="kb-sidebar__list-wrap">
 			<div
@@ -1099,10 +1096,13 @@ function useSidebarLayout(): SidebarLayout {
 	const [collapsed, setCollapsed] = useState(() => readSetting(COLLAPSED_KEY) === "1");
 	const [folding, setFolding] = useState(false);
 	const before = useRef<Map<string, DOMRect>>(undefined);
-	useLayoutEffect(() => {
-		document.documentElement.style.setProperty("--kb-layout-sidebar", `${collapsed ? RAIL_WIDTH : width}px`);
-	}, [width, collapsed]);
-	useLayoutEffect(() => {
+	const page = typeof document === "undefined" ? null : document.documentElement;
+	useLayoutMeasure(
+		page,
+		(root) => root.style.setProperty("--kb-layout-sidebar", `${collapsed ? RAIL_WIDTH : width}px`),
+		[width, collapsed],
+	);
+	useLayoutMeasure(page, () => {
 		const from = before.current;
 		before.current = undefined;
 		if (!from) return;

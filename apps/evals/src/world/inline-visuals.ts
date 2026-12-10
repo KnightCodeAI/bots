@@ -190,7 +190,7 @@ export function inlineVisualScenario(definition: Case) {
                 return {
                   pass:
                     result.status === 200 &&
-                    /^image\//.test(String(result.body.mimeType)) &&
+                    String(result.body.mimeType).startsWith('image/') &&
                     result.body.size > 500 &&
                     inThread,
                   evidence: `Artifact status ${result.status}, type ${String(result.body.mimeType)}, ${String(result.body.size)} bytes; belongs to current thread: ${inThread}.`,

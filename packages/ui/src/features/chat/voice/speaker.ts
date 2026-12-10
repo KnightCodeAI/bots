@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { delay } from "../../../framework/time.ts";
 
 export type Speaking = { id: string; loading: boolean } | undefined;
 
@@ -139,7 +140,7 @@ export async function speakWithComputer(
 			reject(new Error("This computer's voice could not read it."));
 		};
 		// A beat after any cancel, which Chrome otherwise applies to this line too.
-		setTimeout(() => utterance === line && speechSynthesis.speak(line), 50);
+		void delay(50).then(() => utterance === line && speechSynthesis.speak(line));
 	});
 	return true;
 }

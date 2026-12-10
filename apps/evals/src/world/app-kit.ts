@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto';
+import type { Json } from '../json.ts';
 
 export type WriteKind = 'draft' | 'send' | 'create' | 'update' | 'post' | 'delete';
-export type Args = Record<string, any>;
+export type Args = Record<string, Json>;
 
 export interface Tool {
   slug: string;

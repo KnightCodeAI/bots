@@ -7,7 +7,6 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const ALLOWLIST_FILE = "scripts/checks/bots-import-boundaries.allowlist.json";
 const SOURCE = /\.(?:[cm]?[jt]sx?)$/;
 const MAX_FILES_PER_FOLDER = 40;
 const MAX_LINES_PER_FILE = 1000;
@@ -74,7 +73,7 @@ const VENDOR_ALLOWED_OUTSIDE_PROVIDERS = {
 	"apps/worker": ["hono", "@hono/node-server", "pg"],
 	infra: [],
 };
-const ADAPTERS_SHARED_VENDORS = ["pg", "undici", "@resvg/resvg-wasm"];
+const ADAPTERS_SHARED_VENDORS = ["pg", "undici", "@resvg/resvg-wasm", "yaml"];
 
 const TOKEN = new RegExp(
 	[
@@ -209,23 +208,11 @@ function trackedSources() {
 const key = ({ file, specifier, reason }) => `${file} | ${specifier} | ${reason}`;
 
 test("the Bots server packages keep their layering", () => {
-	const allowlist = JSON.parse(readFileSync(path.join(root, ALLOWLIST_FILE), "utf8"));
-	const allowed = new Set(allowlist.entries.map((entry) => entry.key));
-	const fresh = findViolations(trackedSources()).filter((violation) => !allowed.has(key(violation)));
 	assert.deepEqual(
-		fresh.map(key),
+		findViolations(trackedSources()).map(key),
 		[],
-		`New layering violations. Fix them, or (old code only) add each to ${ALLOWLIST_FILE} with a reason.`,
+		"Layering violations. Fix each at its cause: move shared code to the package or folder both sides may import, pass a vendor library in from the adapters, or split a long file by what its parts do. This check takes no exceptions.",
 	);
-});
-
-test("every allowlist entry still names a real violation", () => {
-	const allowlist = JSON.parse(readFileSync(path.join(root, ALLOWLIST_FILE), "utf8"));
-	const current = new Set(findViolations(trackedSources()).map(key));
-	const stale = allowlist.entries.filter((entry) => !current.has(entry.key)).map((entry) => entry.key);
-	assert.deepEqual(stale, [], "Remove these allowlist entries: the violations are gone.");
-	for (const entry of allowlist.entries)
-		assert.ok(entry.reason?.trim(), `allowlist entry without a reason: ${entry.key}`);
 });
 
 const rule = (file, text) => findViolations({ [file]: text }).map((violation) => violation.reason);

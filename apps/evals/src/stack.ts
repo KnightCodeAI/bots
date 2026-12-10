@@ -21,6 +21,7 @@ import { ensureSupervisor, evalComputers, hostAddress, ownerComputer } from "./c
 import type { World } from "./scenario.ts";
 import { chromePolicy, startFixtureProxy } from "./world/fixture-proxy.ts";
 import { serveSites, siteWebAccess, type Visit } from "./world/sites.ts";
+import type { Json } from "./json.ts";
 
 export const repository = join(import.meta.dirname, "..", "..", "..");
 
@@ -60,7 +61,7 @@ export interface Model {
 }
 
 export interface Client {
-	request(method: string, path: string, body?: unknown): Promise<{ status: number; body: any }>;
+	request(method: string, path: string, body?: unknown): Promise<{ status: number; body: Json }>;
 	cookie(): string;
 }
 

@@ -90,7 +90,7 @@ export function slack(config: SlackConfig) {
 	return {
 		sender,
 		async download(accountId: string, team: string, url: string): Promise<Uint8Array> {
-			if (!/^https:\/\/files\.slack\.com\//.test(url) && !(config.apiUrl && url.startsWith(config.apiUrl)))
+			if (!url.startsWith("https://files.slack.com/") && !(config.apiUrl && url.startsWith(config.apiUrl)))
 				throw new Error("not a Slack file");
 			const token = await config.token(accountId, team);
 			if (!token) throw new Error("the Slack app is not installed for this workspace");

@@ -8,7 +8,8 @@ import {
 	seedFrom,
 	type WebSocketLike,
 } from "@bots/protocol";
-import { TEMPLATES, viewParam } from "@bots/ui";
+import { TEMPLATES } from "@bots/protocol/templates";
+import { viewParam } from "@bots/ui";
 
 export interface Client {
 	api: ApiClient;

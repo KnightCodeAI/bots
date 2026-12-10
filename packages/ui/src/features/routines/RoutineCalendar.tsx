@@ -2,25 +2,16 @@
 // component (Cue Foundations), rewritten for this app's tokens, data and keyboard use.
 import {
 	type Bot,
-	ROUTINE_COLORS,
 	type Routine,
 	type RoutineColor,
 	type RoutineRunEntry,
 	type Run,
 	type Trigger,
 } from "@bots/protocol";
-import {
-	type CSSProperties,
-	type ReactNode,
-	type RefObject,
-	useEffect,
-	useLayoutEffect,
-	useMemo,
-	useRef,
-	useState,
-} from "react";
+import { type CSSProperties, type ReactNode, type RefObject, useMemo, useRef, useState } from "react";
 import { BotAvatar } from "../../primitives/avatar/BotAvatar.tsx";
-import { RunSource } from "../chat/RoutineRun.tsx";
+import { RunSource } from "../../shared/routines/RoutineRun.tsx";
+import { routineColor } from "../../shared/routines/routine-color.ts";
 import {
 	ChevronLeft,
 	ChevronRight,
@@ -39,9 +30,17 @@ import { Input } from "../../primitives/Input.tsx";
 import { Popover } from "../../primitives/Popover.tsx";
 import { useToast } from "../../primitives/Toast.tsx";
 import { navigate } from "../../framework/routes.ts";
-import { useBots, useResource, useStore } from "../../client/store.ts";
-import { runDuration } from "./RunHistory.tsx";
+import { useBots, useResource, useStore, useReloadOnOpen } from "../../client/store.ts";
+import { runDuration } from "../../shared/routines/RunHistory.tsx";
 import { triggerWords } from "../../framework/schedule-words.ts";
+import {
+	useInterval,
+	useDerivedState,
+	useLayoutMeasure,
+	useEventListener,
+	useTimeout,
+	pageWindow,
+} from "../../framework/hooks.ts";
 
 export function monthStart(time: number): number {
 	const day = new Date(time);
@@ -79,15 +78,6 @@ export function dayState(slots: readonly Pick<Slot, "done">[]): RunState | undef
 	if (slots.length === 0) return undefined;
 	const states = slots.map(slotState);
 	return states.includes("failed") ? "failed" : states.includes("next") ? "next" : "done";
-}
-
-export function routineColor(
-	routine: Pick<Routine, "id" | "color"> | undefined,
-	order: readonly string[],
-): RoutineColor {
-	if (routine?.color) return routine.color;
-	const index = routine ? order.indexOf(routine.id) : -1;
-	return ROUTINE_COLORS[(index < 0 ? 0 : index) % ROUTINE_COLORS.length]!;
 }
 
 export function byRoutine(slots: readonly Slot[]): { routineId: string; slots: Slot[] }[] {
@@ -168,20 +158,12 @@ function RunTile({
 export function RoutineCalendar({ onClose }: { onClose: () => void }) {
 	const [start, setStart] = useState(() => monthStart(Date.now()));
 	const [now, setNow] = useState(() => Date.now());
-	useEffect(() => {
-		const timer = setInterval(() => setNow(Date.now()), 60_000);
-		return () => clearInterval(timer);
-	}, []);
+	useInterval(() => setNow(Date.now()), 60_000);
 	const end = useMemo(() => addMonths(start, 1), [start]);
 	const cells = useMemo(() => monthCells(start), [start]);
 	const from = Math.max(start, Math.min(now, end - 1));
 	const { data: bots } = useBots();
-	const store = useStore();
-	useEffect(() => {
-		store.reload("routines:all");
-		store.reloadAll("routine-calendar:");
-		store.reloadAll("runs:month:");
-	}, [store]);
+	useReloadOnOpen(["routines:all", "routine-calendar:", "runs:month:"]);
 	const { data: list } = useResource("routines:all", (api) => api.listRoutines({}));
 	const { data: upcoming } = useResource(now < end ? `routine-calendar:month:${start}` : null, (api) =>
 		api.routineCalendar({ from, to: end }),
@@ -208,9 +190,8 @@ export function RoutineCalendar({ onClose }: { onClose: () => void }) {
 			.map((run) => ({ key: `next:${run.routineId}:${run.at}`, ...run })),
 	].sort((a, b) => a.at - b.at);
 	const monthRoutines = [...new Set(slots.map((slot) => slot.routineId))];
-	const [only, setOnly] = useState<string>();
+	const [only, setOnly] = useDerivedState<string | undefined>(undefined, [start]);
 	const [pointed, setPointed] = useState<string>();
-	useEffect(() => setOnly(undefined), [start]);
 	const shown = only ? slots.filter((slot) => slot.routineId === only) : slots;
 	const picked = pointed ?? only;
 	const byDay = new Map<number, Slot[]>();
@@ -232,8 +213,7 @@ export function RoutineCalendar({ onClose }: { onClose: () => void }) {
 		list === undefined || (now < end && upcoming === undefined) || (start <= now && history === undefined);
 
 	const root = useRef<HTMLDivElement>(null);
-	const [card, setCard] = useState<{ day: number; cell: HTMLButtonElement }>();
-	useEffect(() => setCard(undefined), [start]);
+	const [card, setCard] = useDerivedState<{ day: number; cell: HTMLButtonElement } | undefined>(undefined, [start]);
 
 	return (
 		<Dialog
@@ -466,6 +446,16 @@ function placeOf(root: HTMLElement, cell: HTMLElement) {
 	return { top: inner.top - outer.top, left: inner.left - outer.left, width: inner.width, height: inner.height };
 }
 
+function placeBox(box: HTMLElement, place: ReturnType<typeof placeOf>, transition: string) {
+	box.style.transition = transition;
+	Object.assign(box.style, {
+		top: `${place.top}px`,
+		left: `${place.left}px`,
+		width: `${place.width}px`,
+		height: `${place.height}px`,
+	});
+}
+
 const CARD_WIDTH = 380;
 const CARD_MAX_HEIGHT = 480;
 const CLOSE_MS = 440;
@@ -512,79 +502,61 @@ function DayCard({
 	const close = useRef<HTMLButtonElement>(null);
 	const [open, setOpen] = useState(false);
 	const [shownSlot, setShownSlot] = useState<Slot | undefined>(slots.length === 1 ? slots[0] : undefined);
-	const closing = useRef(false);
+	const [closing, setClosing] = useState(false);
 	const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-	useLayoutEffect(() => {
-		const outer = root.current;
-		const box = card.current;
-		const content = body.current;
-		if (!outer || !box || !content) return;
-		const from = placeOf(outer, cell);
-		Object.assign(box.style, {
-			transition: "none",
-			top: `${from.top}px`,
-			left: `${from.left}px`,
-			width: `${from.width}px`,
-			height: `${from.height}px`,
-		});
-		const to = cardPlace(outer, content.scrollHeight);
-		const frame = requestAnimationFrame(() =>
-			requestAnimationFrame(() => {
-				box.style.transition = still ? "none" : "";
-				Object.assign(box.style, {
-					top: `${to.top}px`,
-					left: `${to.left}px`,
-					width: `${to.width}px`,
-					height: `${to.height}px`,
-				});
-				setOpen(true);
-				close.current?.focus({ preventScroll: true });
-			}),
-		);
-		return () => cancelAnimationFrame(frame);
-	}, [root, cell, still]);
+	useLayoutMeasure(
+		card,
+		(box) => {
+			const outer = root.current;
+			const content = body.current;
+			if (!outer || !content) return;
+			const from = placeOf(outer, cell);
+			placeBox(box, from, "none");
+			const to = cardPlace(outer, content.scrollHeight);
+			void box.offsetHeight;
+			placeBox(box, to, still ? "none" : "");
+			setOpen(true);
+			close.current?.focus({ preventScroll: true });
+		},
+		[root, cell, still],
+	);
 
-	useLayoutEffect(() => {
-		const outer = root.current;
-		const box = card.current;
-		const content = body.current;
-		if (!open || !outer || !box || !content) return;
-		const next = cardPlace(outer, content.scrollHeight);
-		Object.assign(box.style, { top: `${next.top}px`, height: `${next.height}px` });
-	}, [root, open, shownSlot]);
-
-	const shutRef = useRef<() => void>(() => undefined);
-	useEffect(() => {
-		const onKey = (event: KeyboardEvent) => {
-			if (event.key !== "Escape") return;
-			event.stopImmediatePropagation();
-			event.preventDefault();
-			shutRef.current();
-		};
-		window.addEventListener("keydown", onKey, true);
-		return () => window.removeEventListener("keydown", onKey, true);
-	}, []);
+	useLayoutMeasure(
+		card,
+		(box) => {
+			const outer = root.current;
+			const content = body.current;
+			if (!open || !outer || !content) return;
+			const next = cardPlace(outer, content.scrollHeight);
+			Object.assign(box.style, { top: `${next.top}px`, height: `${next.height}px` });
+		},
+		[root, open, shownSlot],
+	);
 
 	const shut = () => {
 		const outer = root.current;
 		const box = card.current;
-		if (closing.current || !outer || !box) return;
-		closing.current = true;
+		if (closing || !outer || !box) return;
+		setClosing(true);
 		setOpen(false);
-		const back = placeOf(outer, cell);
-		box.style.transition = still ? "none" : "";
+		placeBox(box, placeOf(outer, cell), still ? "none" : "");
 		box.dataset.closing = "";
-		Object.assign(box.style, {
-			top: `${back.top}px`,
-			left: `${back.left}px`,
-			width: `${back.width}px`,
-			height: `${back.height}px`,
-		});
 		cell.focus({ preventScroll: true });
-		window.setTimeout(onClosed, still ? 0 : CLOSE_MS);
 	};
-	shutRef.current = shut;
+
+	useEventListener<KeyboardEvent>(
+		pageWindow,
+		"keydown",
+		(event) => {
+			if (event.key !== "Escape") return;
+			event.stopImmediatePropagation();
+			event.preventDefault();
+			shut();
+		},
+		{ capture: true },
+	);
+	useTimeout(onClosed, closing ? (still ? 0 : CLOSE_MS) : null);
 
 	const date = new Date(day);
 	const dayName = date.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
@@ -831,6 +803,7 @@ function CalendarFeed() {
 	const { data: state, reload } = useResource("routine-feed", (api) => api.routineFeed({}));
 	const [url, setUrl] = useState<string>();
 	const [busy, setBusy] = useState(false);
+	const [opened] = useState(Date.now);
 	const make = async () => {
 		setBusy(true);
 		try {
@@ -889,7 +862,7 @@ function CalendarFeed() {
 					</>
 				) : state?.on ? (
 					<p className="kb-settings__hint">
-						A link is on since {day(state.createdAt ?? Date.now())}
+						A link is on since {day(state.createdAt ?? opened)}
 						{state.lastReadAt
 							? `; a calendar last read it ${day(state.lastReadAt)}`
 							: ", and no calendar has read it yet"}

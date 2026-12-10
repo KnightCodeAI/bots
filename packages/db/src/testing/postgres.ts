@@ -8,6 +8,8 @@ export interface TestDatabase {
 	drop(): Promise<void>;
 }
 
+const DROP_WAIT_MS = 2_000;
+
 export const testServerUrl = process.env.BOTS_TEST_DATABASE_URL?.trim() || undefined;
 
 export async function createTestDatabase(): Promise<TestDatabase> {
@@ -37,6 +39,15 @@ export async function createTestDatabase(): Promise<TestDatabase> {
 			const admin = new pg.Client({ connectionString: testServerUrl });
 			await admin.connect();
 			try {
+				const until = Date.now() + DROP_WAIT_MS;
+				while (Date.now() < until) {
+					const open = await admin.query<{ open: number }>(
+						"SELECT count(*)::int AS open FROM pg_stat_activity WHERE datname = $1",
+						[name],
+					);
+					if (open.rows[0]!.open === 0) break;
+					await new Promise((resolve) => setTimeout(resolve, 25));
+				}
 				await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
 				await admin.query(`DROP ROLE IF EXISTS ${login}`);
 			} finally {

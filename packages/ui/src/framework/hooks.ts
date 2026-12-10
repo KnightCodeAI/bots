@@ -1,8 +1,21 @@
-import { type RefObject, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import {
+	type Dispatch,
+	useCallback,
+	type RefObject,
+	type SetStateAction,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+	useSyncExternalStore,
+} from "react";
 
-type Listenable = Window | Document | HTMLElement | MediaQueryList;
+type Listenable = EventTarget;
 
-function useLatest<T>(value: T): RefObject<T> {
+export const pageWindow: Window | null = typeof window === "undefined" ? null : window;
+export const pageDocument: Document | null = typeof document === "undefined" ? null : document;
+
+export function useLatest<T>(value: T): RefObject<T> {
 	const ref = useRef(value);
 	useLayoutEffect(() => {
 		ref.current = value;
@@ -73,4 +86,173 @@ export function useResizeObserver(
 		observer.observe(element);
 		return () => observer.disconnect();
 	}, [ref, latest]);
+}
+
+export function useAnimationFrame(tick: (now: number) => boolean | void, running: boolean): void {
+	const latest = useLatest(tick);
+	useEffect(() => {
+		if (!running) return;
+		let frame = requestAnimationFrame(function step(now) {
+			if (latest.current(now) === false) return;
+			frame = requestAnimationFrame(step);
+		});
+		return () => cancelAnimationFrame(frame);
+	}, [running, latest]);
+}
+
+export function useDerivedState<T>(value: T, deps: readonly unknown[] = [value]): [T, Dispatch<SetStateAction<T>>] {
+	const [state, setState] = useState(value);
+	const [seen, setSeen] = useState(deps);
+	if (deps.length !== seen.length || deps.some((dep, index) => !Object.is(dep, seen[index]))) {
+		setSeen(deps);
+		setState(value);
+		return [value, setState];
+	}
+	return [state, setState];
+}
+
+export function useLayoutMeasure<E extends Element>(
+	target: E | RefObject<E | null> | null | undefined,
+	measure: (element: E) => void | (() => void),
+	deps?: readonly unknown[],
+): void {
+	const latest = useLatest(measure);
+	useLayoutEffect(
+		() => {
+			const element = target && "current" in target ? target.current : target;
+			if (element) return latest.current(element);
+		},
+		// oxlint-disable-next-line react-hooks/exhaustive-deps -- the caller's deps decide when to measure; none means every render
+		deps && [target, latest, ...deps],
+	);
+}
+
+export function useMoment(ms = 1500): [boolean, () => void] {
+	const [isOn, setOn] = useState(false);
+	const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+	useEffect(() => () => clearTimeout(timer.current), []);
+	const poke = useCallback(() => {
+		setOn(true);
+		clearTimeout(timer.current);
+		timer.current = setTimeout(() => setOn(false), ms);
+	}, [ms]);
+	return [isOn, poke];
+}
+
+export interface PromiseState<T> {
+	data?: T;
+	error?: unknown;
+	loading: boolean;
+	retry: () => void;
+}
+
+const sameDeps = (a: readonly unknown[] | null, b: readonly unknown[] | null) =>
+	a === b || (a !== null && b !== null && a.length === b.length && a.every((dep, index) => Object.is(dep, b[index])));
+
+export function usePromise<T>(
+	load: (signal: AbortSignal) => Promise<T>,
+	deps: readonly unknown[] | null,
+): PromiseState<T> {
+	const latest = useLatest(load);
+	const [current, setCurrent] = useState(deps);
+	if (!sameDeps(current, deps)) setCurrent(deps);
+	const [attempt, setAttempt] = useState(0);
+	const [result, setResult] = useState<{
+		data?: T;
+		error?: unknown;
+		deps?: readonly unknown[] | null;
+		attempt?: number;
+	}>({});
+	useEffect(() => {
+		if (current === null) return;
+		const controller = new AbortController();
+		latest.current(controller.signal).then(
+			(data) => controller.signal.aborted || setResult({ data, deps: current, attempt }),
+			(error: unknown) =>
+				controller.signal.aborted || setResult((was) => ({ data: was.data, error, deps: current, attempt })),
+		);
+		return () => controller.abort();
+	}, [current, attempt, latest]);
+	const settled = result.deps === current && result.attempt === attempt;
+	const retry = useCallback(() => setAttempt((count) => count + 1), []);
+	return { data: result.data, error: settled ? result.error : undefined, loading: current !== null && !settled, retry };
+}
+
+export function useFollowBox(layer: RefObject<HTMLElement | null>, target: HTMLElement | null): void {
+	useLayoutEffect(() => {
+		const element = layer.current;
+		if (!element || !target) return;
+		const clips: Element[] = [];
+		for (let at = target.parentElement; at && at !== document.body; at = at.parentElement)
+			if (getComputedStyle(at).overflow !== "visible") clips.push(at);
+		let last = "";
+		let next = 0;
+		const follow = () => {
+			next = requestAnimationFrame(follow);
+			const frame = target.getBoundingClientRect();
+			let { top, right, bottom, left } = frame;
+			for (const clip of clips) {
+				const box = clip.getBoundingClientRect();
+				top = Math.max(top, box.top);
+				right = Math.min(right, box.right);
+				bottom = Math.min(bottom, box.bottom);
+				left = Math.max(left, box.left);
+			}
+			const inset = [top - frame.top, frame.right - right, frame.bottom - bottom, left - frame.left].map((edge) =>
+				Math.max(0, edge),
+			);
+			const key = `${frame.left},${frame.top},${frame.width},${frame.height},${inset}`;
+			if (key === last) return;
+			last = key;
+			// left/top, not a transform: layout snaps them to pixels, so what is laid over stays as sharp as in place.
+			element.style.left = `${frame.left}px`;
+			element.style.top = `${frame.top}px`;
+			element.style.width = `${frame.width}px`;
+			element.style.height = `${frame.height}px`;
+			element.style.clipPath = inset.some((edge) => edge > 0)
+				? `inset(${inset.map((edge) => `${edge}px`).join(" ")})`
+				: "";
+		};
+		follow();
+		return () => cancelAnimationFrame(next);
+	}, [layer, target]);
+}
+
+export function usePostMessage(
+	frame: RefObject<HTMLIFrameElement | null>,
+	origin: string | null,
+	message: unknown,
+): void {
+	const text = JSON.stringify(message);
+	useEffect(() => {
+		if (origin !== null) frame.current?.contentWindow?.postMessage(JSON.parse(text) as unknown, origin);
+	}, [frame, origin, text]);
+}
+
+export function useUnmount(callback: () => void): void {
+	const latest = useLatest(callback);
+	useEffect(() => () => latest.current(), [latest]);
+}
+
+export function useFlip(
+	target: () => HTMLElement | null | undefined,
+	key: unknown,
+	options: { duration: number; easing: (element: HTMLElement) => string },
+): void {
+	const last = useRef<{ key: unknown; box: DOMRect | null }>({ key, box: null });
+	useLayoutEffect(() => {
+		const element = target();
+		const box = element?.getBoundingClientRect() ?? null;
+		const was = last.current;
+		last.current = { key, box };
+		if (Object.is(was.key, key) || !was.box || !box || !element || typeof element.animate !== "function") return;
+		if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+		const dx = was.box.left - box.left;
+		const dy = was.box.top - box.top;
+		if (!dx && !dy) return;
+		element.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], {
+			duration: options.duration,
+			easing: options.easing(element),
+		});
+	});
 }
