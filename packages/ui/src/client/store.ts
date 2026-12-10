@@ -3,9 +3,19 @@ import { getPrefs } from "../framework/prefs.ts";
 import { playReplySound, watching } from "../framework/reply-sound.ts";
 import type { ApiClient, Bot, ConversationView, Group, Section, ServerEvent, WebSocketLike } from "@bots/protocol";
 import { ApiError } from "@bots/protocol";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import {
+	createContext,
+	useCallback,
+	useContext,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+	useSyncExternalStore,
+} from "react";
 import { type BotCursor, cursorKey, type ScreenStep, screenStepKey, stepCursor, stepScreen } from "./cursor.ts";
-import { ThreadSocket, type ThreadTarget, threadKey } from "./socket.ts";
+import { ThreadSocket, type ThreadTarget } from "./socket.ts";
 
 type Entry = { data?: unknown; error?: Error; pending?: Promise<void>; loader?: () => Promise<unknown> };
 
@@ -284,17 +294,52 @@ export function useBot(id: string | undefined): Bot | undefined {
 /** A thread's live view: undefined until the first snapshot arrives. */
 export function useConversation(target: ThreadTarget | undefined): ConversationView | undefined {
 	const store = useStore();
-	const key = target ? threadKey(target) : undefined;
-	const [view, setView] = useState<ConversationView | undefined>(() =>
-		target ? store.socket.view(target) : undefined,
+	// The thread by its ids: a new object naming the same thread must not resubscribe.
+	const botId = target && "botId" in target ? target.botId : undefined;
+	const groupId = target && "groupId" in target ? target.groupId : undefined;
+	const thread = useMemo<ThreadTarget | undefined>(
+		() => (botId !== undefined ? { botId } : groupId !== undefined ? { groupId } : undefined),
+		[botId, groupId],
 	);
+	const subscribe = useCallback(
+		(onChange: () => void) => (thread ? store.socket.watch(thread, onChange) : () => undefined),
+		[store, thread],
+	);
+	const read = useCallback(() => (thread ? store.socket.view(thread) : undefined), [store, thread]);
+	return useSyncExternalStore(subscribe, read, read);
+}
+
+/** Whether the realtime connection is down, once it has been for `graceMs` (a blip does not count). */
+export function useOffline(graceMs: number): boolean {
+	const store = useStore();
+	const [offline, setOffline] = useState(false);
 	useEffect(() => {
-		if (!target) return;
-		setView(store.socket.view(target));
-		return store.socket.watch(target, setView);
-		// `key` stands for the target: a new object naming the same thread must not resubscribe.
-	}, [store, key]);
-	return view;
+		let grace: ReturnType<typeof setTimeout> | undefined;
+		const down = store.socket.onDisconnect(() => {
+			clearTimeout(grace);
+			grace = setTimeout(() => setOffline(true), graceMs);
+		});
+		const up = store.socket.onReady(() => {
+			clearTimeout(grace);
+			setOffline(false);
+		});
+		return () => {
+			clearTimeout(grace);
+			down();
+			up();
+		};
+	}, [store, graceMs]);
+	return offline;
+}
+
+/** Calls `listener` for each error the realtime connection reports (a message the server refused). */
+export function useSocketErrors(listener: (code: string, message: string) => void): void {
+	const store = useStore();
+	const latest = useRef(listener);
+	useLayoutEffect(() => {
+		latest.current = listener;
+	});
+	useEffect(() => store.socket.onError((code, message) => latest.current(code, message)), [store]);
 }
 
 /** Everything `BotsApp` needs from its host: the API and a socket factory. */

@@ -227,93 +227,10 @@
 	"packages/protocol/test/fake.test.ts": {
 		"typescript(no-explicit-any)": 3
 	},
-	"packages/ui/src/client/store.ts": {
-		"react-hooks(exhaustive-deps)": 1,
-		"react(set-state-in-effect)": 1
-	},
-	"packages/ui/src/features/chat/BotIntro.tsx": {
-		"bots(no-raw-effects)": 3,
-		"react(set-state-in-effect)": 2
-	},
-	"packages/ui/src/features/chat/ChatHistory.tsx": {
-		"bots(no-raw-effects)": 5,
-		"react(immutability)": 2,
-		"react(set-state-in-effect)": 1
-	},
-	"packages/ui/src/features/chat/ChatNotice.tsx": {
-		"bots(no-raw-effects)": 4
-	},
-	"packages/ui/src/features/chat/Composer.tsx": {
-		"bots(no-raw-effects)": 12,
-		"react(refs)": 2,
-		"react(set-state-in-effect)": 2
-	},
-	"packages/ui/src/features/chat/EmojiPicker.tsx": {
-		"bots(no-raw-effects)": 2
-	},
-	"packages/ui/src/features/chat/McpAppFrame.tsx": {
-		"bots(no-raw-effects)": 3,
-		"react(refs)": 1
-	},
-	"packages/ui/src/features/chat/PinnedMenu.tsx": {
-		"bots(no-raw-effects)": 1
-	},
-	"packages/ui/src/features/chat/SelectionQuote.tsx": {
-		"bots(no-raw-effects)": 1
-	},
-	"packages/ui/src/features/chat/Thread.tsx": {
-		"bots(no-raw-effects)": 11,
-		"react(purity)": 3,
-		"react(refs)": 6,
-		"react(set-state-in-effect)": 6
-	},
-	"packages/ui/src/features/chat/Transcript.tsx": {
-		"bots(no-raw-effects)": 1,
-		"react-hooks(exhaustive-deps)": 1,
-		"react(immutability)": 1
-	},
-	"packages/ui/src/features/chat/agent/AgentBlocks.tsx": {
-		"bots(no-raw-effects)": 2
-	},
-	"packages/ui/src/features/chat/cards/NudgeCard.tsx": {
-		"bots(no-raw-effects)": 1
-	},
-	"packages/ui/src/features/chat/composer-wrap.ts": {
-		"bots(no-raw-effects)": 2,
-		"react(refs)": 4
-	},
-	"packages/ui/src/features/chat/voice/LiveCallBar.tsx": {
-		"bots(no-raw-effects)": 5,
-		"react-hooks(exhaustive-deps)": 1
-	},
-	"packages/ui/src/features/chat/voice/VoiceCallBar.tsx": {
-		"bots(no-raw-effects)": 5,
-		"react-hooks(exhaustive-deps)": 1,
-		"react(refs)": 2
-	},
-	"packages/ui/src/features/chat/voice/VoiceStrip.tsx": {
-		"bots(no-raw-effects)": 3
-	},
-	"packages/ui/src/features/chat/voice/call.ts": {
-		"bots(no-raw-effects)": 1
-	},
-	"packages/ui/src/features/chat/voice/speaker.ts": {
-		"bots(no-raw-effects)": 1
-	},
-	"packages/ui/src/features/chat/voice/useDictation.ts": {
-		"bots(no-raw-effects)": 4,
-		"react(refs)": 1
-	},
-	"packages/ui/src/features/pages/Library.tsx": {
-		"react(globals)": 1
-	},
 	"packages/ui/src/shared/rich/copy-text.ts": {
 		"unicorn(prefer-string-starts-ends-with)": 1
 	},
 	"packages/ui/src/shared/rich/reply-pieces.ts": {
 		"eslint(no-misleading-character-class)": 2
-	},
-	"packages/ui/test/skill-files.test.ts": {
-		"eslint(no-unused-expressions)": 1
 	}
 }

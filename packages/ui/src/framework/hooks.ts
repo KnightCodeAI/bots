@@ -260,3 +260,36 @@ export function usePostMessage(
 		if (origin !== null) frame.current?.contentWindow?.postMessage(JSON.parse(text) as unknown, origin);
 	}, [frame, origin, text]);
 }
+
+/** Calls `callback` (its latest version) when the component unmounts: a microphone left open, a borrowed element. */
+export function useUnmount(callback: () => void): void {
+	const latest = useLatest(callback);
+	useEffect(() => () => latest.current(), [latest]);
+}
+
+/**
+ * Slides `target()` from where it was to where it is whenever `key` changes, with `options`: its box is read after
+ * every commit, so the change animates from the box it had at the last one. Nothing moves with reduced motion.
+ */
+export function useFlip(
+	target: () => HTMLElement | null | undefined,
+	key: unknown,
+	options: { duration: number; easing: (element: HTMLElement) => string },
+): void {
+	const last = useRef<{ key: unknown; box: DOMRect | null }>({ key, box: null });
+	useLayoutEffect(() => {
+		const element = target();
+		const box = element?.getBoundingClientRect() ?? null;
+		const was = last.current;
+		last.current = { key, box };
+		if (Object.is(was.key, key) || !was.box || !box || !element || typeof element.animate !== "function") return;
+		if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+		const dx = was.box.left - box.left;
+		const dy = was.box.top - box.top;
+		if (!dx && !dy) return;
+		element.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], {
+			duration: options.duration,
+			easing: options.easing(element),
+		});
+	});
+}

@@ -3,10 +3,11 @@
 // answers: done, not interested, a snooze, or feedback. Sending the draft is asked for in the chat, in words.
 import type { Card, PreparedWork } from "@bots/protocol";
 import type { PreparedActions } from "../../../shared/cards.ts";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Sparkles } from "../../../primitives/icons/index.ts";
 import { Button } from "../../../primitives/Button.tsx";
 import { Dialog } from "../../../primitives/Dialog.tsx";
+import { usePromise } from "../../../framework/hooks.ts";
 
 type NudgeData = Extract<Card, { type: "nudge" }>;
 
@@ -62,20 +63,12 @@ export function PreparedDialog({
 	actions: PreparedActions;
 	onClose: () => void;
 }) {
-	const [work, setWork] = useState<PreparedWork | undefined>();
-	const [error, setError] = useState<string | undefined>();
-	useEffect(() => {
-		let current = true;
-		actions
-			.load(id)
-			.then((loaded) => current && setWork(loaded))
-			.catch(() => current && setError("This prepared work is no longer available."));
-		return () => {
-			current = false;
-		};
-		// Loaded once per matter: the chat re-renders with every frame, and its actions object with it.
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [id]);
+	// Loaded once per matter: the chat re-renders with every frame, and its actions object with it.
+	const loaded = usePromise(() => actions.load(id), [id]);
+	const [answered, setWork] = useState<PreparedWork | undefined>();
+	const [failed, setError] = useState<string | undefined>();
+	const work = answered ?? loaded.data;
+	const error = failed ?? (loaded.error === undefined ? undefined : "This prepared work is no longer available.");
 	const answer = (action: Parameters<PreparedActions["control"]>[1], minutes?: number) =>
 		void actions
 			.control(id, action, minutes)

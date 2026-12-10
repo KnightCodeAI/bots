@@ -8,11 +8,12 @@ import {
 	ListTodo,
 } from "../../../primitives/icons/index.ts";
 import { Collapsible, HoverCard } from "radix-ui";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Button } from "../../../primitives/Button.tsx";
 import { cx } from "../../../primitives/cx.ts";
 import { type BadgeState, StatusBadge, TextSwap } from "../../../primitives/Feedback.tsx";
 import { useLayer } from "../../../framework/layer.tsx";
+import { useInterval, useTimeout } from "../../../framework/hooks.ts";
 
 /** Nine dots breathing in turn: the bot is thinking. */
 function ThinkingDots() {
@@ -102,15 +103,8 @@ export function TaskList({ title = "Tasks", tasks }: { title?: string; tasks: Ta
 /** Counts down from `seconds` while `running`, then calls `onElapsed` once. */
 function useCountdown(seconds: number, running: boolean, onElapsed: () => void) {
 	const [left, setLeft] = useState(seconds);
-	useEffect(() => {
-		if (!running) return;
-		if (left <= 0) {
-			onElapsed();
-			return;
-		}
-		const timer = setTimeout(() => setLeft((n) => n - 1), 1000);
-		return () => clearTimeout(timer);
-	}, [left, running, onElapsed]);
+	useInterval(() => setLeft((n) => n - 1), running && left > 0 ? 1000 : null);
+	useTimeout(onElapsed, running && left <= 0 ? 0 : null);
 	return left;
 }
 

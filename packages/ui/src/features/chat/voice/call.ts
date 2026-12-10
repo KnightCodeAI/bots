@@ -6,6 +6,7 @@
 // said stays in the chat.
 import { FRAME_MS, micProblem, type Recording } from "./recorder.ts";
 import { approvalQuestion, spokenDecision } from "./turns.ts";
+import { delay } from "../../../framework/time.ts";
 
 export type CallPhase = "listening" | "hearing" | "thinking" | "speaking" | "error" | "ended";
 
@@ -223,7 +224,7 @@ export class CallSession {
 				return undefined;
 			}
 			this.set({ phase: "listening" });
-			await Promise.race([recording.ended, new Promise<void>((resolve) => setTimeout(resolve, APPROVAL_ANSWER_MS))]);
+			await Promise.race([recording.ended, delay(APPROVAL_ANSWER_MS)]);
 			if (this.closed) return void recording.cancel();
 			this.set({ phase: "hearing" });
 			const clip = await recording.finish();

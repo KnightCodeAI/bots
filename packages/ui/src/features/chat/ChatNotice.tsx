@@ -1,10 +1,12 @@
 // A notice about this chat as a thin strip above the message box, not a pop-up: the connection dropping ("Couldn't
 // reach the server"), or what just happened here (a pin, an approval that expired). It goes by itself after a moment,
 // or with its close button; the connection's stays until the app is back.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { CircleAlert, CircleCheck, Info, X } from "../../primitives/icons/index.ts";
 import type { ToastMessage } from "../../primitives/Toast.tsx";
-import { useStore } from "../../client/store.ts";
+import { useOffline } from "../../client/store.ts";
+import { usePromise } from "../../framework/hooks.ts";
+import { delay } from "../../framework/time.ts";
 
 /** How long a notice stays, and how long the connection may be gone before the strip says so. */
 const NOTICE_MS = 5_000;
@@ -15,32 +17,14 @@ export type ChatNoticeMessage = ToastMessage;
 
 /** The notice shown now, the way to show one, and whether the connection is gone. */
 export function useChatNotice() {
-	const store = useStore();
 	const [notice, setNotice] = useState<ChatNoticeMessage & { at: number }>();
-	const [offline, setOffline] = useState(false);
-	const timer = useRef<number | undefined>(undefined);
-	const notify = useCallback((message: ChatNoticeMessage) => {
-		window.clearTimeout(timer.current);
-		setNotice({ ...message, at: Date.now() });
-		timer.current = window.setTimeout(() => setNotice(undefined), message.action ? NOTICE_MS * 2 : NOTICE_MS);
-	}, []);
-	useEffect(() => () => window.clearTimeout(timer.current), []);
-	useEffect(() => {
-		let grace: number | undefined;
-		const down = store.socket.onDisconnect(() => {
-			window.clearTimeout(grace);
-			grace = window.setTimeout(() => setOffline(true), OFFLINE_GRACE_MS);
-		});
-		const up = store.socket.onReady(() => {
-			window.clearTimeout(grace);
-			setOffline(false);
-		});
-		return () => {
-			window.clearTimeout(grace);
-			down();
-			up();
-		};
-	}, [store]);
+	const offline = useOffline(OFFLINE_GRACE_MS);
+	const notify = useCallback((message: ChatNoticeMessage) => setNotice({ ...message, at: Date.now() }), []);
+	// Each notice stays its while (twice as long with an action), then goes; a newer one starts the while over.
+	usePromise(
+		(signal) => delay(notice?.action ? NOTICE_MS * 2 : NOTICE_MS, signal).then(() => setNotice(undefined)),
+		notice ? [notice] : null,
+	);
 	return { notice, offline, notify, dismiss: () => setNotice(undefined) };
 }
 

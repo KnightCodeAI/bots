@@ -149,7 +149,10 @@ it("reads a zip's files, stored or deflated, and leaves out folders and encrypte
 	const all = [...parts, ...directory, new Uint8Array(end.buffer)];
 	const bytes = new Uint8Array(all.reduce((sum, part) => sum + part.length, 0));
 	let at = 0;
-	for (const part of all) (bytes.set(part, at), (at += part.length));
+	for (const part of all) {
+		bytes.set(part, at);
+		at += part.length;
+	}
 
 	const files = await readZipFiles(bytes);
 	expect([...files.keys()]).toEqual(["my-skill/SKILL.md", "my-skill/scripts/run.sh", "my-skill/assets/blank.bin"]);

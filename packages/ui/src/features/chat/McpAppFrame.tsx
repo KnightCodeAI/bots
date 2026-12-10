@@ -1,9 +1,11 @@
 // An interactive panel from an MCP server (MCP Apps). It loads from the sandbox origin the server hands out, never from
 // the app's own origin, and its tool calls go to the API, which applies the same approval policy as the model's own.
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { CircleAlert } from "../../primitives/icons/index.ts";
 import { currentTheme } from "../../framework/theme.ts";
 import { PANEL_MIN_HEIGHT, PanelBridge, parsePanelData } from "./panel-bridge.ts";
+import { useEventListener, useLatest, usePromise, pageWindow } from "../../framework/hooks.ts";
+import { delay } from "../../framework/time.ts";
 
 export interface McpAppFrameProps {
 	title: string;
@@ -20,48 +22,37 @@ export interface McpAppFrameProps {
 /** The panel, or a plain line when it cannot be shown. */
 export function McpAppFrame({ title, tool, input, result, load, callTool }: McpAppFrameProps) {
 	const frame = useRef<HTMLIFrameElement>(null);
-	const [src, setSrc] = useState<string>();
-	// "blocked": its address is not on the sandbox origin, so it never can show; "error": loading failed, it may next time.
-	const [failed, setFailed] = useState<"blocked" | "error">();
-	const [attempt, setAttempt] = useState(0);
 	const [height, setHeight] = useState(PANEL_MIN_HEIGHT * 4);
-	const live = useRef({ callTool, load });
-	live.current = { callTool, load };
-	useEffect(() => {
-		let gone = false;
-		loadWithRetry(() => live.current.load())
-			.then(({ url }) => {
-				if (gone) return;
-				if (!isAllowed(url)) setFailed("blocked");
-				else setSrc(url);
-			})
-			.catch(() => !gone && setFailed("error"));
-		return () => {
-			gone = true;
-		};
-	}, [attempt]);
-	useEffect(() => {
-		if (!src) return;
-		const origin = new URL(src).origin;
-		const bridge = new PanelBridge({
-			post: (message) => frame.current?.contentWindow?.postMessage(message, origin),
-			theme: currentTheme,
-			input: parsePanelData(input),
-			result: parsePanelData(result),
-			fallbackText: "The result was too large to show here; the bot has it.",
-			tool,
-			onSize: setHeight,
-			callTool: (name, args) => live.current.callTool(name, args),
-			openLink: (url) => void window.open(url, "_blank", "noopener,noreferrer"),
-		});
-		const listener = (event: MessageEvent) => {
-			// Only this panel's window, from the sandbox origin, is listened to.
-			if (event.source !== frame.current?.contentWindow || event.origin !== origin) return;
-			void bridge.receive(event.data);
-		};
-		window.addEventListener("message", listener);
-		return () => window.removeEventListener("message", listener);
-	}, [src, input, result, tool]);
+	const live = useLatest({ callTool, load });
+	const panel = usePromise(() => loadWithRetry(() => live.current.load()), [live]);
+	// "blocked": its address is not on the sandbox origin, so it never can show; "error": loading failed, it may next time.
+	const url = panel.data?.url;
+	const failed = panel.error !== undefined ? "error" : url !== undefined && !isAllowed(url) ? "blocked" : undefined;
+	const src = panel.loading || failed ? undefined : url;
+	const origin = src ? new URL(src).origin : null;
+	// One bridge per panel and what it was given, made when the panel first speaks; a new input or result makes another.
+	const bridge = useRef<{ key: string; bridge: PanelBridge }>(undefined);
+	useEventListener<MessageEvent>(origin ? pageWindow : null, "message", (event) => {
+		// Only this panel's window, from the sandbox origin, is listened to.
+		if (!origin || event.source !== frame.current?.contentWindow || event.origin !== origin) return;
+		const key = JSON.stringify([origin, input, result, tool]);
+		if (bridge.current?.key !== key)
+			bridge.current = {
+				key,
+				bridge: new PanelBridge({
+					post: (message) => frame.current?.contentWindow?.postMessage(message, origin),
+					theme: currentTheme,
+					input: parsePanelData(input),
+					result: parsePanelData(result),
+					fallbackText: "The result was too large to show here; the bot has it.",
+					tool,
+					onSize: setHeight,
+					callTool: (name, args) => live.current.callTool(name, args),
+					openLink: (url) => void window.open(url, "_blank", "noopener,noreferrer"),
+				}),
+			};
+		void bridge.current.bridge.receive(event.data);
+	});
 	if (failed === "blocked")
 		return (
 			<div className="kb-panel-blocked kb-panel-blocked--notice" role="note">
@@ -75,14 +66,7 @@ export function McpAppFrame({ title, tool, input, result, load, callTool }: McpA
 		return (
 			<div className="kb-panel-blocked kb-panel-blocked--retry" role="alert">
 				<span>The panel did not load.</span>
-				<button
-					type="button"
-					className="kb-panel-retry"
-					onClick={() => {
-						setFailed(undefined);
-						setAttempt((n) => n + 1);
-					}}
-				>
+				<button type="button" className="kb-panel-retry" onClick={panel.retry}>
 					Try again
 				</button>
 			</div>
@@ -114,11 +98,11 @@ export async function loadWithRetry<T>(
 	load: () => Promise<T>,
 	delaysMs: readonly number[] = [1_000, 3_000, 9_000],
 ): Promise<T> {
-	for (const delay of delaysMs) {
+	for (const wait of delaysMs) {
 		try {
 			return await load();
 		} catch {
-			await new Promise((resolve) => setTimeout(resolve, delay));
+			await delay(wait);
 		}
 	}
 	return load();

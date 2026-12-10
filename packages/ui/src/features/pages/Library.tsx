@@ -6,7 +6,7 @@ import { navigate, setViewParam, useViewParam } from "../../framework/routes.ts"
 import { useBots, useResource } from "../../client/store.ts";
 import { NotLoaded } from "../../primitives/settings-parts.tsx";
 
-/** The library as last shown (its search), for a page's back button. */
+/** The library as it was when a page was opened from it (its search), for that page's back button. */
 let lastPages = "/pages";
 export const pagesHref = () => lastPages;
 
@@ -14,7 +14,6 @@ export const pagesHref = () => lastPages;
 export function PagesLibrary() {
 	const query = useViewParam("q") ?? "";
 	const setQuery = (value: string) => setViewParam("q", value || null, { replace: true });
-	lastPages = query ? `/pages?${new URLSearchParams({ q: query })}` : "/pages";
 	const { data, error, reload } = useResource("pages", (api) => api.listPages({}));
 	const { data: bots } = useBots();
 	const needle = query.trim().toLowerCase();
@@ -52,6 +51,7 @@ export function PagesLibrary() {
 										href={`/pages/${encodeURIComponent(page.id)}`}
 										onClick={(event) => {
 											event.preventDefault();
+											lastPages = query ? `/pages?${new URLSearchParams({ q: query })}` : "/pages";
 											navigate({ name: "page", pageId: page.id });
 										}}
 									>

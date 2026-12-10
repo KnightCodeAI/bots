@@ -2,7 +2,8 @@
 // box. Each message is one object on screen: opening lifts it out of its place in the transcript (its spot there goes
 // empty) and flies it into the stack, newest first, while the transcript dims under a blur. Picking one jumps the
 // transcript so that message sits near the top, and every message flies back into its own spot.
-import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type RefObject, useRef, useState } from "react";
+import { useLayoutMeasure, useUnmount } from "../../framework/hooks.ts";
 
 export interface HistoryMessage {
 	id: string;
@@ -103,6 +104,17 @@ function fly(
 	return flights.then(() => delete list.dataset.flying);
 }
 
+/** Jumps `box` down by `delta` pixels (up when negative). */
+function scrollBy(box: HTMLElement, delta: number): void {
+	box.scrollTop += delta;
+}
+
+/** Shows the transcript's messages again that the stack took off it. */
+function giveBack(emptied: Set<HTMLElement>): void {
+	for (const home of emptied) home.style.visibility = "";
+	emptied.clear();
+}
+
 /** The overlay over the transcript. Escape or a click outside the bubbles closes it. */
 export function ChatHistory({ open, messages, scroller, color, onClose }: ChatHistoryProps) {
 	const [shown, setShown] = useState(open);
@@ -110,64 +122,65 @@ export function ChatHistory({ open, messages, scroller, color, onClose }: ChatHi
 	const list = useRef<HTMLOListElement>(null);
 	const emptied = useRef(new Set<HTMLElement>());
 	// Whatever happens to the stack (another chat, unmount), the transcript gets its messages back.
-	useEffect(
-		() => () => {
-			for (const home of emptied.current) home.style.visibility = "";
-			emptied.current.clear();
-		},
-		[],
-	);
+	useUnmount(() => giveBack(emptied.current));
 
 	// Layout effects from here on: the backdrop starts fading on the frame `closing` renders, so the messages have to
 	// lift off on that same frame. A plain effect runs after paint and left them sitting in the stack for ~3 frames.
-	useLayoutEffect(() => {
-		if (open) {
-			setShown(true);
-			setClosing(false);
-		} else if (shown) setClosing(true);
-	}, [open, shown]);
+	if (open && (!shown || closing)) {
+		setShown(true);
+		setClosing(false);
+	} else if (!open && shown && !closing) setClosing(true);
 
 	// Fly in once mounted, then focus the newest message.
-	useLayoutEffect(() => {
-		if (!shown || closing || !list.current || !scroller.current) return;
-		// Leave the message box clear under the stack: from its top edge to the bottom of the transcript area.
-		const composer = scroller.current.parentElement?.querySelector<HTMLElement>(
-			'[data-ref="composer-dock"] .kb-composer',
-		);
-		if (composer) {
-			const gap = scroller.current.getBoundingClientRect().bottom - composer.getBoundingClientRect().top;
-			list.current.style.setProperty("--kb-history-composer", `${Math.max(0, gap)}px`);
-		}
-		list.current.scrollTop = list.current.scrollHeight;
-		void fly(list.current, scroller.current, "in", emptied.current);
-		list.current.querySelector<HTMLButtonElement>("li:last-child button")?.focus({ preventScroll: true });
-	}, [shown, closing, scroller]);
+	useLayoutMeasure(
+		list,
+		(stack) => {
+			if (!shown || closing || !scroller.current) return;
+			// Leave the message box clear under the stack: from its top edge to the bottom of the transcript area.
+			const composer = scroller.current.parentElement?.querySelector<HTMLElement>(
+				'[data-ref="composer-dock"] .kb-composer',
+			);
+			if (composer) {
+				const gap = scroller.current.getBoundingClientRect().bottom - composer.getBoundingClientRect().top;
+				stack.style.setProperty("--kb-history-composer", `${Math.max(0, gap)}px`);
+			}
+			stack.scrollTop = stack.scrollHeight;
+			void fly(stack, scroller.current, "in", emptied.current);
+			stack.querySelector<HTMLButtonElement>("li:last-child button")?.focus({ preventScroll: true });
+		},
+		[shown, closing, scroller],
+	);
 
 	// While the stack is up, the dimmed transcript behind it is out of reach of Tab and screen readers.
-	useEffect(() => {
-		const el = scroller.current;
-		if (!el) return;
-		el.inert = shown && !closing;
-		return () => {
-			el.inert = false;
-		};
-	}, [shown, closing, scroller]);
+	useLayoutMeasure(
+		scroller,
+		(el) => {
+			el.inert = shown && !closing;
+			return () => {
+				el.inert = false;
+			};
+		},
+		[shown, closing],
+	);
 
 	// Fly home, then unmount.
-	useLayoutEffect(() => {
-		if (!closing || !list.current || !scroller.current) return;
-		let live = true;
-		void fly(list.current, scroller.current, "out", emptied.current).then(() => {
-			for (const home of emptied.current) home.style.visibility = "";
-			emptied.current.clear();
-			if (!live) return;
-			setShown(false);
-			setClosing(false);
-		});
-		return () => {
-			live = false;
-		};
-	}, [closing, scroller]);
+	useLayoutMeasure(
+		list,
+		(stack) => {
+			if (!closing || !scroller.current) return;
+			let live = true;
+			void fly(stack, scroller.current, "out", emptied.current).then(() => {
+				giveBack(emptied.current);
+				if (!live) return;
+				setShown(false);
+				setClosing(false);
+			});
+			return () => {
+				live = false;
+			};
+		},
+		[closing, scroller],
+	);
 
 	if (!shown) return null;
 
@@ -175,9 +188,7 @@ export function ChatHistory({ open, messages, scroller, color, onClose }: ChatHi
 	const pick = (id: string) => {
 		const el = scroller.current;
 		const target = el?.querySelector<HTMLElement>(`[data-entry="${CSS.escape(id)}"]`);
-		if (el && target) {
-			el.scrollTop += target.getBoundingClientRect().top - el.getBoundingClientRect().top - PICK_TOP;
-		}
+		if (el && target) scrollBy(el, target.getBoundingClientRect().top - el.getBoundingClientRect().top - PICK_TOP);
 		onClose();
 	};
 
