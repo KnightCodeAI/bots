@@ -35,7 +35,7 @@ import {
 	rulesTool,
 	siteChecker,
 } from "@bots/core/approvals";
-import { billingState } from "@bots/core/billing";
+import { billingState, usageTool } from "@bots/core/billing";
 import { boardTool, ticketPrompt } from "@bots/core/board";
 import { type BotAgent, botExtensions, choosableTools } from "@bots/core/agent";
 import { SettingsStore, accountModels, botModel, meta, setMeta, talkingStyleOf, updateBotTool } from "@bots/core/bots";
@@ -333,6 +333,7 @@ export function hostExtensions(ctx: HostContext) {
 						});
 					},
 				}),
+				usageTool({ database, accountId }),
 				myRoutinesTool({
 					database,
 					accountId,
