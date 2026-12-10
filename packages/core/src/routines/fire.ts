@@ -145,6 +145,11 @@ export async function routineInput(
 		: recurring
 			? `\n\n${ROUTINE_NOTE}saves what it checks: when this run checks a value that a later run should compare with (a price, a count, a status), save it with my_routines, action record, id ${routine.id}.)`
 			: "";
+	const items = recurring
+		? `
+
+${ROUTINE_NOTE}remembers items: when a run goes through a list (emails, posts, listings, pull requests), call my_routines action seen with their ids or links before reporting, report only the ones an earlier run did not, and mark what you reported or skipped with action mark.)`
+		: "";
 	const last =
 		!run.test &&
 		!run.event &&
@@ -162,7 +167,7 @@ export async function routineInput(
 		: "";
 	return {
 		requestId: `routine:${routine.id}:${digest}${attempt ? `:retry${attempt}` : ""}`,
-		content: `Routine "${routine.name}" is running now: ${routine.prompt}${late}${run.event ? `\n\n${run.event.text}` : ""}${watched}${reads ? `\n\n${reads}` : ""}${name}${tell}${report}${until}${checked}${last}${unattended}`,
+		content: `Routine "${routine.name}" is running now: ${routine.prompt}${late}${run.event ? `\n\n${run.event.text}` : ""}${watched}${reads ? `\n\n${reads}` : ""}${name}${tell}${report}${until}${checked}${items}${last}${unattended}`,
 		ownerRequest: `Routine "${routine.name}": ${routine.prompt}`.slice(0, 4000),
 		entry: { kind: ROUTINE_RUN_ENTRY, data: routineRunData(routine, run) },
 	};

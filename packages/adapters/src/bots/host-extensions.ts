@@ -350,18 +350,30 @@ export function hostExtensions(ctx: HostContext) {
 						return database.account(accountId, async (sql) => {
 							const beside = JSON.parse((await meta(sql, botId, ALONGSIDE)) || "null") as {
 								requestId: string;
+								routineId: string;
 								conversationId?: string;
 							} | null;
 							if (beside?.conversationId === conversationId)
-								return { requestId: beside.requestId, test: false, lane: "alongside" as const };
+								return {
+									requestId: beside.requestId,
+									routineId: beside.routineId,
+									test: false,
+									lane: "alongside" as const,
+								};
 							if (chat !== undefined && conversationId !== chat) return undefined;
 							const pending = JSON.parse((await meta(sql, botId, "routine_input")) || "null") as {
 								requestId: string;
+								routineId: string;
 								submission?: string;
 								run?: { test?: boolean };
 							} | null;
 							return pending?.submission
-								? { requestId: pending.requestId, test: pending.run?.test === true, lane: "chat" as const }
+								? {
+										requestId: pending.requestId,
+										routineId: pending.routineId,
+										test: pending.run?.test === true,
+										lane: "chat" as const,
+									}
 								: undefined;
 						});
 					},
