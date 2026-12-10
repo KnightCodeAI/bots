@@ -227,11 +227,6 @@
 	"packages/protocol/test/fake.test.ts": {
 		"typescript(no-explicit-any)": 3
 	},
-	"packages/ui/src/app.tsx": {
-		"bots(no-raw-effects)": 10,
-		"react(refs)": 3,
-		"react(set-state-in-effect)": 1
-	},
 	"packages/ui/src/client/store.ts": {
 		"react-hooks(exhaustive-deps)": 1,
 		"react(set-state-in-effect)": 1
@@ -356,42 +351,6 @@
 	},
 	"packages/ui/src/shared/rich/reply-pieces.ts": {
 		"eslint(no-misleading-character-class)": 2
-	},
-	"packages/ui/src/shell/CommandK.tsx": {
-		"bots(no-raw-effects)": 3,
-		"react(set-state-in-effect)": 2
-	},
-	"packages/ui/src/shell/InfoPane.tsx": {
-		"bots(no-raw-effects)": 1,
-		"react(set-state-in-effect)": 1
-	},
-	"packages/ui/src/shell/LinkGuard.tsx": {
-		"bots(no-raw-effects)": 2
-	},
-	"packages/ui/src/shell/PaneLibrary.tsx": {
-		"bots(no-raw-effects)": 1,
-		"react(purity)": 1
-	},
-	"packages/ui/src/shell/RoutineConversation.tsx": {
-		"bots(no-raw-effects)": 3,
-		"react-hooks(exhaustive-deps)": 1,
-		"react(refs)": 1,
-		"react(set-state-in-effect)": 1
-	},
-	"packages/ui/src/shell/Search.tsx": {
-		"bots(no-raw-effects)": 2,
-		"react(set-state-in-effect)": 1
-	},
-	"packages/ui/src/shell/SettingsDialog.tsx": {
-		"bots(no-raw-effects)": 2,
-		"react(immutability)": 1
-	},
-	"packages/ui/src/shell/Sidebar.tsx": {
-		"bots(no-raw-effects)": 5
-	},
-	"packages/ui/src/shell/usePinDrag.tsx": {
-		"bots(no-raw-effects)": 6,
-		"react(refs)": 1
 	},
 	"packages/ui/test/skill-files.test.ts": {
 		"eslint(no-unused-expressions)": 1

@@ -15,7 +15,12 @@ import {
 
 type Listenable = EventTarget;
 
-function useLatest<T>(value: T): RefObject<T> {
+/** The page's window and document, or null where there is none (server rendering, tests): what screens listen on. */
+export const pageWindow: Window | null = typeof window === "undefined" ? null : window;
+export const pageDocument: Document | null = typeof document === "undefined" ? null : document;
+
+/** A ref that always holds the latest `value`, for a callback that outlives the render that made it (a drag's drop). */
+export function useLatest<T>(value: T): RefObject<T> {
 	const ref = useRef(value);
 	useLayoutEffect(() => {
 		ref.current = value;

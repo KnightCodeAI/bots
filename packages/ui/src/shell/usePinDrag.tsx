@@ -1,15 +1,10 @@
 // Drag a bot or group onto the sidebar's pinned area to pin it at a spot, within the area to reorder it, or back into
 // the list to unpin it.
 import type { Bot, Group } from "@bots/protocol";
-import {
-	type PointerEvent as ReactPointerEvent,
-	type ReactNode,
-	type RefObject,
-	useLayoutEffect,
-	useRef,
-	useState,
-} from "react";
+import { type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useAnimationFrame, useLatest, useLayoutMeasure } from "../framework/hooks.ts";
+import { delay } from "../framework/time.ts";
 
 export type SidebarItem = Bot | Group;
 
@@ -50,11 +45,15 @@ export function usePinDrag(
 ) {
 	const [drag, setDrag] = useState<PinDrag>();
 	// A drag outlives the render that started it; it drops with the sidebar's latest state.
-	const dropRef = useRef(drop);
-	dropRef.current = drop;
+	const dropRef = useLatest(drop);
 	const [ghost, setGhost] = useState<{ item: SidebarItem; landing: boolean }>();
 	const ghostRef = useRef<HTMLDivElement>(null);
 	const pointer = useRef({ x: 0, y: 0 });
+	// While a drag is on: the list scrolls when the pointer nears its top or bottom edge.
+	const [scrolling, setScrolling] = useState(false);
+	useAnimationFrame(() => {
+		scrollNearEdge(list.current, pointer.current.y);
+	}, scrolling);
 
 	const place = () => {
 		const element = ghostRef.current;
@@ -64,46 +63,49 @@ export function usePinDrag(
 	};
 
 	// The first frame of a new ghost, before paint, so it never flashes at the corner.
-	useLayoutEffect(() => {
+	useLayoutMeasure(ghostRef, () => {
 		if (ghost && !ghost.landing) place();
 	}, [ghost]);
 
 	// Land after the drop has re-rendered the list, so the item's new element can be measured.
-	useLayoutEffect(() => {
-		if (!ghost?.landing) return;
-		const element = ghostRef.current;
-		if (!element) return;
-		// Only this landing's ghost: a drag started meanwhile has a ghost of its own.
-		const done = () => setGhost((current) => (current === ghost ? undefined : current));
-		// Animations only finish on rendered frames; a tab hidden mid-flight must not keep the ghost up.
-		const fallback = setTimeout(done, 600);
-		const stop = () => clearTimeout(fallback);
-		const target = landingSpot(ghost.item.id, list.current);
-		const from = element.querySelector("[data-avatar-box]")?.getBoundingClientRect();
-		if (!target || !from || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+	useLayoutMeasure(
+		ghostRef,
+		(element) => {
+			if (!ghost?.landing) return;
+			// Only this landing's ghost: a drag started meanwhile has a ghost of its own.
+			const done = () => setGhost((current) => (current === ghost ? undefined : current));
+			// Animations only finish on rendered frames; a tab hidden mid-flight must not keep the ghost up.
+			const fallback = new AbortController();
+			void delay(600, fallback.signal).then(done, () => undefined);
+			const stop = () => fallback.abort();
+			const target = landingSpot(ghost.item.id, list.current);
+			const from = element.querySelector("[data-avatar-box]")?.getBoundingClientRect();
+			if (!target || !from || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+				element
+					.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: "ease-out" })
+					.finished.then(done, done);
+				return stop;
+			}
+			const box = element.getBoundingClientRect();
+			// Scale about the ghost's avatar so the avatar is what lands, at the target avatar's size.
+			const originX = from.left + from.width / 2 - box.left;
+			const originY = from.top + from.height / 2 - box.top;
+			const toX = target.left + target.width / 2 - originX;
+			const toY = target.top + target.height / 2 - originY;
+			element.style.transformOrigin = `${originX}px ${originY}px`;
 			element
-				.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: "ease-out" })
+				.animate(
+					[
+						{ transform: element.style.transform },
+						{ transform: `translate3d(${toX}px, ${toY}px, 0) scale(${target.width / from.width})` },
+					],
+					{ duration: 240, easing: EASE_OUT, fill: "forwards" },
+				)
 				.finished.then(done, done);
 			return stop;
-		}
-		const box = element.getBoundingClientRect();
-		// Scale about the ghost's avatar so the avatar is what lands, at the target avatar's size.
-		const originX = from.left + from.width / 2 - box.left;
-		const originY = from.top + from.height / 2 - box.top;
-		const toX = target.left + target.width / 2 - originX;
-		const toY = target.top + target.height / 2 - originY;
-		element.style.transformOrigin = `${originX}px ${originY}px`;
-		element
-			.animate(
-				[
-					{ transform: element.style.transform },
-					{ transform: `translate3d(${toX}px, ${toY}px, 0) scale(${target.width / from.width})` },
-				],
-				{ duration: 240, easing: EASE_OUT, fill: "forwards" },
-			)
-			.finished.then(done, done);
-		return stop;
-	}, [ghost, list]);
+		},
+		[ghost, list],
+	);
 
 	const bind = (item: SidebarItem, from: DropArea): PinDragHandlers => ({
 		// Links drag natively (their address); the pointer drag replaces that.
@@ -114,17 +116,6 @@ export function usePinDrag(
 			const startY = event.clientY;
 			let started = false;
 			let current: PinDrag = { item, from, over: undefined, index: 0 };
-			let frame = 0;
-			const scroll = () => {
-				const element = list.current;
-				if (element) {
-					const { top, bottom } = element.getBoundingClientRect();
-					const { y } = pointer.current;
-					if (y < top + EDGE) element.scrollTop -= SCROLL_STEP;
-					else if (y > bottom - EDGE) element.scrollTop += SCROLL_STEP;
-				}
-				frame = requestAnimationFrame(scroll);
-			};
 			const move = (e: PointerEvent) => {
 				pointer.current = { x: e.clientX, y: e.clientY };
 				if (!started) {
@@ -132,7 +123,7 @@ export function usePinDrag(
 					started = true;
 					document.documentElement.dataset.kbDragging = "";
 					setGhost({ item, landing: false });
-					frame = requestAnimationFrame(scroll);
+					setScrolling(true);
 				}
 				place();
 				const over = areaAt(e.clientX, e.clientY);
@@ -146,7 +137,7 @@ export function usePinDrag(
 				window.removeEventListener("pointerup", up);
 				window.removeEventListener("pointercancel", cancel);
 				window.removeEventListener("keydown", key, true);
-				cancelAnimationFrame(frame);
+				setScrolling(false);
 				if (!started) return;
 				delete document.documentElement.dataset.kbDragging;
 				swallowNextClick();
@@ -180,6 +171,14 @@ export function usePinDrag(
 	/** The item whose ghost is flying to it: its avatar stays hidden until the ghost lands there. */
 	const landing = ghost?.landing ? ghost.item.id : undefined;
 	return { drag, landing, bind, ghostLayer };
+}
+
+/** Scrolls `list` a step toward the edge that `y` is near, if it is near one. */
+function scrollNearEdge(list: HTMLElement | null, y: number): void {
+	if (!list) return;
+	const { top, bottom } = list.getBoundingClientRect();
+	if (y < top + EDGE) list.scrollTop -= SCROLL_STEP;
+	else if (y > bottom - EDGE) list.scrollTop += SCROLL_STEP;
 }
 
 /** The drop area under a point: the pinned area, anywhere else in the sidebar, or outside it. */
@@ -227,5 +226,5 @@ function swallowNextClick(): void {
 	};
 	window.addEventListener("click", swallow, { capture: true, once: true });
 	// No click comes when the release lands somewhere else; drop the listener so the next real click works.
-	setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 0);
+	void delay(0).then(() => window.removeEventListener("click", swallow, { capture: true }));
 }

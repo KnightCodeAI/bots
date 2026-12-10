@@ -39,7 +39,14 @@ import { navigate } from "../../framework/routes.ts";
 import { useBots, useResource, useStore, useReloadOnOpen } from "../../client/store.ts";
 import { runDuration } from "../../shared/routines/RunHistory.tsx";
 import { triggerWords } from "../../framework/schedule-words.ts";
-import { useInterval, useDerivedState, useLayoutMeasure, useEventListener, useTimeout } from "../../framework/hooks.ts";
+import {
+	useInterval,
+	useDerivedState,
+	useLayoutMeasure,
+	useEventListener,
+	useTimeout,
+	pageWindow,
+} from "../../framework/hooks.ts";
 
 /** Midnight on the first of the month `time` falls in, in this device's time zone. */
 export function monthStart(time: number): number {
@@ -582,7 +589,7 @@ function DayCard({
 
 	// Escape closes the card, not the whole calendar: the dialog listens on the document, so the window hears it first.
 	useEventListener<KeyboardEvent>(
-		window,
+		pageWindow,
 		"keydown",
 		(event) => {
 			if (event.key !== "Escape") return;

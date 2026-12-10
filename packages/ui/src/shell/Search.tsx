@@ -1,8 +1,10 @@
 // Search across bots, groups and conversations: names match locally at once, messages and pages come from the API.
 import type { SearchHit } from "@bots/protocol";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useBots, useStore } from "../client/store.ts";
 import type { Route } from "../framework/routes.ts";
+import { usePromise } from "../framework/hooks.ts";
+import { delay } from "../framework/time.ts";
 
 export interface Hit {
 	key: string;
@@ -20,22 +22,20 @@ export interface Hit {
 export function useSearch(query: string): { hits: Hit[]; searching: boolean } {
 	const store = useStore();
 	const { data } = useBots();
-	const [remote, setRemote] = useState<{ q: string; hits: SearchHit[] }>({ q: "", hits: [] });
 	const needle = query.trim().toLowerCase();
-	useEffect(() => {
-		if (needle.length < 2) return setRemote({ q: needle, hits: [] });
-		let live = true;
-		const timer = setTimeout(() => {
-			void store.api
-				.search({ q: needle })
-				.then((result) => live && setRemote({ q: needle, hits: result.hits }))
-				.catch(() => live && setRemote({ q: needle, hits: [] }));
-		}, 150);
-		return () => {
-			live = false;
-			clearTimeout(timer);
-		};
-	}, [store, needle]);
+	// The server is asked once typing pauses; its last answer stays up while the next one is on its way.
+	const remote = usePromise(
+		async (signal) => {
+			await delay(150, signal);
+			return store.api.search({ q: needle }).then(
+				(result) => result.hits,
+				() => [] as SearchHit[],
+			);
+		},
+		needle.length >= 2 ? [store, needle] : null,
+	);
+	const remoteHits = needle.length >= 2 ? remote.data : undefined;
+	const searching = needle.length >= 2 && remote.loading;
 	return useMemo(() => {
 		const bots = (data?.bots ?? []).filter((b) => !b.archived && (!needle || b.name.toLowerCase().includes(needle)));
 		const groups = (data?.groups ?? []).filter((g) => !needle || g.name.toLowerCase().includes(needle));
@@ -55,11 +55,11 @@ export function useSearch(query: string): { hits: Hit[]; searching: boolean } {
 			})),
 		];
 		const seen = new Set(local.map((h) => h.key));
-		const fromServer = remote.hits
+		const fromServer = (remoteHits ?? [])
 			.map((hit) => toHit(hit))
 			.filter((hit): hit is Hit => hit !== undefined && !seen.has(hit.key));
-		return { hits: [...local, ...fromServer], searching: needle.length >= 2 && remote.q !== needle };
-	}, [data, needle, remote]);
+		return { hits: [...local, ...fromServer], searching };
+	}, [data, needle, remoteHits, searching]);
 }
 
 function toHit(hit: SearchHit): Hit | undefined {

@@ -40,8 +40,6 @@ import {
 	type ReactElement,
 	type ReactNode,
 	type RefObject,
-	useEffect,
-	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
@@ -65,6 +63,7 @@ import { BOTS, type BotList, useBots, useConversation, useResource, useStore } f
 import { chatMarkdown, exportFileName } from "../features/chat/export-markdown.ts";
 import { navigate, type Route, useRoute } from "../framework/routes.ts";
 import { type DropArea, type PinDrag, type PinDragHandlers, usePinDrag } from "./usePinDrag.tsx";
+import { useEventListener, useLayoutMeasure, pageWindow } from "../framework/hooks.ts";
 
 /** The archived bots, fetched while the archive is open. */
 const ARCHIVED_BOTS = "bots:archived";
@@ -175,16 +174,12 @@ export function Sidebar({ route, onSearch, header }: SidebarProps) {
 		landing,
 		bind,
 	};
-	useEffect(() => {
-		const onKey = (event: globalThis.KeyboardEvent) => {
-			if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key === "\\") {
-				event.preventDefault();
-				layout.setCollapsed(!layout.collapsed);
-			}
-		};
-		window.addEventListener("keydown", onKey);
-		return () => window.removeEventListener("keydown", onKey);
-	}, [layout]);
+	useEventListener<globalThis.KeyboardEvent>(pageWindow, "keydown", (event) => {
+		if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key === "\\") {
+			event.preventDefault();
+			layout.setCollapsed(!layout.collapsed);
+		}
+	});
 	const row = (item: Item) =>
 		collapsed ? (
 			<RailItem key={item.id} item={item} from="list" ctx={ctx} />
@@ -381,8 +376,8 @@ function Pins({
 	const last = useRef<{ order: string; collapsed: boolean; at: Map<string, { x: number; y: number }> }>(undefined);
 	// When the order changes, each item glides from its old spot to its new one (FLIP) instead of jumping. Resizing the
 	// sidebar or folding it moves items too, but without a new order, so they follow at once.
-	useLayoutEffect(() => {
-		const tiles = [...(ref.current?.querySelectorAll<HTMLElement>(":scope > [data-item-id]") ?? [])];
+	useLayoutMeasure(ref, (pins) => {
+		const tiles = [...pins.querySelectorAll<HTMLElement>(":scope > [data-item-id]")];
 		const at = new Map(tiles.map((tile) => [tile.dataset.itemId ?? "", { x: tile.offsetLeft, y: tile.offsetTop }]));
 		const order = [...at.keys()].join();
 		const before = last.current;
@@ -611,14 +606,16 @@ function ScrollList({
 		setMore(list.scrollHeight - list.scrollTop - list.clientHeight > 1);
 	};
 	// Items arriving, leaving or folding change what lies below without a scroll.
-	useEffect(() => {
-		const list = listRef.current;
-		if (!list) return;
-		const observer = new ResizeObserver(() => measure(list));
-		observer.observe(list);
-		if (list.firstElementChild) observer.observe(list.firstElementChild);
-		return () => observer.disconnect();
-	}, [listRef]);
+	useLayoutMeasure(
+		listRef,
+		(list) => {
+			const observer = new ResizeObserver(() => measure(list));
+			observer.observe(list);
+			if (list.firstElementChild) observer.observe(list.firstElementChild);
+			return () => observer.disconnect();
+		},
+		[],
+	);
 	return (
 		<div className="kb-sidebar__list-wrap">
 			<div
@@ -1164,10 +1161,13 @@ function useSidebarLayout(): SidebarLayout {
 	const [folding, setFolding] = useState(false);
 	// Where each avatar sat just before a fold, so it can glide to its new place.
 	const before = useRef<Map<string, DOMRect>>(undefined);
-	useLayoutEffect(() => {
-		document.documentElement.style.setProperty("--kb-layout-sidebar", `${collapsed ? RAIL_WIDTH : width}px`);
-	}, [width, collapsed]);
-	useLayoutEffect(() => {
+	const page = typeof document === "undefined" ? null : document.documentElement;
+	useLayoutMeasure(
+		page,
+		(root) => root.style.setProperty("--kb-layout-sidebar", `${collapsed ? RAIL_WIDTH : width}px`),
+		[width, collapsed],
+	);
+	useLayoutMeasure(page, () => {
 		const from = before.current;
 		before.current = undefined;
 		if (!from) return;

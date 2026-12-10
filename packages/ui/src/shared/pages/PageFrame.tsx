@@ -7,7 +7,7 @@ import { useMemo, useRef, useState } from "react";
 import { useToast } from "../../primitives/Toast.tsx";
 import { useBot, useStore } from "../../client/store.ts";
 import { useResolvedTheme } from "../../framework/theme.ts";
-import { useEventListener } from "../../framework/hooks.ts";
+import { useEventListener, pageWindow } from "../../framework/hooks.ts";
 
 /** Frames are given scripts and nothing else: no same-origin, forms, popups or top navigation. */
 export const PAGE_SANDBOX = "allow-scripts";
@@ -66,7 +66,7 @@ export function PageFrame({ page, preview, className }: PageFrameProps) {
 		() => (code ? pageDocument({ html: code.html, data: code.data, theme: hostTheme(), scheme, preview }) : ""),
 		[code, scheme, preview],
 	);
-	useEventListener<MessageEvent>(code ? window : null, "message", (event) => {
+	useEventListener<MessageEvent>(code ? pageWindow : null, "message", (event) => {
 		// Only this frame's own window; its origin is opaque ("null"), so the window is the check.
 		if (!code || event.source !== frame.current?.contentWindow) return;
 		const message = pageMessage(event.data);

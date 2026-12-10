@@ -6,7 +6,7 @@ import { type ReactElement, useRef, useState } from "react";
 import { Popover } from "../../primitives/Popover.tsx";
 import { BOTS, type BotList, type BotsStore, useStore } from "../../client/store.ts";
 import { AvatarPicker } from "./CreateBot.tsx";
-import { useEventListener } from "../../framework/hooks.ts";
+import { useEventListener, pageWindow } from "../../framework/hooks.ts";
 
 /** The face a bot starts with, which Reset goes back to. */
 const DEFAULT_AVATAR: Avatar = { shape: "blob", color: "blue" };
@@ -129,7 +129,7 @@ function UploadZone({ bot, onUploaded }: { bot: Bot; onUploaded: (imageId: strin
 		}
 	};
 	// A pasted image lands here while the tab is open, wherever focus is in the popover.
-	useEventListener<ClipboardEvent>(window, "paste", (event) => {
+	useEventListener<ClipboardEvent>(pageWindow, "paste", (event) => {
 		const file = [...(event.clipboardData?.files ?? [])].find((item) => item.type.startsWith("image/"));
 		if (!file) return;
 		event.preventDefault();

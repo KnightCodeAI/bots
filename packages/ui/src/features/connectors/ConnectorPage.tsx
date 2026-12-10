@@ -15,7 +15,7 @@ import { ConnectFlow } from "./ConnectFlow.tsx";
 import { ConnectorPermissions } from "./ConnectorPermissions.tsx";
 import { USAGE_NOTE_MAX, UsageNote } from "./UsageNote.tsx";
 import { Confirm } from "../../primitives/Confirm.tsx";
-import { useEventListener, useDerivedState } from "../../framework/hooks.ts";
+import { useEventListener, useDerivedState, pageWindow } from "../../framework/hooks.ts";
 
 /** The page for `appId`. ?connect=1 opens the connect step directly. */
 export function ConnectorPage({ appId }: { appId: string }) {
@@ -30,7 +30,7 @@ export function ConnectorPage({ appId }: { appId: string }) {
 	};
 	// The sign-in happens in another window: coming back to this one shows where it got to.
 	const waiting = entry?.connection?.status === "reconnect";
-	useEventListener(waiting ? window : null, "focus", () => refresh());
+	useEventListener(waiting ? pageWindow : null, "focus", () => refresh());
 	if (!entry) return <div className="kb-browser__scroll" />;
 	const connected = entry.connection?.status === "connected";
 	return (

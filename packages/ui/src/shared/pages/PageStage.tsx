@@ -10,13 +10,13 @@ import { useToast } from "../../primitives/Toast.tsx";
 import { useResource, useStore } from "../../client/store.ts";
 import { PageBlocks } from "./blocks/PageBlocks.tsx";
 import { PageFrame, pageCode } from "./PageFrame.tsx";
-import { useEventListener } from "../../framework/hooks.ts";
+import { useEventListener, pageWindow } from "../../framework/hooks.ts";
 
 export function PageStage({ pageId, onClose }: { pageId: string; onClose: () => void }) {
 	const { data: page, error } = useResource(`page:${pageId}`, (api) => api.getPage({ id: pageId }));
 	// Escape closes the page, unless something inside (a popover, the title field) took it.
 	useEventListener<KeyboardEvent>(
-		window,
+		pageWindow,
 		"keydown",
 		(event) => event.key === "Escape" && !event.defaultPrevented && onClose(),
 	);
