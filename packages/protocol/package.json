@@ -9,6 +9,7 @@
 	"exports": {
 		".": "./src/index.ts",
 		"./fake/load-seed": "./src/fake/load-seed.ts",
+		"./templates": "./src/templates.ts",
 		"./package.json": "./package.json"
 	},
 	"scripts": {

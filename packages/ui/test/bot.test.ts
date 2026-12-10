@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { extractJson } from "../src/features/bot/ImportAgent.tsx";
 import { letGoLine, noteAge } from "../src/features/bot/MemoryViewer.tsx";
 import { cleanRecipe, defaultSelection, memoryBlocked, redactCredentials } from "../src/features/bot/RecipePreview.tsx";
-import { TEMPLATE_AREAS, TEMPLATES } from "../src/features/bot/templates-data.ts";
 import { firstTasks } from "../src/features/chat/BotIntro.tsx";
 
 const recipe: Recipe = {
@@ -42,21 +41,6 @@ describe("importing a recipe", () => {
 	it("reads the JSON out of a fenced answer", () => {
 		expect(extractJson('Here you go:\n```json\n{"a":1}\n```\nThanks')).toBe('{"a":1}');
 		expect(extractJson(' {"a":1} ')).toBe('{"a":1}');
-	});
-});
-
-describe("templates", () => {
-	it("cover the spec's 44 roles in its areas, with unique ids", () => {
-		expect(TEMPLATES).toHaveLength(44);
-		expect(new Set(TEMPLATES.map((t) => t.id)).size).toBe(44);
-		for (const t of TEMPLATES) expect(TEMPLATE_AREAS).toContain(t.area);
-	});
-
-	it("each offer three different example tasks a bot can take", () => {
-		for (const t of TEMPLATES) {
-			expect(new Set(t.starters).size, t.id).toBe(3);
-			for (const task of t.starters ?? []) expect(task.length, task).toBeLessThanOrEqual(200);
-		}
 	});
 });
 

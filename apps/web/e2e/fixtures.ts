@@ -2,7 +2,7 @@
 // every test gets a fresh account, signed in and loaded with the same seed world the fake starts from, deleted after
 // the test (bot ids are global object names, so the next test can load the same world).
 import { defaultSeed, type FakeSeed, seedFrom } from "@bots/protocol";
-import { TEMPLATES } from "@bots/ui/templates";
+import { TEMPLATES } from "@bots/protocol/templates";
 import { appendFileSync, existsSync, readFileSync, rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { test as base, expect, type Page } from "@playwright/test";

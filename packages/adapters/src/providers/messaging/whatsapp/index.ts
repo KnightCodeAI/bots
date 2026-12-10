@@ -10,6 +10,7 @@ import {
 	type ChatAppMessage,
 	type InboundAttachment,
 	splitMarkdown,
+	toWhatsApp,
 } from "@bots/core/channels";
 
 export interface WhatsAppConfig {
@@ -44,17 +45,6 @@ type Delivery = {
 		}[];
 	}[];
 };
-
-/** Markdown in WhatsApp's own marks: *bold*, _italic_, ~struck~, ```code```, links as "text (url)". */
-export function toWhatsApp(markdown: string): string {
-	return markdown
-		.replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1 ($2)")
-		.replace(/\*\*([^*]+)\*\*/g, "*$1*")
-		.replace(/__([^_]+)__/g, "*$1*")
-		.replace(/~~([^~]+)~~/g, "~$1~")
-		.replace(/^#{1,6}\s+(.+)$/gm, "*$1*")
-		.replace(/^\s*[-*]\s+/gm, "• ");
-}
 
 export function whatsapp(config: WhatsAppConfig) {
 	const graph = config.apiUrl ?? "https://graph.facebook.com/v21.0";

@@ -10,7 +10,6 @@
 		".": "./src/index.ts",
 		"./styles.css": "./src/styles.css",
 		"./components.css": "./src/components.css",
-		"./templates": "./src/features/bot/templates-data.ts",
 		"./icons": "./src/primitives/icons/index.ts",
 		"./package.json": "./package.json"
 	},

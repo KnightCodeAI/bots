@@ -45,15 +45,14 @@
 		"@bots/ports": "workspace:*",
 		"@bots/protocol": "workspace:*",
 		"@knightcode/chord": "workspace:*",
-		"@knightcode/codemode": "workspace:*",
 		"@knightcode/durable": "workspace:*",
-		"@knightcode/schema": "workspace:*",
-		"yaml": "2.9.0"
+		"@knightcode/schema": "workspace:*"
 	},
 	"scripts": {
 		"test": "vitest --run"
 	},
 	"devDependencies": {
+		"@knightcode/codemode": "workspace:*",
 		"vitest": "4.1.12"
 	}
 }

@@ -9,7 +9,7 @@ import {
 	realtimeClock,
 	type WebSocketLike,
 } from "@bots/protocol";
-import { TEMPLATES } from "@bots/ui/templates";
+import { TEMPLATES } from "@bots/protocol/templates";
 import { useEffect, useState } from "react";
 import type { Host } from "../shared/host-protocol.ts";
 

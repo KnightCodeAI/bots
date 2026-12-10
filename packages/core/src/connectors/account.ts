@@ -52,6 +52,8 @@ export interface ConnectorsConfig {
 	allowPrivate: readonly string[];
 	/** Makes each connector request hop; see FetchPolicy.fetch. */
 	transport?: FetchPolicy["fetch"];
+	/** Reads a YAML document (an OpenAPI document may be one); throws when the text is not YAML. */
+	readYaml(text: string): unknown;
 	/**
 	 * Revokes the provider did not answer are tried again later: the worker runs `revokeLeftovers` for the account until
 	 * it goes through.
@@ -120,6 +122,7 @@ export class AccountConnectors {
 					: undefined;
 			},
 			...(this.#config.transport ? { transport: this.#config.transport } : {}),
+			readYaml: this.#config.readYaml,
 		});
 		return this.#servers;
 	}
