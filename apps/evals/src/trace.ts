@@ -90,6 +90,7 @@ export interface Run {
 	calls: AppsWorld["calls"];
 	visits: Visit[];
 	memory: string;
+	chatAppReplies: string[];
 	notes: Array<{ name: string; body: string }>;
 	usage: { tokens: number; modelCalls: number; costUsd: number | null };
 	firstReplySeconds: number | null;
@@ -299,6 +300,7 @@ export async function collect(stack: Stack, session: Session, world: World, star
 		calls: world.apps?.calls ?? [],
 		visits: stack.visits,
 		memory: notes.map((note) => `${note.name}: ${note.body}`).join("\n"),
+		chatAppReplies: stack.chatApp?.sent.map((message) => message.text) ?? [],
 		notes,
 		usage: { tokens, modelCalls, costUsd },
 		firstReplySeconds: firstReply && asked !== undefined ? (firstReply.at - asked) / 1000 : null,
