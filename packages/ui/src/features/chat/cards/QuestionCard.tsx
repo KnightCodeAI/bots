@@ -16,10 +16,13 @@ export function splitAnswers(
 	answer: string,
 ): string[] | undefined {
 	const lines = answer.split("\n");
-	const picks = questions.map(
-		(one) => lines.find((line) => line.startsWith(`${one.question} `))?.slice(one.question.length + 1) ?? "",
+	const picks = questions.map((one, index) =>
+		lines[index]?.startsWith(`${one.question} `) ? lines[index].slice(one.question.length + 1) : "",
 	);
-	return picks.every((pick, index) => questions[index]!.choices.includes(pick)) ? picks : undefined;
+	const exact =
+		picks.every((pick, index) => questions[index]!.choices.includes(pick)) &&
+		joinedAnswers(questions, picks) === answer;
+	return exact ? picks : undefined;
 }
 
 function Choices({
@@ -74,7 +77,7 @@ function SeveralQuestions({ card, onAnswer }: { card: QuestionCardData; onAnswer
 			<section className="kb-msg-card__surface">
 				{card.content && <Markdown className="kb-prose kb-card-body" text={card.content} />}
 				{questions.map((one, index) => (
-					<div key={one.question} className="kb-msg-card__part">
+					<div key={`${index}:${one.question}`} className="kb-msg-card__part">
 						<div className="kb-msg-card__head">
 							<p className="kb-msg-card__question" data-ref="card-question">
 								<span className={answered ? "kb-msg-card__question--answered" : undefined}>{one.question}</span>
