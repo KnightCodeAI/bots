@@ -16,7 +16,14 @@ export function siteHost(value: string): string | undefined {
 }
 
 export async function signedInSites(sql: Sql, botId: string): Promise<SignIn[]> {
-	return (JSON.parse((await meta(sql, botId, KEY)) || "[]") as SignIn[]).sort((a, b) => b.at - a.at);
+	try {
+		const parsed: unknown = JSON.parse((await meta(sql, botId, KEY)) || "[]");
+		return (Array.isArray(parsed) ? (parsed as SignIn[]) : [])
+			.filter((one) => typeof one?.site === "string" && typeof one.at === "number")
+			.sort((a, b) => b.at - a.at);
+	} catch {
+		return [];
+	}
 }
 
 export async function noteSignIn(
