@@ -24,7 +24,6 @@
 		"./groups": "./src/groups/index.ts",
 		"./help": "./src/help/index.ts",
 		"./inbox": "./src/inbox/index.ts",
-		"./meetings": "./src/meetings/index.ts",
 		"./memory": "./src/memory/index.ts",
 		"./nudges": "./src/nudges/index.ts",
 		"./node/*": "./src/node/*.ts",

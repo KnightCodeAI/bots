@@ -1,6 +1,6 @@
 import { desktopExec } from "../desktop/desktop.ts";
-import { transcribeFile } from "../meetings/index.ts";
 import { publicOnlyFetch } from "../network/public-fetch.ts";
+import { transcribeFile } from "../voice/transcribe.ts";
 import { wakeRun } from "../runs/wake.ts";
 import { NoVoiceKey } from "../voice/index.ts";
 import { OTHERS_KEY, RUN_KEY, cardsChanged, gateContext, postFiles } from "./actions.ts";
@@ -48,10 +48,10 @@ import {
 	getFile,
 	imageTool,
 	readFileTool,
+	transcribeTool,
 	voiceNoteTool,
 } from "@bots/core/files";
 import { fleetTools, messageBotTool, startHelperTool, teamText } from "@bots/core/groups";
-import { meetingsTool } from "@bots/core/meetings";
 import { pageTools } from "@bots/core/pages";
 import {
 	bankAccounts,
@@ -292,25 +292,6 @@ export function hostExtensions(ctx: HostContext) {
 						await appendAccountEvent(pool, accountId, { kind: "page", pageId: page.id, version: page.version });
 					},
 				}),
-				meetingsTool({
-					database,
-					accountId,
-					botId,
-					gate: (intent, options) => gate(gateContext(actions, accountId, botId), intent, options),
-					...(config.meetings?.provider ? { provider: config.meetings.provider } : {}),
-					transcribe: (fileId) =>
-						transcribeFile(
-							{
-								files,
-								credentials: (id) => accountCredentials(database, config.kek, id),
-								...(config.meetings?.transcribeUrl ? { apiUrl: config.meetings.transcribeUrl } : {}),
-							},
-							accountId,
-							fileId,
-						),
-					readOutside: () =>
-						database.account(accountId, (sql) => markOutside(sql, accountId, botId, RUN_KEY, "channel")),
-				}),
 				boardTool({
 					database,
 					accountId,
@@ -407,6 +388,20 @@ export function hostExtensions(ctx: HostContext) {
 				...botVaultTools(actions, accountId, botId),
 				...(fleetTools(fleetDeps(actions, accountId, botId)) as ToolRegistration[]),
 				...money,
+				transcribeTool({
+					transcribe: (fileId) =>
+						transcribeFile(
+							{
+								files,
+								credentials: (id) => accountCredentials(database, config.kek, id),
+								...(config.transcribeUrl ? { apiUrl: config.transcribeUrl } : {}),
+							},
+							accountId,
+							fileId,
+						),
+					readOutside: () =>
+						database.account(accountId, (sql) => markOutside(sql, accountId, botId, RUN_KEY, "channel")),
+				}),
 				...(config.voice
 					? [
 							voiceNoteTool({
