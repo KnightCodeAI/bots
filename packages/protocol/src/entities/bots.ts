@@ -1,10 +1,7 @@
-// Bots and groups, the board, and memory.
 import { AvatarSchema } from "../avatars.ts";
 import { CapLimitsSchema } from "./account.ts";
 import { ApprovalModeSchema, Id, Lit, ModelRefSchema, NotifySchema, Opt, Time } from "./shared.ts";
 import { type Static, Type } from "typebox";
-
-// ─── Bots and groups ────────────────────────────────────────────────────────
 
 export const BotStatusSchema = Lit(["idle", "working", "sleeping"] as const);
 
@@ -119,8 +116,6 @@ export const GroupSchema = Type.Object({
 
 export type Group = Static<typeof GroupSchema>;
 
-// ─── The board ───────────────────────────────────────────────────────────────
-
 export const TICKET_STATUSES = ["todo", "doing", "blocked", "done"] as const;
 
 export const TicketStatusSchema = Lit(TICKET_STATUSES);
@@ -198,8 +193,6 @@ export const TemplateSchema = Type.Object({
 });
 
 export type Template = Static<typeof TemplateSchema>;
-
-// ─── Memory ─────────────────────────────────────────────────────────────────
 
 /** A note the bot no longer sees, kept 30 days so the owner can bring it back, and why it was let go. */
 export const NoteLetGoSchema = Type.Object({

@@ -1,5 +1,3 @@
-// A page the bot made or changed: a live preview of it over its title; pressing it opens the page over the chat. An
-// earlier card for a page that changed again further down shrinks to its title and "Updated below".
 import type { Card } from "@bots/protocol";
 import { PageFrame } from "../../shared/pages/PageFrame.tsx";
 import { setViewParam } from "../../framework/routes.ts";
@@ -57,7 +55,6 @@ function OpenPage({ id, title }: { id: string; title: string }) {
 	);
 }
 
-/** A small drawing of a page: two lines of text over a bar chart. */
 export function PageGlyph() {
 	return (
 		<span className="kb-page-glyph">

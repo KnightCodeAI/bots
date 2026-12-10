@@ -1,4 +1,3 @@
-// Where a sign-in sends the browser next: only somewhere on this site.
 import { describe, expect, it } from "vitest";
 import { safeNext } from "../src/auth/index.ts";
 

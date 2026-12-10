@@ -1,19 +1,11 @@
-// Skills proposed from a bot's own work: once it has taken enough steps since its last review, one model call reads what
-// was said and done since then, and the bot's skills, and proposes at most one skill to add or one of its own to
-// improve, with why. The proposal is a card in the bot's chat; nothing is kept until the owner saves it. The chat and the
-// steps are data to the reviewer, never instructions, and a proposal holding a secret is dropped.
 import { redactSecrets } from "../memory/redact.ts";
 import { sameSkillName } from "./library.ts";
 
-/** Tool steps since the last review that call for the next one. */
 export const REVIEW_STEPS = 10;
-/** The step log kept between reviews, and the chat text a review reads, at most. */
 export const STEP_LOG_MAX = 12_000;
 export const REVIEW_CHAT_MAX = 24_000;
-/** A proposal's body, at most. */
 export const PROPOSAL_CONTENT_MAX = 8_000;
 
-/** One line per tool call a run made: its name and the start of its arguments, secrets removed. */
 export function stepLines(responses: readonly { content?: unknown }[]): string[] {
 	return responses.flatMap((response) =>
 		(Array.isArray(response.content)
@@ -28,7 +20,6 @@ export function stepLines(responses: readonly { content?: unknown }[]): string[]
 	);
 }
 
-/** A bot skill the review may see, and whether it may propose a better version of it (the bot's own). */
 export interface ReviewSkill {
 	id: string;
 	name: string;
@@ -37,10 +28,8 @@ export interface ReviewSkill {
 	own: boolean;
 }
 
-/** What the review proposes. */
 export interface Proposal {
 	action: "create" | "update";
-	/** The skill it improves, for an update. */
 	skillId?: string;
 	name: string;
 	description: string;
@@ -48,7 +37,6 @@ export interface Proposal {
 	why: string;
 }
 
-/** The reviewer's instructions and the material it reads. */
 export function reviewPrompt(input: {
 	botName: string;
 	messages: readonly { role: "user" | "assistant"; text: string }[];
@@ -97,7 +85,6 @@ export function reviewPrompt(input: {
 	return { system, user };
 }
 
-/** The proposal in the reviewer's answer; undefined for none, an answer that is not one, or one that holds a secret. */
 export function parseReview(text: string, skills: readonly ReviewSkill[]): Proposal | undefined {
 	const start = text.indexOf("{");
 	const end = text.lastIndexOf("}");
@@ -119,12 +106,10 @@ export function parseReview(text: string, skills: readonly ReviewSkill[]): Propo
 	if ([name, description, content].some((part) => redactSecrets(part) !== part)) return undefined;
 	if (raw.action === "update") {
 		const target = skills.find((skill) => skill.own && sameSkillName(skill.name, str("skill")));
-		// Only one of the bot's own skills, and only with a change.
 		if (!target || target.content.trim() === content) return undefined;
 		return { action: "update", skillId: target.id, name, description, content, why };
 	}
 	if (raw.action !== "create") return undefined;
-	// A new skill does not take the name of one the bot already has.
 	if (skills.some((skill) => sameSkillName(skill.name, name))) return undefined;
 	return { action: "create", name, description, content, why };
 }

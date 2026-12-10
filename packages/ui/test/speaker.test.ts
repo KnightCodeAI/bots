@@ -1,4 +1,3 @@
-// Reading replies aloud: one at a time, a new one stops the last, and nothing worth saying plays nothing.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { nowSpeaking, speak, stopSpeaking } from "../src/features/chat/voice/speaker.ts";
 

@@ -1,5 +1,3 @@
-// The owner's site rules for a bot: the sites its web reads and browser may open, each covering its subdomains, never
-// before only; a redirect to a refused site is refused too.
 import { siteName } from "@bots/protocol";
 import { expect, it } from "vitest";
 import { siteRuleRefusal } from "../src/approvals/site-rules.ts";
@@ -28,10 +26,8 @@ it("lets any site open without rules, refuses a never site with its subdomains, 
 	expect(siteRuleRefusal("https://google.com/", only)).toMatch(
 		/only trainline\.com, nationalrail\.co\.uk; google\.com is not/,
 	);
-	// Never wins over only.
 	expect(siteRuleRefusal("https://ads.trainline.com/", only)).toMatch(/never/);
 	expect(siteRuleRefusal("https://x.com/", { only: [] })).toMatch(/does not let you open any site/);
-	// The bot is told what to do instead.
 	expect(siteRuleRefusal("https://google.com/", only)).toMatch(/Tell the owner which site you need/);
 });
 

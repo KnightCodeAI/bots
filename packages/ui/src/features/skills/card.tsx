@@ -1,4 +1,3 @@
-// The skill-draft card the chat shows when the bot drafts a skill (see shared/cards.ts).
 import type { FeatureCards } from "../../shared/cards.ts";
 import { DraftSkillCard } from "./DraftSkillCard.tsx";
 

@@ -1,14 +1,9 @@
-// Pointing something out to the bot on its screen: in the full view, "Point at something" turns the screen into a
-// target (the owner's click does not reach the computer); the element under it on the bot's page is found, shown in a
-// small card at the spot, and the owner's note about it goes to the chat as their message, with what the bot needs to
-// act on that very element: its ref, role and name, a CSS selector and the page.
 import type { Bot, PointedElement } from "@bots/protocol";
 import { useRef, useState } from "react";
 import { Button } from "../../primitives/Button.tsx";
 import { useStore } from "../../client/store.ts";
 import { useEventListener, useLayoutMeasure, pageWindow } from "../../framework/hooks.ts";
 
-/** What the chat says: the owner's note about an element, then the element as the bot finds it again. */
 export function elementNoteMessage(element: PointedElement, url: string | undefined, note: string): string {
 	const what = `${element.role}${element.name ? ` “${element.name}”` : ""}`;
 	const where = [
@@ -25,13 +20,11 @@ type Found = { x: number; y: number } & (
 	{ state: "finding" } | { state: "found"; element: PointedElement; url?: string } | { state: "missed"; reason: string }
 );
 
-/** The target over the screen, and the card at the spot pointed at. `onDone` leaves pointing. */
 export function PointLayer({ bot, onDone }: { bot: Bot; onDone: () => void }) {
 	const store = useStore();
 	const [found, setFound] = useState<Found>();
 	const [note, setNote] = useState("");
 	const card = useRef<HTMLDivElement>(null);
-	// Escape leaves pointing (or closes the card first).
 	useEventListener<KeyboardEvent>(
 		pageWindow,
 		"keydown",
@@ -54,7 +47,6 @@ export function PointLayer({ bot, onDone }: { bot: Bot; onDone: () => void }) {
 		const box = event.currentTarget.getBoundingClientRect();
 		const x = (event.clientX - box.left) / box.width;
 		const y = (event.clientY - box.top) / box.height;
-		// Where the card sits, as a share of the screen (it stays inside it).
 		const spot = { x: Math.min(Math.max(x, 0.02), 0.7), y: Math.min(Math.max(y, 0.02), 0.72) };
 		setFound({ ...spot, state: "finding" });
 		try {

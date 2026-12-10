@@ -1,4 +1,3 @@
-// Activity: every run across bots, newest first, filtered by status and date. A running one can be stopped.
 import type { RunStatus, SecurityEvent } from "@bots/protocol";
 import {
 	AppWindow,
@@ -28,7 +27,6 @@ const RANGES = [
 	{ value: "all", label: "All time" },
 ];
 
-/** The Activity panel. */
 export function Activity() {
 	const store = useStore();
 	const [tab, setTab] = useState<"runs" | "security">("runs");
@@ -102,7 +100,6 @@ export function Activity() {
 					runs={runs}
 					label={(run) => bots?.bots.find((b) => b.id === run.botId)?.name ?? "A bot"}
 					onChange={() => store.reload(key)}
-					// A run's transcript is its bot's chat.
 					onOpen={(run) => navigate(`/bots/${encodeURIComponent(run.botId)}`)}
 				/>
 			)}
@@ -131,10 +128,8 @@ const KIND_LABEL: Record<SecurityEvent["kind"], string> = {
 	"api-key": "API keys",
 };
 
-/** The account's security log: who signed in, which credentials were added, used and removed, what was connected. */
 function SecurityLog({ botName }: { botName: (id: string) => string | undefined }) {
 	const store = useStore();
-	// A log is read for what just happened: fetched again each time the tab opens.
 	const { data, error, retry: reload } = usePromise(() => store.api.listSecurityEvents({}), [store]);
 	if (!data) return <NotLoaded error={error} onRetry={reload} />;
 	if (data.events.length === 0)

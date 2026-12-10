@@ -1,5 +1,3 @@
-// Math in replies: display and inline formulas in the forms models write, dollar amounts left as text, code left alone,
-// and KaTeX's output for a formula, which refuses links and raw HTML.
 import katex from "katex";
 import type { Token } from "marked";
 import { createElement } from "react";

@@ -1,5 +1,3 @@
-// Brief notices: one island at the top that morphs from one notice to the next, opening to show more and an action
-// such as Undo. A notice about a bot shows that bot's face, reacting to the news. It sits in the bottom right corner,
 // clear of the toolbar and lifted above any control along the foot of the window. Dialogs and sheets
 // live in the browser's top layer, so the island gets a top-layer host of its own, raised over them for each notice.
 import type { Bot } from "@bots/protocol";
@@ -15,15 +13,10 @@ import { Check, CircleAlert, Info, X } from "./icons/index.ts";
 export type ToastTone = "success" | "error" | "warning" | "info";
 
 export interface ToastMessage {
-	/** The headline: a few words that fit on one line. */
 	text: string;
-	/** More to say, shown under the headline as the island opens. */
 	detail?: string;
-	/** Done, went wrong, worth a look, or (the default) just so you know. */
 	tone?: ToastTone;
-	/** The bot the notice is about: its face stands in for the icon, and reacts. */
 	bot?: Bot;
-	/** How the face reacts; by default, by the tone. */
 	mood?: AvatarState;
 	action?: { label: string; onAction: () => void };
 }
@@ -42,28 +35,22 @@ const MOODS: Record<ToastTone, AvatarState> = {
 	info: "notifying",
 };
 
-/** How long a notice stays: longer when it offers an action, so there is time to take it. */
 const DURATION_MS = 6000;
 const ACTION_DURATION_MS = 9000;
 
-/** How often an open island checks where it belongs, following a sheet that closed under it or a resized window. */
 const PLACE_EVERY_MS = 200;
-/** The island's width, the padding Sileo puts around it, and the space kept between it and what it sits beside. */
 const ISLAND_WIDTH = 350;
 const PADDING = 12;
 const GAP = 12;
 
 const ToastContext = createContext<(message: ToastMessage) => void>(() => undefined);
 
-/** Shows `message` as a toast. Requires a `ToastProvider` above. */
 export function useToast(): (message: ToastMessage) => void {
 	return useContext(ToastContext);
 }
 
-/** The island and its host. */
 export function ToastProvider({ children }: { children: ReactNode }) {
 	const [spoken, setSpoken] = useState("");
-	// The next words for the status line, set a frame after it was cleared.
 	const [saying, setSaying] = useState<string>();
 	const [showing, setShowing] = useState(false);
 	const host = usePopoverHost("kb-layer kb-toast-layer", (element) => {
@@ -129,8 +116,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 		setSaying(message.detail ? `${message.text}. ${message.detail}` : message.text);
 	};
 
-	// Shown once React has committed the change that asked for it: a form that toasts as it closes (Save) has gone by
-	// then, so the island does not lift above buttons that are no longer there.
 	const queued = useRef<ToastMessage[]>([]);
 	const [asked, setAsked] = useState(0);
 	const show = useCallback((message: ToastMessage) => {
@@ -153,13 +138,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 	);
 }
 
-/** An open dialog or sheet (not one on its way out). */
 function openModal(): Element | null {
 	return document.querySelector(".kb-layer:popover-open :is(.kb-dialog, .kb-sheet):not([data-state=closed])");
 }
 
-/** What sits along the foot of the window and must stay clickable: the message box (its Send button), a dialog's or
- * sheet's buttons, the computer's controls. */
 const FOOT_CONTROLS = [
 	"[data-ref=composer-dock] .kb-composer",
 	".kb-sheet__footer",
@@ -167,11 +149,6 @@ const FOOT_CONTROLS = [
 	".kb-computer-full__controls",
 ];
 
-/**
- * Sets where the island sits: the bottom right corner, lifted just above whatever control is under it there (the
- * message box, a sheet's or dialog's buttons, the computer's controls). With a dialog or sheet open, what is behind
- * its scrim does not count.
- */
 function place(host: HTMLElement): void {
 	const modal = openModal();
 	const right = window.innerWidth - PADDING;

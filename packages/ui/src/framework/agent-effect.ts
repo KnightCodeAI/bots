@@ -1,25 +1,12 @@
 // The look of who has the bot's screen, drawn on one WebGL canvas over it. Written for Bots from the reference's measured
 // behaviour (its timings, sizes and rates), not from its code. Four parts, drawn in this order:
-//   1. a dark grain: slowly warped noise that dims the page in soft patches (at most a quarter);
-//   2. a field of white dots on an 8 px grid, lit by drifting noise and a ripple that travels up from the bottom, with
-//      sparser, larger "bits" glinting among them, brighter towards the edges; dots near the bot's pointer light up
-//      where it just was (a trail of its last 15 places, each fading);
-//   3. a wide, soft glow around the edge and 4. a narrow bright one inside it, each rippling, in opposite directions.
-// Two values drive it, each eased over its own time on the reference's curve: `control` (0 the bot, 1 the owner: the
-// grain and dots fade out and the glow narrows to a thin line) over 700 ms, and `shown` (the whole look growing in from
-// the edges, or shrinking back into them) over 900 ms. A change mid-way turns around from where it is.
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
-/** Who has a bot's screen, as its frame shows it (see features/computer/agent-control.ts). */
 export type ControlMode = "agent" | "asking" | "user" | "watching";
 
-/** How long the bot-to-owner change takes. */
 export const CONTROL_MS = 700;
-/** How long the look takes to grow in from the edges, or go back into them. */
 export const SHOW_MS = 900;
-/** How many of the pointer's recent places light the dots behind it. */
 export const TRAIL_POINTS = 15;
 
-/** `cubic-bezier(x1, y1, x2, y2)` as a function of time's progress (0..1), solved by halving. */
 export function cubicBezier(x1: number, y1: number, x2: number, y2: number): (q: number) => number {
 	const along = (a: number, b: number, u: number) =>
 		3 * (1 - u) * (1 - u) * u * a + 3 * (1 - u) * u * u * b + u * u * u;
@@ -37,18 +24,14 @@ export function cubicBezier(x1: number, y1: number, x2: number, y2: number): (q:
 	};
 }
 
-/** The reference's curve for a change of control. */
 export const controlEase = cubicBezier(0.34, 0.69, 0.1, 1);
-/** The pointer's glide: quick off the mark, settling softly. */
 export const GLIDE_EASE = "cubic-bezier(0.2, 0, 0, 1)";
 export const glideEase = cubicBezier(0.2, 0, 0, 1);
 
-/** How long the pointer takes to glide `distance` screen pixels: 2 ms a pixel, between 120 and 420 ms. */
 export function glideMs(distance: number): number {
 	return Math.min(420, Math.max(120, Math.round(2 * distance)));
 }
 
-/** A value easing to its target; a new target starts from wherever the value is now. */
 export class Tween {
 	private from: number;
 	private to: number;
@@ -67,7 +50,6 @@ export class Tween {
 		return this.to;
 	}
 
-	/** Heads for `target`; `instant` jumps there (reduced motion). */
 	set(target: number, now: number, instant = false): void {
 		if (target === this.to && !instant) return;
 		this.from = instant ? target : this.value(now);
@@ -87,10 +69,6 @@ export class Tween {
 	}
 }
 
-/**
- * The pointer's recent places, newest first, each with a weight that fades: a place is kept once the pointer has moved
- * more than `step` from the last one, its weight falls by 8% every 60th of a second, and it goes below 0.01.
- */
 export class Trail {
 	points: { x: number; y: number; w: number }[] = [];
 
@@ -112,10 +90,6 @@ export class Trail {
 	}
 }
 
-/**
- * What each mode looks like: who has control (null keeps it, so the look fades out as it was), whether the look shows,
- * and whether it is the asking amber. Watching shows nothing.
- */
 export function effectTargets(mode: ControlMode): { control: number | null; shown: number; amber: number } {
 	switch (mode) {
 		case "agent":
@@ -247,7 +221,6 @@ const AMBER = [245 / 255, 158 / 255, 36 / 255];
 
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** The effect on one canvas. `create` gives undefined where WebGL is missing; the layer then falls back to CSS. */
 export class AgentEffect {
 	private readonly control = new Tween(0, CONTROL_MS);
 	private readonly shown = new Tween(0, SHOW_MS);
@@ -285,7 +258,6 @@ export class AgentEffect {
 		gl.useProgram(program);
 		const buffer = gl.createBuffer();
 		gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-		// One triangle that covers the canvas.
 		gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
 		const at = gl.getAttribLocation(program, "aAt");
 		gl.enableVertexAttribArray(at);
@@ -305,7 +277,6 @@ export class AgentEffect {
 			this.uniforms[name] = gl.getUniformLocation(program, name);
 	}
 
-	/** `compact` draws finer for the small frame. */
 	static create(canvas: HTMLCanvasElement, compact: boolean): AgentEffect | undefined {
 		let gl: WebGLRenderingContext | null = null;
 		try {
@@ -322,7 +293,6 @@ export class AgentEffect {
 		}
 	}
 
-	/** Heads for the look of `mode`. */
 	setMode(mode: ControlMode, now: number): void {
 		const target = effectTargets(mode);
 		if (target.control !== null) this.control.set(target.control, now, this.still);
@@ -330,12 +300,10 @@ export class AgentEffect {
 		this.amber.set(target.amber, now, this.still);
 	}
 
-	/** Where the bot's pointer is now, in the canvas's CSS pixels. */
 	pointer(x: number, y: number): void {
 		if (!this.still) this.trail.move(x, y, 6 * this.density);
 	}
 
-	/** Fits the canvas to its box. */
 	fit(): void {
 		const box = this.canvas.getBoundingClientRect();
 		this.ratio = Math.min(1.5, window.devicePixelRatio || 1);
@@ -346,12 +314,10 @@ export class AgentEffect {
 		this.gl.viewport(0, 0, this.canvas.width, this.canvas.height);
 	}
 
-	/** Whether another frame would differ: the look shows, moves, or is still changing. */
 	busy(now: number): boolean {
 		return this.shown.target > 0 || !this.shown.settled(now) || !this.control.settled(now);
 	}
 
-	/** Draws the frame for `now` (performance.now()). */
 	draw(now: number): void {
 		const gl = this.gl;
 		const seconds = this.last ? (now - this.last) / 1000 : 0;
@@ -360,7 +326,6 @@ export class AgentEffect {
 		const shown = this.shown.value(now);
 		if (!this.still) {
 			this.trail.fade(seconds);
-			// Each glow's ripple runs on from where it was; the narrow one the other way, and both slow once the owner has it.
 			const unit = 5 * this.density;
 			this.scroll.outer =
 				(this.scroll.outer + (30 - 20 * control) * unit * Math.min(seconds, 0.1)) % (this.height || 1);
@@ -393,14 +358,12 @@ export class AgentEffect {
 	}
 }
 
-/** The pointer's place as it glides from one point to the next (screen pixels), as the drawn pointer does. */
 export class Glide {
 	private from: { x: number; y: number } | undefined;
 	private to: { x: number; y: number } | undefined;
 	private at = 0;
 	private duration = 0;
 
-	/** Starts gliding to (x, y) from wherever the pointer is now; the first point is jumped to. */
 	go(x: number, y: number, now: number): void {
 		if (this.to && this.to.x === x && this.to.y === y) return;
 		const here = this.place(now) ?? { x, y };
@@ -419,11 +382,6 @@ export class Glide {
 
 const SCREEN = { width: 1280, height: 800 };
 
-/**
- * Draws the agent effect on `canvas` in `mode`, its pointer gliding to `pointer()` (in the computer's 1280x800 screen
- * pixels): only while something shows or changes, and not in a hidden tab. Starts over when `fine` or `key` changes.
- * True once WebGL is drawing (false where it is missing: the CSS edge glow stands in).
- */
 export function useAgentEffect(
 	canvas: RefObject<HTMLCanvasElement | null>,
 	{

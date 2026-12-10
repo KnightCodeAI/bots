@@ -1,5 +1,3 @@
-// The email/cloudflare provider against a local stand-in for Cloudflare Email Service's REST API: what a mail with a
-// chart attached is sent as (base64), and a refusal thrown, since the mail may not have gone.
 import { createServer, type Server } from "node:http";
 import { afterEach, expect, it } from "vitest";
 import { cloudflareMail } from "../src/providers/email/cloudflare/index.ts";
@@ -10,7 +8,6 @@ afterEach(async () => {
 	server = undefined;
 });
 
-/** A stand-in that records each request and answers with `status`. */
 async function emailApi(status: number) {
 	const seen: { path: string; authorization?: string; body: Record<string, unknown> }[] = [];
 	server = createServer((request, response) => {
@@ -22,7 +19,6 @@ async function emailApi(status: number) {
 				authorization: request.headers.authorization,
 				body: JSON.parse(body) as Record<string, unknown>,
 			});
-			// As the real API: a Message-ID or Reply-To header is refused (email.sending.error.email.invalid).
 			const headers = (seen.at(-1)!.body.headers ?? {}) as Record<string, string>;
 			if (Object.keys(headers).some((name) => ["message-id", "reply-to"].includes(name.toLowerCase()))) {
 				response

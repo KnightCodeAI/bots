@@ -1,8 +1,3 @@
-// A bot's routines: firing one (committed as the bot's input with the routine's grant, then woken where this process
-// is), events routed to the routines they reach, schedules and retries fired by the bot's alarm job, and a run's
-// outcome when the bot's work ends (done, or failed and tried again, or paused after three failures). The alarm is one
-// job per bot, `bot-alarm:<id>` (runtime rule 5): the holder stores the harness's wake in `bot_meta`, so any process
-// can arm it again from the database when a routine changes.
 import { isIP } from "node:net";
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import { clearOutside } from "@bots/core/approvals";
@@ -64,34 +59,23 @@ import { needsYouChanged, notifyOwner, type PushKeys } from "./inbox.ts";
 
 const context = BACKGROUND_CONTEXT;
 
-/** What firing routines needs: the database, the runner that takes the inputs, and the alarm jobs. */
 export interface BotRoutinesConfig {
 	pool: pg.Pool;
 	database: Database;
 	runner(): BotRunner;
 	jobs: Pick<JobAdder, "add" | "remove">;
-	/** An account's app events were added or removed: the provider's registrations follow. */
 	appEventsChanged?(accountId: string): Promise<void>;
-	/** Web Push: a routine paused after its failures pushes to the owner's devices. */
 	push?: PushKeys;
-	/** Reads a watched page (tests: a local stand-in); by default a public page, as the web tools reach one. */
 	readPage?(url: string): Promise<string>;
 }
 
-/** The most of a watched page read, and how long a read may take. */
 const WATCH_MAX_BYTES = 2 * 1024 * 1024;
 const WATCH_TIMEOUT_MS = 15_000;
 
-/** A watch as a stable string, to tell whether it changed. */
 const watchKey = (watch: RoutineWatch): string => JSON.stringify(watch, Object.keys(watch).sort());
 
-/** The most redirects a watched page may take. */
 const WATCH_MAX_REDIRECTS = 5;
 
-/**
- * A public page's text for a watch: only public addresses, at most 2 MB, within 15 seconds. Redirects are followed
- * here, one at a time, so every hop is checked as the first was.
- */
 async function readPublicPage(url: string): Promise<string> {
 	const fetchPublic = publicOnlyFetch();
 	const signal = AbortSignal.timeout(WATCH_TIMEOUT_MS);
@@ -133,7 +117,6 @@ async function readPublicPage(url: string): Promise<string> {
 	return new TextDecoder().decode(Buffer.concat(chunks).subarray(0, WATCH_MAX_BYTES));
 }
 
-/** One watch's reading: the page read and read for what it watches, or why that failed. */
 async function readWatch(config: BotRoutinesConfig, watch: RoutineWatch): Promise<WatchReading | { error: string }> {
 	try {
 		return readingOf(watch, await (config.readPage ?? readPublicPage)(watch.url));
@@ -143,13 +126,8 @@ async function readWatch(config: BotRoutinesConfig, watch: RoutineWatch): Promis
 	}
 }
 
-/** The routine a bot's newest routine input belongs to, with its submission once admitted. */
 type PendingRoutine = { requestId: string; submission?: string; routineId: string; run: RoutineRunSpec };
 
-/**
- * Starts a routine's run: its prompt, the event as outside text, its grant for the run. False when nothing started (the
- * plan, a paused bot, the end date, the rate, or a delivery that already ran).
- */
 export async function fireRoutine(
 	config: BotRoutinesConfig,
 	accountId: string,
@@ -159,32 +137,21 @@ export async function fireRoutine(
 ): Promise<boolean> {
 	if (!(await config.database.account(accountId, (sql) => fireIn(sql, accountId, routine, run, attempt)))) return false;
 	await wakeBot(config.pool, config.runner(), accountId, routine.botId);
-	// A routine queued behind work under way has a handover due: the alarm covers it.
 	await rearmBot(config, accountId, routine.botId);
-	// The run moved its schedule and joined its history: the owner's open routines, calendar and history follow.
 	await routinesChanged(config.pool, accountId, routine.botId);
 	return true;
 }
 
-/**
- * One firing inside the caller's transaction: the bot's input, its outside mark and owner's request, and the run that
- * moves the schedule past now commit together, so a firing is never recorded without its input or the other way
- * round. Wake the bot after the commit. False when the account's plan stops routines, or the routine ran too often in
- * the last minute.
- */
 async function fireIn(
 	sql: Sql,
 	accountId: string,
 	routine: Routine,
 	run: RoutineRunSpec,
 	attempt: number,
-	/** Called once the run is taken, in the same transaction (a watch keeps its new reading only then). */
 	admitted?: () => Promise<void>,
 ): Promise<boolean> {
 	const botId = routine.botId;
-	// A lapsed plan stops routines (sign-in, history and export still work).
 	if (!(await accountAllows(sql, accountId, "routines"))) return false;
-	// A paused bot runs no routine: a scheduled firing is let go (its schedule moves past now), an event is dropped.
 	if (await isPaused(sql, accountId, botId)) {
 		await sql.query("UPDATE routines SET next_at = $1 WHERE id = $2", [
 			nextRunBefore(routine.triggers, routineNow(), routine.endsAt) ?? null,
@@ -192,9 +159,6 @@ async function fireIn(
 		]);
 		return false;
 	}
-	// A reached usage cap holds a routine nobody started by hand: a scheduled firing is let go, as for a paused bot, and the
-	// bot's chat says so once per cap and period (true then, so the bot is woken to show it). The owner's Test run is work
-	// they wait on.
 	const cap = await reachedCap(sql, accountId, botId, run.test === true);
 	if (cap) {
 		await sql.query("UPDATE routines SET next_at = $1 WHERE id = $2", [
@@ -204,7 +168,6 @@ async function fireIn(
 		return noteCap(sql, accountId, botId, cap, `Routine "${routine.name}" did not run.`);
 	}
 	const store = new RoutineStore(sql, accountId, botId);
-	// Its end date passed: nothing more starts, and it turns itself off (an owner's Test run still runs).
 	if (routine.endsAt !== undefined && routineNow() >= routine.endsAt && !run.test) {
 		if (routine.active) {
 			const ended = await store.end(routine.id, endedOn(routine.endsAt));
@@ -212,23 +175,17 @@ async function fireIn(
 		}
 		return false;
 	}
-	// A delivery its sender named once already (a webhook's retry): it ran, so nothing runs or is recorded again.
 	const delivery = run.event?.fields.delivery;
 	if (delivery && attempt === 0 && (await store.ranDelivery(routine.id, delivery))) return false;
 	if (!(await store.underRate(routine.id, routineNow(), TRIGGERS_PER_MINUTE))) return false;
-	// The routines it reads from: their latest reports, as data, beside its own prompt.
 	const readFrom = routine.chain?.readFrom?.filter((id) => id !== routine.id) ?? [];
 	const reads = readFrom.length ? chainReadBlock(await latestReports(sql, accountId, readFrom)) : "";
 	const input = await routineInput(routine, run, attempt, reads);
-	// A run that starts while the bot is idle starts clean; an event's run carries the outside mark. A routine running
-	// beside the chat keeps the marks too: they are cleared only while neither lane works.
 	const busy = (await meta(sql, botId, "status")) === "working";
 	if (!(await laneBusy(sql, botId))) await clearOutside(sql, botId, [RUN_KEY, OTHERS_KEY, COMPUTER_ALLOWED_KEY]);
-	// Due while the chat works: it runs on time beside the chat, unless the owner asked it to wait or one already does.
 	if (busy && routine.whenBusy !== "wait" && !(await alongsideRunning(sql, botId))) {
 		if (run.event) await markFromOthers(sql, accountId, botId, outsideSourceOf(run.event));
 		if (run.watched) await markFromOthers(sql, accountId, botId, "web");
-		// Other routines' reports can quote pages and mail they read: outside text, as another bot's words are.
 		if (reads.trim()) await markFromOthers(sql, accountId, botId, "bot");
 		await queueAlongside(sql, accountId, botId, {
 			requestId: input.requestId,
@@ -242,18 +199,14 @@ async function fireIn(
 		await store.recordRun(routine, { ...run, ...hops(run), delivery: attempt === 0 ? delivery : undefined });
 		return true;
 	}
-	// Queued behind the run under way: if that run is still going in HANDOVER_MS, this routine is handed to it.
 	if (busy) {
 		await setMeta(sql, accountId, botId, HANDOVER_AT, String(routineNow() + HANDOVER_MS));
 		await setMeta(sql, accountId, botId, HANDOVER, JSON.stringify({ requestId: input.requestId, name: routine.name }));
 	}
 	if (run.event) await markFromOthers(sql, accountId, botId, outsideSourceOf(run.event));
-	// A watched page's words entered the run: web text, as any page the bot reads.
 	if (run.watched) await markFromOthers(sql, accountId, botId, "web");
-	// Other routines' reports it reads: outside text, as another bot's words are.
 	if (reads.trim()) await markFromOthers(sql, accountId, botId, "bot");
 	await setMeta(sql, accountId, botId, "owner_request", input.ownerRequest);
-	// Which input is this routine's, so its outcome (done, or failed and retried) is known when the work ends.
 	await setMeta(
 		sql,
 		accountId,
@@ -264,10 +217,8 @@ async function fireIn(
 	await queueInput(sql, accountId, botId, {
 		requestId: input.requestId,
 		content: input.content,
-		// Its own entry: the chat shows the run as a row, not as the owner's message.
 		entry: input.entry,
 		whenBusy: "followUp",
-		// A routine that only reports carries that with its grant: every action in its run asks.
 		grant: routine.tellOnly ? ({ ...routine.grant, tellOnly: true } as Grant) : routine.grant,
 	});
 	await admitted?.();
@@ -275,24 +226,16 @@ async function fireIn(
 	return true;
 }
 
-/** How far down a chain of `after` links a run is, for its history row. */
 const hops = (run: RoutineRunSpec) => (run.after ? { chainHops: run.after.hops } : {});
 
-/** What a run with something to say sets off: the routines that run after it, and the bot its report is handed to. */
 type ChainFollowUp = {
 	name: string;
 	hops: number;
 	woken: { id: string; botId: string }[];
 	handedTo?: string;
-	/** The group chat the report was posted in. */
 	postedIn?: string;
 };
 
-/**
- * Inside the run's ending transaction: the report is kept for the routines that read it, and a report handed to
- * another bot is queued there as outside text from a bot (never the owner's words). The woken routines fire after the
- * commit.
- */
 async function chainAfterReport(
 	sql: Sql,
 	accountId: string,
@@ -311,7 +254,6 @@ async function chainAfterReport(
 	let handedTo: string | undefined;
 	let postedIn: string | undefined;
 	const hand = routine.chain?.handTo;
-	// Posted in a group chat its bot is still in: under the bot's name, headed by the routine's, starting no turns.
 	if (hand && "groupId" in hand) {
 		const group = await groupOf(sql, accountId, hand.groupId);
 		if (group?.memberIds.includes(routine.botId)) {
@@ -328,7 +270,6 @@ async function chainAfterReport(
 		routine.botId,
 		to ?? routine.botId,
 	]);
-	// An archived bot takes no reports: the run keeps its report, and nothing is queued for the archived one.
 	if (
 		to &&
 		to !== routine.botId &&
@@ -355,7 +296,6 @@ async function chainAfterReport(
 		: undefined;
 }
 
-/** A report from a run beside the chat: kept in its transaction, with what it sets off to run after the commit. */
 export async function chainedReport(
 	config: BotRoutinesConfig,
 	sql: Sql,
@@ -368,7 +308,6 @@ export async function chainedReport(
 	return chained && (() => followChain(config, accountId, chained));
 }
 
-/** After the commit: the routines a report woke run, and the bot it was handed to takes it. */
 async function followChain(config: BotRoutinesConfig, accountId: string, chained: ChainFollowUp): Promise<void> {
 	for (const next of chained.woken) {
 		const routine = await config.database.account(accountId, (sql) =>
@@ -385,17 +324,12 @@ async function followChain(config: BotRoutinesConfig, accountId: string, chained
 	}
 	if (chained.handedTo) await wakeBot(config.pool, config.runner(), accountId, chained.handedTo);
 	if (chained.postedIn) {
-		// Open chats of the group read it again, and its sidebar row shows the new last message.
 		await publish(config.pool, { topic: topics.group(chained.postedIn) });
 		const group = await config.database.account(accountId, (sql) => groupOf(sql, accountId, chained.postedIn!));
 		if (group) await appendAccountEvent(config.pool, accountId, { kind: "group", group });
 	}
 }
 
-/**
- * Hands an event to each routine its key reaches; a routine whose trigger takes it fires, at most once. `perAccount`
- * adds what only the account knows (its own Slack user, for "only my reactions"). How many fired.
- */
 export async function dispatchEvent(
 	config: BotRoutinesConfig,
 	event: TriggerEvent,
@@ -406,7 +340,6 @@ export async function dispatchEvent(
 	);
 	let fired = 0;
 	for (const route of routes) {
-		// A repository's events reach only accounts that installed the app on the installation that sent them.
 		if (
 			event.kind === "github" &&
 			!(await holdsInstallation(config.database, route.accountId, event.fields.installation))
@@ -421,7 +354,6 @@ export async function dispatchEvent(
 	return fired;
 }
 
-/** Whether `accountId` holds the source-control installation an event came through. */
 async function holdsInstallation(
 	database: Database,
 	accountId: string,
@@ -434,7 +366,6 @@ async function holdsInstallation(
 	return rows.length > 0;
 }
 
-/** An event routed to one routine: it fires when an active trigger of the routine takes it. Whether it was taken. */
 export async function routineEvent(
 	config: BotRoutinesConfig,
 	accountId: string,
@@ -449,7 +380,6 @@ export async function routineEvent(
 		return { routine, event: next };
 	});
 	if (!taken) return false;
-	// Held for the next person's message: taken, though nothing runs yet.
 	if (taken.event === "held") return true;
 	return fireRoutine(config, accountId, taken.routine, {
 		firedAt: routineNow(),
@@ -460,14 +390,8 @@ export async function routineEvent(
 	});
 }
 
-/**
- * Due scheduled routines and retries of one bot: one run each, however many firings were missed. Each is claimed
- * (`SKIP LOCKED`) and fired in one transaction, so two alarms at once never fire one routine twice.
- */
 export async function fireDue(config: BotRoutinesConfig, accountId: string, botId: string): Promise<void> {
 	const now = routineNow();
-	// Watched pages are read first, outside the transaction, so no lock waits on the network.
-	// Each reading keeps the watch it was read for: one changed meanwhile is read again.
 	const readings = new Map<string, { watch: string; reading: WatchReading | { error: string } }>();
 	const { rows: watched } = await config.database.account(accountId, (sql) =>
 		sql.query<{ id: string; watch: RoutineWatch }>(
@@ -480,7 +404,6 @@ export async function fireDue(config: BotRoutinesConfig, accountId: string, botI
 	const fired = await config.database.account(accountId, async (sql) => {
 		const store = new RoutineStore(sql, accountId, botId);
 		let count = 0;
-		// Taken off the clock first: a retry in flight is decided by its outcome.
 		const { rows: retries } = await sql.query<{ routine_id: string; failures: number; run: RoutineRunSpec }>(
 			"UPDATE routine_retries SET due_at = NULL WHERE routine_id IN (SELECT routine_id FROM routine_retries WHERE bot_id = $1 AND due_at IS NOT NULL AND due_at <= $2 FOR UPDATE SKIP LOCKED) RETURNING routine_id, failures, run",
 			[botId, now],
@@ -499,7 +422,6 @@ export async function fireDue(config: BotRoutinesConfig, accountId: string, botI
 			)
 				count++;
 		}
-		// A routine that waited HANDOVER_MS behind the run under way joins it, if it is still queued.
 		const handoverAt = Number((await meta(sql, botId, HANDOVER_AT)) || 0);
 		if (handoverAt && handoverAt <= now) {
 			const waiting = JSON.parse((await meta(sql, botId, HANDOVER)) || "null") as {
@@ -531,7 +453,6 @@ export async function fireDue(config: BotRoutinesConfig, accountId: string, botI
 				startedBy: "routine",
 				lateMs: now - (routine.nextRunAt ?? now),
 			};
-			// A watching routine wakes the bot only when what it watches changed; otherwise its time just passes.
 			if (routine.watch) {
 				const prefetched = readings.get(routine.id);
 				const reading =
@@ -540,7 +461,6 @@ export async function fireDue(config: BotRoutinesConfig, accountId: string, botI
 				if (step.kind !== "run") {
 					await store.setWatchState(routine.id, step.state);
 					await store.skipRun(routine);
-					// A check that keeps failing is never taken for "nothing new": the owner hears of it, once a streak.
 					if (step.kind === "failed" && step.tell)
 						await addHostEntry(sql, accountId, botId, {
 							kind: "event",
@@ -551,8 +471,6 @@ export async function fireDue(config: BotRoutinesConfig, accountId: string, botI
 					continue;
 				}
 				run.watched = { title: step.title, change: step.change, url: routine.watch.url };
-				// The change becomes the baseline only once its run is taken: a run the plan, a pause or a cap holds back
-				// leaves it to be found again at a later check.
 				if (await fireIn(sql, accountId, routine, run, 0, () => store.setWatchState(routine.id, step.state))) count++;
 				continue;
 			}
@@ -563,10 +481,6 @@ export async function fireDue(config: BotRoutinesConfig, accountId: string, botI
 	if (fired > 0) await wakeBot(config.pool, config.runner(), accountId, botId);
 }
 
-/**
- * The runner's hook for each admitted input: every input is recorded with the grant it carries (a routine's), so the
- * run's grant is known; a routine's input also notes its submission for the outcome.
- */
 export async function routineInputAdmitted(
 	database: Database,
 	bot: RunningBot,
@@ -598,10 +512,6 @@ export async function routineInputAdmitted(
 	});
 }
 
-/**
- * The grant of the run going now: a routine's, when every input placed in the run is a routine's. Any other input in the
- * run (the owner's, a chat's) leaves it without a grant. Settled inputs are forgotten here.
- */
 export async function runGrant(
 	database: Database,
 	harness: Harness,
@@ -630,15 +540,9 @@ export async function runGrant(
 	return { grant, since: Number(placed[0]!.at), ...(tellOnly ? { tellOnly: true } : {}) };
 }
 
-/**
- * A routine's run ended: done clears its failure count; failed is tried again after a pause (1 minute, then 5), and
- * after three failures in a row the routine is turned off and the owner told. A run the owner stopped is neither.
- * Called by the holder when the bot's work ends. Returns the routine whose run ended, when one did.
- */
 export async function routineOutcome(
 	config: BotRoutinesConfig,
 	bot: RunningBot,
-	/** The run's answer, kept as its report when it had something to say. */
 	reply?: string,
 ): Promise<string | undefined> {
 	const { database } = config;
@@ -661,25 +565,18 @@ export async function routineOutcome(
 		failure!.reason !== "aborted" &&
 		failure!.reason !== "nothing_to_answer";
 	let appEvents = false;
-	// A routine paused after its failures: the owner's inbox asks them to look at it.
 	let paused: { name: string; failures: number; detail: string } | undefined;
-	// A report that sets off the routines chained after it, or goes on to another bot.
 	let chained: ChainFollowUp | undefined;
 	const retryAt = await database.account(accountId, async (sql) => {
 		const store = new RoutineStore(sql, accountId, botId);
 		await setMeta(sql, accountId, botId, "routine_input", "");
 		const clear = () => sql.query("DELETE FROM routine_retries WHERE routine_id = $1", [pending.routineId]);
-		// The bot said its task could not be done: the run shows as failed with its reason. It answered, so it is not
-		// tried again, nor counted towards turning the routine off. It said it found nothing new: the run shows as quiet.
 		const verdict = await takeRunVerdict(sql, botId, pending.requestId);
 		const stopped = record?.status !== "done" && ours && failure?.reason === "aborted";
 		const quiet = verdict !== undefined && "quiet" in verdict;
-		// The run is over: its history shows how long it took, and a run the owner stopped says so.
 		await store.markEnded(pending.routineId, stopped, Date.now(), quiet);
-		// It ended with something to say (not a test, nor stopped, quiet or failed): routines chained to it follow.
 		if (!failed && !stopped && !quiet && !(verdict && "failed" in verdict) && !pending.run.test && reply?.trim())
 			chained = await chainAfterReport(sql, accountId, store, pending.routineId, reply);
-		// The bot is idle: runs that started while this one was going are over too.
 		await store.closeOpen();
 		if (!failed && verdict && "failed" in verdict) await store.markFailed(pending.routineId, verdict.failed);
 		const routine = failed ? await store.get(pending.routineId) : undefined;
@@ -705,7 +602,6 @@ export async function routineOutcome(
 				`Routine "${routine.name}" failed ${failures} times in a row${why} and is paused. Turn it on again in its settings once the cause is fixed.`,
 			);
 			paused = { name: routine.name, failures, detail: failure!.detail?.slice(0, 300) ?? failure!.reason };
-			// The owner's inbox item commits with the pause, so nothing shows the routine paused without it.
 			await new Inbox(sql, accountId).add({
 				kind: "question",
 				botId,
@@ -724,7 +620,6 @@ export async function routineOutcome(
 		);
 		return routineNow() + wait;
 	});
-	// The run ended (or failed and waits, or paused the routine): its history and the routine's state change.
 	await routinesChanged(config.pool, accountId, botId);
 	if (chained) await followChain(config, accountId, chained);
 	if (!failed) return pending.routineId;
@@ -745,7 +640,6 @@ export async function routineOutcome(
 	return pending.routineId;
 }
 
-/** The holder's wake, stored so any process can arm the bot's alarm again from the database. */
 export async function storeWake(database: Database, accountId: string, botId: string, wake: Wake): Promise<void> {
 	await database.account(accountId, (sql) =>
 		setMeta(
@@ -758,20 +652,12 @@ export async function storeWake(database: Database, accountId: string, botId: st
 	);
 }
 
-/**
- * Tells the owner's open apps that a bot's routines changed, so its routine list, the calendar and run history load
- * again. Never fails the change it reports.
- */
 export async function routinesChanged(pool: pg.Pool, accountId: string, botId: string): Promise<void> {
 	await appendAccountEvent(pool, accountId, { kind: "routines", botId }).catch((error: unknown) =>
 		console.error(`bot ${botId}: routines event`, error),
 	);
 }
 
-/**
- * Arms the bot's alarm job from what is stored: the harness's last wake, the routines' deadlines, and when a live coding
- * run reaches its two hours.
- */
 export async function rearmBot(
 	config: Pick<BotRoutinesConfig, "database" | "jobs">,
 	accountId: string,

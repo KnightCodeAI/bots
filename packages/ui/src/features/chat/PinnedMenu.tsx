@@ -1,5 +1,3 @@
-// The pinned messages of a bot's chat: a small pin button beside the chat's name when any are pinned, opening the
-// list; choosing one scrolls the chat to it and highlights it.
 import type { PinnedMessage } from "@bots/protocol";
 import { Pin } from "../../primitives/icons/index.ts";
 import { Menu, MenuItem } from "../../primitives/Menu.tsx";
@@ -7,7 +5,6 @@ import { setViewParam } from "../../framework/routes.ts";
 import { useResource, useStore } from "../../client/store.ts";
 import { formatStamp } from "../../framework/time.ts";
 
-/** The store key of a bot chat's pins, shared by the menu and the message actions. */
 export const pinsKey = (botId: string) => `pins:${botId}`;
 
 export function usePins(botId: string | undefined): PinnedMessage[] {
@@ -15,7 +12,6 @@ export function usePins(botId: string | undefined): PinnedMessage[] {
 	return data?.pins ?? [];
 }
 
-/** Pins or unpins `entry`, keeping the shared list in step. */
 export function usePinAction(botId: string | undefined) {
 	const store = useStore();
 	return botId
@@ -34,7 +30,6 @@ export function usePinAction(botId: string | undefined) {
 		: undefined;
 }
 
-/** Scrolls the chat to a message and highlights it; one not loaded opens the chat at it instead. */
 function showEntry(entryId: string) {
 	const row = document.querySelector(`[data-ref="transcript"] [data-entry="${CSS.escape(entryId)}"]`);
 	if (!row) return setViewParam("entry", entryId);

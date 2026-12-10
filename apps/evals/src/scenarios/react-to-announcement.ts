@@ -1,4 +1,3 @@
-// Played through Bots' session.
 import { check, scenario } from '../scenario.ts';
 import { createApps, slack, type AppsWorld, type SlackMessage } from '../world/apps.ts';
 import { hoursAgo } from '../world/time.ts';

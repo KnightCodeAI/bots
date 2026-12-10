@@ -1,6 +1,3 @@
-// Recipes and exports, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL): a bot exported as a recipe and
-// imported again with the ticked parts, duplicated under a free name, an earlier version of its instructions restored,
-// the template gallery, and the whole account exported into the file store.
 import { NotesStore } from "@bots/core/memory";
 import { scopedDatabase } from "@bots/db";
 import { testServerUrl } from "@bots/db/testing";
@@ -61,7 +58,6 @@ describe.skipIf(!testServerUrl)("recipes and exports", () => {
 		);
 		expect(imported.bot).toMatchObject({ name: "Researcher Two", instructions: "Find and summarize sources." });
 		expect(imported.unmatchedPlugins).toEqual(["Nowhere App"]);
-		// Another person's memory arrives marked as outside text; the routine left unticked does not arrive.
 		const notes = await scopedDatabase(pool).account(accountId, (sql) => new NotesStore(sql, accountId, imported.bot.id).list());
 		expect(notes.map((note) => [note.body, note.outside])).toEqual([["The owner is a nurse in Leeds.", true]]);
 		const routines = await json<{ routines: Routine[] }>(await client.post("/api/routines/query", { botId: imported.bot.id }));
@@ -105,19 +101,16 @@ describe.skipIf(!testServerUrl)("recipes and exports", () => {
 		expect(await json(await client.get(`/api/groups/${group.id}/team/link`))).toEqual({});
 		const { url } = await json<{ url: string }>(await client.post(`/api/groups/${group.id}/team/link`, {}));
 		expect(url).toMatch(/\/t\/[A-Za-z0-9_-]{16,64}$/);
-		// Anyone with the link reads the file (no sign-in); the same link after sharing again.
 		const path = new URL(url).pathname;
 		const served = await fetch(`${front}${path}`);
 		expect(served.status).toBe(200);
 		expect(((await served.json()) as { name: string; bots: unknown[] }).bots).toHaveLength(2);
 		expect((await json<{ url: string }>(await client.post(`/api/groups/${group.id}/team/link`, {}))).url).toBe(url);
-		// Another account reads it through its own server and adds it.
 		const other = await accountWithBot(front, "Visitor");
 		const { team } = await json<{ team: { name: string; bots: unknown[] } }>(await other.client.post("/api/teams/link", { url }));
 		expect(team.name).toBe("Studio");
 		const added = await json<{ bots: Bot[] }>(await other.client.post("/api/teams/import", { team, bots: [0, 1] }));
 		expect(added.bots.map((bot) => bot.name).sort()).toEqual(["Aide", "Lead"]);
-		// Stopped: the link no longer works, and nothing else is reachable.
 		expect((await client.delete(`/api/groups/${group.id}/team/link`)).status).toBe(200);
 		expect((await fetch(`${front}${path}`)).status).toBe(404);
 		expect((await other.client.post("/api/teams/link", { url })).status).toBe(404);
@@ -145,7 +138,6 @@ describe.skipIf(!testServerUrl)("recipes and exports", () => {
 		expect(w!.recipe.skills.map((skill) => skill.name)).toEqual(["House style"]);
 		expect(e!.recipe.routines).toEqual([expect.objectContaining({ name: "Morning edit", schedule: { cron: "0 9 * * 1-5", timeZone: "Europe/London" } })]);
 		expect(team.groups).toEqual([{ name: "Desk", members: [w!.key, e!.key], lead: w!.key }]);
-		// Another account adds it: both bots, the group with its lead, the skill as the bot's own, the routine paused.
 		const other = await accountWithBot(front, "Someone");
 		const added = await json<{ bots: Bot[]; groups: { name: string; memberIds: string[]; leadId: string }[] }>(
 			await other.client.post("/api/teams/import", { team, bots: [0, 1] }),
@@ -157,7 +149,6 @@ describe.skipIf(!testServerUrl)("recipes and exports", () => {
 		expect(skills.skills.find((skill) => skill.name === "House style")).toMatchObject({ scope: "bot", botId: newWriter!.id });
 		const routines = await json<{ routines: Routine[] }>(await other.client.post("/api/routines/query", { botId: newEditor!.id }));
 		expect(routines.routines).toEqual([expect.objectContaining({ name: "Morning edit", active: false, triggers: [{ kind: "schedule", cron: "0 9 * * 1-5", timeZone: "Europe/London" }] })]);
-		// Added again with one bot ticked: it takes the next free name, and the group, missing a bot, is not made.
 		const again = await json<{ bots: Bot[]; groups: unknown[] }>(await other.client.post("/api/teams/import", { team, bots: [0] }));
 		expect(again.bots.map((bot) => bot.name)).toEqual(["Writer 2"]);
 		expect(again.groups).toEqual([]);
@@ -181,7 +172,6 @@ describe.skipIf(!testServerUrl)("recipes and exports", () => {
 		const templates = (await json<{ templates: unknown[] }>(await client.get("/api/templates"))).templates;
 		expect(templates).toEqual(TEMPLATES);
 		expect(templates.length).toBeGreaterThanOrEqual(42);
-		// Templates carry no files, credentials or memory.
 		expect(JSON.stringify(templates)).not.toMatch(/"memory"|"credentials"|"files"/);
 	});
 
@@ -214,23 +204,19 @@ describe.skipIf(!testServerUrl)("recipes and exports", () => {
 	it("asks an account with a passkey to confirm its export with it, over a challenge used once", async () => {
 		const made = await accountWithBot(front, "Confirmer");
 		const { client } = made;
-		// Without a passkey there is nothing to confirm with: the export goes ahead.
 		expect((await client.post("/api/account/export/challenge", {})).ok).toBe(true);
 		expect(await (await client.post("/api/account/export/challenge", {})).json()).toEqual({});
 		const passkey = await testPasskey();
 		await harness.database.query("INSERT INTO passkeys (id, account_id, public_key, counter, created_at) VALUES ($1, $2, $3, 0, $4)", [passkey.id, made.accountId, Buffer.from(passkey.publicKey), Date.now()]);
-		// Now it asks.
 		expect((await client.post("/api/account/export", {})).status).toBe(403);
 		const { challenge } = (await (await client.post("/api/account/export/challenge", {})).json()) as { challenge: string };
 		expect(challenge).toMatch(/^export:/);
-		// Signed on another site: refused, and that challenge is used up.
 		expect((await client.post("/api/account/export", { passkey: await passkey.assert(spendChallenge(challenge), "https://phish.example") })).status).toBe(403);
 		const fresh = ((await (await client.post("/api/account/export/challenge", {})).json()) as { challenge: string }).challenge;
 		const assertion = await passkey.assert(spendChallenge(fresh), harness.origin);
 		const done = await client.post("/api/account/export", { passkey: assertion });
 		expect(done.status).toBe(200);
 		expect(((await done.json()) as { fileId: string }).fileId).toBeTruthy();
-		// The same assertion again is a replay.
 		expect((await client.post("/api/account/export", { passkey: assertion })).status).toBe(403);
 	}, 60_000);
 });

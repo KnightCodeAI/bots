@@ -1,9 +1,6 @@
-// Checks wire values against TypeBox schemas with @knightcode/schema, which never compiles with eval and reports a
-// tagged union's error inside the branch the tag selects.
 import { compile, type JsonSchema, type Validator } from "@knightcode/schema";
 import type { Static, TSchema } from "typebox";
 
-/** A value that does not match its contract; `path` is a JSON Pointer to the offending field. */
 export class ProtocolError extends Error {
 	readonly path: string;
 
@@ -16,17 +13,13 @@ export class ProtocolError extends Error {
 
 const validators = new WeakMap<TSchema, Validator<unknown>>();
 
-/** Returns `value` typed by `schema`, or throws a `ProtocolError` naming the first bad field. */
 export function parse<S extends TSchema>(schema: S, value: unknown): Static<S> {
 	let validator = validators.get(schema);
-	// TypeBox schemas are plain JSON Schema; only their TypeScript types differ.
 	if (!validator) validators.set(schema, (validator = compile(schema as unknown as JsonSchema)));
 	if (validator.check(value)) return value as Static<S>;
 	const unknownTag = unknownDiscriminator(schema, value);
 	if (unknownTag)
 		throw new ProtocolError(`/${unknownTag.key}`, `unknown ${unknownTag.key} ${JSON.stringify(unknownTag.value)}`);
-	// A tagged union's error comes from inside the branch its tag selects (the closest one, when nested unions leave
-	// several with that tag, such as a thread frame's bot and group forms).
 	const branches = taggedBranches(schema, value);
 	if (branches.length > 0) {
 		const errors = branches.map((branch) => validatorFor(branch).errors(value)).sort((a, b) => a.length - b.length);
@@ -43,7 +36,6 @@ function validatorFor(schema: TSchema): Validator<unknown> {
 	return validator;
 }
 
-/** The union's leaf branches whose `type` or `kind` tag is the value's, through nested unions. */
 function taggedBranches(schema: TSchema, value: unknown): TSchema[] {
 	if (typeof value !== "object" || value === null || !("anyOf" in schema)) return [];
 	for (const key of ["type", "kind"]) {
@@ -63,7 +55,6 @@ function leaves(schema: TSchema): TSchema[] {
 	return branches ? branches.flatMap(leaves) : [schema];
 }
 
-/** For a union tagged by `type` or `kind`, the tag key when the value's tag matches no branch. */
 function unknownDiscriminator(schema: TSchema, value: unknown): { key: string; value: unknown } | undefined {
 	if (typeof value !== "object" || value === null || !("anyOf" in schema)) return undefined;
 	for (const key of ["type", "kind"]) {

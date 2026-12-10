@@ -1,5 +1,3 @@
-// A skill the bot drafted from what it just did (or from a taught task, or proposed from its recent work, with why):
-// Edit, Save, Test (run it once), Add to routine, or Discard. A proposal to improve one of its skills saves over it.
 import type { Card, SkillDraft } from "@bots/protocol";
 import { Sparkles } from "../../primitives/icons/index.ts";
 import { useState } from "react";
@@ -14,10 +12,8 @@ export interface DraftSkillCardProps {
 	onAddToRoutine: (draft: SkillDraft) => void;
 }
 
-/** The card in the chat. */
 export function DraftSkillCard({ card, onSave, onDiscard, onTest, onAddToRoutine }: DraftSkillCardProps) {
 	const [draft, setDraft] = useState(card.draft);
-	// A draft written after outside text opens on its steps: the owner reads them before saving.
 	const [editing, setEditing] = useState(card.outside === true);
 	const open = card.state === "draft";
 	const proposed = card.proposed;
@@ -93,7 +89,6 @@ export function DraftSkillCard({ card, onSave, onDiscard, onTest, onAddToRoutine
 						<Button variant="secondary" onClick={() => onTest(draft)}>
 							Test
 						</Button>
-						{/* A routine can only use a saved skill: adding it saves the draft first. */}
 						<Button
 							variant="secondary"
 							onClick={() => {

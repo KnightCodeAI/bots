@@ -1,4 +1,3 @@
-// Every HTTP call a KnightCode Bots client makes, as one table, plus the typed client and the server-side matcher.
 import { ACCOUNT_ROUTES } from "./routes/account-and-bots.ts";
 import { CHANNEL_ROUTES } from "./routes/channels-and-billing.ts";
 import { CONNECTOR_ROUTES } from "./routes/connectors-and-routines.ts";
@@ -32,7 +31,6 @@ export class ApiError extends Error {
 	readonly code: string;
 
 	constructor(status: number, code: string, message?: string) {
-		// Screens show `message`: without one from the server it is a sentence, not "500 http_error".
 		super(
 			message ??
 				(status >= 500
@@ -65,7 +63,6 @@ async function call(
 		return encodeURIComponent(String(value));
 	});
 	const url = new URL(path, base);
-	// A GET has only path params (the route table's rule); a DELETE without fields sends no body.
 	const hasBody =
 		route.method !== "GET" && (route.method !== "DELETE" || Object.values(rest).some((value) => value !== undefined));
 	const response = await fetch(url.toString(), {
@@ -82,8 +79,6 @@ async function call(
 			typeof error.message === "string" ? error.message : undefined,
 		);
 	}
-	// A success whose body breaks off or is not JSON (the server dropped mid-answer) is a failure, not an empty answer:
-	// as `undefined` it would sit in a screen's cache as if loaded. An empty body is a route that answers nothing.
 	let text: string;
 	try {
 		text = await response.text();

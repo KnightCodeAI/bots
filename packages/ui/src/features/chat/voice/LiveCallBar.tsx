@@ -1,7 +1,3 @@
-// A live call in the call bar's place: the microphone goes to OpenAI's live voice over WebRTC and the voice comes back
-// at once, so the owner can talk over it and be heard. The server made the session with the owner's key (this page
-// never sees it) and hands each request to the bot; this page holds only the media and a data channel that can hang up
-// and shows what was heard and said. Without an OpenAI key it says so and offers a call that takes turns.
 import type { Bot } from "@bots/protocol";
 import { ApiError } from "@bots/protocol";
 import { useRef, useState } from "react";
@@ -17,11 +13,9 @@ type Phase = "starting" | "live" | "ended" | "failed";
 
 const CAPTION_CHARS = 240;
 const HEARD_CHARS = 160;
-/** How long the browser gathers its network candidates before the offer goes. */
 const ICE_MS = 4_000;
 const CONNECT_MS = 20_000;
 
-/** What was heard and said so far, from one data channel event. */
 export function applyCaption(
 	current: { caption: string; heard: string },
 	event: { type?: unknown; delta?: unknown },
@@ -34,7 +28,6 @@ export function applyCaption(
 	return current;
 }
 
-/** Resolves once the browser has its candidates (or after `ms`), so the offer carries them. */
 function iceGathered(peer: RTCPeerConnection, ms: number): Promise<void> {
 	if (peer.iceGatheringState === "complete") return Promise.resolve();
 	return new Promise((resolve) => {
@@ -60,13 +53,11 @@ export function LiveCallBar({ bot, onEnd, onTakeTurns }: { bot: Bot; onEnd: () =
 	const hangUp = useRef<() => void>(() => undefined);
 	const ended = useLatest(onEnd);
 
-	// One call per mount and bot: it is set up here, and hung up when the bar goes or the bot changes.
 	usePromise(
 		async (signal) => {
 			let peer: RTCPeerConnection | undefined;
 			let channel: RTCDataChannel | undefined;
 			let callId: string | undefined;
-			// When the call connected, for its record in the chat.
 			let startedAt: number | undefined;
 			let connecting: AbortController | undefined;
 			const audio = Object.assign(document.createElement("audio"), { autoplay: true });
@@ -74,9 +65,7 @@ export function LiveCallBar({ bot, onEnd, onTakeTurns }: { bot: Bot; onEnd: () =
 				connecting?.abort();
 				try {
 					if (channel?.readyState === "open") channel.send(JSON.stringify({ type: "session.close" }));
-				} catch {
-					// The channel is already gone.
-				}
+				} catch {}
 				for (const track of microphone.current?.getTracks() ?? []) track.stop();
 				microphone.current = null;
 				peer?.close();
@@ -142,7 +131,6 @@ export function LiveCallBar({ bot, onEnd, onTakeTurns }: { bot: Bot; onEnd: () =
 					const sdp = peer.localDescription?.sdp;
 					if (signal.aborted) return;
 					if (!sdp) return fail("The call could not start: no connection offer.");
-					// The live voice is OpenAI's: an OpenAI voice chosen for the bot carries over; any other leaves its default.
 					const chosen = spokenWith(bot.id);
 					const voice = chosen.provider === "openai" ? chosen.voice : undefined;
 					const answer = await store.api.startLiveCall({ botId: bot.id, sdp, ...(voice ? { voice } : {}) });

@@ -1,11 +1,9 @@
-// The sequencer: turns a named state into clips, faces and overlays, and moves on when a state is timed.
 import { CLIPS } from "./data/clips.ts";
 import type { Expression } from "./face.ts";
 import { random } from "./math.ts";
 import type { ClipSource, Engine } from "./motion.ts";
 import { type MorphTarget, shotSeconds } from "./morphs.ts";
 
-/** Every state an avatar can show, grouped as the picker lists them. */
 export const STATE_GROUPS = [
 	{
 		label: "Lifecycle",
@@ -78,18 +76,15 @@ export const AVATAR_STATES: readonly AvatarState[] = STATE_GROUPS.flatMap((group
 
 interface StateSpec {
 	clips: readonly string[];
-	/** Clips for avatars under 48px, where small motions read better. */
 	compactClips?: readonly string[];
 	face?: Expression;
 	morph?: MorphTarget;
-	/** The state to move to: after `holdSeconds`, or else once every clip has played once. */
 	next?: AvatarState;
 	holdSeconds?: number;
 }
 
 const WORKING: StateSpec = { clips: ["Working_A", "Working_B", "Working_C", "Working_D", "Working_E", "Working_F"] };
 const BLOCKED_FOR_SECONDS = 120;
-/** The face an emphasised avatar holds when its state has none. */
 const EMPHASIS_FACE: Expression = "surprised";
 
 const STATES: Record<AvatarState, StateSpec> = {
@@ -148,7 +143,6 @@ const STATES: Record<AvatarState, StateSpec> = {
 	turntable: { clips: ["Rotation_B"] },
 };
 
-/** States that mean the bot is busy: leaving one for idle plays `finished` first. */
 const BUSY: ReadonlySet<AvatarState> = new Set<AvatarState>([
 	"thinking",
 	"streaming",
@@ -162,7 +156,6 @@ const BUSY: ReadonlySet<AvatarState> = new Set<AvatarState>([
 ]);
 const NEEDS_YOU: ReadonlySet<AvatarState> = new Set<AvatarState>(["waiting", "blocked"]);
 
-/** The state played once on the way from `from` to `to`, if any: waking up, finishing, or calling for attention. */
 export function bridgeState(from: AvatarState, to: AvatarState): AvatarState | null {
 	const via =
 		from === "sleeping" && to !== "sleeping"
@@ -192,7 +185,6 @@ function swap<T>(items: T[], i: number, j: number): void {
 	}
 }
 
-/** A shuffled copy, rearranged so it does not open with the clip that just played. */
 function shuffled(names: readonly string[], next: () => number, last: string | null): string[] {
 	const items = [...names];
 	for (let i = items.length - 1; i > 0; --i) swap(items, i, Math.floor(next() * (i + 1)));
@@ -202,11 +194,8 @@ function shuffled(names: readonly string[], next: () => number, last: string | n
 }
 
 export interface Sequencer {
-	/** What plays now: the asked-for state, or a bridge or reaction on the way to it. */
 	readonly state: AvatarState;
-	/** Moves to `state`, through its bridge (`bridgeState`) when there is one. */
 	setState(state: AvatarState): void;
-	/** Plays `state` once, then returns to the asked-for state. */
 	react(state: AvatarState): void;
 	setCompact(isCompact: boolean): void;
 	setEmphasis(isEmphasized: boolean): void;
@@ -228,7 +217,6 @@ export function createSequencer(
 	let target = initial;
 	let state = initial;
 	let spec = STATES[initial];
-	/** Where a bridge or reaction returns to, in place of the state's own `next`. */
 	let returnTo: AvatarState | null = null;
 	let elapsed = 0;
 	let played = 0;
@@ -237,7 +225,6 @@ export function createSequencer(
 
 	const clipList = () => (isCompact && spec.compactClips != null ? spec.compactClips : spec.clips);
 	const after = () => returnTo ?? spec.next;
-	// A morph stops the clip clock, so a morph played once (a bridge or reaction) lasts one shot of its overlay.
 	const holdSeconds = () =>
 		spec.holdSeconds ?? (returnTo != null && spec.morph != null ? shotSeconds(spec.morph) : undefined);
 	const playsInOrder = () => after() != null && holdSeconds() == null;

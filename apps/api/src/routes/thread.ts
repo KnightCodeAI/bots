@@ -1,6 +1,3 @@
-// What the owner does to a bot's thread besides writing in it: reacting to a message, clearing the chat, answering a
-// card (a skill draft saved or discarded, a requested secret added or declined, the bot's settings change undone), and
-// a link's preview. A clear reaches the process holding the bot through its queued input.
 import { publicOnlyFetch, queueInput, releaseTakeover, resolveInboxItem, undoOwnSettings } from "@bots/adapters";
 import type { Principal } from "@bots/core/auth";
 import { botEntity, meta, ownedBot, setMeta } from "@bots/core/bots";
@@ -21,7 +18,6 @@ import { type Card, type PinnedMessage, PINS_MAX, previewLine } from "@bots/prot
 import type { Sql } from "@bots/ports";
 import { type Handlers, HttpError, type RouteDependencies } from "./index.ts";
 
-/** The chat's pins, newest first (none when unset or unreadable). */
 async function readPins(sql: Sql, botId: string): Promise<PinnedMessage[]> {
 	try {
 		const pins = JSON.parse((await meta(sql, botId, "pins")) || "[]") as unknown;
@@ -47,7 +43,6 @@ export const THREAD_HANDLERS: Handlers = {
 		};
 	},
 	stopTabRecording: async (deps, principal, { botId }) => {
-		// Only the owner's own bot.
 		await inBot(deps, principal, botId, async () => undefined);
 		await deps.finishRecording(principal.accountId, botId);
 		return { ok: true };
@@ -82,16 +77,10 @@ export const THREAD_HANDLERS: Handlers = {
 		await deps.cardsChanged(principal.accountId, botId);
 		return { ok: true };
 	},
-	/**
-	 * The owner's fresh start: the model's context begins again (its old entries stay as history the bot can search),
-	 * the chat shows nothing older, and waiting cards and approvals are closed. Notes, skills, files and settings are
-	 * untouched. Not while the bot is working: its run would land in the new chat.
-	 */
 	clearConversation: async (deps, principal, { botId }) => {
 		const { approvals, cards } = await inBot(deps, principal, botId, async (sql) => {
 			if ((await meta(sql, botId, "status")) === "working")
 				throw new HttpError(409, "busy", "The bot is working. Stop it first, then clear the chat.");
-			// Approvals from the old chat can no longer be answered into it.
 			const approvals = (
 				await sql.query<{ id: string }>(
 					"UPDATE approvals SET state = 'expired' WHERE bot_id = $1 AND state = 'pending' RETURNING id",
@@ -101,15 +90,12 @@ export const THREAD_HANDLERS: Handlers = {
 			const cards = (await hostEntries(sql, botId)).filter((entry) => entry.kind === "card").map((entry) => entry.id);
 			await setMeta(sql, principal.accountId, botId, "cleared_at", String(Date.now()));
 			await setMeta(sql, principal.accountId, botId, "last_preview", "");
-			// Pins point at messages the chat no longer shows.
 			await setMeta(sql, principal.accountId, botId, "pins", "[]");
 			await queueInput(sql, principal.accountId, botId, { kind: "clear", requestId: `clear:${crypto.randomUUID()}` });
 			return { approvals, cards };
 		});
-		// Their inbox items go with them, and so do those of the old chat's question and takeover cards.
 		for (const approvalId of approvals) await resolveInboxItem(deps.inbox, principal.accountId, { approvalId });
 		for (const entryId of cards) await resolveInboxItem(deps.inbox, principal.accountId, { entryId });
-		// A takeover request from the old chat no longer keeps the computer awake.
 		await releaseTakeover(deps.computerRoutes.config, deps.database, principal.accountId, botId);
 		await publish(deps.pool, { topic: topics.botWork(botId) });
 		await deps.cardsChanged(principal.accountId, botId);
@@ -120,7 +106,6 @@ export const THREAD_HANDLERS: Handlers = {
 		await answerCard(deps, principal, botId, entryId, (card) =>
 			card.type === "skill-draft" ? { ...card, state: "discarded" } : undefined,
 		);
-		// The demonstration a draft came from goes with its answer.
 		await inBot(deps, principal, botId, (sql) => new Teaching(sql, principal.accountId, botId).forgetDrafted());
 		return { ok: true };
 	},
@@ -129,7 +114,6 @@ export const THREAD_HANDLERS: Handlers = {
 			const card = await cardOf(sql, botId, entryId);
 			if (card.type !== "skill-draft") throw new HttpError(400, "invalid", "that card is not a skill draft");
 			const library = new SkillLibrary(sql, principal.accountId);
-			// A proposal to improve one of the bot's own skills changes it, while it is still that bot's.
 			const target = card.proposed?.updates ? await library.get(card.proposed.updates) : undefined;
 			const saved =
 				target?.scope === "bot" && target.botId === botId
@@ -151,7 +135,6 @@ export const THREAD_HANDLERS: Handlers = {
 				await patchCard(sql, botId, entryId, () => ({ ...card, state: "myself" }));
 				return { card, note: `The owner will sign in to ${card.origin} on your screen themselves. Ask them to take control with request_takeover now, saying the sign-in is theirs to do, and go on once they hand it back.` };
 			}
-			// A login already saved for the site: only one the card offered, still in the vault.
 			if (savedId) {
 				const login = card.saved?.find((offered) => offered.id === savedId);
 				const item = login && (await vaultList(sql)).find((candidate) => candidate.id === savedId && candidate.kind === "login");
@@ -162,8 +145,6 @@ export const THREAD_HANDLERS: Handlers = {
 					note: `The owner chose the saved login "${item.name}" for ${card.origin}: vault item ${item.id}${item.fields ? `, fields ${item.fields.join(", ")}` : ""}. Fill it with browser_act (vaultItem and field); you never see its values.`,
 				};
 			}
-			// The value is sealed in the vault at once and never stored here; a one-task value is deleted when the task
-			// ends, as a one-time code always is. A login's value is its password, kept with its username as named fields.
 			const forTask = once || card.kind === "code";
 			let saved: { id: string } | undefined;
 			if (value) {
@@ -198,7 +179,6 @@ export const THREAD_HANDLERS: Handlers = {
 		if (!answered) return { ok: true };
 		await resolveInboxItem(deps.inbox, principal.accountId, { entryId });
 		await deps.cardsChanged(principal.accountId, botId);
-		// The bot asked and ended its turn: it hears the answer (never the value) and goes on.
 		await deps.tellBot(principal.accountId, botId, cardAnswerNote(answered.note), `secret:${entryId}`);
 		return { ok: true };
 	},
@@ -224,7 +204,6 @@ export const THREAD_HANDLERS: Handlers = {
 		} catch {
 			throw new HttpError(400, "invalid", "not a URL");
 		}
-		// Public pages only, through the guarded fetch; a preview is a title at most.
 		try {
 			const response = await guardedFetch(url, { headers: { accept: "text/html" } }, { allowPrivate: [], fetch: publicOnlyFetch() });
 			const html = (await response.text()).slice(0, 200_000);
@@ -241,7 +220,6 @@ export const THREAD_HANDLERS: Handlers = {
 	},
 };
 
-/** `work` in the account's scope, once the bot is known to be the principal's. */
 const inBot = <T>(deps: RouteDependencies, principal: Principal, botId: string, work: (sql: Sql) => Promise<T>) =>
 	deps.database.account(principal.accountId, async (sql) => {
 		await ownedBot(sql, botId);
@@ -254,7 +232,6 @@ async function cardOf(sql: Sql, botId: string, entryId: string): Promise<Card> {
 	return entry.card;
 }
 
-/** Changes one card of the bot, refused when the card takes no such answer; open views show the change. */
 async function answerCard(
 	deps: RouteDependencies,
 	principal: Principal,

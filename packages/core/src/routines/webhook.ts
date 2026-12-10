@@ -1,16 +1,9 @@
-// Webhooks: each routine can mint a URL with a secret, so Linear, Sentry, PagerDuty, Stripe and any service with
-// outgoing webhooks can fire it. Only the secret's hash is stored; the URL is shown once, when minted.
 import type { Trigger } from "@bots/protocol";
 import type { Sql } from "@bots/ports";
 import { randomToken, sha256 } from "../auth/util.ts";
 import { sameSignature } from "../auth/util.ts";
 import { asOutsideText, type TriggerEvent, type TriggerMatch } from "./triggers.ts";
 
-/**
- * A new webhook for a routine: its id, and the secret URL to show the user once. A routine has one webhook URL:
- * minting again replaces it, and the old URL stops working (a leaked URL is rotated this way). Runs in the account's
- * scope.
- */
 export async function mintWebhook(
 	sql: Sql,
 	input: { routineId: string; botId: string; accountId: string; origin: string },
@@ -27,7 +20,6 @@ export async function mintWebhook(
 	return { id, url: `${input.origin}/hooks/w/${id}/${secret}` };
 }
 
-/** The headers a sender names its delivery with: a retry of the same delivery sends the same id. */
 export const DELIVERY_HEADERS = [
 	"webhook-id",
 	"svix-id",
@@ -36,15 +28,12 @@ export const DELIVERY_HEADERS = [
 	"x-delivery-id",
 	"idempotency-key",
 ] as const;
-/** The headers a sender names its event type with, before the body's own `type`. */
 export const EVENT_HEADERS = ["x-github-event", "x-gitlab-event", "x-event-type", "x-event-key"] as const;
 
-/** How many of a body's values a trigger's filters can read, and how deep. */
 const LEAVES_MAX = 300;
 const DEPTH_MAX = 8;
 const VALUE_MAX = 500;
 
-/** A body's scalar values by dotted path (`data.items.0.id`), as text, for the filters; bounded. */
 function leaves(value: unknown, path = "", out: Record<string, string> = {}, depth = 0): Record<string, string> {
 	if (Object.keys(out).length >= LEAVES_MAX) return out;
 	if (value === null || typeof value !== "object") {
@@ -57,7 +46,6 @@ function leaves(value: unknown, path = "", out: Record<string, string> = {}, dep
 	return out;
 }
 
-/** A filter's path as the event's fields key it: `data.environment`, `$.data.environment` and `/data/environment` alike. */
 export function filterPath(path: string): string {
 	const trimmed = path.trim();
 	if (trimmed.startsWith("/"))
@@ -71,10 +59,6 @@ export function filterPath(path: string): string {
 
 const FIELD = "f:";
 
-/**
- * The event a webhook delivery carries, when its secret is the one minted (trust boundary: the hook). Runs in the
- * system scope: the URL names no account. `headers` are the request's, lower-cased.
- */
 export async function webhookEvent(
 	sql: Sql,
 	input: { id: string; secret: string; body: string; userAgent?: string; headers?: Record<string, string | undefined> },
@@ -87,7 +71,6 @@ export async function webhookEvent(
 	return webhookEventOf(input);
 }
 
-/** The event a webhook body makes (also the owner's test event, which no sender signs). */
 export function webhookEventOf(input: {
 	id: string;
 	body: string;
@@ -99,9 +82,7 @@ export function webhookEventOf(input: {
 	let parsed: unknown;
 	try {
 		parsed = JSON.parse(input.body);
-	} catch {
-		// Not JSON: no type or values from the body; the bot still reads it as text.
-	}
+	} catch {}
 	const body = parsed !== null && typeof parsed === "object" ? (parsed as Record<string, unknown>) : undefined;
 	const named = (value: unknown) =>
 		typeof value === "string" && value.trim() ? value.trim().slice(0, 256) : undefined;
@@ -130,7 +111,6 @@ export function webhookEventOf(input: {
 	};
 }
 
-/** The event as a run keeps it: the body's values were only for the filters (the bot reads the body itself). */
 export function withoutBodyValues(event: TriggerEvent): TriggerEvent {
 	if (event.kind !== "webhook") return event;
 	return {
@@ -139,7 +119,6 @@ export function withoutBodyValues(event: TriggerEvent): TriggerEvent {
 	};
 }
 
-/** Why a webhook trigger does not take an event (its type, or a filter), or undefined when it does. */
 export function webhookSkip(trigger: Extract<Trigger, { kind: "webhook" }>, event: TriggerEvent): string | undefined {
 	if (trigger.id && trigger.id !== event.routeKey) return "it is another routine's webhook";
 	if (trigger.eventType && trigger.eventType !== event.fields.type)

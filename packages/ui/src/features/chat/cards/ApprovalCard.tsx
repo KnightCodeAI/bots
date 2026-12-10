@@ -1,5 +1,3 @@
-// An approval: what the bot wants to do, the exact thing it acts on, why it paused, and Not now / Allow. Once answered
-// it folds to one line ("Denied · ...") that opens again on a press.
 import type { Approval } from "@bots/protocol";
 import {
 	Blocks,
@@ -22,9 +20,7 @@ export type { ApprovalDecision } from "../../../client/spend.ts";
 type Kind = { label: string; verb: string; icon: IconComponent };
 const PURCHASE: Kind = { label: "Purchase", verb: "make a purchase", icon: CreditCard };
 
-/** The card's header and question, by a word in the tool's name ("email.send", "send_email", "github.comment"). */
 const KINDS: [RegExp, Kind][] = [
-	// Sending only: a connected mail app's other actions ("gmail.GMAIL_FETCH_EMAILS") are named by the app.
 	[/^(?=.*mail)(?=.*send)/i, { label: "Email", verb: "send an email", icon: Mail }],
 	[/github/i, { label: "GitHub", verb: "comment on GitHub", icon: MessageSquare }],
 	[/computer/i, { label: "Computer", verb: "use the computer", icon: Laptop }],
@@ -39,8 +35,6 @@ const KINDS: [RegExp, Kind][] = [
 export function kindOf(tool: string, title?: string): Kind {
 	const known = KINDS.find(([pattern]) => pattern.test(tool));
 	if (known) return known[1];
-	// A connected app's action ("slack.post_message", titled "Slack: Post message"): the app's own name from the title,
-	// else its id ("t-context7" would read "T context7").
 	const named = tool.includes(".") ? title?.split(": ")[0]?.trim() : undefined;
 	const app = (tool.split(".")[0] ?? tool).replace(/[_-]+/g, " ");
 	const label = named || app.charAt(0).toUpperCase() + app.slice(1);
@@ -54,7 +48,6 @@ const SUMMARY: Record<Approval["state"], string> = {
 	expired: "Expired",
 };
 
-/** Why the action waits for the owner, in the card's own words; Auto-Review's reason when it gave one. */
 export function whyText(approval: Approval): { text: string; long: boolean } {
 	const why = approval.why;
 	if (approval.action.spend || why?.kind === "spend") return { text: "Purchases always need you", long: false };
@@ -84,7 +77,6 @@ export function whyText(approval: Approval): { text: string; long: boolean } {
 	}
 }
 
-/** What Always allow on this card lets happen from now on: this bot, this tool, this target. */
 export function alwaysScope(approval: Approval, botName: string): string {
 	const target = approval.action.target?.trim();
 	return target
@@ -92,7 +84,6 @@ export function alwaysScope(approval: Approval, botName: string): string {
 		: `From now on, ${botName} does this without asking`;
 }
 
-/** The folded card's state: an allowed action says what became of it. */
 export function summaryOf(approval: Approval): string {
 	if (approval.state !== "allowed") return SUMMARY[approval.state];
 	switch (approval.outcome) {
@@ -107,7 +98,6 @@ export function summaryOf(approval: Approval): string {
 	}
 }
 
-/** The open card's last line, once answered. */
 export function outcomeText(approval: Approval, botName: string): string {
 	if (approval.state === "denied") return `${botName} won't do this`;
 	if (approval.state === "expired") return "This request ran out of time";
@@ -138,7 +128,6 @@ export function ApprovalCard({
 	approval: Approval;
 	botName: string;
 	onAnswer: (decision: ApprovalDecision) => Promise<void>;
-	/** Opens the approval settings (Edit rule, Manage settings). */
 	onSettings: () => void;
 }) {
 	const [busy, setBusy] = useState(false);

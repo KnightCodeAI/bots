@@ -1,5 +1,3 @@
-// Searchable pickers: a combobox (type to filter, pick one) and a multi-select (pick several, shown as chips). Both
-// open a listbox under the field that fades and grows in from 95%; the arrow keys move the highlight, Enter picks.
 import { ChevronDown, X } from "./icons/index.ts";
 import { Popover as PopoverPrimitive } from "radix-ui";
 import { type KeyboardEvent, type ReactNode, useId, useMemo, useRef, useState } from "react";
@@ -10,7 +8,6 @@ import { useLayer } from "../framework/layer.tsx";
 export interface ComboOption {
 	value: string;
 	label: string;
-	/** Options with the same group are listed under that heading, in first-seen order. */
 	group?: string;
 }
 
@@ -40,7 +37,6 @@ function useList(options: ComboOption[]): ListState {
 	return { open, setOpen, query, setQuery: (q) => (setQuery(q), setActive(0)), active, setActive, visible };
 }
 
-/** Arrow keys, Enter and Escape for a field driving `list`. */
 function keyHandler(list: ListState, pick: (option: ComboOption) => void) {
 	return (event: KeyboardEvent<HTMLInputElement>) => {
 		const count = list.visible.length;
@@ -58,7 +54,6 @@ function keyHandler(list: ListState, pick: (option: ComboOption) => void) {
 	};
 }
 
-/** The floating listbox shared by both pickers. */
 function ListPopup({
 	id,
 	list,
@@ -138,13 +133,11 @@ export interface ComboboxProps {
 	value: string | undefined;
 	onValueChange: (value: string) => void;
 	options: ComboOption[];
-	/** The accessible name. */
 	label: string;
 	placeholder?: string;
 	className?: string;
 }
 
-/** Type to filter, pick one. The field shows the picked label while closed. */
 export function Combobox({ value, onValueChange, options, label, placeholder, className }: ComboboxProps) {
 	const list = useList(options);
 	const id = useId();
@@ -197,13 +190,11 @@ export interface MultiSelectProps {
 	value: string[];
 	onValueChange: (value: string[]) => void;
 	options: ComboOption[];
-	/** The accessible name. */
 	label: string;
 	placeholder?: string;
 	className?: string;
 }
 
-/** Pick several; each pick becomes a chip in the field. Backspace in an empty field removes the last chip. */
 export function MultiSelect({ value, onValueChange, options, label, placeholder, className }: MultiSelectProps) {
 	const list = useList(options);
 	const id = useId();

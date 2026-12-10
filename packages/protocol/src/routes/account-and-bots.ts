@@ -1,4 +1,3 @@
-// Routes: the account, session, onboarding and search; Web Push; model providers; bots and the sidebar; the board.
 import { AvatarSchema } from "../avatars.ts";
 import {
 	AccountSchema,
@@ -31,7 +30,6 @@ import { BotFields, Id, None, Obj, Ok, Opt, Selection, route } from "./define.ts
 import { Type } from "typebox";
 
 export const ACCOUNT_ROUTES = [
-	// Account, session, onboarding, search
 	route("getAccount", "GET", "/api/account", None, AccountSchema),
 	route(
 		"updateAccount",
@@ -119,12 +117,10 @@ export const ACCOUNT_ROUTES = [
 	route("getOnboarding", "GET", "/api/onboarding", None, OnboardingSchema),
 	route("getCatchUp", "GET", "/api/catch-up", None, Obj({ catchUp: Type.Union([CatchUpSchema, Type.Null()]) })),
 	route("search", "POST", "/api/search", Obj({ q: Type.String() }), Obj({ hits: Type.Array(SearchHitSchema) })),
-	// Web Push: the server's VAPID public key, then this device's subscription; unsubscribing names the device's endpoint.
 	route("getPushKey", "GET", "/api/push/key", None, Obj({ publicKey: Type.String() })),
 	route("subscribePush", "POST", "/api/push", Obj({ subscription: Type.Unknown() }), Ok),
 	route("unsubscribePush", "DELETE", "/api/push", Obj({ endpoint: Type.String() }), Ok),
 
-	// Model providers and models
 	route("listProviders", "GET", "/api/providers", None, Obj({ providers: Type.Array(ProviderConnectionSchema) })),
 	route(
 		"connectProvider",
@@ -163,7 +159,6 @@ export const ACCOUNT_ROUTES = [
 	),
 	route("listModels", "GET", "/api/models", None, Obj({ models: Type.Array(ModelOptionSchema) })),
 
-	// Bots and the sidebar
 	route(
 		"listBots",
 		"POST",
@@ -317,7 +312,6 @@ export const ACCOUNT_ROUTES = [
 		Obj({ team: TeamFileSchema, bots: Selection, model: Opt(ModelRefSchema) }),
 		Obj({ bots: Type.Array(BotSchema), groups: Type.Array(GroupSchema), unmatchedPlugins: Type.Array(Type.String()) }),
 	),
-	// The board: the account's tickets, oldest first.
 	route(
 		"getBoard",
 		"GET",

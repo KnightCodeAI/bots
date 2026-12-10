@@ -1,4 +1,3 @@
-// A held bot's extensions: its agent, actions, memory, apps, computer and the rest, built for one bot of one account.
 import { desktopExec } from "../desktop/desktop.ts";
 import { transcribeFile } from "../meetings/index.ts";
 import { publicOnlyFetch } from "../network/public-fetch.ts";
@@ -70,7 +69,6 @@ import { accountCredentials } from "@bots/core/vault";
 import { appendAccountEvent } from "@bots/db";
 import type { ToolRegistration } from "@knightcode/durable";
 
-/** Builds the extensions a bot's harness opens with, from the host's shared state. */
 export function hostExtensions(ctx: HostContext) {
 	const {
 		pool,
@@ -100,14 +98,12 @@ export function hostExtensions(ctx: HostContext) {
 				})
 			: undefined;
 		const outside = () => database.account(accountId, (sql) => isOutside(sql, botId, RUN_KEY));
-		// The conversation as the holder has it open (memory's tools run only in a run, where it is).
 		const memory = memoryAgent(
 			memoryConfig,
 			accountId,
 			botId,
 			() => config.runner().held(botId)!.harness.root(context),
 			outside,
-			// A note's quote is kept only when the owner wrote it; one written after outside text waits unless reviewed.
 			noteChecker(gateContext(actions, accountId, botId)),
 		);
 		const settings = await settingsOf(botId, accountId);
@@ -116,12 +112,10 @@ export function hostExtensions(ctx: HostContext) {
 			accountId,
 			botId,
 			outside,
-			// A skill the bot saves is kept without anything personal, rewritten on its own model; without one, as written.
 			prepare: async (draft) => {
 				const helper = await helperOf(memoryConfig, accountId, botId);
 				return helper ? prepareSkill(helper, draft) : draft;
 			},
-			// A skill's scripts and assets go on its computer, within the same rules as its other computer tools.
 			...(settings.computerAccess && config.computers
 				? { computer: { allowed: computerAllowed(actions, accountId, botId) } }
 				: {}),
@@ -134,10 +128,8 @@ export function hostExtensions(ctx: HostContext) {
 			presets: async () => (connectors ? accountConnectors(connectors, config.kek, accountId).helperPresets() : []),
 			changed: () => cardsChanged(pool, botId),
 		});
-		// Images, when one of the account's own providers has an image model.
 		const cloudModels = accountModels(config.models, accountCredentials(database, config.kek, accountId));
 		const images = await availableImageModels(cloudModels);
-		// Buying and bank data only where they are offered (the account's country).
 		const country = await database.account(accountId, async (sql) => (await billingState(sql, accountId)).country);
 		const payments = config.payments;
 		const bank = payments?.bank;
@@ -163,12 +155,10 @@ export function hostExtensions(ctx: HostContext) {
 		}
 		if (bank && financeAvailable(country))
 			money.push(bankAccountsTool(() => bankAccounts({ database, kek: config.kek, bank }, accountId)));
-		// The bot's own tools, which a helper gets less the excluded ones (start_helper reads them when called).
 		let ownTools: readonly ToolRegistration[] = [];
 		const helper = {
 			...startHelperTool({
 				tools: () => ownTools,
-				// The helper runs in this bot's harness, under the same run's outside mark.
 				inherit: async () => {},
 				presets: async () => (connectors ? accountConnectors(connectors, config.kek, accountId).helperPresets() : []),
 				card: async (helperId, card) => {
@@ -194,11 +184,8 @@ export function hostExtensions(ctx: HostContext) {
 				transport: publicOnlyFetch(),
 				...(config.searchKey ? { searchKey: config.searchKey } : {}),
 				...config.web,
-				// Web text in the run: the outside mark, as any page the bot reads.
 				entered: () => database.account(accountId, (sql) => markOutside(sql, accountId, botId, RUN_KEY, "web")),
-				// After outside text, an address on a site the owner did not name is checked before it is fetched.
 				checkSite: siteChecker(gateContext(actions, accountId, botId)),
-				// A picture it fetches reaches a model that reads images as the picture.
 				seesImages: async () => {
 					const model = await database.account(accountId, (sql) => botModel(sql, botId));
 					const models = accountModels(config.models, accountCredentials(database, config.kek, accountId));
@@ -212,26 +199,21 @@ export function hostExtensions(ctx: HostContext) {
 			gate: (intent, options) => gate(gateContext(actions, accountId, botId), intent, options),
 			memory: memory.memory,
 			skills: skills.section,
-			// The browser tasks it saved as steps, by label, so it replays one instead of doing it again by hand.
 			...(settings.computerAccess && config.computers
 				? {
 						savedSteps: async () =>
 							savedStepsText(await database.account(accountId, (sql) => readSavedSteps(sql, botId))),
 					}
 				: {}),
-			// The owner's other bots by name, so it can message the right one.
 			team: async () => teamText(await otherBots(database, accountId, botId)),
 			tools: [
-				// What the bot did outside its chat and how each went, from the record of its actions.
 				actionsTool((since) => database.account(accountId, (sql) => recentActions(sql, botId, since))),
-				// A text file the owner attached, or one of its own, read in parts (another bot's files are not its to read).
 				readFileTool(async (id) => {
 					const found = await getFile(files, accountId, id).catch(() => undefined);
 					if (!found || !(found.ref.botId === botId || (found.ref.kind === "attachment" && !found.ref.botId)))
 						return undefined;
 					return { name: found.ref.name, mime: found.ref.mime, bytes: found.body };
 				}),
-				// The owner's rules, read and changed from chat; a change always shows them before and after.
 				rulesTool({
 					gate: (intent, options) => gate(gateContext(actions, accountId, botId), intent, options),
 					read: () => database.account(accountId, async (sql) => (await approvalSettings(sql, accountId)).rules ?? ""),
@@ -253,20 +235,16 @@ export function hostExtensions(ctx: HostContext) {
 						input,
 					),
 				) as ToolRegistration,
-				// Commands on the owner's own computer, through the desktop app; one session per build of the tools.
 				...(config.desktop
 					? [
-							// After outside text, a command on the owner's computer is checked before it runs.
 							checkedComputerTool(
 								myComputerTool((session, command) =>
 									desktopExec(config.desktop!, accountId, { botId, session, command }),
 								),
 								computerChecker(gateContext(actions, accountId, botId)),
 							),
-							// Their screen: looking needs no check; typing and keys after outside text are checked first.
 							...myScreenTools(
 								(session, command) => desktopExec(config.desktop!, accountId, { botId, session, command }),
-								// The owner's keep-out list, read again before each look or step.
 								() => database.account(accountId, async (sql) => (await readAccount(sql, accountId)).keptOutApps ?? []),
 							).map((tool) =>
 								tool.name === "my_screen_act"
@@ -276,7 +254,6 @@ export function hostExtensions(ctx: HostContext) {
 						]
 					: []),
 				...memory.tools,
-				// Its mailbox, where a bot has mail at all.
 				...(config.channels?.mailDomain
 					? (inboxTools({ database, accountId, botId, mailDomain: config.channels.mailDomain }) as ToolRegistration[])
 					: []),
@@ -284,7 +261,6 @@ export function hostExtensions(ctx: HostContext) {
 				messageBotTool({
 					directory: { bots: () => otherBots(database, accountId, botId) },
 					hop: () => chainHop(database, accountId, botId),
-					// Files go from its own computer, when it has one.
 					send: (message) =>
 						sendBotMessage(
 							messages,
@@ -297,7 +273,6 @@ export function hostExtensions(ctx: HostContext) {
 								: undefined,
 						),
 				}) as ToolRegistration,
-				// Work it prepared on its own: shown in the chat, and answered only in a run the owner's message started.
 				...botPreparedTools(nudges, accountId, botId, async () => {
 					if (await outside()) return false;
 					if ((await chainHop(database, accountId, botId)) > 0) return false;
@@ -308,19 +283,15 @@ export function hostExtensions(ctx: HostContext) {
 					database,
 					accountId,
 					botId,
-					// A picture from the owner's files that the page shows, embedded in it.
 					image: async (fileId) => {
 						const file = await getFile(files, accountId, fileId);
 						return file && { mime: file.ref.mime, bytes: file.body };
 					},
-					// The card shows in the chat, and clients showing the page load its new version.
 					saved: async (page) => {
 						await cardsChanged(pool, botId);
 						await appendAccountEvent(pool, accountId, { kind: "page", pageId: page.id, version: page.version });
 					},
 				}),
-				// The owner's board: a ticket handed to another bot wakes it with the ticket.
-				// Meeting notes: joining a call asks the owner first; a recording becomes a transcript with their AI keys.
 				meetingsTool({
 					database,
 					accountId,
@@ -349,7 +320,6 @@ export function hostExtensions(ctx: HostContext) {
 							accountId,
 							async (sql) => (await sql.query<{ id: string; name: string }>("SELECT id, name FROM bots")).rows,
 						),
-					// The owner's open board shows what the bot did on it.
 					changed: () => appendAccountEvent(pool, accountId, { kind: "board" }).catch(() => undefined),
 					assigned: async (ticket, to) => {
 						const name = await database.account(
@@ -367,18 +337,13 @@ export function hostExtensions(ctx: HostContext) {
 					database,
 					accountId,
 					botId,
-					// Only other people's text (an email, a chat app, another bot, an event) bars planting a schedule; a page or
-					// a sheet the bot read itself on the owner's request does not (the owner's 2026-12-06 decision, as for the
-					// computer).
 					outside: () => database.account(accountId, (sql) => isOutside(sql, botId, OTHERS_KEY)),
-					// Its alarm follows its schedules, and its chat shows the change.
 					changed: async (appEvents) => {
 						await rearmBot(routines, accountId, botId);
 						await cardsChanged(pool, botId);
 						await routinesChanged(pool, accountId, botId);
 						if (appEvents) await routines.appEventsChanged?.(accountId);
 					},
-					// The routine run in that conversation: the one beside the chat in its own, else the chat's.
 					routineRun: async (conversationId) => {
 						const held = config.runner().held(botId);
 						const chat = held ? String((await held.harness.root(context)).id) : undefined;
@@ -403,7 +368,6 @@ export function hostExtensions(ctx: HostContext) {
 					quieted: () => {
 						const entry = hosted.get(botId);
 						if (!entry) return;
-						// Words it wrote before saying so are not the run's report either.
 						entry.quiet = true;
 						entry.lastReply = undefined;
 					},
@@ -411,10 +375,8 @@ export function hostExtensions(ctx: HostContext) {
 				helper,
 				...ownerCards(actions, settings.computerAccess ? config.computers : undefined, accountId, botId),
 				...botVaultTools(actions, accountId, botId),
-				// The management tools, offered in the owner's own runs (offerFleet).
 				...(fleetTools(fleetDeps(actions, accountId, botId)) as ToolRegistration[]),
 				...money,
-				// A spoken note in the chat, with the owner's OpenAI key.
 				...(config.voice
 					? [
 							voiceNoteTool({
@@ -449,9 +411,7 @@ export function hostExtensions(ctx: HostContext) {
 							}),
 						]
 					: []),
-				// Its computer: shell and files as its own OS user, its browser and desktop (when the owner gave it access).
 				...(settings.computerAccess ? ((await computerOf(botId, accountId))?.tools() ?? []) : []),
-				// KnightCode changing a repository on its computer, then a pull request in its name.
 				...(settings.computerAccess && config.coding
 					? [
 							botCodingTool(
@@ -464,7 +424,6 @@ export function hostExtensions(ctx: HostContext) {
 					: []),
 			],
 			onReply: (text) => {
-				// PASS is the bot choosing to say nothing: no preview, no push and no routine widget shows it.
 				const entry = hosted.get(botId);
 				if (entry && !isQuiet(text) && !isKept(text) && !entry.quiet) entry.lastReply = text;
 			},
@@ -477,14 +436,12 @@ export function hostExtensions(ctx: HostContext) {
 			},
 			onResponse: (message) => {
 				hosted.get(botId)?.responses.push(message);
-				// The model answered: the run is alive, for the stuck guard (stored at most once a minute).
 				if (Date.now() - (aliveAt.get(botId) ?? 0) >= 60_000) {
 					aliveAt.set(botId, Date.now());
 					void database
 						.account(accountId, (sql) => setMeta(sql, accountId, botId, "progress_at", String(Date.now())))
 						.catch((error: unknown) => console.error(`bot ${botId}: stuck guard`, error));
 				}
-				// Words said before more tool calls are progress: a chat app waiting for the answer hears them too.
 				const line = progressLine(message);
 				const channels = config.channels;
 				if (!line || !channels || Date.now() - (progressAt.get(botId) ?? 0) < PROGRESS_GAP_MS) return;
@@ -500,7 +457,6 @@ export function hostExtensions(ctx: HostContext) {
 		);
 		const { core, toolSearch } = botExtensions(agent);
 		ownTools = core.tools ?? [];
-		// The observer: who the bot is and what it remembers, and nothing of the chat's tools.
 		observers.set(
 			botId,
 			observerExtension(nudges, accountId, botId, {
@@ -513,7 +469,6 @@ export function hostExtensions(ctx: HostContext) {
 				},
 				shared: memory.memory.shared,
 				own: memory.memory.own,
-				// Recorded when the bot's work ends, with the chat's.
 				onResponse: (message) => hosted.get(botId)?.responses.push(message),
 			}),
 		);

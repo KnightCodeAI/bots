@@ -39,7 +39,6 @@ describe("an MCP App panel's host", () => {
 				params: { content: [{ type: "text", text: "31°C" }], structuredContent: { temperature: 31 } },
 			},
 		]);
-		// Said twice, sent once.
 		await bridge.receive({ jsonrpc: "2.0", method: "ui/notifications/initialized" });
 		expect(sent).toHaveLength(3);
 	});
@@ -83,7 +82,6 @@ describe("an MCP App panel's host", () => {
 		});
 		await bridge.receive({ jsonrpc: "2.0", id: 6, method: "resources/read", params: { uri: "ui://x" } });
 		expect(sent.at(-1)).toMatchObject({ id: 6, error: { code: -32601 } });
-		// Not JSON-RPC: ignored.
 		await bridge.receive({ hello: "world" });
 		expect(sent).toHaveLength(2);
 	});

@@ -1,8 +1,3 @@
-// Chat apps: each app is linked once for the whole account, and every bot answers through it. Telegram (send a code to
-// the KnightCode Bots Telegram bot), Slack (install, then link DMs, or a channel with a code sent mentioning the app
-// there), Discord, WhatsApp, Teams, Google Chat and iMessage (ChatApps). Each linked conversation goes to the bot each
-// message is for (by name, or the router's pick), or stays pinned to one bot; group conversations have a listening
-// mode and rules. The account has one email address its bots all send from; the model that routes is chosen here.
 import type { Bot, ChannelLink, ModelRef } from "@bots/protocol";
 import { Trash2, X } from "../../primitives/icons/index.ts";
 import { useState } from "react";
@@ -15,7 +10,6 @@ import { Select } from "../../primitives/Select.tsx";
 import { useBots, useResource, useStore } from "../../client/store.ts";
 import { ChatApps } from "./ChatApps.tsx";
 import { NotLoaded, SettingsCard, SettingsRow, SettingsSection } from "../../primitives/settings-parts.tsx";
-/** Each linked conversation's app, as the list names it. */
 const CHANNEL_NAMES: Record<ChannelLink["channel"], string> = {
 	telegram: "Telegram",
 	slack: "Slack",
@@ -158,7 +152,6 @@ export function Channels() {
 	);
 }
 
-/** An address that may break before the "@", never inside the handle. */
 function Address({ address }: { address: string }) {
 	const [local, ...domain] = address.split("@");
 	return (
@@ -174,7 +167,6 @@ function CopyAddress({ text }: { text: string }) {
 	return <CopyButton text={text} label={`Copy ${text}`} title="Copy address" />;
 }
 
-/** The model that picks a bot for a message naming none: the owner's choice, else the main bot's own model. */
 function RouterModel({ bots }: { bots: Bot[] }) {
 	const store = useStore();
 	const models = useModels();
@@ -223,7 +215,6 @@ function RouterModel({ bots }: { bots: Bot[] }) {
 	);
 }
 
-/** The choice of no pinned bot: every message goes to the bot it is for. */
 const ANY_BOT = "any";
 
 function LinkRow({
@@ -240,7 +231,6 @@ function LinkRow({
 	const store = useStore();
 	const [rules, setRules] = useState(link.rules ?? "");
 	const channel = CHANNEL_NAMES[link.channel];
-	// A pinned bot that was archived still shows, so the pin can be seen and changed.
 	const choices =
 		link.botId && !bots.some((bot) => bot.id === link.botId)
 			? [...bots, { id: link.botId, name: botName ?? link.botId }]

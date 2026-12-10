@@ -1,5 +1,3 @@
-// scripts/sync-agent-skills.ts — `.agents/skills` is the source; `.claude/skills` is a copy for Claude Code.
-// `--check` exits 1 when the copy differs, so CI catches an edit made on one side only.
 import { cpSync, existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 

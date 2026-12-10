@@ -1,4 +1,3 @@
-// Draft context grows upward; the composer controls stay beside the message field at the bottom.
 import { expect, test } from "./fixtures.ts";
 
 for (const width of [1280, 390]) {
@@ -38,7 +37,6 @@ for (const width of [1280, 390]) {
 			const leadingBox = (await composer.locator(".kb-composer__leading").boundingBox())!;
 			const composerBox = (await composer.boundingBox())!;
 			const fieldRowBox = (await composer.locator(".kb-composer__pad").boundingBox())!;
-			// Context uses the space above the controls, not the message field's side gutters.
 			expect(chipBox.x).toBeLessThan(leadingBox.x + leadingBox.width);
 			expect(chipBox.x + chipBox.width).toBeLessThan(composerBox.x + composerBox.width);
 			expect(chipBox.y + chipBox.height).toBeLessThanOrEqual(fieldRowBox.y);
@@ -48,7 +46,6 @@ for (const width of [1280, 390]) {
 			await expect(chip).toHaveCount(0);
 			await expect(field).toHaveValue("Keep this draft");
 
-			// Several attachment rows must grow upward without moving the bottom controls either.
 			await page.setInputFiles(
 				'input[type="file"]',
 				[1, 2, 3].map((index) => ({

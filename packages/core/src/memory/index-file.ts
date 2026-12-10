@@ -1,10 +1,6 @@
-// The memory the bot always sees: the notes index, one line per note and never its content, then the open work. It
-// renders as the last prompt section, after the stable instructions, so changing memory leaves the provider's cached
-// prefix intact.
 import type { NotesStore } from "./notes.ts";
 import type { OpenWork } from "./open-work.ts";
 
-/** Past this many lines the index shows the newest ones and says how many more search can find. */
 export const INDEX_MAX_LINES = 200;
 
 export async function memoryText(notes: NotesStore, openWork: OpenWork): Promise<string | undefined> {
@@ -24,11 +20,9 @@ export async function memoryText(notes: NotesStore, openWork: OpenWork): Promise
 	return parts.length > 0 ? parts.join("\n\n") : undefined;
 }
 
-/** At most this many shared notes, each at most this long, so a large shared memory cannot crowd the prompt out. */
 export const SHARED_MAX_NOTES = 50;
 const SHARED_MAX_CHARS = 400;
 
-/** The notes the owner shared with all their bots, in full (they are short facts the owner chose to share). */
 export function sharedText(notes: readonly { name: string; description: string; body: string }[]): string | undefined {
 	if (notes.length === 0) return undefined;
 	const lines = notes.slice(0, SHARED_MAX_NOTES).map((note) => {

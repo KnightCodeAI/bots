@@ -1,7 +1,3 @@
-// Other ways to the same goal when a site keeps the bot out: its own API, a connected app, another site. A hint for
-// common sites first, then the general advice.
-
-/** Common sites that offer a better route than their web page; a hint, not a rule. */
 const SITE_ROUTES: ReadonlyArray<readonly [RegExp, string]> = [
 	[/(^|\.)github\.com$/, "use the GitHub connected app (use_app), or api.github.com with web_fetch"],
 	[/(^|\.)google\.[a-z.]+$/, "use web_search rather than Google's page"],
@@ -22,7 +18,6 @@ const hostOf = (url: string | undefined) => {
 	}
 };
 
-/** Other ways to the same goal, for a site that keeps a bot out: the site's own hint first, then the general ones. */
 export function otherRoutesHint(url: string | undefined): string {
 	const site = hostOf(url);
 	const own = site ? SITE_ROUTES.find(([pattern]) => pattern.test(site))?.[1] : undefined;
@@ -32,6 +27,5 @@ export function otherRoutesHint(url: string | undefined): string {
 	].join(" ");
 }
 
-/** What the bot does about a site that refuses it outright. */
 export const blockedAdvice = (url: string | undefined) =>
 	`This site refuses automated visitors: waiting, reloading or the owner taking over your screen will not change that, so do not ask them to. ${otherRoutesHint(url)} If none of these fits, tell the owner in one line that the site blocks bots and what you did instead.`;

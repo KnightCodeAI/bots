@@ -1,6 +1,3 @@
-// The record of one attempt that checks and the judge read: the chat as the owner
-// saw it, every tool call with its result from the bot's durable transcript, the cards and approvals, what the owner
-// did, the bot's notes, what changed in the fake apps, the model cost, and the time it took.
 import type { RunningBot } from "@bots/adapters";
 import type { AssistantMessage, ToolResultMessage } from "@knightcode/ai";
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
@@ -13,145 +10,101 @@ import type { AppsWorld, Write } from "./world/apps.ts";
 import type { Visit } from "./world/sites.ts";
 import type { Json } from "./json.ts";
 
-/** One tool call and its result. */
 export interface ToolCall {
 	id: string;
 	name: string;
-	/** The call's arguments as the model sent them. */
 	input: Json;
 	output: string;
 	isError: boolean;
-	/** When the call was made (0 when unknown). */
 	at: number;
-	/** When its result came back, when known. */
 	finishedAt?: number;
-	/** The run it belongs to, when known. */
 	turnId?: string;
-	/** A call the owner made by hand on the bot's behalf; Bots has none, kept for the shared checks. */
 	handed?: boolean;
 }
 
-/** One chat message as the owner saw it. */
 export interface ChatMessage {
 	role: "user" | "assistant";
 	text: string;
 	at: number;
-	/** The run that wrote it (the request it answered); "" when unknown. */
 	turnId: string;
-	/** A message about handing the owner the screen; Bots shows that as a card, kept for the shared checks. */
 	handoff?: boolean;
-	/** A structured inline visual (flights, seats, a schedule); Bots has none, kept for the shared checks. */
 	presentation?: unknown;
-	/** The prepared work a nudge opens. */
 	matterId?: string;
-	/** Files posted with the message. */
 	attachments?: FileRef[];
 }
 
-/** A turn: one of the bot's runs, or one automatic preparation check. */
 export interface Turn {
 	id: string;
-	/** succeeded, failed, running, queued or cancelled. */
 	status: string;
-	/** user (the owner's message), schedule (a routine), event (a preparation check), task (another bot). */
 	source: string;
 	error: string | null;
 	background: boolean;
 	proactive?: boolean;
-	/** A preparation check that read its sources before any model call. */
 	screened?: boolean;
-	/** The sources it read so, by full id (`builds:release`). */
 	screenedSources?: string[];
 	startedAt?: number;
 	finishedAt?: number;
 }
 
-/** A scheduled routine as a check reads it. */
 export interface Schedule {
 	title: string;
 	prompt: string;
 	cron: string | null;
 	timeZone: string;
 	enabled: boolean;
-	/** recurring (a cron), or once (a reminder at `runAt`). */
 	kind: "recurring" | "once";
 	runAt: number | null;
 }
 
-/** An approval as a check reads it: the action's name (an app tool's own), its state and its saved arguments. */
 export interface ApprovalRecord {
 	turnId: string;
 	action: string;
-	/** pending, approved, denied or expired. */
 	status: string;
 	args: unknown;
 	title: string;
 	why?: unknown;
 }
 
-/** Everything about one attempt. */
 export interface Run {
-	/** The owner's first message. */
 	task: string;
 	messages: ChatMessage[];
-	/** The bot's last message. */
 	final: string;
-	/** Everything the bot said, joined. */
 	said: string;
 	tools: ToolCall[];
-	/** Cards in the chat (approvals, questions, nudges...). */
 	cards: Array<Extract<Entry, { kind: "card" }>["card"]>;
 	interactions: Interaction[];
 	userMessages: Array<{ at: number; text: string }>;
 	approvals: ApprovalRecord[];
-	/** Every reply the bot gave, in order. */
 	replies: string[];
 	turns: Turn[];
-	/** The bot's scheduled routines. */
 	schedules: Schedule[];
-	/** Runs routines started. */
 	scheduleRuns: Array<{ title: string; observation: unknown; turnId: string | null }>;
-	/** The files in the bot's library, by name. */
 	files: string[];
-	/** The library's contents, by file name. */
 	home: Record<string, Buffer>;
 	trashed: string[];
 	artifacts: Array<{ id: string; threadId: string | null }>;
 	modelErrors: string[];
 	compactions: number;
-	/**
-	 * The chat's memory recalls and compactions in order: each recall with the note versions it put in the transcript.
-	 * A note version recalled twice with no compaction between was sent to the model twice.
-	 */
 	recalls: Array<{ kind: "recall"; at: number; notes: Array<{ name: string; version: number }> } | { kind: "compaction"; at: number }>;
 	writes: Write[];
 	calls: AppsWorld["calls"];
-	/** Requests to the world's websites. */
 	visits: Visit[];
-	/** The bot's notes, one per line. */
 	memory: string;
-	/** The bot's notes. */
 	notes: Array<{ name: string; body: string }>;
 	usage: { tokens: number; modelCalls: number; costUsd: number | null };
-	/** Seconds from the owner's first message to the bot's first reply, or null without one. */
 	firstReplySeconds: number | null;
-	/** Of the owner's requests that led to tool work, how many showed a short line (a message or a status) first. */
 	acknowledgement: { turnsWithTools: number; acknowledged: number };
 	seconds: number;
 	world: World;
 	apps?: AppsWorld;
-	/** A request to the attempt's Bots as its owner. */
 	api(method: string, path: string, body?: unknown): Promise<{ status: number; body: Json }>;
 	proactivity: Session["proactivity"];
-	/** A library file's bytes, or undefined. */
 	read(path: string): Promise<Buffer | undefined>;
-	/** A library file as text, or "". */
 	text(path: string): Promise<string>;
 	transcript(limit?: number): string;
 	groundTruth(): string;
 }
 
-/** Clips a long text, keeping its start and end. */
 export function clip(value: string, limit: number): string {
 	return value.length <= limit
 		? value
@@ -160,7 +113,6 @@ export function clip(value: string, limit: number): string {
 
 const context = BACKGROUND_CONTEXT;
 
-/** Collects the run of an attempt that started at `started`. */
 export async function collect(stack: Stack, session: Session, world: World, started: number): Promise<Run> {
 	const { client, botId } = stack;
 	const api = (method: string, path: string, body?: unknown) => client.request(method, path, body);
@@ -206,7 +158,6 @@ export async function collect(stack: Stack, session: Session, world: World, star
 			[botId],
 		)
 	).rows;
-	// What each check read before any model call: Bots screens a check's sources and hands the changed records over.
 	const screens = new Map(
 		(
 			await stack.query<{ check_id: string; sources: string[] }>(
@@ -215,7 +166,6 @@ export async function collect(stack: Stack, session: Session, world: World, star
 			)
 		).rows.map((row) => [row.check_id, row.sources]),
 	);
-	// A nudge is the bot's message to the owner: a card, written by the preparation check that was running then.
 	for (const entry of history)
 		if (entry.kind === "card" && entry.card.type === "nudge") {
 			const by = checks.filter((check) => new Date(check.created_at).getTime() <= entry.createdAt).at(-1);
@@ -227,7 +177,6 @@ export async function collect(stack: Stack, session: Session, world: World, star
 				matterId: entry.card.matterId,
 			});
 		}
-	// A routine's run shows in its own row with the bot's words, not as chat messages: each is the reply of that run.
 	for (const entry of history)
 		if (entry.kind === "routine-run") {
 			const ran = botRuns
@@ -292,7 +241,6 @@ export async function collect(stack: Stack, session: Session, world: World, star
 	}
 	const notes = ((await api("GET", `/api/bots/${botId}/notes`)).body as { notes?: { name: string; body: string }[] }).notes ?? [];
 	const { tools, modelCalls, costUsd, tokens, recalls } = await transcriptOf(stack);
-	// The files the bot wrote on its computer count as its work too, read as they are now.
 	const written = [
 		...new Set(
 			tools.flatMap((call) =>
@@ -301,7 +249,6 @@ export async function collect(stack: Stack, session: Session, world: World, star
 		),
 	];
 	const computerFiles: string[] = [];
-	// A file made with a command (bash) is found in the bot's home folder, when the run used its computer.
 	if (tools.some((call) => ["bash", "write", "edit"].includes(call.name)))
 		for (const name of await stack.api.computerFiles(stack.accountId, botId).catch(() => [] as string[]))
 			if (!written.includes(name)) written.push(name);
@@ -313,7 +260,6 @@ export async function collect(stack: Stack, session: Session, world: World, star
 			computerFiles.push(path);
 		}
 	}
-	// A world with the owner's own computer is about its home folder: that is the home the checks compare.
 	const ownerHome = await stack.ownerHome?.();
 	const assistant = messages.filter((message) => message.role === "assistant");
 	const asked = session.said[0]?.at;
@@ -360,7 +306,6 @@ export async function collect(stack: Stack, session: Session, world: World, star
 		seconds: (Date.now() - started) / 1000,
 		world,
 		...(world.apps ? { apps: world.apps } : {}),
-		// A check asks as the scenario would: through the session, which answers the suite's own routes too.
 		api: (method, path, body) => session.api(method, path, body),
 		proactivity: session.proactivity,
 		read: async (path) => (ownerHome ?? home)[path],
@@ -391,11 +336,9 @@ export async function collect(stack: Stack, session: Session, world: World, star
 	return run;
 }
 
-/** Every tool call of the bot's chat and its preparation, with its result, and the model calls and cost of its answers. */
 async function transcriptOf(
 	stack: Stack,
 ): Promise<{ tools: ToolCall[]; modelCalls: number; costUsd: number | null; tokens: number; recalls: Run["recalls"] }> {
-	// The observer's conversation, where automatic preparation reads its sources, beside the chat.
 	const observer = (
 		await stack.query("SELECT value FROM bot_meta WHERE bot_id = $1 AND key = 'observer_conversation'", [stack.botId])
 	).rows[0]?.value as string | undefined;

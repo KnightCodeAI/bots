@@ -1,27 +1,19 @@
-// The fake backend's clock and its word-by-word reply streaming, so tests and screenshots are deterministic.
-
-/** Time for the fake. Tests drive a manual clock; the dev web app uses a realtime one. */
 export interface FakeClock {
 	now(): number;
 	setTimeout(task: () => void, ms: number): number;
 	clearTimeout(id: number): void;
-	/** Advances virtual time by `ms`, running every task due on the way. */
 	advance(ms: number): Promise<void>;
-	/** Runs every pending task, including ones scheduled while running, until none remain. */
 	runAll(): Promise<void>;
 }
 
-/** 16:00 UTC on 1 November 2026: every seed timestamp is relative to it. */
 export const FAKE_EPOCH = Date.UTC(2026, 10, 1, 16, 0, 0);
 
 type Pending = { id: number; at: number; task: () => void; timer?: ReturnType<typeof setTimeout> };
 
-/** A clock that only moves when told to. */
 export function manualClock(start = FAKE_EPOCH): FakeClock {
 	return createClock(start, false);
 }
 
-/** A clock that also fires tasks on real timers, starting at the fake epoch so relative times stay stable. */
 export function realtimeClock(start = FAKE_EPOCH): FakeClock {
 	return createClock(start, true);
 }
@@ -72,18 +64,12 @@ function createClock(start: number, realtime: boolean): FakeClock {
 	};
 }
 
-/** Milliseconds between streamed words. */
 export const WORD_MS = 40;
 
-/** A reply being streamed; `stop` ends it early and keeps what was already sent. */
 export interface ReplyStream {
 	stop(): void;
 }
 
-/**
- * Streams `text` word by word: `onChunk` receives each piece (with its leading space), then `onDone` runs once,
- * whether the reply finished or was stopped.
- */
 export function streamWords(
 	clock: FakeClock,
 	text: string,

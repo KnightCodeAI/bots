@@ -1,11 +1,3 @@
 [install]
-# Upstream knightcode is an npm-workspaces monorepo, so its tests assume a hoisted
-# node_modules with ONE physical copy of each dependency. Bun's default isolated
-# layout gave packages/ai and packages/cli separate copies of `openai`, which
-# broke `vi.mock("openai")` in cli tests: the mock applied to cli's copy while
-# packages/ai imported its own. Hoisting restores the single-instance assumption.
 linker = "hoisted"
-# Refuse versions published less than two days ago, so a hijacked release has time
-# to be caught and pulled before we resolve it. Bun does not read `min-release-age`
-# from .npmrc; this is the setting it enforces. Seconds.
 minimumReleaseAge = 172800

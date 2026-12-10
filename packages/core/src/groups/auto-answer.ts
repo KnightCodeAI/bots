@@ -1,19 +1,11 @@
-// Auto answer in a group chat: when the owner's message names no member, a small model call picks the one whose purpose
-// fits it best (or who the conversation is already with), instead of always the lead. Only the members' names and
-// purposes and the last few messages go to the model; its answer must be one member's name, and anything else (no
-// clear fit, a name that is not a member, a failure) leaves the message to the lead.
-
-/** A member as the router sees it. */
 export interface RouteMember {
 	id: string;
 	name: string;
 	purpose?: string;
 }
 
-/** How many earlier messages the router reads, for a message that carries on a conversation. */
 export const ROUTE_CONTEXT = 6;
 
-/** The router's instructions and its one question. */
 export function routePrompt(
 	members: readonly RouteMember[],
 	recent: readonly { author: string; text: string }[],
@@ -36,7 +28,6 @@ export function routePrompt(
 	return { system, user };
 }
 
-/** The member the router named; undefined for LEAD, an unknown name, or an answer naming more than one. */
 export function routedMember(answer: string, members: readonly RouteMember[]): string | undefined {
 	const said = answer
 		.trim()
@@ -45,7 +36,6 @@ export function routedMember(answer: string, members: readonly RouteMember[]): s
 	if (!said || said === "lead") return undefined;
 	const exact = members.find((member) => member.name.toLowerCase() === said);
 	if (exact) return exact.id;
-	// A short sentence around one name ("Pip should answer this.").
 	const words = (name: string) =>
 		new RegExp(`(^|[^\\p{L}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}\\p{N}])`, "iu");
 	const named = members.filter((member) => words(member.name).test(said));

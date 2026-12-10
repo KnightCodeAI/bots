@@ -1,6 +1,3 @@
-// Backup models: an ordered list every bot falls back through when its own model does not answer (an outage, a rate
-// limit, no credit). The chat says when a backup answered; the bot's own model stays its setting. A backup that can
-// think runs at the failed bot's thinking level unless it is given one of its own here.
 import type { ModelRef } from "@bots/protocol";
 import { ArrowDown, ArrowUp, X } from "../../primitives/icons/index.ts";
 import { ModelPicker, modelKey, THINKING_LABELS, useModels } from "../../shared/models/ModelPicker.tsx";
@@ -10,7 +7,6 @@ import { SettingsCard, SettingsRow, SettingsSection } from "../../primitives/set
 
 const KEY = "backup-models";
 const MAX = 5;
-/** The choice of no level of its own. */
 const BOTS_LEVEL = "bot";
 
 export function BackupModels() {
@@ -18,7 +14,6 @@ export function BackupModels() {
 	const models = useModels();
 	const { data } = useResource(KEY, (api) => api.getBackupModels({}));
 	const backups = data?.models ?? [];
-	// Nothing to fall back to with fewer than two models.
 	if (models.length < 2) return null;
 	const save = async (next: ModelRef[]) => {
 		store.set(KEY, () => ({ models: next }));

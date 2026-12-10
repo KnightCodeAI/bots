@@ -1,7 +1,3 @@
-// Tests only. A computer provider that keeps the computer's state in memory and models what the image guarantees: one
-// OS user per bot, homes readable only by their owner, a group-writable shared folder. Its transports are simple shells
-// over that model (`read`/`write` commands), enough to test the computer's life and isolation rules. Its VNC server is
-// a channel, and screen URLs are the screens'.
 import type { Transport } from "@knightcode/env";
 import {
 	type BrowserRequest,
@@ -15,14 +11,7 @@ import {
 
 type FakeFile = { owner: string; mode: number; data: string };
 
-/**
- * A provider that keeps the computer's state in memory and models what the image guarantees: one OS user per bot,
- * homes readable only by their owner, a group-writable shared folder. Its transports are simple shells over that
- * model (`read`/`write` commands), enough to test the object's lifecycle and isolation rules.
- */
-/** A site whose pages list named elements, with refs new on each visit (saved steps find them again by name). */
 export const STEPS_SITE = "steps.example";
-/** A shop whose /checkout page has a promo box (ref 31) and the button that places the order (ref 32). */
 export const CHECKOUT_SITE = "store.example";
 const STEPS_ELEMENTS = [
 	{ role: "textbox", name: "Search" },
@@ -33,7 +22,6 @@ const STEPS_ELEMENTS = [
 ];
 
 export class FakeComputerProvider implements ComputerProvider {
-	/** Unlike E2B, a stopped fake keeps nothing: sleeping saves first, as a Docker computer does. */
 	readonly keepsMemory = false;
 	running = false;
 	provisioned = false;
@@ -42,23 +30,13 @@ export class FakeComputerProvider implements ComputerProvider {
 	readonly users = new Set<string>();
 	workspace: Uint8Array = new Uint8Array();
 	readonly snapshots: SnapshotHandle[] = [];
-	/** What was done on the steps site's elements, by name: what a replay found again. */
 	readonly stepsActs: { do: string; name: string; text?: string }[] = [];
-	/** What was done on the checkout page's elements, by ref: a click on 32 is an order placed. */
 	readonly checkoutActs: { do: string; ref: string }[] = [];
-	/** Each bot user's visits to the steps site, in hundreds: its refs start at 101 on its first visit. */
 	readonly #stepsVisits = new Map<string, number>();
-	/** The titles of pages that really loaded (through the home route), by bot user and address. */
 	readonly #loadedTitles = new Map<string, string>();
-	/** When each bot user's tab video started, while one runs. */
 	readonly #recording = new Map<string, number>();
-	/** The bytes each open screen sent the display, after the screen's filter. */
 	readonly vncReceived: Uint8Array[] = [];
 
-	/**
-	 * What a real machine keeps whichever process reaches it: its disk and users, whether it runs, its save and its
-	 * snapshots. The calls and requests logged for tests stay with the process that made them.
-	 */
 	saveState(): string {
 		return JSON.stringify({
 			running: this.running,
@@ -100,7 +78,6 @@ export class FakeComputerProvider implements ComputerProvider {
 		this.calls.push(`provision:${id}`);
 		this.provisioned = true;
 		this.running = true;
-		// A new container: an empty disk until a save is imported.
 		this.files.clear();
 		this.users.clear();
 	}
@@ -108,7 +85,6 @@ export class FakeComputerProvider implements ComputerProvider {
 		this.calls.push(`reconnect:${id}`);
 		return this.running;
 	}
-	/** Models E2B's deadline: a test stops the machine underneath (`running = false`), as E2B does at it. */
 	async keepAlive(id: string) {
 		this.calls.push(`keep-alive:${id}`);
 		return this.running;
@@ -116,7 +92,6 @@ export class FakeComputerProvider implements ComputerProvider {
 	async stop(id: string) {
 		this.calls.push(`stop:${id}`);
 		this.running = false;
-		// The container and its disk are gone; only the save (archive or snapshot) brings them back.
 		this.files.clear();
 		this.users.clear();
 	}
@@ -126,7 +101,6 @@ export class FakeComputerProvider implements ComputerProvider {
 		this.provisioned = false;
 	}
 
-	/** Creates `botUser` as the image's bridge does: a 700 home and a Chrome profile in it. */
 	addUser(botUser: string) {
 		if (this.users.has(botUser)) return;
 		this.users.add(botUser);
@@ -137,7 +111,6 @@ export class FakeComputerProvider implements ComputerProvider {
 		});
 	}
 
-	/** Whether `user` may read `path` under the model: its own home, or the shared folder. */
 	canRead(user: string, path: string): boolean {
 		const file = this.files.get(path);
 		if (!file) return false;
@@ -154,7 +127,6 @@ export class FakeComputerProvider implements ComputerProvider {
 		const closers = new Set<(reason: string) => void>();
 		const encoder = new TextEncoder();
 		return {
-			// One JSON command per frame: {"read": path} or {"write": path, "data": text}.
 			send: (frame) => {
 				const command = JSON.parse(new TextDecoder().decode(frame)) as { read?: string; write?: string; data?: string };
 				let reply: unknown;
@@ -183,7 +155,6 @@ export class FakeComputerProvider implements ComputerProvider {
 		};
 	}
 
-	/** A VNC server that completes the handshake (no security, a 1280x800 desktop) and records input after it. */
 	async vnc(id: string, botUser: string): Promise<VncChannel> {
 		this.calls.push(`vnc:${id}:${botUser}`);
 		let toViewer: ((data: Uint8Array) => void) | undefined;
@@ -219,7 +190,6 @@ export class FakeComputerProvider implements ComputerProvider {
 		};
 	}
 
-	/** The disk as a save carries it: every file with its owner and mode. */
 	#disk(): string {
 		return JSON.stringify([...this.files]);
 	}
@@ -266,15 +236,8 @@ export class FakeComputerProvider implements ComputerProvider {
 		this.#restore(disk);
 		this.running = true;
 	}
-	/** The browser requests the bridge would get, for tests to inspect. */
 	readonly browserRequests: BrowserRequest[] = [];
-	/** A security check or a block a site shows (by host), as the bridge reports it, until a test takes it away. */
 	readonly walls = new Map<string, { challenge?: string; blocked?: string }>();
-	/**
-	 * A browser whose state lives in the bot's Chrome profile on disk, as Chrome's does: its open tabs ("Current
-	 * Session") and the sites it is signed in to (a password filled on a site's page signs in). A page opened on a site
-	 * with no tab yet gets a new tab. Before anything is opened the page is a checkout (the payment tests' shop).
-	 */
 	async browser(
 		_id: string,
 		botUser: string,
@@ -304,7 +267,6 @@ export class FakeComputerProvider implements ComputerProvider {
 			if (!session.signedIn.includes(origin)) session.signedIn.push(origin);
 			save();
 		}
-		// Tabs: each tab's id is "t" and its place, the current one is the active one.
 		const tabs = () =>
 			session.tabs.map((tabUrl, index) => ({
 				id: `t${index + 1}`,
@@ -327,7 +289,6 @@ export class FakeComputerProvider implements ComputerProvider {
 		const wall = this.walls.get(new URL(url).host);
 		if (wall && (request.action === "navigate" || request.action === "snapshot"))
 			return { url, title: new URL(url).host, snapshot: "Page text:\nOne moment.", ...wall };
-		// Pointing: on the left half of the screen, the page's main button; on the right, nothing of the page.
 		if (request.action === "point")
 			return request.x > 0.5
 				? { url, title: new URL(url).host, error: "That spot is not on the page in the bot's browser." }
@@ -336,7 +297,6 @@ export class FakeComputerProvider implements ComputerProvider {
 						title: new URL(url).host,
 						element: { ref: "7", role: "button", name: "Checkout", selector: "#checkout", text: "Checkout" },
 					};
-		// A tab video: started, then stopped into a small file in the bot's Videos folder.
 		if (request.action === "record") {
 			const since = this.#recording.get(botUser);
 			if (!request.stop) {
@@ -354,7 +314,6 @@ export class FakeComputerProvider implements ComputerProvider {
 			if (since === undefined) return { recording: { active: false, note: "Not recording." } };
 			this.#recording.delete(botUser);
 			const path = `/home/${botUser}/Videos/tab-${since}.mp4`;
-			// Stands in for the video (the fake's files are text).
 			const data = `fake video of ${url}`;
 			this.files.set(path, { owner: botUser, mode: 0o644, data });
 			return {
@@ -367,7 +326,6 @@ export class FakeComputerProvider implements ComputerProvider {
 				},
 			};
 		}
-		// The steps site: a page with named elements whose refs are new on every visit, as a real page's are.
 		if (
 			new URL(url).host === STEPS_SITE &&
 			(request.action === "navigate" || request.action === "snapshot" || request.action === "act")
@@ -405,16 +363,13 @@ export class FakeComputerProvider implements ComputerProvider {
 				snapshot: `URL: ${url}\nTitle: Checkout\nPage text:\nOrder total $23.40\n\nElements:\n[31] textbox "Promo code"\n[32] button "Place your order"`,
 			};
 		}
-		// A page that really loaded (through the home route): its own title.
 		const loaded = page && /<title>([^<]*)<\/title>/i.exec(page.body)?.[1];
 		if (loaded) {
 			this.#loadedTitles.set(`${botUser} ${url}`, loaded);
 			return { url, title: loaded };
 		}
-		// Read again (browser_navigate reads the page it opened), it keeps its title, as Chrome's tab does.
 		const kept = request.action === "snapshot" ? this.#loadedTitles.get(`${botUser} ${url}`) : undefined;
 		if (kept) return { url, title: kept };
-		// A sign-in page, until its site is signed in: /login shows a password box, /verify a box for a code.
 		const path = new URL(url).pathname;
 		const signIn =
 			request.action === "snapshot" && !session.signedIn.includes(new URL(url).origin)
@@ -438,7 +393,6 @@ export class FakeComputerProvider implements ComputerProvider {
 			return { url, title: new URL(url).host, snapshot: `"${request.text ?? request.url ?? "load"}" is on the page.` };
 		if (request.action === "evaluate")
 			return { url, title: new URL(url).host, value: JSON.stringify(`evaluated: ${request.script}`) };
-		// A 1x1 picture of the page.
 		if (request.action === "screenshot")
 			return {
 				url,
@@ -456,7 +410,6 @@ export class FakeComputerProvider implements ComputerProvider {
 				title: new URL(url).host,
 				downloads: [...this.files.keys()].filter((path) => path.startsWith(`/home/${botUser}/Downloads/`)),
 			};
-		// A click or hover lands on the element's centre; the ref stands in for where that is on the screen.
 		const pointer =
 			request.action === "act" && (request.do.endsWith("click") || request.do === "hover")
 				? { pointer: { x: Number(request.ref) || 0, y: 100 } }

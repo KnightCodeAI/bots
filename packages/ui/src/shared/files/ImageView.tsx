@@ -1,5 +1,3 @@
-// Images in a message (a bot's screenshots, say): shown inline, and opened full screen with their caption and a
-// download button, the way a person's photo opens in a chat.
 import type { FileRef } from "@bots/protocol";
 import { Download, Maximize2, X } from "../../primitives/icons/index.ts";
 import { Dialog as DialogPrimitive } from "radix-ui";
@@ -9,22 +7,18 @@ import { useTopLayer } from "../../framework/layer.tsx";
 import { useStore } from "../../client/store.ts";
 import { usePromise } from "../../framework/hooks.ts";
 
-/** A file's short-lived download URL. */
 export function useFileUrl(file: FileRef): string | undefined {
 	return useFileLoad(file).url;
 }
 
-/** A file's download URL, whether getting it failed, and a way to ask again. */
 function useFileLoad(file: FileRef): { url?: string; failed: boolean; retry: () => void } {
 	const store = useStore();
 	const { data, error, loading, retry } = usePromise(() => store.api.getFile({ id: file.id }), [store, file.id]);
 	return { url: loading ? undefined : data?.url, failed: error !== undefined, retry };
 }
 
-/** One image, inline; pressing it opens it full screen. */
 export function InlineImage({ file, caption }: { file: FileRef; caption?: string }) {
 	const { url, failed, retry } = useFileLoad(file);
-	// The address arrived but the picture itself did not load (expired, removed): the same way out.
 	const [broken, setBroken] = useState(false);
 	const [open, setOpen] = useState(false);
 	if (failed || broken)
@@ -82,8 +76,6 @@ export function ImageLightbox({
 					className="kb-lightbox"
 					data-theme="dark"
 					aria-describedby={undefined}
-					// Focus the viewer, not its first button: a focused Download shows its tooltip (which takes the first
-					// Escape) and downloads again on every Space or Enter.
 					onOpenAutoFocus={(event) => {
 						event.preventDefault();
 						(event.currentTarget as HTMLElement).focus();

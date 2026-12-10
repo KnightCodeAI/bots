@@ -1,4 +1,3 @@
-// A message's hover toolbar (react, reply, more) and its reactions.
 import type { Entry } from "@bots/protocol";
 import {
 	Copy,
@@ -23,14 +22,11 @@ export interface MessageActionHandlers {
 	react: (entryId: string, emoji: string) => void;
 	reply: (entry: MessageEntry) => void;
 	quote: (text: string) => void;
-	/** Pins or unpins a message (a bot's own chat only), and whether it is pinned. */
 	pin?: (entry: MessageEntry, pinned: boolean) => void;
 	pinned?: (entryId: string) => boolean;
-	/** Reads a bot's message aloud with the owner's voice key. */
 	readAloud?: (entry: MessageEntry) => void;
 }
 
-/** Appears beside the bubble on hover or keyboard focus. */
 export function MessageActions({
 	entry,
 	speaker,
@@ -51,7 +47,6 @@ export function MessageActions({
 			: null;
 		return text && bubble ? text : undefined;
 	};
-	// Text selected in this bubble when the menu opens; without a selection, Quote takes the whole message.
 	const [selected, setSelected] = useState<string>();
 	const reading = useSpeaking()?.id === entry.id;
 	return (
@@ -61,7 +56,6 @@ export function MessageActions({
 			aria-label={`Message actions for ${speaker} message`}
 			data-ref="message-actions"
 		>
-			{/* Your own messages take no reaction (measured: reply and more only). */}
 			{entry.role !== "user" && (
 				<ReactionPicker
 					onPick={(emoji) => handlers.react(entry.id, emoji)}
@@ -130,7 +124,6 @@ export function MessageActions({
 	);
 }
 
-/** Reaction pills, hung over the bubble's top corner; clicking one toggles your own. */
 export function Reactions({ entry, onReact }: { entry: MessageEntry; onReact: (emoji: string) => void }) {
 	if (!entry.reactions?.length) return null;
 	return (

@@ -1,4 +1,3 @@
-// The fake backend's handlers: the account, models, bots and the board.
 import type { RouteResponse } from "../../api.ts";
 import { AVATAR_COLORS, AVATAR_SHAPES } from "../../avatars.ts";
 import { type Bot, type Group, PINS_MAX, type Ticket, checkName } from "../../entities.ts";
@@ -30,7 +29,6 @@ export function accountHandlers(ctx: FakeContext, handlers: Handlers) {
 		message,
 	} = ctx;
 	return {
-		// Account, session, onboarding, search
 		getAccount: () => state.account,
 		updateAccount: (request) => Object.assign(state.account, defined(request)),
 		claimHandle: ({ handle }) => {
@@ -146,14 +144,12 @@ export function accountHandlers(ctx: FakeContext, handlers: Handlers) {
 					hits.push({ kind: "skill", id: s.id, title: s.name, snippet: s.description });
 			return { hits };
 		},
-		// A throwaway public key: the fake never sends a push.
 		getPushKey: () => ({
 			publicKey: "BCcCyt1dE9dYZ5vxCiAFE9CZtZHUCyyee0do-9pNsoPa4ZmdpJCiNvHP3ktP323tej7-mj4K-UPGysK7LgP6-zM",
 		}),
 		subscribePush: () => ({ ok: true }),
 		unsubscribePush: () => ({ ok: true }),
 
-		// Model providers and models
 		listProviders: () => ({ providers: state.providers }),
 		connectProvider: ({ provider }) => {
 			const live = state.providers.find((p) => p.provider === provider);
@@ -172,7 +168,6 @@ export function accountHandlers(ctx: FakeContext, handlers: Handlers) {
 		},
 		completeEnrollment: ({ provider, token }) => {
 			const enrollment = enrollments.get(token);
-			// Single use: the token is gone whether or not it was still valid.
 			enrollments.delete(token);
 			if (!enrollment || enrollment.provider !== provider || now() > enrollment.expiresAt)
 				throw new FakeHttpError(410, "enrollment_expired", "start connecting again");
@@ -196,7 +191,6 @@ export function accountHandlers(ctx: FakeContext, handlers: Handlers) {
 		},
 		listModels: () => ({ models: state.models }),
 
-		// Bots and the sidebar
 		listBots: ({ archived }) => ({
 			bots: state.bots.filter((b) => b.archived === (archived ?? false)),
 			groups: state.groups.map((g) => {
@@ -223,7 +217,6 @@ export function accountHandlers(ctx: FakeContext, handlers: Handlers) {
 				name: fields.name,
 				model: chosenModel(fields.model),
 			});
-			// A template's routines arrive paused, with no trigger until the user adds one.
 			for (const routine of template?.routines ?? [])
 				state.routines.push({
 					id: newId("rt"),
@@ -346,7 +339,6 @@ export function accountHandlers(ctx: FakeContext, handlers: Handlers) {
 				})),
 			};
 		},
-		// A team file of the group's bots and the group, built from each bot's own export (the fake keeps no secrets).
 		exportTeam: ({ groupId }) => {
 			const group = find(state.groups, groupId, "group");
 			return {
@@ -397,7 +389,6 @@ export function accountHandlers(ctx: FakeContext, handlers: Handlers) {
 			);
 			return { bots: [...made.values()], groups, unmatchedPlugins: unmatched };
 		},
-		// The board, in memory: tickets oldest first, numbered T-1, T-2...
 		getBoard: () => ({ tickets: (state.board ??= []), dispatch: (state.boardDispatch ??= []) }),
 		setBoardDispatch: ({ botIds }) => {
 			state.boardDispatch = botIds;
@@ -440,7 +431,6 @@ export function accountHandlers(ctx: FakeContext, handlers: Handlers) {
 			hub.emit({ kind: "board" });
 			return { ok: true };
 		},
-		// The fake keeps no action history to replay.
 		replayApprovalRule: () => ({ checked: 0, total: 0, changed: [] }),
 		importRecipe: (request) => {
 			const { recipe } = request;
@@ -449,13 +439,11 @@ export function accountHandlers(ctx: FakeContext, handlers: Handlers) {
 				name: recipe.profile.name,
 				model: chosenModel(request.model),
 				instructions: recipe.profile.description,
-				// Recipes carry any CSS colour; only a palette name survives, otherwise the default blue.
 				...(shape
 					? { avatar: { shape, color: AVATAR_COLORS.find((c) => c === recipe.profile.avatarColor) ?? "blue" } }
 					: {}),
 			});
 			const ticked = <T>(list: T[], indexes: number[]) => list.filter((_, index) => indexes.includes(index));
-			// Another person's memory never reaches shared memory.
 			const shared = request.origin === "self" ? request.sharedMemory : [];
 			for (const [index, item] of recipe.memory.entries()) {
 				if (!request.memory.includes(index) && !shared.includes(index)) continue;

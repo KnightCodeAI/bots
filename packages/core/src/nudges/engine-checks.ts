@@ -1,4 +1,3 @@
-// A check's two writes: saving prepared work from what a check found, and screening whether a check needs to run.
 import type { EngineReads } from "./engine-reads.ts";
 import {
 	DEADLINE_LEAD,
@@ -23,7 +22,6 @@ import type { PreparedWork } from "@bots/protocol";
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 
-/** Saves a check's findings as prepared work, and screens whether there is anything to check. */
 export function engineChecks(ctx: EngineReads) {
 	const {
 		deps,
@@ -40,7 +38,6 @@ export function engineChecks(ctx: EngineReads) {
 		evidence,
 		needsReview,
 	} = ctx;
-	/** proactive_issue: saves, resolves, lists or reads prepared work; a save may nudge the owner. */
 	async function save(
 		checkId: string,
 		raw: unknown,
@@ -61,7 +58,6 @@ export function engineChecks(ctx: EngineReads) {
 		const sources = await catalog(signal);
 		if (input.sources.some((ref) => !sources.some((item) => item.readable && item.id === ref.sourceId)))
 			throw new Error("A source was disconnected or is unavailable.");
-		// Records read by id are read again now; a tool source's evidence is what this check read from it.
 		for (const sourceId of new Set(input.sources.map((ref) => ref.sourceId))) {
 			if (sources.find((item) => item.id === sourceId)?.tools) continue;
 			const references = input.sources.filter((ref) => ref.sourceId === sourceId);
@@ -150,8 +146,6 @@ export function engineChecks(ctx: EngineReads) {
 					)
 				).rows[0];
 			if (closed?.state === "resolved" || closed?.state === "dismissed") {
-				// A closed matter opens again only for a changed condition (or, once dismissed, a new option) with changed
-				// evidence: a moved deadline or a new version alone keeps it closed.
 				const changed =
 					(input.materialChange === "condition_changed" ||
 						(closed.state === "dismissed" && input.materialChange === "new_option")) &&
@@ -226,7 +220,6 @@ export function engineChecks(ctx: EngineReads) {
 				!snoozed
 					? deliveryTime(current, now)
 					: null;
-			// Inside quiet hours only a strong, high-impact matter whose deadline comes before they end goes out now.
 			const allowed =
 				delivery !== null &&
 				(delivery.getTime() <= now || (input.impact === "high" && deadline !== null && deadline < delivery.getTime()));
@@ -264,11 +257,6 @@ export function engineChecks(ctx: EngineReads) {
 		await deps.changed(delivered);
 		return result;
 	}
-	/**
-	 * Before a check's model runs: reads its claimed sources here, compares the records with the last successful
-	 * check's versions, and asks the batch check when everything changed is routine. `true`: nothing to do (finish
-	 * quietly). `false`: no batch to read (the observer works from its prompt). Otherwise the reads, for its prompt.
-	 */
 	async function screen(
 		checkId: string,
 		signal: AbortSignal,
@@ -293,7 +281,6 @@ export function engineChecks(ctx: EngineReads) {
 		}));
 		if (!sourceIds.length || issuesDue) return false;
 		if (isQuietTime(prefs)) {
-			// Routine assessments wait for the end of quiet hours: the claim goes back and the sources come due again.
 			await inCheck(checkId, (sql) =>
 				sql.query(
 					`UPDATE nudge_sources SET claimed_check=NULL,claimed_token=NULL,claimed_policy=NULL,claimed_signal=inspected_signal,next_poll=$3
@@ -332,7 +319,6 @@ export function engineChecks(ctx: EngineReads) {
 						.map((event) => event.summary),
 				})),
 			);
-		// A tool source's change notices must carry enough to judge; a short notice or a missing one goes to the observer.
 		const completeReports =
 			reports.length === toolSources.length &&
 			reports.every(
@@ -380,7 +366,6 @@ export function engineChecks(ctx: EngineReads) {
 					const request = { sourceId };
 					const result = await read(checkId, request, signal, { expectedPolicy: scope, assessmentPolicy: scope });
 					if (result.records.some((record) => record.error)) {
-						// A record that could not be read leaves the scan where it was: a later check reads it again.
 						await inCheck(checkId, (sql) =>
 							sql.query(
 								`UPDATE nudge_sources s SET ${RESTORED_SCAN},next_poll=${backoff("failures")},failures=failures+1
@@ -417,7 +402,6 @@ export function engineChecks(ctx: EngineReads) {
 					available: record.available,
 				})),
 			);
-			// A change to a record an open matter cites always goes to the observer.
 			const affected = await database.account(accountId, (sql) =>
 				sql.query(
 					`SELECT 1 FROM nudge_matters i CROSS JOIN LATERAL jsonb_array_elements(i.sources) r

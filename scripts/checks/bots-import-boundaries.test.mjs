@@ -1,6 +1,3 @@
-// Holds the KnightCode Bots server packages to their layering. Walks every tracked source file of those packages, reads
-// its imports, and fails on any that crosses a boundary. There are no exceptions: a violation is fixed, not recorded.
-// Run: node --test scripts/checks/bots-import-boundaries.test.mjs
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -14,7 +11,6 @@ const SOURCE = /\.(?:[cm]?[jt]sx?)$/;
 const MAX_FILES_PER_FOLDER = 40;
 const MAX_LINES_PER_FILE = 1000;
 
-/** The workspace packages the rules know, by import name. */
 const PACKAGES = {
 	"@bots/protocol": "packages/protocol",
 	"@bots/core": "packages/core",
@@ -26,7 +22,6 @@ const PACKAGES = {
 	"@bots/worker": "apps/worker",
 };
 
-/** The shared libraries @bots/core may import at runtime, through their portable entry points only. */
 const ENGINE_LIBRARIES = [
 	"@knightcode/durable",
 	"@knightcode/chord",
@@ -34,10 +29,8 @@ const ENGINE_LIBRARIES = [
 	"@knightcode/mcp",
 	"@knightcode/env",
 ];
-/** An entry point that only works on one runtime: `.../node`, `.../bun`, `.../cloudflare`, or a path under one. */
 const RUNTIME_SPECIFIC_ENTRY = /\/(?:node|bun|cloudflare)(?:\/|$)/;
 
-/** Code these rules cover; everything else in the repository is out of scope. */
 const SCOPE = [
 	"packages/protocol/src",
 	"packages/core/src",
@@ -61,7 +54,6 @@ const isBuiltin = (specifier) => specifier.startsWith("node:") || builtinModules
 const isWorkspace = (specifier) => specifier.startsWith("@knightcode/") || specifier.startsWith("@bots/");
 const isVendor = (specifier) => !specifier.startsWith(".") && !isBuiltin(specifier) && !isWorkspace(specifier);
 
-/** Which workspace packages each package may import, and whether only as types. `runtime: false` means types only. */
 const MAY_IMPORT = {
 	"packages/protocol": { "@knightcode/schema": true, "@knightcode/chord": true },
 	"packages/core": {
@@ -71,12 +63,9 @@ const MAY_IMPORT = {
 		...Object.fromEntries(ENGINE_LIBRARIES.map((name) => [name, true])),
 	},
 	"packages/ports": { "@bots/protocol": true },
-	// The per-bot harness storage (src/harness-storage.ts) opens durable's Postgres storage: that entry point only.
 	"packages/db": { "@bots/protocol": true, "@bots/ports": false, "@knightcode/durable": true },
 };
-/** Packages that may import any workspace package. */
 const ANYTHING = new Set(["packages/adapters", "apps/api", "apps/worker", "infra"]);
-/** Vendor packages allowed outside `adapters/src/providers/`: runtimes and drivers, not vendor SDKs. */
 const VENDOR_ALLOWED_OUTSIDE_PROVIDERS = {
 	"packages/protocol": ["typebox"],
 	"packages/db": ["pg", "@prisma/adapter-pg", "@prisma/client"],
@@ -84,12 +73,8 @@ const VENDOR_ALLOWED_OUTSIDE_PROVIDERS = {
 	"apps/worker": ["hono", "@hono/node-server", "pg"],
 	infra: [],
 };
-/** Vendor packages @bots/adapters may use in its shared code (outside providers/): drivers, the HTTP client, and the
- * chart renderer and YAML parser (no service behind them). */
 const ADAPTERS_SHARED_VENDORS = ["pg", "undici", "@resvg/resvg-wasm", "yaml"];
 
-// One left-to-right scan: comments and strings are consumed as they are met, so "import" inside them is never read
-// as code.
 const TOKEN = new RegExp(
 	[
 		String.raw`\/\/[^\n]*`,
@@ -103,12 +88,10 @@ const TOKEN = new RegExp(
 	"g",
 );
 
-/** Every import, re-export, import() and require() in a source text. `type` is true for a type-only one. */
 export function extractImports(source) {
 	const imports = [];
 	for (const match of source.matchAll(TOKEN)) {
 		if (match[3]) {
-			// `import { type A, type B } from "x"` is type-only too: every specifier is a type.
 			const braces = /\{([^}]*)\}/.exec(match[0])?.[1];
 			const allTypes =
 				braces !== undefined &&
@@ -129,7 +112,6 @@ export function extractImports(source) {
 	return imports;
 }
 
-/** The rules: each gets the importing file, its package and one import, and answers with a reason or nothing. */
 function violationOf(file, pkg, { specifier, type }) {
 	const test = isTestCode(file);
 	if (pkg !== "infra" && pkg !== "apps/api" && pkg !== "apps/worker" && /process\.env/.test("")) return undefined;
@@ -165,10 +147,8 @@ function violationOf(file, pkg, { specifier, type }) {
 		: `vendor SDK ${vendor} outside adapters/src/providers/`;
 }
 
-/** A provider folder imports no other provider's folder. */
 function crossProviderViolation(file, specifier) {
 	const own = /^packages\/adapters\/src\/providers\/([^/]+\/[^/]+)\//.exec(file)?.[1];
-	// Only provider code is bound by this; composition roots import whichever providers they pick.
 	if (!own) return undefined;
 	const target =
 		/^@bots\/adapters\/providers\/([^/]+\/[^/]+)/.exec(specifier)?.[1] ?? relativeProvider(file, specifier);
@@ -183,7 +163,6 @@ function relativeProvider(file, specifier) {
 	return /^packages\/adapters\/src\/providers\/([^/]+\/[^/]+)/.exec(resolved)?.[1];
 }
 
-/** Every rule over a set of files: { file, specifier, reason }[]. `sources` maps a file to its text. */
 export function findViolations(sources) {
 	const found = [];
 	for (const [file, text] of Object.entries(sources)) {
@@ -193,7 +172,6 @@ export function findViolations(sources) {
 			const reason = violationOf(file, pkg, imported) ?? crossProviderViolation(file, imported.specifier);
 			if (reason) found.push({ file, specifier: imported.specifier, reason });
 		}
-		// Only the composition root reads the environment; core, ports, adapters and db never do.
 		const readsEnv = /\bprocess\.env\b/.test(stripCommentsAndStrings(text));
 		if (readsEnv && !isTestCode(file) && !/\/(?:composition|main|migrate)\.ts$/.test(file))
 			found.push({
@@ -237,7 +215,6 @@ test("the Bots server packages keep their layering", () => {
 	);
 });
 
-// The rules themselves, on made-up files.
 const rule = (file, text) => findViolations({ [file]: text }).map((violation) => violation.reason);
 
 test("@bots/core may import the engine libraries at runtime, through portable entry points only", () => {

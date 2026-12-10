@@ -1,5 +1,3 @@
-/* The Computer tab, measured from the reference. */
-
 .kb-computer {
 	display: flex;
 	flex-direction: column;
@@ -21,7 +19,6 @@
 	line-height: var(--kb-line-height-xs);
 }
 
-/* The screen frame, 16:10 */
 .kb-screen {
 	position: relative;
 	width: 100%;
@@ -108,7 +105,6 @@
 	transform: scale(0.94);
 }
 
-/* Our tools under the caption (the reference has none): terminal, files, maintenance, and their docks. */
 .kb-computer__tools {
 	display: flex;
 	justify-content: center;
@@ -279,11 +275,6 @@
 	font-size: var(--kb-font-size-xs);
 }
 
-/*
- * The frame in the pane: asleep it shows the bot's mark (gray) and "Computer is asleep"; awake the live screen sits
- * at 75% of the frame (the reference's 1440x900 desktop in its 1920x1200 viewer) on a darker frame. The whole frame
- * is one button: Wake computer, or Open computer (an "Open" pill on hover).
- */
 .kb-computer__preview .kb-screen[data-live] {
 	background-color: var(--kb-color-screen-awake);
 }
@@ -295,11 +286,6 @@
 	background-color: transparent;
 }
 
-/*
- * The tab's one screen, over whichever frame shows it (ComputerPane's ScreenLayer sets its box): the frame draws the
- * background and edge, the layer the screen and what lies over it. Above the pane (and the phone's pane) but below the
- * phone's sidebar and scrim, menus and dialogs; over the full view, below its secret field.
- */
 .kb-screen-layer {
 	position: fixed;
 	z-index: 21;
@@ -325,7 +311,6 @@
 	display: contents;
 }
 
-/* The stage over the frame while it is not the live screen: the mark above the middle, the words below it. */
 .kb-stage {
 	position: absolute;
 	inset: 0;
@@ -346,7 +331,6 @@
 	height: 32px;
 	margin-left: -16px;
 }
-/* Asleep: the mark breathes and three z's drift up from its top right. */
 .kb-stage__mark {
 	display: inline-flex;
 	will-change: transform, opacity;
@@ -532,7 +516,6 @@
 	opacity: 1;
 }
 
-/* The bot's pointer over the live screen. */
 .kb-computer__cursor-box {
 	position: absolute;
 }
@@ -594,7 +577,6 @@
 	}
 }
 
-/* Recording a task, as the pane shows it: a red frame, the elapsed time, Stop & save. */
 .kb-computer__recording {
 	position: absolute;
 	z-index: 3;
@@ -627,7 +609,6 @@
 	left: 50%;
 	transform: translateX(-50%);
 }
-/* The reference's small primary button: 24px, 12/16. */
 .kb-computer__rec-stop .kb-computer-full__take {
 	height: 24px;
 	font-size: var(--kb-font-size-xs);
@@ -635,15 +616,10 @@
 	letter-spacing: 0.01em;
 }
 
-/*
- * The full view: it covers the window and stays dark in both themes; a 44px top bar with Exit fullscreen, the screen
- * frame as large as fits at 16:10 over a 52px row holding the Watching / Take control bar, which follows the theme.
- */
 .kb-computer-full {
 	position: fixed;
 	z-index: 40;
 	inset: 0;
-	/* Set while a phone's keyboard is up (ComputerPane's FullView). */
 	bottom: var(--kb-keyboard-inset, 0px);
 	display: flex;
 	flex-direction: column;
@@ -723,7 +699,6 @@
 	background-color: transparent;
 	box-shadow: none;
 }
-/* Pressing the screen while only watching: caught here, since the screen itself takes no input then. */
 .kb-computer-full__press {
 	position: absolute;
 	z-index: 2;
@@ -736,7 +711,6 @@
 	border: 2px solid rgb(170, 18, 46);
 	pointer-events: none;
 }
-/* The line in place of the screen (starting, saving, failed), white on the dark window. */
 .kb-computer-full__placeholder,
 .kb-computer-full__connecting {
 	--kb-color-text: rgb(245, 245, 245);
@@ -852,7 +826,6 @@
 	background-color: var(--kb-color-fill-active);
 	color: var(--kb-color-text);
 }
-/* The top bar's I'm done (a takeover with no screen up yet): white on the dark window in both themes. */
 .kb-computer-full__done {
 	background-color: rgb(253, 253, 253);
 	color: rgb(20, 20, 20);
@@ -860,7 +833,6 @@
 .kb-computer-full__done:hover {
 	background-color: rgb(255, 255, 255);
 }
-/* Pressing the screen while watching: Take control glows twice. */
 .kb-computer-full__offer {
 	position: relative;
 	display: inline-flex;
@@ -900,10 +872,6 @@
 		transform: scale(1.06, 1.2);
 	}
 }
-/*
- * The secret field floats over the stage's bottom right while the user has control, clear of the teach bar, and
- * above the screen's layer.
- */
 .kb-computer-full__docks {
 	position: fixed;
 	z-index: 42;
@@ -919,7 +887,6 @@
 	box-shadow: var(--kb-shadow-card);
 }
 
-/* Teach a task: the banner before recording and the bar while recording, at the top of the full view. */
 .kb-teach-banner,
 .kb-teach-recording__bar {
 	display: flex;
@@ -1029,8 +996,6 @@
 	}
 }
 
-/* Touch screens and phone widths: the tools spread out so each 28px button can take a 44px target without
-   touching the next. */
 @media (pointer: coarse), (width <= 639px) {
 	.kb-computer__tools {
 		gap: var(--kb-space-16);
@@ -1045,7 +1010,6 @@
 	}
 }
 
-/* The bot records its tab: a red dot, the time so far, and Stop. */
 .kb-tab-recording {
 	display: flex;
 	align-items: center;
@@ -1084,7 +1048,6 @@
 	gap: var(--kb-space-6);
 }
 
-/* Pointing something out: the screen is a target, and the card sits at the spot. */
 .kb-point__target {
 	position: absolute;
 	z-index: 3;
@@ -1138,11 +1101,6 @@
 	gap: var(--kb-space-8);
 }
 
-/*
- * Who has the bot's screen, drawn over the screen's box (AgentLayer): a WebGL canvas (agent-effect.ts). Where WebGL is
- * missing, a CSS stand-in: an edge glow and a dark wash from the bottom while the bot is in control, a thin line while
- * the owner is, an amber edge that breathes while the bot asks. Every change takes the reference's 700 ms on its curve.
- */
 .kb-agent {
 	--kb-agent-rgb: 8, 128, 247;
 	--kb-agent-ease: cubic-bezier(0.34, 0.69, 0.1, 1);
@@ -1214,7 +1172,6 @@
 	animation: kb-agent-breathe 2.4s ease-in-out infinite;
 }
 
-/* What the bot is doing, in a pill by its pointer's tail. */
 .kb-bot-cursor__label {
 	position: absolute;
 	top: 0;
@@ -1268,7 +1225,6 @@
 	}
 }
 
-/* "In control": a dot that pulses outward, in the agent's blue. */
 .kb-agent-dot {
 	position: relative;
 	flex: none;
@@ -1294,7 +1250,6 @@
 	}
 }
 
-/* The full view's bar, per mode: a reason line under the words, and × to stop the bot. */
 .kb-computer-full__words {
 	display: flex;
 	flex-direction: column;
@@ -1319,8 +1274,6 @@
 .kb-computer-full__state[data-mode="asking"] svg {
 	color: rgb(232, 150, 20);
 }
-/* The bar is a dark glass pill in both themes, over the screen it sits under: a mark, whose screen it is with who has
-   it under it in the mode's colour, then the action and Stop. */
 .kb-computer-full__control {
 	gap: var(--kb-space-12);
 	height: 56px;
@@ -1465,7 +1418,6 @@
 	cursor: pointer;
 }
 
-/* The pane's frame while the bot works its screen or asks for the owner: a small pill at its foot. */
 .kb-pane-control {
 	position: absolute;
 	bottom: 6%;

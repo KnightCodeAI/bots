@@ -1,4 +1,3 @@
-// Keyboard shortcuts, opened from the search palette's Help row.
 import { Button } from "../primitives/Button.tsx";
 import { Dialog } from "../primitives/Dialog.tsx";
 

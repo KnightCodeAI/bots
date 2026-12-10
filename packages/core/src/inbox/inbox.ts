@@ -1,11 +1,6 @@
-// The inbox: one list across all of the user's bots of everything waiting on them (approvals, questions, takeover
-// requests, results marked for review, failed runs, suggestions) plus tasks. Items link to their place in the chat and
-// can be pinned, marked done or marked read. Answering a card in chat clears its item. Items and tasks are
-// `inbox_items` and `inbox_tasks` rows in the account's scope.
 import type { InboxItem, InboxKind, Task } from "@bots/protocol";
 import type { Sql } from "@bots/ports";
 
-/** An approval card stays answerable for a day; its inbox item closes then. */
 export const APPROVAL_TTL_MS = 24 * 60 * 60_000;
 
 type ItemRow = {
@@ -56,10 +51,8 @@ const toTask = (row: TaskRow): Task => ({
 	createdAt: Number(row.created_at),
 });
 
-/** The kinds a bot cannot go on without: while one is open, the bot waits on the owner. */
 const WAITING_KINDS = "('approval', 'question', 'takeover')";
 
-/** What an item names when it is added. */
 export interface InboxInput {
 	kind: InboxKind;
 	botId: string;
@@ -69,7 +62,6 @@ export interface InboxInput {
 	approvalId?: string;
 }
 
-/** The account's inbox and tasks. */
 export class Inbox {
 	readonly #sql: Sql;
 	readonly #accountId: string;
@@ -79,7 +71,6 @@ export class Inbox {
 		this.#accountId = accountId;
 	}
 
-	/** Adds an item; an approval's item is added once however often its card is announced. */
 	async add(item: InboxInput): Promise<InboxItem> {
 		const id = `inbox_${crypto.randomUUID()}`;
 		await this.#sql.query(
@@ -103,7 +94,6 @@ export class Inbox {
 		return toItem(rows[0]!);
 	}
 
-	/** An approval no one answered within its lifetime can no longer be answered: it is not waiting on the owner. */
 	async #closeExpired(now = Date.now()): Promise<void> {
 		await this.#sql.query(
 			"UPDATE inbox_items SET done = true WHERE kind = 'approval' AND NOT done AND created_at < $1",
@@ -111,7 +101,6 @@ export class Inbox {
 		);
 	}
 
-	/** Open items, pinned first, newest first; done items only when asked for. */
 	async list(options: { includeDone?: boolean } = {}): Promise<InboxItem[]> {
 		await this.#closeExpired();
 		const { rows } = await this.#sql.query<ItemRow>(
@@ -120,13 +109,11 @@ export class Inbox {
 		return rows.map(toItem);
 	}
 
-	/** One item, done or not. */
 	async get(id: string): Promise<InboxItem | undefined> {
 		const { rows } = await this.#sql.query<ItemRow>("SELECT * FROM inbox_items WHERE id = $1", [id]);
 		return rows[0] ? toItem(rows[0]) : undefined;
 	}
 
-	/** Answering a card anywhere (chat, inbox, phone) clears its item; returns the bots whose items it cleared. */
 	async resolveApproval(approvalId: string): Promise<string[]> {
 		const { rows } = await this.#sql.query<{ bot_id: string }>(
 			"UPDATE inbox_items SET done = true, read = true WHERE approval_id = $1 AND NOT done RETURNING bot_id",
@@ -135,7 +122,6 @@ export class Inbox {
 		return rows.map((row) => row.bot_id);
 	}
 
-	/** The same for a card that is not an approval (a question, a takeover request, a suggestion). */
 	async resolveEntry(entryId: string): Promise<string[]> {
 		const { rows } = await this.#sql.query<{ bot_id: string }>(
 			"UPDATE inbox_items SET done = true, read = true WHERE entry_id = $1 AND NOT done RETURNING bot_id",
@@ -144,7 +130,6 @@ export class Inbox {
 		return rows.map((row) => row.bot_id);
 	}
 
-	/** Bots with an open approval, question or takeover request: they wait on the owner. */
 	async waiting(): Promise<Set<string>> {
 		await this.#closeExpired();
 		const { rows } = await this.#sql.query<{ bot_id: string }>(
@@ -153,7 +138,6 @@ export class Inbox {
 		return new Set(rows.map((row) => row.bot_id));
 	}
 
-	/** Pins, marks done or marks read; the item as it now is, or undefined when there is none. */
 	async mark(id: string, patch: { pinned?: boolean; done?: boolean; read?: boolean }): Promise<InboxItem | undefined> {
 		const { rows } = await this.#sql.query<ItemRow>(
 			"UPDATE inbox_items SET pinned = COALESCE($2, pinned), done = COALESCE($3, done), read = COALESCE($4, read) WHERE id = $1 RETURNING *",
@@ -162,13 +146,11 @@ export class Inbox {
 		return rows[0] ? toItem(rows[0]) : undefined;
 	}
 
-	/** Marks every unread item read at once; the items it changed. */
 	async markAllRead(): Promise<InboxItem[]> {
 		const { rows } = await this.#sql.query<ItemRow>("UPDATE inbox_items SET read = true WHERE NOT read RETURNING *");
 		return rows.map(toItem);
 	}
 
-	/** Items created since `since` (the catch-up reads them). */
 	async since(since: number): Promise<InboxItem[]> {
 		const { rows } = await this.#sql.query<ItemRow>(
 			"SELECT * FROM inbox_items WHERE created_at > $1 ORDER BY created_at",
@@ -176,8 +158,6 @@ export class Inbox {
 		);
 		return rows.map(toItem);
 	}
-
-	// ─── Tasks ────────────────────────────────────────────────────────────────
 
 	async addTask(task: { title: string; ownerBotId?: string; due?: number; source: Task["source"] }): Promise<Task> {
 		const { rows } = await this.#sql.query<TaskRow>(
@@ -202,7 +182,6 @@ export class Inbox {
 		return rows.map(toTask);
 	}
 
-	/** Changes a task's title, status or due date; the task as it now is, or undefined when there is none. */
 	async updateTask(
 		id: string,
 		patch: { title?: string; status?: Task["status"]; due?: number },
@@ -215,7 +194,6 @@ export class Inbox {
 	}
 }
 
-/** How many open approvals (still answerable), questions and takeover requests of the bot wait on the owner. */
 export async function botWaitingCount(sql: Sql, botId: string, now = Date.now()): Promise<number> {
 	const { rows } = await sql.query<{ count: string }>(
 		`SELECT count(*) AS count FROM inbox_items WHERE bot_id = $1 AND NOT done AND kind IN ${WAITING_KINDS}
@@ -225,7 +203,6 @@ export async function botWaitingCount(sql: Sql, botId: string, now = Date.now())
 	return Number(rows[0]?.count ?? 0);
 }
 
-/** Whether the bot has an open approval (still answerable), question or takeover request: it waits on the owner. */
 export async function botWaits(sql: Sql, botId: string, now = Date.now()): Promise<boolean> {
 	const { rows } = await sql.query(
 		`SELECT 1 FROM inbox_items WHERE bot_id = $1 AND NOT done AND kind IN ${WAITING_KINDS}

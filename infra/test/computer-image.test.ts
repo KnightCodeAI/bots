@@ -1,5 +1,3 @@
-// The computer image's own rules, the same on every provider: how each bot's Chrome starts, and the egress guard and
-// hosts block the image installs.
 import { hostsBlock, netguardConfig } from "@bots/core/computers";
 import { expect, it } from "vitest";
 import { chromeFlags } from "../../apps/computer/desktop/chrome-flags.ts";

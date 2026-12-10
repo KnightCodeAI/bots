@@ -1,22 +1,11 @@
-// The owner's own screen through the KnightCode desktop app: my_screen shows it, my_screen_act clicks, types, presses
-// keys and scrolls on it, then shows it again. Both run as commands through the desktop's command link (the same one
-// run_on_my_computer uses), so the desktop asks the owner before the first one of a session and needs no new build:
-// each call is one PowerShell script, sent encoded so nothing in it is read by the shell. Windows only for now; on
-// another system the tools say so. Coordinates are the screenshot's pixels; the script scales them to the screen.
-// Before each step the script looks at the app it would land in (the window under a click or scroll, the app in front
-// for typing and keys) and stops in front of a terminal or script host, system settings or a security prompt, a
-// password manager, or the KnightCode app itself, where a bot could answer its own requests; and in front of any app
-// the owner listed in Settings, read again before each step.
 import type { ExecResult } from "@bots/core/desktop";
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import { arr, bool, lit, num, obj, opt, str, union } from "@knightcode/schema";
 
-/** The widest screenshot sent to the model; a wider screen is scaled down, and clicks scaled back up. */
 const SHOT_WIDTH = 1366;
 const ACTIONS_MAX = 20;
 const TYPED_MAX = 1_000;
 
-/** Apps a bot's steps stop in front of, by Windows process name (lower case), and what each is. */
 export const KEPT_OUT_APPS: readonly (readonly [RegExp, string])[] = [
 	[/^(knightcode|electron)$/, "the KnightCode app"],
 	[
@@ -35,10 +24,6 @@ export const KEPT_OUT_APPS: readonly (readonly [RegExp, string])[] = [
 	[/^(ledger live|exodus|electrum.*|trezor suite|.*wallet.*)$/, "a crypto wallet"],
 ];
 
-/**
- * Apps a bot may look at and scroll on the owner's screen but not click, type or press keys in: a click or a keystroke
- * there could open any site signed in as the owner, or run a command.
- */
 export const VIEW_ONLY_APPS: readonly (readonly [RegExp, string])[] = [
 	[
 		/^(chrome|msedge|firefox|brave|opera|vivaldi|arc|librewolf|zen|chromium|iexplore|waterfox|thorium)$/,
@@ -50,10 +35,8 @@ export const VIEW_ONLY_APPS: readonly (readonly [RegExp, string])[] = [
 	],
 ];
 
-/** What an app the owner listed is called when a step stops in front of it. */
 export const OWNER_KEPT_OUT = "an app the owner keeps bots out of";
 
-/** What `process` is when a bot's steps stop in front of it (`own`: the owner's list); undefined for any other app. */
 export function keptOutApp(process: string, own: readonly string[] = []): string | undefined {
 	const name = process.trim().toLowerCase();
 	return (
@@ -61,13 +44,11 @@ export function keptOutApp(process: string, own: readonly string[] = []): string
 	);
 }
 
-/** What `process` is when a bot may only look at it (VIEW_ONLY_APPS); undefined for any other app. */
 export function viewOnlyApp(process: string): string | undefined {
 	const name = process.trim().toLowerCase();
 	return VIEW_ONLY_APPS.find(([pattern]) => pattern.test(name))?.[1];
 }
 
-/** One step on the owner's screen. */
 export type ScreenAction =
 	| { kind: "click"; x: number; y: number; button?: "left" | "right"; double?: boolean }
 	| { kind: "type"; text: string }
@@ -75,10 +56,6 @@ export type ScreenAction =
 	| { kind: "scroll"; x: number; y: number; amount: number }
 	| { kind: "wait"; ms: number };
 
-/**
- * The two tools; `exec` runs a command on the owner's computer in `session`, and `keptOut` reads the apps the owner
- * keeps bots out of (process names, as the account holds them).
- */
 export function myScreenTools(
 	exec: (session: string, command: string) => Promise<ExecResult>,
 	keptOut: () => Promise<readonly string[]> = async () => [],
@@ -99,11 +76,9 @@ export function myScreenTools(
 		if (typeof system !== "boolean") return said(system.error, true);
 		if (!system) return said("Using the screen works on Windows computers for now; here use run_on_my_computer.", true);
 		const result = await exec(session, powershell(`${prelude}\n${SHOT}`, await keptOut()));
-		// A step that stopped in front of a kept-out app says so, whichever way the shell reported it.
 		const stopped = /STOPPED: ([^\r\n]*)/.exec(result.ok ? result.output : result.error);
 		if (stopped) return said(stopped[1]!, true);
 		if (!result.ok) return said(result.error, true);
-		// stderr follows stdout in the output, so the size line is found, not assumed to be last.
 		const lines = result.output.split(/\r?\n/);
 		const at = lines.findIndex((line) => /^\d+x\d+ \d+x\d+$/.test(line.trim()));
 		const size = at >= 0 ? lines[at]!.trim() : undefined;
@@ -167,22 +142,15 @@ const said = (text: string, isError = false) => ({
 	...(isError ? { isError: true } : {}),
 });
 
-/** A PowerShell script as one command: encoded (UTF-16LE base64), so cmd reads none of it. */
 function powershell(script: string, own: readonly string[]): string {
 	const encoded = Buffer.from(`${setup(own)}\n${script}`, "utf16le").toString("base64");
 	return `powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand ${encoded}`;
 }
 
-/** A PowerShell single-quoted string. */
 const quoted = (text: string) => `'${text.replace(/'/g, "''")}'`;
 
-/** A regular expression that matches `name` exactly. */
 const exactly = (name: string) => `^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`;
 
-/**
- * Real screen pixels (not DPI-scaled ones), the screen's size, the screenshot's scale, and the kept-out apps check:
- * the built-in ones, then the owner's (`own`).
- */
 const setup = (own: readonly string[]) => `$ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -212,7 +180,6 @@ function Check($name, $look) { foreach ($k in $Kept) { if ($name -match $k[0]) {
 function Guard { Check (AppOf ([KC.U]::GetForegroundWindow())) $false }
 function GuardAt($x, $y, $look = $false) { $p = New-Object 'KC.U+P'; $p.X = [int]($b.X + $x / $s); $p.Y = [int]($b.Y + $y / $s); Check (AppOf ([KC.U]::GetAncestor([KC.U]::WindowFromPoint($p), 2))) $look }`;
 
-/** The screen as a JPEG at most SHOT_WIDTH wide: "<screen> <image>" sizes, then the base64. */
 const SHOT = `Start-Sleep -Milliseconds 300
 $full = New-Object System.Drawing.Bitmap $b.Width, $b.Height
 $g = [System.Drawing.Graphics]::FromImage($full)
@@ -242,18 +209,14 @@ const KEYS: Record<string, string> = {
 };
 const MODIFIERS = { ctrl: "^", shift: "+", alt: "%" } as const;
 
-/** Text for SendKeys: its special characters braced, so they are typed as they are. */
 const sendKeysText = (text: string) =>
 	text.replace(/[+^%~(){}[\]]/g, (char) => `{${char}}`).replace(/\r?\n/g, "{ENTER}");
 
-/** The steps as PowerShell lines; throws, saying what is wrong, for a step that cannot be done. */
 export function actScript(actions: readonly ScreenAction[]): string {
 	if (actions.length === 0 || actions.length > ACTIONS_MAX) throw new Error(`Give 1 to ${ACTIONS_MAX} steps.`);
-	// A scroll only looks: it may land in a view-only app; a click may not.
 	const point = (action: { x?: number; y?: number }, look = false) => {
 		if (!Number.isFinite(action.x) || !Number.isFinite(action.y)) throw new Error("A click or scroll needs x and y.");
 		const at = `${Math.round(action.x!)} ${Math.round(action.y!)}`;
-		// The window under the point is the one the click or scroll lands in.
 		return `GuardAt ${at}${look ? " $true" : ""}; At ${at}`;
 	};
 	const lines: string[] = [];
@@ -278,7 +241,6 @@ export function actScript(actions: readonly ScreenAction[]): string {
 					KEYS[name] ??
 					(/^f([1-9]|1[0-2])$/.test(name) ? `{${name.toUpperCase()}}` : /^[a-z0-9]$/.test(name) ? name : undefined);
 				if (!code) throw new Error(`${action.key} is not a key these steps press.`);
-				// Ctrl+Esc opens Start and Ctrl+Shift+Esc Task Manager: Windows' own tools, which bots stay out of.
 				if (name === "escape" && action.modifiers?.includes("ctrl"))
 					throw new Error("That shortcut opens Windows' own tools; ask the owner to do that step.");
 				const held = (action.modifiers ?? []).map((modifier) => MODIFIERS[modifier]).join("");

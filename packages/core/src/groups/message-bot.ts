@@ -1,14 +1,8 @@
-// Bot-to-bot messages: message_bot sends a request, question, status or result to another of the same user's bots,
-// asynchronously. Each message has an id (a retried delivery is dropped), messages are capped at 8,000 characters, and
-// a chain of bot messages stops after 6 hops, when the bot reports to the user instead. A message from a person starts
-// a new chain. The message wakes the other bot, and its answer to anything but a result goes back automatically unless
-// it sent one or answered PASS. `hop` may be read asynchronously, since it is kept in the database.
 import { defineTool } from "@knightcode/durable";
 import { arr, lit, obj, opt, str, union } from "@knightcode/schema";
 
 export const MESSAGE_MAX = 8_000;
 export const MAX_HOPS = 6;
-/** Files sent with one message, by path on the sender's computer. */
 export const MESSAGE_FILES_MAX = 5;
 
 export type Intent = "request" | "question" | "status" | "result";
@@ -20,16 +14,12 @@ export interface BotMessage {
 	toBot: string;
 	text: string;
 	intent: Intent;
-	/** 1 for a message a person's run sent; each bot-started run's messages are one more. */
 	hop: number;
-	/** The message this answers (results). */
 	replyTo?: string;
-	/** Files sent along: copies in the owner's Library, ids the recipient reads them back by. */
 	files?: { id: string; name: string; size: number }[];
 }
 
 export interface Directory {
-	/** The same user's other bots, with their "what I'm for" lines. */
 	bots(): Promise<{ id: string; name: string; purpose: string }[]>;
 }
 
@@ -37,14 +27,12 @@ export type SendResult = { ok: true; id: string } | { ok: false; reason: string 
 
 export interface MessageDeps {
 	directory: Directory;
-	/** The hop of the current run's chain: 0 in a run a person started. */
 	hop(): number | Promise<number>;
 	send(
 		message: Omit<BotMessage, "id" | "fromBot" | "fromName" | "hop" | "files"> & { paths?: string[] },
 	): Promise<SendResult>;
 }
 
-/** The hop a message from this run carries, or the refusal once the chain is at its limit. */
 export function nextHop(currentHop: number): { ok: true; hop: number } | { ok: false; reason: string } {
 	const hop = currentHop + 1;
 	if (hop > MAX_HOPS)
@@ -60,10 +48,6 @@ const text = (value: string, isError = false) => ({
 	...(isError ? { isError } : {}),
 });
 
-/**
- * The team section of a bot's prompt: the owner's other bots by name, with what each is for, so a bot can hand work
- * to the right one with message_bot without guessing names. None: no section.
- */
 export function teamText(bots: readonly { name: string; purpose: string }[]): string | undefined {
 	if (bots.length === 0) return undefined;
 	return [

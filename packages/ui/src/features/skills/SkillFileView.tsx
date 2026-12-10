@@ -1,5 +1,3 @@
-// One file of a skill, over its editor: text to read and change, an image to look at, anything else to download. A new
-// text file starts here too, with its path to fill in. Changes are kept with the skill's other edits until it is saved.
 import type { SkillFileUpload } from "@bots/protocol";
 import { Download } from "../../primitives/icons/index.ts";
 import { useMemo, useState } from "react";
@@ -18,7 +16,6 @@ import {
 import { usePromise, useDerivedState } from "../../framework/hooks.ts";
 import { delay } from "../../framework/time.ts";
 
-/** What the view shows: the bytes when they are here, else how to fetch them. */
 export type FileSource = { upload: SkillFileUpload } | { load: () => Promise<{ text?: string; base64?: string }> };
 
 export function SkillFileView({
@@ -29,11 +26,9 @@ export function SkillFileView({
 	onSave,
 	onClose,
 }: {
-	/** Undefined for a new text file. */
 	path?: string;
 	source?: FileSource;
 	readOnly: boolean;
-	/** Paths the skill already has: a new file may not take one. */
 	taken: readonly string[];
 	onSave: (upload: SkillFileUpload) => void;
 	onClose: () => void;
@@ -64,7 +59,6 @@ export function SkillFileView({
 	const shownPath = isNew ? name.trim() : path;
 	const look = lookOf(shownPath);
 	const isText = bytes !== undefined && original !== undefined && look !== "image";
-	// Made and revoked with one load, so a remount (React's strict mode) never shows a revoked address.
 	const image = usePromise(
 		async (signal) => {
 			const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: imageType(shownPath) }));

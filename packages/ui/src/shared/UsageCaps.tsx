@@ -1,5 +1,3 @@
-// A bot's usage caps as four fields (its settings use CapFields), and the check that turns typed caps into limits
-// (the Usage page's Model use editor shares it).
 import type { CapLimits } from "@bots/protocol";
 import { useState } from "react";
 import { Input } from "../primitives/Input.tsx";
@@ -16,7 +14,6 @@ type Draft = Record<(typeof FIELDS)[number]["field"], string>;
 const draftOf = (limits: CapLimits | undefined): Draft =>
 	Object.fromEntries(FIELDS.map(({ field }) => [field, limits?.[field] ? String(limits[field]) : ""])) as Draft;
 
-/** The limits a draft holds, or undefined when one is not a cap: empty is none, dollars 0 or more, tokens whole. */
 export function limitsOf(draft: Draft): CapLimits | undefined {
 	const limits: CapLimits = {};
 	for (const { field, unit } of FIELDS) {
@@ -29,7 +26,6 @@ export function limitsOf(draft: Draft): CapLimits | undefined {
 	return limits;
 }
 
-/** Four fields for one set of caps; each saves when it loses focus or on Enter. */
 export function CapFields({
 	limits,
 	onSave,

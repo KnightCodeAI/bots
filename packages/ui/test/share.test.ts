@@ -1,4 +1,3 @@
-// Text shared to the app from another app: one text from its parts, handed to the picked bot once.
 import { describe, expect, it } from "vitest";
 import { onShareSent, sharedText, takeDraftFor } from "../src/framework/share.ts";
 

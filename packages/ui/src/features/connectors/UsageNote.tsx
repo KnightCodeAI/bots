@@ -1,9 +1,7 @@
-// A connector's usage note: a short instruction (at most 500 characters) the bot always follows with that app.
 import { Textarea } from "../../primitives/Input.tsx";
 
 export const USAGE_NOTE_MAX = 500;
 
-/** The field, with a count and an error past the limit. */
 export function UsageNote({
 	value,
 	onChange,

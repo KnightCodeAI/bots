@@ -1,4 +1,3 @@
-// The fake backend's realtime side: in-memory sockets, thread views with their op logs, and scripted replies.
 import { applyImmutable, type JsonValue, type Op } from "@knightcode/chord/delta";
 import type { ConversationView, Entry } from "../entities.ts";
 import {
@@ -14,20 +13,13 @@ import { type FakeClock, type ReplyStream, streamWords } from "./stream.ts";
 export type ThreadKey = `bot:${string}` | `group:${string}`;
 type Target = { botId: string } | { groupId: string };
 
-/** What the hub needs from the rest of the fake. */
 export interface HubContext {
 	clock: FakeClock;
-	/** Sent in the `ready` frame. */
 	accountId: string;
-	/** The text a bot streams when messaged. */
 	replyFor(botId: string, prompt: string): string;
-	/** Group members in order, the lead and their names, or undefined for an unknown group. */
 	group(groupId: string): { memberIds: string[]; leadId: string; names: Record<string, string> } | undefined;
-	/** A run started or ended on a bot's thread; `prompt` is the message that started it. */
 	onRunState(botId: string, running: boolean, prompt: string): void;
-	/** How long a bot works its computer before it replies to `prompt` (0: it replies at once). */
 	computerTime?(botId: string, prompt: string): number;
-	/** A question card was answered. */
 	onAnswered(entryId: string): void;
 }
 
@@ -38,17 +30,14 @@ interface Thread {
 	view: ConversationView;
 	log: { version: number; ops: Op[] }[];
 	run?: ReplyStream;
-	/** The routine whose conversation the owner last wrote in: the next answer goes there. */
 	routineId?: string;
 }
 
 const OPEN = 1;
 const CLOSED = 3;
 
-// Entries are JSON by construction (no undefined fields), which Chord's op type cannot see.
 const json = (value: Entry | ConversationView | string | boolean): JsonValue => value as unknown as JsonValue;
 
-/** Threads and sockets for one fake backend. */
 export class FakeHub {
 	private readonly ctx: HubContext;
 	private readonly threads = new Map<ThreadKey, Thread>();
@@ -60,7 +49,6 @@ export class FakeHub {
 		for (const [key, view] of Object.entries(views)) this.thread(key as ThreadKey, view);
 	}
 
-	/** Opens a socket that speaks the realtime frames. */
 	connect(): WebSocketLike {
 		const socket = new FakeSocket(
 			this.ctx.clock,
@@ -71,12 +59,10 @@ export class FakeHub {
 		return socket;
 	}
 
-	/** The current view of a thread, creating an empty one for a new bot or group. */
 	view(key: ThreadKey): ConversationView {
 		return this.thread(key).view;
 	}
 
-	/** Applies ops to a thread and sends them to its subscribers. */
 	commit(key: ThreadKey, ops: Op[]): void {
 		const thread = this.thread(key);
 		thread.view = applyImmutable(thread.view, ops);
@@ -86,7 +72,6 @@ export class FakeHub {
 			if (socket.subscribed.has(key)) socket.deliver({ type: "ops", ...thread.target, version: thread.version, ops });
 	}
 
-	/** Patches every card entry, in any thread, that `match` selects. */
 	patchCards(match: (entry: Entry) => boolean, patch: (index: number) => Op[]): void {
 		for (const thread of this.threads.values()) {
 			const ops = thread.view.entries.flatMap((entry, index) => (match(entry) ? patch(index) : []));
@@ -94,7 +79,6 @@ export class FakeHub {
 		}
 	}
 
-	/** Sends an event to every signed-in socket. */
 	emit(event: ServerEvent): void {
 		for (const socket of this.sockets) if (socket.authed) socket.deliver({ type: "event", event });
 	}
@@ -143,7 +127,6 @@ export class FakeHub {
 		else if (frame.type === "unsubscribe") socket.subscribed.delete(key);
 		else if (frame.type === "submit") this.submit(key, frame.text, frame.replyTo, frame.quote, frame.routineId);
 		else if (frame.type === "stop") this.thread(key).run?.stop();
-		// The fake's runs never fail, so it never offers Try again: a retry has nothing to do.
 		else if (frame.type === "answer") this.answer(key, frame.entryId, frame.value);
 		if (frame.type === "submit" || frame.type === "answer") socket.deliver({ type: "ack", requestId: frame.requestId });
 	}
@@ -153,7 +136,6 @@ export class FakeHub {
 		socket.subscribed.add(key);
 		if (since === thread.version) return;
 		const missed = since === undefined ? [] : thread.log.filter((entry) => entry.version > since);
-		// Resume from the op log when it covers the gap; otherwise send a fresh snapshot.
 		if (since !== undefined && missed.length === thread.version - since)
 			for (const entry of missed)
 				socket.deliver({ type: "ops", ...thread.target, version: entry.version, ops: entry.ops });
@@ -172,9 +154,7 @@ export class FakeHub {
 			...(quote ? { quote } : {}),
 			...(routineId ? { routineId } : {}),
 		});
-		// The answer belongs where the owner wrote: the routine's conversation, or the chat.
 		thread.routineId = routineId;
-		// A message sent during a run steers it; the run keeps going.
 		if (thread.run) return;
 		const turns =
 			"botId" in thread.target
@@ -190,7 +170,6 @@ export class FakeHub {
 		const everyone = lower.includes("@everyone");
 		const mentioned = group.memberIds.filter((id) => lower.includes(`@${(group.names[id] ?? id).toLowerCase()}`));
 		const speakers = everyone ? group.memberIds : mentioned.length > 0 ? mentioned : [group.leadId];
-		// With @everyone, every second member has nothing to add and passes, as real group turns allow.
 		return speakers.map((botId, index) => ({ botId, pass: everyone && index % 2 === 1 }));
 	}
 
@@ -247,7 +226,6 @@ export class FakeHub {
 			stop: () => {
 				stopped = true;
 				current?.stop();
-				// Stopped while it works its computer, before any reply: the run ends now.
 				if (working !== undefined) {
 					this.ctx.clock.clearTimeout(working);
 					working = undefined;
@@ -264,7 +242,6 @@ export class FakeHub {
 		else next(0);
 	}
 
-	/** A card the bot posts on its own thread, outside a run (a takeover it asks for); its entry id. */
 	postCard(botId: string, card: Extract<Entry, { kind: "card" }>["card"]): string {
 		const id = this.entryId();
 		this.append(`bot:${botId}`, { kind: "card", id, card, createdAt: this.ctx.clock.now() });
@@ -275,7 +252,6 @@ export class FakeHub {
 		const entries = this.thread(key).view.entries;
 		const index = entries.findIndex((entry) => entry.id === entryId && entry.kind === "card");
 		const card = entries[index]?.kind === "card" ? entries[index].card : undefined;
-		// A takeover's answer: "done" hands the screen back, "skip" declines it.
 		if (card?.type === "takeover") {
 			this.commit(key, [["s", ["entries", index, "card", "state"], value === "skip" ? "skipped" : "released"]]);
 			this.ctx.onAnswered(entryId);
@@ -304,7 +280,6 @@ const isClientFrame = (frame: ClientFrame | ServerFrame): frame is ClientFrame =
 
 type MessageListener = (event: { data: unknown }) => void;
 
-/** One in-memory socket. Server frames arrive on the clock, as they would over a network. */
 class FakeSocket implements WebSocketLike {
 	readyState = OPEN;
 	authed = false;

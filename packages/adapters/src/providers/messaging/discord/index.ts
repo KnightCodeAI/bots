@@ -1,7 +1,3 @@
-// Discord: one KnightCode Bots app for everyone (DISCORD_BOT_TOKEN). Messages arrive over Discord's gateway, a
-// WebSocket one process holds (the others wait on a database lock, so each message is heard once); replies go out
-// through its REST API. A direct message's chat is `dm:<user id>` (its DM channel is kept as the chat's address); a
-// server channel's is its channel id, and there the app answers only when mentioned unless the owner chose Listen.
 import {
 	type ChannelDelivery,
 	type ChannelLink,
@@ -17,14 +13,11 @@ import WebSocket from "ws";
 
 export interface DiscordConfig {
 	token: string;
-	/** Tests and development: the REST API and the gateway's address. */
 	apiUrl?: string;
 	gatewayUrl?: string;
 }
 
-/** Discord's longest message. */
 const LIMIT = 2_000;
-/** GUILDS, GUILD_MESSAGES, DIRECT_MESSAGES, MESSAGE_CONTENT. */
 const INTENTS = (1 << 0) | (1 << 9) | (1 << 12) | (1 << 15);
 
 type DiscordMessage = {
@@ -36,14 +29,9 @@ type DiscordMessage = {
 	mentions?: { id: string }[];
 	referenced_message?: { author?: { id: string } } | null;
 	attachments?: { filename: string; url: string; size?: number; content_type?: string }[];
-	/** IS_VOICE_MESSAGE (1 << 13): a voice message recorded in Discord. */
 	flags?: number;
 };
 
-/**
- * A message's files, on Discord's file host (their addresses are signed, so they need no token); `apiOrigin` is the
- * emulator's in tests.
- */
 function discordFiles(message: DiscordMessage, apiOrigin?: string): InboundAttachment[] {
 	const voice = ((message.flags ?? 0) & (1 << 13)) !== 0;
 	return (message.attachments ?? [])
@@ -70,7 +58,6 @@ export function discord(config: DiscordConfig, database: Database) {
 	const headers = { authorization: `Bot ${config.token}`, "content-type": "application/json" };
 	let self: string | undefined;
 
-	/** The channel to post in: a server channel's own id, or the DM channel of `dm:<user>` (opened when unknown). */
 	const channelOf = async (externalChat: string): Promise<string> => {
 		if (!externalChat.startsWith("dm:")) return externalChat;
 		const kept = await chatAddress<{ channelId?: string }>(database, "discord", externalChat);
@@ -99,7 +86,6 @@ export function discord(config: DiscordConfig, database: Database) {
 			for (const [index, piece] of (message.text.trim() ? splitMarkdown(message.text, LIMIT) : []).entries()) {
 				const response = await post(channel, {
 					content: piece,
-					// Never pings @everyone or roles from a bot's words.
 					allowed_mentions: { parse: [] },
 					...(index === 0 && message.replyTo
 						? { message_reference: { message_id: message.replyTo, fail_if_not_exists: false } }
@@ -130,7 +116,6 @@ export function discord(config: DiscordConfig, database: Database) {
 						() => undefined,
 					);
 			}
-			// A voice note goes as a sound file, which Discord plays in place.
 			let missed = 0;
 			for (const audio of message.audio ?? []) {
 				const form = new FormData();
@@ -154,14 +139,12 @@ export function discord(config: DiscordConfig, database: Database) {
 		},
 	};
 
-	/** One gateway message as a chat app message; undefined for the app's own or another bot's unaddressed ones. */
 	const inbound = (message: DiscordMessage): ChatAppMessage | undefined => {
 		const files = discordFiles(message, config.apiUrl ? new URL(config.apiUrl).origin : undefined);
 		if ((!message.content && !files.length) || message.author.id === self) return undefined;
 		const group = Boolean(message.guild_id);
 		const mentioned =
 			(message.mentions ?? []).some((user) => user.id === self) || message.referenced_message?.author?.id === self;
-		// Other bots are heard in a server channel only when they name this one, so two bots cannot talk forever.
 		if (message.author.bot && !mentioned) return undefined;
 		const dm = `dm:${message.author.id}`;
 		return {
@@ -177,10 +160,6 @@ export function discord(config: DiscordConfig, database: Database) {
 		};
 	};
 
-	/**
-	 * Holds the gateway connection while `holding()` stays true, handing each message to `deliver`; reconnects (resuming
-	 * where Discord allows) until `stop` is called.
-	 */
 	const listen = (deliver: (message: ChatAppMessage) => Promise<void>) => {
 		let socket: WebSocket | undefined;
 		let heartbeat: NodeJS.Timeout | undefined;
@@ -210,7 +189,6 @@ export function discord(config: DiscordConfig, database: Database) {
 					clearInterval(heartbeat);
 					acked = true;
 					heartbeat = setInterval(() => {
-						// No answer to the last heartbeat: the connection is dead; reconnect.
 						if (!acked) return socket?.terminate();
 						acked = false;
 						socket?.send(JSON.stringify({ op: 1, d: sequence }));
@@ -233,7 +211,6 @@ export function discord(config: DiscordConfig, database: Database) {
 				else if (payload.op === 1) socket?.send(JSON.stringify({ op: 1, d: sequence }));
 				else if (payload.op === 7) socket?.close(4000);
 				else if (payload.op === 9) {
-					// A session that cannot be resumed: identify afresh.
 					if (!payload.d) session = undefined;
 					socket?.close(4000);
 				} else if (payload.op === 0 && payload.t === "READY") {
@@ -247,7 +224,6 @@ export function discord(config: DiscordConfig, database: Database) {
 			});
 			socket.on("close", (code) => {
 				clearInterval(heartbeat);
-				// Authentication failed or the intents are not allowed: retrying cannot help.
 				if (code === 4004 || code === 4014) {
 					console.error(
 						`discord: the gateway refused the app (${code}); check the token and the Message Content intent`,
@@ -268,12 +244,10 @@ export function discord(config: DiscordConfig, database: Database) {
 
 	return {
 		sender,
-		/** Tells a chat something outside a bot's thread ("send your code", "Linked"). */
 		notice: async (externalChat: string, text: string) => {
 			await post(await channelOf(externalChat), { content: text.slice(0, LIMIT), allowed_mentions: { parse: [] } });
 		},
 		listen,
-		/** For tests: a gateway message as the routing sees it. */
 		inbound,
 	};
 }

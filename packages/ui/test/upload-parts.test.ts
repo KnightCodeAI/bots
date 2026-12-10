@@ -1,5 +1,3 @@
-// Sending a picked file: a small one in one request, a large one in parts with progress, a failed part sent again on
-// its own, and a refusal not retried.
 import { ApiError, type FileRef } from "@bots/protocol";
 import { describe, expect, it } from "vitest";
 import { bytesToBase64, ONE_REQUEST_MAX, uploadPicked } from "../src/client/upload.ts";
@@ -49,7 +47,6 @@ describe("uploadPicked", () => {
 		const { api, calls, parts } = fakeApi();
 		const size = ONE_REQUEST_MAX + 1;
 		const shares: number[] = [];
-		// partBytes from the server (1 KiB here) decides the split.
 		const done = await uploadPicked(api, fileOf(size), { kind: "attachment", botId: "b1" }, (share) =>
 			shares.push(share),
 		);

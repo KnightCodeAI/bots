@@ -1,7 +1,3 @@
-// The API's HTTP app: health, sign-in (`/auth/*`), the app's routes (`/api/*`, one registration per route of the
-// protocol's table, so the router matches them and each can carry its own middleware), the webhooks, the development
-// routes (`/__dev/*`, only when enabled) and the web app's files with the single-page fallback. A route's ids are its
-// path params; everything else it takes is its JSON body, never the address.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { serveStatic } from "@hono/node-server/serve-static";
@@ -97,58 +93,36 @@ import { type Handler, HANDLERS, HttpError, type RouteDependencies } from "./rou
 export interface AppDependencies {
 	pool: Pick<pg.Pool, "query">;
 	expectedMigrations: readonly string[];
-	/** The routes' dependencies; without them only health is served. */
 	routes?: RouteDependencies & {
 		oauth: OAuthConfig;
-		/** The site's own origin (APP_ORIGIN): a proxy or tunnel changes the request's, not this. */
 		appOrigin: string;
-		/** The desktop renderer's origin: its API calls (with a ticket) are allowed across origins, nothing else is. */
 		desktopOrigin: string;
-		/** `/__dev/*`: development and browser tests only, never in a deployment. */
 		devRoutes: boolean;
-		/** `/__dev/seed`: loads a seed world into the account (dev-seed.ts). */
 		devSeed?: (accountId: string, seed: FakeSeed) => Promise<{ bots: number }>;
-		/** The built web app (apps/web/dist), when this process serves it. */
 		webRoot?: string;
-		/** Stops the account's bots everywhere and waits until none runs, before its rows are deleted. */
 		stopBots(accountId: string): Promise<void>;
-		/** MCP App panels: their bodies in storage, and the origins that may frame them besides the app's. */
 		panels: { storage: ObjectStorage; ancestors: readonly string[] };
-		/** The integration provider, whose connections an account's deletion revokes first. */
 		integration?: IntegrationProvider;
-		/** A sign-in line in the account's security log; a failure to write it never stops the sign-in. */
 		signedIn(accountId: string, text: string): Promise<void>;
-		/** Sends sign-in codes; undefined when mail is not set up. */
 		sendMail?: SendMail;
-		/** Routine events: each reaches the routines its key names; how many fired. */
 		routines: {
 			dispatch(event: TriggerEvent, perAccount?: (accountId: string) => Promise<Record<string, string | undefined>>): Promise<number>;
-			/** What only the account knows about a Slack event: its own Slack user, and the channel's and person's names. */
 			slackNames(event: TriggerEvent): (accountId: string) => Promise<Record<string, string | undefined>>;
-			/** The GitHub App's webhook secret and id; undefined when the app is not set up. */
 			github?: { webhookSecret: string | undefined; appId: string };
-			/** The integration provider's event secret. */
 			appEventsSecret?: string;
-			/** The account's connectors, for an app event's title and a notice. */
 			connectors(accountId: string): AccountConnectors;
 		};
-		/** Chat apps and mail: their webhooks route messages to bots, and Slack's install returns here. */
 		channels: {
 			routing: ChannelRouting;
-			/** Telegram's webhook check; undefined when Telegram is not set up. */
 			telegram?: { verify(request: Request): Promise<InboundMessage[] | undefined> };
 			slackSigningSecret?: string;
-			/** Fetches a file someone shared with the Slack app, with the app's token for that workspace. */
 			slackDownload?: SlackDownload;
 			inboundMailSecret?: string;
-			/** Records Slack's install for the account that started it; the outcome Settings shows. */
 			completeSlackInstall(query: { state?: string; code?: string }): Promise<string>;
-			/** The meeting service's status webhook: checked, then its meeting moved on (and its notes started). */
 			meetings?: {
 				verify(input: { id: string; timestamp: string; signature: string; raw: string }): Promise<{ providerId: string; status?: "joining" | "waiting" | "in_call" | "ended" | "done" | "failed"; reason?: string; transcriptReady?: boolean } | undefined>;
 				status(event: { providerId: string; status?: "joining" | "waiting" | "in_call" | "ended" | "done" | "failed"; reason?: string; transcriptReady?: boolean }): Promise<void>;
 			};
-			/** The chat apps linked by a code whose messages arrive by webhook; each undefined when not set up. */
 			chatApps: {
 				routing: ChatAppRouting;
 				whatsapp?: { challenge(query: URLSearchParams): string | undefined; verify(request: Request): Promise<ChatAppMessage[] | undefined> };
@@ -160,15 +134,11 @@ export interface AppDependencies {
 	};
 }
 
-/** The largest request body the API reads. */
 export const REQUEST_BODY_MAX = 100 * 1024 * 1024;
 
-/** Builds the app; `main` serves it, tests call `app.request`. */
 export function createApp(dependencies: AppDependencies): Hono {
 	const app = new Hono();
 	const routes = dependencies.routes;
-	// Every body is read whole (JSON, a file as base64): one larger than this is refused before it is read, as the
-	// Worker platform refused any request over 100 MB.
 	app.use(
 		"*",
 		bodyLimit({
@@ -176,10 +146,8 @@ export function createApp(dependencies: AppDependencies): Hono {
 			onError: (c) => c.json({ error: "too_large", message: "That is more than 100 MB; send something smaller." }, 413),
 		}),
 	);
-	// The sandbox origin serves app panels and nothing else: no API, no session, no app, no health.
 	if (routes) app.use("*", async (c, next) => (isSandboxRequest(new URL(c.req.url), routes.connectorRoutes.sandboxOrigin) ? servePanel(c, routes) : next()));
 	app.get("/healthz", (c) => c.json({ ok: true }));
-	// /health stays for checks that still call it.
 	app.get("/health", (c) => c.json({ ok: true }));
 	app.get("/readyz", async (c) => {
 		const ready = await readiness(dependencies);
@@ -201,16 +169,13 @@ export function createApp(dependencies: AppDependencies): Hono {
 			c.res.headers.set("access-control-allow-origin", origin);
 			c.res.headers.set("vary", "origin");
 		});
-		// Cookie-authenticated state changes must come from this site.
 		app.use("/api/*", async (c, next) => (crossOrigin(c, routes.appOrigin) ? c.json({ error: "forbidden_origin" }, 403) : next()));
 		app.use("/auth/*", async (c, next) => (crossOrigin(c, routes.appOrigin) ? c.json({ error: "forbidden_origin" }, 403) : next()));
 		mountAuth(app, routes);
 		if (routes.devRoutes) mountDev(app, routes);
 		mountHooks(app, routes);
 		mountCodingRuns(app, routes, routes.sessionSecret);
-		// A site's icon for a link in the chat, fetched here so the browser never contacts the site.
 		app.get("/api/favicon/:host{[a-zA-Z0-9.-]{1,253}}", (c) => siteIcon(c, routes, c.req.param("host").toLowerCase()));
-		// Deleting the account: the owner types their handle to confirm.
 		app.post("/api/account/delete", async (c) => {
 			const principal = await readSession(routes.database, credentials(c));
 			if (!principal) return c.json({ error: "unauthorized" }, 401);
@@ -221,7 +186,6 @@ export function createApp(dependencies: AppDependencies): Hono {
 			c.header("set-cookie", CLEAR_SESSION_COOKIE);
 			return c.json({ ok: true });
 		});
-		// A computer screen: the token in the URL is the capability (its socket is served with the others).
 		app.get("/api/computer/screen/:token", (c) => routes.computerRoutes.screens.page(c.req.param("token"), new URL(c.req.url)));
 		app.get("/api/computer/screen/:token/assets/*", (c) => {
 			const prefix = `/api/computer/screen/${c.req.param("token")}/assets/`;
@@ -229,16 +193,13 @@ export function createApp(dependencies: AppDependencies): Hono {
 		});
 		app.get("/api/files/:id/content", (c) => fileContent(c, routes));
 		app.get("/api/mcp/callback", (c) => serverSignedIn(c, routes));
-		// The protocol's routes, each its own registration; one served above (deleting the account) has no handler here.
 		for (const route of ROUTES) {
 			const handler = HANDLERS[route.name] as Handler<RouteName> | undefined;
 			if (handler) app.on(route.method, route.path, (c) => api(c, routes, route, handler));
 		}
 		app.all("/api/*", (c) => c.json({ error: "not_found" }, 404));
-		// Scripts and other agents, with an API key (never the cookie).
 		mountPublicApi(app, { pool: routes.pool, database: routes.database, toBot: routes.channels.routing.toBot, appOrigin: routes.appOrigin });
 		app.get("/p/:token{[A-Za-z0-9_-]{16,64}}", (c) => sharedPageResponse(c, routes));
-		// A team file shared by link: its JSON, for New bot, Import (any site may read it; it holds no secrets).
 		app.get("/t/:token{[A-Za-z0-9_-]{16,64}}", async (c) => {
 			const team = await sharedTeam(routes, c.req.param("token") ?? "");
 			if (!team) return c.json({ error: "not_found", message: "No team is shared at this link any more." }, 404);
@@ -263,14 +224,10 @@ const cookieOf = (c: Context, name: string) => {
 const credentials = (c: Context) => ({ cookie: cookieOf(c, SESSION_COOKIE), authorization: c.req.header("authorization") });
 
 function crossOrigin(c: Context, appOrigin: string): boolean {
-	// Sockets authenticate in band (a ticket in the first frame), never with the cookie.
 	if (c.req.header("upgrade")?.toLowerCase() === "websocket") return false;
 	if (["GET", "HEAD", "OPTIONS"].includes(c.req.method)) return false;
-	// A bearer session or a ticket is sent deliberately, never by the browser on its own: no cross-site risk.
 	if (c.req.header("authorization")) return false;
-	// The desktop app trades a one-time code here; the code is the credential, not a cookie.
 	if (new URL(c.req.url).pathname === "/auth/desktop/exchange") return false;
-	// Behind a proxy or tunnel the request's own address is not the site's, so APP_ORIGIN counts too.
 	const origin = c.req.header("origin");
 	return origin !== new URL(c.req.url).origin && origin !== appOrigin;
 }
@@ -278,8 +235,6 @@ function crossOrigin(c: Context, appOrigin: string): boolean {
 function mountAuth(app: Hono, routes: Routes): void {
 	for (const provider of ["github", "google"] as const) {
 		app.get(`/auth/${provider}`, async (c) => redirect(c, await startOAuth(routes.database, routes.oauth, provider, c.req.query("next") ?? "/")));
-		// From account settings: the provider's sign-in is added to the signed-in account. A form POST, so another site
-		// cannot start it (the cross-origin check), which a GET could.
 		app.post(`/auth/${provider}/link`, async (c) => {
 			const principal = await readSession(routes.database, credentials(c));
 			if (!principal) return c.redirect("/signin", 303);
@@ -312,7 +267,6 @@ function mountAuth(app: Hono, routes: Routes): void {
 		const { email } = (await c.req.json().catch(() => ({}))) as { email?: unknown };
 		if (typeof email !== "string") return c.json({ error: "bad_request" }, 400);
 		try {
-			// Without mail set up no code can be sent.
 			await sendEmailCode(routes.database, routes.sessionSecret, routes.sendMail, email, routes.oauth.signups);
 		} catch (error) {
 			if (error instanceof TooManyCodes) return c.json({ error: "too_many_codes" }, 429);
@@ -321,7 +275,6 @@ function mountAuth(app: Hono, routes: Routes): void {
 		}
 		return c.json({ ok: true });
 	});
-	// The desktop app signs in through the browser: a signed-in browser hands it a one-time code for its state.
 	app.get("/auth/desktop", async (c) => {
 		const state = c.req.query("state") ?? "";
 		if (!/^[A-Za-z0-9_-]{16,128}$/.test(state)) return c.json({ error: "bad_request" }, 400);
@@ -355,7 +308,6 @@ function mountAuth(app: Hono, routes: Routes): void {
 		await routes.signedIn(row.account_id, "Signed in on the desktop app");
 		return c.json({ token: await issueSession(routes.database, row.account_id, "desktop", c.req.header("user-agent")), accountId: row.account_id });
 	});
-	// Passkeys: options for a ceremony (a registration when signed in, else a sign-in), and its answer.
 	app.post("/auth/passkey/options", async (c) => {
 		const principal = await readSession(routes.database, credentials(c));
 		return c.json(await beginPasskey(routes.database, routes.appOrigin, principal?.accountId));
@@ -378,7 +330,6 @@ function mountAuth(app: Hono, routes: Routes): void {
 		c.header("set-cookie", sessionCookie(token));
 		return c.json({ ok: true, next: safeNext(typeof next === "string" ? next : "/") });
 	});
-	// Slack's redirect back after "Add to Slack": Settings, Chat apps shows the outcome.
 	app.get("/auth/slack/callback", async (c) => {
 		const outcome = await routes.channels.completeSlackInstall({ state: c.req.query("state") ?? "", code: c.req.query("code") ?? "" });
 		return c.redirect(new URL(`/settings/channels?slack=${outcome}`, routes.appOrigin).href, 302);
@@ -391,10 +342,6 @@ function mountAuth(app: Hono, routes: Routes): void {
 	app.all("/auth/*", (c) => c.json({ error: "not_found" }, 404));
 }
 
-/**
- * The webhooks (/hooks/telegram, /hooks/slack, /hooks/w, /hooks/email from the forwarding Worker, and the routine event
- * sources /hooks/github and /hooks/composio). Each is checked before anything is read.
- */
 function mountHooks(app: Hono, routes: Routes): void {
 	const { channels } = routes;
 	app.post("/hooks/telegram", async (c) => {
@@ -404,7 +351,6 @@ function mountHooks(app: Hono, routes: Routes): void {
 		return c.json({ ok: true });
 	});
 	app.post("/hooks/slack", async (c) => {
-		// Slack's endpoint check is answered only on a correctly signed request.
 		const body = await verifySlack(c.req.raw, channels.slackSigningSecret);
 		if (body === undefined) return c.json({ error: "unauthorized" }, 401);
 		const parsed = JSON.parse(body) as { type?: string; challenge?: string };
@@ -422,9 +368,7 @@ function mountHooks(app: Hono, routes: Routes): void {
 			? await githubDelivery({ event: c.req.header("x-github-event") ?? "", signature: c.req.header("x-hub-signature-256") ?? "", raw: await c.req.text() }, github)
 			: undefined;
 		if (!delivery) return c.json({ error: "unauthorized" }, 401);
-		// The app was installed or removed: the installing user's account holds the installation.
 		if (delivery.kind === "installation") await routes.database.system("github: installation", (sql) => recordInstallation(sql, delivery));
-		// A pull request a bot's coding run opened was merged or closed: that bot's card says so.
 		if (delivery.kind === "event" && delivery.codingPull)
 			await codingPullRequestClosed(routes, delivery.codingPull).catch((error: unknown) => console.error("coding card", error));
 		return c.json({ ok: true, fired: delivery.kind === "event" ? await routes.routines.dispatch(delivery.event) : 0 });
@@ -439,7 +383,6 @@ function mountHooks(app: Hono, routes: Routes): void {
 		const owner = await routes.database.system("app event: owner", (sql) => connectionOwner(sql, delivery.connectedAccount));
 		if (!owner) return c.json({ ok: true, fired: 0 });
 		const connectors = routes.routines.connectors(owner.accountId);
-		// Routines on the app's events stop firing: the owner's inbox says so.
 		if (delivery.kind === "expired" && (await connectors.appSignInExpired(owner.appId, delivery.connectedAccount)))
 			await addInboxItem(routes.inbox, owner.accountId, {
 				kind: "review",
@@ -462,13 +405,11 @@ function mountHooks(app: Hono, routes: Routes): void {
 			text: asOutsideText(owner.appId, readableEvent(delivery.data)),
 			fields: { event: delivery.slug },
 		};
-		// Bots preparing from this app hear that it changed; a failure here never stops its routines.
 		await nudgeAppEvent(routes.nudges, owner.accountId, owner.appId.toLowerCase(), `${event.title}: ${readableEvent(delivery.data)}`.slice(0, 3_900)).catch((error: unknown) =>
 			console.error("app event: preparation", error),
 		);
 		return c.json({ ok: true, fired: await routes.routines.dispatch(event) });
 	});
-	// The account's routines as a calendar feed, for a calendar app that cannot sign in: the token in the URL is the key.
 	app.get("/feeds/routines/:file", async (c) => {
 		const token = /^([A-Za-z0-9_-]{16,64})\.ics$/.exec(c.req.param("file"))?.[1];
 		const accountId = token ? await routes.database.system("routine feed: read", (sql) => feedAccount(sql, token)) : undefined;
@@ -481,7 +422,6 @@ function mountHooks(app: Hono, routes: Routes): void {
 		});
 		return c.body(body, 200, { "content-type": "text/calendar; charset=utf-8", "cache-control": "private, max-age=300" });
 	});
-	// A routine's webhook: the secret in the URL is checked against the stored hash before the body is read.
 	app.post("/hooks/w/:id/:secret", async (c) => {
 		const { id, secret } = c.req.param();
 		if (!/^[a-z0-9_]+$/.test(id) || !/^[A-Za-z0-9_-]+$/.test(secret)) return c.json({ error: "unauthorized" }, 401);
@@ -496,11 +436,9 @@ function mountHooks(app: Hono, routes: Routes): void {
 		);
 		if (!event) return c.json({ error: "unauthorized" }, 401);
 		const fired = await routes.routines.dispatch(event);
-		// The sender's log says why nothing ran: the routine is off, or its type or a filter left the event out.
 		const ignored = fired === 0 ? await webhookIgnored(routes.database, event) : undefined;
 		return c.json({ ok: true, fired, ...(ignored ? { ignored } : {}) });
 	});
-	// Stripe's events: the signature first; each event becomes the account's idempotent billing changes.
 	app.post("/hooks/stripe", async (c) => {
 		const body = await c.req.text();
 		const { stripe } = routes.billingRoutes.payments;
@@ -510,12 +448,10 @@ function mountHooks(app: Hono, routes: Routes): void {
 		const result = await billingChanges(JSON.parse(body) as StripeEvent, {
 			fee: (intent) => (billing ? billing.fee(intent) : Promise.reject(new Error("billing is not set up"))),
 		});
-		// A deleted account stays deleted, whatever Stripe sends late.
 		if (result && !(await routes.database.system("stripe: deleted?", (sql) => isDeleted(sql, result.accountId))))
 			await routes.database.account(result.accountId, (sql) => applyBilling(sql, result.accountId, result.changes));
 		return c.json({ ok: true });
 	});
-	// The chat apps linked by a code (chat-apps.ts): each request is checked first, then its messages routed.
 	const chatApps = channels.chatApps;
 	app.get("/hooks/whatsapp", (c) => {
 		const challenge = chatApps.whatsapp?.challenge(new URL(c.req.url).searchParams);
@@ -525,7 +461,6 @@ function mountHooks(app: Hono, routes: Routes): void {
 		app.post(path, async (c) => {
 			const messages = verify ? await verify(c.req.raw) : undefined;
 			if (messages === undefined) return c.json({ error: "unauthorized" }, 401);
-			// Answered at once: the bot's reply goes out on its own once its run ends.
 			await chatAppMessages(chatApps.routing, messages);
 			return c.json({});
 		});
@@ -567,7 +502,6 @@ function redirect(c: Context, to: { location: string; cookies: string[] }, statu
 }
 
 function mountDev(app: Hono, routes: Routes): void {
-	// A session for a fresh test account.
 	app.post("/__dev/session", async (c) => {
 		const input = (await c.req.json().catch(() => ({}))) as { email?: string; name?: string };
 		const account = await routes.database.system("dev session", (sql) =>
@@ -576,7 +510,6 @@ function mountDev(app: Hono, routes: Routes): void {
 		c.header("set-cookie", sessionCookie(await issueSession(routes.database, account.accountId)));
 		return c.json({ accountId: account.accountId });
 	});
-	// Loads a seed world into the signed-in account.
 	app.post("/__dev/seed", async (c) => {
 		const principal = await readSession(routes.database, credentials(c));
 		if (!principal) return c.json({ error: "unauthorized" }, 401);
@@ -584,12 +517,10 @@ function mountDev(app: Hono, routes: Routes): void {
 		try {
 			return c.json(await routes.devSeed(principal.accountId, (await c.req.json()) as FakeSeed));
 		} catch (error) {
-			// Development only: the reason, for the test that seeded.
 			return c.json({ error: "seed_failed", message: error instanceof Error ? `${error.message}
 ${error.stack ?? ""}` : String(error) }, 500);
 		}
 	});
-	// That account's deletion, by id: a test may have signed out already.
 	app.post("/__dev/delete", async (c) => {
 		const { accountId } = (await c.req.json().catch(() => ({}))) as { accountId?: string };
 		if (!accountId) return c.json({ error: "bad_request" }, 400);
@@ -603,10 +534,6 @@ ${error.stack ?? ""}` : String(error) }, 500);
 
 const ICON_TYPES = /^image\/(png|x-icon|vnd\.microsoft\.icon|gif|jpeg|webp)$/;
 
-/**
- * A site's favicon (signed-in only, so this is no open proxy). Public addresses only, small raster images only;
- * anything else is a 404 and the link shows without an icon.
- */
 async function siteIcon(c: Context, routes: Routes, host: string): Promise<Response> {
 	if (!(await readSession(routes.database, credentials(c)))) return c.json({ error: "unauthorized" }, 401);
 	try {
@@ -631,12 +558,6 @@ async function siteIcon(c: Context, routes: Routes, host: string): Promise<Respo
 	}
 }
 
-/**
- * Deletes an account: a tombstone first, so recovery jobs cannot recreate it; its bots stopped; then its connections
- * revoked (the integration provider, bank links, Stripe) and its computers destroyed, while their credentials exist;
- * then its stored objects; then its rows. A failure stops before anything is lost, and running the deletion again
- * finishes it.
- */
 async function deleteEverything(routes: Routes, accountId: string) {
 	await routes.database.system("delete: tombstone", (sql) => markDeleted(sql, accountId));
 	await routes.stopBots(accountId);
@@ -651,10 +572,6 @@ async function deleteEverything(routes: Routes, accountId: string) {
 	return { ...report, r2Objects: objects, revoked: { ...report.revoked, composio, ...billing } };
 }
 
-/**
- * One app panel on the sandbox origin: the signed token in the path names the account and the stored body. Framed only
- * by the web app, the desktop app and the origins PANEL_ANCESTORS lists.
- */
 async function servePanel(c: Context, routes: Routes): Promise<Response> {
 	const match = /^\/panel\/([A-Za-z0-9_.-]{20,600})$/.exec(new URL(c.req.url).pathname);
 	const claim = match && c.req.method === "GET" ? await readPanelToken(routes.sessionSecret, match[1]!) : undefined;
@@ -665,10 +582,6 @@ async function servePanel(c: Context, routes: Routes): Promise<Response> {
 	return panelResponse(Buffer.concat(chunks).toString("utf8"), [routes.appOrigin, routes.desktopOrigin, ...routes.panels.ancestors]);
 }
 
-/**
- * The way back from an MCP server's sign-in page. The signed-in account's own pending sign-in must hold the `state`,
- * so a link made for another account completes nothing here.
- */
 async function serverSignedIn(c: Context, routes: Routes): Promise<Response> {
 	const principal = await readSession(routes.database, credentials(c));
 	const back = (appId: string | undefined, problem?: string) =>
@@ -684,11 +597,6 @@ async function serverSignedIn(c: Context, routes: Routes): Promise<Response> {
 	}
 }
 
-/** A file of the signed-in account, served after the session check. */
-/**
- * A page shared by link, for anyone holding it. The response is itself sandboxed (scripts only, an opaque origin), so
- * the page's code cannot reach this site's cookies or API even when opened directly.
- */
 async function sharedPageResponse(c: Context, routes: Routes): Promise<Response> {
 	const shared = await routes.database.system("shared page: read by token", (sql) => sharedPage(sql, c.req.param("token") ?? ""));
 	if (!shared) return new Response("This page is not shared, or it was deleted.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
@@ -724,15 +632,12 @@ async function fileContent(c: Context, routes: Routes): Promise<Response> {
 	});
 }
 
-/** One protocol route: who is asking, then its path params and JSON body checked against its request, then its handler. */
 async function api(c: Context, routes: Routes, route: Route, handler: Handler<RouteName>): Promise<Response> {
-	// The cookie, the desktop main process's bearer session, or the desktop renderer's short-lived ticket.
 	const ticket = /^Ticket (\S+)$/.exec(c.req.header("authorization") ?? "")?.[1];
 	const principal: Principal | undefined = ticket
 		? await verifyTicket(routes.sessionSecret, routes.database, ticket, "api")
 		: await readSession(routes.database, credentials(c));
 	if (!principal) return c.json({ error: "unauthorized" }, 401);
-	// A GET has only its path params; any other route's fields are its body (a DELETE may send none).
 	const text = c.req.method === "GET" ? "" : await c.req.text();
 	let body: unknown = {};
 	if (text !== "")
@@ -752,14 +657,12 @@ async function api(c: Context, routes: Routes, route: Route, handler: Handler<Ro
 		return c.json(await handler(routes, principal, input));
 	} catch (error) {
 		if (error instanceof HttpError) return c.json({ error: error.code, message: error.message }, error.status as 400);
-		// A bot the account does not own, from a handler that checks it in passing.
 		if (error instanceof BotError) return c.json({ error: error.code, message: error.message }, error.status as 400);
 		console.error("api", route.name, error);
 		return c.json({ error: "failed" }, 500);
 	}
 }
 
-/** The built web app: its files, and index.html for every other path (the app routes in the browser). */
 function mountWeb(app: Hono, webRoot: string): void {
 	app.use("/*", serveStatic({ root: webRoot }));
 	const index = path.join(webRoot, "index.html");
@@ -778,14 +681,8 @@ async function readiness({ pool, expectedMigrations }: AppDependencies): Promise
 	return (await migrationsAtHead(pool, expectedMigrations)) ? { ok: true } : { ok: false, reason: "migrations_pending" };
 }
 
-/** What a coding run reports: its states. */
 const CODING_STATES = new Set(["running", "pushed", "no_changes", "failed"]);
 
-/**
- * The two routes a coding run on the computer calls, with its run token: POST /api/coding/credential { provider } and
- * POST /api/coding/status. A token that is not genuine, has expired, or names a run that is no longer live opens
- * nothing.
- */
 function mountCodingRuns(app: Hono, deps: Routes, sessionSecret: string): void {
 	const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
 	const liveClaims = async (request: Request) => {
@@ -829,7 +726,6 @@ function mountCodingRuns(app: Hono, deps: Routes, sessionSecret: string): void {
 	});
 }
 
-/** Why a webhook's routine took nothing from an authenticated delivery, in words for the sender's log. */
 async function webhookIgnored(database: Database, event: TriggerEvent): Promise<string | undefined> {
 	const [route] = await database.system("webhook: why ignored", (sql) => routesFor(sql, "webhook", event.routeKey));
 	if (!route) return undefined;

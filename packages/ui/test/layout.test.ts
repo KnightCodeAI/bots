@@ -82,7 +82,6 @@ describe("layoutEntries", () => {
 			["message", "42", "last"],
 			["routine-run", "r2", "single"],
 			["routine-run", "alongside-9", "single"],
-			// A run beside a busy chat: its words' ids are the run's, and a word with no time takes the run's.
 			["message", "alongside-9:1", "single"],
 		]);
 		const last = entries.at(-1)!.entry;

@@ -1,5 +1,3 @@
-// A bot's details pane: avatar and name, then Details (routines, model, approvals), Computer, and Advanced (what it made
-// and the rest of its settings, grouped).
 import { ModelPicker } from "../shared/models/ModelPicker.tsx";
 import { giveAllBots } from "../shared/models/all-bots-model.ts";
 import { ApiError, type Bot } from "@bots/protocol";
@@ -20,7 +18,6 @@ import { useDerivedState } from "../framework/hooks.ts";
 
 export interface InfoPaneProps {
 	bot: Bot | undefined;
-	/** The tab to show; a routine or memory open in its sheet shows the tab it belongs to underneath. */
 	view: PaneView | "closed";
 }
 
@@ -36,7 +33,6 @@ const TAB_OF: Record<PaneView, Tab> = {
 	computer: "computer",
 };
 
-/** The right column for a bot. Closed, it keeps its place in the grid at zero width so it can slide open. */
 export function InfoPane({ bot, view }: InfoPaneProps) {
 	const store = useStore();
 	const closed = view === "closed";
@@ -48,7 +44,6 @@ export function InfoPane({ bot, view }: InfoPaneProps) {
 			data-ref="info-pane"
 			data-closed={closed ? "" : undefined}
 			aria-hidden={closed}
-			// Closed, its controls leave the tab order too.
 			inert={closed}
 		>
 			<header className="kb-pane__top" data-ref="info-pane-top">
@@ -86,7 +81,6 @@ export function InfoPane({ bot, view }: InfoPaneProps) {
 									{ value: "details", label: "Details" },
 									{
 										value: "computer",
-										// While it records its tab, a red dot says so from the other tabs.
 										label:
 											bot.recordingSince !== undefined ? (
 												<span className="kb-pane__tab-recording">
@@ -104,7 +98,6 @@ export function InfoPane({ bot, view }: InfoPaneProps) {
 					<div className="kb-pane__panel" role="tabpanel" data-ref="info-tabpanel">
 						{tab === "details" && <Details bot={bot} />}
 						{tab === "advanced" && <PaneAdvanced key={bot.id} bot={bot} />}
-						{/* The list's end, as measured: a 1 px marker after the content. */}
 						{tab === "advanced" && <div className="kb-pane__end" aria-hidden />}
 						{tab === "computer" && <ComputerPane bot={bot} />}
 					</div>
@@ -128,7 +121,6 @@ function PaneHead({ bot }: { bot: Bot }) {
 				(list) => list && { ...list, bots: list.bots.map((b) => (b.id === next.id ? next : b)) },
 			);
 		} catch (error) {
-			// Another bot has the name: say so and keep the old one.
 			if (!(error instanceof ApiError && error.code === "name_taken")) throw error;
 			setName(bot.name);
 			toast({ text: "Name not changed", detail: error.message, tone: "warning", bot });
@@ -137,8 +129,6 @@ function PaneHead({ bot }: { bot: Bot }) {
 	return (
 		<div>
 			<div className="kb-pane__head">
-				{/* Pointing at the avatar says it edits it: a tinted cover with a pencil, and "Edit avatar". Pressed, it
-				    opens the avatar popover; the rest of the bot's settings are behind the pane's settings button. */}
 				<AvatarPopover
 					bot={bot}
 					trigger={

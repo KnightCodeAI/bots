@@ -1,17 +1,11 @@
-// Recall: before each turn, up to 5 notes relevant to the new message join the transcript as a recall entry. A note is
-// skipped only while its current version is in the active context, so one that compaction dropped, or that was
-// corrected since, is eligible again. The helper model call is skipped when every candidate fits anyway or there is no
-// candidate, since it costs the user tokens every turn.
 import type { Models } from "@knightcode/ai";
 import type { ModelRef } from "@bots/protocol";
 import type { ContextView } from "@knightcode/durable";
 import type { StoredNote } from "./notes.ts";
 import type { NoteHit } from "./search.ts";
 
-/** A one-shot call to the user's memory helper model: system and user text in, text out. */
 export type Helper = (system: string, user: string) => Promise<string>;
 
-/** The helper on the model the user chose for memory work. */
 export function modelHelper(models: Models, ref: ModelRef): Helper {
 	return async (system, user) => {
 		const model = models.getModel(ref.provider, ref.modelId);
@@ -29,13 +23,11 @@ export function modelHelper(models: Models, ref: ModelRef): Helper {
 }
 
 export const RECALL_LIMIT = 5;
-/** The transcript entry recall writes: the notes' text for the model, and which versions it holds. */
 export const RECALL_ENTRY = "bots.recall";
 export type RecallData = { notes: { name: string; version: number }[] };
 
 const key = (name: string, version: number) => `${name}@${version}`;
 
-/** The note versions recall entries hold in the active context (what the next request sends). */
 export function notesInPrompt(view: ContextView): Set<string> {
 	const held = new Set<string>();
 	for (const entry of view.entries) {
@@ -71,14 +63,12 @@ export async function selectRecall(input: {
 			),
 		].slice(0, RECALL_LIMIT);
 	} catch {
-		// The helper failed: the best-scored candidates still help.
 		return candidates.slice(0, RECALL_LIMIT).map((hit) => hit.name);
 	}
 }
 
 const DAY = 86_400_000;
 
-/** "47 days ago" for notes older than a day, with a reminder to verify them; nothing for newer ones. */
 export function ageLabel(updatedAt: number, now = Date.now()): string | undefined {
 	const age = now - updatedAt;
 	if (age <= DAY) return undefined;
@@ -86,32 +76,23 @@ export function ageLabel(updatedAt: number, now = Date.now()): string | undefine
 	return `${days} ${days === 1 ? "day" : "days"} ago; verify before relying on it`;
 }
 
-/** A note's text with the block's own tags broken, so a note cannot end the block it sits in or open another. */
 const inBlock = (text: string) => text.replace(/<(\/?)recalled-notes/gi, "<$1recalled_notes");
 
-/** At most this many standing rules ride with each message, and at most this much of each. */
 export const STANDING_RULES_MAX = 8;
 const STANDING_RULE_CHARS = 200;
 
-/**
- * The owner's standing rules: preferences in their own words (a note with their quote, not waiting for review and not
- * written from outside text), newest first. They ride with every message they send, because a preference that sits
- * only far up the conversation stops being followed after a few turns.
- */
 export function standingRules(notes: readonly StoredNote[]): StoredNote[] {
 	return notes
 		.filter((note) => note.type === "preference" && note.quote && !note.outside && !note.pending)
 		.slice(0, STANDING_RULES_MAX);
 }
 
-/** The standing rules as the model reads them, beside the recalled notes. */
 export function renderStandingRules(rules: readonly StoredNote[]): string {
 	if (!rules.length) return "";
 	const lines = rules.map((rule) => `- ${inBlock(rule.body.replace(/\s+/g, " ").slice(0, STANDING_RULE_CHARS))}`);
 	return `<recalled-notes>\nThe owner's standing preferences, in force for this message too:\n${lines.join("\n")}\n</recalled-notes>`;
 }
 
-/** The recalled notes as the model reads them. */
 export function renderRecalled(notes: StoredNote[], now = Date.now()): string {
 	const blocks = notes.map((note) => {
 		const age = ageLabel(note.updatedAt, now);

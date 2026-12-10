@@ -1,6 +1,3 @@
-// The Bots desktop window: the shared UI (packages/ui) on the backend the main process signs in to, with
-// "Let bots use this computer" and provider sign-ins handed to the main process. Signed out, it offers the browser
-// sign-in.
 import "@bots/ui/styles.css";
 import "./app.css";
 import { BotsApp, Button, type DesktopHost } from "@bots/ui";
@@ -8,7 +5,6 @@ import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { host, signInToBots, useBotsState } from "./backend.ts";
 
-/** "Let bots use this computer", kept and enforced in the main process, and provider sign-ins run from there. */
 const desktop: DesktopHost = {
 	connectProvider: async (provider) => void (await host().call("bots/connectProvider", { provider })),
 	computerAccess: {

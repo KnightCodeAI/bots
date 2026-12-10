@@ -1,16 +1,3 @@
-// The Computer tab, measured from the reference. The bot's screen as a small frame with its caption: asleep until
-// pressed, then waking, then the live screen (pressing it opens the full view; an "Open" pill shows on hover), or a
-// line saying the screen can't be reached, with Try again. While the bot works its pointer is drawn over the frame.
-// Under the caption sit the computer's tools (terminal, files, maintenance), which the reference does not have.
-// The full view (?full=1) covers the window: the screen, Watching / Take control (pressing the screen while watching
-// pulses Take control), and Teach a task (?teach=1, from the composer's + menu). ?control=1 (a takeover card) opens it
-// in control, and with ?handoff=<card> Stop becomes I'm done, which answers the card.
-// The tab has one screen, on one connection: a layer laid over whichever frame shows it (the pane's, or the full
-// view's), as the reference keeps its screen, so opening and closing the full view never reconnects it.
-// Who has the screen shows on it (AgentLayer): while the bot works its computer, a flowing edge, rising dots and its
-// pointer saying what it does, with "<bot> is in control · Take over · Stop"; the owner in control, "Return to <bot>";
-// and when the bot asks the owner to take over, the open full view hands them the screen at once ("Done, return to
-// <bot>"), while the pane's frame offers Take over.
 import type { AvatarShape, Bot, ComputerState } from "@bots/protocol";
 import {
 	Crosshair,
@@ -52,14 +39,12 @@ import {
 } from "../../framework/hooks.ts";
 import { delay } from "../../framework/time.ts";
 
-/** What the frame shows when it is not the live screen. */
 export type Stage =
 	| { kind: "asleep" }
 	| { kind: "starting"; label: string }
 	| { kind: "unreachable"; title: string; outOfTime?: boolean }
 	| { kind: "live" };
 
-/** How often a page showing a running job asks for the computer's state again. */
 const JOB_RECHECK_MS = 5_000;
 
 const JOB_LABELS: Record<NonNullable<ComputerState["job"]>["action"], string> = {
@@ -69,7 +54,6 @@ const JOB_LABELS: Record<NonNullable<ComputerState["job"]>["action"], string> = 
 	reset: "Resetting",
 };
 
-/** A screen failure's title: the reference's "Can't reach the screen", unless the reason is worth saying. */
 export function failureTitle(failure: ScreenFailure | undefined): string {
 	switch (failure?.reason) {
 		case "spending_limit":
@@ -83,14 +67,12 @@ export function failureTitle(failure: ScreenFailure | undefined): string {
 	}
 }
 
-/** The frame's stage from the computer's state, whether the screen was asked for, and how loading it went. */
 export function previewStage(
 	computer: ComputerState | undefined,
 	requested: boolean,
 	screen: Omit<ScreenState, "retry">,
 	stateFailed = false,
 ): Stage {
-	// The computer's state never arrived: say so, with Retry, never "Waking up" forever.
 	if (!computer && stateFailed) return { kind: "unreachable", title: "Can't reach the screen" };
 	if (computer?.job) return { kind: "starting", label: `${computer.job.step ?? JOB_LABELS[computer.job.action]}…` };
 	if (computer?.status === "saving") return { kind: "starting", label: "Saving…" };
@@ -101,7 +83,6 @@ export function previewStage(
 			...(screen.failure.reason === "spending_limit" ? { outOfTime: true } : {}),
 		};
 	if (computer?.status === "error") return { kind: "unreachable", title: "Can't reach the screen" };
-	// Not known yet: starting, as the reference shows it, never a flash of "asleep" before an awake screen.
 	if (!computer) return { kind: "starting", label: "Waking up…" };
 	if (!requested) return { kind: "asleep" };
 	if (computer?.status === "restoring") return { kind: "starting", label: "Setting up…" };
@@ -111,7 +92,6 @@ export function previewStage(
 
 type Dock = "terminal" | "files" | "steps";
 
-/** The panel content of the Computer tab. */
 export function ComputerPane({ bot }: { bot: Bot }) {
 	const store = useStore();
 	const {
@@ -119,8 +99,6 @@ export function ComputerPane({ bot }: { bot: Bot }) {
 		error: stateError,
 		reload: reloadState,
 	} = useResource(computerKey(bot), (api) => api.getComputer(bot.privateComputer ? { botId: bot.id } : {}));
-	// While a job (Update, Recover…) runs, the state is asked for again every few seconds too: its end arrives as one
-	// event, and a page that missed it (a dropped connection) would show the last step for good.
 	const jobRunning = computer?.job !== undefined;
 	useInterval(reloadState, jobRunning ? JOB_RECHECK_MS : null);
 	const askControl = useViewParam("control") !== null;
@@ -130,10 +108,8 @@ export function ComputerPane({ bot }: { bot: Bot }) {
 	const recording = useRecording();
 	const recordingHere = recording?.botId === bot.id ? recording : undefined;
 	const [dock, setDock] = useState<Dock>();
-	// The user pressed the asleep frame: the screen is asked for, which wakes the computer.
 	const [woken, setWoken] = useState(false);
 	const controlling = computer?.screens.some((s) => s.botId === bot.id && s.controller === "user") ?? false;
-	// Who has the screen: the bot working it, the owner, or the bot asking the owner to take over.
 	const step = useLive<ScreenStep>(screenStepKey(bot.id));
 	const { data: inbox } = useResource(INBOX, (api) => api.listInbox({}));
 	const takeover = openTakeover(inbox?.items, bot.id);
@@ -143,22 +119,14 @@ export function ComputerPane({ bot }: { bot: Bot }) {
 		controlling,
 		asking: takeover !== undefined,
 	});
-	// The takeover a Done answers: the one the full view was opened for, else the bot's open one.
 	const handoffId = handoff ?? takeover?.entryId ?? null;
 	const status = computer?.status;
 	const busy = status === "maintenance" || status === "saving";
 	const asleep = status === "off" || status === "sleeping";
-	// Opening the screen wakes the computer, so an asleep one waits for a press (or the full view, or a recording).
-	// Nothing is asked for before the computer's state is known: asking would wake an asleep one.
 	const requested = computer !== undefined && !busy && (!asleep || woken || full || recordingHere !== undefined);
-	// The press has done its job once the computer is up: when it sleeps again the frame goes back to asleep.
 	if (status === "awake" && woken) setWoken(false);
-	// Input goes only through the full view; the pane's small frame always just watches. Watching and control share one
-	// connection: taking control only turns its input on (the API passes input while the user holds control), so it never
-	// reconnects, as in the reference.
 	const inControl = controlling && full;
 	const { url, error, retry } = useCapability(bot.id, requested);
-	// The one screen's state, which its viewer and this view's stage both read, and the frames it can show in.
 	const screenError = error ? "Could not connect to the computer." : undefined;
 	const screen = useScreenLoad(url, screenError);
 	const [paneSlot, setPaneSlot] = useState<HTMLDivElement | null>(null);
@@ -166,7 +134,6 @@ export function ComputerPane({ bot }: { bot: Bot }) {
 	const [fullOverlay, setFullOverlay] = useState<HTMLDivElement | null>(null);
 	const layerId = useId();
 
-	// Arriving with ?control=1 asks for control once, as soon as the computer's state is known.
 	usePromise(
 		async () => {
 			if (!controlling) await setControl(store, bot.id, true);
@@ -176,18 +143,13 @@ export function ComputerPane({ bot }: { bot: Bot }) {
 	const path = `/bots/${encodeURIComponent(bot.id)}/computer`;
 	const open = () => navigate(`${path}?full=1`);
 	const close = () => {
-		// Leaving the full view hands the computer back, so the bot is never left locked out by a closed window; a
-		// recording keeps control until it is stopped.
 		if (controlling && !recordingHere) void setControl(store, bot.id, false);
 		navigate(path, { replace: true });
 	};
-	// Done, return to the bot: the answer hands the screen back and the bot goes on, which the view stays open to show.
 	const done = () => {
 		if (handoffId) store.socket.answer({ botId: bot.id }, handoffId, "done");
 		navigate(`${path}?full=1`, { replace: true });
 	};
-	// The bot asks for the owner while the full view is open on its screen: the screen is theirs at once, as handing
-	// over control is, with Done to give it back. Once per request; a request they hand back is not taken again.
 	const handedOver = useRef(new Set<string>());
 	const takeoverId = takeover?.entryId;
 	usePromise(
@@ -201,7 +163,6 @@ export function ComputerPane({ bot }: { bot: Bot }) {
 		full && takeoverId && status === "awake" ? [takeoverId] : null,
 	);
 
-	// What the pane's frame draws over the screen: its stage, the bot's pointer, a recording, and the frame as a button.
 	const paneOverlay = (state: ScreenState) => {
 		const stage = previewStage(computer, requested, state, stateError !== undefined);
 		const action =
@@ -249,7 +210,6 @@ export function ComputerPane({ bot }: { bot: Bot }) {
 						aria-disabled={action === "waking" || undefined}
 						onClick={() => (action === "open" ? open() : action === "wake" ? setWoken(true) : undefined)}
 					>
-						{/* Asleep, the frame says what clicking it does: the whole frame stays the button. */}
 						{action === "wake" && (
 							<span className="kb-computer__wake" aria-hidden="true">
 								Wake computer
@@ -270,7 +230,6 @@ export function ComputerPane({ bot }: { bot: Bot }) {
 	return (
 		<div className="kb-computer">
 			<div className="kb-computer__preview" role="region" aria-label="Computer preview">
-				{/* The frame the screen shows in while the full view is closed; the screen itself is in the layer. */}
 				<div
 					ref={setPaneSlot}
 					className="kb-screen"
@@ -332,7 +291,6 @@ export function ComputerPane({ bot }: { bot: Bot }) {
 			)}
 			{dock === "files" && <FilesDock botId={bot.id} onClose={() => setDock(undefined)} />}
 			{dock === "steps" && <SavedStepsDock bot={bot} onClose={() => setDock(undefined)} />}
-			{/* Over the whole window, out of the pane's stacking context: the full view, then the one screen. */}
 			{createPortal(
 				<>
 					{full && (
@@ -373,7 +331,6 @@ export function ComputerPane({ bot }: { bot: Bot }) {
 							onRetry={retry}
 							title={`${bot.name}'s ${bot.privateComputer ? "own computer" : "screen"}`}
 							load={screen}
-							// The full view draws its own overlay into this, from its own state.
 							overlay={full ? () => <div ref={setFullOverlay} className="kb-screen__overlay" /> : paneOverlay}
 						/>
 					</ScreenLayer>
@@ -384,11 +341,6 @@ export function ComputerPane({ bot }: { bot: Bot }) {
 	);
 }
 
-/**
- * The tab's one screen, laid over whichever frame shows it so moving between frames never reloads it. It follows the
- * frame every animation frame (the pane sliding or being resized, the window resizing, the pane scrolling) and is
- * clipped wherever the frame is clipped (a scrolled or closing pane).
- */
 function ScreenLayer({
 	id,
 	slot,
@@ -403,7 +355,6 @@ function ScreenLayer({
 	children: ReactNode;
 }) {
 	const layer = useRef<HTMLDivElement>(null);
-	// Between one frame going and the next arriving the screen stays where it was.
 	useFollowBox(layer, slot);
 	return (
 		<div
@@ -419,7 +370,6 @@ function ScreenLayer({
 	);
 }
 
-/** The frame's mark and words when it is not the live screen; words cross-fade when the stage changes. */
 function PreviewStage({
 	stage,
 	shape,
@@ -432,13 +382,11 @@ function PreviewStage({
 	onRetry: () => void;
 }) {
 	const theme = useResolvedTheme();
-	// Measured: a screen it cannot reach leaves the mark neutral, not upset; only asleep and busy jobs change it.
 	const state = stage.kind === "asleep" ? "sleeping" : computer?.job ? "progress" : "idle";
 	return (
 		<div className="kb-stage" data-stage={stage.kind}>
 			<span className="kb-stage__avatar">
 				<span className="kb-stage__mark" data-asleep={stage.kind === "asleep" || undefined}>
-					{/* Measured: the mark is drawn in the tertiary text colour. */}
 					<BotAvatarView
 						shape={shape}
 						color="gray"
@@ -455,7 +403,6 @@ function PreviewStage({
 				</span>
 			</span>
 			<span className="kb-stage__words">
-				{/* One line at a time: a new stage's words replace the old ones and fade in, never over them. */}
 				<span key={stage.kind} className="kb-stage__lines">
 					<StageLines stage={stage} onRetry={onRetry} />
 				</span>
@@ -480,7 +427,6 @@ function StageLines({ stage, onRetry }: { stage: Exclude<Stage, { kind: "live" }
 			</span>
 			{stage.kind === "unreachable" && (
 				<span className="kb-stage__second">
-					{/* Out of computer time: the way out is more time, then trying again. */}
 					{stage.outOfTime && (
 						<button
 							type="button"
@@ -499,7 +445,6 @@ function StageLines({ stage, onRetry }: { stage: Exclude<Stage, { kind: "live" }
 	);
 }
 
-/** The pane's frame while the user records a task: a red frame, the elapsed time and Stop & save. */
 function PreviewRecording({ recording }: { recording: { startedAt: number } }) {
 	const store = useStore();
 	const time = useElapsed(recording.startedAt);
@@ -521,7 +466,6 @@ function PreviewRecording({ recording }: { recording: { startedAt: number } }) {
 	);
 }
 
-/** Over the whole window, always dark: a top bar with Exit fullscreen, the screen as large as fits, and its controls. */
 function FullView({
 	bot,
 	computer,
@@ -547,40 +491,28 @@ function FullView({
 }: {
 	bot: Bot;
 	computer: ComputerState | undefined;
-	/** A capability URL is in hand. */
 	hasScreen: boolean;
-	/** The tab's one screen, which the layer lays over this view's frame. */
 	screen: Omit<ScreenState, "retry">;
 	layerId: string;
-	/** Where this view draws over the screen, inside the layer. */
 	overlayHost: HTMLElement | null;
 	controlling: boolean;
 	handoff: boolean;
-	/** Who has the screen. */
 	mode: ControlMode;
-	/** What the bot last did on its screen, said by its pointer while it is in control. */
 	stepLabel: string | undefined;
-	/** What the bot asked the owner to take over for. */
 	reason: string | undefined;
 	armed: boolean;
 	recording: { startedAt: number } | undefined;
-	/** This view's frame for the screen. */
 	onSlot: (element: HTMLDivElement | null) => void;
 	onRetry: () => void;
 	onTake: () => void;
 	onStop: () => void;
-	/** Stops the bot's run (the × beside Take over). */
 	onStopBot: () => void;
 	onDone: () => void;
 	onClose: () => void;
-	/** Teaching started or was dismissed: the banner goes. */
 	onTeachDone: () => void;
 }) {
-	// Pressing the screen while only watching pulses Take control (each press restarts it) for 2.5 s.
 	const [hint, setHint] = useState(0);
-	// Each press starts the 2.5 s over.
 	usePromise((signal) => delay(2500, signal).then(() => setHint(0)), hint === 0 ? null : [hint]);
-	// Pointing something out to the bot: the screen takes the owner's click for that, not the computer.
 	const [pointing, setPointing] = useState(false);
 	// A phone's keyboard covers the bottom of the window without resizing it: the view ends where the keyboard begins,
 	// so the screen being typed into stays in sight. (Zooming the page is not a keyboard: the scale cancels it out.)
@@ -596,15 +528,12 @@ function FullView({
 	const hasControl = controlling || handoff;
 	const status = computer?.status;
 	const job = computer?.job;
-	// The reference's stage: the live screen with its control bar, or a line in place of the screen.
 	const asleep = status === "off" || status === "sleeping";
 	const line: { message: string; isBusy: boolean; action?: string } | undefined = job
 		? { message: `${job.step ?? JOB_LABELS[job.action]}…`, isBusy: true }
 		: status === "saving"
 			? { message: "Saving…", isBusy: true }
-			: // It went to sleep while open (idle, its time cap, the provider's limit), which ended the screen: as the
-				// pane says it, with a way to wake it. Opening it asleep wakes it, as Starting desktop below.
-				asleep && screen.failure
+			: asleep && screen.failure
 				? { message: "Computer is asleep", isBusy: false, action: "Wake computer" }
 				: screen.failure || status === "error"
 					? { message: `Can't reach ${bot.name}'s screen`, isBusy: false }
@@ -612,11 +541,9 @@ function FullView({
 						? { message: "Setting up the computer", isBusy: true }
 						: status === "starting" || (!hasScreen && status !== "awake")
 							? { message: "Starting desktop", isBusy: true }
-							: // Awake while the screen swaps between view and control: Connecting, with the bar kept.
-								undefined;
+							: undefined;
 	const live = line === undefined;
 	const teaching = recording ?? (armed && live && !handoff ? "armed" : undefined);
-	// Only once the screen shows: pointing at a screen still connecting would be pointing blind.
 	const canPoint = live && !hasControl && !teaching && !screen.loading;
 	const pointingNow = pointing && canPoint;
 	const self = (handler: () => void) => (event: { target: unknown; currentTarget: unknown }) => {
@@ -672,7 +599,6 @@ function FullView({
 								{live && !screen.loading && (
 									<div className="kb-computer__cursor-box">
 										<AgentLayer botId={bot.id} mode={recording ? "watching" : mode} />
-										{/* The owner's own pointer is the one on the screen while they have it. */}
 										{mode !== "user" && <BotCursor botId={bot.id} label={mode === "agent" ? stepLabel : undefined} />}
 									</div>
 								)}
@@ -761,7 +687,6 @@ function FullView({
 						</div>
 					</div>
 				)}
-				{/* Above the screen's layer, which it overlaps at the stage's corner. */}
 				{controlling &&
 					createPortal(
 						<div className="kb-computer-full__docks">
@@ -774,7 +699,6 @@ function FullView({
 	);
 }
 
-/** The control bar's words: who has the screen, as the reference says it. */
 function ControlState({
 	name,
 	mode,
@@ -791,7 +715,6 @@ function ControlState({
 	hint: boolean;
 }) {
 	const on = mode === "user";
-	// Two lines: whose screen it is, then who has it now in the mode's colour (and why, when the bot asked).
 	const status =
 		mode === "agent"
 			? "is in control"
@@ -836,7 +759,6 @@ function ControlState({
 	);
 }
 
-/** Over the pane's frame while the bot works its screen or asks for the owner: who has it, and Take over. */
 function PaneControl({ name, mode, onTake }: { name: string; mode: "agent" | "asking"; onTake: () => void }) {
 	return (
 		<span className="kb-pane-control" data-mode={mode}>
@@ -853,7 +775,6 @@ function PaneControl({ name, mode, onTake }: { name: string; mode: "agent" | "as
 	);
 }
 
-/** The full view's line in place of the screen: a busy one with the orbiting mark, or a failure with Retry. */
 function FullPlaceholder({
 	message,
 	isBusy,
@@ -885,7 +806,6 @@ function FullPlaceholder({
 	);
 }
 
-/** The orbiting mark over a shimmering label. */
 function BusyLabel({ shape, label }: { shape: AvatarShape; label: string }) {
 	return (
 		<span className="kb-busy">
@@ -907,8 +827,6 @@ function BusyLabel({ shape, label }: { shape: AvatarShape; label: string }) {
 	);
 }
 
-/** "You're in control": a window whose corner a pointer covers. */
-/** The bot at work: rays turning around a pointer. Still with reduced motion. */
 function WorkingMark() {
 	return (
 		<svg width={20} height={20} viewBox="0 0 20 20" fill="none" aria-hidden="true">
@@ -957,11 +875,8 @@ function PointerWindow() {
 	);
 }
 
-/** Opening the capability wakes the computer; renew it before expiry and make request failures retryable. */
 function useCapability(botId: string, wanted: boolean) {
 	const store = useStore();
-	// No renewal: the token is checked once, when the screen connects, and a new URL would reload the screen. A failed
-	// screen asks for a fresh one through retry.
 	const screen = usePromise(
 		() => store.api.getScreen({ botId, mode: "view" }).then((result) => result.url),
 		wanted ? [store, botId] : null,
@@ -973,7 +888,6 @@ function useCapability(botId: string, wanted: boolean) {
 	};
 }
 
-/** While the bot records its browser tab: how long so far, and Stop, which ends it and posts the video in the chat. */
 export function TabRecordingBar({ bot, since }: { bot: Bot; since: number }) {
 	const store = useStore();
 	const elapsed = useElapsed(since);

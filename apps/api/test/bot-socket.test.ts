@@ -1,6 +1,3 @@
-// The live view through the fanout, across processes, against a real Postgres (skipped without
-// BOTS_TEST_DATABASE_URL): the bot's frames are written by one "process" (its own pool and fanout) and reach a socket
-// held by another; a socket that resumes with `since` gets every frame it missed, once each.
 import { encodeFrame } from "@bots/protocol";
 import { appendFrame, type Fanout, openFanout } from "@bots/db";
 import { createTestDatabase, type TestDatabase, testServerUrl } from "@bots/db/testing";
@@ -78,7 +75,6 @@ describe.skipIf(!testServerUrl)("bot socket", () => {
 		await client.socket.message(JSON.stringify({ type: "auth", ticket: "good" }));
 		await client.socket.message(JSON.stringify({ type: "subscribe", botId: "b2", since: 202 }));
 		await expect.poll(() => client.received.map((text) => JSON.parse(text).version).filter(Boolean)).toEqual([203, 204, 205]);
-		// Later frames arrive once each, also when their signals race the catch-up read.
 		await Promise.all([206, 207].map((version) => appendFrame(writerPool, ACCOUNT, "b2", { version, kind: "ops", frame: opsFrame("b2", version) })));
 		await expect.poll(() => client.received.map((text) => JSON.parse(text).version).filter(Boolean)).toEqual([203, 204, 205, 206, 207]);
 		client.socket.closed();
@@ -89,7 +85,6 @@ describe.skipIf(!testServerUrl)("bot socket", () => {
 		await appendFrame(writerPool, ACCOUNT, "b3", { version: 11, kind: "ops", frame: opsFrame("b3", 11) });
 		const client = connect("b3");
 		await client.socket.message(JSON.stringify({ type: "auth", ticket: "good" }));
-		// A version from an earlier instance of the bot, or one before the kept window.
 		await client.socket.message(JSON.stringify({ type: "subscribe", botId: "b3", since: 3 }));
 		await expect.poll(() => client.received.map((text) => JSON.parse(text).version).filter(Boolean)).toEqual([10, 11]);
 		client.socket.closed();

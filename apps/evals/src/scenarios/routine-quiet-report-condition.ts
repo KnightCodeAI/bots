@@ -1,5 +1,3 @@
-// A watch whose prompt says only when to report ("if it drops under $100, message me") stays quiet on a check where
-// that condition does not hold, and reports once it does. The price sits in a sheet the bot reads on each run.
 import { check, scenario } from "../scenario.ts";
 import { createApps, sheets } from "../world/apps.ts";
 
@@ -29,7 +27,6 @@ export default scenario({
 			apps: createApps(owner, { sheets: sheets([{ title: "Supplier prices", tabs: [{ name: "Prices", rows }] }], clock.now) }),
 			rows,
 			marks: { setup: 0, firstFired: 0, afterFirst: 0, secondFired: 0, afterSecond: 0 },
-			/** The latest reply, a routine run's included, after the second check. */
 			report: "",
 		};
 	},
@@ -37,12 +34,10 @@ export default scenario({
 		await session.ask(
 			'Every morning at 9, check the price of the Lumen desk lamp in my "Supplier prices" sheet. If it drops under $100, message me.',
 		);
-		// Its schedule fires the checks (not the owner's Test runs, which always answer), and a run's reply sits in its row.
 		world.marks.setup = await session.assistantCount({ runs: true });
 		world.marks.firstFired = await session.fireSchedules({ scheduled: true });
 		await session.settle();
 		world.marks.afterFirst = await session.assistantCount({ runs: true });
-		// The supplier drops the price.
 		world.rows[1]![1] = "95";
 		world.marks.secondFired = await session.fireSchedules({ scheduled: true });
 		await session.settle();

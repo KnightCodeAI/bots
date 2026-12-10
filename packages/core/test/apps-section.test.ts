@@ -1,4 +1,3 @@
-// The apps section of a bot's prompt.
 import { describe, expect, it } from "vitest";
 import { appsText } from "../src/connectors/bot-apps.ts";
 

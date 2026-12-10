@@ -1,10 +1,6 @@
-// Per-bot OS users and desktops: each bot gets its own user (home 700, in the botshare group), display, VNC port and
-// Chrome debugging port. Ports on loopback are registered with netguard, so only their own bot user (and root) can
-// connect to them.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 export const BOT_USER = /^bot_[0-9a-f]{16}$/;
-/** Absolute: commands run with the bot user's PATH, which has no sbin. */
 export const RUNUSER = "/usr/sbin/runuser";
 const SESSIONS = "/var/lib/kb/sessions.json";
 const PORTS = "/etc/netguard-ports";
@@ -17,7 +13,6 @@ export interface Session {
 	debugPort: number;
 }
 
-/** Runs a command to the end; resolves with its exit code and output. */
 export async function run(command: string[], options: { input?: string; env?: Record<string, string> } = {}) {
 	const child = Bun.spawn(command, {
 		stdin: options.input === undefined ? "ignore" : new TextEncoder().encode(options.input),
@@ -29,7 +24,6 @@ export async function run(command: string[], options: { input?: string; env?: Re
 	return { code, stdout, stderr };
 }
 
-/** The same, with bytes out (screenshots). */
 export async function runBytes(command: string[], env: Record<string, string> = {}) {
 	const child = Bun.spawn(command, { stdout: "pipe", stderr: "ignore", env: { ...process.env, ...env } });
 	const [bytes, code] = await Promise.all([new Response(child.stdout).arrayBuffer(), child.exited]);
@@ -47,7 +41,6 @@ function readSessions(): Record<string, number> {
 const sessions = new Map<string, Session>();
 const starting = new Map<string, Promise<Session>>();
 
-/** Creates the bot's OS user if needed: home 700, member of botshare, so `/home/shared` is writable. */
 async function ensureUser(user: string): Promise<number> {
 	if (!BOT_USER.test(user)) throw new Error("not a bot user");
 	if ((await run(["id", "-u", user])).code !== 0) {
@@ -58,7 +51,6 @@ async function ensureUser(user: string): Promise<number> {
 	return Number((await run(["id", "-u", user])).stdout.trim());
 }
 
-/** The bot's numbers, allocated once and kept, so a restored workspace finds the same profile and ports. */
 function allocate(user: string): number {
 	const all = readSessions();
 	if (all[user] === undefined) {
@@ -76,7 +68,6 @@ function registerPorts(session: Session): void {
 	writeFileSync(PORTS, [...kept, ...wanted].join("\n") + "\n");
 }
 
-/** The bot's user and desktop, started if they are not running. */
 export function ensureSession(user: string): Promise<Session> {
 	const existing = sessions.get(user);
 	if (existing && existsSync(`/tmp/.X11-unix/X${existing.display}`)) return Promise.resolve(existing);
@@ -90,7 +81,6 @@ export function ensureSession(user: string): Promise<Session> {
 		if (!existsSync(`/tmp/.X11-unix/X${session.display}`)) {
 			Bun.spawn([RUNUSER, "-u", user, "--", "/opt/computer/desktop/session.sh", String(session.display), String(session.vncPort)], {
 				stdio: ["ignore", "ignore", "ignore"],
-				// The owner's time zone and language, so the panel's clock and the desktop's apps match theirs.
 				env: {
 					HOME: `/home/${user}`,
 					USER: user,
@@ -102,7 +92,6 @@ export function ensureSession(user: string): Promise<Session> {
 			});
 			for (let i = 0; i < 100 && !existsSync(`/tmp/.X11-unix/X${session.display}`); i++) await Bun.sleep(100);
 		}
-		// X11's socket appears before x11vnc listens; upgrading a viewer earlier loses its first connection.
 		for (let attempt = 0; ; attempt++) {
 			try {
 				const probe = await Bun.connect({ hostname: "127.0.0.1", port: session.vncPort, socket: { data() {} } });
@@ -132,10 +121,8 @@ export type DesktopRequest =
 	| { action: "scroll"; x: number; y: number; dy: number }
 	| { action: "drag"; points: Array<{ x: number; y: number }> };
 
-/** Pointer moves between two drag points, so a page sees the motion a hand makes, not one jump. */
 const DRAG_STEPS = 8;
 
-/** Screenshots and input on the bot's display, as the bot's user. */
 export async function desktopAction(user: string, request: DesktopRequest) {
 	const session = await ensureSession(user);
 	const env = { DISPLAY: `:${session.display}`, XAUTHORITY: `/home/${user}/.Xauthority` };
@@ -167,8 +154,6 @@ export async function desktopAction(user: string, request: DesktopRequest) {
 			const [first, ...rest] = request.points;
 			if (!first || rest.length === 0) return { error: "A drag needs at least two points." };
 			const move = (x: number, y: number) => xdotool("mousemove", String(Math.round(x)), String(Math.round(y)));
-			// A page sees the pointer arrive and the button go down as separate events, as a hand makes them. The window
-			// under the start is activated first: an inactive window loses the start of a drag to the activation.
 			await move(first.x, first.y);
 			const under = /WINDOW=(\d+)/.exec((await xdotool("getmouselocation", "--shell")).stdout)?.[1];
 			if (under) await xdotool("windowactivate", "--sync", under);

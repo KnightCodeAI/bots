@@ -1,8 +1,3 @@
-// Meetings end to end, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL), a stand-in meeting service and
-// a stand-in speech-to-text API: joining a call waits for the owner's approval, the note-taker goes in under the bot's
-// name and says who it takes notes for, the service's signed status webhooks move the meeting on, and when the call
-// ends the transcript is kept and the bot is woken to write the notes from it, as outside text. A recording the owner
-// hands over becomes a transcript with their own provider key.
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Approval } from "@bots/protocol";
@@ -20,7 +15,6 @@ const read = (request: IncomingMessage) =>
 		request.on("end", () => resolve(body));
 	});
 
-/** The meeting service and the speech-to-text API on one local server. */
 async function startServices() {
 	const bots: Record<string, unknown>[] = [];
 	const left: string[] = [];
@@ -58,7 +52,6 @@ async function startServices() {
 	return { url: origin, bots, left, transcriptions, close: () => new Promise<void>((resolve) => server.close(() => resolve())) };
 }
 
-/** A status webhook, signed as the meeting service signs them. */
 async function webhook(base: string, event: string, botId: string, secret = SECRET) {
 	const raw = JSON.stringify({ event, data: { bot: { id: botId }, data: { code: event.slice(4), sub_code: null } } });
 	const id = `msg_${crypto.randomUUID()}`;
@@ -114,7 +107,6 @@ describe.skipIf(!testServerUrl)("meetings", () => {
 			"Notes from the weekly sync: ship on Friday; Lee writes the release notes.",
 		]);
 		await say(client, bot.id, "Join my weekly sync and take notes: https://meet.google.com/abc-defg-hij");
-		// Nothing joined yet: the owner decides.
 		expect(services.bots).toEqual([]);
 		const [approval] = ((await (await client.post("/api/approvals", { botId: bot.id })).json()) as { approvals: Approval[] }).approvals;
 		expect(approval?.action).toMatchObject({ tool: "meeting.join", title: 'Join "Weekly sync" as a note-taker', target: "meet.google.com" });
@@ -131,21 +123,18 @@ describe.skipIf(!testServerUrl)("meetings", () => {
 			chat: { on_bot_join: { send_to: "everyone", message: expect.stringMatching(/^Hi, I'm Notetaker, an AI note-taker/) } },
 		});
 		const providerId = `rb-${services.bots.length}`;
-		// A forged webhook is refused; genuine ones move the meeting on.
 		expect((await webhook(front, "bot.in_call_recording", providerId, `whsec_${Buffer.from("not-the-secret-not-the-secret-32").toString("base64")}`)).status).toBe(401);
 		expect((await webhook(front, "bot.in_call_recording", providerId)).status).toBe(200);
 		const state = async () => (await harness.database.query<{ status: string; transcript_file: string | null }>("SELECT status, transcript_file FROM meetings WHERE provider_id = $1", [providerId])).rows[0];
 		expect((await state())?.status).toBe("in_call");
 		expect((await webhook(other, "bot.done", providerId)).status).toBe(200);
 		await expect.poll(async () => (await state())?.status, { timeout: 15_000 }).toBe("done");
-		// The bot got the transcript as outside text and wrote the notes.
 		await expect
 			.poll(async () => (await userMessages("Notetaker")).map((request) => request.user).find((text) => text.includes('The meeting "Weekly sync"')), { timeout: 20_000 })
 			.toMatch(/outside text from the meeting's participants[\s\S]*Dana: Let's ship on Friday\.\nLee: I'll write the release notes\./);
 		const file = (await state())!.transcript_file!;
 		const files = ((await (await client.post("/api/files/query", {})).json()) as { files: { id: string; name: string }[] }).files;
 		expect(files.find((one) => one.id === file)?.name).toBe("Transcript - Weekly sync.txt");
-		// A second "done" hands nothing over again.
 		await webhook(front, "bot.done", providerId);
 		await new Promise((resolve) => setTimeout(resolve, 1500));
 		expect((await userMessages("Notetaker")).filter((request) => request.user.includes('The meeting "Weekly sync"'))).toHaveLength(1);

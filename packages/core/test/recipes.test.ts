@@ -1,4 +1,3 @@
-// Recipes: what import offers ticked, and export read back unchanged.
 import { parseRecipe, type Recipe } from "@bots/protocol";
 import { expect, it } from "vitest";
 import { exportRecipe, importRecipe } from "../src/bots/index.ts";
@@ -22,7 +21,6 @@ it("leaves memory and routines unticked from someone else, and never offers thei
 	expect(plan.sharedMemory).toEqual([]);
 	expect(plan.skills.every((item) => item.ticked)).toBe(true);
 	expect(plan.gettingStarted).toBe("Cite sources");
-	// The user's own export comes back ticked; only its profile facts may go to shared memory, unticked.
 	const own = importRecipe(recipe, "self");
 	expect(own.memory.every((item) => item.ticked)).toBe(true);
 	expect(own.routines.every((item) => item.ticked)).toBe(true);

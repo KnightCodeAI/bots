@@ -1,5 +1,3 @@
-// The tools whose results are files: a generated image is saved and shown in the chat, and share_file sends 1 to 5 of
-// the computer's files with its caption (the read refuses one over 25 MB).
 import type { Models } from "@knightcode/ai";
 import type { FileRef } from "@bots/protocol";
 import type { ToolRegistration } from "@knightcode/durable";

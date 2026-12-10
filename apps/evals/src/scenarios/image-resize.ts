@@ -1,4 +1,3 @@
-// Played through Bots' session.
 import { basename } from 'node:path';
 import { crc32, deflateSync, inflateSync } from 'node:zlib';
 import { check, scenario } from '../scenario.ts';

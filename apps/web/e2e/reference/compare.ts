@@ -1,6 +1,3 @@
-// Compares a KnightCode screen with the local reference measurements: every `data-ref` element's box (within 1 px)
-// and its colour, font size, weight, line height, radius and shadow, then the whole screenshot (at most 0.5% of
-// pixels differ, masked regions excluded). Skips when the reference folder is absent.
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,49 +18,29 @@ interface Measurement {
 	match: "full" | "chrome";
 	viewport: { width: number; height: number };
 	elements: MeasuredElement[];
-	/** The boxes the reference capture painted over. */
 	mask: MaskBox[];
 }
 
-/** How KnightCode reaches the state each reference screen shows. */
 interface ScreenRoute {
 	path: string;
-	/** Actions after the page loads (opening a menu, typing in the composer). */
 	steps?: (page: Page) => Promise<void>;
-	/** KnightCode regions to leave out of the pixel comparison, matching the reference's masked regions. */
 	mask?: string[];
-	/** A seed variant from the reference folder (seed.<name>.json) instead of the reference seed. */
 	seed?: string;
-	/** Look refs up inside this element: the reference measured a stand-in card that shares its chrome. */
 	scope?: string;
-	/**
-	 * Paint the reference's own mask boxes instead of `mask`: the reference shows a stand-in panel of another size there,
-	 * so both sides cover exactly the same pixels.
-	 */
 	referenceMask?: boolean;
-	/**
-	 * Refs whose width follows text that differs by design (another setting's value, another category's name): their
-	 * top and height are compared, and they must be anchored like the reference, at its left or its right edge.
-	 */
 	textSized?: string[];
-	/** Actions once the screen has settled and the mouse is parked: hovers and menus, which a later move would undo. */
 	interact?: (page: Page, measurement?: Measurement) => Promise<void>;
-	/** Measured refs found by a selector rather than a `data-ref` (the third message, while hovered). */
 	refs?: Record<string, string>;
-	/** Measured refs that matched the wrong element when the reference was captured. */
 	ignore?: string[];
-	/** False when another screen already compares this state's pixels with its avatars masked (see x-avatar-picker). */
 	pixels?: boolean;
 }
 
-/** Hovers the third message and opens its reaction picker. */
 async function openReactions(page: Page): Promise<void> {
 	await page.locator('[data-ref="message"]').nth(2).hover();
 	await page.locator('.kb-entry:hover [data-ref="message-actions"] button[aria-label="Add reaction"]').click();
 	await page.locator(".kb-reaction-picker").waitFor();
 }
 
-/** The picker's measured refs, found by the buttons' names: shape-<name>, color-<name>-button and its swatch. */
 function pickerRefs(): Record<string, string> {
 	const shapes = ["blob", "cloud", "square", "sparkle", "clover", "heart", "flower", "teardrop", "tablet", "wedge", "house", "star", "hex"];
 	const colors = ["black", "brown", "red", "orange", "yellow", "green", "cyan", "blue", "violet", "magenta", "gray"];
@@ -86,39 +63,29 @@ const AVATARS = "[data-avatar-box]";
 const HIDE_TEXT = fileURLToPath(new URL("./hide-text.css", import.meta.url));
 const TRANSCRIPT = '[data-ref="transcript"]';
 const PANE = '[data-ref="info-pane"]';
-/** The open settings dialog's top-layer host: its refs, not the details pane's behind it. */
 const SETTINGS_LAYER = ".kb-layer:popover-open";
-/** Approval and takeover cards share the connect card's chrome, which is what the reference shows. */
 const CONNECT_CARD = '[data-card="connect-app"]';
 
-/** Screen id -> KnightCode route. Bot `finley` is the reference seed's bot. */
 export const SCREENS: Record<string, ScreenRoute> = {
 	shell: { path: "/bots/finley" },
 	chat: { path: "/bots/finley?pane=closed" },
-	// The reference was captured with a prompt typed, not streaming: this compares the composer holding a draft. A
-	// reply in progress is pinned by chat.e2e's own composer-streaming baseline.
 	"chat-streaming": { path: "/bots/finley?pane=closed", steps: typeInComposer("Review PR 12"), mask: [TRANSCRIPT] },
 	"composer-mention": { path: "/bots/finley", steps: typeInComposer("@"), mask: [TRANSCRIPT, PANE] },
 	"card-question": { path: "/bots/finley?pane=closed" },
-	// The reference has no approval or takeover card; its captures measure the connect-app card, so these compare the
-	// card chrome all cards share. KnightCode's approval and takeover cards are pinned by chat.e2e's own baselines.
 	"card-approval": { path: "/bots/finley?pane=closed", mask: [TRANSCRIPT], scope: CONNECT_CARD },
 	"card-takeover": { path: "/bots/finley?pane=closed", mask: [TRANSCRIPT], scope: CONNECT_CARD },
 	"bot-create": { path: "/new", referenceMask: true },
 	templates: { path: "/new?tab=templates", referenceMask: true },
 	"bot-settings": { path: "/bots/finley?pane=details", textSized: ["settings-control"] },
 	memory: { path: "/bots/finley/memory", referenceMask: true },
-	// The live screen is a native view in the reference, so both sides mask the frame that holds it.
 	computer: {
 		path: "/bots/finley/computer",
 		referenceMask: true,
-		// Our terminal, files and maintenance tools sit under the caption (the reference has none), so the panel is taller.
 		ignore: ["info-tabpanel"],
 	},
 	"computer-full": {
 		path: "/bots/finley/computer?full=1",
 		referenceMask: true,
-		// The reference was captured on its live screen: wait until the computer is awake and the bar shows.
 		steps: async (page) => {
 			await page.locator(".kb-computer-full__control").waitFor();
 		},
@@ -127,7 +94,6 @@ export const SCREENS: Record<string, ScreenRoute> = {
 			"stage-frame": ".kb-computer-full__stage .kb-screen",
 			"control-bar": ".kb-computer-full__control",
 		},
-		// Centred, so its width follows the label's font (an accepted difference) on both sides at once.
 		ignore: ["control-bar"],
 	},
 	catalog: {
@@ -157,14 +123,10 @@ export const SCREENS: Record<string, ScreenRoute> = {
 	"settings-payments": { path: "/settings/payments", referenceMask: true, scope: SETTINGS_LAYER },
 	"settings-channels": { path: "/settings/channels", referenceMask: true, scope: SETTINGS_LAYER },
 	"settings-billing": { path: "/settings/billing", referenceMask: true, scope: SETTINGS_LAYER },
-	// The reference has no onboarding checklist: its first-run screen is the chat with the connect-app card, which
-	// this compares. The checklist is pinned by settings.e2e's own onboarding-checklist baseline.
 	onboarding: { path: "/bots/finley?pane=closed&onboarding=1", referenceMask: true },
-	// Interaction states: menus, hovers and the avatar picker, from the screen the reference resets to.
 	"x-account-menu": {
 		path: "/bots/finley",
 		interact: (page) => page.getByRole("button", { name: "Open account menu" }).click(),
-		// The reference's "menu-separator" selector matched its sidebar's resize handle (role=separator).
 		refs: {
 			menu: '[role="menu"]',
 			"menu-item": '[role="menuitem"] >> nth=1',
@@ -182,8 +144,6 @@ export const SCREENS: Record<string, ScreenRoute> = {
 	"x-search": {
 		path: "/bots/finley",
 		interact: (page) => page.getByRole("button", { name: "Search" }).click(),
-		// Capture misfires: "search-dialog" matched a select in the details pane and "search-input" a hidden 1 px input,
-		// so this state is judged by its pixels.
 		ignore: ["search-dialog", "search-input"],
 	},
 	"x-composer-menu": {
@@ -194,7 +154,6 @@ export const SCREENS: Record<string, ScreenRoute> = {
 	"x-message-hover": {
 		path: "/bots/finley?pane=closed",
 		interact: (page) => page.locator('[data-ref="message"]').nth(2).hover(),
-		// The reference's "message-action" matched its second button (Reply): its first is labelled without "React".
 		refs: {
 			"message-hover": '[data-ref="message"] >> nth=2',
 			"message-actions": '.kb-entry:hover [data-ref="message-actions"]',
@@ -215,15 +174,10 @@ export const SCREENS: Record<string, ScreenRoute> = {
 		path: "/bots/finley",
 		interact: async (page) => {
 			await page.getByRole("button", { name: "New bot" }).hover();
-			// The tooltip opens after its delay.
 			await page.waitForTimeout(700);
 		},
 		refs: { "icon-button-hover": '[data-ref="sidebar-new"]', tooltip: '[data-ref="tooltip"]:visible' },
 	},
-	// The create dialog as bot-create shows it, whose capture masks the avatars and compares the pixels; this capture
-	// keeps the avatars to look at by eye, so here only the shape and colour buttons' boxes are compared.
-	// The reactions and reply states, opened on the third message. Their sidebars differ (the reference account has other
-	// bots), so these compare the named parts only.
 	"x-reaction-picker": {
 		path: "/bots/finley?pane=closed",
 		interact: (page) => openReactions(page),
@@ -248,8 +202,6 @@ export const SCREENS: Record<string, ScreenRoute> = {
 			"emoji-label": ".kb-emoji-picker__label >> nth=0",
 			"emoji-footer": ".kb-emoji-picker__foot",
 		},
-		// The reference's grid ref is one section's first row and its label ref the label's 34px wrapper; ours name the
-		// whole grid and the label text, so only the other parts compare.
 		ignore: ["emoji-grid", "emoji-label"],
 		pixels: false,
 	},
@@ -266,7 +218,6 @@ export const SCREENS: Record<string, ScreenRoute> = {
 			"reply-cancel": ".kb-reply-pill__cancel",
 			composer: ".kb-composer",
 		},
-		// The quoted text's width follows the font, which differs by design.
 		textSized: ["reply-label"],
 		pixels: false,
 	},
@@ -274,8 +225,6 @@ export const SCREENS: Record<string, ScreenRoute> = {
 		path: "/bots/finley",
 		interact: async (page, measurement) => {
 			await page.getByRole("button", { name: "New bot" }).click();
-			// The dialog picks a colour at random, and each reference capture got its own: choose the one whose swatch
-			// wears the selection ring in this capture.
 			const chosen = measurement?.elements.find(
 				(element) => /^color-[a-z]+$/.test(element.ref) && element.styles.boxShadow !== "none",
 			);
@@ -301,7 +250,6 @@ const VIEWPORTS: [number, number][] = [
 	[1280, 800],
 ];
 
-/** Checks `screen` in both themes and both viewports. */
 export async function compareToReference(page: Page, screen: string): Promise<void> {
 	test.skip(!existsSync(resolve(REFERENCE_DIR, "measurements")), "no reference captures on this machine");
 	const route = SCREENS[screen];
@@ -319,7 +267,6 @@ export async function compareToReference(page: Page, screen: string): Promise<vo
 					if (!route.ignore?.includes(element.ref)) mismatches.push(...(await compareElement(page, element, route)));
 				expect.soft(mismatches, `${name}: elements that differ from the reference`).toEqual([]);
 				if (route.pixels === false) return;
-				// Already in Playwright's sanitized form (see maskedName in measure-reference.ts), so it is used as is.
 				const css = readFileSync(HIDE_TEXT, "utf8");
 				const targets = [AVATARS, ...(route.referenceMask ? [] : (route.mask ?? []))].map((selector) => ({ selector }));
 				const boxes = route.referenceMask ? measurement.mask : [];
@@ -332,7 +279,6 @@ export async function compareToReference(page: Page, screen: string): Promise<vo
 			});
 }
 
-/** Puts `page` in the state the reference shows for `screen` (for looking at it beside the capture). */
 export async function openScreen(
 	page: Page,
 	screen: string,
@@ -346,7 +292,6 @@ export async function openScreen(
 	await open(page, route, theme, width, height);
 	if (route.interact) {
 		await route.interact(page, measurement);
-		// Hover and open transitions run 150 to 300 ms.
 		await page.waitForTimeout(400);
 	}
 }
@@ -358,7 +303,6 @@ async function open(page: Page, route: ScreenRoute, theme: Theme, width: number,
 	await page.goto(`${route.path}${separator}seed=${route.seed ?? "reference"}`);
 	await page.evaluate(() => document.fonts.ready);
 	await route.steps?.(page);
-	// The reference captures start with the transcript scrolled to the top, once its entries have arrived.
 	await page.waitForFunction(() => {
 		const transcript = document.querySelector('[data-ref="transcript"]');
 		return !transcript || transcript.querySelector("[data-entry]") !== null;
@@ -371,8 +315,6 @@ async function open(page: Page, route: ScreenRoute, theme: Theme, width: number,
 		await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 	});
 	await page.waitForFunction(() => [...document.images].every((image) => image.complete));
-	// A view update that lands before the scroll event re-pins the transcript to the bottom, so the top is asserted
-	// until it holds (a slow machine delivers the last update late).
 	for (let attempt = 0; attempt < 10; attempt++) {
 		const atTop = await page.evaluate(async () => {
 			const transcript = document.querySelector('[data-ref="transcript"]');
@@ -387,13 +329,11 @@ async function open(page: Page, route: ScreenRoute, theme: Theme, width: number,
 	await page.waitForTimeout(250);
 }
 
-/** What differs between our `data-ref` element and the measured one, as readable lines. */
 async function compareElement(
 	page: Page,
 	element: MeasuredElement,
 	{ scope, textSized, refs }: ScreenRoute,
 ): Promise<string[]> {
-	// An element may carry several refs, space-separated, when two reference screens name it differently.
 	const ref = refs?.[element.ref] ?? `[data-ref~="${element.ref}"]`;
 	const ours = (scope ? page.locator(scope).locator(ref) : page.locator(ref)).first();
 	if ((await ours.count()) === 0) return [`${element.ref}: missing data-ref`];
@@ -437,10 +377,6 @@ async function measure(locator: Locator): Promise<{ box: MeasuredElement["box"];
 	});
 }
 
-/**
- * One spelling per value: `color(srgb ...)` becomes `rgba(...)`, numbers are rounded to two decimals, and a lone
- * transparent background image is dropped, so equal styles compare equal.
- */
 export function normalize(value: string): string {
 	return value
 		.replace(

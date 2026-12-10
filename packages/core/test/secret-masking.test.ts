@@ -1,4 +1,3 @@
-// The owner's saved secret values are masked in every tool result the bot reads and in its own words.
 import type { AssistantMessage } from "@knightcode/ai";
 import { expect, it } from "vitest";
 import { maskedResult, maskResponse } from "../src/agent/agent.ts";

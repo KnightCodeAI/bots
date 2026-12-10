@@ -1,5 +1,3 @@
-// The forwarding Worker for inbound bot mail. Deployed by hand, with `wrangler secret put INBOUND_MAIL_SECRET`; Email
-// Routing's catch-all on MAIL_DOMAIN points at it.
 {
 	"name": "knightcode-bots-email-ingress",
 	"main": "index.ts",

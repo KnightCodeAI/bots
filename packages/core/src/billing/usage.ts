@@ -1,5 +1,3 @@
-// The usage page's data: runs, tokens and model cost per bot, per routine and per model, from the providers' usage
-// reports, even when the owner pays the provider directly.
 import type { UsageRow } from "@bots/protocol";
 import type { Sql } from "@bots/ports";
 
@@ -9,11 +7,9 @@ export interface UsageDelta {
 	model: string;
 	input: number;
 	output: number;
-	/** Dollars, as the provider catalog prices it. */
 	cost: number;
 }
 
-/** Records one run's spend, a row per model. Runs in the account's scope. */
 export async function recordUsage(sql: Sql, accountId: string, deltas: UsageDelta[], now = Date.now()): Promise<void> {
 	for (const delta of deltas)
 		await sql.query(
@@ -24,7 +20,6 @@ export async function recordUsage(sql: Sql, accountId: string, deltas: UsageDelt
 
 export type UsageTotal = { key: string; runs: number; input: number; output: number; cost: number };
 
-/** Totals since `since`, grouped by bot, by routine (routine runs only) and by model. */
 export async function usageSummary(
 	sql: Sql,
 	since = 0,
@@ -45,7 +40,6 @@ export async function usageSummary(
 	return { byBot: await group("bot_id"), byRoutine: await group("routine_id"), byModel: await group("model") };
 }
 
-/** The usage page's rows: per bot, routine, model and day (UTC), newest day first. */
 export async function usageRows(sql: Sql, from?: number, to?: number): Promise<UsageRow[]> {
 	const { rows } = await sql.query<{
 		bot_id: string;
@@ -83,7 +77,6 @@ type Reported = {
 	usage?: { input?: number; output?: number; cost?: { total?: number } };
 };
 
-/** One run's spend per model, from its assistant messages' provider usage reports. */
 export function usageByModel(messages: Reported[]): { model: string; input: number; output: number; cost: number }[] {
 	const totals = new Map<string, { model: string; input: number; output: number; cost: number }>();
 	for (const message of messages) {
@@ -98,10 +91,6 @@ export function usageByModel(messages: Reported[]): { model: string; input: numb
 	return [...totals.values()];
 }
 
-/**
- * A run's spend as the owner pays it: a provider reached through a subscription sign-in (`plans`, its provider ids)
- * bills no tokens, so its cost is nothing; the tokens still count.
- */
 export function planCovered<T extends { model: string; cost: number }>(deltas: T[], plans: ReadonlySet<string>): T[] {
 	return deltas.map((delta) => (plans.has(delta.model.split("/")[0] ?? "") ? { ...delta, cost: 0 } : delta));
 }

@@ -1,14 +1,10 @@
-// Talking to the message box: the mic opens, what is said is heard with the owner's own key, and the words land in the
-// box to read over before sending. Esc drops it; Ctrl/⌘+Shift+D starts and finishes it from anywhere in the chat.
 import { useCallback, useRef, useState } from "react";
 import { micProblem, record, type Recording } from "./recorder.ts";
 import { useEventListener, useLatest, useUnmount, pageWindow } from "../../../framework/hooks.ts";
 import { withTimeout } from "../../../framework/time.ts";
 
-/** The longest a clip may take to be heard before the owner is told it failed. */
 export const HEAR_LIMIT_MS = 60_000;
 
-/** `promise`, or a failure once `ms` pass first. */
 export function withinTime<T>(promise: Promise<T>, ms: number): Promise<T> {
 	return withTimeout(promise, ms, () => new Error("Hearing that took too long. Try again, or try a shorter message."));
 }
@@ -19,15 +15,11 @@ export type Levels = (listener: (level: number) => void) => () => void;
 
 const mac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
-/** The shortcut as the owner's keyboard writes it. */
 export const dictationShortcut = () => (mac() ? "⌘⇧D" : "Ctrl+Shift+D");
 
 export function useDictation(options: {
-	/** Hears one clip; undefined turns dictation off. */
 	dictate: ((clip: Uint8Array) => Promise<string>) | undefined;
-	/** The words heard, to add to the box. */
 	onWords: (words: string) => void;
-	/** What went wrong, in words the owner can act on. */
 	onProblem: (message: string) => void;
 }) {
 	const { dictate } = options;
@@ -52,7 +44,6 @@ export function useDictation(options: {
 		}
 	}, [dictate, latest]);
 
-	/** Stops listening and hears what was said; resolves to the words ("" when nothing was), or undefined on a problem. */
 	const finish = useCallback(async (): Promise<string | undefined> => {
 		const current = recording.current;
 		if (!current || !dictate) return undefined;
@@ -64,7 +55,6 @@ export function useDictation(options: {
 				latest.current.onProblem("Nothing was heard. Check the microphone and speak a little closer.");
 				return "";
 			}
-			// Never left on "Transcribing…": a hearing that takes this long has failed somewhere on the way.
 			const words = (await withinTime(dictate(clip), HEAR_LIMIT_MS)).trim();
 			if (words) latest.current.onWords(words);
 			return words;
@@ -89,7 +79,6 @@ export function useDictation(options: {
 		else void start();
 	}, [finish, start]);
 
-	// The shortcut works wherever the chat is; Esc drops what is being heard.
 	useEventListener<KeyboardEvent>(dictate ? pageWindow : null, "keydown", (event) => {
 		if (event.key.toLowerCase() === "d" && event.shiftKey && (mac() ? event.metaKey : event.ctrlKey)) {
 			event.preventDefault();
@@ -100,7 +89,6 @@ export function useDictation(options: {
 		}
 	});
 
-	// Leaving the chat closes the microphone.
 	useUnmount(() => recording.current?.cancel());
 
 	return { available: Boolean(dictate), phase, levels, start, finish, cancel, toggle };

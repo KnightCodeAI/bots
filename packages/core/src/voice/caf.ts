@@ -1,8 +1,3 @@
-// Apple's Core Audio Format (CAF), as iMessage voice notes come: Opus in a CAF file, which speech-to-text services do
-// not take. The same Opus packets are put in an Ogg file instead (nothing is decoded or encoded again), and plain PCM
-// becomes a WAV file. Any other codec in a CAF file (AAC, for one) is named, unread.
-
-/** Whether these bytes are a CAF file ("caff" first). */
 export function isCaf(bytes: Uint8Array): boolean {
 	return bytes.length >= 8 && bytes[0] === 0x63 && bytes[1] === 0x61 && bytes[2] === 0x66 && bytes[3] === 0x66;
 }
@@ -19,7 +14,6 @@ interface Description {
 
 interface Chunks {
 	desc?: Description;
-	/** The packet table: each packet's size in bytes (where they vary), and the frames primed at the start. */
 	sizes?: number[];
 	priming: number;
 	data?: Uint8Array;
@@ -27,7 +21,6 @@ interface Chunks {
 
 const text = (bytes: Uint8Array, at: number) => String.fromCharCode(...bytes.subarray(at, at + 4));
 
-/** CAF's variable-length integers: 7 bits a byte, high bit set on all but the last. */
 function varInt(bytes: Uint8Array, at: number): [number, number] {
 	let value = 0;
 	for (let i = at; i < bytes.length; i++) {
@@ -110,7 +103,6 @@ function crc(bytes: Uint8Array): number {
 	return value;
 }
 
-/** One Ogg page holding whole packets. */
 function page(packets: Uint8Array[], granule: number, sequence: number, flags: number): Uint8Array {
 	const lacing: number[] = [];
 	for (const packet of packets) {
@@ -203,7 +195,6 @@ function wav(desc: Description, data: Uint8Array): Uint8Array {
 	return out;
 }
 
-/** A CAF file as a file speech-to-text takes: Opus as Ogg, PCM as WAV. Throws, in words, for anything else. */
 export function fromCaf(bytes: Uint8Array): { bytes: Uint8Array; mime: string; extension: string } {
 	const found = chunks(bytes);
 	const desc = found.desc;

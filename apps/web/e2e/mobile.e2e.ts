@@ -1,4 +1,3 @@
-// apps/web/e2e/mobile.e2e.ts
 import { devices } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 // The iPhone 15 profile in Chromium: Playwright's WebKit on Windows folds the display's scaling into the phone window
@@ -10,7 +9,6 @@ test("phone layout has no horizontal scroll and is installable", async ({ page }
 	await expect(page.locator('link[rel="manifest"]')).toHaveCount(1);
 	await page.goto("/bots/reviewer");
 	await expect(page.getByRole("textbox", { name: "Message" })).toBeInViewport();
-	// The chat as it reads once loaded: the real backend sends the history over the socket after the page opens.
 	await expect(page.getByRole("log").getByText("I left both as review comments.")).toBeVisible();
 	await expect(page).toHaveScreenshot("phone-chat.png");
 });

@@ -1,10 +1,3 @@
-// The bot's agent: the section that tells the model who it is (its name, purpose and the owner's instructions, as the
-// settings hold them at each request), its knowledge files, its outward actions (through the approval gate), and the
-// hooks around each request: a reply right after a card that waits for the owner may be silent, an empty one is asked
-// again, and reasoning another upstream cannot read is left out. Its apps' tools and the apps section come from the
-// connectors (`BotAgent.apps`): they are part of this one extension, built again and installed under the same name when
-// the bot's apps change, so a bot stored before any app existed gets them too. Deferred tools load through tool search,
-// installed beside this extension.
 import { type TalkingStyle, talkText } from "../bots/talking.ts";
 import { createToolSearchExtension } from "@knightcode/durable/tool-search";
 import type { AssistantMessage } from "@knightcode/ai";
@@ -34,50 +27,31 @@ import { scrub } from "../vault/tools.ts";
 import { compactionKey } from "../computers/page-memory.ts";
 import type { BotSettings } from "../bots/settings.ts";
 
-/** The name every bot's extension is installed under: the conversation stores it and resolves it by this name. */
 export const BOT_EXTENSION = "bots-core";
 
-/** What the bot's extension reads: its settings at each request, its knowledge files, its gate, and each answer's text. */
 export interface BotAgent {
 	settings(): Promise<BotSettings>;
 	knowledge: Knowledge;
-	/** Decides and delivers the bot's outward actions. */
 	gate: Gate;
 	onReply(text: string): void;
-	/** Every provider response, with its usage report (the usage page records each run's spend). */
 	onResponse?(message: AssistantMessage): void;
-	/** The tools each response calls (none for a final answer): the computer model follows the screen tools. */
 	onToolCalls?(names: readonly string[]): void;
-	/** The bot's apps as they are now: their tools (with use_app) and the apps section of its prompt. */
 	apps?: { tools: readonly ToolRegistration[]; text(): Promise<string | undefined> };
-	/** Tools other topics give the bot (its routines, its memory). */
 	tools?: readonly ToolRegistration[];
-	/** The skills section: the skills the bot may use. */
 	skills?(): Promise<string | undefined>;
-	/** The team section: the owner's other bots by name and what each is for, for message_bot. */
 	team?(): Promise<string | undefined>;
-	/** The bot's memory as the prompt shows it: the owner's shared notes, then its own notes index and open work. */
 	memory?: { shared(): Promise<string | undefined>; own(): Promise<string | undefined> };
-	/** The browser tasks it saved as steps, for the prompt (computers/saved-steps.ts). */
 	savedSteps?: () => Promise<string | undefined>;
-	/** Whether the bot has its computer (the abilities section says what it can do with it). */
 	computer?: boolean;
-	/** The owner's talking style and whether the app sends quick updates in the bot's name (talking.ts). */
 	talk?: () => Promise<{ style?: TalkingStyle; quickUpdates?: boolean }>;
-	/** How the web tools reach the web; `entered` runs when web text enters the run (the outside mark). */
 	web?: WebAccess & { entered(): Promise<void> };
-	/** Tools the owner turned off for this bot (update_bot stays on). */
 	disabled?: readonly string[];
-	/** The conversation was compacted since the last request (its browser shows the whole page next). */
 	onCompacted?(): void;
-	/** The owner's saved secret values: masked in every tool result the bot reads and in its own words. */
 	secrets?(): Promise<readonly string[]>;
 }
 
-/** A bot always reads and narrows its own settings: this one cannot be turned off. */
 export const ALWAYS_ON = ["update_bot"];
 
-/** The line beside the bot's face while it works; the chat shows the run's latest call (runningActivity). */
 const statusTool = defineTool({
 	name: "set_status",
 	description:
@@ -86,7 +60,6 @@ const statusTool = defineTool({
 	execute: async () => ({ output: [{ type: "text" as const, text: "Shown." }] }),
 });
 
-/** Every tool the bot could have before the owner's switches, less its apps' tools: the settings screen's list. */
 export function choosableTools(agent: BotAgent): readonly ToolRegistration[] {
 	return allTools(agent).filter((tool) => !ALWAYS_ON.includes(tool.name));
 }
@@ -103,20 +76,14 @@ function allTools(agent: BotAgent): ToolRegistration[] {
 	] as ToolRegistration[];
 }
 
-/** The bot's tools as offered: the owner's switches applied, each behind the run's repeat guard, its apps' too. */
 function offeredTools(agent: BotAgent): ToolRegistration[] {
 	const off = new Set((agent.disabled ?? []).filter((name) => !ALWAYS_ON.includes(name)));
-	// One guard per build of the extension, which is one run's worth of calls.
 	const repeats = new RepeatGuard();
 	return [...allTools(agent), ...((agent.apps?.tools ?? []) as ToolRegistration[])]
 		.filter((tool) => !off.has(tool.name))
 		.map((tool) => repeats.wrap(withArgumentRepair(tool)));
 }
 
-/**
- * Arguments in a shape the tool's schema would refuse or misread (a list as a JSON string, a camelCase name) are
- * repaired to what they plainly mean before the engine validates them; the tool's own preparation runs after.
- */
 function withArgumentRepair(tool: ToolRegistration): ToolRegistration {
 	const own = tool.prepareArguments?.bind(tool);
 	return {
@@ -128,7 +95,6 @@ function withArgumentRepair(tool: ToolRegistration): ToolRegistration {
 	} as ToolRegistration;
 }
 
-/** What the bot can do beyond chat, said once in the prompt so it reaches for the right tool instead of replying in text. */
 export function abilitiesText(computer: boolean): string {
 	return [
 		"How you work:",
@@ -161,15 +127,10 @@ export function abilitiesText(computer: boolean): string {
 	].join("\n");
 }
 
-/** The bot's extensions: its own (sections, tools, hooks) and tool search over its deferred tools. */
 export function botExtensions(agent: BotAgent): { core: Extension; toolSearch: Extension } {
 	return { core: botExtension(agent), toolSearch: createToolSearchExtension() };
 }
 
-/**
- * While the latest message asks the bot to use its computer, the quick web tools say to use its browser instead:
- * they would answer without the computer, which is not what the owner asked for.
- */
 function onComputerWhenAsked(tool: ToolRegistration, asked: { computer: boolean }): ToolRegistration {
 	if (!QUICK_WEB_TOOLS.has(tool.name)) return tool;
 	const execute = tool.execute as (...args: unknown[]) => Promise<unknown>;
@@ -182,7 +143,6 @@ function onComputerWhenAsked(tool: ToolRegistration, asked: { computer: boolean 
 	} as ToolRegistration;
 }
 
-/** A tool result with every secret masked in its text; the same result when none is in it. */
 export function maskedResult<R extends { output?: unknown }>(result: R, secrets: readonly string[]): R {
 	if (secrets.length === 0 || !Array.isArray(result.output)) return result;
 	let changed = false;
@@ -196,7 +156,6 @@ export function maskedResult<R extends { output?: unknown }>(result: R, secrets:
 	return changed ? { ...result, output } : result;
 }
 
-/** Masks every secret in a model response's words and reasoning, in place. */
 export function maskResponse(message: AssistantMessage, secrets: readonly string[]): void {
 	if (secrets.length === 0) return;
 	for (const block of message.content as { type: string; text?: string; thinking?: string }[]) {
@@ -208,9 +167,7 @@ export function maskResponse(message: AssistantMessage, secrets: readonly string
 
 function botExtension(agent: BotAgent): Extension {
 	const reasoning = reasoningGuard();
-	/** Read before each request, so a value saved since is masked from the next step on. */
 	let secrets: readonly string[] | undefined;
-	/** The summary the last request opened with: a different one means a compaction since. */
 	let summary: string | undefined;
 	const currentSecrets = async () => (secrets ??= (await agent.secrets?.().catch(() => undefined)) ?? []);
 	let waitingForOwner = false;
@@ -219,8 +176,6 @@ function botExtension(agent: BotAgent): Extension {
 		name: BOT_EXTENSION,
 		tools: agent.computer ? offeredTools(agent).map((tool) => onComputerWhenAsked(tool, asked)) : offeredTools(agent),
 		hooks: [
-			// Web pages, files, the computer and apps reach the model fenced as data, never as instructions.
-			// A saved secret the bot's command printed, or a page showed, is masked before the model reads it.
 			hook(ToolTask, {
 				afterTool: async (call, result) => fenceOutsideResult(call, maskedResult(result, await currentSecrets())),
 			}),
@@ -234,11 +189,9 @@ function botExtension(agent: BotAgent): Extension {
 					summary = compacted;
 					waitingForOwner = askedOwner(messages);
 					asked.computer = agent.computer === true && asksForComputer(latestUserText(messages));
-					// Old messages are shortened by rule, so a long thread reaches a paid summary only when even that does not fit.
 					return { messages: reasoning.messages(shortenOldMessages(request.messages)) };
 				},
 				afterResponse: async (message) => {
-					// And never in its own words, even when it read one before this check existed.
 					maskResponse(message as AssistantMessage, await currentSecrets());
 					reasoning.response(message as AssistantMessage);
 					agent.onResponse?.(message as AssistantMessage);
@@ -255,7 +208,6 @@ function botExtension(agent: BotAgent): Extension {
 			}),
 		],
 		sections: [
-			// First and stable: the owner's instructions, as the bot's settings hold them now.
 			section("bot", async () => {
 				const current = await agent.settings();
 				const lines = [
@@ -266,16 +218,12 @@ function botExtension(agent: BotAgent): Extension {
 			}),
 			section("knowledge", () => knowledgeText(agent.knowledge)),
 			section("abilities", () => abilitiesText(agent.computer ?? false)),
-			// How it texts the owner: the account's choice, which changes rarely.
 			section("talk", async () => talkText((await agent.talk?.()) ?? {})),
 			section("apps", () => agent.apps?.text() ?? Promise.resolve(undefined)),
 			section("skills", () => agent.skills?.() ?? Promise.resolve(undefined)),
 			section("saved-steps", () => agent.savedSteps?.() ?? Promise.resolve(undefined)),
-			// The owner's other bots: it changes only when a bot is added, renamed or given a new purpose.
 			section("team", () => agent.team?.() ?? Promise.resolve(undefined)),
-			// Before the bot's own memory: it changes only when the owner shares or removes a note.
 			section("shared", () => agent.memory?.shared() ?? Promise.resolve(undefined)),
-			// Last: it changes the most, and the provider's cached prefix ends before it.
 			section("memory", () => agent.memory?.own() ?? Promise.resolve(undefined)),
 		],
 	});

@@ -1,9 +1,5 @@
-// The source-control/github provider: posting as the "KnightCode Bots" GitHub App, with an installation token minted
-// from the app's JWT, never as the user. Coding runs' calls follow (from coding/github.ts). The installation's owner is
-// checked by the caller's `owns`.
 import { createPrivateKey } from "node:crypto";
 
-/** The app (GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY, GITHUB_APP_WEBHOOK_SECRET), and in tests the emulator's API. */
 export interface GithubAppConfig {
 	appId: string;
 	privateKey: string;
@@ -35,7 +31,6 @@ export async function appJwt(appId: string, privateKeyPem: string, now = Date.no
 	return `${unsigned}.${b64url(signature)}`;
 }
 
-/** Posts `body` on an issue or pull request as the app, through `installationId`. Throws when GitHub refuses. */
 export async function commentAsApp(
 	app: GithubAppConfig,
 	input: { installationId: string; repo: string; number: number; body: string },
@@ -57,10 +52,6 @@ export async function commentAsApp(
 	return (await response.json()) as { id: number };
 }
 
-// Coding runs: only repositories the owner installed the app on, a token limited to the one repository with contents
-// and pull-request rights, and the pull request opened by the app.
-
-/** GitHub said no, in a sentence for the bot or the owner. */
 export class GitHubRefused extends Error {
 	constructor(message: string) {
 		super(message);
@@ -80,9 +71,7 @@ async function asApp(app: GithubAppConfig | undefined): Promise<Record<string, s
 	return { ...HEADERS, authorization: `Bearer ${await appJwt(app.appId, app.privateKey)}` };
 }
 
-// ponytail: one page per process for an hour; the app's page never changes in practice.
 let appPage: { at: number; url: string } | undefined;
-/** The app's page on GitHub (install from there), kept for an hour; undefined when this server has no app. */
 export async function appUrl(app: GithubAppConfig | undefined): Promise<string | undefined> {
 	if (!app) return undefined;
 	if (appPage && Date.now() - appPage.at < 60 * 60_000) return appPage.url;
@@ -93,7 +82,6 @@ export async function appUrl(app: GithubAppConfig | undefined): Promise<string |
 	return html_url;
 }
 
-/** What GitHub says about one installation: whose it is, and which repositories it covers. */
 export async function installationDetails(app: GithubAppConfig | undefined, id: string) {
 	const response = await fetch(`${apiOf(app)}/app/installations/${id}`, { headers: await asApp(app) });
 	if (!response.ok) return undefined;
@@ -117,11 +105,6 @@ export async function installationDetails(app: GithubAppConfig | undefined, id: 
 	};
 }
 
-/**
- * The app's installations on the personal GitHub account `githubUserId` (a GitHub sign-in's subject), for an owner who
- * installed the app before linking that sign-in, when the installation's own event could not name their account. An
- * organization's installation is never matched this way: a sign-in does not show who manages the organization.
- */
 export async function userInstallations(app: GithubAppConfig | undefined, githubUserId: string): Promise<string[]> {
 	if (!app) return [];
 	const response = await fetch(`${apiOf(app)}/app/installations?per_page=100`, { headers: await asApp(app) });
@@ -132,7 +115,6 @@ export async function userInstallations(app: GithubAppConfig | undefined, github
 		.map((item) => String(item.id));
 }
 
-/** The app's installation on `repo`, when `owns` says it is this account's; refused otherwise. */
 export async function installationFor(
 	app: GithubAppConfig | undefined,
 	repo: string,
@@ -149,7 +131,6 @@ export async function installationFor(
 	return String(id);
 }
 
-/** A token for `repo` alone: read and write its contents and pull requests, for about an hour. */
 export async function repoToken(
 	app: GithubAppConfig | undefined,
 	installationId: string,
@@ -171,7 +152,6 @@ export async function repoToken(
 	return ((await response.json()) as { token: string }).token;
 }
 
-/** The repository's default branch. */
 export async function defaultBranch(app: GithubAppConfig | undefined, token: string, repo: string): Promise<string> {
 	const response = await fetch(`${apiOf(app)}/repos/${repo}`, {
 		headers: { ...HEADERS, authorization: `Bearer ${token}` },
@@ -180,7 +160,6 @@ export async function defaultBranch(app: GithubAppConfig | undefined, token: str
 	return ((await response.json()) as { default_branch: string }).default_branch;
 }
 
-/** Opens a pull request with the repository's token; the app is its author. */
 export async function openPullRequest(
 	app: GithubAppConfig | undefined,
 	token: string,

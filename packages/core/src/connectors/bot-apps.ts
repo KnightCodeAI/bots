@@ -1,6 +1,3 @@
-// What a bot knows of the owner's apps: the apps it uses (their tools load with tool_search), the owner's other
-// connected apps it could ask for with use_app, and the line that keeps a request to act "through my Gmail" from being
-// done another way.
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import { lit, obj, opt, str, union } from "@knightcode/schema";
 import { type Gate, gateResult } from "../actions/action-tools.ts";
@@ -8,21 +5,15 @@ import type { AccountConnectors } from "./account.ts";
 
 export interface AppsView {
 	mine: { id: string; name: string; connected: boolean; accounts?: { label: string; main: boolean }[] }[];
-	/** Connected to the owner's account, not turned on for this bot. */
 	others: { id: string; name: string }[];
 }
 
-/**
- * Which apps the bot may use, so a request to act "through my Gmail" is never quietly done another way: an app the
- * owner connected but this bot lacks is asked for with use_app; one nobody connected is reported.
- */
 export function appsText(view: AppsView): string {
 	const list = (names: string[]) => names.join(", ");
 	return [
 		view.mine.length
 			? `Apps you use (load their tools with tool_search): ${list(view.mine.map((app) => (app.connected ? app.name : `${app.name} (the owner must reconnect it)`)))}.`
 			: "You use no apps yet.",
-		// An app with several accounts: which one each call uses is named, so "my personal Gmail" reaches that one.
 		...view.mine
 			.filter((app) => app.connected && (app.accounts?.length ?? 0) > 1)
 			.map(
@@ -38,7 +29,6 @@ export function appsText(view: AppsView): string {
 	].join("\n");
 }
 
-/** The apps this bot uses and the owner's other connected apps, by name (the prompt's apps section and use_app). */
 export async function appsView(connectors: AccountConnectors, enabled: readonly string[]): Promise<AppsView> {
 	const connections = await connectors.connections();
 	const connected = Object.keys(connections).filter((id) => connections[id]?.status === "connected");
@@ -57,32 +47,23 @@ export async function appsView(connectors: AccountConnectors, enabled: readonly 
 	};
 }
 
-/** An app the catalog offers, as use_app shows it. */
 export interface CatalogApp {
 	id: string;
 	name: string;
 	description: string;
 }
 
-/**
- * Asks the owner, with a card, to turn on one of their connected apps for this bot. For an app they have not connected,
- * the bot offers it instead: a Connect card in the chat when the name is the app's, or the catalog's closest apps to
- * choose from.
- */
 export function useAppTool(deps: {
 	view(): Promise<AppsView>;
 	botName(): Promise<string>;
 	gate: Gate;
-	/** Apps in the catalog whose name, maker or description holds `query`. */
 	catalog?(query: string): Promise<CatalogApp[]>;
-	/** Puts a Connect card for `app` in the chat. */
 	offer?(app: CatalogApp): Promise<void>;
 }): ToolRegistration {
 	return defineTool({
 		name: "use_app",
 		description:
 			'Ask the owner to turn on one of their connected apps for you, by its name or id (see the apps section). They approve a card first; after that its tools load with tool_search. For an app they have not connected, give its name (or what it is for, such as "project boards"): an exact app gets a Connect card in the chat, anything else lists the closest apps to offer.',
-		// Found through tool_search (the apps section names it): the visible tools are kept within their budget.
 		deferred: true,
 		parameters: obj({ app: str() }),
 		execute: async ({ app }) => {
@@ -137,14 +118,8 @@ export function useAppTool(deps: {
 	}) as ToolRegistration;
 }
 
-/** The action the owner approves to add an MCP server from chat. */
 export const ADD_SERVER_ACTION = "bot.add_server";
 
-/**
- * add_mcp_server: the owner asks in chat to add a remote MCP server and approves a card with its address; it is then
- * added as their own server (the Settings form's check) and turned on for this bot. A server that needs a token is
- * added in Settings, so the token never passes through the chat.
- */
 export function addServerTool(deps: { gate: Gate }): ToolRegistration {
 	return defineTool({
 		name: "add_mcp_server",
@@ -157,7 +132,6 @@ export function addServerTool(deps: { gate: Gate }): ToolRegistration {
 			auth: opt(union([lit("none"), lit("oauth")])),
 		}),
 		execute: async ({ name, url, auth }) => {
-			// The address is checked as the Settings form checks it (https, a public host) when the owner approves.
 			const host = URL.canParse(url.trim()) ? new URL(url.trim()).host : undefined;
 			if (!host)
 				return {

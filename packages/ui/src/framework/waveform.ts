@@ -1,17 +1,12 @@
-// A voice's loudness drawn on a canvas: bars scroll in from the right, quick to rise and slower to fall like a meter;
-// with reduced motion they stand still and only their strength follows the voice. Before anything is heard, a low
-// steady pulse says it is listening.
 import { type RefObject, useEffect } from "react";
 
 const BAR = 2;
 const GAP = 2;
 const STEP = BAR + GAP;
-/** A new bar enters this often; between bars the row glides by fractions of a step. */
 const SAMPLE_MS = 60;
 
 const motionReduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
-/** Draws `levels` (each a loudness from 0 to 1) on the canvas while mounted, in the canvas's own text colour. */
 export function useWaveform(
 	canvasRef: RefObject<HTMLCanvasElement | null>,
 	levels: ((listener: (level: number) => void) => () => void) | undefined,
@@ -52,7 +47,6 @@ export function useWaveform(
 		const draw = (now: number) => {
 			frame = requestAnimationFrame(draw);
 			if (!heard) target = 0.12 + 0.06 * Math.sin((now - started) / 260);
-			// Quick to rise, slower to fall, like a meter.
 			level += (target - level) * (target > level ? 0.55 : 0.18);
 			target *= 0.82;
 			if (now - lastSample >= SAMPLE_MS) {

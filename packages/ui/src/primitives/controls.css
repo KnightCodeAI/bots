@@ -1,7 +1,3 @@
-/* Radio, checkbox, slider, toggle group, filter chips, combobox and multi-select, progress, status badge, alert, empty
-   state, skeleton reveal and text swap. Colours and type come from the tokens; timings from motion.css. */
-
-/* A control and its label in one clickable row. */
 .kb-choice {
 	display: inline-flex;
 	align-items: center;
@@ -19,7 +15,6 @@
 	user-select: none;
 }
 
-/* Radio */
 .kb-radio-group {
 	display: grid;
 	gap: var(--kb-space-8);
@@ -44,7 +39,6 @@
 		border-color 150ms var(--kb-ease-quint),
 		box-shadow var(--kb-duration-ring) var(--kb-ease-ring);
 }
-/* A bigger invisible hit area around the box, as on the reference: 12px either side, 8px above and below. */
 .kb-radio::after,
 .kb-checkbox::after {
 	content: "";
@@ -69,7 +63,6 @@
 	opacity: 1;
 }
 
-/* Checkbox: the tick draws in over 350ms and wipes out over 150ms. */
 .kb-checkbox {
 	border-radius: 4px;
 	display: inline-grid;
@@ -104,7 +97,6 @@
 	transition-duration: 350ms;
 }
 
-/* Slider: a 6px rail, its fill, and a 20px thumb that squashes and stretches with drag speed (Slider.tsx). */
 .kb-slider {
 	--kb-slider-thumb: 20px;
 	position: relative;
@@ -153,7 +145,6 @@
 	will-change: transform;
 }
 
-/* Toggle group */
 .kb-toggle-group {
 	display: inline-flex;
 	padding: 0;
@@ -196,7 +187,6 @@
 	color: var(--kb-color-text);
 }
 
-/* Filter chips: chips that are on and side by side drop the 8px gap and their inner corners, merging into one pill. */
 .kb-filter-chips {
 	display: flex;
 	flex-wrap: wrap;
@@ -212,7 +202,6 @@
 	border: 0;
 	border-radius: var(--kb-radius-full);
 	background-color: transparent;
-	/* The edge is drawn side by side, so a merged run keeps one outline and loses the edges between its chips. */
 	--kb-chip-edge: var(--kb-color-border-faint);
 	--kb-chip-edge-start: 1px;
 	--kb-chip-edge-end: 1px;
@@ -275,7 +264,6 @@
 	font-variant-numeric: tabular-nums;
 }
 
-/* Combobox and multi-select */
 .kb-combo {
 	display: flex;
 	flex-wrap: wrap;
@@ -393,7 +381,6 @@
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
-/* The single-pick tick grows in from 75% out of a 2px blur when its option is the picked one. */
 .kb-combo__option > .kb-checkbox__mark {
 	stroke: var(--kb-color-text);
 	opacity: 0;
@@ -421,7 +408,6 @@
 	color: var(--kb-color-text-tertiary);
 }
 
-/* The pickers' popups open on a plain ease-out. */
 .kb-pop {
 	animation: kb-pop-in 150ms ease-out;
 }
@@ -429,7 +415,6 @@
 	animation: kb-pop-out 150ms ease-out forwards;
 }
 
-/* Progress */
 .kb-progress {
 	position: relative;
 	width: 100%;
@@ -447,7 +432,6 @@
 	transition: width 150ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* Status badge: pending ring, loading arc, done disc with a tick. */
 .kb-status {
 	position: relative;
 	display: inline-block;
@@ -529,7 +513,6 @@
 	transition: stroke-dashoffset 350ms var(--kb-ease-quint);
 }
 
-/* Alert */
 .kb-alert {
 	display: flex;
 	align-items: flex-start;
@@ -581,7 +564,6 @@
 	color: var(--kb-color-text-secondary);
 }
 
-/* Empty state */
 .kb-empty {
 	display: flex;
 	flex-direction: column;
@@ -617,7 +599,6 @@
 	margin-top: var(--kb-space-16);
 }
 
-/* Skeleton reveal: skeleton and content share one cell and swap through a 2px blur over 400ms. */
 .kb-reveal {
 	display: grid;
 }
@@ -640,7 +621,6 @@
 	filter: none;
 }
 
-/* Text swap: a new value rolls up out of a blur. */
 .kb-swap {
 	display: inline-grid;
 	overflow: hidden;

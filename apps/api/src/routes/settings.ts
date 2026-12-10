@@ -1,5 +1,3 @@
-// The account's model and network settings: backup models, home routing, Tailscale, and 1Password (whose agent sign-in
-// is not built yet).
 import {
 	backupModels,
 	computerModel,
@@ -48,7 +46,6 @@ export const SETTINGS_HANDLERS: Handlers = {
 		deps.database.account(principal.accountId, (sql) => notificationChoices(sql, principal.accountId)),
 	updateNotificationChoices: (deps, principal, patch) =>
 		deps.database.account(principal.accountId, (sql) => setNotificationChoices(sql, principal.accountId, patch)),
-	// The desktop app reads this to decide which private addresses it may connect to.
 	getHomeRouting: async (deps, principal) => {
 		const routing = await deps.database.account(principal.accountId, (sql) =>
 			readDoc(sql, principal.accountId, HOME_ROUTING, homeRoutingDefault),
@@ -56,8 +53,6 @@ export const SETTINGS_HANDLERS: Handlers = {
 		return principal.client === "desktop" ? homeRoutingForDesktop(localModelsConfig(deps), principal.accountId, routing) : routing;
 	},
 	updateHomeRouting: async (deps, principal, patch) => {
-		// A local model server's address is not the owner's to add here: it is reached only as a model, and would
-		// otherwise stay allowed for pages after the server is removed.
 		const reserved = new Set(await localHosts(localModelsConfig(deps), principal.accountId));
 		const allowed = patch.allowedPrivateHosts?.filter((host) => !reserved.has(host.toLowerCase()));
 		return deps.database.account(principal.accountId, (sql) =>
@@ -93,7 +88,6 @@ export const SETTINGS_HANDLERS: Handlers = {
 		await deps.database.account(principal.accountId, (sql) => writeDoc(sql, principal.accountId, TAILSCALE, state));
 		return state;
 	},
-	// 1Password's agent sign-in is not built until its integration is settled (a human task).
 	getOnePassword: async () => ({ connected: false, available: false }),
 	connectOnePassword: async () => {
 		throw new HttpError(503, "unavailable", "1Password sign-in is not available yet");
@@ -101,7 +95,6 @@ export const SETTINGS_HANDLERS: Handlers = {
 	disconnectOnePassword: async () => ({ ok: true }),
 };
 
-/** A refusal the owner can act on (a bad address, a server that does not answer) keeps its sentence. */
 async function told<T>(work: Promise<T>): Promise<T> {
 	try {
 		return await work;
@@ -110,7 +103,6 @@ async function told<T>(work: Promise<T>): Promise<T> {
 	}
 }
 
-/** The account's running bots hear that its local models changed, and offer the new ones from their next request. */
 async function modelsChanged<T>(deps: Parameters<NonNullable<Handlers["getLocalModels"]>>[0], accountId: string, value: T): Promise<T> {
 	await publish(deps.pool, { topic: topics.accountModels(accountId) });
 	return value;

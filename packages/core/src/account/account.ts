@@ -1,4 +1,3 @@
-// The account as the client sees it, and its getting-started checklist and catch-up.
 import { type Account, KEPT_OUT_MAX, keptOutAppName, type Onboarding } from "@bots/protocol";
 import type { Sql } from "@bots/ports";
 import { capLimits } from "./cap-limits.ts";
@@ -7,7 +6,6 @@ import { AccountState, type Profile } from "./state.ts";
 
 export const ONBOARDING = ["providers", "bot", "app", "approvals", "chat-app"] as const;
 
-/** The account record, its handle, and its profile. */
 export async function readAccount(sql: Sql, accountId: string): Promise<Account> {
 	const { rows } = await sql.query<{
 		id: string;
@@ -40,7 +38,6 @@ export async function readAccount(sql: Sql, accountId: string): Promise<Account>
 	};
 }
 
-/** Changes the profile's preferences (one entry per favorite model, whatever the client sent). */
 export async function updateAccount(
 	sql: Sql,
 	accountId: string,
@@ -82,13 +79,11 @@ export async function updateAccount(
 	return readAccount(sql, accountId);
 }
 
-/** The keep-out list as saved: each name as keptOutAppName writes it, text that is no app name left out, once each. */
 export function keptOutList(names: readonly string[]): string[] {
 	const kept = names.map(keptOutAppName).filter((name): name is string => name !== undefined);
 	return [...new Set(kept)].slice(0, KEPT_OUT_MAX);
 }
 
-/** The getting-started checklist: what the user has done since signing up, each step marked when it happens. */
 export async function onboarding(sql: Sql, accountId: string): Promise<Onboarding> {
 	const done = await readDoc(sql, accountId, "onboarding", () => ({}) as Record<string, boolean>);
 	return { items: ONBOARDING.map((id) => ({ id, done: done[id] === true })) };
@@ -106,7 +101,6 @@ export async function markOnboarding(sql: Sql, accountId: string, id: (typeof ON
 	);
 }
 
-/** Records activity now and returns when the user was last active (now, the first time). */
 export async function touch(sql: Sql, accountId: string, now = Date.now()): Promise<number> {
 	const previous = await readDoc<number>(sql, accountId, "last_activity", () => now);
 	await writeDoc(sql, accountId, "last_activity", now);

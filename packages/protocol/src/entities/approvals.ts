@@ -1,8 +1,5 @@
-// Approvals, and automatic preparation (nudges).
 import { ApprovalModeSchema, Id, Lit, ModelRefSchema, Opt, Time } from "./shared.ts";
 import { type Static, Type } from "typebox";
-
-// ─── Approvals ──────────────────────────────────────────────────────────────
 
 export const ApprovalStateSchema = Lit(["pending", "allowed", "denied", "expired"] as const);
 
@@ -84,8 +81,6 @@ export const ApprovalSettingsSchema = Type.Object({
 });
 
 export type ApprovalSettings = Static<typeof ApprovalSettingsSchema>;
-
-// ─── Automatic preparation (nudges) ─────────────────────────────────────────
 
 /** The account's automatic preparation settings: pause, the notification rule, quiet hours and the monthly allowance. */
 export const PreparationSettingsSchema = Type.Object({

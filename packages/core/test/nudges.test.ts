@@ -1,5 +1,3 @@
-// Automatic preparation's pure parts: quiet hours and the delivery time, owner times, the cost bound a reservation
-// takes, the observer's input checks, and what a source's records look like once sanitised.
 import { describe, expect, it } from "vitest";
 import {
 	deliveryTime,
@@ -30,9 +28,7 @@ describe("quiet hours", () => {
 	});
 
 	it("are read in the account's time zone", () => {
-		// 23:30 UTC is 05:00 in Kolkata: inside 22:00 to 07:00 there.
 		expect(isQuietTime({ ...quiet("22:00", "07:00"), timeZone: "Asia/Kolkata" }, at("23:30"))).toBe(true);
-		// 08:00 UTC is 13:30 in Kolkata.
 		expect(isQuietTime({ ...quiet("22:00", "07:00"), timeZone: "Asia/Kolkata" }, at("08:00"))).toBe(false);
 	});
 

@@ -1,17 +1,10 @@
-// The live sockets of one bots-api process, fed by the fanout. A socket subscribes to topics (its account, the bots
-// it watches); when a signal arrives on a topic, each subscribed socket's handler is told and reads what changed
-// (the bot's newest frames, an account event) through Postgres, so a socket on one process sees work done on another.
 import { type Fanout, type Signal } from "@bots/db";
 
-/** One connected socket's side of the hub. */
 export interface HubSocket {
-	/** Called for each signal on a topic this socket subscribed to. */
 	signal(signal: Signal): void;
-	/** Called after the fanout reconnected: signals were missed, so the socket re-reads what it shows. */
 	resync(): void;
 }
 
-/** Topic subscriptions by socket, sharing one fanout subscription per topic. */
 export class SocketHub {
 	readonly #fanout: Fanout;
 	readonly #topics = new Map<string, { sockets: Set<HubSocket>; unsubscribe: () => void }>();
@@ -25,7 +18,6 @@ export class SocketHub {
 		});
 	}
 
-	/** Subscribes `socket` to `topic`. */
 	join(socket: HubSocket, topic: string): void {
 		const own = this.#sockets.get(socket) ?? new Set<string>();
 		this.#sockets.set(socket, own);
@@ -43,7 +35,6 @@ export class SocketHub {
 		entry.sockets.add(socket);
 	}
 
-	/** Unsubscribes `socket` from `topic`. */
 	leave(socket: HubSocket, topic: string): void {
 		this.#sockets.get(socket)?.delete(topic);
 		const entry = this.#topics.get(topic);
@@ -55,13 +46,11 @@ export class SocketHub {
 		}
 	}
 
-	/** Unsubscribes `socket` from every topic: it closed. */
 	drop(socket: HubSocket): void {
 		for (const topic of this.#sockets.get(socket) ?? []) this.leave(socket, topic);
 		this.#sockets.delete(socket);
 	}
 
-	/** The topics with at least one socket here, for tests and `/healthz`. */
 	topics(): string[] {
 		return [...this.#topics.keys()];
 	}

@@ -1,9 +1,6 @@
-// Routines, triggers and grants.
 import { RoutineColorSchema } from "../routine-colors.ts";
 import { Id, Lit, ModelRefSchema, Opt, Time } from "./shared.ts";
 import { type Static, Type } from "typebox";
-
-// ─── Routines, triggers and grants ──────────────────────────────────────────
 
 /** What a routine may do when outside text starts its run. */
 export const GrantSchema = Type.Object({

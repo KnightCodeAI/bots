@@ -1,5 +1,3 @@
-// A connected app's accounts: the main one bots use, and others beside it (a personal Gmail next to the work one),
-// each with a name bots use to pick it ("my personal Gmail"). Add one, rename any, remove an extra one.
 import type { AppAccount, CatalogEntry } from "@bots/protocol";
 import { useState } from "react";
 import { Plus } from "../../primitives/icons/index.ts";
@@ -11,7 +9,6 @@ import { useResource, useStore } from "../../client/store.ts";
 import { signInWindow } from "./sign-in-window.ts";
 import { useEventListener, pageWindow } from "../../framework/hooks.ts";
 
-/** The Accounts section of `entry`'s page. */
 export function AppAccounts({ entry, onChange }: { entry: CatalogEntry; onChange: () => void }) {
 	const store = useStore();
 	const key = `app-accounts:${entry.id}`;
@@ -24,7 +21,6 @@ export function AppAccounts({ entry, onChange }: { entry: CatalogEntry; onChange
 		store.reload(key);
 		onChange();
 	};
-	// An account signing in finishes in another window: coming back to this one shows it connected.
 	const pending = accounts.some((account) => account.status === "pending");
 	useEventListener(pending ? pageWindow : null, "focus", () => store.reload(key));
 	if (accounts.length === 0) return null;
@@ -111,7 +107,6 @@ export function AppAccounts({ entry, onChange }: { entry: CatalogEntry; onChange
 	);
 }
 
-/** Names the new account, then its sign-in opens (or its API key connects it at once). */
 function AddAccount({ entry, onCancel, onAdded }: { entry: CatalogEntry; onCancel: () => void; onAdded: () => void }) {
 	const store = useStore();
 	const [apiKey, setApiKey] = useState("");
@@ -155,7 +150,6 @@ function AddAccount({ entry, onCancel, onAdded }: { entry: CatalogEntry; onCance
 	);
 }
 
-/** A one-field form for an account's name; says what went wrong when saving fails. */
 function NameForm({
 	label,
 	initial,

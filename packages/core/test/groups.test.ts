@@ -1,4 +1,3 @@
-// Group chats, the pure parts: who a message addresses, and a member handing the next step to another.
 import { expect, it } from "vitest";
 import { addressees, handoffTarget, splitHandoff } from "../src/groups/turns.ts";
 
@@ -11,7 +10,6 @@ it("reads a handoff only from the reply's last line", () => {
 	expect(splitHandoff("Draft is ready.\nHANDOFF: Finley")).toEqual({ reply: "Draft is ready.", handoff: "Finley" });
 	expect(splitHandoff("Draft is ready.\n\nhandoff: @finley.")).toEqual({ reply: "Draft is ready.", handoff: "finley" });
 	expect(splitHandoff("HANDOFF: Finley")).toEqual({ reply: "", handoff: "Finley" });
-	// Talking about a handoff is not one.
 	expect(splitHandoff("HANDOFF: Finley\nActually, one more thing from me.")).toEqual({
 		reply: "HANDOFF: Finley\nActually, one more thing from me.",
 	});
@@ -51,10 +49,8 @@ it("asks the router for one member by its purpose, and takes only a member's nam
 	expect(routedMember("Rover", members)).toBe("r");
 	expect(routedMember(" @rover. ", members)).toBe("r");
 	expect(routedMember("Rover should take this.", members)).toBe("r");
-	// No one, someone who is not a member, or more than one: the lead answers.
 	expect(routedMember("LEAD", members)).toBeUndefined();
 	expect(routedMember("Ada", members)).toBeUndefined();
 	expect(routedMember("Rover or Quill", members)).toBeUndefined();
-	// A name inside another word is not that member.
 	expect(routedMember("Momentum", members)).toBeUndefined();
 });

@@ -1,4 +1,3 @@
-// Values many records share: ids, times, and the small schemas several areas use.
 import { type Static, type TSchema, Type } from "typebox";
 
 export const Id = Type.String({ minLength: 1 });
@@ -11,8 +10,6 @@ export const Json = Type.Unknown();
 export const Opt = <T extends TSchema>(schema: T) => Type.Optional(schema);
 
 export const Lit = <const V extends string[]>(values: readonly [...V]) => Type.Enum(values);
-
-// ─── Shared values ──────────────────────────────────────────────────────────
 
 /** A model chosen by the user: provider id, model id and an optional thinking level. Never a constant. */
 export const ModelRefSchema = Type.Object({ provider: Id, modelId: Id, thinking: Opt(Type.String()) });

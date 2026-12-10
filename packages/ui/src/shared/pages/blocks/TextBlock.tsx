@@ -1,4 +1,3 @@
-// Rich text, written as Markdown and rendered by our own components: raw HTML in it is shown as text, never parsed.
 import type { PageBlock } from "@bots/protocol";
 import { Markdown } from "../../rich/Markdown.tsx";
 

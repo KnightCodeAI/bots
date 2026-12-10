@@ -1,26 +1,19 @@
-// Teach a task by showing it: the owner demonstrates a result on the bot's control screen while the bot watches. Each
-// step is recorded as the input event, a screenshot and the page's element snapshot. Protected input (passwords) is
-// never recorded: such events are dropped before anything is stored. Stopping drafts a skill with the bot's model; the
-// recording is deleted once that draft is saved or discarded.
 import type { Sql } from "@bots/ports";
 import type { SkillDraft } from "@bots/protocol";
 import type { Helper } from "../memory/recall.ts";
 import { SkillError } from "./library.ts";
 
-/** One input event the owner made while teaching. */
 export type TeachEvent =
 	| { kind: "click"; x: number; y: number; target?: string }
 	| { kind: "type"; text: string; target?: string }
 	| { kind: "key"; keys: string[] }
 	| { kind: "navigate"; url: string }
 	| { kind: "scroll"; dy: number }
-	/** Typed through Protected input: never recorded. */
 	| { kind: "protected-input"; target?: string };
 
 interface TeachStep {
 	index: number;
 	event: TeachEvent;
-	/** PNG, base64; kept only until the draft is saved or discarded. */
 	screenshot?: string;
 	snapshot?: string;
 	at: number;
@@ -28,7 +21,6 @@ interface TeachStep {
 
 const MAX_STEPS = 300;
 
-/** One bot's teaching sessions. Runs in the account's scope. */
 export class Teaching {
 	readonly #sql: Sql;
 	readonly #accountId: string;
@@ -40,7 +32,6 @@ export class Teaching {
 		this.#botId = botId;
 	}
 
-	/** Starts recording a demonstration of `goal`; a session still recording is dropped (one at a time per bot). */
 	async start(goal: string): Promise<{ sessionId: string }> {
 		if (!goal.trim()) throw new SkillError("Say what result you will show.");
 		const sessionId = `teach_${crypto.randomUUID()}`;
@@ -52,7 +43,6 @@ export class Teaching {
 		return { sessionId };
 	}
 
-	/** The session still recording, if any: the control screen records into it. */
 	async recording(): Promise<string | undefined> {
 		const { rows } = await this.#sql.query<{ id: string }>(
 			"SELECT id FROM teach_sessions WHERE bot_id = $1 AND NOT stopped",
@@ -61,7 +51,6 @@ export class Teaching {
 		return rows[0]?.id;
 	}
 
-	/** Records one step; false when it was not kept. Protected input is dropped here and never stored. */
 	async recordStep(sessionId: string, event: TeachEvent, screenshot?: string, snapshot?: string): Promise<boolean> {
 		if ((await this.#session(sessionId)).stopped) throw new SkillError("This teaching session has stopped.");
 		if (event.kind === "protected-input") return false;
@@ -103,12 +92,10 @@ export class Teaching {
 		}));
 	}
 
-	/** Text typed on the screen since the last step, which stopping records as the last step. */
 	async setTyping(sessionId: string, text: string): Promise<void> {
 		await this.#sql.query("UPDATE teach_sessions SET typing = $1 WHERE id = $2", [text.slice(0, 2_000), sessionId]);
 	}
 
-	/** Stops recording; the goal and steps a draft is written from. The recording stays until save or discard. */
 	async stop(sessionId: string): Promise<{ goal: string; steps: TeachStep[] }> {
 		const session = await this.#session(sessionId);
 		if (session.typing) await this.recordStep(sessionId, { kind: "type", text: session.typing });
@@ -116,12 +103,10 @@ export class Teaching {
 		return { goal: session.goal, steps: await this.#steps(sessionId) };
 	}
 
-	/** Deletes the recording when the owner cancels it. */
 	async discard(sessionId: string): Promise<void> {
 		await this.#sql.query("DELETE FROM teach_sessions WHERE id = $1 AND bot_id = $2", [sessionId, this.#botId]);
 	}
 
-	/** Deletes the stopped recordings: their drafts were saved or discarded. */
 	async forgetDrafted(): Promise<void> {
 		await this.#sql.query("DELETE FROM teach_sessions WHERE bot_id = $1 AND stopped", [this.#botId]);
 	}
@@ -136,7 +121,6 @@ export class Teaching {
 	}
 }
 
-/** The skill a model drafts from a demonstration, on the bot's own model (`helper`). */
 export async function draftFromDemonstration(
 	demonstration: { goal: string; steps: TeachStep[] },
 	helper: Helper,
@@ -153,7 +137,6 @@ const DRAFT_FORMAT =
 	'Reply with JSON only: {"name": "short name", "description": "when to use it, one line", "content": "the steps, ' +
 	'numbered, then what to check and when to ask the owner first"}.';
 
-/** A step as the drafting model reads it: the event and the page around it, never a screenshot's pixels. */
 function describeStep(step: TeachStep): string {
 	const event = step.event;
 	const what =
@@ -172,7 +155,6 @@ function describeStep(step: TeachStep): string {
 	return `${step.index + 1}. ${what}${page}`;
 }
 
-/** The draft in a model's JSON reply (the model's words: checked here), or a plain draft of the whole reply. */
 function parseDraft(reply: string, fallbackName: string): SkillDraft {
 	try {
 		const value = JSON.parse(reply.slice(reply.indexOf("{"), reply.lastIndexOf("}") + 1)) as Partial<SkillDraft>;
@@ -182,8 +164,6 @@ function parseDraft(reply: string, fallbackName: string): SkillDraft {
 				description: typeof value.description === "string" ? value.description.replace(/\s+/g, " ").slice(0, 300) : "",
 				content: value.content.trim(),
 			};
-	} catch {
-		// Not JSON: the text is the steps.
-	}
+	} catch {}
 	return { name: fallbackName, description: "", content: reply.trim() };
 }

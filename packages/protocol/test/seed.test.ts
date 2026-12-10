@@ -1,4 +1,3 @@
-// Checks that the default fake world has usable small and large group conversations.
 import { describe, expect, it } from "vitest";
 import { createApiClient, createFakeBackend } from "../src/index.ts";
 

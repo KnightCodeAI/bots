@@ -1,10 +1,8 @@
-// apps/web/e2e/shell.e2e.ts
 import { expect, REAL, test } from "./fixtures.ts";
 import { compareToReference } from "./reference/compare.ts";
 test("sidebar lists bots, groups, sections and needs-you markers", async ({ page }) => {
 	await page.goto("/");
 	await expect(page.getByRole("navigation")).toContainText("Reviewer");
-	// The real backend marks every bot with something waiting in the inbox: Social's sign-in request as well as Inbox.
 	await expect(page.getByTestId("needs-you")).toHaveCount(REAL ? 2 : 1);
 	await page.keyboard.press("Control+K");
 	await page.keyboard.type("Rev");

@@ -1,6 +1,3 @@
-// The owner's screen through the desktop app: steps become one PowerShell script (coordinates scaled from the
-// screenshot, text typed literally), a system that is not Windows is told so, and the screenshot is read from output
-// that has stderr after it.
 import { describe, expect, it } from "vitest";
 import { actScript, keptOutApp, myScreenTools, viewOnlyApp } from "../src/bots/my-screen.ts";
 
@@ -33,7 +30,6 @@ describe("steps as a script", () => {
 			"At 100 50\n[KC.U]::mouse_event(2, 0, 0, 0, 0); [KC.U]::mouse_event(4, 0, 0, 0, 0)\n[KC.U]::mouse_event(2",
 		);
 		expect(script).toContain("At 10 20\n[KC.U]::mouse_event(8, 0, 0, 0, 0); [KC.U]::mouse_event(16, 0, 0, 0, 0)");
-		// SendKeys' own characters are braced, a quote doubled for PowerShell, a newline pressed as Enter.
 		expect(script).toContain("SendWait('50{%} off {{}now{}} {(}it''s ''fine''{)}{ENTER}next')");
 		expect(script).toContain("SendWait('^+(s)')");
 		expect(script).toContain("SendWait('{ENTER}')");
@@ -46,7 +42,6 @@ describe("steps as a script", () => {
 		expect(() => actScript([{ kind: "click" } as never])).toThrow(/needs x and y/);
 		expect(() => actScript([{ kind: "type", text: "" }])).toThrow(/1 to 1000/);
 		expect(() => actScript([{ kind: "key", key: "windows" }])).toThrow(/not a key/);
-		// Start and Task Manager are Windows' own tools.
 		expect(() => actScript([{ kind: "key", key: "escape", modifiers: ["ctrl", "shift"] }])).toThrow(
 			/Windows' own tools/,
 		);
@@ -66,7 +61,6 @@ describe("steps as a script", () => {
 			"GuardAt 1 2; At 1 2",
 			"Guard",
 			"Guard",
-			// A scroll only looks: it may land in a view-only app.
 			"GuardAt 3 4 $true; At 3 4",
 		]);
 	});
@@ -106,7 +100,6 @@ describe("the tools", () => {
 			{ type: "image", data: "QUJD", mimeType: "image/jpeg" },
 		]);
 		await act.execute({ actions: [{ kind: "click", x: 1, y: 2 }] });
-		// The system is asked once; each script goes encoded, so the shell reads none of it.
 		expect(commands.filter((command) => command.startsWith("echo"))).toHaveLength(1);
 		expect(commands.at(-1)).toMatch(
 			/^powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand [A-Za-z0-9+/=]+$/,
@@ -126,7 +119,6 @@ describe("the tools", () => {
 	it("stops in front of the apps the owner keeps bots out of, read again before each step", async () => {
 		expect(keptOutApp("Slack", ["slack"])).toBe("an app the owner keeps bots out of");
 		expect(keptOutApp("slack-helper", ["slack"])).toBeUndefined();
-		// The built-in reason wins for an app on both lists.
 		expect(keptOutApp("cmd", ["cmd"])).toBe("a terminal");
 		const lists = [["slack"], ["slack", "my app.v2+"]];
 		const commands: string[] = [];
@@ -146,7 +138,6 @@ describe("the tools", () => {
 		const [first, second] = commands.filter((command) => !command.startsWith("echo")).map(decoded);
 		expect(first).toContain("@('^slack$', 'an app the owner keeps bots out of')");
 		expect(first).not.toContain("my app");
-		// A name is matched as written: its dots and plus are not patterns.
 		expect(second).toContain("@('^my app\\.v2\\+$', 'an app the owner keeps bots out of')");
 	});
 

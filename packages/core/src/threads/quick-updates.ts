@@ -1,18 +1,8 @@
-// Quick updates: the rhythm of a working turn, kept by the app rather than left to the model. A short ack a few seconds
-// after the owner asks for real work; on a job past fifteen seconds, a second message saying what they will get; on a
-// long job a milestone when nothing has been said for a minute. A small model writes each one in the bot's voice from
-// what the owner asked and the steps so far; the bot's own run goes on untouched and never sees them. A beat is dropped
-// the moment the bot has said something itself.
-
 export type BeatKind = "ack" | "plan" | "milestone";
 
-/** The ack waits this long for the bot to answer by itself first, and only once a step is under way. */
 export const ACK_AFTER_MS = 4_000;
-/** Work that shows no step at all still gets its ack by here. */
 export const ACK_SILENT_MS = 6_000;
-/** The second message, only for a job that runs past this. */
 export const PLAN_AFTER_MS = 15_000;
-/** A milestone after this long without any message, while the work goes on; at most this many. */
 export const MILESTONE_QUIET_MS = 60_000;
 export const MAX_MILESTONES = 5;
 
@@ -20,7 +10,6 @@ const MAX_WORDS = { ack: 16, plan: 20, milestone: 45 } as const;
 const MIN_WORDS = { ack: 1, plan: 3, milestone: 3 } as const;
 const ASK_CHARS = 1_500;
 
-/** The acks for a small ask, rotated so a chat does not hear the same one twice in a row. */
 export const GENERAL_ACKS = [
 	"One sec",
 	"Looking now",
@@ -34,32 +23,22 @@ export const GENERAL_ACKS = [
 	"Let me see",
 ] as const;
 
-/** Stock lines a writer reaches for on its own; each is swapped for the next one in the rotation. */
 const STOCK_ACK =
 	/^(?:on it|on it now|one sec(?:ond)?|looking now|got it|sure|sure thing|okay|ok|will do|right away|working on it|checking|let me check|let me look)$/i;
 const ABOUT_ITSELF = /\ba (?:brief |short |quick )?confirmation\b|\bmy (?:reply|response|answer)\b/i;
-/** A message that is not a request for work: no ack for it. */
 const NOT_WORK =
 	/^\s*(?:hi|hey|hello|yo|thanks?|thank you|ok(?:ay)?|cool|nice|great|lol|haha|good (?:morning|night|evening)|bye)\b[\s!.?]*$/i;
 
 export interface BeatState {
-	/** Since the run started. */
 	elapsedMs: number;
-	/** Since the bot or a beat last said something (or the run started). */
 	quietMs: number;
-	/** A step (a tool) is under way or has run. */
 	working: boolean;
-	/** The bot said something itself in this run. */
 	botSpoke: boolean;
-	/** The beats sent so far in this run. */
 	sent: readonly BeatKind[];
-	/** The ack said what the bot will do ("I'll go through the logs…"), not a stock line: no second message then. */
 	ackSaidGoal?: boolean;
-	/** What the owner asked. */
 	ask: string;
 }
 
-/** The beat due now, if any. */
 export function dueBeat(state: BeatState): BeatKind | undefined {
 	if (!state.ask.trim() || NOT_WORK.test(state.ask)) return undefined;
 	const has = (kind: BeatKind) => state.sent.includes(kind);
@@ -68,7 +47,6 @@ export function dueBeat(state: BeatState): BeatKind | undefined {
 		if ((state.working && state.elapsedMs >= ACK_AFTER_MS) || state.elapsedMs >= ACK_SILENT_MS) return "ack";
 		return undefined;
 	}
-	// An ack that named the goal already told them what is coming: a second line would only say it again.
 	if (!has("plan") && !state.ackSaidGoal && !state.botSpoke && state.working && state.elapsedMs >= PLAN_AFTER_MS)
 		return "plan";
 	const milestones = state.sent.filter((kind) => kind === "milestone").length;
@@ -86,7 +64,6 @@ const RULES = (name: string) =>
 		"Reply with the message only.",
 	].join("\n");
 
-/** What the writer is asked for one beat. */
 export function beatPrompt(
 	kind: BeatKind,
 	input: {
@@ -153,7 +130,6 @@ export function beatPrompt(
 	].join("\n");
 }
 
-/** The writer's reply as a chat line: "GENERAL" for a stock ack the app picks, undefined when it declined or rambled. */
 export function cleanBeat(kind: BeatKind, reply: string): string | undefined {
 	let text = reply
 		.replace(/\r/g, "")
@@ -193,7 +169,6 @@ const wordsOf = (text: string) =>
 			.map((word) => word.replace(/(?:ing|ed|es|s)$/, "")),
 	);
 
-/** Whether `text` mostly says again what one of `said` said: the same words, give or take. */
 export function repeats(text: string, said: readonly string[]): boolean {
 	const words = wordsOf(text);
 	if (words.size === 0) return false;
@@ -205,11 +180,9 @@ export function repeats(text: string, said: readonly string[]): boolean {
 	});
 }
 
-/** The next stock ack, never one of the last few this chat heard. */
 export function generalAck(recent: readonly string[]): string {
 	return GENERAL_ACKS.find((line) => !recent.includes(line)) ?? GENERAL_ACKS[0];
 }
 
-/** What the bot is told in its prompt when quick updates are on: the ack and the second message are the app's. */
 export const QUICK_UPDATES_RULE =
 	"When work needs tools, the app sends a short ack in your name as you start, and past about 15 seconds a line on what they will get; you do not see them. Never write either yourself, nor a line naming the goal or steps: your first words are the result.";

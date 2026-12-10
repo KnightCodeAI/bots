@@ -1,20 +1,15 @@
-// A bot's knowledge files: the owner's uploads of kind "knowledge" for that bot, named in the prompt and read by name
-// with read_knowledge.
 import type { FileRef } from "@bots/protocol";
 import { defineTool } from "@knightcode/durable";
 import { obj, str } from "@knightcode/schema";
 import { type FileStore, getFile, listFiles } from "./files.ts";
 
-/** A knowledge file's text goes to the model up to this many characters. */
 const KNOWLEDGE_MAX = 50_000;
 
 export interface Knowledge {
 	list(): Promise<FileRef[]>;
-	/** The file's text, or undefined when there is no knowledge file by that name. */
 	read(name: string): Promise<string | undefined>;
 }
 
-/** The knowledge files of one bot of the account. */
 export function botKnowledge(store: FileStore, accountId: string, botId: string): Knowledge {
 	const list = () => store.database.account(accountId, (sql) => listFiles(sql, { botId, kind: "knowledge" }));
 	return {
@@ -27,7 +22,6 @@ export function botKnowledge(store: FileStore, accountId: string, botId: string)
 	};
 }
 
-/** The prompt section naming the bot's knowledge files, or undefined when it has none. */
 export async function knowledgeText(knowledge: Knowledge): Promise<string | undefined> {
 	const files = await knowledge.list().catch(() => []);
 	return files.length > 0
@@ -40,12 +34,10 @@ const text = (value: string, isError = false) => ({
 	...(isError ? { isError } : {}),
 });
 
-/** read_knowledge: one knowledge file by name. */
 export function knowledgeTool(knowledge: Knowledge) {
 	return defineTool({
 		name: "read_knowledge",
 		description: "Read one of your knowledge files by name.",
-		// The files are listed in the prompt; the reader loads through tool_search when needed.
 		deferred: true,
 		parameters: obj({ name: str() }),
 		execute: async ({ name }) => {

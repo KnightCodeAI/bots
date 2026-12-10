@@ -1,4 +1,3 @@
-// Routes: pages, the inbox and tasks, group chats, settings, and automatic preparation.
 import {
 	ApprovalSchema,
 	ApprovalSettingsSchema,
@@ -30,7 +29,6 @@ import { Id, None, Obj, Ok, Opt, Url, route } from "./define.ts";
 import { Type } from "typebox";
 
 export const PAGE_ROUTES = [
-	// Pages
 	route(
 		"listPages",
 		"POST",
@@ -75,7 +73,6 @@ export const PAGE_ROUTES = [
 		"pressPageButton",
 		"POST",
 		"/api/pages/:id/buttons/:blockId",
-		// A code page's own controls send their action (and label) with the code block's id.
 		Obj({ id: Id, blockId: Id, action: Opt(PageActionSchema), label: Opt(Type.String()) }),
 		Obj({ runId: Opt(Id), approval: Opt(ApprovalSchema) }),
 	),
@@ -102,7 +99,6 @@ export const PAGE_ROUTES = [
 		Obj({ fileId: Id }),
 	),
 
-	// Inbox and tasks
 	route(
 		"listInbox",
 		"GET",
@@ -134,7 +130,6 @@ export const PAGE_ROUTES = [
 		TaskSchema,
 	),
 
-	// Group chats
 	route(
 		"createGroup",
 		"POST",
@@ -160,7 +155,6 @@ export const PAGE_ROUTES = [
 	),
 	route("deleteGroup", "DELETE", "/api/groups/:groupId", Obj({ groupId: Id }), Ok),
 
-	// Settings: approvals, vault, 1Password, payments, finance, routing
 	route("getApprovalSettings", "GET", "/api/settings/approvals", None, ApprovalSettingsSchema),
 	route(
 		"updateApprovalSettings",
@@ -202,7 +196,6 @@ export const PAGE_ROUTES = [
 			),
 		}),
 	),
-	// Automatic preparation: the account's settings, a bot's prepared work and its sources, and the owner's answers.
 	route(
 		"getPreparationSettings",
 		"GET",

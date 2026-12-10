@@ -1,10 +1,6 @@
-// One voice for the whole app: reading a reply aloud stops whatever was being read, and every message (and a call)
-// can see what is being read now. The audio is MP3 from the API (the owner's OpenAI or ElevenLabs key), or this
-// computer's own voice, through the browser, which needs no key.
 import { useSyncExternalStore } from "react";
 import { delay } from "../../../framework/time.ts";
 
-/** What is being read: the message's id (or a call's turn), and whether its audio is still on its way. */
 export type Speaking = { id: string; loading: boolean } | undefined;
 
 let speaking: Speaking;
@@ -38,21 +34,14 @@ const release = () => {
 	done?.();
 };
 
-/** Stops reading. */
 export function stopSpeaking(): void {
 	release();
 	set(undefined);
 }
 
-/**
- * Reads `id` aloud from the audio `load` fetches (base64 MP3, or undefined when there is nothing worth saying). Resolves
- * once it has been read, stopped, or replaced (false when there was nothing to say); rejects when it could not be
- * fetched or played.
- */
 export async function speak(
 	id: string,
 	load: () => Promise<string | undefined>,
-	/** What the audio is: MP3 unless said (Gemini's is WAV). */
 	mime = "audio/mpeg",
 ): Promise<boolean> {
 	stopSpeaking();
@@ -64,7 +53,6 @@ export async function speak(
 		if (speaking?.id === id) set(undefined);
 		throw error;
 	}
-	// Stopped, or something else started, while the audio was on its way.
 	if (speaking?.id !== id || !speaking.loading) return true;
 	if (!base64) {
 		set(undefined);
@@ -78,7 +66,6 @@ export async function speak(
 	await new Promise<void>((resolve, reject) => {
 		finished = resolve;
 		const fail = (error?: unknown) => {
-			// Rejected, not resolved: stopping would otherwise settle it first.
 			finished = undefined;
 			stopSpeaking();
 			reject(error instanceof Error ? error : new Error("The audio could not be played."));
@@ -95,15 +82,12 @@ const subscribe = (listener: () => void) => {
 	return () => listeners.delete(listener);
 };
 
-/** What is being read now. */
 export const nowSpeaking = (): Speaking => speaking;
 
-/** What is being read now, kept current. */
 export function useSpeaking(): Speaking {
 	return useSyncExternalStore(subscribe, nowSpeaking, () => undefined);
 }
 
-/** A reply's Markdown as words to say: no code, links by their text, no marks. */
 export function plainForSpeech(markdown: string): string {
 	return markdown
 		.replace(/```[\s\S]*?```/g, " (a code block) ")
@@ -117,7 +101,6 @@ export function plainForSpeech(markdown: string): string {
 		.trim();
 }
 
-/** This computer's voice named `name` (else its default for `lang`, else any). */
 function systemVoice(name: string | undefined, lang: string | undefined): SpeechSynthesisVoice | undefined {
 	const voices = speechSynthesis.getVoices();
 	return (
@@ -127,10 +110,6 @@ function systemVoice(name: string | undefined, lang: string | undefined): Speech
 	);
 }
 
-/**
- * Reads `id` aloud with this computer's own voice. Resolves once read, stopped or replaced (false when there was
- * nothing to say); rejects where the browser has no voice of its own.
- */
 export async function speakWithComputer(
 	id: string,
 	text: string,
@@ -152,11 +131,9 @@ export async function speakWithComputer(
 		if (voice) line.voice = voice;
 		if (options.lang) line.lang = options.lang;
 		line.rate = options.rate ?? 1;
-		// Only this line's own end stops reading: a line replaced meanwhile ends without touching the next.
 		line.onend = () => utterance === line && stopSpeaking();
 		line.onerror = (event) => {
 			if (utterance !== line) return;
-			// Stopped or replaced: not a failure.
 			if (event.error === "interrupted" || event.error === "canceled") return stopSpeaking();
 			finished = undefined;
 			stopSpeaking();

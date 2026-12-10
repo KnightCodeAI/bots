@@ -1,4 +1,3 @@
-// The fake backend's handlers: connectors, skills, routines, runs and usage.
 import type { CapLimits, CapState, CatalogEntry, Skill } from "../../entities.ts";
 import { freeRoutineColor } from "../../routine-colors.ts";
 import type { FakeContext } from "../context.ts";
@@ -31,7 +30,6 @@ export function connectorHandlers(ctx: FakeContext, handlers: Handlers) {
 		startRun,
 	} = ctx;
 	return {
-		// Connectors
 		listCatalog: ({ q, category }) => {
 			const needle = q?.toLowerCase();
 			return {
@@ -52,7 +50,6 @@ export function connectorHandlers(ctx: FakeContext, handlers: Handlers) {
 		listAppEvents: ({ appId }) => ({ events: APP_EVENTS[find(state.catalog, appId, "app").id] ?? [] }),
 		connectApp: ({ appId, skills }) => {
 			const entry = find(state.catalog, appId, "app");
-			// Connected for the first time: every bot gets it, as on the server.
 			if (entry.connection?.status !== "connected")
 				for (const one of state.bots) if (!one.appIds.includes(appId)) one.appIds = [...one.appIds, appId];
 			entry.connection = { status: "connected", connectedAt: now() };
@@ -99,7 +96,6 @@ export function connectorHandlers(ctx: FakeContext, handlers: Handlers) {
 			state.catalog.push(entry);
 			return entry;
 		},
-		// A stand-in server: any https address answers with two tools, except hosts that say otherwise by name.
 		searchServerRegistry: ({ q }) => ({
 			servers: [
 				{
@@ -132,7 +128,6 @@ export function connectorHandlers(ctx: FakeContext, handlers: Handlers) {
 			return { ok: true };
 		},
 
-		// Skills
 		listHelperPresets: () => ({ presets: [] }),
 		listSkills: ({ scope, botId, q }) => {
 			const needle = q?.toLowerCase();
@@ -239,8 +234,6 @@ export function connectorHandlers(ctx: FakeContext, handlers: Handlers) {
 			return { skills: added };
 		},
 
-		// Routines, runs, usage
-		// Each cap that is set, measured against the seeded usage: all of it counts as this month, a twelfth as today.
 		usageCaps: () => {
 			const caps: CapState[] = [];
 			const at = new Date(now());
@@ -279,7 +272,6 @@ export function connectorHandlers(ctx: FakeContext, handlers: Handlers) {
 			return { caps };
 		},
 		listRoutines: ({ botId }) => ({ routines: state.routines.filter((r) => botId === undefined || r.botId === botId) }),
-		// The fake keeps no schedules: each active routine's next run, when it falls in the span.
 		routineCalendar: ({ from, to }) => ({
 			runs: state.routines
 				.filter((r) => r.active && r.nextRunAt !== undefined && r.nextRunAt >= from && r.nextRunAt < to)
@@ -303,12 +295,10 @@ export function connectorHandlers(ctx: FakeContext, handlers: Handlers) {
 			return routine;
 		},
 		updateRoutine: ({ id, ifUpdatedAt, endsAt, until, chain, watch, ...patch }) => {
-			// As the server: a save from a copy older than the stored one is refused.
 			const stored = find(state.routines, id, "routine");
 			if (ifUpdatedAt !== undefined && stored.updatedAt !== undefined && stored.updatedAt !== ifUpdatedAt)
 				throw new FakeHttpError(409, "conflict", "This routine changed since you opened it.");
 			const routine = Object.assign(stored, defined(patch), { updatedAt: Date.now() });
-			// As the server: null clears an end or an outcome, and a later end (or turning it on) un-ends it.
 			if (endsAt === null) delete routine.endsAt;
 			else if (endsAt !== undefined) routine.endsAt = endsAt;
 			if (until === null) delete routine.until;
@@ -357,7 +347,6 @@ export function connectorHandlers(ctx: FakeContext, handlers: Handlers) {
 		},
 		estimateWatch: ({ trigger }) => {
 			if (trigger.kind !== "watch" || trigger.target === "connector") return { computerHoursPerMonth: 0 };
-			// Checks that need the computer run at most hourly while it sleeps; each keeps it up for its 10-minute idle time.
 			const checksPerMonth = (30 * 24 * 60) / Math.max(60, trigger.everyMinutes);
 			return { computerHoursPerMonth: Math.round(((checksPerMonth * 10) / 60) * 10) / 10 };
 		},

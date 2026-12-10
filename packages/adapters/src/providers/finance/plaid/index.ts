@@ -1,8 +1,5 @@
-// The finance/plaid provider: Plaid's API for read-only bank data: link tokens, exchanging a public token, removing an
-// item, and the accounts with balances.
 import type { BankAccount, BankData } from "@bots/core/payments";
 
-/** Plaid's settings (PLAID_*), or undefined when bank data is not set up. */
 export function plaidFrom(env: Readonly<Record<string, string | undefined>>): PlaidClient | undefined {
 	const clientId = env.PLAID_CLIENT_ID?.trim();
 	const secret = env.PLAID_SECRET?.trim();
@@ -31,7 +28,6 @@ export class PlaidClient implements BankData {
 		return (await response.json()) as T;
 	}
 
-	/** The token the browser's Plaid Link starts with, for read-only products. */
 	async linkToken(accountId: string, country: string): Promise<string> {
 		const body = await this.#post<{ link_token: string }>("/link/token/create", {
 			user: { client_user_id: accountId },
@@ -50,7 +46,6 @@ export class PlaidClient implements BankData {
 		return { accessToken: body.access_token, itemId: body.item_id };
 	}
 
-	/** Ends a link: Plaid forgets the item and the token stops working. An item already gone counts as removed. */
 	async removeItem(accessToken: string): Promise<void> {
 		const response = await fetch(`${this.#base}/item/remove`, {
 			method: "POST",

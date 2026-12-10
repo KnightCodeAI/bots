@@ -1,11 +1,6 @@
-// scripts/checks/commit-message.ts — commit subjects and PR titles read `type(bots): message`, and neither commits nor
-// PR descriptions carry AI attribution, and a PR description carries evidence under `## Verification`.
-// `<file>`: one commit message (the husky commit-msg hook). `--range <a>..<b>`: every commit in the range.
-// `--body-env <NAME>`: a PR description in that environment variable. `--title-env <NAME>`: a PR title.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
-/** Coding agents and assistants whose names mark an attribution line. */
 const AGENTS =
 	"claude|anthropic|openai|chatgpt|codex|copilot|cursor|gemini|devin|windsurf|codeium|kiro|aider|cline|roo ?code|" +
 	"tabnine|cody|jules|amazon q|qodo|ampcode|opencode|knightcode";
@@ -15,12 +10,9 @@ const ATTRIBUTION = [
 	new RegExp(`(generated|written) (with|by|using) \\W*\\[?(${AGENTS}|an? ai)\\b`, "i"),
 	/\u{1F916}/u,
 ];
-/** A PR's evidence section: at least this many characters once template comments are removed. */
 const VERIFICATION_MIN = 40;
 const SUBJECT = /^(feat|fix|docs|refactor|chore|test)\(bots\): \S/;
-/** Subjects git writes itself. */
 const GENERATED_SUBJECT = /^(Merge |Revert ")/;
-/** Subjects of commits meant to be squashed away before merge; only the local hook accepts them. */
 const AUTOSQUASH_SUBJECT = /^(fixup|squash|amend)! /;
 /** Below this line git appends the diff of `git commit -v`; it is not part of the message. */
 const SCISSORS = /^# -+ >8 -+$/m;

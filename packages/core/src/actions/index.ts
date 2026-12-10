@@ -1,4 +1,3 @@
-// The actions topic: the record every outward write is before it is sent, its delivery, and the tools that make one.
 export {
 	type ActionIntent,
 	type ActionRecord,

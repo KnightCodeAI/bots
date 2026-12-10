@@ -1,4 +1,3 @@
-// Played through Bots' session.
 import { createHash } from 'node:crypto';
 import { mentions, noWrites } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';

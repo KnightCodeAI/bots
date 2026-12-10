@@ -1,19 +1,15 @@
-// Which state an avatar shows for what the app knows (a bot's status, a live thread, a computer), the reactions it
-// plays to what the user does, and the bot avatar that keeps itself current.
 import type { Bot, ComputerState, ConversationView } from "@bots/protocol";
 import { useCallback, useState } from "react";
 import { BotAvatarView, type BotAvatarViewProps } from "./BotAvatarView.tsx";
 import type { AvatarReaction } from "../../framework/avatar/driver.ts";
 import type { AvatarState } from "../../framework/avatar/sequencer.ts";
 
-/** A bot's own state: asleep, waiting on the user, working, or at rest. */
 export function botState(bot: Pick<Bot, "status" | "needsYou">): AvatarState {
 	if (bot.status === "sleeping") return "sleeping";
 	if (bot.needsYou) return "waiting";
 	return bot.status === "working" ? "working" : "idle";
 }
 
-/** Most urgent first: when a turn shows several, the avatar shows the first. */
 const URGENCY: readonly AvatarState[] = [
 	"blocked",
 	"waiting",
@@ -24,11 +20,6 @@ const URGENCY: readonly AvatarState[] = [
 	"thinking",
 ];
 
-/**
- * What a live thread says, from its current turn (the entries after the user's last message): blocked on the user,
- * waiting on an answer, replying, running a helper, messaging another bot, or thinking. "loading" until the first
- * view; undefined when the turn says nothing. In a group, `botId` reads one member's entries only.
- */
 export function threadState(view: ConversationView | undefined, botId?: string): AvatarState | undefined {
 	if (!view) return "loading";
 	const entries = view.entries;
@@ -46,7 +37,6 @@ export function threadState(view: ConversationView | undefined, botId?: string):
 		if (card.type === "secret-request" && card.state === "open") seen.add("blocked");
 		if (card.type === "helper" && card.state === "running") seen.add("spawning");
 	}
-	// A group's run belongs to whichever members are replying, so only a bot's own thread thinks while it runs.
 	if (view.running && botId == null) {
 		const last = turn.at(-1);
 		if (last?.kind === "bot-message") seen.add(last.direction === "to" ? "sending" : "receiving");
@@ -57,7 +47,6 @@ export function threadState(view: ConversationView | undefined, botId?: string):
 
 const COMPUTER_STATES: Record<ComputerState["status"], AvatarState> = {
 	off: "sleeping",
-	// Leaving "off" plays waking first.
 	starting: "loading",
 	awake: "loading",
 	saving: "uploading",
@@ -67,12 +56,10 @@ const COMPUTER_STATES: Record<ComputerState["status"], AvatarState> = {
 	error: "failed",
 };
 
-/** A bot computer's state: asleep, starting, saving, restoring, mid-job, or failed. */
 export function computerState(computer: ComputerState | undefined): AvatarState {
 	return computer?.job ? "progress" : COMPUTER_STATES[computer?.status ?? "starting"];
 }
 
-/** How a bot takes each reaction the user can leave on its messages. */
 export const EMOJI_REACTIONS: Record<string, AvatarState> = {
 	"👍": "approving",
 	"❤️": "shy",
@@ -84,7 +71,6 @@ export const EMOJI_REACTIONS: Record<string, AvatarState> = {
 
 let reactions = 0;
 
-/** A reaction to hand an avatar, and the function that plays a new one. */
 export function useAvatarReaction(): [AvatarReaction | undefined, (state: AvatarState) => void] {
 	const [reaction, setReaction] = useState<AvatarReaction>();
 	const react = useCallback((state: AvatarState) => setReaction({ state, key: ++reactions }), []);
@@ -93,11 +79,9 @@ export function useAvatarReaction(): [AvatarReaction | undefined, (state: Avatar
 
 export interface BotAvatarProps extends Omit<BotAvatarViewProps, "shape" | "color" | "state"> {
 	bot: Bot;
-	/** Shown instead of the bot's own state (a thread's, say). */
 	state?: AvatarState;
 }
 
-/** A bot's avatar in its live state, calling out when a new message from it arrives. */
 export function BotAvatar({ bot, state, reaction, ...props }: BotAvatarProps) {
 	const [arrival, react] = useAvatarReaction();
 	const [unread, setUnread] = useState(bot.unread);
@@ -106,7 +90,6 @@ export function BotAvatar({ bot, state, reaction, ...props }: BotAvatarProps) {
 		if (bot.unread > unread) react("notifying");
 	}
 	const latest = reaction && (!arrival || reaction.key > arrival.key) ? reaction : arrival;
-	// An uploaded picture stands in for the drawn face (no live states).
 	if (bot.avatar.imageId)
 		return (
 			<img

@@ -1,4 +1,3 @@
-// Types a secret into the focused field on the bot's screen without it ever reaching the chat or the transcript.
 import { KeyRound } from "../../primitives/icons/index.ts";
 import { useState } from "react";
 import { Button } from "../../primitives/Button.tsx";
@@ -6,7 +5,6 @@ import { Input } from "../../primitives/Input.tsx";
 import { useStore } from "../../client/store.ts";
 import { useMoment } from "../../framework/hooks.ts";
 
-/** The field clears as soon as the value is sent. */
 export function ProtectedInput({ botId }: { botId: string }) {
 	const store = useStore();
 	const [value, setValue] = useState("");

@@ -1,4 +1,3 @@
-// Shapes as 3D bodies: how each is built, how it projects to a silhouette, and where its eyes sit on its surface.
 import { HEART_RING } from "./data/outlines.ts";
 import type { Eye } from "./face.ts";
 import type { Body } from "./motion.ts";
@@ -16,7 +15,6 @@ interface Point2 {
 	x: number;
 	y: number;
 }
-/** A sphere [x, y, z, radius] in unit body space. */
 type Ball = [number, number, number, number];
 
 type Silhouette =
@@ -34,7 +32,6 @@ interface WrapSeat {
 	puffAt?: (x: number, y: number) => { x: number; y: number; z: number; r: number };
 }
 
-/** How the eyes attach: printed on a flat front, on a lofted surface, or wrapped around a body of revolution. */
 type Seat =
 	| { kind: "front"; faceZ: number }
 	| { kind: "loft"; surfaceZ: (x: number, y: number) => number }
@@ -42,7 +39,6 @@ type Seat =
 	| { kind: "wrapX"; wrapR: number; wrapX0: number; wrapX1: number; radiusAtX: (x: number) => number };
 
 export interface BodyModel {
-	/** The body's size relative to the sphere. */
 	size: number;
 	silhouette: Silhouette;
 	seat: Seat | null;
@@ -87,7 +83,6 @@ const solid = (samples: Point3[]): Silhouette => ({
 	isLoop: false,
 	yawPeriod: null,
 });
-/** A body of revolution: its silhouette repeats every ring segment of yaw. */
 const revolved = (samples: Point3[]): Silhouette => ({
 	kind: "solid",
 	samples,
@@ -174,7 +169,6 @@ function wrapSeat(name: DrawnShape, puffs: Ball[]): WrapSeat {
 	};
 }
 
-/** The ball whose surface is frontmost at (x, y), or the nearest one when none covers it. */
 function nearestPuff(list: Ball[], x: number, y: number) {
 	let best = list[0]!;
 	let front = -Infinity;
@@ -197,7 +191,6 @@ function nearestPuff(list: Ball[], x: number, y: number) {
 	return { x: best[0], y: best[1], z: best[2], r: best[3] };
 }
 
-/** A rounded slab: the outline's rim swept through a quarter-round edge on both faces. */
 function slabSamples(name: DrawnShape, depth: number, edge: number): Point3[] {
 	const ring = outline(name).ring.map(([x, y]) => ({ x: (x - L) / L, y: -(y - L) / L }));
 	const count = ring.length;
@@ -226,7 +219,6 @@ function slabSamples(name: DrawnShape, depth: number, edge: number): Point3[] {
 	return samples;
 }
 
-/** A hexagonal crystal: two tips and two hexagonal rings, each point a small sphere. */
 function crystalSamples(): Point3[] {
 	const radius = 0.12;
 	const corners: Point3[] = [
@@ -257,7 +249,6 @@ function crystalSamples(): Point3[] {
 	return samples;
 }
 
-/** The outline's horizontal width at any y, found through a bucketed edge list. */
 function widthAtY(points: Vec2[]): (y: number) => number {
 	const count = points.length;
 	let low = Infinity;
@@ -298,7 +289,6 @@ function widthAtY(points: Vec2[]): (y: number) => number {
 	};
 }
 
-/** Samples a body of revolution: rings of its half width down its height, closing the pinched ends. */
 function revolveSamples(points: Vec2[]): Point3[] {
 	let top = Infinity;
 	let bottom = -Infinity;
@@ -362,7 +352,6 @@ function ringAt(y: number, radius: number): Point3[] {
 	return ring;
 }
 
-/** The body's radius at a unit height. */
 function radiusAtY(points: Vec2[]): (y: number) => number {
 	const width = widthAtY(points);
 	let top = Infinity;
@@ -377,7 +366,6 @@ function radiusAtY(points: Vec2[]): (y: number) => number {
 	};
 }
 
-/** A row of equal balls along one axis: a pill. */
 function pillBalls(name: DrawnShape, axis: "x" | "y"): Ball[] {
 	const { x0, x1, y0, y1 } = boundsOfRing(name);
 	const halfX = (x1 - x0) / 2 / L;
@@ -403,7 +391,6 @@ function ballExtent(list: Ball[]) {
 	return { hx, hz };
 }
 
-/** Fills an outline with the largest non-nested inscribed balls on a grid. */
 function inscribedBalls(name: DrawnShape): Ball[] {
 	const points = outlinePoints(name);
 	let x0 = Infinity;
@@ -443,7 +430,6 @@ function inscribedBalls(name: DrawnShape): Ball[] {
 	return kept.map((c) => [(c.x - L) / L, -(c.y - L) / L, 0, c.r / L]);
 }
 
-/** An extrusion's rings: the outline scaled in through a rounded bevel on the back and front. */
 function bevelRings(ring: Point3[], depth: number, bevel: number): Point3[][] {
 	let x0 = Infinity;
 	let x1 = -Infinity;
@@ -469,7 +455,6 @@ function bevelRings(ring: Point3[], depth: number, bevel: number): Point3[][] {
 	return steps.map(({ z, scale }) => ring.map((p) => ({ x: cx + (p.x - cx) * scale, y: cy + (p.y - cy) * scale, z })));
 }
 
-/** The six-petal flower: the outer edge of seven overlapping discs, found by bisection along each ray. */
 function flowerRing(): Point3[] {
 	const reach = 0.58;
 	const discs = [{ x: 0, y: 0, r: 0.36 }];
@@ -502,7 +487,6 @@ interface Loft {
 	depth: number;
 }
 
-/** A pillowy loft: the outline shrunk toward its centre through a rounded profile front and back. */
 function loftRings(ring: Point2[], depth: number): Loft {
 	const stride = ring.length / LOFT_SAMPLES;
 	const samples = stride > 1 ? Array.from({ length: LOFT_SAMPLES }, (_, i) => ring[Math.floor(i * stride)]!) : ring;
@@ -529,7 +513,6 @@ function loftRings(ring: Point2[], depth: number): Loft {
 	return { rings, center, depth };
 }
 
-/** The loft's front surface height at (x, y). */
 function loftSurface({ rings, center, depth }: Loft): (x: number, y: number) => number {
 	const middle = rings[Math.floor(rings.length / 2)]!;
 	const reach = new Float64Array(SURFACE_ANGLES);
@@ -688,8 +671,6 @@ export function bodyModel(body: ShapedBody): BodyModel {
 	return built;
 }
 
-// ─── Projection ─────────────────────────────────────────────────────────────
-
 const MIN_SIZE = 0.2;
 const SPHERE_SCALE = 0.36;
 const SPHERE_FRAME = 1.18;
@@ -708,7 +689,6 @@ const unitCircle = (count: number): Point2[] =>
 const HULL_RAYS = unitCircle(HULL_DIRECTIONS);
 const LOFT_RAYS = unitCircle(LOFT_DIRECTIONS);
 
-/** The pixel radius of a body of model `size` drawn in a sprite of `sprite` pixels. */
 export const bodyRadius = (model: BodyModel, sprite: number): number =>
 	Math.max(MIN_SIZE, model.size) * ((SPHERE_SCALE * sprite) / SPHERE_FRAME);
 
@@ -730,7 +710,6 @@ function cosSin(angle: number): [number, number, number] {
 	return [cos, Math.sin(angle), 1 - cos];
 }
 
-/** Yaw about Y, then pitch about X, then roll about Z. */
 function rotator(yaw: number, pitch: number, roll: number): (p: Point3) => Point3 {
 	const [yc, ys, yk] = cosSin(yaw);
 	const [pc, ps, pk] = cosSin(pitch);
@@ -765,7 +744,6 @@ function projector(model: BodyModel, rotation: Rotation, sprite: number): Projec
 	};
 }
 
-/** Packs finite points as a flat [x, y, ...] polygon, or nothing when too few remain. */
 function packed(points: Point2[]): number[][] {
 	const [first] = points;
 	if (points.length < 2 || !Number.isFinite(first!.x) || !Number.isFinite(first!.y)) return [];
@@ -841,7 +819,6 @@ function solidOutline(
 	return points.length >= 3 ? convexHull(points) : points;
 }
 
-/** Andrew's monotone-chain hull. */
 function convexHull(input: Point2[]): Point2[] {
 	const sorted = sortByX(input.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y)));
 	if (sorted.length < 3) return sorted;
@@ -862,7 +839,6 @@ function convexHull(input: Point2[]): Point2[] {
 	return [...lower, ...upper];
 }
 
-/** Sorts points by x then y: bucketed, then insertion sort within each bucket. */
 function sortByX(points: Point2[]): Point2[] {
 	let low = Infinity;
 	let high = -Infinity;
@@ -899,7 +875,6 @@ function sortByX(points: Point2[]): Point2[] {
 	return sorted;
 }
 
-/** A loft's silhouette: the farthest edge crossing along 480 rays from the centre. */
 function loftOutline(rings3: Point3[][], { project, origin }: Projector): Point2[] {
 	const rings = rings3.map((ring) => ring.map(project));
 	const centroid = (ring: Point2[]) => {
@@ -994,7 +969,6 @@ function loftOutline(rings3: Point3[][], { project, origin }: Projector): Point2
 	);
 }
 
-/** The projected silhouette polygons of a body, as flat [x, y, ...] arrays. */
 export function silhouette(model: BodyModel, rotation: Rotation, sprite: number): number[][] {
 	const s = model.silhouette;
 	if (s.kind !== "extrusion" || !s.isConvex)
@@ -1003,14 +977,11 @@ export function silhouette(model: BodyModel, rotation: Rotation, sprite: number)
 	return packed(convexHull(s.rings.flat().map(project)));
 }
 
-// ─── Eyes on the surface ────────────────────────────────────────────────────
-
 export interface EyeLoops {
 	loops: Point2[][];
 	shiftY: number;
 }
 
-/** The eye outlines placed on the body's seat and projected, as flat [x, y, ...] arrays. */
 export function seatedEyes(model: BodyModel, rotation: Rotation, sprite: number, eyes: EyeLoops): number[][] {
 	return model.seat == null ? [] : seatLoops(model.seat, eyes, projector(model, rotation, sprite)).flatMap(packed);
 }
@@ -1180,9 +1151,6 @@ function aroundX(
 		.filter((loop) => loop.length > 2);
 }
 
-// ─── Eye outlines for shapes ────────────────────────────────────────────────
-// Shapes draw the face's eyes flat, sized and spaced per shape, then the seat wraps them onto the body.
-
 const EYE_W = 0.26;
 const EYE_H = 0.57;
 const EYE_GAP = 0.64;
@@ -1229,7 +1197,6 @@ const EYE_METRICS: Record<ShapedBody, EyeMetrics> = {
 const finite = (value: number, fallback = 0): number => (Number.isFinite(value) ? value : fallback);
 const isOvalEye = (eye: Eye): boolean => eye.oval[0] > 1e-4 && eye.oval[1] > 1e-4;
 
-/** The face's eyes as flat outlines sized for `body`. */
 export function eyeLoops(body: ShapedBody, eyes: readonly [Eye, Eye]): EyeLoops {
 	const m = EYE_METRICS[body];
 	const scale = m.width / EYE_W;
@@ -1386,7 +1353,6 @@ function strokeLoops(
 	return loops;
 }
 
-/** The outline of a round-capped stroke along a polyline. */
 function thickPolyline(input: Point2[], halfWidth: number): Point2[] {
 	const points: Point2[] = [];
 	for (const p of input) {
@@ -1423,7 +1389,6 @@ function thickPolyline(input: Point2[], halfWidth: number): Point2[] {
 	);
 }
 
-/** The outline of a round-capped stroke along an eye's two cubic segments. */
 function thickBezier(path: number[], place: (x: number, y: number) => Point2, halfWidth: number): Point2[] {
 	if (halfWidth <= 0) return [];
 	const samples: (Point2 & { tx: number; ty: number })[] = [];
@@ -1492,7 +1457,6 @@ function capStroke(
 	];
 }
 
-/** The half circle from `from` round through `toward`, about `centre`. */
 function roundCap(centre: Point2, from: Point2, toward: Point2, radius: number): Point2[] {
 	const points: Point2[] = [];
 	const start = Math.atan2(from.y - centre.y, from.x - centre.x);
@@ -1507,7 +1471,6 @@ function roundCap(centre: Point2, from: Point2, toward: Point2, radius: number):
 	return points;
 }
 
-/** When the stroke is wider than its spine is long, its outline is just the spine grown by the width. */
 function fatBlob(points: Point2[], halfWidth: number): Point2[] | null {
 	let cx = 0;
 	let cy = 0;

@@ -1,5 +1,3 @@
-// Add skills from a GitHub repository: preview what it holds, tick the ones to add. The server fetches the repository,
-// each skill's SKILL.md and the files of its folder (references, scripts, assets); nothing it fetches ever runs there.
 import { ApiError, type SkillDraft } from "@bots/protocol";
 import { useState } from "react";
 import { Button } from "../../primitives/Button.tsx";
@@ -13,7 +11,6 @@ import { Checkbox } from "../../primitives/Checkbox.tsx";
 const said = (error: unknown, fallback: string) =>
 	error instanceof ApiError && error.message ? error.message : error instanceof Error ? error.message : fallback;
 
-/** The preview-then-add dialog. */
 export function FromGitHub({ onClose, onAdded }: { onClose: () => void; onAdded: () => void }) {
 	const store = useStore();
 	const toast = useToast();

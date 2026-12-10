@@ -1,9 +1,7 @@
-// The fake seed's account settings and records: the parts of the starting world no seeded conversation refers to.
 import { FAKE_MODEL, app, days, hours, minutes } from "./seed-helpers.ts";
 import type { FakeSeed } from "./seed.ts";
 import { FAKE_EPOCH } from "./stream.ts";
 
-/** The account's settings and records that no seeded conversation refers to. */
 export function seedSettings() {
 	return {
 		account: {

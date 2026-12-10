@@ -1,9 +1,3 @@
-// Every routine on one month: a grid of day cells (Monday first) under the weekday pills. Each routine has its own colour
-// (chosen in its editor), and a day lists the routines that run then as chips in their colours; the chip's mark says how
-// its runs stand: a ring to come, a filled dot ran, an alert failed. The routines of the month form a key above the grid;
-// pointing at one picks it out, pressing it shows only its days. Choosing a day grows its cell into a card: a day with
-// one run opens on that run, a busier day lists its runs, and a run opens to its routine, result, schedule and links.
-// Below, the routines that start on an event instead of a time.
 // The look and the cell-to-card expansion are adapted from the MIT-licensed "Cell-to-Card Calendar Expansion"
 // component (Cue Foundations), rewritten for this app's tokens, data and keyboard use.
 import {
@@ -48,7 +42,6 @@ import {
 	pageWindow,
 } from "../../framework/hooks.ts";
 
-/** Midnight on the first of the month `time` falls in, in this device's time zone. */
 export function monthStart(time: number): number {
 	const day = new Date(time);
 	day.setHours(0, 0, 0, 0);
@@ -56,17 +49,12 @@ export function monthStart(time: number): number {
 	return day.getTime();
 }
 
-/** The month `months` after the one starting at `start`. */
 function addMonths(start: number, months: number): number {
 	const day = new Date(start);
 	day.setMonth(day.getMonth() + months);
 	return day.getTime();
 }
 
-/**
- * The cells of the month starting at `start`: six weeks from the Monday on or before the 1st (every month fits, so the
- * grid keeps its height from month to month), each cell its day's midnight, or undefined outside the month.
- */
 export function monthCells(start: number): (number | undefined)[] {
 	const first = new Date(start);
 	const lead = (first.getDay() + 6) % 7;
@@ -79,10 +67,8 @@ export function monthCells(start: number): (number | undefined)[] {
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-/** One run on the calendar: done (from the run history) or still to come. */
 type Slot = { key: string; routineId: string; botId: string; at: number; done?: Run };
 
-/** How runs stand: a failure first, then runs to come (or running), then runs that went well. */
 export type RunState = "failed" | "next" | "done";
 export function slotState(slot: Pick<Slot, "done">): RunState {
 	if (!slot.done || slot.done.status === "running" || slot.done.status === "queued") return "next";
@@ -94,7 +80,6 @@ export function dayState(slots: readonly Pick<Slot, "done">[]): RunState | undef
 	return states.includes("failed") ? "failed" : states.includes("next") ? "next" : "done";
 }
 
-/** A day's runs grouped by routine, in the order the routines first run that day. */
 export function byRoutine(slots: readonly Slot[]): { routineId: string; slots: Slot[] }[] {
 	const groups = new Map<string, Slot[]>();
 	for (const slot of slots) groups.set(slot.routineId, [...(groups.get(slot.routineId) ?? []), slot]);
@@ -111,10 +96,8 @@ const moment = (at: number) =>
 		hour: "numeric",
 		minute: "2-digit",
 	});
-/** The most routine dots a cell shows; more read as "+N". */
 const CELL_DOTS = 8;
 
-/** A routine's dot in a day cell and in the legend: a ring to come, filled ran, filled with a red outline failed. */
 function Dot({ state, color, picked }: { state: RunState; color?: RoutineColor; picked?: boolean }) {
 	return (
 		<span
@@ -127,10 +110,6 @@ function Dot({ state, color, picked }: { state: RunState; color?: RoutineColor; 
 	);
 }
 
-/**
- * What starts a run, as the chat's routine lines mark it: the event it came from (mail, a webhook, Slack, GitHub, an
- * app), else its schedule (a reminder's clock for a one-off). A run started by hand is a Test run.
- */
 export function slotSource(
 	slot: Pick<Slot, "done">,
 	routine: Pick<Routine, "triggers"> | undefined,
@@ -142,7 +121,6 @@ export function slotSource(
 	if (by === "user") return { source: "test" };
 	const triggers = routine?.triggers ?? [];
 	const schedule = triggers.find((trigger) => trigger.kind === "schedule");
-	// A run to come is always its schedule's; one that ran on its own came from the schedule when there is one.
 	if (schedule) return { source: schedule.at ? "reminder" : "schedule" };
 	for (const trigger of triggers) {
 		if (trigger.kind === "github") return { source: "github" };
@@ -154,7 +132,6 @@ export function slotSource(
 	return { source: "schedule" };
 }
 
-/** A run's tile in its routine's colour, in the day card: the logo of what starts it, and a red alert when it failed. */
 function RunTile({
 	slot,
 	routine,
@@ -181,13 +158,11 @@ function RunTile({
 export function RoutineCalendar({ onClose }: { onClose: () => void }) {
 	const [start, setStart] = useState(() => monthStart(Date.now()));
 	const [now, setNow] = useState(() => Date.now());
-	// The line between done and to come moves on while the calendar is open.
 	useInterval(() => setNow(Date.now()), 60_000);
 	const end = useMemo(() => addMonths(start, 1), [start]);
 	const cells = useMemo(() => monthCells(start), [start]);
 	const from = Math.max(start, Math.min(now, end - 1));
 	const { data: bots } = useBots();
-	// Opening the calendar reads its routines and runs again: copies loaded earlier may predate a change made since.
 	useReloadOnOpen(["routines:all", "routine-calendar:", "runs:month:"]);
 	const { data: list } = useResource("routines:all", (api) => api.listRoutines({}));
 	const { data: upcoming } = useResource(now < end ? `routine-calendar:month:${start}` : null, (api) =>
@@ -214,7 +189,6 @@ export function RoutineCalendar({ onClose }: { onClose: () => void }) {
 			.filter((run) => run.at >= now)
 			.map((run) => ({ key: `next:${run.routineId}:${run.at}`, ...run })),
 	].sort((a, b) => a.at - b.at);
-	// The key: the month's routines in the order they first run. Pointing picks one out; pressing shows only its days.
 	const monthRoutines = [...new Set(slots.map((slot) => slot.routineId))];
 	const [only, setOnly] = useDerivedState<string | undefined>(undefined, [start]);
 	const [pointed, setPointed] = useState<string>();
@@ -238,7 +212,6 @@ export function RoutineCalendar({ onClose }: { onClose: () => void }) {
 	const loading =
 		list === undefined || (now < end && upcoming === undefined) || (start <= now && history === undefined);
 
-	// The day shown as a card, and the cell it grew from (to shrink back into).
 	const root = useRef<HTMLDivElement>(null);
 	const [card, setCard] = useDerivedState<{ day: number; cell: HTMLButtonElement } | undefined>(undefined, [start]);
 
@@ -252,7 +225,6 @@ export function RoutineCalendar({ onClose }: { onClose: () => void }) {
 			dataRef="routine-calendar"
 		>
 			<div className="kb-calendar" ref={root}>
-				{/* One row of controls that never changes shape: Today stays, dimmed on the current month. */}
 				<div className="kb-calendar__bar">
 					<span className="kb-calendar__label" aria-live="polite">
 						{label}
@@ -287,7 +259,6 @@ export function RoutineCalendar({ onClose }: { onClose: () => void }) {
 						<CalendarFeed />
 					</div>
 				</div>
-				{/* The key keeps one line: its routines scroll sideways, or it says the month has none. */}
 				<div className="kb-calendar__key" role="group" aria-label="Routines this month">
 					<div className="kb-calendar__key-list">
 						{monthRoutines.length === 0 && (
@@ -336,7 +307,6 @@ export function RoutineCalendar({ onClose }: { onClose: () => void }) {
 							</span>
 						))}
 					</div>
-					{/* Keyed by month: a new month's cells come in with the short stagger. */}
 					<div key={start} className="kb-calendar__grid">
 						{cells.map((day, index) => {
 							if (day === undefined)
@@ -454,7 +424,6 @@ export function RoutineCalendar({ onClose }: { onClose: () => void }) {
 	);
 }
 
-/** What starts a routine that has no time: its event triggers in a few words. */
 function eventWords(triggers: readonly Trigger[]): string {
 	const words: Record<string, string> = {
 		github: "GitHub events",
@@ -471,14 +440,12 @@ function eventWords(triggers: readonly Trigger[]): string {
 	].join(", ");
 }
 
-/** Where `cell` sits inside `root`, in `root`'s own coordinates. */
 function placeOf(root: HTMLElement, cell: HTMLElement) {
 	const outer = root.getBoundingClientRect();
 	const inner = cell.getBoundingClientRect();
 	return { top: inner.top - outer.top, left: inner.left - outer.left, width: inner.width, height: inner.height };
 }
 
-/** Puts the card at `place`, with `transition` ("none" to jump there). */
 function placeBox(box: HTMLElement, place: ReturnType<typeof placeOf>, transition: string) {
 	box.style.transition = transition;
 	Object.assign(box.style, {
@@ -493,7 +460,6 @@ const CARD_WIDTH = 380;
 const CARD_MAX_HEIGHT = 480;
 const CLOSE_MS = 440;
 
-/** Where the card sits, centred on the part of the calendar on screen, for content `height` tall. */
 function cardPlace(root: HTMLElement, height: number) {
 	const bounds = root.getBoundingClientRect();
 	const visibleTop = Math.max(bounds.top, 0);
@@ -508,11 +474,6 @@ function cardPlace(root: HTMLElement, height: number) {
 	};
 }
 
-/**
- * A day as a card that grows out of its cell (FLIP: placed on the cell, then moved to the middle of the visible
- * calendar) over a blurred calendar, and shrinks back into it on close: the close button, Escape or a click outside.
- * A day with one run opens on that run; otherwise it lists the runs, and a run opens to its details (Back returns).
- */
 function DayCard({
 	root,
 	cell,
@@ -544,8 +505,6 @@ function DayCard({
 	const [closing, setClosing] = useState(false);
 	const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-	// Grows out of the cell (run again from the start if it runs twice, as in development): the cell's box is laid out
-	// first, so the move to the card's place transitions from it.
 	useLayoutMeasure(
 		card,
 		(box) => {
@@ -563,7 +522,6 @@ function DayCard({
 		[root, cell, still],
 	);
 
-	// Once open, a change of view (the day's list, one run) takes the new content's height where it stands.
 	useLayoutMeasure(
 		card,
 		(box) => {
@@ -587,7 +545,6 @@ function DayCard({
 		cell.focus({ preventScroll: true });
 	};
 
-	// Escape closes the card, not the whole calendar: the dialog listens on the document, so the window hears it first.
 	useEventListener<KeyboardEvent>(
 		pageWindow,
 		"keydown",
@@ -599,14 +556,12 @@ function DayCard({
 		},
 		{ capture: true },
 	);
-	// Shrunk back into its cell: the card goes once the move ends.
 	useTimeout(onClosed, closing ? (still ? 0 : CLOSE_MS) : null);
 
 	const date = new Date(day);
 	const dayName = date.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
 	const failed = slots.filter((slot) => slotState(slot) === "failed").length;
 	const isToday = day === new Date(now).setHours(0, 0, 0, 0);
-	// Today's list draws a "Now" line between the runs behind and the runs to come, when there are both.
 	const nowAt = isToday ? slots.findIndex((slot) => slot.at > now) : -1;
 	const closeButton = (
 		<button ref={close} type="button" className="kb-calendar__close" aria-label="Close" onClick={shut}>
@@ -700,7 +655,6 @@ function DayCard({
 	);
 }
 
-/** How a run stands, in a word, for its row in the day's list. */
 function stateWord(slot: Slot): string {
 	if (slot.done?.status === "running") return "Running";
 	if (slot.done?.status === "queued") return "Waiting to start";
@@ -708,7 +662,6 @@ function stateWord(slot: Slot): string {
 	return state === "failed" ? "Failed" : state === "done" ? "Ran" : "To come";
 }
 
-/** One run in the card: its routine, how it went and what it found, what the routine does and when it runs. */
 function RunDetail({
 	slot,
 	routine,
@@ -844,10 +797,6 @@ function RunDetail({
 
 const day = (at: number) => new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
-/**
- * Subscribe: the routines as a calendar feed another calendar app reads. The link is shown once, when made, as a
- * webhook URL is; it works like a password, so a new link replaces it and Turn off deletes it.
- */
 function CalendarFeed() {
 	const store = useStore();
 	const toast = useToast();
@@ -885,7 +834,6 @@ function CalendarFeed() {
 			label="Subscribe in a calendar app"
 			align="end"
 			className="kb-feed"
-			// Opened: whether a calendar has read the link since. Closed: the link is not shown again.
 			onOpenChange={(open) => (open ? reload() : setUrl(undefined))}
 			trigger={
 				<button type="button" className="kb-calendar__tool kb-calendar__subscribe">

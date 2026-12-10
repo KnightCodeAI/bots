@@ -1,5 +1,3 @@
-// Auto-Review: what the reviewer is shown (the owner's words, the bot's role, the action with secrets left out) and
-// how its reply is read (one JSON verdict; anything else asks).
 import { describe, expect, it } from "vitest";
 import type { ActionIntent } from "../src/actions/actions.ts";
 import {
@@ -174,7 +172,6 @@ describe("a send the owner confirmed", () => {
 			decision: "ask",
 			why: { kind: "outside" },
 		});
-		// Auto-Review still asks when the send is not what was proposed.
 		expect(
 			await decideWhy({
 				...base,
@@ -212,9 +209,7 @@ describe("the owner's rules", () => {
 			decision: "ask",
 			why: { kind: "rule" },
 		});
-		// No rules: Never ask runs as before.
 		expect(await decideWhy({ ...base, mode: "never" })).toEqual({ decision: "run" });
-		// A Block still refuses first, and Always allow still runs.
 		expect(
 			await decideWhy({ ...base, mode: "never", block: [{ id: "r", kind: "tool", value: send.tool }], rules: asks }),
 		).toEqual({
@@ -270,7 +265,6 @@ describe("Always ask and narrowed rules", () => {
 		expect(await decideWhy({ ...base, mode: "never", ask, allow })).toEqual(asked);
 		const grant = { actions: [send.tool], targets: [send.target!], limits: {} };
 		expect(await decideWhy({ ...base, mode: "never", ask, outside: true, grant })).toEqual(asked);
-		// Block still wins over Always ask.
 		expect(await decideWhy({ ...base, mode: "never", ask, block: allow })).toEqual({ decision: "refuse" });
 	});
 

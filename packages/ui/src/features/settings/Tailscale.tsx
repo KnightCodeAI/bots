@@ -1,5 +1,3 @@
-// Tailscale: the computer joins your tailnet with an ephemeral, tagged auth key you create, so bots reach private
-// services. The key lives in the vault; the node leaves when the computer stops.
 import { useState } from "react";
 import { Button } from "../../primitives/Button.tsx";
 import { Input } from "../../primitives/Input.tsx";

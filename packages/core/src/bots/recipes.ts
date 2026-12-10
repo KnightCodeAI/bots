@@ -1,8 +1,3 @@
-// Recipes: the portable bot JSON other bot apps read and write. Import shows a plan the user ticks: from the user's own
-// export everything starts ticked; from someone else, memory and routines start unticked and nothing is ever offered to
-// shared memory (another person's facts are not the user's). Routines arrive paused and carry no triggers; plugins are
-// matched to connectors by id. Export writes the bot's profile, notes, skills and routines' prompts; parseRecipe reads
-// it back unchanged.
 import { parseRecipe, type Recipe } from "@bots/protocol";
 
 export interface PlanItem<T> {
@@ -13,12 +8,10 @@ export interface PlanItem<T> {
 export interface ImportPlan {
 	profile: Recipe["profile"];
 	memory: PlanItem<Recipe["memory"][number]>[];
-	/** Memory items offered to shared memory (all bots). Only from the user's own export, and only profile facts. */
 	sharedMemory: PlanItem<Recipe["memory"][number]>[];
 	skills: PlanItem<Recipe["skills"][number]>[];
 	routines: PlanItem<Recipe["routines"][number]>[];
 	plugins: PlanItem<Recipe["plugins"][number]>[];
-	/** The setup skill, run only when the user ticks it. */
 	gettingStarted?: string;
 }
 
@@ -38,7 +31,6 @@ export function importRecipe(recipe: Recipe, origin: "self" | "other"): ImportPl
 	};
 }
 
-/** What export reads of a bot. */
 export interface BotSnapshot {
 	name: string;
 	instructions: string;

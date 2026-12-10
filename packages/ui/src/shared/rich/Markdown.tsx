@@ -1,5 +1,3 @@
-// Markdown to React elements. Uses marked's lexer only: raw HTML in the source is shown as text, and the only HTML
-// injected is what KaTeX draws for a formula (see MathTex.tsx).
 import { type Token, type Tokens, lexer } from "marked";
 import { type ReactNode, useMemo, useState } from "react";
 import { parseAnswerCard } from "@bots/protocol";
@@ -15,11 +13,9 @@ import { useMoment } from "../../framework/hooks.ts";
 export interface MarkdownProps {
 	text: string;
 	className?: string;
-	/** Every line break is kept (what a person typed), not only Markdown's two-space ones. */
 	breaks?: boolean;
 }
 
-/** Renders `text` as prose. */
 export function Markdown({ text, className, breaks = false }: MarkdownProps) {
 	const tokens = useMemo(
 		() => (mayHoldMath(text) ? lexMath(text, { gfm: true, breaks }) : lexer(text, { gfm: true, breaks })),
@@ -94,12 +90,10 @@ function block(token: Token, key: number): ReactNode {
 			return <p key={key}>{text.tokens ? inline(text.tokens) : text.text}</p>;
 		}
 		default:
-			// html and anything unknown: its source, as text.
 			return <p key={key}>{"raw" in token ? token.raw : ""}</p>;
 	}
 }
 
-/** A copy button that says Copied for a moment after it copies; `icon` draws it as an icon alone, named by its label. */
 function CopyButton({
 	label,
 	done = "Copied",
@@ -138,7 +132,6 @@ function CopyButton({
 	);
 }
 
-/** A code block, with its language and a Copy button. */
 function CodeBlock({ text, lang }: { text: string; lang: string | undefined }) {
 	return (
 		<div className="kb-codeblock" data-ref="message-code" data-lang={lang || undefined}>
@@ -153,10 +146,8 @@ function CodeBlock({ text, lang }: { text: string; lang: string | undefined }) {
 	);
 }
 
-// A number, an amount or a percentage, as a table cell holds it: "1,204", "-3.5%", "$12.40", "€ 9".
 const NUMBER_CELL = /^[-+−]?[$€£¥₹]?\s?\d[\d,.\s]*(?:%|[kKmMbB])?$/;
 
-/** Columns whose every filled body cell is a number: they line up on the right, as figures do. */
 export function numericColumns(table: Tokens.Table): boolean[] {
 	return table.header.map((_, column) => {
 		const cells = table.rows.map((row) => row[column]?.text.replace(/[*_`]/g, "").trim() ?? "").filter(Boolean);
@@ -164,10 +155,6 @@ export function numericColumns(table: Tokens.Table): boolean[] {
 	});
 }
 
-/**
- * A table as a card: a header band over rows split by hairlines, as wide as its columns need and scrolling sideways
- * past the message's width. Copy as Markdown or CSV wait in a gutter beside it, so they never cover a column.
- */
 function TableBlock({ table }: { table: Tokens.Table }) {
 	const numeric = numericColumns(table);
 	const align = (i: number) => table.align[i] ?? (numeric[i] ? "right" : undefined);
@@ -262,7 +249,6 @@ function inline(tokens: Token[] | undefined): ReactNode[] {
 	});
 }
 
-/** A link named in words (not its own URL) to a web page: its host, for the site's icon. */
 export function namedLinkHost(href: string, text: string): string | undefined {
 	const bare = (value: string) =>
 		value
@@ -278,7 +264,6 @@ export function namedLinkHost(href: string, text: string): string | undefined {
 	}
 }
 
-/** The site's icon, fetched by the server; nothing when it has none. */
 function SiteIcon({ host }: { host: string }) {
 	const [failed, setFailed] = useState(false);
 	if (failed) return null;
@@ -295,7 +280,6 @@ function SiteIcon({ host }: { host: string }) {
 	);
 }
 
-/** Only web and mail links open; `javascript:` and data URLs never do. */
 export function safeHref(href: string): boolean {
 	return /^(https?:|mailto:)/i.test(href.trim());
 }

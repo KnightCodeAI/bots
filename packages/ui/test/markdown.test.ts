@@ -3,7 +3,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Markdown, safeHref } from "../src/shared/rich/Markdown.tsx";
 
-// data-ref attributes are measurement hooks, not content.
 const html = (text: string) =>
 	renderToStaticMarkup(createElement(Markdown, { text })).replace(/ data-ref="[^"]*"/g, "");
 

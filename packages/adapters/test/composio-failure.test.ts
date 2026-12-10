@@ -1,5 +1,3 @@
-// A failed Composio call as the bot hears it: the app's own error with the permissions it reports, and a missing
-// permission said as one, since trying again cannot help.
 import { describe, expect, it } from "vitest";
 import { composioFailure } from "../src/providers/integration/composio/index.ts";
 

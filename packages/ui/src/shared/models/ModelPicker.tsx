@@ -1,9 +1,3 @@
-// Model and thinking level, from the models the user's connected providers offer. Never a built-in list.
-// A popover: a rail of provider marks and Favorites beside the list, a search across every provider, stars kept on the
-// account, and, where a thinking level is stored, its levels in a column of their own. A provider the account reaches
-// through a sign-in (a subscription) wears a badge on its mark, so it stands apart from one reached with an API key.
-// A bot's own picker can apply the pick to all bots ("This bot / All bots"), and providers not connected yet are listed
-// under Connect.
 import type { Account, ModelOption, ModelRef } from "@bots/protocol";
 import { ChevronDown, Monitor, Plus, Star, UserRound } from "../../primitives/icons/index.ts";
 import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
@@ -28,16 +22,13 @@ import { flushSync } from "react-dom";
 
 export const THINKING_LABELS: Record<string, string> = { off: "Off", low: "Low", medium: "Medium", high: "High" };
 
-/** A model's name in a list, marked when it cannot read images (screenshots, photos, scanned pages). */
 export const modelLabel = (model: Pick<ModelOption, "name" | "images">) =>
 	model.images ? model.name : `${model.name} · text only`;
 
-/** The rail's tab of providers not connected yet. */
 const CONNECT = "connect";
 
 export const modelKey = (model: Pick<ModelRef, "provider" | "modelId">) => `${model.provider}/${model.modelId}`;
 
-/** The API's models; empty until the user connects a provider. */
 export function useModels(): ModelOption[] {
 	const { data } = useResource("models", (api) => api.listModels({}));
 	return data?.models ?? [];
@@ -45,7 +36,6 @@ export function useModels(): ModelOption[] {
 
 type Ref = Pick<ModelRef, "provider" | "modelId">;
 
-/** The account's starred models, and a toggle that saves at once and puts them back if saving fails. */
 export function useFavoriteModels(): { favorites: Ref[]; toggle: (model: Ref) => void } {
 	const store = useStore();
 	const toast = useToast();
@@ -58,7 +48,6 @@ export function useFavoriteModels(): { favorites: Ref[]; toggle: (model: Ref) =>
 				next = toggleFavorite(account?.favoriteModels ?? [], model);
 				return account && { ...account, favoriteModels: next };
 			});
-			// The list shown is already the one saved; writing the reply back could undo a later toggle.
 			store.api.updateAccount({ favoriteModels: next }).catch(() => {
 				store.reload("account");
 				toast({ text: "Favorites were not saved", tone: "error" });
@@ -67,10 +56,8 @@ export function useFavoriteModels(): { favorites: Ref[]; toggle: (model: Ref) =>
 	};
 }
 
-/** How a provider reads aloud: its name, and that it is a sign-in. */
 const providerSpoken = (name: string, signIn: boolean) => (signIn ? `${name}, signed in` : name);
 
-/** A provider's mark: its logo, a screen for a server on the user's computer, else its initial; badged for a sign-in. */
 export function ProviderMark({ provider, name, signIn }: { provider: string; name: string; signIn?: boolean }) {
 	const mark = providerMark(provider);
 	return (
@@ -90,7 +77,6 @@ export function ProviderMark({ provider, name, signIn }: { provider: string; nam
 					))}
 				</svg>
 			) : (
-				// Drawn from the attribute, so it never joins the name read from the text.
 				<span className="kb-provider-mark__initial" data-initial={(name.trim()[0] ?? "?").toUpperCase()} />
 			)}
 			{signIn && (
@@ -105,23 +91,15 @@ export function ProviderMark({ provider, name, signIn }: { provider: string; nam
 export interface ModelPickerProps {
 	value: ModelRef | null;
 	onChange: (model: ModelRef | null) => void;
-	/** The trigger's accessible name. */
 	label?: string;
-	/** The models to offer; every model the API lists by default. */
 	models?: ModelOption[];
-	/** Offer the model's thinking levels and keep the level in the value. */
 	thinking?: boolean;
-	/** A choice of no model, such as "None", listed first. */
 	none?: string;
-	/** The trigger's text while nothing is chosen. */
 	placeholder?: string;
-	/** For screenshot comparisons. */
 	dataRef?: string;
-	/** A bot's own model: the picker offers "All bots" too, which gives every bot the pick through this. */
 	forAllBots?: (model: ModelRef) => void;
 }
 
-/** A trigger like a compact select, opening the model list. */
 export function ModelPicker({
 	value,
 	onChange,
@@ -134,7 +112,6 @@ export function ModelPicker({
 	forAllBots,
 }: ModelPickerProps) {
 	const all = useModels();
-	// The same request useModels reads: "No models yet" only once the list is in, not while it loads.
 	const loaded = useResource("models", (api) => api.listModels({})).data !== undefined;
 	const models = given ?? all;
 	const [open, setOpen] = useState(false);
@@ -168,7 +145,6 @@ export function ModelPicker({
 			label="Models"
 			className="kb-model-picker"
 			onOpenAutoFocus={(event) => {
-				// Typing searches, as in a select; the panel would otherwise focus its first tab.
 				event.preventDefault();
 				(event.currentTarget as HTMLElement).querySelector<HTMLInputElement>(".kb-model-picker__search")?.focus();
 			}}
@@ -228,10 +204,8 @@ export function ModelPicker({
 	);
 }
 
-/** Toggles the highlighted model's star from the search box. */
 const isStarKey = (event: KeyboardEvent) => event.key === "Enter" && (event.ctrlKey || event.metaKey);
 
-/** The open picker. `onPick`'s `close` is false when the picked model's levels are to be chosen next. */
 function ModelList({
 	models,
 	value,
@@ -245,11 +219,9 @@ function ModelList({
 	thinking: boolean;
 	none: string | undefined;
 	onPick: (model: ModelRef | null, close: boolean) => void;
-	/** A provider not connected yet was chosen: the picker closes for its settings. */
 	onConnect: () => void;
 }) {
 	const { favorites, toggle } = useFavoriteModels();
-	// Providers the account could connect, listed under Connect (and in a search), each opening its settings.
 	const { data: providerList } = useResource("providers", (api) => api.listProviders({}));
 	const connectable = (providerList?.providers ?? []).filter(
 		(provider) => provider.status === "available" || provider.status === "reconnect",
@@ -267,16 +239,13 @@ function ModelList({
 	const searching = query.trim().length > 0;
 	const rows = listedModels(models, { tab, query, favorites });
 	const showNone = none !== undefined && !searching;
-	// The highlight moves over the "no model" choice, then the rows.
 	const count = rows.length + (showNone ? 1 : 0);
 	const chosenIndex = (() => {
 		if (!value) return showNone ? 0 : -1;
 		const index = rows.findIndex((m) => modelKey(m) === modelKey(value));
 		return index < 0 ? -1 : index + (showNone ? 1 : 0);
 	})();
-	// A new tab or search starts at its chosen row, else its first; `chosenIndex` is read, not watched.
 	const [rawHighlight, setHighlight] = useDerivedState(searching ? 0 : Math.max(chosenIndex, 0), [tab, query]);
-	// Unstarring on Favorites shortens the list under the highlight.
 	const highlight = Math.min(rawHighlight, Math.max(count - 1, 0));
 	const current = value ? models.find((m) => modelKey(m) === modelKey(value)) : undefined;
 	const levels = thinking && current && current.thinking.length > 0 ? current.thinking : [];
@@ -289,7 +258,6 @@ function ModelList({
 		if (!model) return;
 		const ref: ModelRef = { provider: model.provider, modelId: model.modelId };
 		if (!thinking || model.thinking.length === 0) return onPick(ref, true);
-		// The levels render with the new value, then focus moves to its level.
 		flushSync(() => {
 			onPick({ ...ref, thinking: nextThinking(model, value?.thinking)! }, false);
 			setTab(model.provider);
@@ -463,7 +431,6 @@ function ModelList({
 	);
 }
 
-/** A rail button: the mark, named for assistive tech, with the name on hover. */
 function RailTab({
 	label,
 	tooltip = label,
@@ -500,9 +467,7 @@ function Row({
 }: {
 	id: string;
 	label: string;
-	/** What the model costs, beside its name. */
 	price?: { short: string; spoken: string };
-	/** Shown where rows from several providers mix: search results and Favorites. */
 	provider?: { id: string; name: string; signIn: boolean };
 	selected: boolean;
 	highlighted: boolean;
@@ -522,7 +487,6 @@ function Row({
 				data-highlighted={highlighted ? "" : undefined}
 				className="kb-menu__item kb-model-picker__option"
 				onMouseMove={onHover}
-				// Keeps focus in the search box.
 				onMouseDown={(event) => event.preventDefault()}
 				onClick={onPick}
 			>

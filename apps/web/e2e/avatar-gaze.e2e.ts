@@ -1,4 +1,3 @@
-// Cursor attention belongs to the creation preview, not the shape choices below the name field.
 import { expect, test } from "./fixtures.ts";
 
 test("only the creation preview follows the cursor, and only above the name field", async ({ page }) => {

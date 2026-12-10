@@ -1,5 +1,3 @@
-// Opening an address after outside text: a site the owner named, or a run without outside text, opens; any other site
-// is put to the reviewer, whose "ask" (or silence) keeps it closed and tells the bot to ask the owner.
 import { describe, expect, it } from "vitest";
 import type { OwnerWords } from "../src/bots/bots.ts";
 import {
@@ -37,7 +35,6 @@ describe("decideSite", () => {
 		expect(await decide("https://shop.trains.org/route", { review })).toBeUndefined();
 		expect(seen).toEqual([]);
 		expect(siteNamed(new URL("https://example.org/"), words)).toBe(false);
-		// Look-alikes are other sites.
 		expect(siteNamed(new URL("https://example.com.evil.net/"), words)).toBe(false);
 		expect(siteNamed(new URL("https://notexample.com/"), words)).toBe(false);
 	});

@@ -1,6 +1,3 @@
-// Events from apps connected through the integration provider, such as "new email" in the user's own Gmail. Composio
-// posts them to our webhook signed with the project's webhook secret (Standard Webhooks); the connected account says
-// whose they are, and the account registered the event there in the first place (`syncAppTriggers`).
 import type { Trigger } from "@bots/protocol";
 import type { Sql } from "@bots/ports";
 import { hmacHex, sameSignature } from "../auth/util.ts";
@@ -13,17 +10,12 @@ type ComposioV3 = {
 	data?: unknown;
 };
 
-/** What a genuine delivery carries: an app event, a notice for the owner, or nothing for routines. */
 export type AppDelivery =
 	| { kind: "event"; connectedAccount: string; slug: string; data: unknown }
 	| { kind: "expired"; connectedAccount: string }
 	| { kind: "disabled"; connectedAccount: string; slug?: string }
 	| { kind: "none" };
 
-/**
- * A delivery, when its Standard Webhooks signature is good (trust boundary: the hook): base64 HMAC-SHA256 of
- * "id.timestamp.body", "v1,<signature>", possibly several, within five minutes. Undefined when it is not genuine.
- */
 export async function appDelivery(
 	input: { id: string; timestamp: string; signature: string; raw: string },
 	secret: string | undefined,
@@ -61,7 +53,6 @@ export async function appDelivery(
 	return { kind: "none" };
 }
 
-/** Whose connected account this is, and which app it signs in to. Runs in the system scope. */
 export async function connectionOwner(
 	sql: Sql,
 	connectedAccount: string,
@@ -73,12 +64,9 @@ export async function connectionOwner(
 	return rows[0] && { accountId: rows[0].account_id, appId: rows[0].app_id };
 }
 
-/** A long run of base64 or hex: an attachment or encoded body, unreadable to the owner and the bot alike. */
 const ENCODED = /^[A-Za-z0-9+/_=-]{120,}$/;
-/** A value that is HTML (a bank's alert mail is a table layout), not text that mentions a tag. */
 const HTML = /<(?:html|body|table|div|p|br|td|span)\b[^>]*>/i;
 
-/** HTML as its readable text: no tags, styles or scripts, entities decoded, whitespace collapsed. */
 function htmlText(html: string): string {
 	return html
 		.replace(/<(style|script|head)\b[\s\S]*?<\/\1>/gi, " ")
@@ -95,10 +83,6 @@ function htmlText(html: string): string {
 		.trim();
 }
 
-/**
- * An app event as the run shows it: "field: value" lines, one level of nesting deep ("preview.subject"), without
- * encoded data. Composio's raw payload (a Gmail message is its MIME tree with base64 parts) filled the chat otherwise.
- */
 export function readableEvent(data: unknown): string {
 	const lines: string[] = [];
 	const add = (key: string, value: unknown, depth: number) => {

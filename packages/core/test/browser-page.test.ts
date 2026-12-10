@@ -1,7 +1,3 @@
-// The rest of the browser: browser_page turns each of its actions into one browser request (tabs, a new tab through the
-// site check, waits held to their limit, reading on, a picture, a script, an upload, the downloads), says what it
-// needs when an argument is missing, and shows what came back (a picture beside the page). browser_act takes the new
-// kinds of step and refuses an unknown one with the list.
 import { describe, expect, it } from "vitest";
 import {
 	type BrowserRequest,

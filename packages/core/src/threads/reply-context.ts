@@ -1,32 +1,22 @@
-// A reply or a quote travels in the user's message itself, as tags ahead of the text: the model reads what the person
-// answered, and the transcript strips the tags again to show the pill, so nothing else has to store it.
 const REPLY = /^<reply-to id="([^"]*)">([\s\S]*?)<\/reply-to>\n?/;
-// A message the owner wrote in a routine's conversation: which routine, and its latest report, for the model.
 const ROUTINE = /^<routine id="([^"]*)" name="[^"]*">[\s\S]*?<\/routine>\n?/;
 const QUOTE = /^<quote>([\s\S]*?)<\/quote>\n?/;
-// An answer to a new bot's first question: it sets itself up for what the owner said.
 const SETUP = /^<setup>[\s\S]*?<\/setup>\n?/;
 
-/** What a bot with no purpose or instructions yet is asked to do with the owner's answer to its first question. */
 export const SETUP_ASK =
 	"The owner answered your first question, what to help with first, and wants you to set yourself up for it. Ask at most three short questions that change what you would do: what the job is, when it should happen (when asked, on a schedule, or when something arrives), and which apps or accounts it needs. Then say in plain words who you will be, what you will do and when, and what you need from them. Then use update_bot for your purpose (one line) and standing instructions, and my_routines for anything on a schedule. Finish by saying what is left for the owner to do by hand, such as connecting an app.";
 
-/** Keeps a closing tag inside quoted text from ending the tag early. */
 const escape = (text: string) => text.replace(/<\//g, "<\\/");
 const unescape = (text: string) => text.replace(/<\\\//g, "</");
 
 export interface ReplyContext {
 	replyTo?: string;
-	/** The replied message's text, for the model; the transcript looks it up by id. */
 	replyText?: string;
 	quote?: string;
-	/** Written in this routine's conversation: its id, its name and its latest report. */
 	routine?: { id: string; name: string; report?: string };
-	/** The owner's answer to a new bot's first question: the bot sets itself up for it. */
 	setup?: boolean;
 }
 
-/** The text the model receives: the context tags, a blank line, then what the person typed. */
 export function withReplyContext(text: string, context: ReplyContext): string {
 	let head = "";
 	if (context.setup) head += `<setup>${SETUP_ASK}</setup>\n`;
@@ -41,7 +31,6 @@ export function withReplyContext(text: string, context: ReplyContext): string {
 	return head ? `${head}\n${text}` : text;
 }
 
-/** Splits a user message back into its context and the person's own text. */
 export function splitReplyContext(text: string): {
 	text: string;
 	replyTo?: string;
@@ -75,7 +64,6 @@ export function splitReplyContext(text: string): {
 	};
 }
 
-/** A file the owner attached to a message, as the chat shows it. */
 export type AttachedFile = {
 	id: string;
 	name: string;
@@ -88,10 +76,6 @@ export type AttachedFile = {
 const ATTACHMENTS = /^<attachments>([\s\S]*?)<\/attachments>\n?/;
 const ATTACHED_TEXT = /^<attached-file name="[^"]*">[\s\S]*?<\/attached-file>\n?/;
 
-/**
- * The owner's attached files ahead of the message, like the reply tags: the list (for the chat to show them), then
- * each text file's contents for the model; images travel as image blocks beside this text.
- */
 export function withAttachments(
 	text: string,
 	files: readonly AttachedFile[],
@@ -104,7 +88,6 @@ export function withAttachments(
 	return `${head}\n${text}`;
 }
 
-/** Splits the attachment tags back off a user message: the files for the chat, and the rest of the message. */
 export function splitAttachments(text: string): { text: string; files?: AttachedFile[] } {
 	const list = ATTACHMENTS.exec(text);
 	if (!list) return { text };
@@ -113,15 +96,12 @@ export function splitAttachments(text: string): { text: string; files?: Attached
 	let files: AttachedFile[] = [];
 	try {
 		files = JSON.parse(unescape(list[1]!)) as AttachedFile[];
-	} catch {
-		// A list that does not read is shown as no files rather than as raw text.
-	}
+	} catch {}
 	return { text: rest.replace(/^\n/, ""), files };
 }
 
 export type ToolCall = { id?: string; name?: string; arguments?: Record<string, unknown> };
 
-/** What a running tool call means in a few words (the reference's phrases). */
 export function activityOf(call: ToolCall): string {
 	const args = call.arguments ?? {};
 	switch (call.name) {
@@ -179,7 +159,6 @@ export function activityOf(call: ToolCall): string {
 	}
 }
 
-/** A status the bot set, tidied: one line, capitalized, no "is" in front or period after. */
 export function statusOf(value: unknown): string | undefined {
 	const line =
 		typeof value === "string"

@@ -1,5 +1,3 @@
-// A horizontal slider whose thumb squashes and stretches with drag speed (up to about 1.3 x 0.85 at a quick drag) and
-// springs back round on release.
 import { type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
 import { useAnimationFrame } from "../framework/hooks.ts";
 import { cx } from "./cx.ts";
@@ -10,16 +8,13 @@ export interface SliderProps {
 	min?: number;
 	max?: number;
 	step?: number;
-	/** The accessible name. */
 	label: string;
-	/** Spoken value, e.g. "40%". Defaults to the number. */
 	valueText?: (value: number) => string;
 	disabled?: boolean;
 	className?: string;
 }
 
 const THUMB = 20;
-// Stretch per px/ms of thumb speed, and its cap; a spring carries the stretch so it builds and settles smoothly.
 const STRETCH_PER_SPEED = 0.55;
 const MAX_STRETCH = 0.32;
 const STIFFNESS = 520;
@@ -29,7 +24,6 @@ const stretch = (blob: HTMLElement | null, transform: string) => {
 	if (blob) blob.style.transform = transform;
 };
 
-/** Runs the squash-and-stretch spring on `blob` from the thumb's on-screen motion. */
 function useSquash(thumb: React.RefObject<HTMLDivElement | null>, blob: React.RefObject<HTMLSpanElement | null>) {
 	const state = useRef({ dragging: false, x: 0, t: 0, s: 0, v: 0, target: 0 });
 	const [moving, setMoving] = useState(false);
@@ -48,7 +42,6 @@ function useSquash(thumb: React.RefObject<HTMLDivElement | null>, blob: React.Re
 		st.x = x;
 		st.t = now;
 		const goal = st.dragging ? Math.min(MAX_STRETCH, speed * STRETCH_PER_SPEED) : 0;
-		// Ease the goal itself so one fast frame does not jolt the thumb.
 		st.target += (goal - st.target) * 0.35;
 		const accel = STIFFNESS * (st.target - st.s) - DAMPING * st.v;
 		st.v += (accel * dt) / 1000;
@@ -75,7 +68,6 @@ function useSquash(thumb: React.RefObject<HTMLDivElement | null>, blob: React.Re
 	};
 }
 
-/** A slider over [min, max]; arrow keys step, Page keys take ten steps, Home and End jump to the ends. */
 export function Slider({
 	value,
 	onValueChange,
@@ -108,9 +100,7 @@ export function Slider({
 		dragging.current = event.pointerId;
 		try {
 			event.currentTarget.setPointerCapture(event.pointerId);
-		} catch {
-			// Capture is a nicety; the drag still follows moves over the slider without it.
-		}
+		} catch {}
 		thumb.current?.focus();
 		fromPointer(event.clientX);
 		squash.start();

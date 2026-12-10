@@ -1,6 +1,3 @@
-/* The board: four columns of ticket cards, a new-ticket form above them, and a ticket's own dialog. Cards are quiet
-   rows that answer a hover with a tint and a press with a slight give; a ticket that changes column simply moves, as
-   something that changes often should. On a narrow screen the columns stack. */
 .kb-board {
 	display: flex;
 	flex-direction: column;
@@ -216,7 +213,6 @@
 	}
 }
 
-/* A ticket's priority and what it waits on, beside its ref. */
 .kb-board__tag {
 	margin-left: var(--kb-space-6);
 	padding: 0 var(--kb-space-6);

@@ -1,4 +1,3 @@
-/** Teach a task's mark: a record button, a solid dot in a ring. */
 export function RecordMark() {
 	return (
 		<svg width={14} height={14} viewBox="0 0 14 14" className="kb-record-icon" aria-hidden>

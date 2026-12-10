@@ -1,6 +1,3 @@
-// bots-api's process: the app and the sockets on one HTTP server, and the bots whose work starts here (runtime rule 1:
-// a message wakes its bot in the process that received it). `main` starts it from the environment; tests start two
-// over one database, as two copies of the image would run.
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { serve } from "@hono/node-server";
@@ -61,51 +58,33 @@ import { stopAccountBots } from "./stop-bots.ts";
 import { SocketHub } from "./sockets/hub.ts";
 import { serveSockets } from "./sockets/serve.ts";
 
-/** A running bots-api. */
 export interface ApiServer {
 	server: Server;
-	/** The port it listens on (the composition's, or the one given by the system for port 0). */
 	port: number;
 	runner: BotRunner;
-	/** An account's connectors as this process reaches them (what the worker's connector jobs call, in tests). */
 	connectors(accountId: string): AccountConnectors;
-	/** Automatic preparation as this process runs it (what the worker's nudges job calls, in tests). */
 	nudges: BotNudgesConfig;
-	/** Routine firing as this process runs it (what the bot's alarm job calls, in the evals). */
 	routines: BotRoutinesConfig;
-	/** A file on a bot's computer, as its share_file reads it (`~/` is the bot's home); for the evals' checks. */
 	computerFile(accountId: string, botId: string, path: string): Promise<Uint8Array | undefined>;
-	/** The files in a bot's home folder on its computer (not hidden ones); for the evals' checks. */
 	computerFiles(accountId: string, botId: string): Promise<string[]>;
-	/** Stops taking requests and sockets, hands the bots back once their current step is stored. */
 	stop(): Promise<void>;
 }
 
-/** Options a test changes: how fast an idle bot closes, how long a dead process holds its bots. */
 export interface ApiServerOptions {
 	idleMs?: number;
 	leaseTtlMs?: number;
-	/** Preparation sources beside each bot's own: the evals' made-up systems only. */
 	observations?: BotNudgesConfig["observations"];
 }
 
-/** Starts the server on `composition.port` (0 for any free port). */
 export async function startApi(composition: ApiComposition, options: ApiServerOptions = {}): Promise<ApiServer> {
 	const pool = composition.database.pool;
 	const database = scopedDatabase(pool);
-	// A note for the model only, as a follow-up input: it starts the bot again, or waits behind its run. The runner it
-	// wakes is made below; the note is only ever sent once it exists.
 	let runnerRef: BotRunner | undefined;
-	// A note after a card: chats whose run stopped for the card hear the answer of the run it starts.
 	const tellBot = (accountId: string, botId: string, note: string, requestId: string) =>
 		wakeRun(pool, runnerRef!, accountId, botId, { requestId, content: note, whenBusy: "followUp", afterCard: true });
 	const channels = openChannels(composition.channels, { database, kek: composition.kek, sessionSecret: composition.sessionSecret, appOrigin: composition.appOrigin });
-	// A message in a chat shared by the account's bots that names none of them: the router model (the owner's Routing
-	// helper, else the main bot's model) picks the bot it is for.
 	const judge: RouteJudge = (accountId, model, system, user) =>
 		modelHelper(accountModels(composition.models, accountCredentials(database, composition.kek, accountId)), model)(system, user);
-	// The chat apps linked by a code hand their messages to bots as Telegram's do; Discord's arrive over its gateway,
-	// which one process holds at a time.
 	const chatRouting: ChatAppRouting = {
 		database,
 		judge,
@@ -126,22 +105,17 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 	};
 	const push = composition.push ? { push: composition.push } : {};
 	const routines: BotRoutinesConfig = { pool, database, runner: () => runnerRef!, jobs: composition.jobs, ...push };
-	// Automatic preparation: set after the connectors below, which its app sources read.
 	let nudges: BotNudgesConfig;
 	const { sandboxOrigin, panelAncestors, ...connectorEdges } = composition.connectors;
 	const connectorConfig = {
 		...connectorEdges,
 		appOrigin: composition.appOrigin,
-		// A revoke the provider did not answer is tried again by the worker's connector-revoke job, until it goes through.
 		retryRevokes: (accountId: string) =>
 			composition.jobs.add("connector-revoke", { accountId }, { jobKey: jobKeys.connectorRevoke(accountId), runAt: new Date(Date.now() + REVOKE_RETRY_MS) }),
-		// App events the provider did not register or remove are tried again by the worker's app-triggers job.
 		retryAppTriggers: (accountId: string) =>
 			composition.jobs.add("app-triggers", { accountId }, { jobKey: jobKeys.appTriggers(accountId), runAt: new Date(Date.now() + REVOKE_RETRY_MS) }),
-		// Gmail connected: the owner's writing style is learned from their sent email, in the background.
 		onConnected: (accountId: string, appId: string) => {
 			if (appId === "gmail") void learnStyleFromGmail(connectors, { database, models: composition.models, kek: composition.kek }, accountId);
-			// Every bot was given the app: each builds its tools again.
 			void database
 				.account(accountId, (sql) => accountBotIds(sql))
 				.then((ids) => Promise.all(ids.map((botId) => toolsChanged(pool, botId))))
@@ -150,7 +124,6 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 	};
 	const connectors: ConnectorsConfig = { ...connectorConfig, database, storage: composition.storage };
 	const payments: BotPaymentsConfig = { ...composition.payments, appOrigin: composition.appOrigin };
-	// The owner's desktop app: its socket is served here, and a run on any process reaches it through the relay.
 	const desktop = createDesktopRelay(pool, composition.fanout);
 	const computers: BotComputersConfig = {
 		pool,
@@ -162,14 +135,12 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		home: { pool, database, kek: composition.kek, models: composition.models, relay: desktop },
 		...(composition.computers.idleMs ? { idleMs: composition.computers.idleMs } : {}),
 	};
-	// A bot's screen in the owner's browser: its URLs are signed like sessions and point at this site.
 	const screens = createScreens({
 		computers,
 		secret: composition.sessionSecret,
 		origin: composition.appOrigin,
 		fanout: composition.fanout,
 	});
-	// Coding runs: started on the bots' computers, reporting here with their run token.
 	const coding: CodingStartConfig = {
 		pool,
 		database,
@@ -201,10 +172,6 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		coding,
 		...(composition.meetings ? { meetings: composition.meetings } : {}),
 	};
-	/**
-	 * The owner's yes or no from their own chat: answers the bot's one waiting approval as the app's buttons do. A
-	 * purchase needs their passkey, and several waiting cards are answered in the app; with none the message is the bot's.
-	 */
 	const answerFromChat = async (accountId: string, botId: string, decision: "allow" | "deny"): Promise<string | undefined> => {
 		const pending = await database.account(accountId, (sql) => botApprovals(sql, botId, "pending"));
 		if (pending.length === 0) return undefined;
@@ -221,7 +188,6 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		if (decision === "deny" && (result === "ok" || result === "revoked")) return `Declined: ${approval.action.title}.`;
 		return `"${approval.action.title}" was already answered or has expired.`;
 	};
-	// Speech with the owner's own keys: the app's voice routes, and a bot's voice notes.
 	const speech = voice({
 		credentials: (accountId) => accountCredentials(database, composition.kek, accountId),
 		...(composition.meetings?.transcribeUrl ? { apiUrl: composition.meetings.transcribeUrl } : {}),
@@ -253,7 +219,6 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 	const files = { database, storage: composition.storage, kek: composition.kek };
 	const credentials = (accountId: string) => accountCredentials(database, composition.kek, accountId);
 	const signIns = webSignIns(pool, composition.fanout);
-	// Around each input the holder takes: recall before it, a chat's reply and a routine's grant after it.
 	const inputs = inputHooks(pool, composition.fanout, host.inputHooks);
 	const runner = createBotRunner({
 		inputHooks: host.inputHooks,
@@ -268,7 +233,6 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 			inputs.onClose(bot);
 			await host.onClose(bot);
 		},
-		// The host arms the bot's alarm from its wake and its routines' deadlines.
 		onWake: (bot, wake) => host.onWake(bot, wake),
 		...(options.idleMs !== undefined ? { idleMs: options.idleMs } : {}),
 		...(options.leaseTtlMs !== undefined ? { leaseTtlMs: options.leaseTtlMs } : {}),
@@ -284,8 +248,6 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		cards: { database, inbox: { pool, database, jobs: composition.jobs, ...push }, computers, tellBot },
 		computers,
 	};
-	// Live calls: the voice model talks with the owner over WebRTC; each request it hands over goes to the bot as the
-	// owner's message, and the bot's answer goes back for the voice to say.
 	const liveCalls = new LiveCalls({
 		apiBase: composition.meetings?.transcribeUrl ?? "https://api.openai.com/v1",
 		key: (accountId) => speech.liveKey(accountId),
@@ -304,9 +266,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		ask: async (accountId, botId, text) => {
 			const before = Date.now();
 			const taken = await botFrame(work, { accountId }, botId, { type: "submit", botId, text, requestId: `live-${crypto.randomUUID()}` });
-			// A paused bot, or one a usage cap stops, takes no message: say so now rather than wait for an answer.
 			if (!taken) throw new Error("The bot did not take it: it is paused, or a usage cap is reached.");
-			// The answer: the bot's messages after these words, once its run is over; none when it stopped for the owner.
 			let ran = false;
 			for (const deadline = before + 10 * 60_000; Date.now() < deadline; ) {
 				await new Promise((resolve) => setTimeout(resolve, 750));
@@ -342,8 +302,6 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 			gateContext: ({ accountId }, botId) => gateContext(actions, accountId, botId),
 			cardsChanged: async (accountId, botId) => {
 				await cardsChanged(pool, botId);
-				// An answer usually comes after the bot went idle: opening it reads its cards again and writes the view, so
-				// the chat shows the answer now rather than at the bot's next run.
 				if (!runner.held(botId))
 					void runner.wake(botId, accountId).catch((error: unknown) => console.error(`bot ${botId}: cards`, error));
 			},
@@ -357,7 +315,6 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 			signIns: {
 				begin: ({ accountId }, provider) => {
 					const store = credentials(accountId);
-					// The login writes the credential to the account's store itself.
 					return signIns.begin(accountId, provider, async (interaction) => {
 						await accountModels(composition.models, store).login(provider, "oauth", interaction);
 						await signedInToProvider({ database, models: composition.models, credentials: store, accountId }, provider);
@@ -397,7 +354,6 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 					const { rows } = await database.system("slack: installer", (sql) =>
 						sql.query<{ owner_user_id: string | null }>("SELECT owner_user_id FROM slack_teams WHERE team_id = $1 AND account_id = $2", [event.routeKey, accountId]),
 					);
-					// ponytail: one conversations.info call per event and account; cache per channel if Slack rate limits bite.
 					const channelName = event.fields.channel ? await channels.slack.channelName(accountId, `${event.routeKey}:${event.fields.channel}`) : undefined;
 					const userName = event.fields.user && !event.fields.fromBot ? await channels.slack.userName(accountId, event.routeKey, event.fields.user) : undefined;
 					return { owner: rows[0]?.owner_user_id ?? undefined, channelName, userName };
@@ -470,14 +426,12 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 				completeSlackInstall: async (query) => {
 					const install = await channels.slack.completeInstall(query);
 					if (install.outcome !== "installed") return install.outcome;
-					// The workspace routes its events and DMs to the account; the app's token is kept with its credentials.
 					await database.account(install.accountId, (sql) =>
 						sql.query(
 							"INSERT INTO slack_teams (team_id, account_id, owner_user_id) VALUES ($1, $2, $3) ON CONFLICT (team_id, account_id) DO UPDATE SET owner_user_id = excluded.owner_user_id",
 							[install.team, install.accountId, install.ownerUserId ?? null],
 						),
 					);
-					// The scopes granted say whether answers may go under each bot's name.
 					await credentials(install.accountId).modify(`slack:${install.team}`, async () => ({ type: "api_key", key: install.token, ...(install.scope ? { scope: install.scope } : {}) }));
 					return "installed";
 				},
@@ -485,7 +439,6 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 			oauth: composition.oauth,
 			appOrigin: composition.appOrigin,
 			desktopOrigin: composition.desktopOrigin,
-			// The meetings' transcription address stands in for the speech services in tests, as it does for recordings.
 			voice: speech,
 			liveCalls,
 			devRoutes: composition.devRoutes,
@@ -513,7 +466,6 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 	const server = await new Promise<Server>((resolve) => {
 		const started = serve({ fetch: app.fetch, port: composition.port, hostname: "0.0.0.0" }, () => resolve(started as Server));
 	});
-	// Discord's gateway, once the runner its messages wake exists.
 	const stopDiscord = channels.discord ? holdDiscordGateway(pool, channels.discord, chatRouting) : undefined;
 	const hub = new SocketHub(composition.fanout);
 	const socketTicket = (ticket: string) => verifyTicket(composition.sessionSecret, database, ticket, "socket");
@@ -535,7 +487,6 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		bot: {
 			pool,
 			hub,
-			// A bot's own socket is its owner's: another account's ticket is refused as if the bot did not exist.
 			verifyTicket: async (ticket, botId) => {
 				const principal = await socketTicket(ticket);
 				if (!principal) return undefined;
@@ -559,8 +510,6 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 					return group && groupView(groupsConfig, principal.accountId, groupId, undefined, Number.MAX_SAFE_INTEGER);
 				},
 				submit: async (principal, groupId, text, attachments) => {
-					// The files go with the message as they do in a bot's chat (named for the chat, small text files inline for the
-					// members); images are named, since the members' models differ.
 					const posted = attachments?.length
 						? await withAttachedFiles(files, principal.accountId, text, attachments, false)
 						: text;
@@ -603,7 +552,6 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 			hub.close();
 			signIns.close();
 			await new Promise<void>((resolve) => server.close(() => resolve()));
-			// The current step of each bot finishes and is stored; another process takes the bot from there.
 			await runner.drain();
 		},
 	};

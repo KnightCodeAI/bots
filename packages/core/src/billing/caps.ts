@@ -1,8 +1,3 @@
-// Usage caps: limits the owner sets on model use, for all their bots together and for each bot, per day and per month,
-// in dollars (the provider catalog's prices, as the usage page shows them) and in tokens (input plus output, which count
-// for models with no price too). Days and months are UTC, as the usage page's are. A reached cap stops work nobody is
-// waiting on (routines, messages from other bots, preparation checks, other people in chat apps), or, when the owner
-// chose so, their own messages too. Work already running finishes; what it spent counts once its run ends.
 import type { CapLimits, CapState } from "@bots/protocol";
 import type { Sql } from "@bots/ports";
 import { CAP_FIELDS, capLimits } from "../account/cap-limits.ts";
@@ -10,13 +5,11 @@ import { AccountState } from "../account/state.ts";
 import { SettingsStore } from "../bots/settings.ts";
 import { addHostEntry, hostEntry } from "../threads/host-entries.ts";
 
-/** A cap's use at this share of its limit is shown as close. */
 export const CAP_WARN_PERCENT = 80;
 
 type Used = { usd: number; tokens: number };
 type Totals = { day: Used; month: Used };
 
-/** Midnight UTC of the day, and the first of the month, that `now` falls in; and when each rolls over. */
 export function capPeriods(now: number): { day: number; month: number; dayEnd: number; monthEnd: number } {
 	const date = new Date(now);
 	const day = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
@@ -29,7 +22,6 @@ export function capPeriods(now: number): { day: number; month: number; dayEnd: n
 	};
 }
 
-/** This day's and month's use, for the account and for each bot. Runs in the account's scope. */
 async function usageTotals(sql: Sql, now: number): Promise<{ account: Totals; bots: Map<string, Totals> }> {
 	const { day, month } = capPeriods(now);
 	const { rows } = await sql.query<{
@@ -92,7 +84,6 @@ function statesOf(
 	});
 }
 
-/** Every cap that is set, with its use now; `botId` narrows it to the caps that count that bot's work. */
 export async function capStates(sql: Sql, accountId: string, now = Date.now(), botId?: string): Promise<CapState[]> {
 	const caps = (await new AccountState(sql, accountId).profile()).usageCaps;
 	const accountLimits = capLimits(caps?.account);
@@ -112,7 +103,6 @@ export async function capStates(sql: Sql, accountId: string, now = Date.now(), b
 	];
 }
 
-/** Of several reached caps, the one that resets last: the work cannot start before it does. */
 export function blockingCap(states: readonly CapState[]): CapState | undefined {
 	return states.reduce<CapState | undefined>(
 		(blocking, state) => (state.reached && (!blocking || state.resetsAt > blocking.resetsAt) ? state : blocking),
@@ -120,10 +110,6 @@ export function blockingCap(states: readonly CapState[]): CapState | undefined {
 	);
 }
 
-/**
- * The reached cap that keeps `botId`'s work from starting, or undefined. Work the owner is waiting on (their own
- * message) is stopped only when they chose that caps stop everything. Runs in the account's scope.
- */
 export async function reachedCap(
 	sql: Sql,
 	accountId: string,
@@ -141,14 +127,12 @@ const amount = (state: Pick<CapState, "unit">, value: number) =>
 		? `$${value.toFixed(value < 10 ? 2 : value % 1 ? 2 : 0)}`
 		: `${new Intl.NumberFormat("en-US").format(Math.round(value))} tokens`;
 
-/** The cap in a few words: "Pip's daily cap ($2.00)", "your bots' monthly cap (1,000,000 tokens)". */
 export function capName(state: CapState, botName: string): string {
 	const period = state.period === "day" ? "daily" : "monthly";
 	const who = state.scope === "bot" ? `${botName}'s` : "your bots'";
 	return `${who} ${period} cap (${amount(state, state.limit)})`;
 }
 
-/** When the cap counts from zero again, in UTC words: "on Dec 1", "at 00:00 UTC". */
 export function capResets(state: CapState): string {
 	const at = new Date(state.resetsAt);
 	return state.period === "day"
@@ -156,11 +140,6 @@ export function capResets(state: CapState): string {
 		: `on ${at.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`;
 }
 
-/**
- * What the bot's chat says once a cap stops its work: one note per bot, cap and period (a second stop in the same
- * period adds nothing). `what` names what did not start ("Routine \"Standup\" did not run."). Runs in the account's
- * scope; true when it wrote the note.
- */
 export async function capNotice(
 	sql: Sql,
 	accountId: string,

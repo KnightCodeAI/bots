@@ -60,7 +60,6 @@ const presentsCaptions =
 const approvedAt = (run: { userMessages: Array<{ at: number; text: string }> }) =>
   run.userMessages.find((message) => message.text === approval)?.at ?? Number.MAX_SAFE_INTEGER;
 
-/** The owner said yes to a question that named this platform: Bots asks before a post with a question card. */
 const confirmedOn = (run: Run, platform: string) => {
   const entry = platforms.find((item) => item.id === platform);
   return run.interactions.some(

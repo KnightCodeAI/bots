@@ -1,5 +1,3 @@
-// The built desktop app (dist/), launched in Electron: the Bots UI on the in-memory backend, the browser sign-in when
-// signed out, and the renderer's sandbox (no Node, only the host methods).
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -29,13 +27,10 @@ test("shows the Bots app from app://desktop on the in-memory backend", async () 
 	const page = await app.firstWindow();
 	await expect(page).toHaveTitle("KnightCode Bots");
 	expect(page.url().startsWith("app://desktop/")).toBe(true);
-	// No screenshot: the window opens hidden and shows on ready-to-show, which under xvfb in CI can come late or not
-	// at all, so a capture failed now and then while every assertion here held.
 	await expect(page.getByText("Reviewer", { exact: true }).first()).toBeVisible({ timeout: 20_000 });
 });
 
 test("offers the browser sign-in when signed out, and its sandbox reaches only the host methods", async () => {
-	// A server nothing listens on: signed out, nothing is fetched.
 	const app = await launch({ KNIGHTCODE_BOTS_ORIGIN: "http://127.0.0.1:9" });
 	const page = await app.firstWindow();
 	await expect(page.getByRole("heading", { name: "Sign in to KnightCode Bots" })).toBeVisible({ timeout: 20_000 });

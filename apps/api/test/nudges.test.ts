@@ -1,7 +1,3 @@
-// Automatic preparation end to end, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL), the Composio
-// emulator's Gmail and the fake model: the heartbeat finds a changed source and queues a check, the server reads the
-// mail before the model, the observer (with only its own tools) saves prepared work, and the server nudges once: a card
-// in the bot's chat and an inbox item. Nothing changed is not checked again, and the owner's answer closes the matter.
 import { nudgeAppEvent, runNudges } from "@bots/adapters";
 import { fingerprint } from "@bots/core/nudges";
 import { hostEntries } from "@bots/core/threads";
@@ -40,7 +36,6 @@ describe.skipIf(!testServerUrl)("nudges", () => {
 		);
 	};
 
-	/** A bot with Gmail connected, given Gmail, with automatic preparation on. */
 	async function watcher(name: string) {
 		const account = await accountWithBot(front, name);
 		const started = (await (await account.client.post("/api/connections/gmail", { skills: false })).json()) as { authorizeUrl: string };
@@ -81,7 +76,6 @@ describe.skipIf(!testServerUrl)("nudges", () => {
 		await runNudges(process().nudges, accountId, bot.id);
 		await expect.poll(async () => (await checks(bot.id)).rows.map((row) => row.status), { timeout: 30_000 }).toEqual(["succeeded"]);
 
-		// One nudge: a card in the chat and an item in the inbox, both linking to the matter.
 		const [card, ...others] = await nudgeCards(accountId, bot.id);
 		expect(others).toEqual([]);
 		expect(card).toMatchObject({ title: "Reply about INV-204", summary: save.summary, state: "offered" });
@@ -91,7 +85,6 @@ describe.skipIf(!testServerUrl)("nudges", () => {
 		expect(listed.items).toEqual([expect.objectContaining({ id: card!.matterId, state: "offered", draft: save.draft })]);
 		expect(listed.coverage).toEqual([expect.objectContaining({ sourceId: "mail:gmail", status: "ready" })]);
 
-		// The observer was offered only its own tools, and read the mail the server had already read for it.
 		const requests = ((await (await fetch(models("/__requests"))).json()) as { requests: { bot?: string; tools: string[]; start: number; user: string }[] }).requests.filter(
 			(request) => request.bot === "Watcher" && request.start >= since,
 		);
@@ -99,13 +92,11 @@ describe.skipIf(!testServerUrl)("nudges", () => {
 		for (const request of requests) expect([...request.tools].sort()).toEqual(["proactive_issue", "read_source", "start_task"]);
 		expect(requests[0]!.user).toContain("sourceReads");
 
-		// Nothing changed: the next heartbeat queues no check, and the matter does not nudge again.
 		await runNudges(process().nudges, accountId, bot.id);
 		await new Promise((resolve) => setTimeout(resolve, 1_500));
 		expect((await checks(bot.id)).rows).toHaveLength(1);
 		expect(await nudgeCards(accountId, bot.id)).toHaveLength(1);
 
-		// The owner's answer closes it: the card says so and the inbox item is done.
 		const dismissed = (await (await client.post(`/api/prepared/${card!.matterId}`, { action: "dismiss" })).json()) as PreparedWork;
 		expect(dismissed.state).toBe("dismissed");
 		expect((await nudgeCards(accountId, bot.id))[0]).toMatchObject({ state: "dismissed" });
@@ -114,7 +105,6 @@ describe.skipIf(!testServerUrl)("nudges", () => {
 		expect((await client.post("/api/prepared/prep_missing", { action: "dismiss" })).status).toBe(404);
 	}, 90_000);
 
-	/** The save a check's observer makes for the overdue invoice, with the mail's version now and its kind of change. */
 	const saveFor = (labels: string[], materialChange: string, summary = "Ana asks when overdue invoice INV-204 will be paid.") => ({
 		action: "save",
 		matterKey: "overdue INV-204",
@@ -137,7 +127,6 @@ describe.skipIf(!testServerUrl)("nudges", () => {
 	const received = (labelIds: string[]) =>
 		fetch(`${composio.url}/__received`, { method: "POST", headers: { "x-api-key": COMPOSIO_TEST_KEY }, body: JSON.stringify({ labelIds }) });
 
-	/** One heartbeat whose check the observer answers with `save`; resolves once the check settled. */
 	async function check(name: string, accountId: string, botId: string, save: object) {
 		const before = (await checks(botId)).rows.length;
 		await fetch(models("/__script"), { method: "POST", body: JSON.stringify({ reset: true, forBot: { [name]: [{ tool: "proactive_issue", args: { input: save } }, "Prepared."] } }) });
@@ -152,13 +141,11 @@ describe.skipIf(!testServerUrl)("nudges", () => {
 		const [first] = await nudgeCards(accountId, bot.id);
 		await client.post(`/api/prepared/${first!.matterId}`, { action: "dismiss" });
 
-		// The mail changed (read now) and an app event says so: the matter stays dismissed, with no new nudge.
 		await received(["INBOX"]);
 		await nudgeAppEvent(process().nudges, accountId, "gmail", "New email from Ana");
 		await check("Closer", accountId, bot.id, saveFor(["INBOX"], "none"));
 		expect(await nudgeCards(accountId, bot.id)).toHaveLength(1);
 
-		// A real change of condition with changed evidence opens it again, and it nudges once more.
 		await received(["INBOX", "IMPORTANT"]);
 		await nudgeAppEvent(process().nudges, accountId, "gmail", "Ana wrote again: payment is now 30 days late");
 		await check("Closer", accountId, bot.id, saveFor(["INBOX", "IMPORTANT"], "condition_changed", "Ana now says the invoice is 30 days late."));
@@ -183,11 +170,9 @@ describe.skipIf(!testServerUrl)("nudges", () => {
 			await runNudges(process().nudges, accountId, bot.id);
 			await expect.poll(async () => (await checks(bot.id)).rows.slice(before).map((row) => row.status), { timeout: 30_000 }).toEqual(["succeeded"]);
 		};
-		// No rule: refused, so nothing reaches the chat.
 		await checkWith([startTask, "Done."]);
 		await new Promise((resolve) => setTimeout(resolve, 1_500));
 		expect(await started()).toBe(false);
-		// The owner asked for it: the task starts in the chat, once per key.
 		await client.patch("/api/settings/preparation", { rule: "Reply to clients who ask about invoices." });
 		await received(["INBOX"]);
 		await nudgeAppEvent(process().nudges, accountId, "gmail", "New email from Ana");

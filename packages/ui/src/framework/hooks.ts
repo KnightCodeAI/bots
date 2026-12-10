@@ -1,6 +1,3 @@
-// The supported way for feature code to reach outside React: events, timers, media queries and element sizes. Code
-// under features/, shared/ and shell/ may not call useEffect, useLayoutEffect, setTimeout, setInterval or
-// requestAnimationFrame itself (lint rule bots/no-raw-effects); a need these do not cover becomes a hook here.
 import {
 	type Dispatch,
 	useCallback,
@@ -15,11 +12,9 @@ import {
 
 type Listenable = EventTarget;
 
-/** The page's window and document, or null where there is none (server rendering, tests): what screens listen on. */
 export const pageWindow: Window | null = typeof window === "undefined" ? null : window;
 export const pageDocument: Document | null = typeof document === "undefined" ? null : document;
 
-/** A ref that always holds the latest `value`, for a callback that outlives the render that made it (a drag's drop). */
 export function useLatest<T>(value: T): RefObject<T> {
 	const ref = useRef(value);
 	useLayoutEffect(() => {
@@ -28,7 +23,6 @@ export function useLatest<T>(value: T): RefObject<T> {
 	return ref;
 }
 
-/** Calls `handler` for each `type` event on `target` while mounted. A null target listens to nothing. */
 export function useEventListener<E extends Event = Event>(
 	target: Listenable | RefObject<HTMLElement | null> | null | undefined,
 	type: string,
@@ -48,7 +42,6 @@ export function useEventListener<E extends Event = Event>(
 	}, [target, type, capture, passive, once, latest]);
 }
 
-/** Calls `callback` every `ms` milliseconds; null pauses it. */
 export function useInterval(callback: () => void, ms: number | null): void {
 	const latest = useLatest(callback);
 	useEffect(() => {
@@ -58,7 +51,6 @@ export function useInterval(callback: () => void, ms: number | null): void {
 	}, [ms, latest]);
 }
 
-/** Calls `callback` once, `ms` milliseconds after `ms` was last set; null cancels it. */
 export function useTimeout(callback: () => void, ms: number | null): void {
 	const latest = useLatest(callback);
 	useEffect(() => {
@@ -68,7 +60,6 @@ export function useTimeout(callback: () => void, ms: number | null): void {
 	}, [ms, latest]);
 }
 
-/** Whether a CSS media query matches, kept current. */
 export function useMediaQuery(query: string): boolean {
 	return useSyncExternalStore(
 		(onChange) => {
@@ -81,7 +72,6 @@ export function useMediaQuery(query: string): boolean {
 	);
 }
 
-/** Calls `callback` with the element's size whenever it changes. */
 export function useResizeObserver(
 	ref: RefObject<Element | null>,
 	callback: (entry: ResizeObserverEntry) => void,
@@ -98,8 +88,6 @@ export function useResizeObserver(
 	}, [ref, latest]);
 }
 
-/** Calls `tick` with the frame's time on every animation frame while `running`; `tick` returning false stops the loop
- * until `running` turns false and true again. */
 export function useAnimationFrame(tick: (now: number) => boolean | void, running: boolean): void {
 	const latest = useLatest(tick);
 	useEffect(() => {
@@ -112,9 +100,6 @@ export function useAnimationFrame(tick: (now: number) => boolean | void, running
 	}, [running, latest]);
 }
 
-/** A local, editable copy of `value` that starts over from `value` whenever one of `deps` changes (by default, `value`
- * itself): a field showing a saved name, a highlight that returns to the top when the query changes. The reset happens
- * during render, so the stale copy is never shown. */
 export function useDerivedState<T>(value: T, deps: readonly unknown[] = [value]): [T, Dispatch<SetStateAction<T>>] {
 	const [state, setState] = useState(value);
 	const [seen, setSeen] = useState(deps);
@@ -126,9 +111,6 @@ export function useDerivedState<T>(value: T, deps: readonly unknown[] = [value])
 	return [state, setState];
 }
 
-/** Calls `measure` with the element after React has written the DOM and before the browser paints: whenever one of
- * `deps` changes, or after every render when `deps` is left out. For reading the layout React just made and answering
- * it in the same frame: a sliding indicator, an item gliding from its old place. `measure` may return a cleanup. */
 export function useLayoutMeasure<E extends Element>(
 	target: E | RefObject<E | null> | null | undefined,
 	measure: (element: E) => void | (() => void),
@@ -145,7 +127,6 @@ export function useLayoutMeasure<E extends Element>(
 	);
 }
 
-/** True for `ms` after the last poke (the user typing, say); re-renders only when it turns on or off. */
 export function useMoment(ms = 1500): [boolean, () => void] {
 	const [isOn, setOn] = useState(false);
 	const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -159,11 +140,8 @@ export function useMoment(ms = 1500): [boolean, () => void] {
 }
 
 export interface PromiseState<T> {
-	/** The latest result; kept while a newer load runs, so a redrawn diagram does not blink. */
 	data?: T;
-	/** Why the current load failed; cleared when it is retried or `deps` change. */
 	error?: unknown;
-	/** A load for the current `deps` is still running. */
 	loading: boolean;
 	retry: () => void;
 }
@@ -171,9 +149,6 @@ export interface PromiseState<T> {
 const sameDeps = (a: readonly unknown[] | null, b: readonly unknown[] | null) =>
 	a === b || (a !== null && b !== null && a.length === b.length && a.every((dep, index) => Object.is(dep, b[index])));
 
-/** Runs `load` whenever one of `deps` changes, for something one component loads for itself (a file's signed URL, a
- * drawn formula); data screens share goes through useResource. A result that arrives after `deps` moved on is dropped
- * and its signal aborted. Null `deps` loads nothing. */
 export function usePromise<T>(
 	load: (signal: AbortSignal) => Promise<T>,
 	deps: readonly unknown[] | null,
@@ -203,11 +178,6 @@ export function usePromise<T>(
 	return { data: result.data, error: settled ? result.error : undefined, loading: current !== null && !settled, retry };
 }
 
-/**
- * Lays `layer` over `target` every animation frame, at its box and clipped wherever an ancestor of it clips (a pane
- * sliding, scrolled or closing), so one element can stand in several places without being moved in the DOM. A null
- * target leaves the layer where it was.
- */
 export function useFollowBox(layer: RefObject<HTMLElement | null>, target: HTMLElement | null): void {
 	useLayoutEffect(() => {
 		const element = layer.current;
@@ -248,8 +218,6 @@ export function useFollowBox(layer: RefObject<HTMLElement | null>, target: HTMLE
 	}, [layer, target]);
 }
 
-/** Tells the frame's window `message` at `origin` whenever the message changes (by its JSON), while `origin` is
- * given: the frame is ready to hear it. */
 export function usePostMessage(
 	frame: RefObject<HTMLIFrameElement | null>,
 	origin: string | null,
@@ -261,16 +229,11 @@ export function usePostMessage(
 	}, [frame, origin, text]);
 }
 
-/** Calls `callback` (its latest version) when the component unmounts: a microphone left open, a borrowed element. */
 export function useUnmount(callback: () => void): void {
 	const latest = useLatest(callback);
 	useEffect(() => () => latest.current(), [latest]);
 }
 
-/**
- * Slides `target()` from where it was to where it is whenever `key` changes, with `options`: its box is read after
- * every commit, so the change animates from the box it had at the last one. Nothing moves with reduced motion.
- */
 export function useFlip(
 	target: () => HTMLElement | null | undefined,
 	key: unknown,

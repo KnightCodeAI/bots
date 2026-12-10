@@ -1,14 +1,8 @@
-// A computer's stored state: its values (state, why it stopped, the block of time it holds, when it woke, its
-// provider's handle) and its holds (a bot run, the owner in control, a screen in view), which keep it awake; with none
-// it sleeps after ten minutes, and after two hours awake only a run or control keeps it up. The state is
-// `computer_meta` and `computer_holds` rows in the account's scope, named by the computer.
 import type { Sql } from "@bots/ports";
 
 export const IDLE_MS = 10 * 60_000;
 export const BLOCK_MS = 5 * 60_000;
-/** A hold not renewed for this long is dropped (a run that died without releasing). */
 export const HOLD_TTL_MS = 15 * 60_000;
-/** Awake this long, the computer sleeps unless a bot run or the owner in control holds it; screens in view do not. */
 export const MAX_AWAKE_MS = 2 * 60 * 60_000;
 
 export type HoldKind = "run" | "control" | "viewer";
@@ -22,7 +16,6 @@ export interface Hold {
 	expiresAt: number;
 }
 
-/** One of the computer's values. */
 export async function computerMeta(sql: Sql, computer: string, key: string): Promise<string | undefined> {
 	const { rows } = await sql.query<{ value: string }>(
 		"SELECT value FROM computer_meta WHERE computer = $1 AND key = $2",
@@ -31,7 +24,6 @@ export async function computerMeta(sql: Sql, computer: string, key: string): Pro
 	return rows[0]?.value;
 }
 
-/** Sets one of the computer's values, or removes it (`undefined`). */
 export async function setComputerMeta(
 	sql: Sql,
 	accountId: string,
@@ -49,12 +41,10 @@ export async function setComputerMeta(
 	);
 }
 
-/** The computer's state: stopped until it first starts. */
 export async function computerState(sql: Sql, computer: string): Promise<ComputerState> {
 	return ((await computerMeta(sql, computer, "state")) as ComputerState | undefined) ?? "stopped";
 }
 
-/** Its holds. */
 export async function holdsOf(sql: Sql, computer: string): Promise<Hold[]> {
 	const { rows } = await sql.query<{ id: string; bot_id: string; kind: HoldKind; expires_at: string }>(
 		"SELECT id, bot_id, kind, expires_at FROM computer_holds WHERE computer = $1",
@@ -63,7 +53,6 @@ export async function holdsOf(sql: Sql, computer: string): Promise<Hold[]> {
 	return rows.map((row) => ({ id: row.id, botId: row.bot_id, kind: row.kind, expiresAt: Number(row.expires_at) }));
 }
 
-/** A new hold for `botId`, counted as activity; it lapses after `ttlMs` unless renewed. */
 export async function addHold(
 	sql: Sql,
 	accountId: string,
@@ -82,7 +71,6 @@ export async function addHold(
 	return id;
 }
 
-/** Renews a hold; false when it lapsed or was dropped (the computer slept). Counted as activity. */
 export async function renewHold(
 	sql: Sql,
 	accountId: string,
@@ -98,7 +86,6 @@ export async function renewHold(
 	return rowCount === 1;
 }
 
-/** Drops a hold, counted as activity (the idle time starts again from now). */
 export async function dropHold(
 	sql: Sql,
 	accountId: string,
@@ -110,10 +97,6 @@ export async function dropHold(
 	await setComputerMeta(sql, accountId, computer, "last_active", String(now));
 }
 
-/**
- * When the computer next needs looking at while it runs: the end of its block of time, each hold's expiry, and with no
- * holds the end of its idle time.
- */
 export async function nextDue(sql: Sql, computer: string, idleMs: number, now: number): Promise<number | undefined> {
 	if ((await computerState(sql, computer)) !== "running") return undefined;
 	const holds = await holdsOf(sql, computer);
@@ -126,7 +109,6 @@ export async function nextDue(sql: Sql, computer: string, idleMs: number, now: n
 	return Math.min(...times);
 }
 
-/** Whether `botId` holds the running computer. */
 export async function holdsComputer(sql: Sql, computer: string, botId: string): Promise<boolean> {
 	if ((await computerState(sql, computer)) !== "running") return false;
 	return (await holdsOf(sql, computer)).some((hold) => hold.botId === botId);

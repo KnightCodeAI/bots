@@ -1,7 +1,3 @@
-// A page's JavaScript dialog stops its scripts until it is answered. The bridge returns at once with what the dialog
-// says instead of waiting on a page that cannot answer, refuses other steps while it is open, answers it when the bot
-// says, and accepts a leave-this-page check the bot's own navigation raised. The DevTools session is a stand-in that
-// behaves as Chrome does: a script call waits while a dialog is open, and a new session is not told of one already open.
 import { browserOutput, outputText } from "@bots/core/computers";
 import { expect, it } from "vitest";
 import {
@@ -36,7 +32,6 @@ function fakePage(options: { clickOpens?: { type: string; message: string }; lea
 				(listeners.get(method) ?? []).filter((item) => item !== handler),
 			);
 	};
-	// A stand-in answers only the fields the bridge reads, so it is not a whole DevTools reply.
 	const send = (async (method: string, params: object = {}) => {
 		const args = params as { expression?: string; type?: string; accept?: boolean; promptText?: string; url?: string };
 		page.sent.push(method);
@@ -76,7 +71,6 @@ function fakePage(options: { clickOpens?: { type: string; message: string }; lea
 				return {};
 		}
 	}) as Send;
-	// A dialog a page timer raised between requests: no session was there to hear it.
 	const raiseUnseen = (dialog: { type: string; message: string }) => (page.dialog = dialog);
 	return { page, send, on, raiseUnseen };
 }

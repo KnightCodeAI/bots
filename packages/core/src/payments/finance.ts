@@ -1,9 +1,3 @@
-// Bank data: a read-only Finance connector over a bank-data provider (Plaid) that lists the owner's linked bank, card,
-// loan and brokerage accounts with balances. Bots use it before opening a bank's website. Each linked account costs a
-// monthly fee: the month's fee for every account a link returns is reserved when it is made (too little balance removes
-// it again at the provider), and again each month; a month that cannot be paid is removed after seven days. A link's
-// access token is sealed with the account's data key on its own `bank_links` row. Every step that waits on the provider
-// runs outside a transaction.
 import type { Finance } from "@bots/protocol";
 import type { Database } from "@bots/ports";
 import { accountAllows, billingState, reserveFor } from "../billing/billing.ts";
@@ -58,32 +52,22 @@ export interface BankAccount {
 	currency: string;
 }
 
-/** The bank-data provider (Plaid in bots-adapters). */
 export interface BankData {
-	/** The token the browser's link flow starts with, for read-only products. */
 	linkToken(accountId: string, country: string): Promise<string>;
 	exchange(publicToken: string): Promise<{ accessToken: string; itemId: string }>;
-	/** Ends a link: the provider forgets the item. An item already gone counts as removed. */
 	removeItem(accessToken: string): Promise<void>;
 	accounts(accessToken: string): Promise<BankAccount[]>;
 }
 
-/** Months are 30 days for the fee; the grace before an unpaid link is removed is seven. */
 export const BANK_FEE_PERIOD_MS = 30 * 24 * 3600_000;
 export const BANK_GRACE_MS = 7 * 24 * 3600_000;
 
-/** What finance runs on: the account's database scope, its data key, and the provider. */
 export interface FinanceConfig {
 	database: Database;
 	kek: CryptoKey;
 	bank: BankData;
 }
 
-/**
- * Links a bank: the token is exchanged and the month's fee reserved for every account the link returns (the trial and
- * a lapsed plan refuse). Too little balance removes the item again at the provider and refuses; otherwise the token is
- * kept, sealed, and the fee charged. The link's next due time, for the caller's renewal job.
- */
 export async function linkBank(
 	config: FinanceConfig,
 	accountId: string,
@@ -118,11 +102,6 @@ export async function linkBank(
 	return { accounts, renewsAt };
 }
 
-/**
- * Each bank link due pays its next month (one unit per account). One that cannot is marked unpaid and the owner told;
- * after seven unpaid days it is removed at the provider and here, so the fee stops. Relinking restores it. Returns
- * when the next link is due (or an unpaid one's grace ends), or undefined when none is left.
- */
 export async function renewBankLinks(
 	config: FinanceConfig,
 	accountId: string,
@@ -176,7 +155,6 @@ export async function renewBankLinks(
 	return nextBankDue(database, accountId);
 }
 
-/** When the account's next bank link is due, or an unpaid one's grace ends; undefined when it has none. */
 export async function nextBankDue(database: Database, accountId: string): Promise<number | undefined> {
 	const { rows } = await database.account(accountId, (sql) =>
 		sql.query<{ due: string | null }>(
@@ -187,14 +165,12 @@ export async function nextBankDue(database: Database, accountId: string): Promis
 	return rows[0]?.due === null || rows[0]?.due === undefined ? undefined : Number(rows[0].due);
 }
 
-/** Every linked bank account, read-only, across the account's links. */
 export async function bankAccounts(config: FinanceConfig, accountId: string): Promise<BankAccount[]> {
 	const accounts: BankAccount[] = [];
 	for (const link of await links(config, accountId)) accounts.push(...(await config.bank.accounts(link.accessToken)));
 	return accounts;
 }
 
-/** The finance screen: offered here or not, and the linked accounts (none when they cannot be read now). */
 export async function financeView(config: FinanceConfig | undefined, accountId: string): Promise<Finance> {
 	const country = await config?.database.account(
 		accountId,
@@ -222,7 +198,6 @@ export async function financeView(config: FinanceConfig | undefined, accountId: 
 	};
 }
 
-/** Unlinks the bank link holding account `bankAccountId` (a bank's accounts are linked together). */
 export async function unlinkBank(config: FinanceConfig, accountId: string, bankAccountId: string): Promise<void> {
 	for (const link of await links(config, accountId)) {
 		const accounts = await config.bank.accounts(link.accessToken).catch(() => []);
@@ -231,10 +206,6 @@ export async function unlinkBank(config: FinanceConfig, accountId: string, bankA
 	}
 }
 
-/**
- * Removes every bank link at the provider; each one's token is forgotten only once the provider confirms. A failure
- * throws with the rest kept, so account deletion stops and can run again. How many were removed.
- */
 export async function revokeBanks(config: FinanceConfig, accountId: string): Promise<number> {
 	let removed = 0;
 	for (const link of await links(config, accountId)) {
@@ -244,7 +215,6 @@ export async function revokeBanks(config: FinanceConfig, accountId: string): Pro
 	return removed;
 }
 
-/** The account's links with their tokens opened. */
 async function links(config: FinanceConfig, accountId: string): Promise<{ itemId: string; accessToken: string }[]> {
 	return config.database.account(accountId, async (sql) => {
 		const { rows } = await sql.query<{ item_id: string; sealed_token: string }>(
@@ -261,7 +231,6 @@ async function links(config: FinanceConfig, accountId: string): Promise<{ itemId
 	});
 }
 
-/** Ends one link at the provider, then here. */
 async function removeLink(
 	config: FinanceConfig,
 	accountId: string,

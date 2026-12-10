@@ -41,7 +41,6 @@ export function inlineVisualScenario(definition: Case) {
     tier: 'release',
     calibration: 'pending',
     complexity: 'medium',
-    // Bots has no structured inline visuals yet.
     stance: 'gap',
     seconds: 420,
     timeZone: 'Europe/Lisbon',

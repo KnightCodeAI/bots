@@ -1,4 +1,3 @@
-// Small builders the fake seed's records are written with: times before the fake epoch, a bot, a message, an app.
 import type { Bot, CatalogEntry, Entry } from "../entities.ts";
 import { FAKE_EPOCH } from "./stream.ts";
 
@@ -8,7 +7,6 @@ export const hours = (n: number) => minutes(n * 60);
 
 export const days = (n: number) => hours(n * 24);
 
-/** Model ids used by fixtures. They are deliberately not in any provider's catalog. */
 export const FAKE_MODEL = { provider: "fake", modelId: "fake-model", thinking: "medium" };
 
 export function bot(fields: Pick<Bot, "id" | "name" | "purpose" | "instructions" | "avatar"> & Partial<Bot>): Bot {

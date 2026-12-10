@@ -1,11 +1,6 @@
-// Entries the host writes into a bot's thread beside the model's transcript: cards (an approval, a question, a takeover
-// request, a settings change another bot made, a skill draft, a secret request, a suggestion, a helper's progress),
-// "Messaged <bot>" rows, and events. The live view merges them with the transcript by time; a card that changes
-// (answered, undone, saved) changes in place.
 import type { Card, Entry } from "@bots/protocol";
 import type { Sql } from "@bots/ports";
 
-/** The bot's host entries in time order. Runs in the account's scope. */
 export async function hostEntries(sql: Sql, botId: string): Promise<Entry[]> {
 	const { rows } = await sql.query<{ entry: Entry }>(
 		"SELECT entry FROM host_entries WHERE bot_id = $1 ORDER BY created_at, id",
@@ -14,7 +9,6 @@ export async function hostEntries(sql: Sql, botId: string): Promise<Entry[]> {
 	return rows.map((row) => row.entry);
 }
 
-/** One entry, or undefined. Runs in the account's scope. */
 export async function hostEntry(sql: Sql, botId: string, id: string): Promise<Entry | undefined> {
 	const { rows } = await sql.query<{ entry: Entry }>("SELECT entry FROM host_entries WHERE bot_id = $1 AND id = $2", [
 		botId,
@@ -23,7 +17,6 @@ export async function hostEntry(sql: Sql, botId: string, id: string): Promise<En
 	return rows[0]?.entry;
 }
 
-/** Adds one entry (its own id and time), replacing one with that id; returns it. Runs in the account's scope. */
 export async function addHostEntry<E extends Entry>(sql: Sql, accountId: string, botId: string, entry: E): Promise<E> {
 	await sql.query(
 		`INSERT INTO host_entries (id, account_id, bot_id, created_at, entry) VALUES ($1, $2, $3, $4, $5)
@@ -33,7 +26,6 @@ export async function addHostEntry<E extends Entry>(sql: Sql, accountId: string,
 	return entry;
 }
 
-/** Adds a card entry now. Runs in the account's scope. */
 export function addCard(
 	sql: Sql,
 	accountId: string,
@@ -45,10 +37,6 @@ export function addCard(
 	return addHostEntry(sql, accountId, botId, { kind: "card", id, createdAt: at, card });
 }
 
-/**
- * Changes one card in place; nothing when it is not a card. Returns the changed card. The row is locked while the
- * change is made, so two answers to one card, in any processes, apply one after the other. Runs in the account's scope.
- */
 export async function patchCard<C extends Card>(
 	sql: Sql,
 	botId: string,
@@ -71,7 +59,6 @@ export async function patchCard<C extends Card>(
 	return card;
 }
 
-/** The first card matching `test`, with its entry id. Runs in the account's scope. */
 export async function findCard(
 	sql: Sql,
 	botId: string,

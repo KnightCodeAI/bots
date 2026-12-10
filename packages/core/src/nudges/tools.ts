@@ -1,7 +1,3 @@
-// The tools of automatic preparation. The observer's (read_source, proactive_issue and task): it reads sources,
-// saves prepared work and starts a separate task in the bot's chat; it can change nothing itself. The chat's
-// (prepared_list and prepared_update): the bot shows prepared work, and only in a run the owner's own message started
-// may it snooze, close, dismiss or rate a matter.
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import { int, map, obj, oneOf, opt, str, unknown } from "@knightcode/schema";
 import type { NudgeEngine } from "./engine.ts";
@@ -13,16 +9,12 @@ const text = (value: string, isError = false) => ({
 const json = (value: unknown) => text(JSON.stringify(value));
 const failed = (error: unknown) => text(error instanceof Error ? error.message : String(error), true);
 
-/** What the observer's tools run against. */
 export interface ObserverToolDeps {
 	engine: NudgeEngine;
-	/** The check running now; undefined outside a check. */
 	check(): Promise<{ id: string; policy: string } | undefined>;
-	/** Starts the task in the bot's chat, once per key; says whether it was new. */
 	startTask(key: string, brief: string): Promise<"started" | "exists" | "quiet" | "unauthorized">;
 }
 
-/** read_source, proactive_issue and start_task. */
 export function observerTools(deps: ObserverToolDeps): ToolRegistration[] {
 	const inCheck = async <T>(work: (check: { id: string; policy: string }) => Promise<T>) => {
 		const check = await deps.check();
@@ -78,7 +70,6 @@ export function observerTools(deps: ObserverToolDeps): ToolRegistration[] {
 	];
 }
 
-/** watch_rule: the owner's standing instruction for what preparation watches for, changed only in their own words. */
 function watchRuleTool(
 	rule: NonNullable<PreparedToolDeps["watchRule"]>,
 	ownerStarted: () => Promise<boolean>,
@@ -111,19 +102,14 @@ function watchRuleTool(
 	}) as ToolRegistration;
 }
 
-/** What the chat's tools run against. */
 export interface PreparedToolDeps {
 	engine: NudgeEngine;
-	/** Whether the run now was started by the owner's own message (not a routine, another bot or outside text). */
 	ownerStarted(): Promise<boolean>;
-	/** The owner's notification rule: what preparation watches for and may act on. */
 	watchRule?: { read(): Promise<string>; write(rule: string): Promise<void> };
 }
 
-/** The longest notification rule (the settings' limit). */
 const RULE_MAX = 2000;
 
-/** The rule with `line` added, or with lines holding `line` removed; undefined when it would grow too long. */
 export function changeRule(rule: string, action: "add" | "remove", line: string): string | undefined {
 	const lines = rule
 		.split("\n")
@@ -139,7 +125,6 @@ export function changeRule(rule: string, action: "add" | "remove", line: string)
 	return next.length > RULE_MAX ? undefined : next;
 }
 
-/** prepared_list and prepared_update, for the bot's chat. */
 export function preparedTools(deps: PreparedToolDeps): ToolRegistration[] {
 	return [
 		defineTool({

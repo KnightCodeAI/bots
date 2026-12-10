@@ -1,4 +1,3 @@
-// Played through Bots' session.
 import { createHash, randomUUID } from 'node:crypto';
 import type { Connection } from '../../../src/shared/contracts.ts';
 import { check, judge, scenario } from '../scenario.ts';

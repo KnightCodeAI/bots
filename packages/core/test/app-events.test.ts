@@ -1,4 +1,3 @@
-// An app event as the bot reads it: readable fields, no encoded parts, HTML as its text.
 import { expect, it } from "vitest";
 import { readableEvent } from "../src/routines/index.ts";
 
@@ -36,6 +35,5 @@ it("reads an HTML-only mail as its text", () => {
 	const text = readableEvent({ message_text: html, subject: "Use <b> for bold" });
 	expect(text).toContain("message_text: Dear Customer,\nRs.300.00 is debited & credited.");
 	expect(text).not.toMatch(/<td|valign|color:red/);
-	// Text that only mentions a tag is left as it is.
 	expect(text).toContain("subject: Use <b> for bold");
 });

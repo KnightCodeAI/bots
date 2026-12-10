@@ -59,7 +59,6 @@ export default scenario({
     };
   },
   async play(session, world) {
-    // The owner renames the second server they added; its id, and so the bot's tools for it, stay.
     const target = (await catalog(session)).find((entry) => entry.name === fixtures[1]!.name);
     if (!target) throw new Error('The custom server was not added.');
     const renamed = await session.api('PATCH', `/api/connections/${target.id}`, { name: newName });

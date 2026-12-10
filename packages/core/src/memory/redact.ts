@@ -1,8 +1,3 @@
-// Secret redaction: secrets are removed from logs, excerpts and history search. A credential a user once pasted into a
-// chat must not come back through search_history or read_history, nor sit in the search index.
-
-// Each starts on a word boundary, so a key's prefix inside a longer word ("task-…") is not one, but none needs one
-// after it: a key glued to more letters ("ghp_…_old", "AKIA…xyz") is still redacted, its tail with it or left over.
 const PATTERNS: RegExp[] = [
 	/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g,
 	/\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{16,}/g,
@@ -16,17 +11,13 @@ const PATTERNS: RegExp[] = [
 	/\bBearer\s+[A-Za-z0-9._~+/-]{16,}=*/g,
 ];
 
-/** `password: x`, `api_key=x`, `token: "x"`: the label stays, the value goes. */
 const LABELLED =
 	/\b(password|passwd|passcode|pwd|secret|token|api[_ -]?key|access[_ -]?key|client[_ -]?secret)(\s*[:=]\s*)("[^"]*"|'[^']*'|\S+)/gi;
 
 /** `?key=x`, `&access_token=x`: a credential in a URL's query (Gemini puts the API key there). */
 const QUERY =
 	/([?&](?:key|api[_-]?key|apikey|token|access[_-]?token|auth|sig|signature|password|secret)=)[^&\s"'<>]+/gi;
-/** `https://user:password@host`: the user stays, the password goes. */
 const URL_LOGIN = /\b([a-z][a-z0-9+.-]*:\/\/[^\s:/@"']+:)[^\s@/"']+@/gi;
-/** 13 to 19 digits starting 2-6 (the card networks), in one run or printed groups (4-4-4-4, Amex 4-6-5, Diners 4-6-4).
- * Luhn decides, so ids and millisecond timestamps (which start with 1) stay. No digit may follow; letters may. */
 const CARD = /\b[2-6]\d(?:[ -]?\d){11,17}(?!\d)/g;
 
 export const REDACTED = "[redacted]";

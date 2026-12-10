@@ -1,5 +1,3 @@
-// An event trigger's words: an event starts the routine only when its title or text holds one of them, any case. The
-// outside-text fence around the event is not the event, so its own words never match.
 import type { Routine } from "@bots/protocol";
 import { describe, expect, it } from "vitest";
 import { mailEvent } from "../src/routines/email-trigger.ts";

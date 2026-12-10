@@ -1,11 +1,8 @@
-// Polygon union on a 1/1024 grid: merges a body's projected faces into one outline path.
-
 const GRID = 1024;
 const KEY_OFFSET = 2 ** 23;
 const KEY_SPAN = 2 ** 25;
 const EDGE_SPAN = 2 ** 26;
 
-/** Interns grid points, numbering them in first-seen order. */
 class PointIds {
 	xs: number[] = [];
 	ys: number[] = [];
@@ -33,7 +30,6 @@ interface Edge {
 
 const fmt = (value: number): string => String(Math.round(value * 100) / 100);
 
-/** Flat [x, y, ...] polygons as one path. */
 export function polygonsPath(polygons: number[][]): string {
 	let d = "";
 	for (const polygon of polygons) {
@@ -44,14 +40,12 @@ export function polygonsPath(polygons: number[][]): string {
 	return d;
 }
 
-/** The union of flat [x, y, ...] polygons, as a path. */
 export function unionPath(polygons: number[][]): string {
 	const edges = directedEdges(polygons);
 	const vertices = splitPoints(edges);
 	return tracePath(boundary(mergeEdges(edges.flatMap((edge) => splitEdge(edge, vertices)))));
 }
 
-/** Every polygon's edges, made counter-clockwise, with opposite edges cancelling. */
 function directedEdges(polygons: number[][]): Edge[] {
 	const ids = new PointIds();
 	const counts = new Map<number, number>();
@@ -90,7 +84,6 @@ function directedEdges(polygons: number[][]): Edge[] {
 	});
 }
 
-/** Every endpoint and crossing, sorted by x. */
 function splitPoints(edges: Edge[]): { x: number; y: number }[] {
 	const ids = new PointIds();
 	for (const e of edges) {
@@ -118,7 +111,6 @@ function splitPoints(edges: Edge[]): { x: number; y: number }[] {
 	return xs.map((x, i) => ({ x, y: ys[i]! })).sort((a, b) => a.x - b.x);
 }
 
-/** Cuts an edge at every split point lying on it. */
 function splitEdge(edge: Edge, points: { x: number; y: number }[]): Edge[] {
 	const dx = edge.bx - edge.ax;
 	const dy = edge.by - edge.ay;
@@ -157,7 +149,6 @@ function firstAtOrAfter(points: { x: number }[], x: number): number {
 	return low;
 }
 
-/** Sums the windings of coincident edges. */
 function mergeEdges(edges: Edge[]): Edge[] {
 	const ids = new PointIds();
 	const counts = new Map<number, number>();
@@ -178,7 +169,6 @@ function mergeEdges(edges: Edge[]): Edge[] {
 	return merged;
 }
 
-/** Keeps the edges between filled and empty, oriented with the fill on the left. */
 function boundary(edges: Edge[]): Edge[] {
 	const kept: Edge[] = [];
 	for (const e of edges) {
@@ -201,7 +191,6 @@ function boundary(edges: Edge[]): Edge[] {
 	return kept;
 }
 
-/** Chains boundary edges into closed loops. */
 function tracePath(edges: Edge[]): string {
 	const ids = new PointIds();
 	const next: number[][] = [];
@@ -230,7 +219,6 @@ function tracePath(edges: Edge[]): string {
 	return d;
 }
 
-/** Splits a self-crossing quad into its two triangles. */
 function splitBowtie(quad: number[]): number[][] | null {
 	const [x0, y0, x1, y1, x2, y2, x3, y3] = quad as [number, number, number, number, number, number, number, number];
 	const a = crossing(x0, y0, x1, y1, x2, y2, x3, y3);

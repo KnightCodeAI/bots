@@ -1,5 +1,3 @@
-// A page open over its bot's chat: close, the title (renamed in place), Share, and the page itself. The composer stays
-// below it, so the owner can ask for changes while looking at the page; the page reloads when the bot saves it.
 import type { Page } from "@bots/protocol";
 import { Copy, ExternalLink, Globe, Lock, X } from "../../primitives/icons/index.ts";
 import { type ReactElement, useState } from "react";
@@ -14,7 +12,6 @@ import { useEventListener, pageWindow } from "../../framework/hooks.ts";
 
 export function PageStage({ pageId, onClose }: { pageId: string; onClose: () => void }) {
 	const { data: page, error } = useResource(`page:${pageId}`, (api) => api.getPage({ id: pageId }));
-	// Escape closes the page, unless something inside (a popover, the title field) took it.
 	useEventListener<KeyboardEvent>(
 		pageWindow,
 		"keydown",
@@ -34,7 +31,6 @@ export function PageStage({ pageId, onClose }: { pageId: string; onClose: () => 
 				(pageCode(page) ? (
 					<PageFrame page={page} className="kb-page-stage__frame" />
 				) : (
-					// An older page, made of blocks rather than code, scrolls in the app's own page column.
 					<div className="kb-page-stage__blocks">
 						<div className="kb-view__inner">
 							<PageBlocks blocks={page.blocks} pageId={page.id} botId={page.ownerBotId} />
@@ -46,7 +42,6 @@ export function PageStage({ pageId, onClose }: { pageId: string; onClose: () => 
 	);
 }
 
-/** The icon and title; pressing it renames the page. */
 function PageTitle({ page }: { page: Page }) {
 	const store = useStore();
 	const [editing, setEditing] = useState(false);
@@ -108,7 +103,6 @@ function ShareButton({ page }: { page: Page }) {
 	);
 }
 
-/** Who can open the page: only the owner, or anyone with the link (no sign-in). The Library opens it from a row. */
 export function SharePopover({
 	page,
 	trigger,

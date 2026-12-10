@@ -1,0 +1,31 @@
+# 0057. Each write adapter's retry kind follows what a second send would do
+
+- Status: accepted
+- Code: `packages/adapters/src/bots/connectors.ts` (`connectorAdapter`), `packages/adapters/src/bots/coding.ts`
+  (`codingRunAdapter`), `packages/adapters/src/bots/fleet.ts` (`fleetAdapter`), `packages/core/src/actions/actions.ts`
+  (`WriteAdapter.kind`)
+
+## Context
+
+Dispatch of an approved action may resend it after a crash or a lost response. A `WriteAdapter` declares `kind`:
+`idempotent` (resending is safe), `reconcilable`, or `neither` (a lost response leaves the action `unknown` and it is
+never retried). The kind is a one-word field; nothing checks it against what the adapter's `send` really does.
+
+Example: `bot.add_server` resent after a timeout would register a second MCP server; `coding.run` resent would start
+a second coding run and open a second pull request; an app tool's write (`<app>.<tool>`, a Gmail send) whose response
+was lost may already have happened.
+
+## Decision
+
+- `bot.use_app` and the fleet's settings changes are `idempotent`: turning an app on, or applying the same settings,
+  twice is the same change.
+- `bot.add_server`, `coding.run` and every `<app>.<tool>` write are `neither`: a second send makes a second effect,
+  and a lost response may follow a completed write, so dispatch keeps it `unknown` rather than retrying.
+
+The rejected alternative is a blanket retry policy; it double-sends anything not naturally idempotent.
+
+## Consequences
+
+Retries are safe where declared. An action of kind `neither` whose response is lost stays unknown and the owner sees
+that instead of a duplicate. Changing a `neither` adapter to `idempotent` to "fix" unknown outcomes would send emails,
+servers, runs and pull requests twice.

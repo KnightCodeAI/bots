@@ -1,13 +1,9 @@
-// Tests only. Stand-ins for the chat apps linked by a code, on one local server: the platforms' signing keys and token
-// endpoints (Bot Framework, Google), the send APIs of Discord, WhatsApp, Teams and Google Chat, Discord's gateway (a
-// WebSocket that delivers what a test pushes), and a BlueBubbles server. Every message sent is kept for the test.
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { WebSocketServer, type WebSocket } from "ws";
 
 export interface Sent {
 	app: "discord" | "whatsapp" | "teams" | "googlechat" | "imessage";
-	/** Where it went: a Discord channel, a WhatsApp number, a Teams conversation, a Chat space, an iMessage chat. */
 	to: string;
 	text: string;
 	body: Record<string, unknown>;
@@ -22,7 +18,6 @@ const read = (request: IncomingMessage) =>
 
 export const BOT_APP_ID = "test-teams-app";
 export const CHAT_AUDIENCE = "123456789012";
-/** A Workspace add-on's requests are signed for its endpoint's address. */
 export const ADDON_AUDIENCE = "https://bots.test/hooks/googlechat";
 export const DISCORD_BOT_ID = "900000000000000001";
 export const BLUEBUBBLES_PASSWORD = "bb-test-password";
@@ -34,7 +29,6 @@ export async function startChatApps() {
 		["sign", "verify"],
 	)) as CryptoKeyPair;
 	const jwk = { ...(await crypto.subtle.exportKey("jwk", keys.publicKey)), kid: "test-key", alg: "RS256", use: "sig" };
-	// The Google service account's own key, which the app signs its token requests with.
 	const account = (await crypto.subtle.generateKey(
 		{ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
 		true,
@@ -59,7 +53,6 @@ export async function startChatApps() {
 			tokens.push(body);
 			return json(response, 200, { access_token: `token-${tokens.length}`, expires_in: 3600 });
 		}
-		// Discord REST.
 		if (path === "/discord/users/@me/channels") return json(response, 200, { id: `dmchan-${(parsed() as { recipient_id: string }).recipient_id}` });
 		const discordPost = /^\/discord\/channels\/([^/]+)\/messages$/.exec(path);
 		if (discordPost) {
@@ -67,12 +60,8 @@ export async function startChatApps() {
 			sent.push({ app: "discord", to: discordPost[1]!, text: message.content ?? "", body: message });
 			return json(response, 200, { id: `dmsg-${sent.length}` });
 		}
-		// Files a message carries: a WhatsApp media id gives its address, both read with the access token; Discord's
-		// attachments are plain addresses.
 		const media = /^\/graph\/(media-[^/]+)$/.exec(path);
 		if (media) return request.headers.authorization === "Bearer wa-token" ? json(response, 200, { url: `${origin}/graph-files/${media[1]}` }) : json(response, 401, {});
-		// Teams: a personal chat's file has a download address of its own; a pasted picture is read with the app's token.
-		// Google Chat: an upload is read through the media download, as the app.
 		if (path.startsWith("/teams/v3/attachments/") || path.startsWith("/chat/v1/media/")) {
 			if (!request.headers.authorization?.startsWith("Bearer token-")) return json(response, 401, {});
 			return void response.writeHead(200, { "content-type": "application/octet-stream" }).end(Buffer.from(`bytes of ${path}`));
@@ -82,14 +71,12 @@ export async function startChatApps() {
 			if (path.startsWith("/graph-files/") && request.headers.authorization !== "Bearer wa-token") return json(response, 401, {});
 			return void response.writeHead(200, { "content-type": "application/octet-stream" }).end(Buffer.from(`bytes of ${path}`));
 		}
-		// WhatsApp Cloud API.
 		const wa = /^\/graph\/([^/]+)\/messages$/.exec(path);
 		if (wa) {
 			const message = parsed() as { to: string; text?: { body?: string } };
 			sent.push({ app: "whatsapp", to: message.to, text: message.text?.body ?? "", body: message });
 			return json(response, 200, { messages: [{ id: `wamid.${sent.length}` }] });
 		}
-		// Teams (Bot Framework connector).
 		const teams = /^\/teams\/v3\/conversations\/([^/]+)\/activities$/.exec(path);
 		if (teams) {
 			if (!request.headers.authorization?.startsWith("Bearer token-")) return json(response, 401, {});
@@ -97,7 +84,6 @@ export async function startChatApps() {
 			sent.push({ app: "teams", to: decodeURIComponent(teams[1]!), text: activity.text ?? "", body: activity });
 			return json(response, 200, { id: `act-${sent.length}` });
 		}
-		// Google Chat API.
 		const chat = /^\/chat\/v1\/(spaces\/[^/]+)\/messages$/.exec(path);
 		if (chat) {
 			if (!request.headers.authorization?.startsWith("Bearer token-")) return json(response, 401, {});
@@ -105,7 +91,6 @@ export async function startChatApps() {
 			sent.push({ app: "googlechat", to: chat[1]!, text: message.text ?? "", body: message });
 			return json(response, 200, { name: `${chat[1]}/messages/m${sent.length}` });
 		}
-		// BlueBubbles.
 		if (path.startsWith("/bb/api/v1/")) {
 			if (url.searchParams.get("password") !== BLUEBUBBLES_PASSWORD) return json(response, 401, { message: "Unauthorized" });
 			if (path === "/bb/api/v1/ping") return json(response, 200, { status: 200, message: "pong" });
@@ -149,7 +134,6 @@ export async function startChatApps() {
 	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
 	origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
-	/** A token the platform's key signed. */
 	const sign = async (claims: Record<string, unknown>) => {
 		const part = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
 		const now = Math.floor(Date.now() / 1000);
@@ -163,7 +147,6 @@ export async function startChatApps() {
 		sent,
 		webhooks,
 		sign,
-		/** Settings for each app, pointed at this server. */
 		settings: {
 			discord: { token: "discord-test-token", apiUrl: `${origin}/discord`, gatewayUrl: `ws://127.0.0.1:${(server.address() as AddressInfo).port}` },
 			whatsapp: { accessToken: "wa-token", phoneNumberId: "15550001", appSecret: "wa-secret", verifyToken: "wa-verify", apiUrl: `${origin}/graph` },
@@ -178,7 +161,6 @@ export async function startChatApps() {
 				tokenUrl: `${origin}/token`,
 			},
 		},
-		/** Delivers a Discord message over the gateway, as Discord does. */
 		discordMessage(message: Record<string, unknown>) {
 			for (const socket of sockets) socket.send(JSON.stringify({ op: 0, t: "MESSAGE_CREATE", s: ++sequence, d: message }));
 		},

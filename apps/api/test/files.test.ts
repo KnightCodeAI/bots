@@ -1,9 +1,3 @@
-// Files end to end, driven through bots-api's routes and the bot's run over a real Postgres (skipped without
-// BOTS_TEST_DATABASE_URL), with the shared in-memory bucket. A file is stored sealed and knowledge files list per bot;
-// the Library pins a file, its download keeps a curly quote in its name, and a large file is stored and served;
-// attached files reach the model (text inline, the rest named) and show on the owner's message, and another kind of
-// file is never read in; deleting the account leaves no object. Also the knowledge files a bot reads with
-// read_knowledge, and another account seeing none of it.
 import { testServerUrl } from "@bots/db/testing";
 import { scopedDatabase } from "@bots/db";
 import { accountDataKey, importKek, open, seal } from "@bots/core/vault";
@@ -34,7 +28,6 @@ describe.skipIf(!testServerUrl)("files", () => {
 	it("stores files sealed and lists knowledge files per bot", async () => {
 		const { client, bot } = await accountWithBot(base, "Brand");
 		const ref = (await (await client.post("/api/files", { name: "brand.md", mime: "text/markdown", kind: "knowledge", botId: bot.id, data: base64("Use teal") })).json()) as FileRef;
-		// What the bucket holds is sealed: the text is nowhere in it.
 		const key = harness.storage.keys().find((candidate) => candidate.endsWith(ref.id))!;
 		const stored = await harness.storage.get(key);
 		const pieces: Uint8Array[] = [];
@@ -42,7 +35,6 @@ describe.skipIf(!testServerUrl)("files", () => {
 		expect(Buffer.concat(pieces).toString("latin1")).not.toContain("Use teal");
 		const listed = (await (await client.post("/api/files/query", { botId: bot.id, kind: "knowledge" })).json()) as { files: FileRef[] };
 		expect(listed.files.map((file) => file.name)).toEqual(["brand.md"]);
-		// Only the account's own bots take files.
 		const stranger = await accountWithBot(base, "Other");
 		expect((await stranger.client.post("/api/files", { name: "x.md", mime: "text/markdown", kind: "knowledge", botId: bot.id, data: base64("x") })).status).toBe(404);
 		expect(((await (await stranger.client.post("/api/files/query", {})).json()) as { files: FileRef[] }).files.some((file) => file.id === ref.id)).toBe(false);
@@ -57,7 +49,6 @@ describe.skipIf(!testServerUrl)("files", () => {
 		const outputs = (await (await client.post("/api/files/query", { kind: "bot-output" })).json()) as { files: FileRef[] };
 		expect(outputs.files.find((f) => f.id === file.id)?.pinned).toBe(true);
 		expect(((await (await client.put(`/api/files/${file.id}/pin`, { pinned: false })).json()) as FileRef).pinned).toBeUndefined();
-		// A caption's curly quote survives into the download name.
 		const content = await client.get(`/api/files/${file.id}/content`);
 		expect(content.headers.get("content-disposition")).toBe(
 			`attachment; filename="Wikipedia_s History section.png"; filename*=UTF-8''Wikipedia%E2%80%99s%20History%20section.png`,
@@ -65,7 +56,6 @@ describe.skipIf(!testServerUrl)("files", () => {
 		expect(await content.text()).toBe("png");
 		const got = (await (await client.get(`/api/files/${file.id}`)).json()) as { file: FileRef; url: string };
 		expect(got).toEqual({ file: expect.objectContaining({ id: file.id }), url: `/api/files/${file.id}/content` });
-		// Deleted: gone from the list, the bucket and the download.
 		expect((await client.delete(`/api/files/${file.id}`)).status).toBe(200);
 		expect(((await (await client.post("/api/files/query", {})).json()) as { files: FileRef[] }).files).toEqual([]);
 		expect(harness.storage.keys().some((key) => key.endsWith(file.id))).toBe(false);
@@ -73,7 +63,6 @@ describe.skipIf(!testServerUrl)("files", () => {
 	});
 
 	it("refuses a request body over 100 MB before reading it", async () => {
-		// Only the headers are sent: the server must answer from the declared length alone.
 		const url = new URL("/api/files", base);
 		const answer = await new Promise<string>((resolve, reject) => {
 			const socket = connect(Number(url.port), url.hostname, () =>
@@ -114,19 +103,15 @@ describe.skipIf(!testServerUrl)("files", () => {
 		const send = (index: number, data = part(index)) => client.post(`/api/uploads/${upload.id}/part`, { index, data });
 		expect((await send(2)).status).toBe(200);
 		expect((await send(0)).status).toBe(200);
-		// Finishing with a part missing is refused and names it.
 		const early = await client.post(`/api/uploads/${upload.id}/finish`, {});
 		expect(early.status).toBe(400);
 		expect(await early.text()).toContain("Parts 1 have not arrived");
-		// A part of the wrong length, or past the end, is refused.
 		expect((await send(1, base64("short"))).status).toBe(400);
 		expect((await send(3)).status).toBe(400);
 		expect((await send(1)).status).toBe(200);
 		expect((await send(1)).status).toBe(200);
-		// The parts are sealed in the bucket.
 		const partKeys = harness.storage.keys().filter((key) => key.includes(`/uploads/${upload.id}/`));
 		expect(partKeys).toHaveLength(4);
-		// Another account cannot touch it.
 		const stranger = await accountWithBot(base, "Prying");
 		expect((await stranger.client.post(`/api/uploads/${upload.id}/finish`, {})).status).toBe(400);
 		const file = (await (await client.post(`/api/uploads/${upload.id}/finish`, {})).json()) as FileRef;
@@ -135,13 +120,10 @@ describe.skipIf(!testServerUrl)("files", () => {
 		expect(content.length).toBe(size);
 		expect(Buffer.from(content).equals(Buffer.from(bytes))).toBe(true);
 		expect(harness.storage.keys().filter((key) => key.includes(`/uploads/${upload.id}/`))).toEqual([]);
-		// Finished once: finishing again is refused.
 		expect((await client.post(`/api/uploads/${upload.id}/finish`, {})).status).toBe(400);
-		// A file the browser sent untyped takes its type from its name, so a .log reads as text.
 		const untyped = (await (await client.post("/api/files", { name: "app.log", mime: "application/octet-stream", kind: "attachment", data: base64("ok") })).json()) as FileRef;
 		expect(untyped.mime).toBe("text/plain");
 		expect(((await (await client.post("/api/files", { name: "blob.bin", mime: "application/octet-stream", kind: "attachment", data: base64("ok") })).json()) as FileRef).mime).toBe("application/octet-stream");
-		// Too large, and a stranger's bot, are refused at the start.
 		expect((await client.post("/api/uploads", { name: "x", mime: "text/plain", kind: "attachment", size: 201 * 1024 * 1024 })).status).toBe(400);
 		expect((await stranger.client.post("/api/uploads", { name: "x", mime: "text/plain", kind: "attachment", botId: bot.id, size: 10 })).status).toBe(404);
 	}, 120_000);
@@ -171,8 +153,6 @@ describe.skipIf(!testServerUrl)("files", () => {
 	it("names a bot's knowledge files in its prompt and reads one with read_knowledge", async () => {
 		const { client, bot } = await accountWithBot(base, "Scholar");
 		await client.post("/api/files", { name: "style.md", mime: "text/markdown", kind: "knowledge", botId: bot.id, data: base64("Always sign off with Cheers.") });
-		// The model loads the deferred reader through tool search, reads the file, then answers. Scripted for this bot by
-		// name, so another bot's late request (its notes after a run) neither takes a reply nor counts as its own.
 		await harness.script([], undefined, true);
 		await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, {
 			method: "POST",
@@ -199,7 +179,6 @@ describe.skipIf(!testServerUrl)("files", () => {
 		const [a, b] = await Promise.all([create(), create()]);
 		const sealed = await seal(a, new TextEncoder().encode("one key"), "r:1");
 		expect(new TextDecoder().decode(await open(b, sealed, "r:1"))).toBe("one key");
-		// A key-encryption key the account's key was not wrapped with opens nothing.
 		const other = await importKek(Buffer.alloc(32, 1).toString("base64"));
 		await expect(database.account(accountId, (sql) => accountDataKey(sql, other, accountId))).rejects.toThrow();
 	});

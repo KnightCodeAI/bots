@@ -1,6 +1,3 @@
-// Approvals: the mode (Ask by default, Auto review with a reviewer model you choose, or Never ask), the Always allow,
-// Always ask and Block lists of exact tools or sites (a card's Always allow is narrowed to its bot and target), and a
-// preview of what happens to an action. A rule being added shows what it would have changed over the last 30 days.
 import { type ApprovalSettings, type Rule, ruleApplies, ruleText } from "@bots/protocol";
 import { Plus, X } from "../../primitives/icons/index.ts";
 import { useState } from "react";
@@ -19,15 +16,12 @@ import {
 import { usePromise } from "../../framework/hooks.ts";
 import { delay } from "../../framework/time.ts";
 
-/** What happens to `target` (a tool name or a site) under `settings`, in words. */
 export function previewAction(
 	settings: Pick<ApprovalSettings, "mode" | "allow" | "block" | "ask">,
 	target: string,
 ): string {
 	const value = target.trim();
 	if (!value) return "";
-	// The server's own matcher, given the text as both: a tool rule compares the name, a site rule the host. Rules
-	// narrowed to one target or one bot are not the whole answer for a bare tool, so they are named after it.
 	const action = { tool: value, target: value };
 	const broad = (rule: Rule) => rule.target === undefined && rule.botId === undefined;
 	const matches = (rule: Rule) => broad(rule) && ruleApplies(rule, action);
@@ -45,7 +39,6 @@ export function previewAction(
 	return `Asks first, since it changes something.${also}`;
 }
 
-/** The approvals page. */
 export function Approvals() {
 	const store = useStore();
 	const { data, error, reload } = useResource("approval-settings", (api) => api.getApprovalSettings({}));
@@ -185,7 +178,6 @@ export function Approvals() {
 	);
 }
 
-/** A rule's second line: what it names, and the bot it is narrowed to. */
 export function ruleHint(rule: Rule, botName: (id: string) => string): string {
 	const kind = rule.kind === "site" ? "Site" : "Tool";
 	return rule.botId ? `${kind} · ${botName(rule.botId)} only` : `${kind} · every bot`;
@@ -198,7 +190,6 @@ const PLACE_WORDS = {
 	mode: "left to your mode",
 } as const;
 
-/** What a rule being added would have changed, read from the server a moment after the owner stops typing. */
 function useReplay(
 	list: "allow" | "ask" | "block",
 	value: string,
@@ -224,7 +215,6 @@ function useReplay(
 		},
 		trimmed ? [store, list, trimmed] : null,
 	);
-	// Said only for what is typed now: nothing while the next answer is on its way, or once it failed.
 	return trimmed && !replay.loading && replay.error === undefined ? replay.data : undefined;
 }
 

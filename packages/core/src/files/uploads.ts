@@ -1,21 +1,12 @@
-// A large file sent in parts: the client starts an upload with the file's size, sends numbered parts of
-// UPLOAD_PART_BYTES (the last one shorter), and finishes it, when the parts become one stored file. One request held
-// the whole file as base64 before, so a file over ~75 MB could not be sent at all and a dropped connection lost all of
-// it. Each part is sealed with the account's key as it arrives and kept under the account's files folder (so deleting
-// the account removes it); an upload not finished within a day is swept the next time the account starts one.
 import type { FileKind, FileRef } from "@bots/protocol";
 import { openBytes, sealBytes } from "../vault/envelope.ts";
 import { accountDataKey } from "../vault/keys.ts";
 import { type FileStore, putFile } from "./files.ts";
 
-/** The size of every part but the last. */
 export const UPLOAD_PART_BYTES = 8 * 1024 * 1024;
-/** The largest file an upload takes. */
 export const UPLOAD_MAX = 200 * 1024 * 1024;
-/** How long an unfinished upload is kept. */
 export const UPLOAD_TTL_MS = 24 * 60 * 60 * 1000;
 
-/** What the owner is uploading, as the upload's start named it. */
 export interface UploadMeta {
 	name: string;
 	mime: string;
@@ -24,7 +15,6 @@ export interface UploadMeta {
 	size: number;
 }
 
-/** Why an upload step was refused, worded for the owner. */
 export class UploadError extends Error {}
 
 const folder = (accountId: string) => `files/${accountId}/uploads/`;
@@ -32,14 +22,11 @@ const prefix = (accountId: string, id: string) => `${folder(accountId)}${id}/`;
 const partKey = (accountId: string, id: string, index: number) =>
 	`${prefix(accountId, id)}part-${String(index).padStart(5, "0")}`;
 const manifestKey = (accountId: string, id: string) => `${prefix(accountId, id)}manifest`;
-// The id carries its start time, so a sweep needs no reads.
 const startedAt = (id: string) => Number(/^up_(\d+)_/.exec(id)?.[1] ?? 0);
 const VALID_ID = /^up_\d+_[0-9a-f-]{36}$/;
 
-/** How many parts a file of `size` bytes is sent in. */
 export const partCount = (size: number) => Math.max(1, Math.ceil(size / UPLOAD_PART_BYTES));
 
-/** The length part `index` of a `size`-byte file must have. */
 export const partLength = (size: number, index: number) =>
 	Math.min(UPLOAD_PART_BYTES, size - index * UPLOAD_PART_BYTES);
 
@@ -58,7 +45,6 @@ async function collect(stream: AsyncIterable<Uint8Array>): Promise<Uint8Array> {
 	return out;
 }
 
-/** Deletes the account's uploads started more than UPLOAD_TTL_MS before `now`. */
 export async function sweepUploads(store: FileStore, accountId: string, now = Date.now()): Promise<void> {
 	const stale: string[] = [];
 	for await (const key of store.storage.list(folder(accountId))) {
@@ -68,7 +54,6 @@ export async function sweepUploads(store: FileStore, accountId: string, now = Da
 	if (stale.length) await store.storage.delete(stale);
 }
 
-/** Starts an upload of `meta.size` bytes; the client sends its parts next. */
 export async function startUpload(
 	store: FileStore,
 	accountId: string,
@@ -97,7 +82,6 @@ async function manifestOf(store: FileStore, accountId: string, id: string, now: 
 	return JSON.parse(new TextDecoder().decode(bytes)) as UploadMeta;
 }
 
-/** Keeps part `index` of the upload. Sending a part again replaces it, so a client retries a failed part as it is. */
 export async function putUploadPart(
 	store: FileStore,
 	accountId: string,
@@ -117,7 +101,6 @@ export async function putUploadPart(
 	);
 }
 
-/** Joins the upload's parts into one stored file and removes them; refused while a part is missing. */
 export async function finishUpload(
 	store: FileStore,
 	accountId: string,

@@ -1,6 +1,3 @@
-// The skills library: Your skills (written by the user or saved by bots), From apps (added with connectors) and
-// Browse (from the catalogs). New skill writes one by hand; From GitHub previews a repository's skills and adds them;
-// Upload reads a skill folder or zip on this device. A skill's files come with it wherever it is added from.
 import type { Skill } from "@bots/protocol";
 import { ArrowUpRight, Plus, Sparkles, Upload } from "../../primitives/icons/index.ts";
 import { useState } from "react";
@@ -19,12 +16,10 @@ const GROUPS: { id: Exclude<Filter, "all">; title: string; matches: (skill: Skil
 	{ id: "browse", title: "Browse", matches: (s) => s.scope === "catalog" },
 ];
 
-/** The Skills dialog. */
 export function SkillsLibrary({ onClose }: { onClose: () => void }) {
 	const { data: botList } = useBots();
 	const ownerBot = (skill: Skill) =>
 		skill.scope === "bot" ? botList?.bots.find((bot) => bot.id === skill.botId) : undefined;
-	// Two skills can share a name (one for every bot, one a bot keeps): the owner tells them apart.
 	const ownerOf = (skill: Skill) =>
 		skill.scope === "user"
 			? "All bots"
@@ -84,7 +79,6 @@ export function SkillsLibrary({ onClose }: { onClose: () => void }) {
 							<Row
 								key={skill.id}
 								icon={
-									// A bot's own skill wears that bot's face, so it never looks like a copy of a same-named one.
 									ownerBot(skill) ? (
 										<span className="kb-app-tile kb-app-tile--bot" data-avatar-box="" aria-hidden>
 											<BotAvatar bot={ownerBot(skill)!} size={28} />
@@ -149,10 +143,6 @@ export function SkillsLibrary({ onClose }: { onClose: () => void }) {
 	);
 }
 
-/**
- * How often and when bots used the skill, in a few words: "Used 12 times, last today", "Used today", "Used 3 days ago",
- * "Not used yet".
- */
 export function usedText(usedAt: number | undefined, uses?: number, now = Date.now()): string {
 	if (!usedAt) return "Not used yet";
 	const days = Math.floor((now - usedAt) / 86_400_000);

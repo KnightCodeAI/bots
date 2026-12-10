@@ -1,4 +1,3 @@
-// A note's quote counts only when the owner wrote it; the reviewer sees the note beside the owner's own words.
 import { expect, it } from "vitest";
 import { foldQuote, noteReviewInput, quoteFound } from "../src/approvals/note-review.ts";
 

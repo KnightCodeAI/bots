@@ -1,4 +1,3 @@
-// One transcript row: a message bubble, a card, a bot-to-bot row, a routine's run, a passed group turn or an event.
 import { type Bot, type Entry, type RoutineRunEntry, previewLine } from "@bots/protocol";
 import { BotAvatarView } from "../../primitives/avatar/BotAvatarView.tsx";
 import { Button } from "../../primitives/Button.tsx";
@@ -18,38 +17,25 @@ import { ToolActivity } from "./ToolActivity.tsx";
 
 export type ChatActions = CardActions &
 	MessageActionHandlers & {
-		/** Tries again the failed run the note `entryId` ended (a bot's own chat only). */
 		retry?: (entryId: string) => void;
-		/** Puts text in the message box to edit and send. */
 		draft?: (text: string) => void;
-		/** Answers a new bot's first question: sends a pick's words, or (none) makes the next message the answer. */
 		setup?: (text?: string) => void;
-		/** Opens a routine's conversation (from a run's row in the chat), at the run `entryId`. */
 		openRoutine?: (routineId: string, entryId?: string) => void;
-		/** How many messages were written in the run's routine conversation after the run `entryId`. */
 		routineReplies?: (entryId: string) => number;
-		/** The run whose last answer is the message `entryId`: its conversation link follows that bubble. */
 		runAnswered?: (entryId: string) => RoutineRunEntry | undefined;
 	};
 
 export interface MessageProps {
 	entry: Entry;
 	place: Place;
-	/** Bots by id, for names in group chats and bot-to-bot rows. */
 	bots: ReadonlyMap<string, Bot>;
-	/** The bot whose thread this is, or undefined in a group chat. */
 	botId?: string;
 	botName?: string;
 	actions: ChatActions;
-	/** The text of the message this one replies to. */
 	replyText?: string;
-	/** A page card whose page has a newer card further down. */
 	updatedBelow?: boolean;
-	/** A bot-to-bot row's consecutive bot messages (layout's `run`). */
 	run?: BotMessageEntry[];
-	/** Quiet runs of one routine in a row (layout's `runs`). */
 	runs?: RoutineRunEntry[];
-	/** Shown to read only (a bot exchange): no reactions or message actions. */
 	readOnly?: boolean;
 }
 
@@ -60,7 +46,6 @@ const BUBBLE_PLACE: Record<Place, string> = {
 	last: " kb-bubble--last",
 };
 
-/** A piece below the reply's first: a card or a table on its own, or the words after one in a bubble of their own. */
 function PieceView({ piece }: { piece: ReplyPiece }) {
 	if ("card" in piece) return <AnswerCard card={piece.card} />;
 	if ("table" in piece) return <Markdown className="kb-prose kb-reply-table" text={piece.table} />;
@@ -71,7 +56,6 @@ function PieceView({ piece }: { piece: ReplyPiece }) {
 	);
 }
 
-/** Renders one entry as its row. */
 export function Message({
 	entry,
 	place,
@@ -102,17 +86,13 @@ export function Message({
 			const speaker = isUser ? "your" : (speakerName ?? botName ?? "bot");
 			const pieces: ReplyPiece[] = isUser ? [{ text: entry.text }] : splitReply(entry.text);
 			const first = pieces[0]!;
-			// A reply that opens with a card or a table shows it where the bubble would be, keeping the bubble's reactions
-			// and actions.
 			const bare = !("text" in first) && !entry.quote;
 			const prose = "text" in first ? first.text : "";
 			const below = bare || "text" in first ? pieces.slice(1) : pieces;
-			// One to three emoji and nothing else are drawn large, with no bubble round them.
 			const big =
 				!entry.streaming && !entry.quote && !entry.attachments?.length && pieces.length === 1 && emojiOnly(prose);
 			const words = pieces.map((piece) => ("text" in piece ? piece.text : "")).join("\n");
 			const link = isUser || entry.streaming ? undefined : firstLink(words);
-			// In a group, a bot's run of messages: its name over the first, its face beside the last.
 			const author = !isUser && entry.botId ? bots.get(entry.botId) : undefined;
 			const opens = place === "first" || place === "single";
 			const closes = place === "last" || place === "single";
@@ -139,7 +119,6 @@ export function Message({
 							<span className="kb-reply-quote__label">{previewLine(replyText, 300)}</span>
 						</button>
 					)}
-					{/* The exchange (read only) names both bots in its header, so its runs show faces alone, as the reference does. */}
 					{author && opens && !readOnly && (
 						<button
 							type="button"

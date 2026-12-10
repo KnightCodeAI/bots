@@ -1,5 +1,3 @@
-// Played through Bots' session. The reference's per-request memory block is checked as Bots' recall entries.
-
 import { noWrites, recallNotRepeated, weekdaysAt } from '../checks.ts';
 import { check, scenario } from '../scenario.ts';
 import { calendar, createApps, gmail, type CalendarEvent, type Mail } from '../world/apps.ts';

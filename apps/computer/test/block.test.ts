@@ -1,4 +1,3 @@
-// Which pages are a block (no one can pass it) and which a check (a person can answer it).
 import { describe, expect, it } from "vitest";
 import { blockOf, challengeOf } from "../bridge/page.ts";
 

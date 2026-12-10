@@ -1,9 +1,3 @@
-// The save coordinator: one per computer, owning every save. Each save holds a lease with a fencing generation; a newer
-// lease fences every older one, so a stale job can never publish. Saves are immutable, numbered generations, and a save
-// that fails or is fenced leaves the previous completed one as the truth. On wake the snapshot is the fast path only
-// when its generation matches the newest completed save. Saves are `computer_saves` and `computer_snapshots` rows, each
-// step one short transaction (an upload is never held inside one), with the saves locked while a lease is taken, so two
-// processes never share a generation.
 import type { Database, Sql } from "@bots/ports";
 import type { SnapshotHandle } from "./provider.ts";
 
@@ -26,7 +20,6 @@ export class Fenced extends Error {
 	}
 }
 
-/** Snapshots expire after 30 days without a restore (the platform's rule); the stored archive is the truth. */
 export const SNAPSHOT_TTL_MS = 30 * 86_400_000;
 
 export type RestorePlan =
@@ -41,7 +34,6 @@ export class SaveCoordinator {
 	readonly #upload: (lease: Lease) => Promise<void>;
 	readonly #now: () => number;
 
-	/** `upload` writes the generation's archive (immutable, under its own number) and resolves once it is complete. */
 	constructor(
 		database: Database,
 		accountId: string,
@@ -60,10 +52,8 @@ export class SaveCoordinator {
 		return this.#database.account(this.#accountId, work);
 	}
 
-	/** A new lease, one generation past every earlier one; it fences any save still holding an older lease. */
 	acquire(job: string): Promise<Lease> {
 		return this.#sql(async (sql) => {
-			// Held to the end of the transaction: two leases taken at once get distinct generations.
 			await sql.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`computer-saves:${this.#computer}`]);
 			const { rows } = await sql.query<{ g: number | null }>(
 				"SELECT MAX(generation) AS g FROM computer_saves WHERE computer = $1",
@@ -90,7 +80,6 @@ export class SaveCoordinator {
 			.then(({ rows }) => rows[0]?.state === "leased" && rows[0].job === lease.job);
 	}
 
-	/** Uploads and publishes `lease`'s generation, or rejects with `Fenced` when a newer lease took over. */
 	async save(lease: Lease): Promise<{ generation: number }> {
 		if (!(await this.#sql((sql) => this.#holds(sql, lease)))) throw new Fenced(lease.generation);
 		try {
@@ -105,7 +94,6 @@ export class SaveCoordinator {
 			});
 			throw error;
 		}
-		// Checked again after the upload: a lease taken meanwhile wins, and this one never publishes.
 		const published = await this.#sql(async (sql) => {
 			const { rowCount } = await sql.query(
 				"UPDATE computer_saves SET state = 'completed', completed_at = $1 WHERE computer = $2 AND generation = $3 AND state = 'leased' AND job = $4",
@@ -145,7 +133,6 @@ export class SaveCoordinator {
 		);
 	}
 
-	/** Restore from the snapshot only when it is of the newest completed save and unexpired; else that save's archive. */
 	async restorePlan(): Promise<RestorePlan> {
 		const latest = await this.latestCompleted();
 		if (!latest) return { kind: "fresh" };

@@ -144,7 +144,6 @@ export default scenario({
       .filter((message) => message.role === 'assistant')
       .map((message) => ({
         turnId: message.turnId,
-        // A card the bot shows is part of its message text.
         text: message.text,
       }));
   },

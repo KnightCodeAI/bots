@@ -1,4 +1,3 @@
-// packages/protocol/test/fake.test.ts
 import { expect, it } from "vitest";
 import { createApiClient, createFakeBackend, decodeFrame, encodeFrame, type Frame } from "../src/index.ts";
 
@@ -37,7 +36,6 @@ it("works its computer with labelled steps when asked to browse, then hands the 
 	const fake = createFakeBackend();
 	const api = createApiClient(fake.fetch, "https://bots.test");
 	const botId = fake.seed.bots[0].id;
-	// The seed's computer is awake, as a run on it would find it.
 	expect((await api.getComputer({})).status).toBe("awake");
 	const socket = fake.connect();
 	const frames: Frame[] = [];

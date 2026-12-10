@@ -1,6 +1,3 @@
-// The verify-bots skill is followed by hand, so nothing else notices when a command, app path or file it cites stops
-// existing. This reads every Markdown file of the skill and checks each citation against the driver, the app's
-// router and the tree. Run: node --test scripts/checks/verification-docs.test.ts
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";

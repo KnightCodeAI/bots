@@ -1,5 +1,3 @@
-// Notices about a chat show as a strip above the message box, not a pop-up: one that goes by itself, and the dropped
-// connection's, which stays until the app is back.
 import { expect, test } from "./fixtures.ts";
 
 test("a pin shows as a strip above the message box, and goes", async ({ page }) => {

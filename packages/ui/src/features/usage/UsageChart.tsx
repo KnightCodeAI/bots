@@ -1,8 +1,4 @@
-// The last 14 days of model use at a glance, above the detail: what the bots' models cost each day (the providers'
 // own figures, paid to them). A card in the spirit of bklit ui's stat cards (https://github.com/bklit/bklit-ui, MIT):
-// the headline is the fortnight's total, or the day under the pointer; a badge compares the last 7 days with the 7
-// before; rounded bars grow in, the rest fade while one is pointed at, over faint dashed guides. Arrow keys move
-// along the days too.
 import type { UsageRow } from "@bots/protocol";
 import { type KeyboardEvent, type RefObject, useRef, useState } from "react";
 import { SettingsSection } from "../../primitives/settings-parts.tsx";
@@ -11,12 +7,9 @@ import { useAnimationFrame, useLayoutMeasure, useResizeObserver } from "../../fr
 const DAYS = 14;
 const DAY_MS = 86_400_000;
 const HEIGHT = 148;
-/** Room under the bars for the day labels. */
 const AXIS = 22;
-/** Of each day's slot, the share left empty beside its bar. */
 const GAP = 0.28;
 
-/** The 14 days ending today (as the rows name days, "YYYY-MM-DD"), each with its spend and runs. */
 export function lastDays(rows: readonly UsageRow[], now = Date.now()): { day: string; cost: number; runs: number }[] {
 	const byDay = new Map<string, { cost: number; runs: number }>();
 	for (const row of rows) {
@@ -29,7 +22,6 @@ export function lastDays(rows: readonly UsageRow[], now = Date.now()): { day: st
 	});
 }
 
-/** The last 7 days against the 7 before, as a whole percentage; undefined when there was nothing before to compare. */
 export function weekChange(days: readonly { cost: number }[]): number | undefined {
 	const sum = (part: readonly { cost: number }[]) => part.reduce((total, day) => total + day.cost, 0);
 	const before = sum(days.slice(0, 7));
@@ -38,10 +30,6 @@ export function weekChange(days: readonly { cost: number }[]): number | undefine
 	return Math.round(((after - before) / before) * 100);
 }
 
-/**
- * The badge's words: the change as a share, or in dollars when a share would mislead (a week of cents before it
- * makes "↑1461%"); undefined with nothing to compare or no change worth a badge.
- */
 export function weekBadge(days: readonly { cost: number }[]): { text: string; trend: "up" | "down" } | undefined {
 	const sum = (part: readonly { cost: number }[]) => part.reduce((total, day) => total + day.cost, 0);
 	const before = sum(days.slice(0, 7));
@@ -56,7 +44,6 @@ export function weekBadge(days: readonly { cost: number }[]): { text: string; tr
 	return { text: `${arrow} $${Math.abs(difference).toFixed(2)} vs prior week`, trend };
 }
 
-/** Round steps for the guides: 1, 2 or 5 times a power of ten, so the top guide is at or just above the most. */
 export function guideStep(most: number): number {
 	if (most <= 0) return 1;
 	const rough = most / 4;
@@ -75,7 +62,6 @@ const dateOf = (day: string, weekday = false) =>
 		timeZone: "UTC",
 	});
 
-/** The element's width, kept current. */
 function useWidth<T extends HTMLElement>(): [RefObject<T | null>, number] {
 	const ref = useRef<T>(null);
 	const [width, setWidth] = useState(0);
@@ -91,7 +77,6 @@ export function UsageChart({ rows }: { rows: readonly UsageRow[] }) {
 	const badge = weekBadge(days);
 	const [pointed, setPointed] = useState<number>();
 	const [frame, width] = useWidth<HTMLDivElement>();
-	// The bars grow in once the card is laid out (at once with reduced motion).
 	const [grown, setGrown] = useState(false);
 	useAnimationFrame(
 		() => {
@@ -179,7 +164,6 @@ export function UsageChart({ rows }: { rows: readonly UsageRow[] }) {
 								const faded = pointed !== undefined && pointed !== index;
 								return (
 									<g key={day.day} onPointerEnter={() => setPointed(index)}>
-										{/* The whole day's column answers the pointer, not just its bar. */}
 										<rect x={index * slot} y={0} width={slot} height={plot} fill="transparent" />
 										<rect
 											className="kb-usage-chart__bar"

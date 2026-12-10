@@ -1,12 +1,8 @@
-// Tests only. Object storage for tests: an in-memory store, and the S3 server tests may use (BOTS_TEST_S3_URL, for
-// example SeaweedFS from compose: `http://<access key>:<secret>@127.0.0.1:8333/<bucket>`), with the behaviour both
-// must have checked by one suite (`objectStorageConformance`), so code tested on the memory store holds on S3.
 import { randomUUID } from "node:crypto";
 import type { ObjectStorage } from "@bots/ports";
 import { expect, it } from "vitest";
 import { createS3ObjectStorage } from "../providers/object-storage/s3/index.ts";
 
-/** An object store held in memory, for tests and for nothing else. */
 export function memoryObjectStorage(): ObjectStorage & { keys(): string[] } {
 	const objects = new Map<string, Uint8Array>();
 	return {
@@ -36,10 +32,8 @@ export function memoryObjectStorage(): ObjectStorage & { keys(): string[] } {
 	};
 }
 
-/** The test S3 URL, or undefined when tests needing it should skip. */
 export const testS3Url = process.env.BOTS_TEST_S3_URL?.trim() || undefined;
 
-/** A store on the test S3 server under a fresh prefix, so test files never see each other's objects. */
 export function testS3ObjectStorage(): ObjectStorage {
 	if (!testS3Url) throw new Error("BOTS_TEST_S3_URL is not set");
 	const url = new URL(testS3Url);
@@ -54,7 +48,6 @@ export function testS3ObjectStorage(): ObjectStorage {
 	});
 }
 
-/** The behaviour every ObjectStorage keeps, as vitest cases; call inside a `describe`. */
 export function objectStorageConformance(open: () => ObjectStorage): void {
 	const bytesOf = async (source: AsyncIterable<Uint8Array> | undefined) => {
 		if (!source) return undefined;

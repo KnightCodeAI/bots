@@ -1,7 +1,3 @@
-// The account's plan and billing view: the plan status Stripe's events set (never overridden by an older event), its
-// dates, the Stripe customer, receipts, the auto top-up setting and the account's country (which decides where payments
-// and bank data are offered); reservations that a lapsed plan or the trial refuse; and the view the billing screen
-// shows. The billing state is one account document, `billing`, changed under its row's lock.
 import type { Billing } from "@bots/protocol";
 import type { Sql } from "@bots/ports";
 import { readDoc, updateDoc, writeDoc } from "../account/docs.ts";
@@ -17,18 +13,14 @@ import {
 import { type Feature, PLAN, type PlanStatus, planAllows } from "./plans.ts";
 import type { BillingChange } from "./webhooks.ts";
 
-/** What Stripe told us of the plan, and the account's country. */
 export interface BillingState {
 	plan?: PlanStatus;
-	/** The newest plan event's time: an older event never overrides it. */
 	planAt?: number;
 	trialEndsAt?: number;
 	renewsAt?: number;
 	cancelAtPeriodEnd?: boolean;
 	stripeCustomer?: string;
-	/** Per charge, the refunded total already taken back. */
 	refunded?: Record<string, number>;
-	/** ISO 3166-1 alpha-2. */
 	country?: string;
 }
 
@@ -39,22 +31,18 @@ const BILLING = "billing";
 const RECEIPTS = "receipts";
 const AUTO_TOP_UP = "auto-top-up";
 
-/** The account's billing state. Runs in the account's scope. */
 export function billingState(sql: Sql, accountId: string): Promise<BillingState> {
 	return readDoc<BillingState>(sql, accountId, BILLING, () => ({}));
 }
 
-/** The account's plan status: "none" until Stripe tells otherwise. */
 export async function plan(sql: Sql, accountId: string): Promise<PlanStatus> {
 	return (await billingState(sql, accountId)).plan ?? "none";
 }
 
-/** Whether the account's plan allows `feature`. */
 export async function accountAllows(sql: Sql, accountId: string, feature: Feature): Promise<boolean> {
 	return planAllows(await plan(sql, accountId), feature);
 }
 
-/** Holds credit for metered work, unless the plan refuses it: a lapsed plan stops every extra, the trial has no bank links or Composio overage. */
 export async function reserveFor(
 	sql: Sql,
 	accountId: string,
@@ -66,7 +54,6 @@ export async function reserveFor(
 	return reserve(sql, accountId, kind, units);
 }
 
-/** One verified Stripe event's changes; grants and refunds are keyed, so replays change nothing. */
 export async function applyBilling(sql: Sql, accountId: string, changes: readonly BillingChange[]): Promise<void> {
 	for (const change of changes) {
 		if (change.type === "plan")
@@ -76,10 +63,8 @@ export async function applyBilling(sql: Sql, accountId: string, changes: readonl
 				BILLING,
 				() => ({}),
 				(current) => {
-					// Stripe redelivers and reorders events: only a change at least as new as the last one applies.
 					if (change.at < (current.planAt ?? -1)) return;
 					const next: BillingState = { ...current, plan: change.status, planAt: change.at };
-					// A subscription event brings its dates: the trial's end, the next renewal, and whether it ends there instead.
 					if (change.dates) {
 						const { trialEndsAt, renewsAt, cancelAtPeriodEnd } = change.dates;
 						delete next.trialEndsAt;
@@ -103,7 +88,6 @@ export async function applyBilling(sql: Sql, accountId: string, changes: readonl
 			);
 		else if (change.type === "grant") {
 			const added = await grantCredits(sql, accountId, change.cents, change.key);
-			// The Receipts list (dollars), once per payment.
 			if (added && change.receipt) {
 				const receipt: Receipt = {
 					id: change.key,
@@ -121,7 +105,6 @@ export async function applyBilling(sql: Sql, accountId: string, changes: readonl
 				);
 			}
 		} else {
-			// What was refunded comes off at the rate it was bought; only the part not already taken back.
 			let applied = 0;
 			await updateDoc<BillingState>(
 				sql,
@@ -135,8 +118,6 @@ export async function applyBilling(sql: Sql, accountId: string, changes: readonl
 				},
 			);
 			if (change.refundedTotal <= applied) continue;
-			// The share of what the payment credited that `total` refunds; at most all of it. Without the charge's amount
-			// (an event from before it was read), cost x 1.1 as a payment buys.
 			const { amount, credited } = change;
 			const takenBack = (total: number) =>
 				amount && credited !== undefined
@@ -148,13 +129,11 @@ export async function applyBilling(sql: Sql, accountId: string, changes: readonl
 	}
 }
 
-/** The billing screen: plan and dates, this month's computer hours, storage, credits, limit, auto top-up, receipts. */
 export async function billingView(sql: Sql, accountId: string): Promise<Billing> {
 	const state = await billingState(sql, accountId);
 	const status = state.plan ?? "none";
 	const current = await balance(sql, accountId);
 	const { rows: files } = await sql.query<{ total: string | null }>("SELECT SUM(size) AS total FROM files");
-	// This month's computer time (UTC), the period the plan's hours and the spending limit both count in.
 	const now = new Date();
 	const monthStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
 	const { rows: computer } = await sql.query<{ total: string | null }>(
@@ -169,7 +148,6 @@ export async function billingView(sql: Sql, accountId: string): Promise<Billing>
 		...(state.trialEndsAt !== undefined ? { trialEndsAt: state.trialEndsAt } : {}),
 		...(state.renewsAt !== undefined && !state.cancelAtPeriodEnd ? { renewsAt: state.renewsAt } : {}),
 		...(state.cancelAtPeriodEnd && live && ends !== undefined ? { endsAt: ends } : {}),
-		// Hours come only with a plan: the trial's few, or the paid plan's; without one the computer runs on credits.
 		computerHours: {
 			used: Math.round((computerCents / unitCost("computer") / 12) * 10) / 10,
 			included: status === "trialing" ? PLAN.trialComputerHours : status === "active" ? PLAN.includedComputerHours : 0,
@@ -182,7 +160,6 @@ export async function billingView(sql: Sql, accountId: string): Promise<Billing>
 	};
 }
 
-/** The plan ends at its period's end: Stripe was told first (the caller), so nothing more is charged. */
 export async function markCancelAtPeriodEnd(sql: Sql, accountId: string): Promise<void> {
 	await updateDoc<BillingState>(
 		sql,
@@ -193,12 +170,10 @@ export async function markCancelAtPeriodEnd(sql: Sql, accountId: string): Promis
 	);
 }
 
-/** Stores the auto top-up setting (shown on the billing screen). */
 export async function setAutoTopUp(sql: Sql, accountId: string, value: AutoTopUp): Promise<void> {
 	await writeDoc(sql, accountId, AUTO_TOP_UP, value);
 }
 
-/** Sets the account's country (ISO alpha-2), which decides whether payments and bank data are offered. */
 export async function setCountry(sql: Sql, accountId: string, country: string): Promise<void> {
 	await updateDoc<BillingState>(
 		sql,

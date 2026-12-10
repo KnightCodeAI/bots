@@ -1,4 +1,3 @@
-// Reference documents attached to a bot (a brand guide, a price list): listed in its context by name, read when relevant.
 import type { Bot } from "@bots/protocol";
 import { FileText, Plus, X } from "../../primitives/icons/index.ts";
 import { useRef, useState } from "react";
@@ -6,7 +5,6 @@ import { Button } from "../../primitives/Button.tsx";
 import { useResource, useStore } from "../../client/store.ts";
 import { uploadPicked } from "../../client/upload.ts";
 
-/** The list, an add button, and remove on each file. */
 export function KnowledgeFiles({ bot }: { bot: Bot }) {
 	const store = useStore();
 	const key = `files:${bot.id}:knowledge`;

@@ -1,4 +1,3 @@
-// A line the bot says again, word for word, within ten minutes and with no word from the owner between, shows once.
 import type { Entry } from "@bots/protocol";
 import { describe, expect, it } from "vitest";
 import { withoutRepeatedLines } from "../src/threads/repeat-bubbles.ts";

@@ -1,6 +1,3 @@
-// Connecting the account's model providers: an API key from the website, a sign-in the desktop app ran and hands over
-// with an enrollment token, and a default model filled from the first connected provider that has a listed one. Each
-// connect is a security event and ticks the getting-started step.
 import type { Credential, CredentialStore } from "@knightcode/ai";
 import { defaultModelPerProvider } from "@knightcode/ai/default-models";
 import type { Account, ProviderConnection } from "@bots/protocol";
@@ -13,20 +10,16 @@ import type { AccountCredentials } from "./credentials.ts";
 import { spendEnrollment } from "./enrollment.ts";
 import { ProviderError } from "../bots/provider-fields.ts";
 
-/** What connecting a provider runs on. */
 export interface ProviderAccess {
 	database: Database;
 	models: ModelsConfig;
 	credentials: AccountCredentials;
 	accountId: string;
-	/** Whether a new key is tried with one small request before it is kept (off where a fake model server answers). */
 	checkKey?: boolean;
 }
 
-/** What a provider answered one small request made with a new key; `unchecked` when that proves nothing either way. */
 export type KeyVerdict = "works" | "busy" | "wrong_key" | "no_credit" | "unchecked";
 
-/** A provider's refusal, by its words: a wrong key, an account without credit, a busy model, or something else. */
 export function keyVerdict(message: string): KeyVerdict {
 	// Checked before "busy": OpenAI answers a used-up quota with 429.
 	if (
@@ -45,7 +38,6 @@ export function keyVerdict(message: string): KeyVerdict {
 	return "unchecked";
 }
 
-/** Tries `provider`'s stored key with one request of a few tokens on its default model (else its cheapest). */
 async function checkStoredKey(access: ProviderAccess, provider: string): Promise<KeyVerdict> {
 	const models = accountModels(access.models, access.credentials);
 	const preferred = defaultModelPerProvider[provider as keyof typeof defaultModelPerProvider];
@@ -69,12 +61,6 @@ async function checkStoredKey(access: ProviderAccess, provider: string): Promise
 	return reply.stopReason === "error" ? keyVerdict(reply.errorMessage ?? "") : "works";
 }
 
-/**
- * Stores `provider`'s API key (with the settings it needs) and fills the default model when the account has none. Only
- * a listed provider that takes a key: anything else would show as a connection that no model uses. With `checkKey`,
- * the key is tried first: one the provider refuses, or whose account has no credit, is not kept (a key it replaced
- * stays), and the owner is told what to fix. A busy provider, or one that did not answer, proves nothing: the key is kept.
- */
 export async function connectApiKey(
 	access: ProviderAccess,
 	provider: string,
@@ -112,10 +98,6 @@ export async function connectApiKey(
 	return { ...known, status: "connected" };
 }
 
-/**
- * Stores the credential a fresh desktop sign-in produced, if the token is good, unused and for this provider;
- * undefined otherwise (the client starts again).
- */
 export async function completeEnrollment(
 	access: ProviderAccess,
 	provider: string,
@@ -129,15 +111,10 @@ export async function completeEnrollment(
 	return (await listProviders(access.models, access.credentials)).find((candidate) => candidate.provider === provider);
 }
 
-/** A website sign-in finished: the login already stored the credential. */
 export async function signedInToProvider(access: ProviderAccess, provider: string): Promise<void> {
 	await connected(access, provider, `Signed in to ${provider}`);
 }
 
-/**
- * Without an account default, takes the first of `providers` (default: connected ones, newest first) whose listed
- * default model it can use. Providers without a listed default never get a guess; the user picks.
- */
 export async function fillDefaultModel(
 	access: ProviderAccess,
 	providers?: readonly string[],
@@ -148,7 +125,6 @@ export async function fillDefaultModel(
 	);
 	if (current) return current;
 	const candidates = providers ?? (await access.credentials.newestFirst());
-	// A failed lookup (a sign-in that cannot refresh) leaves the default unset; it never fails the connect.
 	const available = await accountModels(access.models, access.credentials)
 		.getAvailable()
 		.catch(() => []);
@@ -163,7 +139,6 @@ export async function fillDefaultModel(
 	return undefined;
 }
 
-/** Whether `provider` has usable auth, refreshing an expired OAuth token (once, however many ask at a time). */
 export async function resolveAuth(
 	models: ModelsConfig,
 	credentials: CredentialStore,

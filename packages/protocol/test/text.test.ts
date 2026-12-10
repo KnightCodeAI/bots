@@ -1,4 +1,3 @@
-// One plain line for previews: markdown marks gone, a chart block named by its title instead of its JSON.
 import { expect, it } from "vitest";
 import { previewLine } from "../src/index.ts";
 

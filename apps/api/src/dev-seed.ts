@@ -1,6 +1,3 @@
-// `/__dev/seed` (development and the browser tests only): loads a seed world, the one the in-memory fake starts from,
-// into the signed-in account, so the real-backend browser suite runs on the same bots, chats and settings. The bot's
-// own conversation is written through the process that holds it.
 import { AccountState, type Sidebar, writeDoc } from "@bots/core/account";
 import { recordAction } from "@bots/core/actions";
 import { APPROVAL_TTL_MS, createApproval } from "@bots/core/approvals";
@@ -20,21 +17,17 @@ import type { Approval, FakeSeed } from "@bots/protocol";
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import { AssistantEntry, UserEntry } from "@knightcode/durable";
 
-/** What seeding needs from the server. */
 export interface DevSeedConfig {
 	database: Database;
 	kek: CryptoKey;
-	/** Local origins a seeded credential may name (BOTS_DEV_VAULT_ORIGINS). */
 	devVaultOrigins: readonly string[];
 	runner: () => BotRunner;
 }
 
-/** The policy version every approval is recorded under (the gate's). */
 const POLICY_VERSION = 1;
 
 export async function importSeed(config: DevSeedConfig, accountId: string, seed: FakeSeed): Promise<{ bots: number }> {
 	const { database } = config;
-	// A seeded world is past sign-up: its handle, or a made-up one when the seed has none.
 	const handle = seed.account.handle ?? `seed-${crypto.randomUUID().slice(0, 8)}`;
 	await database.system("dev seed: handle", (sql) =>
 		sql.query("INSERT INTO handles (handle, account_id, created_at) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING", [
@@ -49,7 +42,6 @@ export async function importSeed(config: DevSeedConfig, accountId: string, seed:
 			await createBot(sql, accountId, { ...bot, name: bot.name, model: bot.model }, undefined, bot.id);
 			await setMeta(sql, accountId, bot.id, "created_at", String(bot.createdAt));
 			const thread = seed.threads[`bot:${bot.id}`];
-			// Approval cards come from real approvals (projected), so the thread's own copies are not stored.
 			const approvals = new Map<string, Approval>(
 				seed.approvals.filter((approval) => approval.botId === bot.id).map((approval) => [approval.id, approval]),
 			);
@@ -64,7 +56,6 @@ export async function importSeed(config: DevSeedConfig, accountId: string, seed:
 			);
 			await setMeta(sql, accountId, bot.id, "reactions", JSON.stringify(reactions));
 			const notes = new NotesStore(sql, accountId, bot.id);
-			// Written when the seed says, not now.
 			for (const note of seed.notes[bot.id] ?? [])
 				await notes.write(
 					{ name: note.name, description: note.description, type: note.type, body: note.body, outside: note.outside },
@@ -84,7 +75,6 @@ export async function importSeed(config: DevSeedConfig, accountId: string, seed:
 				});
 				await indexRoutine(sql, created, accountId);
 			}
-			// Seeded approvals become real pending approvals with their cards.
 			for (const approval of approvals.values()) {
 				if (approval.state !== "pending") continue;
 				const intent = { ...approval.action, args: {} };
@@ -104,13 +94,11 @@ export async function importSeed(config: DevSeedConfig, accountId: string, seed:
 	}
 
 	await database.account(accountId, async (sql) => {
-		// A bot that manages others is a Chief of Staff (when the seed has that bot).
 		for (const [manager, managed] of Object.entries(seed.managed)) {
 			if (seed.bots.some((bot) => bot.id === manager)) {
 				const settings = new SettingsStore(sql, accountId, manager);
 				await settings.write({ ...(await settings.read()), manager: true });
 			}
-			// A bot the seed does not have is simply not updated.
 			for (const id of managed)
 				await sql.query("UPDATE bots SET managed_by = $1 WHERE id = $2 AND account_id = $3", [manager, id, accountId]);
 		}
@@ -132,7 +120,6 @@ export async function importSeed(config: DevSeedConfig, accountId: string, seed:
 						group.id,
 						++seq,
 						entry.role === "user" ? "user" : (entry.botId ?? group.leadId),
-						// The owner's files are kept with the message, as a group message keeps them when sent.
 						entry.role === "user" && entry.attachments?.length
 							? withAttachments(
 									entry.text,
@@ -146,7 +133,6 @@ export async function importSeed(config: DevSeedConfig, accountId: string, seed:
 			}
 		}
 
-		// The account's own state, last: creating the bots above marked onboarding and the main bot.
 		const state = new AccountState(sql, accountId);
 		await state.updateProfile({
 			name: seed.account.name,
@@ -186,7 +172,6 @@ export async function importSeed(config: DevSeedConfig, accountId: string, seed:
 			"onboarding",
 			Object.fromEntries(seed.onboarding.items.map((item) => [item.id, item.done])),
 		);
-		// The world's own "last here": the catch-up shows what happened since.
 		if (seed.catchUp) await writeDoc(sql, accountId, "last_activity", Math.min(seed.catchUp.since, Date.now() - 60 * 60_000));
 
 		for (const page of seed.pages) {
@@ -261,7 +246,6 @@ export async function importSeed(config: DevSeedConfig, accountId: string, seed:
 	return { bots: seed.bots.length };
 }
 
-/** Development seeding: messages appended to the bot's own conversation, as if they had been said. */
 async function seedHistory(
 	config: DevSeedConfig,
 	accountId: string,

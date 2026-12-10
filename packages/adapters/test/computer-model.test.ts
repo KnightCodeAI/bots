@@ -1,5 +1,3 @@
-// The model for using the computer on a real Postgres (skipped without BOTS_TEST_DATABASE_URL): a response calling a
-// screen tool moves the run to it, one that does not moves it back, and a run that ended on it is put back.
 import { writeDoc } from "@bots/core/account";
 import { scopedDatabase } from "@bots/db";
 import { createTestDatabase, type TestDatabase, testServerUrl } from "@bots/db/testing";
@@ -38,7 +36,6 @@ describe.skipIf(!testServerUrl)("computer model", () => {
 		await database?.drop();
 	});
 
-	/** A bot whose conversation is on `model`, recording each change it is given. */
 	function botOn(botId: string, model: { provider: string; modelId: string }, thinkingLevel = "low") {
 		const agent = { model, thinkingLevel };
 		const changes: unknown[] = [];
@@ -63,10 +60,8 @@ describe.skipIf(!testServerUrl)("computer model", () => {
 		expect(changes).toEqual([]);
 		await followComputerUse(db, bot, ["computer_screenshot"]);
 		expect(agent).toEqual({ model: SEEING, thinkingLevel: "high" });
-		// Still on the screen: no change.
 		await followComputerUse(db, bot, ["computer_act", "bash"]);
 		expect(changes).toHaveLength(1);
-		// Done with the screen: back to the bot's own model and thinking.
 		await followComputerUse(db, bot, []);
 		expect(agent).toEqual({ model: OWN, thinkingLevel: "low" });
 		expect(changes).toHaveLength(2);
@@ -76,7 +71,6 @@ describe.skipIf(!testServerUrl)("computer model", () => {
 		await setModel(SEEING);
 		const { bot, agent } = botOn("cm2", OWN, "medium");
 		await followComputerUse(db, bot, ["browser_navigate"]);
-		// Without a level of its own, the computer model runs at the bot's.
 		expect(agent).toEqual({ model: SEEING, thinkingLevel: "medium" });
 		await returnFromComputer(db, bot);
 		expect(agent.model).toEqual(OWN);

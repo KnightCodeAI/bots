@@ -1,4 +1,3 @@
-// The bot's web tools: search and readable pages, public addresses only.
 export {
 	clip,
 	decodeBody,

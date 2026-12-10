@@ -1,4 +1,3 @@
-// The details pane's frame must stay visible under sticky tabs and their scroll fade.
 import { expect, test } from "./fixtures.ts";
 
 for (const colorScheme of ["light", "dark"] as const) {
@@ -35,7 +34,6 @@ for (const colorScheme of ["light", "dark"] as const) {
 							context.drawImage(bitmap, 0, 0);
 							bitmap.close();
 							const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
-							// Compare every row to the unobstructed frame in the pane header, not a theme-specific colour.
 							const reference = Array.from(data.slice(30 * canvas.width * 4, 31 * canvas.width * 4));
 							let maxDifference = 0;
 							for (let y = 1; y < canvas.height - 1; y++) {
@@ -45,7 +43,6 @@ for (const colorScheme of ["light", "dark"] as const) {
 							}
 							return { maxDifference, reference };
 						}, strip.toString("base64"));
-						// A continuous but entirely missing frame must not pass.
 						expect(new Set(pixels.reference).size).toBeGreaterThan(2);
 						expect(pixels.maxDifference, `${tab}, scrolled=${scrolled}`).toBeLessThanOrEqual(1);
 					}

@@ -1,6 +1,5 @@
 // The message bar's own glyphs (the plus, the mic, Send's arrow and the call's soundwave). The shapes are Gravity UI
 // icons, Copyright (c) 2022 YANDEX LLC, under the MIT License (see THIRD-PARTY-NOTICES.md).
-// Each is a filled 16-unit shape with no air around it, so at 16px it reads as heavy as the bar's round buttons.
 
 const PATHS = {
 	plus: "M8 1.75a.75.75 0 0 1 .75.75v4.75h4.75a.75.75 0 0 1 0 1.5H8.75v4.75a.75.75 0 0 1-1.5 0V8.75H2.5a.75.75 0 0 1 0-1.5h4.75V2.5A.75.75 0 0 1 8 1.75",
@@ -24,7 +23,6 @@ export function BarGlyph({ name, className }: { name: keyof typeof PATHS; classN
 	);
 }
 
-/** The call button's soundwave: five rounded bars, tallest in the middle. */
 export function WaveGlyph({ className }: { className?: string }) {
 	return (
 		<svg

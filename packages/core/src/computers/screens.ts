@@ -1,5 +1,3 @@
-// Screen capabilities: a bot's screen is reached through a short-lived, revocable URL the API issues. View and control
-// are separate capabilities; a view connection's input never reaches the computer.
 import { base64url, fromBase64url, hmac, hmacVerify, randomToken } from "../auth/util.ts";
 
 export type ScreenMode = "view" | "control";
@@ -8,13 +6,11 @@ export interface ScreenGrant {
 	accountId: string;
 	botId: string;
 	mode: ScreenMode;
-	/** The computer's name, when it is a bot's own computer; absent for the account's shared one. */
 	computer?: string;
 	expiresAt: number;
 	nonce: string;
 }
 
-/** Screen URLs last five minutes; an open connection stays open until revoked or closed. */
 export const SCREEN_TTL_MS = 5 * 60_000;
 
 const encoder = new TextEncoder();
@@ -30,7 +26,6 @@ export async function issueScreenToken(
 	return { token: `${payload}.${await hmac(secret, `screen:${payload}`)}`, grant: full };
 }
 
-/** The grant a token carries, if genuine and unexpired. Revocation is the computers' check. */
 export async function verifyScreenToken(
 	secret: string,
 	token: string,
@@ -47,21 +42,10 @@ export async function verifyScreenToken(
 	}
 }
 
-/**
- * Parses a viewer's byte stream to the VNC server, whatever the WebSocket framing (messages split across frames, or
- * several in one). The RFB handshake passes: the 12-byte version, the security type (None, or VNC auth with its 16-byte
- * response) and the 1-byte ClientInit. After it only whole pixel requests pass: SetPixelFormat (0, 20 bytes),
- * SetEncodings (2, 4 + 4 per encoding) and FramebufferUpdateRequest (3, 10 bytes). Encodings requiring clipboard,
- * fence or continuous-update replies are removed from the offer. Input (keys 4, pointer 5, clipboard text 6) passes
- * only while `allowInput` (the owner holds control) and is dropped otherwise, never closing the connection: taking and
- * handing back control flips it on one live screen, and a click sent just after Stop must not end the stream. Any
- * other message is a violation: the connection is closed.
- */
 export class ViewOnlyFilter {
 	#buffer = new Uint8Array(0);
 	#stage: "version" | "security" | "auth" | "init" | "messages" = "version";
 
-	/** The complete messages to forward from these bytes, or undefined when the viewer sent something it may not. */
 	feed(bytes: Uint8Array, allowInput = false): Uint8Array | undefined {
 		const joined = new Uint8Array(this.#buffer.length + bytes.length);
 		joined.set(this.#buffer, 0);
@@ -143,17 +127,11 @@ function pixelEncodings(message: Uint8Array): Uint8Array {
 	return filtered.subarray(0, length);
 }
 
-/** A demonstrated step, as the teaching session records it (skills/teach.ts). */
 type RecordedEvent =
 	{ kind: "click"; x: number; y: number } | { kind: "type"; text: string } | { kind: "key"; keys: string[] };
 
 const KEY_NAMES: Record<number, string> = { 0xff0d: "Enter", 0xff09: "Tab", 0xff1b: "Escape" };
 
-/**
- * The owner's input on a control screen, read from the viewer's RFB stream as teaching steps: a click when a button
- * goes down, typed text gathered until the next click or named key, and Enter, Tab and Escape. Passwords never pass
- * here: they go through Protected input.
- */
 export class InputRecorder {
 	#buffer = new Uint8Array(0);
 	#stage: "version" | "security" | "auth" | "init" | "messages" | "lost" = "version";
@@ -202,7 +180,6 @@ export class InputRecorder {
 							? 4 + 4 * ((joined[offset + 2]! << 8) | joined[offset + 3]!)
 							: 8 + Math.abs(new DataView(joined.buffer, joined.byteOffset + offset + 4, 4).getInt32(0));
 				} else {
-					// A message this reader does not know: it cannot tell where the next one starts, so it stops reading.
 					this.#stage = "lost";
 					break;
 				}
@@ -231,8 +208,6 @@ export class InputRecorder {
 		return events;
 	}
 
-	/** Text typed since the last step. */
-	/** Text typed since the last step, not yet a step. */
 	get typing(): string {
 		return this.#text;
 	}

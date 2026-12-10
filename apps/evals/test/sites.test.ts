@@ -1,7 +1,3 @@
-// A scenario's websites, without a paid model (skipped without BOTS_TEST_DATABASE_URL): the bot's web_fetch reaches a
-// made-up host through the stack's web transport and the visit is kept. With the computer image and Docker, the bot's
-// real Chrome on its Docker computer reaches the same kind of site through the fixture proxy, and the simulated owner
-// signs in on the bot's screen when the bot hands it over.
 import { execFileSync } from "node:child_process";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -21,7 +17,6 @@ const verdicts = JSON.stringify({
 	verdicts: criteria.map((item) => ({ id: item.id, reasoning: "Supported by the transcript.", applicable: true, pass: true })),
 });
 
-/** Docker answers and the computer image is built: the computer tests can run. */
 const computers = (() => {
 	try {
 		execFileSync("docker", ["image", "inspect", computerImage, "--format", "{{.Id}}"], { stdio: "ignore" });

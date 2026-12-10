@@ -1,12 +1,3 @@
-// A new (or cleared) chat with a bot: the bot speaks first. After a short typing beat, a greeting in its own bubble says
-// who it is and what it is for, and what it already has to work with (its apps, with Connect for one its setup expects
-// but the owner has not connected; its computer; the routines it runs). The owner's side holds the first moves as
-// outlined bubbles in their own message colour; one goes into the message box to edit and send. Nothing here is a
-// stored message: the chat stays empty until the owner writes.
-// A bot with no purpose or instructions yet asks instead: "What would you like me to do?", then a lettered card, "What
-// should I help you with first?" A pick is sent as the owner's answer and the bot sets itself up for
-// it; Something else has the bot ask for it in the owner's own words, and the next message sets it up. A letter key
-// picks while the card has focus; its x closes it for good, back to the usual first moves.
 import type { Bot, CatalogEntry, Routine } from "@bots/protocol";
 import { type CSSProperties, type KeyboardEvent } from "react";
 import { BotAvatar } from "../../primitives/avatar/BotAvatar.tsx";
@@ -18,7 +9,6 @@ import { useResource } from "../../client/store.ts";
 import { useDerivedState, usePromise } from "../../framework/hooks.ts";
 import { delay } from "../../framework/time.ts";
 
-/** What a new chat offers to start from: the bot's own example tasks, or general ones that fit what it can do. */
 export function firstTasks(bot: Pick<Bot, "starters" | "computerAccess">): string[] {
 	if (bot.starters?.length) return bot.starters;
 	return [
@@ -28,7 +18,6 @@ export function firstTasks(bot: Pick<Bot, "starters" | "computerAccess">): strin
 	];
 }
 
-/** The bot's kit: its apps split into connected and still to connect, and its active routines with a schedule. */
 export function introKit(
 	bot: Pick<Bot, "appIds">,
 	catalog: readonly Pick<CatalogEntry, "id" | "name" | "icon" | "connection">[],
@@ -42,11 +31,9 @@ export function introKit(
 	};
 }
 
-/** A bot with nothing to go on yet: no purpose, instructions or example tasks. Its first message asks what to do. */
 export const blankBot = (bot: Pick<Bot, "purpose" | "instructions" | "starters" | "archived">) =>
 	!bot.archived && !bot.purpose.trim() && !bot.instructions.trim() && !bot.starters?.length;
 
-/** The answers to "What should I help you with first?", before Something else. */
 export const SETUP_CHOICES = [
 	"Research and digging into topics",
 	"Keeping an eye on things for me",
@@ -64,10 +51,6 @@ const wasClosed = (botId: string) => {
 	}
 };
 
-/**
- * What the greeting says, on one line: a new chat's preview in the sidebar. A bot with a
- * purpose is introduced by it; one without says hello and asks, as its first message will.
- */
 export function greetingLine(bot: Pick<Bot, "id" | "name" | "purpose" | "instructions" | "starters" | "archived">) {
 	const purpose = bot.purpose.trim();
 	if (purpose) return purpose;
@@ -88,13 +71,11 @@ export function BotIntro({
 }: {
 	bot: Bot;
 	onPick?: (text: string) => void;
-	/** Answers the first question: a pick's words, or nothing for Something else. */
 	onSetup?: (text?: string) => void;
 }) {
 	const { data: catalog } = useResource("catalog", (api) => api.listCatalog({}));
 	const { data: routineList } = useResource(`routines:${bot.id}`, (api) => api.listRoutines({ botId: bot.id }));
 	const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-	// A beat of typing before the greeting, as the bot's replies arrive; none with reduced motion.
 	const [typed, setTyped] = useDerivedState(still, [bot.id, still]);
 	usePromise((signal) => delay(TYPING_MS, signal).then(() => setTyped(true)), still ? null : [bot.id]);
 
@@ -195,9 +176,7 @@ export function BotIntro({
 					onClose={() => {
 						try {
 							localStorage.setItem(closedKey(bot.id), "1");
-						} catch {
-							// Closed for now; it may show again after a reload.
-						}
+						} catch {}
 						setClosed(true);
 					}}
 				/>
@@ -232,7 +211,6 @@ export function BotIntro({
 	);
 }
 
-/** "What should I help you with first?": lettered answers, then Something else; a letter key picks while it has focus. */
 function SetupCard({
 	asked,
 	onPick,

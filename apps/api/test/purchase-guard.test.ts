@@ -1,6 +1,3 @@
-// The last step of a purchase, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL), the fake model and the
-// fake computer's checkout page: the bot's click on "Place your order" is refused until the owner confirms the order on
-// confirm_purchase's card, and once they do, the bot is told and the same click goes through.
 import { CHECKOUT_SITE, FakeComputerProvider } from "@bots/adapters/testing";
 import { grantCredits } from "@bots/core/billing";
 import { scopedDatabase } from "@bots/db";
@@ -49,7 +46,6 @@ describe.skipIf(!testServerUrl)("a purchase's last step", () => {
 					{ tool: "browser_act", args: { ref: "32", do: "click" } },
 					{ tool: "tool_search", args: { query: "confirm_purchase" } },
 					{ tool: "confirm_purchase", args: { site: CHECKOUT_SITE, item: "1 desk lamp", total: "$23.40" } },
-					// Woken by the owner's answer.
 					{ tool: "browser_act", args: { ref: "32", do: "click" } },
 					"Placed: one desk lamp for $23.40.",
 				],
@@ -60,7 +56,6 @@ describe.skipIf(!testServerUrl)("a purchase's last step", () => {
 		await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();
 		socket.send({ type: "submit", botId: bot.id, text: `order the desk lamp in my cart on ${CHECKOUT_SITE}`, requestId: "r-order" });
 
-		// The click was refused and nothing reached the page; the owner has a card for the order.
 		const pending = async () =>
 			((await (await client.post("/api/approvals", { botId: bot.id })).json()) as { approvals: Approval[] }).approvals.filter(
 				(approval) => approval.state === "pending" && approval.action.tool === "browser.purchase",
@@ -73,7 +68,6 @@ describe.skipIf(!testServerUrl)("a purchase's last step", () => {
 		const [card] = await pending();
 		expect(card!.action.title).toBe(`Place the order on ${CHECKOUT_SITE}: 1 desk lamp, $23.40`);
 
-		// Confirmed: the bot is told, and its click goes through.
 		expect(((await (await client.post(`/api/approvals/${card!.id}`, { decision: "allow" })).json()) as { result: string }).result).toBe("ok");
 		await expect.poll(() => socket.messages(bot.id).at(-1), { timeout: 40_000 }).toBe("assistant: Placed: one desk lamp for $23.40.");
 		expect(fake.checkoutActs).toEqual([{ do: "click", ref: "32" }]);

@@ -1,5 +1,3 @@
-// The bot's own tools and prompt pieces: the owner's date, the repeat guard, web text, a quiet reply, and update_bot's
-// rules.
 import type { ToolRegistration } from "@knightcode/durable";
 import { expect, it } from "vitest";
 import {
@@ -23,7 +21,6 @@ import {
 } from "../src/web/index.ts";
 
 it("states the owner's date and time, not UTC's, falls back to UTC for an unknown zone, and says when the chat paused", () => {
-	// 23:53 UTC on 18 November is already 19 November in India.
 	const now = new Date("2026-11-18T23:53:00Z");
 	const india = currentTimeText(now, "Asia/Kolkata");
 	expect(india).toContain(
@@ -33,7 +30,6 @@ it("states the owner's date and time, not UTC's, falls back to UTC for an unknow
 	expect(currentTimeText(now, "Not/AZone")).toMatch(
 		/^Current date and time: Wednesday, 2026-11-18T23:53:00Z \(UTC\)\./,
 	);
-	// Within the hour nothing is said about the last message; after a pause, when it came.
 	expect(currentTimeText(now, "Asia/Kolkata", new Date(now.getTime() - 30 * 60_000))).not.toContain("previous message");
 	expect(currentTimeText(now, "Asia/Kolkata", new Date(now.getTime() - 5 * 3_600_000))).toContain(
 		"The previous message in this chat was sent Thursday, 2026-11-19 00:23 (UTC+05:30), 5 hours earlier.",
@@ -65,13 +61,11 @@ it("refuses the same call once it has given the same result three times, without
 	const wrapped = guard.wrap(tool);
 	for (let round = 0; round < REPEAT_LIMIT; round++)
 		expect((await call(wrapped, { command: "ls", cwd: "/x" })).isError).toBeUndefined();
-	// Key order does not make it a different call.
 	const refused = await call(wrapped, { cwd: "/x", command: "ls" });
 	expect(refused.isError).toBe(true);
 	expect(refused.output[0]!.text).toMatch(/same result each time/);
 	expect(runs()).toBe(REPEAT_LIMIT);
 	expect((await call(wrapped, { command: "ls", cwd: "/x" })).output[0]!.text).toMatch(/Stop calling it/);
-	// A different call goes through and clears the count.
 	expect((await call(wrapped, { command: "pwd" })).isError).toBeUndefined();
 	expect((await call(wrapped, { command: "ls", cwd: "/x" })).isError).toBeUndefined();
 	expect(runs()).toBe(REPEAT_LIMIT + 2);
@@ -152,7 +146,6 @@ it("an unavailable search points the bot at pages it knows first, and asks the o
 	expect(without.output[0]!.text).toMatch(
 		/too many searches[\s\S]*web_fetch[\s\S]*Only if you still cannot answer, tell the owner search is unavailable/,
 	);
-	// An error answer from the service is not "no results" either.
 	const refused = (async () =>
 		Response.json({
 			jsonrpc: "2.0",
@@ -179,7 +172,6 @@ it("decodes the charset the page declares, drops HTML comments and never cuts a 
 	expect(clip("short", 10)).toBe("short");
 });
 
-/** A settings store in memory, as update_bot reads and writes it. */
 function memoryStore(initial: Partial<BotSettings> = {}) {
 	let current: BotSettings = {
 		name: "Ada",
@@ -203,7 +195,6 @@ function memoryStore(initial: Partial<BotSettings> = {}) {
 
 it("update_bot narrows powers, refuses widening them and any change while outside text is in the run", async () => {
 	const { store, writes } = memoryStore({ computerAccess: false, approvals: "default", updatedBy: "manager-1" });
-	// Reading changes nothing.
 	expect((await updateBotFromChat(store, {})).name).toBe("Ada");
 	expect(writes).toHaveLength(0);
 	await expect(updateBotFromChat(store, { computerAccess: true })).rejects.toThrow(WidensPowers);
@@ -211,11 +202,9 @@ it("update_bot narrows powers, refuses widening them and any change while outsid
 	await expect(updateBotFromChat(store, { appIds: ["gmail"] })).rejects.toThrow(WidensPowers);
 	expect((await updateBotFromChat(store, { approvals: "ask" })).approvals).toBe("ask");
 	await expect(updateBotFromChat(store, { name: "Grace" }, { outside: true })).rejects.toThrow(OutsideText);
-	// Narrowing still works with outside text in the run.
 	expect((await updateBotFromChat(store, { approvals: "ask" }, { outside: true })).approvals).toBe("ask");
 	const renamed = await updateBotFromChat(store, { name: "  Grace  ", instructions: "Be brief." });
 	expect(renamed).toMatchObject({ name: "Grace", instructions: "Be brief.", instructionsVersion: 2 });
-	// The bot's own change is no longer the manager's.
 	expect(renamed.updatedBy).toBeUndefined();
 });
 
@@ -260,16 +249,13 @@ it("hands a fetched picture to a model that reads images, and names it otherwise
 
 it("update_bot keeps a bot off sites and to fewer sites, in the owner's words, but never opens more", async () => {
 	const { store } = memoryStore({});
-	// Stay off a site: added to the ones it never opens, as its host.
 	expect((await updateBotFromChat(store, { neverSites: ["https://www.Reddit.com/r/all"] })).sites).toEqual({
 		never: ["reddit.com"],
 	});
-	// Any site, so keeping to a few narrows it.
 	expect((await updateBotFromChat(store, { onlySites: ["trainline.com", "nationalrail.co.uk"] })).sites).toEqual({
 		never: ["reddit.com"],
 		only: ["trainline.com", "nationalrail.co.uk"],
 	});
-	// Fewer, or a subdomain of one it has, is narrower; a new site is wider.
 	expect((await updateBotFromChat(store, { onlySites: ["book.trainline.com"] })).sites?.only).toEqual([
 		"book.trainline.com",
 	]);

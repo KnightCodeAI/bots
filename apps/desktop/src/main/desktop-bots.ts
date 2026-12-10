@@ -1,7 +1,3 @@
-// The Bots desktop app's session: signing in once through the system browser, keeping the session in the OS keychain,
-// and handing the renderer short-lived tickets. The browser, once signed in, sends the app a one-time code by a
-// knightcode-bots://signin link (the Bots app's own scheme, apart from the KnightCode app's knightcode://); the app
-// trades it for a desktop session of its own.
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -55,14 +51,12 @@ export class DesktopBots {
 	}
 
 	status(): BotsStatus {
-		// Development: the renderer's in-memory fake instead of the real service.
 		if (process.env.KNIGHTCODE_BOTS_FAKE === "1") return { signedIn: true, origin: "fake" };
 		const accountId =
 			this.#session.signedIn && existsSync(this.#accountFile) ? readFileSync(this.#accountFile, "utf8") : undefined;
 		return { signedIn: accountId !== undefined, ...(accountId ? { accountId } : {}), origin: BOTS_ORIGIN };
 	}
 
-	/** Opens the sign-in in the browser; resolves when its link comes back (or rejects after ten minutes). */
 	signIn(): Promise<BotsStatus> {
 		this.#pending?.reject(new Error("a newer sign-in started"));
 		const state = randomBytes(24).toString("base64url");
@@ -78,13 +72,11 @@ export class DesktopBots {
 		return done;
 	}
 
-	/** The browser's link back (knightcode-bots://signin?code=…&state=…): trades the code for a session. */
 	async complete(link: string): Promise<void> {
 		const url = new URL(link);
 		const code = url.searchParams.get("code");
 		const state = url.searchParams.get("state");
 		const pending = this.#pending;
-		// Only the sign-in this app started: another page cannot sign the app in to someone else's account.
 		if (!pending || !code || state !== pending.state) return;
 		this.#pending = undefined;
 		try {
@@ -103,7 +95,6 @@ export class DesktopBots {
 		}
 	}
 
-	/** Connects `provider` to the cloud with a sign-in of its own, in the browser. */
 	async connectProvider(provider: string): Promise<void> {
 		const { builtinModels } = await import("@knightcode/ai/providers/all");
 		const api = createApiClient(
@@ -135,10 +126,6 @@ export class DesktopBots {
 		return this.#session.ticket(scope);
 	}
 
-	/**
-	 * "Let bots use this computer": off until the user confirms the native warning; the link opens while it is on and the
-	 * app is signed in. Commands run in the user's shell from `home`, asking first per session.
-	 */
 	computerLink(deps: {
 		confirm(message: string): Promise<boolean>;
 		ask(input: { botId: string; command: string }): Promise<ExecAnswer>;
@@ -167,7 +154,6 @@ export class DesktopBots {
 					ask: deps.ask,
 					run: (command) => runInShell(command, { cwd: deps.home }),
 					dropped,
-					// Hosts the owner allowed to be private, from their home-routing settings (none by default).
 					egress: {
 						policy: async () => {
 							const response = await this.#fetch(`${BOTS_ORIGIN}/api/settings/home-routing`, {
@@ -188,7 +174,6 @@ export class DesktopBots {
 	#computer: ComputerLink | undefined;
 
 	signOut(): void {
-		// Signed out, bots can no longer reach this computer.
 		if (this.#computer?.enabled) this.#computer.disable();
 		this.#session.signOut();
 		rmSync(this.#accountFile, { force: true });

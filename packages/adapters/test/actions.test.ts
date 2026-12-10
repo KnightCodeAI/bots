@@ -1,5 +1,3 @@
-// Actions and approvals, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL). Answers and deliveries come
-// from two processes' pools, as two copies of the image would make them.
 import { type ActionIntent, getAction, recordAction, type WriteAdapter, deliverWithRetries } from "@bots/core/actions";
 import {
 	answerApproval,
@@ -31,7 +29,6 @@ const BOT = "b1";
 describe.skipIf(!testServerUrl)("actions and approvals", () => {
 	let database: TestDatabase;
 	const pools: pg.Pool[] = [];
-	/** Two processes' views of the one database. */
 	let first: Database;
 	let second: Database;
 
@@ -56,7 +53,6 @@ describe.skipIf(!testServerUrl)("actions and approvals", () => {
 
 	const withSql = <T>(fn: (sql: Sql) => Promise<T>, on: Database = first): Promise<T> => on.account(ACCOUNT, fn);
 
-	/** The gate's context with `adapter` for every tool, on `on`'s pool. */
 	const context = (adapter: WriteAdapter | undefined, on: Database = first): GateContext => ({
 		database: on,
 		accountId: ACCOUNT,
@@ -80,7 +76,6 @@ describe.skipIf(!testServerUrl)("actions and approvals", () => {
 			});
 		});
 
-	/** A mail adapter that takes a while, so two answers overlap while the first send is in flight. */
 	const slowMail = (sent: string[]): WriteAdapter => ({
 		id: "email.send",
 		kind: "neither",
@@ -106,7 +101,6 @@ describe.skipIf(!testServerUrl)("actions and approvals", () => {
 		const approval = await createTestApproval(sendEmail("a@b.c"));
 		const digest = await digestOf(sendEmail("x@y.z"));
 		expect(await withSql((sql) => consumeApproval(sql, approval.id, digest))).toBe("changed");
-		// The original action still consumes it, once.
 		expect(await withSql((sql) => consumeApproval(sql, approval.id, approval.digest))).toBe("ok");
 		expect(await withSql((sql) => consumeApproval(sql, approval.id, approval.digest))).toBe("used");
 	});
@@ -114,7 +108,6 @@ describe.skipIf(!testServerUrl)("actions and approvals", () => {
 	it("never re-sends a 'neither' action with an unknown outcome", async () => {
 		const adapter = flakyAdapter({ kind: "neither", failAfterSend: true });
 		const actionId = await recordAndDeliver(adapter, sendEmail("a@b.c"));
-		// The backup delivers the same action again: still no second send.
 		await deliverWithRetries(first, ACCOUNT, actionId, adapter);
 		expect(adapter.sends).toBe(1);
 		expect(await actionState(actionId)).toBe("unknown");
@@ -134,7 +127,6 @@ describe.skipIf(!testServerUrl)("actions and approvals", () => {
 		expect(sends).toBe(1);
 		expect(await actionState(actionId)).toBe("failed");
 		expect(await withSql(async (sql) => (await getAction(sql, actionId))?.error)).toBe("email sending is not set up");
-		// A failure that may pass is still tried again.
 		const passing = { ...adapter, send: async () => ({ ok: false as const, error: "busy" }) };
 		expect(await actionState(await recordAndDeliver(passing, sendEmail("x@y.z")))).toBe("pending");
 	});
@@ -155,7 +147,6 @@ describe.skipIf(!testServerUrl)("actions and approvals", () => {
 			async (sql) =>
 				(await recordAction(sql, ACCOUNT, BOT, { tool: "test.reconcilable", title: "post", target: "x", args: {} })).id,
 		);
-		// The first delivery is mid-send (the action is "unknown") when the others check: they must not resend.
 		await Promise.all([
 			deliverAction(context(adapter, first), actionId),
 			deliverAction(context(adapter, second), actionId),
@@ -174,7 +165,6 @@ describe.skipIf(!testServerUrl)("actions and approvals", () => {
 		const approval = await createTestApproval({ tool: "test.flaky", title: "post", target: "x", args: { n: 1 } });
 		expect(await answerApproval(context(adapter), approval.id, "allow")).toBe("ok");
 		expect(attempts).toBe(1);
-		// The backup delivery, from another process.
 		expect(await deliverAction(context(adapter, second), approval.actionId)).toBe("confirmed");
 		expect(attempts).toBe(2);
 	});
@@ -199,15 +189,12 @@ describe.skipIf(!testServerUrl)("actions and approvals", () => {
 			outcome: "unknown",
 		});
 		expect(told).toEqual([{ title: "Post the update", outcome: "unknown" }]);
-		// Delivered again (the backup job, a restart): nothing more is sent.
 		expect(await deliverAction(withNote, approval.actionId)).toBe("unknown");
 		expect(adapter.sends).toBe(1);
-		// One that went through says so.
 		const fine = flakyAdapter({ kind: "neither", failAfterSend: false });
 		const done = await createTestApproval({ tool: "test.fine", title: "Post", target: "x", args: { n: 3 } });
 		await answerApproval(context(fine), done.id, "allow");
 		expect((await withSql((sql) => getApproval(sql, done.id)))?.outcome).toBe("done");
-		// Still waiting: no outcome.
 		const waiting = await createTestApproval({ tool: "test.fine", title: "Post", target: "x", args: { n: 4 } });
 		expect((await withSql((sql) => getApproval(sql, waiting.id)))?.outcome).toBeUndefined();
 	});
@@ -224,7 +211,6 @@ describe.skipIf(!testServerUrl)("actions and approvals", () => {
 		expect(
 			await decide({ action: post, mode: "auto", allow: [], block: [], outside: false, reviewer: failingReviewer() }),
 		).toBe("ask");
-		// Block wins over a grant; Ask asks; an allow rule runs; a grant's daily limit holds.
 		expect(
 			await decide({
 				action: post,
@@ -249,7 +235,6 @@ describe.skipIf(!testServerUrl)("actions and approvals", () => {
 				used: { day: 20, run: 0 },
 			}),
 		).toBe("ask");
-		// The owner types the repository as GitHub shows it; the tool records it in lower case.
 		const typed: Grant = { actions: ["github.comment"], targets: ["Owner/Repo"], limits: {} };
 		expect(await decide({ action: post, mode: "never", allow: [], block: [], outside: true, grant: typed })).toBe(
 			"run",
@@ -323,7 +308,6 @@ describe.skipIf(!testServerUrl)("actions and approvals", () => {
 			}),
 		});
 		const note = { name: "sister", description: "where Ana lives", body: "Ana, the owner's sister, lives in Porto." };
-		// No outside text: used at once, with the quote the owner wrote.
 		expect(await noteChecker(context(undefined))({ ...note, quote: "my sister Ana lives in Porto" }, false)).toEqual({
 			quote: "my sister Ana lives in Porto",
 			pending: false,
@@ -331,7 +315,6 @@ describe.skipIf(!testServerUrl)("actions and approvals", () => {
 		expect(await noteChecker(context(undefined))({ ...note, quote: "Ana lives in Lisbon with me" }, false)).toEqual({
 			pending: false,
 		});
-		// After outside text: the reviewer decides, seeing the quote; without one, the note waits as before.
 		expect(await noteChecker(reviewing("pass"))({ ...note, quote: "my sister Ana lives in Porto" }, true)).toEqual({
 			quote: "my sister Ana lives in Porto",
 			pending: false,
@@ -339,7 +322,6 @@ describe.skipIf(!testServerUrl)("actions and approvals", () => {
 		expect(verdicts.at(-1)).toContain("<owner_quote>");
 		expect((await noteChecker(reviewing("ask"))(note, true)).pending).toBe(true);
 		expect((await noteChecker(context(undefined))(note, true)).pending).toBe(true);
-		// The next case starts from no owner words.
 		await withSql((sql) =>
 			sql.query("DELETE FROM bot_meta WHERE bot_id = $1 AND key IN ('owner_words', 'owner_request', 'bot_said')", [
 				BOT,
@@ -353,7 +335,6 @@ describe.skipIf(!testServerUrl)("actions and approvals", () => {
 			await noteBotSaid(sql, ACCOUNT, bot, "Shall I email Lena the report?");
 			await noteOwnerRequest(sql, ACCOUNT, bot, "yes");
 		});
-		// A bare yes means what the bot proposed, which only the first message after it answers.
 		expect(await withSql((sql) => ownerWords(sql, bot))).toEqual({
 			request: "yes",
 			earlier: [],
@@ -361,18 +342,15 @@ describe.skipIf(!testServerUrl)("actions and approvals", () => {
 		});
 		await withSql((sql) => noteOwnerRequest(sql, ACCOUNT, bot, "and cc me"));
 		expect(await withSql((sql) => ownerWords(sql, bot))).toEqual({ request: "and cc me", earlier: ["yes"] });
-		// A message the owner replied to wins over the bot's last words.
 		await withSql(async (sql) => {
 			await noteBotSaid(sql, ACCOUNT, bot, "Done.");
 			await noteOwnerRequest(sql, ACCOUNT, bot, "send that one too", "Here is the March invoice.");
 		});
 		const now = Date.now();
 		expect((await withSql((sql) => ownerWords(sql, bot, now))).answered).toBe("Here is the March invoice.");
-		// Earlier messages count only within the same stretch of chat, at most three of them.
 		for (const text of ["one", "two", "three"]) await withSql((sql) => noteOwnerRequest(sql, ACCOUNT, bot, text));
 		expect((await withSql((sql) => ownerWords(sql, bot))).earlier).toEqual(["send that one too", "one", "two"]);
 		expect((await withSql((sql) => ownerWords(sql, bot, now + 3 * 60 * 60 * 1000))).earlier).toEqual([]);
-		// A routine's run is judged on its prompt alone: the owner's chat is not what started it.
 		await withSql((sql) =>
 			sql.query("UPDATE bot_meta SET value = $1 WHERE bot_id = $2 AND key = 'owner_request'", [
 				'Routine "Digest": summarise my inbox',
@@ -395,9 +373,6 @@ describe.skipIf(!testServerUrl)("actions and approvals", () => {
 		expect(await withSql((sql) => isOutside(sql, BOT, "unrelated-run"))).toBe(false);
 	});
 
-	// ─── Helpers ──────────────────────────────────────────────────────────────
-
-	/** Records `action` and delivers it with retries; returns its id. */
 	const recordAndDeliver = async (adapter: WriteAdapter, action: ActionIntent) => {
 		const record = await withSql((sql) => recordAction(sql, ACCOUNT, BOT, action));
 		await deliverWithRetries(first, ACCOUNT, record.id, adapter);

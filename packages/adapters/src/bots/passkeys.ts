@@ -1,5 +1,3 @@
-// Passkeys: registering one to a signed-in account, and signing in with one. Each ceremony's challenge is stored for
-// five minutes and spent once.
 import { base64url, fromBase64url } from "@bots/core/auth";
 import type { Database } from "@bots/ports";
 import {
@@ -11,10 +9,6 @@ import {
 
 const CHALLENGE_TTL_MS = 5 * 60_000;
 
-/**
- * Options for the browser's WebAuthn call: registration when `accountId` is given (a signed-in account adding a
- * passkey), sign-in otherwise (any passkey for this site).
- */
 export async function beginPasskey(database: Database, origin: string, accountId?: string): Promise<unknown> {
 	return database.system("passkey: begin", async (sql) => {
 		const options = accountId
@@ -38,7 +32,6 @@ export async function beginPasskey(database: Database, origin: string, accountId
 	});
 }
 
-/** Finishes a ceremony: the account the passkey belongs to (now registered, or signing in), or undefined. */
 export async function finishPasskey(
 	database: Database,
 	origin: string,
@@ -58,7 +51,6 @@ export async function finishPasskey(
 		).rows[0];
 		if (!stored) return undefined;
 		if (body?.response?.attestationObject) {
-			// Registration needs the signed-in account the challenge was issued to.
 			if (!stored.account_id) return undefined;
 			const key = await verifyRegistration({ response, challenge, origin });
 			if (!key) return undefined;
@@ -95,7 +87,6 @@ export async function finishPasskey(
 	});
 }
 
-/** The challenge inside a base64url clientDataJSON, as the browser echoed it. */
 function challengeOf(clientDataJSON: string | undefined): string | undefined {
 	if (!clientDataJSON) return undefined;
 	try {

@@ -1,14 +1,9 @@
-// From GitHub: previews the skills in a repository (every SKILL.md, read over HTTPS through the guarded fetch, no git)
-// before the user adds the ones they pick. A repository without skills is refused. A skill's other files (references,
-// scripts, assets in its folder) are listed in the preview from the same tree listing and fetched only when the user
-// adds it; nothing fetched ever runs here.
 import type { SkillDraft, SkillFile, SkillFileUpload } from "@bots/protocol";
 import { type FetchPolicy, guardedFetch } from "../web/guarded-fetch.ts";
 import { SKILL_BYTES_MAX, SKILL_FILE_MAX, SKILL_FILES_MAX, skillFilePath, textOf, toBase64 } from "./files.ts";
 
 const MAX_SKILLS = 50;
 const MAX_FILE_BYTES = 100_000;
-/** Files one add fetches across all its skills: each costs subrequests, and a Worker has a bounded number. */
 const MAX_FETCHED_FILES = 300;
 const FETCH_CONCURRENCY = 6;
 
@@ -19,7 +14,6 @@ export class NoSkills extends Error {
 	}
 }
 
-/** owner, repo, ref and folder from a github.com URL. */
 export function parseGitHubUrl(url: string): { owner: string; repo: string; ref?: string; path: string } {
 	const parsed = new URL(url);
 	if (parsed.hostname !== "github.com") throw new Error("Use a github.com repository link.");
@@ -33,10 +27,6 @@ export function parseGitHubUrl(url: string): { owner: string; repo: string; ref?
 	};
 }
 
-/**
- * The top-level `key: value` fields of a frontmatter block, lower-cased keys. A value may go on over indented lines, or
- * be a block scalar: `>` folds its lines into one, `|` keeps them. Quotes around a value are taken off.
- */
 export function frontmatterFields(block: string): Record<string, string> {
 	const lines = block.split(/\r?\n/);
 	const fields: Record<string, string> = {};
@@ -60,7 +50,6 @@ export function frontmatterFields(block: string): Record<string, string> {
 	return fields;
 }
 
-/** name and description from a SKILL.md's frontmatter, and its body. */
 export function parseSkillFile(text: string, fallbackName: string): SkillDraft {
 	const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text);
 	const fields = frontmatterFields(match?.[1] ?? "");
@@ -72,20 +61,14 @@ export function parseSkillFile(text: string, fallbackName: string): SkillDraft {
 	};
 }
 
-/** A SKILL.md that only a person starts: `disable-model-invocation: true`. */
 export function ownerOnly(fields: Record<string, string>): boolean {
 	return /^(true|yes|on|1)$/i.test((fields["disable-model-invocation"] ?? "").trim());
 }
 
 type TreeItem = { path: string; type: string; size?: number };
 
-/** Parts of a path that never belong in a skill: hidden files, caches, dependency folders. */
 const SKIPPED_PART = /^(\..*|node_modules|__pycache__)$/;
 
-/**
- * The files of the skill whose SKILL.md is in `folder` ("" for the repository's root), relative to that folder: ones
- * inside a deeper skill's folder belong to that skill. Kept within the per-file, count and total limits, in path order.
- */
 export function skillFolderFiles(folder: string, tree: readonly TreeItem[]): SkillFile[] {
 	const prefix = folder ? `${folder}/` : "";
 	const nested = tree
@@ -104,23 +87,19 @@ export function skillFolderFiles(folder: string, tree: readonly TreeItem[]): Ski
 		try {
 			out.push({ path: skillFilePath(path), size });
 			total += size;
-		} catch {
-			// A name a skill folder cannot hold is left out.
-		}
+		} catch {}
 	}
 	return out;
 }
 
 type Fetch = (url: string) => Promise<Response>;
 
-/** A preview's draft, with where its folder is in the repository (kept on the server). */
 export type GitHubSkill = SkillDraft & { folder: string };
 
 interface Repository {
 	owner: string;
 	repo: string;
 	branch: string;
-	/** The folder the link pointed at; "" for the whole repository. */
 	path: string;
 	tree: TreeItem[];
 	get: Fetch;
@@ -172,25 +151,18 @@ async function skillsOf(source: Repository): Promise<GitHubSkill[]> {
 	return drafts;
 }
 
-/** The repository's skills, for the preview; throws `NoSkills` when it has none. */
 export async function importFromGitHub(url: string, fetcher?: Fetch, policy?: FetchPolicy): Promise<GitHubSkill[]> {
 	return skillsOf(await openRepository(url, fetcher, policy));
 }
 
-/** The drafts as the browser sees them: without the repository folder. */
 export const previewDrafts = (drafts: readonly GitHubSkill[]): SkillDraft[] =>
 	drafts.map(({ folder: _folder, ...draft }) => draft);
 
-/** One file's bytes as an upload: text as is, anything else base64. */
 export function asUpload(path: string, bytes: Uint8Array): SkillFileUpload {
 	const text = textOf(bytes);
 	return text === undefined ? { path, content: toBase64(bytes), encoding: "base64" } : { path, content: text };
 }
 
-/**
- * The picked skills with their files fetched, ready to add. A file that does not arrive is left out; past the fetch
- * budget the remaining files are not fetched. `missing` counts the files not brought.
- */
 export async function fetchGitHubSkills(
 	url: string,
 	names: readonly string[],

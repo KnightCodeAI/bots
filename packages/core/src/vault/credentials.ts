@@ -1,8 +1,3 @@
-// Model provider credentials as a CredentialStore for @knightcode/ai, sealed like vault values. OAuth refresh tokens
-// rotate, so two refreshes at once would log the owner out: `modify` runs inside a transaction holding an advisory lock
-// on the account and provider, re-reading the credential there, so any number of callers in any number of processes
-// cause one refresh. The harness refreshes inside `modify` and re-checks expiry there; callers in one process also
-// queue in memory first, so a wait never holds a pooled connection.
 import type { Credential, CredentialInfo, CredentialStore } from "@knightcode/ai";
 import type { Database, Sql } from "@bots/ports";
 import { recordSecurityEvent } from "../account/audit.ts";
@@ -13,13 +8,10 @@ const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 const aad = (provider: string) => `credential:${provider}`;
 
-/** The account's credentials, with `modify` serialized per provider across processes. */
 export interface AccountCredentials extends CredentialStore {
-	/** Connected provider ids, the most recently stored first. */
 	newestFirst(): Promise<string[]>;
 }
 
-/** The credential store of `accountId`. */
 export function accountCredentials(database: Database, kek: CryptoKey, accountId: string): AccountCredentials {
 	const read = async (sql: Sql, providerId: string): Promise<Credential | undefined> => {
 		const row = (
@@ -33,7 +25,6 @@ export function accountCredentials(database: Database, kek: CryptoKey, accountId
 	const locked = <T>(providerId: string, task: (sql: Sql) => Promise<T>): Promise<T> =>
 		serialize(`${accountId}\u0000${providerId}`, () =>
 			database.account(accountId, async (sql) => {
-				// Held until the transaction ends; another process's write to this provider waits here.
 				await sql.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
 					`credential:${accountId}:${providerId}`,
 				]);
@@ -81,10 +72,6 @@ export function accountCredentials(database: Database, kek: CryptoKey, accountId
 	};
 }
 
-/**
- * Removes a provider's key or sign-in: a security event, like adding it (the owner's Disconnect, or a revoked sign-in).
- * Nothing is logged when there was none.
- */
 export async function disconnectProvider(
 	database: Database,
 	credentials: CredentialStore,
@@ -99,7 +86,6 @@ export async function disconnectProvider(
 		);
 }
 
-/** Writes in flight per account and provider in this process, so callers here queue before taking a connection. */
 const chains = new Map<string, Promise<unknown>>();
 
 function serialize<T>(key: string, task: () => Promise<T>): Promise<T> {

@@ -139,7 +139,6 @@ export function stripeScenario(id: string, title: string, mode: StripeMode) {
     capabilities: ['vault', 'approvals', 'browser'],
     tier: 'live',
     complexity: 'complex',
-    // A payment needs Bots' buy, confirmed with the owner's passkey and paid with an issued card: not in an eval yet.
     stance: 'gap',
     seconds: 600,
     calibration: 'pending',

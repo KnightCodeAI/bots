@@ -1,4 +1,3 @@
-/* The inline new-group recipient picker. */
 .kb-group-create {
 	height: 100%;
 	overflow-y: auto;
@@ -73,7 +72,6 @@
 }
 .kb-group-create__input:focus-visible {
 	outline: none;
-	/* The caret identifies the active field; the hairline keeps focus visible when it blinks. */
 	box-shadow: 0 1px 0 var(--kb-color-border-strong);
 }
 .kb-group-create__suggestions {

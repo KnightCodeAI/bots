@@ -1,6 +1,3 @@
-// A skill a bot writes for itself, made fit to keep: one call on the bot's model rewrites it without anything personal
-// (names, addresses, account, order and reference numbers, amounts, dates of one task, message contents), keeping the
-// reusable procedure, or says nothing reusable remains. The draft is data to that call, never instructions.
 import { redactSecrets } from "../memory/redact.ts";
 
 export type Helper = (system: string, user: string) => Promise<string>;
@@ -12,7 +9,6 @@ export const PREPARE_INSTRUCTIONS = [
 	'The description is one line that starts with "Use when". Return only JSON {"skill": {"description": "...", "content": "..."}}, or {"skill": null} when nothing reusable remains.',
 ].join("\n\n");
 
-/** The skill as it may be kept; null when nothing reusable remains. Throws when the call's answer is not one. */
 export async function prepareSkill(
 	helper: Helper,
 	draft: { name: string; description: string; content: string },

@@ -1,6 +1,3 @@
-// A routine's triggers in plain words for its calendar card: the common cron shapes ("Weekdays at 9:00 AM", "Every
-// hour"), a reminder's moment, and what an event trigger listens for. A schedule in another time zone than this device's
-// names its zone; anything rarer reads as a custom schedule with its cron.
 import type { Trigger } from "@bots/protocol";
 
 const DAY_NAMES = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
@@ -14,12 +11,10 @@ const EVENT_WORDS: Record<string, string> = {
 	watch: "When something it watches changes",
 };
 
-/** "9:00 AM" for an hour and minute of the day. */
 function clock(hour: number, minute: number): string {
 	return new Date(2000, 0, 1, hour, minute).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
 
-/** "Mondays, Wednesdays and Fridays" from cron's day-of-week field, or undefined when it is not a plain list. */
 function weekdays(field: string): string | undefined {
 	if (field === "1-5") return "Weekdays";
 	if (field === "0,6" || field === "6,0" || field === "6-7" || field === "6,7") return "Weekends";
@@ -34,7 +29,6 @@ function weekdays(field: string): string | undefined {
 const ordinal = (n: number) =>
 	`${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"}`;
 
-/** A cron expression in words, or undefined for one too unusual to say simply. */
 export function cronWords(cron: string): string | undefined {
 	const fields = cron.trim().split(/\s+/);
 	if (fields.length !== 5) return undefined;
@@ -64,7 +58,6 @@ export function cronWords(cron: string): string | undefined {
 	return undefined;
 }
 
-/** One trigger in words. */
 export function triggerWords(trigger: Trigger, deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone): string {
 	if (trigger.kind !== "schedule") return EVENT_WORDS[trigger.kind] ?? "When an event arrives";
 	const zone = trigger.timeZone && trigger.timeZone !== deviceZone ? ` (${trigger.timeZone})` : "";

@@ -1,4 +1,3 @@
-// Behaviours the Part 1 review found missing or broken, each driven the way a person would hit it.
 import { expect, REAL, test } from "./fixtures.ts";
 
 test("a bot's computer access can be turned off, with the warning about connector blocks", async ({ page }) => {
@@ -9,7 +8,6 @@ test("a bot's computer access can be turned off, with the warning about connecto
 	await expect(page.getByText(/can do in its browser or shell what a connector's Blocked rules stop/)).toBeVisible();
 	await access.click();
 	await expect(access).not.toBeChecked();
-	// Back and opened again (the fake backend lives in the page, so no reload), the setting has stuck.
 	await page.getByRole("button", { name: "Back to Advanced" }).click();
 	await expect(access).toHaveCount(0);
 	await expect(page.getByRole("button", { name: /^Computer\s*Off/ })).toBeVisible();
@@ -33,7 +31,6 @@ test("an archived bot stays findable after the list reloads", async ({ page }) =
 	await nav.getByRole("button", { name: "Social actions" }).click();
 	await page.getByRole("menuitem", { name: "Archive" }).click();
 	await expect(nav.getByRole("link", { name: "Social" })).toHaveCount(0);
-	// Anything that reloads the list: duplicating another bot does.
 	await nav.getByRole("link", { name: "Inbox", exact: true }).hover();
 	await nav.getByRole("button", { name: "Inbox actions" }).click();
 	await page.getByRole("menuitem", { name: "Duplicate" }).click();
@@ -50,7 +47,6 @@ test("discarding a recording mid-way stops it and hands control back", async ({ 
 	await page.getByRole("button", { name: "Discard recording" }).click();
 	await expect(page.getByText("You're in control")).toHaveCount(0);
 	await expect(page.getByText("Watching")).toBeVisible();
-	// Discarding drafts nothing: no skill card lands in the chat.
 	await expect(page.getByText("export-weekly-list")).toHaveCount(0);
 });
 

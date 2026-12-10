@@ -1,14 +1,9 @@
-// Provider sign-ins from the website across bots-api replicas. The login runs in the process the page's begin reached,
-// kept alive there while the page polls; its state is a row in `sign_in_attempts` any replica reads. An answer (the
-// code the person pasted back) or a cancel that lands on another replica is stored on the row and signalled on
-// sign-in:<account>:<provider>; the process running the login takes it from there.
 import type { SignInState } from "@bots/protocol";
 import { SignIns } from "@bots/core/vault";
 import { type Fanout, inAccount, publish, topics } from "@bots/db";
 import type { AuthInteraction } from "@knightcode/ai";
 import type pg from "pg";
 
-/** The sign-ins of every account, from this process. */
 export interface WebSignIns {
 	begin(
 		accountId: string,
@@ -21,7 +16,6 @@ export interface WebSignIns {
 	close(): void;
 }
 
-/** Sign-ins over `pool`, told of answers and cancels through `fanout`. */
 export function webSignIns(pool: pg.Pool, fanout: Pick<Fanout, "subscribe">): WebSignIns {
 	const running = new Map<string, { signIns: SignIns; attempt: string; stopListening: () => void }>();
 	const keyOf = (accountId: string, provider: string) => `${accountId}\u0000${provider}`;
@@ -35,7 +29,6 @@ export function webSignIns(pool: pg.Pool, fanout: Pick<Fanout, "subscribe">): We
 			]),
 		).catch((error: unknown) => console.error("sign-in state", error));
 
-	/** What another replica left for the login running here: an answer to pass on, or a cancel. */
 	const take = async (accountId: string, provider: string) => {
 		const held = running.get(keyOf(accountId, provider));
 		if (!held) return;
@@ -50,7 +43,6 @@ export function webSignIns(pool: pg.Pool, fanout: Pick<Fanout, "subscribe">): We
 			),
 		);
 		const row = rows[0];
-		// No row for this attempt: another replica's begin replaced it.
 		if (!row || row.cancelled) return stop(accountId, provider);
 		if (row.answer !== null) held.signIns.answer(provider, row.answer);
 	};
@@ -67,7 +59,6 @@ export function webSignIns(pool: pg.Pool, fanout: Pick<Fanout, "subscribe">): We
 		async begin(accountId, provider, login) {
 			stop(accountId, provider);
 			const attempt = crypto.randomUUID();
-			// Replaces another replica's unfinished attempt: its process sees the attempt id change and stops it.
 			await inAccount(pool, accountId, (db) =>
 				db.query(
 					`INSERT INTO sign_in_attempts (account_id, provider, attempt, state, updated_at) VALUES ($1, $2, $3, $4, $5)
@@ -76,7 +67,6 @@ export function webSignIns(pool: pg.Pool, fanout: Pick<Fanout, "subscribe">): We
 				),
 			);
 			await publish(pool, { topic: topics.signIn(accountId, provider) });
-			// Each state is stored in the order it happened: a later one never lands before an earlier one.
 			let saving = Promise.resolve();
 			const signIns = new SignIns((_provider, state) => {
 				saving = saving.then(async () => void (await save(accountId, provider, attempt, state)));
@@ -94,7 +84,6 @@ export function webSignIns(pool: pg.Pool, fanout: Pick<Fanout, "subscribe">): We
 			);
 			running.set(keyOf(accountId, provider), { signIns, attempt, stopListening });
 			const first = await signIns.begin(provider, login);
-			// What the page is shown is stored before it is shown, so a poll on any replica reads at least as much.
 			await saving;
 			return first;
 		},

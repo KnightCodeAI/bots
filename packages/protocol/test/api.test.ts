@@ -90,7 +90,6 @@ describe("matchRoute", () => {
 				if (a.method !== b.method) continue;
 				const x = a.path.split("/");
 				const y = b.path.split("/");
-				// A static segment and a param can both take the same text; two static segments must be equal.
 				if (x.length === y.length && x.every((s, k) => s === y[k] || s.startsWith(":") || y[k]!.startsWith(":")))
 					clashes.push(`${a.method} ${a.path} (${a.name}) / ${b.path} (${b.name})`);
 			}

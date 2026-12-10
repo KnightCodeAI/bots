@@ -1,6 +1,3 @@
-// Connectors, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL), the Composio emulator and the MCP
-// emulator, through the routes and a bot answering through the fake model. Two processes stand in for two replicas
-// where it matters: a connection made on one is used by a bot running on the other.
 import { createServer, get } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Approval, CatalogEntry } from "@bots/protocol";
@@ -67,7 +64,6 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 	const approvalsOf = async (client: Browser, botId: string) =>
 		((await (await client.post("/api/approvals", { botId })).json()) as { approvals: Approval[] }).approvals;
 
-	/** Sends the owner's `text` and waits for the bot's scripted run to end. */
 	async function turnText(client: Browser, botId: string, text: string) {
 		const socket = await uiSocket(front, await socketTicket(client));
 		socket.send({ type: "subscribe", botId });
@@ -78,7 +74,6 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		socket.ws.close();
 	}
 
-	/** Connects Gmail through Composio's page and gives the bot Gmail with `approvals`. */
 	async function gmailBot(name: string, approvals: "never" | "ask" | "auto" = "never") {
 		const account = await accountWithBot(front, name);
 		const started = (await (await account.client.post("/api/connections/gmail", { skills: false })).json()) as { authorizeUrl: string };
@@ -89,14 +84,8 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		return account;
 	}
 
-	/** A path on the fake model server. */
 	const models = (path: string) => `${harness.models.url.slice(0, -"/v1".length)}${path}`;
 
-	/**
-	 * Runs one scripted turn: the model searches for `tool`, calls it with `args`, then says `after`; `others` answer the
-	 * requests that are not the bot's own (the Auto reviewer's). What it saw: the call's result, and the tools it was
-	 * offered after the search.
-	 */
 	async function turn(
 		client: Browser,
 		botId: string,
@@ -105,7 +94,6 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		args: Record<string, unknown>,
 		{ after = "ok", others = [], waits = false }: { after?: string; others?: string[]; waits?: boolean } = {},
 	) {
-		// Scripted for this bot only (known by its name in the prompt): another bot's request never takes its replies.
 		const name = ((await (await client.get(`/api/bots/${botId}`)).json()) as { name: string }).name;
 		await fetch(models("/__script"), {
 			method: "POST",
@@ -114,21 +102,17 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		const socket = await uiSocket(front, await socketTicket(client));
 		socket.send({ type: "subscribe", botId });
 		await expect.poll(() => socket.view(botId), { timeout: 10_000 }).toBeDefined();
-		// This turn's requests of this bot: the search, the call and the answer.
 		const since = Date.now();
 		const asked = async () =>
 			((await (await fetch(models("/__requests"))).json()) as { requests: { bot?: string; tool?: string; tools: string[]; start: number }[] }).requests.filter(
 				(request) => request.bot === name && request.start >= since,
 			);
 		socket.send({ type: "submit", botId, text, requestId: `r-${crypto.randomUUID()}` });
-		// The run has ended once the bot made its requests and is idle again: three (the search, the call, the answer), or
-		// two when the call waits for the owner, whose card ends the turn without asking the model for words beside it.
 		await expect.poll(async () => (await asked()).length, { timeout: 30_000 }).toBe(waits ? 2 : 3);
 		await expect.poll(() => socket.view(botId)?.running, { timeout: 30_000 }).toBe(false);
 		expect(await asked()).toHaveLength(waits ? 2 : 3);
 		const card = socket.view(botId)?.entries.findLast((entry) => entry.kind === "card" && entry.card.type === "approval");
 		socket.ws.close();
-		// The request after the search offers the found tools, and the one after the call carries its result.
 		const [, offered, answered] = await asked();
 		return { result: answered?.tool ?? "", offered: offered?.tools ?? [], card };
 	}
@@ -140,10 +124,8 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		const connected = (await (await client.post("/api/connections/gmail", { skills: false })).json()) as { entry: CatalogEntry; authorizeUrl: string };
 		expect(connected.authorizeUrl).toMatch(/\/connect\/ca_\d+\?next=/);
 		expect(connected.entry.connection?.status).toBe("reconnect");
-		// Merely opening OAuth must not advertise a usable connection.
 		expect((await entryOf(client, "gmail"))?.connection?.status).toBe("reconnect");
 		await allow(connected.authorizeUrl);
-		// Seen by another process too: the connection lives in the account's documents.
 		expect((await entryOf(otherClient(client), "gmail"))?.connection?.status).toBe("connected");
 		expect((await held(accountId)).rows.map((row) => row.app_id)).toEqual(["gmail"]);
 		await client.delete("/api/connections/gmail");
@@ -154,8 +136,6 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		const memory = async (client: Browser) => ((await (await client.get("/api/memory")).json()) as { notes: { name: string; description: string; body: string }[] }).notes;
 		const style = "Brief and warm; greets by first name and signs off with Cheers.";
 		const connect = async ({ client, accountId }: { client: Browser; accountId: string }) => {
-			// Answers only this account's style request (its sent mail names the account): another model call made meanwhile,
-			// such as the new bot's first run or the late style request of an earlier test's account, must not take the reply.
 			await fetch(models("/__script"), { method: "POST", body: JSON.stringify({ reset: true, forText: { [`Friday (${accountId})`]: JSON.stringify({ style }) } }) });
 			const started = (await (await client.post("/api/connections/gmail", { skills: false })).json()) as { authorizeUrl: string };
 			await allow(started.authorizeUrl);
@@ -170,7 +150,6 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		const executed = ((await (await fetch(`${composio.url}/__executed`, { headers: { "x-api-key": COMPOSIO_TEST_KEY } })).json()) as { executed: { tool: string; arguments: { query?: string } }[] }).executed;
 		expect(executed.findLast((call) => call.tool === "GMAIL_FETCH_EMAILS")?.arguments.query).toContain("in:sent");
 
-		// The owner's own note under that name stands when Gmail connects again.
 		const owner = await accountWithBot(front, "Styled");
 		const pool = new pg.Pool({ connectionString: harness.database.runtimeUrl, max: 1 });
 		await scopedDatabase(pool).account(owner.accountId, (sql) =>
@@ -189,15 +168,12 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		const connected = (await (await client.post("/api/connections/gmail", { skills: false })).json()) as { authorizeUrl: string };
 		await allow(connected.authorizeUrl);
 		expect((await entryOf(client, "gmail"))?.connection?.status).toBe("connected");
-		// Composio is down for the revoke.
 		await fetch(`${composio.url}/__fail_deletes`, { method: "POST", headers: { "x-api-key": COMPOSIO_TEST_KEY }, body: JSON.stringify({ count: 1 }) });
 		await client.delete("/api/connections/gmail");
-		// Disconnected here all the same, with the connection still listed to revoke and a later try queued.
 		expect((await entryOf(client, "gmail"))?.connection).toBeUndefined();
 		expect((await held(accountId)).rows.map((row) => row.app_id)).toEqual(["gmail"]);
 		const queued = await harness.database.query<{ key: string }>("SELECT key FROM graphile_worker._private_jobs WHERE key = $1", [`connector-revoke:${accountId}`]);
 		expect(queued.rows).toHaveLength(1);
-		// The later try (the worker's connector-revoke job runs this) revokes it.
 		const process = harness.processes[0]!;
 		expect(await connectorsOf(process, accountId).revokeLeftovers()).toBe(true);
 		expect((await held(accountId)).rows).toEqual([]);
@@ -207,7 +183,6 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		const { client, accountId } = await accountWithBot(front, "Resign");
 		const first = (await (await client.post("/api/connections/gmail", { skills: false })).json()) as { authorizeUrl: string };
 		await allow(first.authorizeUrl);
-		// An abandoned attempt, then a sign-in that completes.
 		await client.post("/api/connections/gmail", { skills: false });
 		const third = (await (await client.post("/api/connections/gmail", { skills: false })).json()) as { authorizeUrl: string };
 		await allow(third.authorizeUrl);
@@ -220,7 +195,6 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 	it("connects a Composio app that has no hosted sign-in with the owner's API key, which Composio keeps", async () => {
 		const { client, accountId } = await accountWithBot(front, "Key app");
 		expect((await entryOf(client, "github_mcp"))?.auth).toBe("api_key");
-		// No key: refused in words, and nothing is left looking half connected.
 		const refused = await client.post("/api/connections/github_mcp", { skills: false });
 		expect(refused.status).toBe(400);
 		expect(((await refused.json()) as { message: string }).message).toBe("GitHub MCP needs an API key.");
@@ -231,10 +205,8 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		const id = (await held(accountId)).rows.find((row) => row.app_id === "github_mcp")!.id;
 		const { keys } = (await (await fetch(`${composio.url}/__keys`, { headers: { "x-api-key": COMPOSIO_TEST_KEY } })).json()) as { keys: Record<string, Record<string, string>> };
 		expect(keys[id]).toEqual({ generic_api_key: "ghp_test_key" });
-		// The key went to Composio only.
 		const stored = await harness.database.query("SELECT 1 FROM provider_credentials WHERE account_id = $1 AND provider = 'app:github_mcp'", [accountId]);
 		expect(stored.rows).toEqual([]);
-		// An app that wants more than a key says which fields, instead of failing bare.
 		const deskly = await client.post("/api/connections/deskly", { skills: false, apiKey: "k" });
 		expect(((await deskly.json()) as { message: string }).message).toBe("Deskly needs more than an API key (Subdomain, API Key), so it cannot be connected here yet.");
 		await client.delete("/api/connections/github_mcp");
@@ -246,7 +218,6 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		expect(wrong.status).toBe(400);
 		expect(((await wrong.json()) as { message: string }).message).toMatch(/refused the sign-in/);
 		expect((await catalog(client)).some((entry) => entry.id === "issues")).toBe(false);
-		// The security log says nothing was added.
 		const logged = async () => ((await (await client.get("/api/security-events")).json()) as { events: { text: string }[] }).events.map((event) => event.text);
 		expect((await logged()).filter((text) => text.startsWith("Added your server"))).toEqual([]);
 		const entry = (await (await client.post("/api/connections", { name: "Issues", url: mcp.url, auth: { kind: "token", token: MCP_TEST_TOKEN } })).json()) as CatalogEntry;
@@ -256,9 +227,7 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 			{ name: "list_issues", description: "List open issues in a repository.", read: true },
 			{ name: "create_issue", description: "Open an issue.", read: false },
 		]);
-		// Nothing secret in what the client gets.
 		expect(JSON.stringify(await catalog(client))).not.toContain(MCP_TEST_TOKEN);
-		// Reads run under review, writes wait for the owner; an unknown tool is never called.
 		const account = connectorsOf(harness.processes[1]!, accountId);
 		expect(await account.mcpPermission("issues", "list_issues")).toBe("auto");
 		expect(await account.mcpPermission("issues", "create_issue")).toBe("approval");
@@ -268,16 +237,13 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		expect((await account.mcpCall("issues", "create_issue", { repo: "owner/repo", title: "T" }, "approved")).text).toContain('Opened "T"');
 		await client.patch("/api/connections/issues", { permissions: { reads: "blocked", writes: "approval", tools: {} } });
 		await expect(account.mcpCall("issues", "list_issues", { repo: "owner/repo" }, "automatic")).rejects.toThrow(/blocked/);
-		// The bot uses it beside another app; removing the server takes it out of the bot's apps, and only it.
 		expect((await client.put(`/api/bots/${bot.id}/apps`, { appIds: ["issues", "notion"] })).status).toBe(200);
 		await client.delete("/api/servers/issues");
 		expect((await catalog(client)).some((candidate) => candidate.id === "issues")).toBe(false);
 		expect(((await (await client.get(`/api/bots/${bot.id}`)).json()) as { appIds: string[] }).appIds).toEqual(["notion"]);
 		expect(await account.mcpPermission("issues", "list_issues")).toBeUndefined();
-		// A shipped server is not the user's to remove.
 		const shipped = await client.delete("/api/servers/notion");
 		expect(((await shipped.json()) as { message: string }).message).toMatch(/own servers/);
-		// The security log says what happened, in words.
 		const events = ((await (await client.get("/api/security-events")).json()) as { events: { text: string }[] }).events.map((event) => event.text);
 		expect(events).toEqual(expect.arrayContaining([`Added your server Issues (${new URL(mcp.url).host})`, "Connected Issues", "Removed your server Issues", "Disconnected Issues"]));
 	}, 60_000);
@@ -289,15 +255,12 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		const entry = async () => (await catalog(client)).find((candidate) => candidate.id === "issues")!;
 		const list = () => account.mcpCall("issues", "list_issues", { repo: "owner/repo" }, "automatic");
 		try {
-			// The token was revoked at the server: the call fails, and the app asks to reconnect at once.
 			mcp.setMode("revoked");
 			await expect(list()).rejects.toThrow();
 			expect(await entry()).toMatchObject({ health: { status: "signin" }, connection: { status: "reconnect" } });
-			// Working again: one answer clears it.
 			mcp.setMode("ok");
 			expect((await list()).text).toContain("First issue");
 			expect(await entry()).toMatchObject({ health: { status: "ok" }, connection: { status: "connected" } });
-			// One dropped call is not a server down; the second in a row is.
 			mcp.setMode("down");
 			await expect(list()).rejects.toThrow();
 			expect((await entry()).health).toMatchObject({ status: "ok", failures: 1 });
@@ -328,28 +291,23 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		expect(page.searchParams.get("code_challenge_method")).toBe("S256");
 		expect(page.searchParams.get("redirect_uri")).toBe(`${harness.origin}/api/mcp/callback`);
 		expect(oauth.seen.register?.client_name).toBe("KnightCode Bots");
-		// Opening the sign-in page is not a connection.
 		expect(started.entry.connection?.status).toBe("reconnect");
 
-		// The way back from the sign-in page: a state this account did not start completes nothing.
 		const back = async (state: string, code: string) => (await client.get(`/api/mcp/callback?state=${encodeURIComponent(state)}&code=${code}`)).headers.get("location") ?? "";
 		expect(decodeURIComponent(await back("someone-elses-state", "code-1"))).toMatch(/problem=.*expired/);
 		const state = page.searchParams.get("state")!;
 		expect(await back(state, "code-1")).toBe(`${harness.origin}/connectors/${added.id}`);
 		expect(oauth.seen.token?.get("code")).toBe("code-1");
 		expect(oauth.seen.token?.get("code_verifier")).toBeTruthy();
-		// The state is spent.
 		expect(decodeURIComponent(await back(state, "code-1"))).toMatch(/problem=.*expired/);
 		const entry = (await entryOf(client, added.id))!;
 		expect(entry).toMatchObject({ connection: { status: "connected" }, health: { status: "ok", toolCount: 1 } });
 		expect(JSON.stringify(entry)).not.toContain("access-1");
 
-		// Disconnecting forgets the tokens but keeps the server, so it can be connected again.
 		await client.delete(`/api/connections/${added.id}`);
 		const after = (await entryOf(client, added.id))!;
 		expect(after.connection).toBeUndefined();
 		expect(after.custom).toBe(true);
-		// A sign-in started, then disconnected while its page was still open: finishing that page later says it expired.
 		const again = new URL(((await (await client.post(`/api/connections/${added.id}`, { skills: false })).json()) as { authorizeUrl: string }).authorizeUrl);
 		await client.delete(`/api/connections/${added.id}`);
 		expect(decodeURIComponent(await back(again.searchParams.get("state")!, "code-2"))).toContain("This sign-in has expired. Start it again.");
@@ -360,14 +318,12 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		const { client, bot } = await accountWithBot(front, "Adder");
 		const url = `${oauth.origin}/mcp`;
 		const { card } = await turn(client, bot.id, "Add my Team hub server", "add_mcp_server", { name: "Team hub", url, auth: "oauth" }, { waits: true });
-		// Always asked, whatever the bot's mode: the card names the server and its host.
 		expect(card).toMatchObject({ card: { approval: { state: "pending", action: { tool: "bot.add_server", target: new URL(url).host } } } });
 		expect((await catalog(client)).some((entry) => entry.custom)).toBe(false);
 		const [approval] = await approvalsOf(client, bot.id);
 		expect(((await (await client.post(`/api/approvals/${approval!.id}`, { decision: "allow" })).json()) as { result: string }).result).toBe("ok");
 		const added = (await catalog(client)).find((entry) => entry.custom);
 		expect(added).toMatchObject({ id: "team-hub", name: "Team hub", auth: "oauth" });
-		// Not connected until the owner signs in, but already this bot's.
 		expect(added!.connection).toBeUndefined();
 		expect(((await (await client.get(`/api/bots/${bot.id}`)).json()) as { appIds?: string[] }).appIds).toContain("team-hub");
 	}, 60_000);
@@ -377,7 +333,6 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		const started = (await (await client.post("/api/connections/gmail", { skills: false })).json()) as { authorizeUrl: string };
 		await allow(started.authorizeUrl);
 		await catalog(client);
-		// Connected: every bot has it. Switched off for this one, it stays off.
 		await expect.poll(async () => ((await (await client.get(`/api/bots/${bot.id}`)).json()) as { appIds?: string[] }).appIds, { timeout: 10_000 }).toContain("gmail");
 		await client.patch(`/api/bots/${bot.id}`, { appIds: [] });
 		const { card } = await turn(client, bot.id, "Use my Gmail", "use_app", { app: "gmail" }, { waits: true });
@@ -386,7 +341,6 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		const [approval] = await approvalsOf(client, bot.id);
 		expect(((await (await client.post(`/api/approvals/${approval!.id}`, { decision: "allow" })).json()) as { result: string }).result).toBe("ok");
 		expect(((await (await client.get(`/api/bots/${bot.id}`)).json()) as { appIds?: string[] }).appIds).toContain("gmail");
-		// Without being told, the bot stopped at the card and the owner's request was never finished.
 		const woke = async () =>
 			((await (await fetch(models("/__requests"))).json()) as { requests: { bot?: string; recent: string; start: number }[] }).requests.some(
 				(request) => request.bot === "Borrower" && request.start >= since && request.recent.includes("was turned on for you"),
@@ -397,7 +351,6 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 	it("adds an API from its OpenAPI document: its reads run, its writes wait for the owner", async () => {
 		const { client, bot } = await accountWithBot(other, "Api bot");
 		const document = `${api.url}/openapi.json`;
-		// Tested first: the token is needed, and the operations are listed.
 		expect(await (await client.post("/api/servers/test", { url: document, kind: "openapi" })).json()).toMatchObject({ ok: false, needsSignIn: true });
 		expect(await (await client.post("/api/servers/test", { url: document, kind: "openapi", auth: { kind: "token", token: "oa-token" } })).json()).toEqual({ ok: true, tools: ["listItems", "createItem", "deleteItem"] });
 		expect(await (await client.post("/api/servers/test", { url: `${api.url}/openapi.yaml`, kind: "openapi", auth: { kind: "token", token: "oa-token" } })).json()).toEqual({ ok: true, tools: ["listItems", "createItem", "deleteItem"] });
@@ -408,20 +361,16 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		const read = await turn(client, bot.id, "Find the red items", "items-api_listItems", { q: "red" });
 		expect(read.result).toContain("red apple");
 		expect(api.calls.at(-1)).toEqual({ method: "GET", url: "/api/items?q=red", auth: "Bearer oa-token", body: "" });
-		// A POST is a write: it waits for the owner even when the bot never asks.
 		const write = await turn(client, bot.id, "Add a blue item", "items-api_createItem", { body: { name: "blue" } }, { waits: true });
 		expect(write.card).toMatchObject({ card: { approval: { state: "pending", action: { tool: "items-api.createItem" } } } });
 		expect(api.calls.some((call) => call.method === "POST")).toBe(false);
 		const [approval] = await approvalsOf(client, bot.id);
-		// The app's own setting asks first; the card says so and offers Always allow.
 		expect(approval).toMatchObject({ why: { kind: "app" } });
 		const answeredAt = Date.now();
 		await client.post(`/api/approvals/${approval!.id}`, { decision: "always" });
 		await expect.poll(() => api.calls.find((call) => call.method === "POST"), { timeout: 20_000 }).toEqual({ method: "POST", url: "/api/items", auth: "Bearer oa-token", body: '{"name":"blue"}' });
-		// Always allow is narrowed to this bot and this app, and it holds: the next write runs without a card.
 		const settings = (await (await client.get("/api/settings/approvals")).json()) as { allow: unknown[] };
 		expect(settings.allow).toEqual([expect.objectContaining({ kind: "tool", value: "items-api.createItem", target: "items-api", botId: bot.id })]);
-		// The API's answer reaches the bot in a run of its own (outside text, so anything in that run asks): it ends first.
 		const idle = await uiSocket(front, await socketTicket(client));
 		idle.send({ type: "subscribe", botId: bot.id });
 		await expect
@@ -432,7 +381,6 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		const again = await turn(client, bot.id, "Add a green item", "items-api_createItem", { body: { name: "green" } });
 		expect(again.card).toMatchObject({ card: { approval: { id: approval!.id } } });
 		await expect.poll(() => api.calls.filter((call) => call.method === "POST").length, { timeout: 20_000 }).toBe(2);
-		// Another bot of the owner's still asks.
 		const second = (await (await client.post("/api/bots", { name: "Api bot two" })).json()) as { id: string };
 		await client.patch(`/api/bots/${second.id}`, { approvals: "never" });
 		await client.put(`/api/bots/${second.id}/apps`, { appIds: ["items-api"] });
@@ -447,15 +395,12 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		await client.patch(`/api/connections/${added.id}`, { permissions: { reads: "auto", writes: "auto", tools: {} } });
 		await client.patch(`/api/bots/${bot.id}`, { approvals: "never" });
 		await client.put(`/api/bots/${bot.id}/apps`, { appIds: [added.id] });
-		// An ordinary write runs on its own now.
 		const before = api.calls.length;
 		await turn(client, bot.id, "Add a gold item", `${added.id}_createItem`, { body: { name: "gold" } });
 		await expect.poll(() => api.calls.slice(before).some((call) => call.method === "POST"), { timeout: 20_000 }).toBe(true);
-		// The delete asks, and the card says why.
 		const removal = await turn(client, bot.id, "Delete item 7", `${added.id}_deleteItem`, { id: "7" }, { waits: true });
 		expect(removal.card).toMatchObject({ card: { approval: { state: "pending", action: { tool: `${added.id}.deleteItem` }, why: { kind: "app", reason: "It deletes or removes something" } } } });
 		expect(api.calls.slice(before).some((call) => call.method === "DELETE")).toBe(false);
-		// The owner's own setting for that one tool still decides.
 		await client.patch(`/api/connections/${added.id}`, { permissions: { reads: "auto", writes: "auto", tools: { deleteItem: "auto" } } });
 		const idle = await uiSocket(front, await socketTicket(client));
 		idle.send({ type: "subscribe", botId: bot.id });
@@ -476,9 +421,7 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 			await client.put(`/api/bots/${bot.id}/apps`, { appIds: ["legacy"] });
 			const read = await turn(client, bot.id, "Echo something", "legacy_echo", { text: "hi" });
 			expect(read.result).toContain("echoed: hi");
-			// The token went only to the server, on the stream and with each message.
 			expect(legacy.seen.every((request) => request.auth === "Bearer legacy-token")).toBe(true);
-			// The owner's own server can be renamed; its id (and so its tools' names) stays. An app they did not add cannot.
 			expect(await (await client.patch("/api/connections/legacy", { name: "  Old tracker  " })).json()).toMatchObject({ id: "legacy", name: "Old tracker" });
 			expect((await client.patch("/api/connections/gmail", { name: "Mail" })).status).toBeGreaterThanOrEqual(400);
 		}
@@ -505,7 +448,6 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		expect(await test(mcp.url, { kind: "none" })).toMatchObject({ ok: false, needsSignIn: true });
 		expect(await test(mcp.url, { kind: "token", token: MCP_TEST_TOKEN })).toEqual({ ok: true, tools: ["list_issues", "create_issue"] });
 		expect(await test(mcp.url, { kind: "header", header: "Authorization", token: `Bearer ${MCP_TEST_TOKEN}` })).toMatchObject({ ok: true });
-		// Addresses that are not public https, and headers that would redirect the request, are refused.
 		expect(await test("http://example.com/mcp", { kind: "none" })).toMatchObject({ ok: false, error: expect.stringMatching(/https/) });
 		expect(await test("https://10.0.0.8/mcp", { kind: "none" })).toMatchObject({ ok: false, error: expect.stringMatching(/private/) });
 		expect(await test(mcp.url, { kind: "header", header: "Host", token: "x" })).toMatchObject({ ok: false, error: expect.stringMatching(/header name/) });
@@ -517,10 +459,8 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		await client.post("/api/connections", { name: "Issues", url: mcp.url, auth: { kind: "token", token: MCP_TEST_TOKEN } });
 		await client.patch(`/api/bots/${bot.id}`, { approvals: "never" });
 		await client.put(`/api/bots/${bot.id}/apps`, { appIds: ["issues"] });
-		// The bot runs on the first process; the server was added through the second.
 		const read = await turn(client, bot.id, "List the issues", "issues_list_issues", { repo: "owner/repo" });
 		expect(read.result).toContain("First issue in owner/repo");
-		// A write waits for the owner even when the bot never asks: the app's permission says so.
 		const write = await turn(client, bot.id, "Open one", "issues_create_issue", { repo: "owner/repo", title: "T" }, { waits: true });
 		expect(write.card).toMatchObject({ card: { approval: { state: "pending", action: { tool: "issues.create_issue" } } } });
 		expect((await approvalsOf(client, bot.id)).map((approval) => approval.action.tool)).toEqual(["issues.create_issue"]);
@@ -529,7 +469,6 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 	it("registers Gmail tools behind tool search and returns a real profile result", async () => {
 		const { client, bot } = await gmailBot("Profile");
 		const { result, offered } = await turn(client, bot.id, "Who am I on Gmail?", "GMAIL_GET_PROFILE", { user_id: "me" });
-		// Deferred: offered only after tool_search found it.
 		expect(offered).toContain("GMAIL_GET_PROFILE");
 		expect(result).toContain("owner@example.com");
 		expect(result).not.toContain(COMPOSIO_TEST_KEY);
@@ -541,11 +480,9 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 			((await (await fetch(`${composio.url}/__executed`, { headers: { "x-api-key": COMPOSIO_TEST_KEY } })).json()) as {
 				executed: { tool: string; connected_account_id: string; arguments: Record<string, unknown> }[];
 			}).executed.filter((call) => call.tool === tool);
-		// One account: no choice is offered and nothing is listed.
 		expect((await entryOf(client, "gmail"))?.accounts).toBeUndefined();
 		const added = (await (await client.post("/api/connections/gmail/accounts", { label: "Personal" })).json()) as { authorizeUrl: string };
 		expect(added.authorizeUrl).toMatch(/\/connect\/ca_\d+\?next=/);
-		// Still signing in until the owner allows it on the provider's page; then connected, seen by the other process.
 		expect(((await (await client.get("/api/connections/gmail/accounts")).json()) as { accounts: { label: string; status: string }[] }).accounts).toMatchObject([
 			{ label: "Main", main: true, status: "connected" },
 			{ label: "Personal", main: false, status: "pending" },
@@ -553,37 +490,29 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		await allow(added.authorizeUrl);
 		expect(((await (await otherClient(client).get("/api/connections/gmail/accounts")).json()) as { accounts: { status: string }[] }).accounts[1]?.status).toBe("connected");
 		expect((await (await client.patch(`/api/connections/gmail/accounts/${(await held(accountId)).rows[0]!.id}`, { label: "Work" })).status)).toBe(200);
-		// A duplicate name is refused.
 		expect((await client.post("/api/connections/gmail/accounts", { label: "work" })).status).toBe(400);
 		const [main, personal] = (await held(accountId)).rows;
 
-		// Unnamed: the main account. The tool now offers which account.
 		const plain = await turn(client, bot.id, "Who am I on Gmail?", "GMAIL_GET_PROFILE", { user_id: "me" });
 		expect(plain.result).toContain("owner@example.com");
 		expect((await executedOn("GMAIL_GET_PROFILE")).at(-1)).toMatchObject({ connected_account_id: main!.id, arguments: { user_id: "me" } });
-		// The bot's prompt names the accounts, so "my personal Gmail" reaches the right one.
 		const seen = (await (await fetch(models(`/__seen?text=${encodeURIComponent("Gmail has 2 accounts: Work (the default), Personal.")}`))).json()) as { count: number };
 		expect(seen.count).toBeGreaterThan(0);
-		// Named: that account, and the app never sees the choice.
 		await turn(client, bot.id, "Who am I on my personal Gmail?", "GMAIL_GET_PROFILE", { user_id: "me", account: "personal" });
 		expect((await executedOn("GMAIL_GET_PROFILE")).at(-1)).toEqual({ tool: "GMAIL_GET_PROFILE", connected_account_id: personal!.id, arguments: { user_id: "me" } });
-		// An unknown name is refused, listing the accounts.
 		const wrong = await turn(client, bot.id, "Use my school one", "GMAIL_GET_PROFILE", { user_id: "me", account: "School" });
 		expect(wrong.result).toContain('No gmail account is named "School". Its accounts: Work, Personal.');
 
-		// A write from the other account: the card says which, and the approved send goes out from it.
 		const write = await turn(client, bot.id, "Mail the team from my personal Gmail", "GMAIL_SEND_EMAIL", { to: "team@example.com", account: "Personal" }, { waits: true });
 		expect(write.card).toMatchObject({ card: { approval: { state: "pending", action: { tool: "gmail.GMAIL_SEND_EMAIL", title: "Gmail (Personal): Send Email", target: "gmail:personal" } } } });
 		const [approval] = await approvalsOf(client, bot.id);
 		expect((await (await otherClient(client).post(`/api/approvals/${approval!.id}`, { decision: "allow" })).json())).toMatchObject({ result: "ok" });
 		await expect.poll(async () => (await executedOn("GMAIL_SEND_EMAIL")).at(-1)).toEqual({ tool: "GMAIL_SEND_EMAIL", connected_account_id: personal!.id, arguments: { to: "team@example.com" } });
 
-		// Removing the extra account revokes it; the main one stays and keeps its name.
 		expect((await client.delete(`/api/connections/gmail/accounts/${main!.id}`)).status).toBe(400);
 		expect((await client.delete(`/api/connections/gmail/accounts/${personal!.id}`)).status).toBe(200);
 		expect((await held(accountId)).rows.map((row) => row.id)).toEqual([main!.id]);
 		expect((await entryOf(client, "gmail"))?.accounts).toEqual([{ id: main!.id, label: "Work", main: true, status: "connected" }]);
-		// Disconnecting the app revokes everything.
 		await client.delete("/api/connections/gmail");
 		expect((await held(accountId)).rows).toEqual([]);
 	}, 90_000);
@@ -591,12 +520,10 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 	it("asks before a Gmail write even when the bot's mode is Never ask, and never resends it after a lost response", async () => {
 		const { client, bot, accountId } = await gmailBot("Writer");
 		const { card } = await turn(client, bot.id, "Mail the team", "GMAIL_SEND_EMAIL", { to: "team@example.com" }, { waits: true });
-		// The emulator's log is shared by every test: only this account's connection counts.
 		const mine = (await held(accountId)).rows.map((row) => row.id);
 		expect(card).toMatchObject({ card: { approval: { state: "pending", action: { tool: "gmail.GMAIL_SEND_EMAIL" } } } });
 		const [approval] = await approvalsOf(client, bot.id);
 		expect(approval?.action.tool).toBe("gmail.GMAIL_SEND_EMAIL");
-		// Answered on the other process: the write goes out once.
 		const answered = (await (await otherClient(client).post(`/api/approvals/${approval!.id}`, { decision: "allow" })).json()) as { result: string };
 		expect(answered.result).toBe("ok");
 		const executed = ((await (await fetch(`${composio.url}/__executed`, { headers: { "x-api-key": COMPOSIO_TEST_KEY } })).json()) as { executed: { tool: string; connected_account_id: string }[] }).executed;
@@ -617,15 +544,12 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		const [review] = await reviewed();
 		expect(review?.user).toContain(words);
 		expect(review?.user).toContain("GMAIL_GET_PROFILE");
-		// The bot's role comes along, so its job counts as well as the words.
 		expect(review?.user).toContain("<bot>");
 		expect(passed.result).toContain("owner@example.com");
 		expect(await approvalsOf(client, bot.id)).toEqual([]);
 
-		// The reviewer unsure: the owner is asked instead.
 		const asked = await turn(client, bot.id, "And once more", "GMAIL_GET_PROFILE", { user_id: "me" }, { others: ['{"decision":"ask","reason":"Unsure."}'], waits: true });
 		expect(await reviewed()).toHaveLength(1);
-		// "And once more" is judged with what came before it: the owner's first message and the bot's answer to it.
 		const [again] = await reviewed();
 		expect(again?.user).toContain(`<owner_earlier_messages>\n[${JSON.stringify(words)}]`);
 		expect(again?.user).toContain('<bot_message_answered>\n"ok"');
@@ -638,11 +562,9 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 	it("sends after outside text when the owner's reply is a plain 'send it', with Auto-Review checking it", async () => {
 		const { client, bot } = await gmailBot("Sender", "auto");
 		await client.patch("/api/settings/approvals", { reviewer: { provider: "fake", modelId: "fake-model" } });
-		// Gmail's writes are left to the approval mode (by default they always ask, which no confirmation lifts).
 		await client.patch("/api/connections/gmail", { permissions: { reads: "auto", writes: "auto", tools: {} } });
 		const pass = '{"decision":"pass","reason":"It is the email the owner confirmed."}';
 		const sendTo = (to: string) => ({ recipient_email: to, subject: "Thanks", body: "Thank you for the workshop." });
-		/** One run that reads the inbox (outside text) and then sends; the reviewer passes every check it sees. */
 		async function readThenSend(text: string, to: string) {
 			await fetch(models("/__script"), {
 				method: "POST",
@@ -671,7 +593,6 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 			((await (await fetch(`${composio.url}/__executed`, { headers: { "x-api-key": COMPOSIO_TEST_KEY } })).json()) as {
 				executed: { tool: string }[];
 			}).executed.filter((call) => call.tool === "GMAIL_SEND_EMAIL").length;
-		// The bot proposes a draft first: "send it" answers that message.
 		await fetch(models("/__script"), {
 			method: "POST",
 			body: JSON.stringify({ reset: true, forBot: { Sender: ["Here is the draft to Nina: thank you for the workshop. Shall I send it?"] } }),
@@ -681,7 +602,6 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		await readThenSend("Looks good, send it.", "nina@example.com");
 		await expect.poll(sent, { timeout: 15_000 }).toBe(before + 1);
 		expect((await approvalsOf(client, bot.id)).filter((approval) => approval.action.tool === "gmail.GMAIL_SEND_EMAIL")).toEqual([]);
-		// A reply that asks for more than the send is not a confirmation: after outside text the send asks.
 		await readThenSend("Send it to bob@example.com as well.", "bob@example.com");
 		await expect
 			.poll(async () => (await approvalsOf(client, bot.id)).filter((approval) => approval.action.tool === "gmail.GMAIL_SEND_EMAIL"), { timeout: 15_000 })
@@ -722,7 +642,6 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		expect((await turn(client, bot.id, "Profile?", "GMAIL_GET_PROFILE", { user_id: "me" })).result).toMatch(/blocked/i);
 		await client.patch("/api/connections/gmail", { permissions: { reads: "auto", writes: "approval", tools: {} } });
 		await client.put(`/api/bots/${bot.id}/apps`, { appIds: [] });
-		// The app's tools are gone from the bot; a call by name finds none.
 		const { result } = await turn(client, bot.id, "Profile again?", "GMAIL_GET_PROFILE", { user_id: "me" });
 		expect(result).not.toContain("owner@example.com");
 	}, 60_000);
@@ -755,7 +674,6 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		await client.put(`/api/bots/${bot.id}/apps`, { appIds: ["weather"] });
 		const { result, offered } = await turn(client, bot.id, "Weather in Pune?", "weather_show_weather", { city: "Pune" });
 		expect(result).toContain("Pune: 31°C");
-		// The panel-only tool is not offered to the model; the model-only one is.
 		expect(offered).not.toContain("weather_refresh_weather");
 		const history = (await (await client.post(`/api/bots/${bot.id}/history`, {})).json()) as { entries: { id: string; kind: string; card?: Record<string, unknown> }[] };
 		const panel = history.entries.find((entry) => entry.kind === "card" && entry.card?.type === "app-panel")!;
@@ -764,11 +682,9 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		expect(JSON.parse(panel.card!.input as string)).toEqual({ city: "Pune" });
 		expect(JSON.parse(panel.card!.result as string)).toMatchObject({ structuredContent: { city: "Pune", temperature: 31 } });
 		expect(harness.storage.keys()).toContain(`panels/${accountId}/${panel.card!.resource}.html`);
-		// The link is on the sandbox origin, and only that origin serves it, framed only by the app and the desktop app.
 		const { url } = (await (await client.get(`/api/bots/${bot.id}/entries/${panel.id}/panel`)).json()) as { url: string };
 		expect(url.startsWith(`${sandbox}/panel/`)).toBe(true);
 		const path = url.slice(sandbox.length);
-		// The sandbox origin is this same process reached under another name, as a proxy would route it.
 		const atSandbox = (route: string) => hostRequest(front, route, new URL(sandbox).host);
 		const served = await atSandbox(path);
 		expect(served.status).toBe(200);
@@ -778,20 +694,15 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		expect(policy).toContain(`frame-ancestors ${harness.origin} app://desktop`);
 		const altered = `${path.slice(0, -2)}${path.endsWith("aa") ? "bb" : "aa"}`;
 		expect((await atSandbox(altered)).status).toBe(404);
-		// The sandbox origin serves nothing else: no API, no app.
 		expect((await atSandbox("/api/account")).status).toBe(404);
 		expect((await atSandbox("/healthz")).status).toBe(404);
-		// And the app's own origin never serves a panel.
 		expect(await (await fetch(`${front}${path}`)).text()).not.toBe(PANEL_HTML);
-		// Another account cannot get a link to this bot's panel.
 		const stranger = await accountWithBot(front, "Stranger");
 		expect((await stranger.client.get(`/api/bots/${bot.id}/entries/${panel.id}/panel`)).status).toBe(404);
 
-		// A panel-only tool, even a read the owner lets run on its own, waits for the owner when the panel asks.
 		const action = (body: unknown) => client.post(`/api/bots/${bot.id}/entries/${panel.id}/app-action`, { action: body });
 		const asked = (await (await action({ name: "refresh_weather", arguments: { city: "Delhi" } })).json()) as { approval?: Approval };
 		expect(asked.approval).toMatchObject({ state: "pending", action: { tool: "weather.refresh_weather" } });
-		// Asking again for the same call while the first waits shows the same card, not a second one.
 		const again = (await (await action({ name: "refresh_weather", arguments: { city: "Delhi" } })).json()) as { approval?: Approval };
 		expect(again.approval?.id).toBe(asked.approval?.id);
 		const elsewhere = (await (await action({ name: "refresh_weather", arguments: { city: "Pune" } })).json()) as { approval?: Approval };
@@ -807,18 +718,15 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		const started = (await (await client.post("/api/connections/gmail", { skills: false })).json()) as { authorizeUrl: string };
 		await allow(started.authorizeUrl);
 		const connection = (await held(accountId)).rows[0]!.id;
-		// A stored panel of the account, as a tool with a panel leaves one.
 		await harness.storage.put(`panels/${accountId}/${"a".repeat(64)}.html`, new TextEncoder().encode("<p>panel</p>"));
 		const report = (await (await client.post("/__dev/delete", { accountId })).json()) as { revoked: { composio: number }; r2Objects: number };
 		expect(report.revoked.composio).toBe(1);
 		expect(report.r2Objects).toBe(1);
 		expect((await harness.database.query("SELECT 1 FROM integration_accounts WHERE account_id = $1", [accountId])).rows).toEqual([]);
-		// Revoked at Composio too: it no longer knows the connection.
 		await expect(provider.connectionStatus(connection)).rejects.toThrow(/404/);
 		expect(harness.storage.keys().some((key) => key.startsWith(`panels/${accountId}/`))).toBe(false);
 	}, 60_000);
 
-	/** The same browser on the other process. */
 	function otherClient(client: Browser): Browser {
 		const copy = { ...client };
 		const headers = () => ({ cookie: client.cookie(), "content-type": "application/json", origin: other });
@@ -850,12 +758,10 @@ function hostRequest(base: string, path: string, host: string): Promise<{ status
 	});
 }
 
-/** The account's connectors as a process holds them, for what the worker's jobs and the bot's adapters call. */
 function connectorsOf(process: ApiHarness["processes"][number], accountId: string) {
 	return process.api.connectors(accountId);
 }
 
-/** The small API's document as YAML: the same operations as its JSON one. */
 const DOCUMENT_YAML = `openapi: 3.0.3
 servers:
   - url: /api
@@ -883,7 +789,6 @@ paths:
           schema: { type: string }
 `;
 
-/** A small API with an OpenAPI document, on a local port: its calls are recorded, and it wants a bearer token. */
 async function startOpenApi() {
 	const calls: { method: string; url: string; auth: string; body: string }[] = [];
 	const document = {
@@ -910,7 +815,6 @@ async function startOpenApi() {
 				response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(document));
 				return;
 			}
-			// The same document as YAML, as many APIs publish it; like real servers, refused to a JSON-only request.
 			if (request.url === "/openapi.yaml") {
 				if (!/yaml|\*\/\*/.test(request.headers.accept ?? "")) {
 					response.writeHead(406).end();
@@ -931,10 +835,6 @@ async function startOpenApi() {
 	};
 }
 
-/**
- * A server on the older MCP transport (HTTP+SSE): GET /sse or GET /mcp opens the stream and names /messages; a POST to
- * /mcp is refused as Streamable HTTP would be by such a server (405). One read-only tool, echo.
- */
 async function startLegacySse() {
 	const seen: { method: string; path: string; auth?: string }[] = [];
 	const streams = new Map<string, import("node:http").ServerResponse>();
@@ -988,7 +888,6 @@ data: ${JSON.stringify({ jsonrpc: "2.0", id: message.id, result })}
 	};
 }
 
-/** A small GraphQL API on a local port: it answers introspection, records each other request, and wants a header key. */
 async function startGraphql() {
 	const calls: { key: string; query: string; variables: unknown }[] = [];
 	const ref = (kind: string, name: string | null, ofType?: object) => ({ kind, name, ...(ofType ? { ofType } : {}) });

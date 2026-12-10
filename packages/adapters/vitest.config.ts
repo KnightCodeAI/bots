@@ -4,7 +4,6 @@ export default defineConfig({
 	test: {
 		environment: "node",
 		include: ["test/**/*.test.ts"],
-		// Each file creates and migrates a database of its own, which takes a few seconds.
 		hookTimeout: 120_000,
 		testTimeout: 30_000,
 	},

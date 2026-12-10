@@ -36,7 +36,6 @@ async function hkdf(
 	return new Uint8Array(await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt, info }, key, bytes * 8));
 }
 
-/** The aes128gcm body for one subscription (a single record). */
 export async function encryptPayload(
 	subscription: PushSubscription,
 	plaintext: Uint8Array,
@@ -66,7 +65,6 @@ export async function encryptPayload(
 	return concat(header, asPublic, sealed);
 }
 
-/** The VAPID Authorization header for `endpoint`'s push service, good for twelve hours. */
 export async function vapidHeader(
 	endpoint: string,
 	keys: { publicKey: string; privateKey: string; subject: string },
@@ -90,12 +88,10 @@ export async function vapidHeader(
 }
 
 let transport: typeof fetch = (input, init) => fetch(input, init);
-/** Tests only: where push requests go (`undefined` restores the network). */
 export function setPushTransport(next: typeof fetch | undefined): void {
 	transport = next ?? ((input, init) => fetch(input, init));
 }
 
-/** Sends one push; "gone" when the push service no longer knows the subscription. */
 export async function sendPush(
 	subscription: PushSubscription,
 	payload: PushPayload,

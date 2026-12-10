@@ -1,10 +1,8 @@
-// Routes: channels and billing.
 import { BillingSchema, ChannelLinkSchema, ChannelsSchema, ChatAppIdSchema } from "../entities.ts";
 import { Id, None, Obj, Ok, Opt, Url, route } from "./define.ts";
 import { Type } from "typebox";
 
 export const CHANNEL_ROUTES = [
-	// Channels
 	route("getChannels", "GET", "/api/channels", None, ChannelsSchema),
 	route(
 		"createTelegramCode",
@@ -58,7 +56,6 @@ export const CHANNEL_ROUTES = [
 	),
 	route("deleteChannelLink", "DELETE", "/api/channels/links/:id", Obj({ id: Id }), Ok),
 
-	// Billing
 	route("getBilling", "GET", "/api/billing", None, BillingSchema),
 	route("subscribe", "POST", "/api/billing/subscribe", None, Url),
 	route("cancelSubscription", "POST", "/api/billing/cancel", None, BillingSchema),

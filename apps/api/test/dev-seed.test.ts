@@ -1,6 +1,3 @@
-// `/__dev/seed` (development and the browser tests only, against BOTS_TEST_DATABASE_URL): the fake's seed world loads
-// into a fresh account, the API shows it as the fake does, and after the account is deleted the next account loads the
-// same world (bot ids are global), as the real-backend browser suite does for every test.
 import { testServerUrl } from "@bots/db/testing";
 import { defaultSeed, type FakeSeed } from "@bots/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -19,7 +16,6 @@ describe.skipIf(!testServerUrl)("dev seed", () => {
 		await harness?.close();
 	});
 
-	/** A fresh dev account: its session cookie and id. */
 	async function devAccount(): Promise<{ cookie: string; accountId: string }> {
 		const response = await fetch(`${base}/__dev/session`, { method: "POST", headers: { origin: base }, body: JSON.stringify({ name: "Raghav" }) });
 		const cookie = response.headers.get("set-cookie")!.split(";")[0]!;

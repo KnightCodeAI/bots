@@ -1,4 +1,3 @@
-// Accounts and the identities that sign into them. One workspace per account in the MVP.
 import type { Sql } from "@bots/ports";
 
 export interface AccountRef {
@@ -6,17 +5,14 @@ export interface AccountRef {
 	workspaceId: string;
 }
 
-/** Who may make a new account (SIGNUPS, OWNER_EMAIL): anyone, or on a personal install only the owner's address. */
 export type Signups = { open: true } | { open: false; ownerEmail?: string };
 
-/** Sign-in by someone with no account, on an install whose sign-ups are closed. */
 export class SignupsClosed extends Error {
 	constructor() {
 		super("sign-ups are closed");
 	}
 }
 
-/** Whether `email` may sign in: it has an account already, or sign-ups are open, or it is the owner's. */
 export async function maySignIn(sql: Sql, signups: Signups, email: string): Promise<boolean> {
 	if (signups.open || email === signups.ownerEmail) return true;
 	const { rows } = await sql.query(
@@ -26,7 +22,6 @@ export async function maySignIn(sql: Sql, signups: Signups, email: string): Prom
 	return rows.length > 0;
 }
 
-/** A new account with its workspace. */
 export async function createAccount(sql: Sql, profile: { email?: string; name?: string }): Promise<AccountRef> {
 	const accountId = `acc_${crypto.randomUUID()}`;
 	const workspaceId = `ws_${crypto.randomUUID()}`;
@@ -48,12 +43,6 @@ export async function accountById(sql: Sql, accountId: string): Promise<AccountR
 	return rows[0] ? { accountId: rows[0].id, workspaceId: rows[0].workspace_id } : undefined;
 }
 
-/**
- * The account an identity signs into, creating one on first sign-in. A verified email the provider vouches for joins
- * an existing account with that email; an unverified one never does, so no one can claim another person's account by
- * registering their address somewhere that does not check it. With sign-ups closed, only the owner's verified address
- * makes a new account; anyone else without one gets `SignupsClosed`. Runs in the system scope: no account is known yet.
- */
 export async function accountForIdentity(
 	sql: Sql,
 	identity: { provider: string; subject: string; email?: string; emailVerified: boolean; name?: string },
@@ -81,10 +70,6 @@ export async function accountForIdentity(
 	return { ...account, created: !byEmail };
 }
 
-/**
- * Adds a sign-in to `accountId`, as the signed-in owner asked from account settings, whatever its email.
- * "elsewhere" when that sign-in already opens another account (it is never moved), "already" when it opens this one.
- */
 export async function linkIdentity(
 	sql: Sql,
 	accountId: string,
@@ -102,13 +87,11 @@ export async function linkIdentity(
 	return "linked";
 }
 
-/** The account's handle, if it has chosen one. */
 export async function handleOf(sql: Sql, accountId: string): Promise<string | undefined> {
 	const { rows } = await sql.query<{ handle: string }>("SELECT handle FROM handles WHERE account_id = $1", [accountId]);
 	return rows[0]?.handle;
 }
 
-/** Whether the account was deleted for good (every job checks before it recreates anything). */
 export async function isDeleted(sql: Sql, accountId: string): Promise<boolean> {
 	const { rows } = await sql.query("SELECT 1 FROM deleted_accounts WHERE account_id = $1", [accountId]);
 	return rows.length > 0;

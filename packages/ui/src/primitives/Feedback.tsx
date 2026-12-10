@@ -1,9 +1,6 @@
-// Feedback pieces: a progress bar, the status badge (pending ring, spinner, tick), alerts, empty states, the skeleton
-// hand-over and a value that rolls when it changes.
 import type { ReactNode } from "react";
 import { cx } from "./cx.ts";
 
-/** A determinate bar from 0 to 100. */
 export function Progress({ value, label, className }: { value: number; label: string; className?: string }) {
 	const v = Math.min(100, Math.max(0, value));
 	return (
@@ -22,11 +19,6 @@ export function Progress({ value, label, className }: { value: number; label: st
 
 export type BadgeState = "pending" | "loading" | "done";
 
-/**
- * A round status mark: a dashed ring while pending, a spinning arc while loading, and on done the arc fades as a
- * filled disc pops in and its tick draws. `label` names it for assistive tech; leave it out when text beside it says
- * the same.
- */
 export function StatusBadge({ state, size = 16, label }: { state: BadgeState; size?: number; label?: string }) {
 	return (
 		<span
@@ -52,14 +44,12 @@ export function StatusBadge({ state, size = 16, label }: { state: BadgeState; si
 	);
 }
 
-/** A spinner on its own. */
 export function Spinner({ size = 16, label = "Loading" }: { size?: number; label?: string }) {
 	return <StatusBadge state="loading" size={size} label={label} />;
 }
 
 export type AlertTone = "neutral" | "accent" | "danger";
 
-/** A tinted notice with an icon tile, a title and a line of detail. */
 export function Alert({
 	tone = "neutral",
 	icon,
@@ -84,7 +74,6 @@ export function Alert({
 	);
 }
 
-/** An empty state: icon tile, title, one line of help and an optional action. */
 export function Empty({
 	icon,
 	title,
@@ -108,7 +97,6 @@ export function Empty({
 	);
 }
 
-/** Shows `skeleton` until `loaded`, then cross-fades to the content through a 2px blur over 400ms. */
 export function SkeletonReveal({
 	loaded,
 	skeleton,
@@ -132,7 +120,6 @@ export function SkeletonReveal({
 	);
 }
 
-/** Text that rolls up into place whenever it changes, such as a count. */
 export function TextSwap({ children, className }: { children: string | number; className?: string }) {
 	return (
 		<span className={cx("kb-swap", className)}>

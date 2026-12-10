@@ -1,17 +1,13 @@
-// An on/off switch.
 import { Switch } from "radix-ui";
 
 export interface ToggleProps {
 	checked: boolean;
 	onCheckedChange: (checked: boolean) => void;
-	/** The accessible name. */
 	label: string;
 	disabled?: boolean;
-	/** For screenshot comparisons. */
 	dataRef?: string;
 }
 
-/** A 32 x 20 switch whose thumb slides on the measured timing. */
 export function Toggle({ checked, onCheckedChange, label, disabled, dataRef }: ToggleProps) {
 	return (
 		<Switch.Root

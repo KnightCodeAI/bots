@@ -1,6 +1,3 @@
-// Pages, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL): the store's versions and who may edit, the
-// Library's pin, delete and share link (and the shared page's address), the bot's save_page and read_page, a widget
-// refreshed by its routine's run, a button's app action, and the Markdown export.
 import { ComposioClient } from "@bots/adapters/providers/integration/composio";
 import { PageStore } from "@bots/core/pages";
 import { hostEntries } from "@bots/core/threads";
@@ -34,7 +31,6 @@ describe.skipIf(!testServerUrl)("pages", () => {
 	});
 
 	const script = (body: unknown) => fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify(body) });
-	/** A signed-in account with a bot the fake model answers by name. */
 	const owner = async (name: string) => {
 		await script({ byBot: { [name]: "ok" } });
 		return accountWithBot(front, name);
@@ -49,7 +45,6 @@ describe.skipIf(!testServerUrl)("pages", () => {
 		const edited = await inPages(accountId, (pages) => pages.update(page.id, { kind: "bot", botId: "b1" }, { blocks: [{ type: "text", id: "t1", text: "Final" }] }));
 		expect(edited.version).toBe(2);
 		await expect(inPages(accountId, (pages) => pages.update(page.id, { kind: "bot", botId: "b2" }, { title: "Mine now" }))).rejects.toThrow(/only pages it created/);
-		// The user edits any page; a stale base version is refused.
 		expect((await json<Page>(await client.patch(`/api/pages/${page.id}`, { title: "Weekly report (user)", baseVersion: 2 }))).version).toBe(3);
 		expect(await json(await client.patch(`/api/pages/${page.id}`, { title: "x", baseVersion: 2 }))).toMatchObject({ status: 400, message: expect.stringMatching(/changed since/) });
 		expect((await json<{ versions: { version: number; author: string }[] }>(await client.get(`/api/pages/${page.id}/versions`))).versions.map((v) => [v.version, v.author])).toEqual([
@@ -58,11 +53,9 @@ describe.skipIf(!testServerUrl)("pages", () => {
 			[1, "b1"],
 		]);
 		expect(await inPages(accountId, (pages) => pages.markdown(page.id))).toContain("# Weekly report (user)");
-		// An old version reads back whole, and restoring it is a new version.
 		expect((await json<Page>(await client.get(`/api/pages/${page.id}/versions/1`))).blocks).toEqual([{ type: "text", id: "t1", text: "Draft" }]);
 		const restored = await json<Page>(await client.post(`/api/pages/${page.id}/versions/1/restore`, {}));
 		expect(restored).toMatchObject({ version: 4, title: "Weekly report", blocks: [{ type: "text", id: "t1", text: "Draft" }] });
-		// Another account sees none of it.
 		const stranger = await accountWithBot(front, "Stranger");
 		expect((await stranger.client.get(`/api/pages/${page.id}`)).status).toBe(404);
 		expect((await json<{ pages: PageSummary[] }>(await stranger.client.post("/api/pages", {}))).pages).toEqual([]);
@@ -75,7 +68,6 @@ describe.skipIf(!testServerUrl)("pages", () => {
 		);
 		const shared = await json<{ access: string; url: string }>(await client.put(`/api/pages/${page.id}/share`, { access: "link" }));
 		expect(shared).toMatchObject({ access: "link", url: expect.stringMatching(/\/p\/[A-Za-z0-9_-]{16,64}$/) });
-		// Sharing again keeps the same link.
 		expect((await json<{ url: string }>(await client.put(`/api/pages/${page.id}/share`, { access: "link" }))).url).toBe(shared.url);
 		const token = shared.url.slice(shared.url.lastIndexOf("/p/") + 3);
 		const opened = await fetch(`${front}/p/${token}`);
@@ -85,14 +77,12 @@ describe.skipIf(!testServerUrl)("pages", () => {
 		expect(body).toContain("<title>Weekly report</title>");
 		expect(body).toContain("<h1>Numbers</h1>");
 		await client.put(`/api/pages/${page.id}/pin`, { pinned: true });
-		// Pinning is not an edit: the version stays.
 		expect(await json(await client.get(`/api/pages/${page.id}`))).toMatchObject({ pinned: true, version: 1 });
 		await client.delete(`/api/pages/${page.id}`);
 		expect((await client.get(`/api/pages/${page.id}`)).status).toBe(404);
 		expect((await harness.database.query("SELECT 1 FROM shared_pages WHERE page_id = $1", [page.id])).rowCount).toBe(0);
 		expect((await fetch(`${front}/p/${token}`)).status).toBe(404);
 		expect((await client.delete(`/api/pages/${page.id}`)).status).toBe(404);
-		// A private page has no link.
 		const other = await inPages(accountId, (pages) => pages.create("b1", "Private", [{ type: "text", id: "t", text: "x" }], "b1"));
 		await client.put(`/api/pages/${other.id}/share`, { access: "link" });
 		expect(await json(await client.put(`/api/pages/${other.id}/share`, { access: "private" }))).toMatchObject({ access: "private" });
@@ -118,12 +108,10 @@ describe.skipIf(!testServerUrl)("pages", () => {
 		await expect.poll(async () => (await pages()).map((page) => page.title), { timeout: 20_000 }).toEqual(["Sales"]);
 		const [summary] = await pages();
 		expect(summary).toMatchObject({ icon: "📈", ownerBotId: bot.id });
-		// The data the model sent as JSON text is stored as an object.
 		expect((await json<Page>(await client.get(`/api/pages/${summary!.id}`))).blocks).toEqual([{ type: "html", id: "page", html: "<h1>Sales</h1><p>Up 3%</p>", data: { total: 42 } }]);
 		const cards = async () =>
 			(await scopedDatabase(pool).account(accountId, (sql) => hostEntries(sql, bot.id))).flatMap((entry) => (entry.kind === "card" && entry.card.type === "page" ? [entry.card] : []));
 		expect(await cards()).toEqual([{ type: "page", pageId: summary!.id, title: "Sales", icon: "📈", version: 1 }]);
-		// read_page listed the bot's own pages to the model.
 		const seen = async () => ((await (await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__seen?text=${encodeURIComponent(summary!.id)}`)).json()) as { count: number }).count;
 		await expect.poll(seen, { timeout: 20_000 }).toBeGreaterThan(0);
 		const exported = await json<{ fileId: string }>(await client.post(`/api/pages/${summary!.id}/export`, { format: "markdown" }));
@@ -140,14 +128,12 @@ describe.skipIf(!testServerUrl)("pages", () => {
 		const button = { type: "button", id: "b1", label: "Run it", action: { kind: "routine", routineId: routine.id } };
 		const page = await inPages(accountId, (pages) => pages.create(bot.id, "Growth", [widget, button], bot.id));
 		await script({ forBot: { Grower: [JSON.stringify(spec)] } });
-		// The page's button runs the routine, as the owner's run.
 		const pressed = await json<{ runId: string }>(await client.post(`/api/pages/${page.id}/buttons/b1`, {}));
 		expect(pressed.runId).toEqual(expect.any(String));
 		const chart = async () => (await json<Page>(await client.get(`/api/pages/${page.id}`))).blocks[0] as { data?: unknown };
 		await expect.poll(async () => (await chart()).data, { timeout: 20_000 }).toEqual(spec);
 		expect((await json<{ runs: Run[] }>(await client.post("/api/runs", { routineId: routine.id }))).runs).toHaveLength(1);
 
-		// A button running a Composio-backed app's action: asked first, run once allowed.
 		const started = await json<{ authorizeUrl: string }>(await client.post("/api/connections/gmail", { skills: false }));
 		await fetch(`${started.authorizeUrl}&allow=1`, { redirect: "manual" });
 		await client.post("/api/catalog", {});
@@ -163,7 +149,6 @@ describe.skipIf(!testServerUrl)("pages", () => {
 		await expect
 			.poll(async () => (await executed()).filter((call) => call.tool === "GMAIL_SEND_EMAIL"), { timeout: 20_000 })
 			.toEqual([{ tool: "GMAIL_SEND_EMAIL", connected_account_id: expect.any(String), arguments: { to: "team@example.com" } }]);
-		// A block that is not a button, and a routine of another bot, are refused.
 		expect((await client.post(`/api/pages/${page.id}/buttons/w1`, {})).status).toBe(404);
 		const other = await json<{ id: string }>(await client.post("/api/bots", { name: "Other" }));
 		const theirs = await json<Routine>(await client.post("/api/routines", { botId: other.id, name: "Theirs", prompt: "x", triggers: [], grant, active: true }));

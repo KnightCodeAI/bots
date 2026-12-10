@@ -1,4 +1,3 @@
-// Routes: conversations, files and approvals; voice and live calls; large uploads; memory; the computer.
 import {
 	ApprovalSchema,
 	BotSchema,
@@ -16,12 +15,10 @@ import { Id, None, Obj, Ok, Opt, SkillFields, SpeechProviderSchema, Url, route }
 import { Type } from "typebox";
 
 export const CONVERSATION_ROUTES = [
-	// Conversations, files, approvals
 	route(
 		"getHistory",
 		"POST",
 		"/api/bots/:botId/history",
-		// With a routine: only its conversation (its runs and what was said in it).
 		Obj({ botId: Id, before: Opt(Id), limit: Opt(Type.Number()), routineId: Opt(Id) }),
 		ConversationViewSchema,
 	),
@@ -132,8 +129,6 @@ export const CONVERSATION_ROUTES = [
 			site: Opt(Type.String()),
 		}),
 	),
-	// Voice: whether the account can be heard (an OpenAI, Groq or OpenRouter key) and can hear its bots (an OpenAI
-	// key), one spoken clip's words, and a reply as speech (MP3, base64; none when nothing in it is worth saying).
 	route(
 		"voiceStatus",
 		"GET",
@@ -189,8 +184,6 @@ export const CONVERSATION_ROUTES = [
 		}),
 		Obj({ /** Base64 audio (MP3, or WAV from Gemini). */ audio: Opt(Type.String()), mime: Opt(Type.String()) }),
 	),
-	// A live call: the browser's WebRTC offer goes in, the session's answer comes back; the owner's OpenAI key stays on
-	// the server, which hands what the owner says to the bot and its answers to the voice.
 	route(
 		"startLiveCall",
 		"POST",
@@ -233,8 +226,6 @@ export const CONVERSATION_ROUTES = [
 		}),
 		FileRefSchema,
 	),
-	// A large file in parts: start with its size, send each part (base64, `partBytes` long but the last), then finish.
-	// A part sent again replaces it, so a failed one is simply sent again.
 	route(
 		"startUpload",
 		"POST",
@@ -252,7 +243,7 @@ export const CONVERSATION_ROUTES = [
 		"uploadPart",
 		"POST",
 		"/api/uploads/:id/part",
-		Obj({ id: Id, index: Type.Integer({ minimum: 0 }), /** Base64 part content. */ data: Type.String() }),
+		Obj({ id: Id, index: Type.Integer({ minimum: 0 }), data: Type.String() }),
 		Obj({ ok: Type.Boolean() }),
 	),
 	route("finishUpload", "POST", "/api/uploads/:id/finish", Obj({ id: Id }), FileRefSchema),
@@ -299,7 +290,6 @@ export const CONVERSATION_ROUTES = [
 		}),
 	),
 
-	// Memory
 	route("listNotes", "GET", "/api/bots/:botId/notes", Obj({ botId: Id }), Obj({ notes: Type.Array(NoteSchema) })),
 	route("getNote", "GET", "/api/bots/:botId/notes/:name", Obj({ botId: Id, name: Id }), NoteSchema),
 	route("deleteNote", "DELETE", "/api/bots/:botId/notes/:name", Obj({ botId: Id, name: Id }), Ok),
@@ -337,8 +327,6 @@ export const CONVERSATION_ROUTES = [
 	),
 	route("deleteOpenWork", "DELETE", "/api/bots/:botId/open-work/:id", Obj({ botId: Id, id: Id }), Ok),
 
-	// The computer
-	/** The shared computer; with `botId`, the computer that bot runs on (its own, when it has one). */
 	route("getComputer", "POST", "/api/computer", Obj({ botId: Opt(Id) }), ComputerStateSchema),
 	route(
 		"getScreen",

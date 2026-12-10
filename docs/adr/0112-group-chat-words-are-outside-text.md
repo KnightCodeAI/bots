@@ -1,0 +1,23 @@
+# 0112. In a group chat only the owner's own messages are the owner's words; the rest is outside text
+
+- Status: accepted
+- Code: `packages/core/src/channels/inbound.ts` (`telegramMessages`, `slackChannelPost`), `packages/core/src/channels/chat-apps.ts` (`chatAppMessages`, `ChatAppMessage.directChat`)
+
+## Context
+
+A linked group chat (Telegram group, Slack channel, Discord server channel, WhatsApp group) carries messages from many
+people and other bots. Instructions from them must not be treated as the owner's, and two bots listening in one
+channel could answer each other forever.
+
+## Decision
+
+A message is the owner's words only when its sender is provably the owner: in Telegram, the sender's id matches the
+owner's linked private chat (a private chat's id is the user's id; group ids are negative); in other chat apps, the
+sender's own direct chat (`directChat`, e.g. Discord `dm:<user>`) is linked to the same account; in Slack, the sender
+is the user who installed the app. Everything else is outside text. Groups start in "Mentions only" and the bots
+answer only when named unless the owner chose Listen. Other bots' posts reach a bot only when they name it.
+
+## Consequences
+
+People in a shared room cannot issue owner-level instructions, and bot-to-bot loops in a channel stop. Treating any
+group message as the owner's would hand the owner's powers to everyone in the room.

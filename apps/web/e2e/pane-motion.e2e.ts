@@ -1,4 +1,3 @@
-// The right pane slides as one surface: its contents must not reflow with its animated outer width.
 import { expect, test } from "./fixtures.ts";
 
 for (const pane of [

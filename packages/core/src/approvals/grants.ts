@@ -1,18 +1,11 @@
-// Standing grants: what a routine may do when outside text starts or enters its run. Only the owner sets one; outside
-// text never creates or widens it.
 import type { Grant } from "@bots/protocol";
 import type { ActionIntent } from "../actions/actions.ts";
 
-/**
- * A target pattern: exact, or a prefix ending in "*" ("owner/*"). Case does not matter: repositories and email
- * addresses are case-insensitive, and the owner types "Owner/Repo" where a tool records "owner/repo".
- */
 const matches = (pattern: string, target: string) => {
 	const [p, t] = [pattern.trim().toLowerCase(), target.toLowerCase()];
 	return p.endsWith("*") ? t.startsWith(p.slice(0, -1)) : p === t;
 };
 
-/** Whether `intent` fits the grant's actions, targets and limits, given what was already used today and in this run. */
 export function withinGrant(
 	grant: Grant,
 	intent: ActionIntent,

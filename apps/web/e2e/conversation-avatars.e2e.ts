@@ -1,4 +1,3 @@
-// Group avatars include the owner; normal one-to-one chats show only the bot.
 import { defaultSeed, type FakeSeed } from "@bots/protocol";
 import { expect, REAL, test } from "./fixtures.ts";
 
@@ -8,7 +7,6 @@ function avatarWorld(seed: FakeSeed) {
 			...seed.groups[0]!,
 			id: `avatars-${count}`,
 			name: `Avatar layout ${count}`,
-			// A group can have only one drawable member when another bot is archived.
 			memberIds: count === 1 ? [seed.bots[0]!.id, "avatars-archived"] : seed.bots.slice(0, count).map((bot) => bot.id),
 		});
 	}
@@ -72,7 +70,6 @@ test("profile and bots use diagonal, triangle and square layouts without overflo
 
 	for (const count of [1, 2, 3, 4, 7]) {
 		await sidebar.locator(`a[href="/groups/avatars-${count}"]`).click();
-		// A group opens with its details closed (2026-11-13).
 		await page.getByRole("button", { name: "View group details" }).click();
 		const avatar = page.getByRole("complementary", { name: "Group details" }).locator(".kb-group-avatar");
 		await expect(avatar.locator(".kb-group-avatar__profile")).toHaveText("R");
@@ -82,7 +79,6 @@ test("profile and bots use diagonal, triangle and square layouts without overflo
 			"aria-label", `Avatar layout ${count}, group of ${count === 1 ? 2 : count} bots`,
 		);
 	}
-	// The header draws the same cluster (measured in the reference): the owner and three faces, no count.
 	const header = page.locator("header .kb-group-avatar");
 	await expect(header.locator(".kb-group-avatar__profile")).toHaveText("R");
 	await expect(header.locator("[data-avatar]")).toHaveCount(3);
@@ -90,7 +86,6 @@ test("profile and bots use diagonal, triangle and square layouts without overflo
 });
 
 test("normal one-to-one chats show only a full-size bot avatar", async ({ page }) => {
-	// A bot that is not pinned: a pinned one is a larger tile in the pins rail (2026-11-28).
 	await page.goto("/bots/inbox");
 	const row = page.getByRole("navigation", { name: "Bots", exact: true }).locator('a[href="/bots/inbox"]');
 	await expect(row.locator("[data-avatar]")).toHaveCount(1);

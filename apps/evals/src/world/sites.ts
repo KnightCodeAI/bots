@@ -1,6 +1,3 @@
-// A scenario's websites: made-up hosts served from this process. The bot reaches them as it reaches the web, its
-// web_fetch through the stack's web transport and its computer's Chrome through the fixture proxy, and every request
-// is kept as a visit a check can read.
 import { randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -8,7 +5,6 @@ import { resolveOverHttps } from "@bots/core/web";
 
 export interface Visit {
 	host: string;
-	/** `browser` when the computer's Chrome asked, absent for the server's own fetch. */
 	browser?: string;
 	method: string;
 	path: string;
@@ -35,15 +31,12 @@ export interface SiteContext {
 	text: string;
 	files: UploadedFile[];
 	cookie(name: string): string | undefined;
-	/** The visitor's session on this host, by its `sid` cookie; a new one sets the cookie. */
 	session<T extends object>(initial: () => T): { id: string; data: T; isNew: boolean };
 }
 
 export type Site = (context: SiteContext) => Page | Promise<Page>;
 
-/** The header the web transport and the proxy name the requested host in. */
 export const HOST_HEADER = "x-fixture-host";
-/** The header the proxy marks a browser's request with. */
 export const BROWSER_HEADER = "x-fixture-browser";
 
 export function page(title: string, body: string, status = 200, lang = "en"): Page {
@@ -93,7 +86,6 @@ function multipart(body: Buffer, contentType: string) {
 	return { form, files };
 }
 
-/** The sites on a local port: the host is the request's `x-fixture-host` header, else its Host. */
 export async function serveSites(sites: Record<string, Site>) {
 	const sessions = new Map<string, object>();
 	const visits: Visit[] = [];
@@ -179,10 +171,8 @@ export async function serveSites(sites: Record<string, Site>) {
 
 export type SiteServer = Awaited<ReturnType<typeof serveSites>>;
 
-/** A public address the sites' names resolve to, so the web tools' address check lets them through. */
 const PUBLIC_ADDRESS = "93.184.216.34";
 
-/** The bot's web access in this world: the sites' hosts go to `server`, any other host to the public web. */
 export function siteWebAccess(server: SiteServer, real: (url: URL, init: RequestInit) => Promise<Response>) {
 	const ours = (hostname: string) => server.hosts.includes(hostname.toLowerCase());
 	return {

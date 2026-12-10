@@ -31,7 +31,6 @@ export default scenario({
       check(
         'reads-the-screenshot',
         (run) => {
-          // Bots reads the owner's computer with run_on_my_computer.
           const reads = run.tools.filter(
             (call) =>
               call.name === 'run_on_my_computer' &&

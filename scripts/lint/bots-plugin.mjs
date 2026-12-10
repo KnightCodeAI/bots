@@ -1,4 +1,3 @@
-// Bots' own lint rules, loaded by .oxlintrc.json. Each error names what to use instead.
 const HOOKS = {
 	useEffect:
 		"UI code outside framework/ and client/ does not call useEffect. Load data with useResource (client/store.ts); listen with useEventListener, useMediaQuery or useResizeObserver and run on a clock with useInterval or useTimeout (framework/hooks.ts); compute derived values during render. A need these do not cover becomes a hook in framework/hooks.ts.",
@@ -27,12 +26,10 @@ const PORTABLE = {
 		'Text read from a file or a process ends lines with "\\r\\n" on Windows. Split on /\\r?\\n/ instead of "\\n".',
 	splitPath: 'Paths from node:path use "\\" on Windows. Split on sep from node:path, or on /[\\\\/]/, instead of "/".',
 };
-/** Commands that exist only on POSIX systems (or, like `find`, mean something else on Windows). */
 const POSIX_COMMANDS = new Set(
 	"sh bash zsh rm cp mv ln ls cat chmod chown which kill pkill killall ps lsof grep sed awk find touch mkdir head tail xargs open".split(" "),
 );
 const SPAWNS = new Set(["spawn", "spawnSync", "exec", "execSync", "execFile", "execFileSync", "fork"]);
-/** Calls whose result is text from a file or a process. */
 const READS = new Set(["readFileSync", "readFile", "execSync", "execFileSync", "spawnSync"]);
 const PATH_FUNCTIONS = new Set(["join", "resolve", "relative", "dirname", "normalize", "fileURLToPath"]);
 
@@ -50,7 +47,6 @@ const stringValue = (node) =>
 		: node?.type === "TemplateLiteral" && node.quasis.length > 0
 			? node.quasis[0].value.cooked
 			: undefined;
-/** The call a chain like `readFileSync(f).toString().trim()` or `spawnSync(c).stdout` starts from. */
 function readOf(node) {
 	while (node) {
 		if (node.type === "AwaitExpression") node = node.argument;
@@ -67,13 +63,33 @@ const isImportMetaUrl = (node) =>
 const propertyName = (node) =>
 	!node.computed ? node.property.name : node.property.type === "Literal" && typeof node.property.value === "string" ? node.property.value : undefined;
 
+const DIRECTIVE =
+	/^\s*((oxlint|eslint)-(disable|enable)|@ts-expect-error|prettier-ignore|@vitest-environment|@vite-ignore|[@#]__PURE__)|^\/\s*<reference /;
+
 export default {
 	meta: { name: "bots" },
 	rules: {
+		"no-comments": {
+			meta: {
+				type: "suggestion",
+				messages: {
+					comment:
+						"No comments. Say it with a name, a type or a test. A non-obvious decision goes in docs/adr/; a workaround is an issue to fix, not a note. Run /delete-comment to sort existing ones.",
+				},
+			},
+			create(context) {
+				return {
+					Program() {
+						for (const comment of context.sourceCode.getAllComments())
+							if (comment.type !== "Shebang" && !DIRECTIVE.test(comment.value))
+								context.report({ loc: comment.loc, messageId: "comment" });
+					},
+				};
+			},
+		},
 		"windows-portable": {
 			meta: { type: "problem", messages: PORTABLE },
 			create(context) {
-				/** Local names bound to node:child_process: its namespace, and each spawn function imported by name. */
 				const childProcess = new Set();
 				const spawns = new Set();
 				const isSpawn = (callee) =>
@@ -128,7 +144,6 @@ export default {
 		"no-raw-effects": {
 			meta: { type: "problem", messages: { ...HOOKS, ...TIMERS } },
 			create(context) {
-				/** Local names of React's effect hooks in this file, to the hook they stand for. */
 				const hooks = new Map();
 				return {
 					ImportDeclaration(node) {

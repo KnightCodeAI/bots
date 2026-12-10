@@ -1,5 +1,3 @@
-// The group routes: the account's group chats (members, lead, turn budget, sidebar flags) and their threads, and the
-// exchange behind a bot's "Messaged"/"Message from" row.
 import type { Principal } from "@bots/core/auth";
 import { AccountState } from "@bots/core/account";
 import { ownedBot } from "@bots/core/bots";
@@ -18,14 +16,12 @@ const notFound = (what: string) => new HttpError(404, "not_found", `no ${what}`)
 const inAccount = <T>(deps: RouteDependencies, principal: Principal, work: (sql: Sql) => Promise<T>): Promise<T> =>
 	deps.database.account(principal.accountId, work);
 
-/** The group, or 404. */
 const groupFor = async (deps: RouteDependencies, principal: Principal, groupId: string): Promise<Group> => {
 	const group = await inAccount(deps, principal, (sql) => groupOf(sql, principal.accountId, groupId));
 	if (!group) throw notFound(`group ${groupId}`);
 	return group;
 };
 
-/** The group as it now is, after its open apps heard of the change. */
 const changed = async (deps: RouteDependencies, principal: Principal, groupId: string): Promise<Group> => {
 	await groupChanged(deps, principal.accountId, groupId);
 	return groupFor(deps, principal, groupId);
@@ -72,7 +68,6 @@ export const GROUP_HANDLERS: Handlers = {
 				[groupId]: toggleReaction(all[groupId] ?? {}, entryId, emoji),
 			})),
 		);
-		// The group's open chats show the reaction at once.
 		await groupChanged(deps, principal.accountId, groupId);
 		return { ok: true };
 	},
@@ -80,7 +75,6 @@ export const GROUP_HANDLERS: Handlers = {
 		await groupFor(deps, principal, groupId);
 		return groupView(deps, principal.accountId, groupId, before, limit);
 	},
-	/** A "Messaged <bot>" row's exchange, read-only: every message between this bot and that one, oldest first. */
 	getExchange: async (deps, principal, { botId, entryId }) =>
 		inAccount(deps, principal, async (sql) => {
 			await ownedBot(sql, botId);

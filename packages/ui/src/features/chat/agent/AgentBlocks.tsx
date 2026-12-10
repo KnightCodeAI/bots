@@ -1,4 +1,3 @@
-// Agent work shown in the chat: the reasoning trace, a task list, a plan to approve and inline source citations.
 import {
 	ChevronDown,
 	ChevronLeft,
@@ -15,7 +14,6 @@ import { type BadgeState, StatusBadge, TextSwap } from "../../../primitives/Feed
 import { useLayer } from "../../../framework/layer.tsx";
 import { useInterval, useTimeout } from "../../../framework/hooks.ts";
 
-/** Nine dots breathing in turn: the bot is thinking. */
 function ThinkingDots() {
 	return (
 		<span className="kb-dots" role="status" aria-label="Thinking">
@@ -26,15 +24,10 @@ function ThinkingDots() {
 	);
 }
 
-/** Text with a light band sweeping across it while work is under way. */
 function Shimmer({ active, children }: { active: boolean; children: ReactNode }) {
 	return <span className={cx(active && "kb-shimmer")}>{children}</span>;
 }
 
-/**
- * The reasoning trace: a header with the current step and, below it, the paragraphs so far in a box that fades at
- * its edges. Each new paragraph comes in out of a blur.
- */
 export function ReasoningSteps({
 	title,
 	steps,
@@ -71,7 +64,6 @@ export interface TaskItem {
 	state: BadgeState;
 }
 
-/** A collapsible task list: a status badge and a done count in the header, one badge per task. */
 export function TaskList({ title = "Tasks", tasks }: { title?: string; tasks: TaskItem[] }) {
 	const [open, setOpen] = useState(true);
 	const done = tasks.filter((t) => t.state === "done").length;
@@ -100,7 +92,6 @@ export function TaskList({ title = "Tasks", tasks }: { title?: string; tasks: Ta
 	);
 }
 
-/** Counts down from `seconds` while `running`, then calls `onElapsed` once. */
 function useCountdown(seconds: number, running: boolean, onElapsed: () => void) {
 	const [left, setLeft] = useState(seconds);
 	useInterval(() => setLeft((n) => n - 1), running && left > 0 ? 1000 : null);
@@ -108,10 +99,6 @@ function useCountdown(seconds: number, running: boolean, onElapsed: () => void) 
 	return left;
 }
 
-/**
- * A plan for the user to approve: title, summary, the first three to-dos (and how many more), an optional
- * auto-approve countdown, and View / Approve. ⌘↵ or Ctrl+Enter approves.
- */
 export function PlanCard({
 	title,
 	summary,
@@ -206,7 +193,6 @@ export interface CitationSource {
 	url: string;
 }
 
-/** A source pill after a sentence; hovering opens a card that pages through every source behind it. */
 export function InlineCitation({ sources }: { sources: CitationSource[] }) {
 	const layer = useLayer();
 	const [index, setIndex] = useState(0);

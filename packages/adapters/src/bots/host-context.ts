@@ -1,4 +1,3 @@
-// What a bot host keeps while it runs: the configs it hands each bot's pieces, and its maps of held bots.
 import { type BotActionsConfig, cardsChanged } from "./actions.ts";
 import type { AlongsideConfig } from "./alongside.ts";
 import { type BotComputer, botComputer } from "./bot-computer.ts";
@@ -24,7 +23,6 @@ import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import type { Extension, Registry } from "@knightcode/durable";
 import pg from "pg";
 
-/** The state and configs one bot host shares between building bots' extensions and holding them. */
 export function hostContext(pool: pg.Pool, config: BotHostConfig) {
 	const database = scopedDatabase(pool);
 	const files = { database, storage: config.storage, kek: config.kek };
@@ -66,7 +64,6 @@ export function hostContext(pool: pg.Pool, config: BotHostConfig) {
 				}
 			: {}),
 	};
-	// A routine beside the chat: its report sets off the routines chained to it, as one in the chat does.
 	const alongsideFor = (accountId: string): AlongsideConfig => ({
 		pool,
 		database,
@@ -85,7 +82,6 @@ export function hostContext(pool: pg.Pool, config: BotHostConfig) {
 		...(config.push ? { push: config.push } : {}),
 		...(config.observations ? { observations: config.observations } : {}),
 	};
-	// Each bot's observer extension, as last built: the observer conversation resolves it by name.
 	const observers = new Map<string, Extension>();
 	const messages: BotMessagesConfig = {
 		pool,
@@ -103,24 +99,12 @@ export function hostContext(pool: pg.Pool, config: BotHostConfig) {
 	};
 	const hosted = new Map<string, Hosted>();
 	const delivering = new Map<string, Promise<void>>();
-	// The extensions and registry a bot's harness opened with, until onOpen takes them into the bot's entry.
 	const opening = new Map<string, { extensions: Extension[]; registry: Registry }>();
 	const settingsOf = (botId: string, accountId: string) =>
 		database.account(accountId, (sql) => new SettingsStore(sql, accountId, botId).read());
-	/**
-	 * The bot's extensions with its apps as they are now. An app that cannot be listed now (a server down, the provider
-	 * not answering) leaves the bot its other tools.
-	 */
-	// Each held bot's subscription to its account's local model changes.
 	const modelRefresh = new Map<string, () => void>();
-	// Each bot's choosable tools as last built, for its settings screen.
 	const choices = new Map<string, { name: string; description: string }[]>();
-	// When each bot last sent a progress line to its waiting chats.
 	const progressAt = new Map<string, number>();
-	/**
-	 * The chat apps' requests the bot's chat run is answering right now (their submissions are in its active run). A run
-	 * in another conversation (a routine's, a helper's) answers none of them.
-	 */
 	const answeringRequests = async (
 		accountId: string,
 		botId: string,
@@ -137,14 +121,10 @@ export function hostContext(pool: pg.Pool, config: BotHostConfig) {
 		}
 		return answers;
 	};
-	/** Starts a run's quick updates when the owner wants them and the run answers the owner's own new message. */
 	const startQuickUpdates = async (entry: Hosted, accountId: string, botId: string) => {
 		const view = entry.view!;
 		const newest = [...view().entries].reverse().find((item) => item.kind === "message" && item.role === "user");
-		// Only a message the owner just sent: a run that started some other way gets no ack.
 		if (!newest || Date.now() - newest.createdAt > 60_000) return;
-		// One set of updates per message, claimed before anything is awaited: two wakes close together, or a run sent
-		// on for the same message, would each start their own and the chat would hear two acks.
 		if (entry.updatesFor === newest.id) return;
 		entry.updatesFor = newest.id;
 		const run = entry.runsEnded ?? 0;
@@ -157,7 +137,6 @@ export function hostContext(pool: pg.Pool, config: BotHostConfig) {
 			return model ? { model, name: settings.name, purpose: settings.purpose } : undefined;
 		});
 		if (!setup || (await chainHop(database, accountId, botId)) > 0) return;
-		// The run ended (or the bot closed) while those were read: its updates would talk over the next one.
 		if ((entry.runsEnded ?? 0) !== run || entry.stopUpdates) return;
 		const helper = modelHelper(
 			accountModels(config.models, accountCredentials(database, config.kek, accountId)),
@@ -177,11 +156,8 @@ export function hostContext(pool: pg.Pool, config: BotHostConfig) {
 			recentAcks: entry.recentAcks,
 		});
 	};
-	/** The model each bot was last said to be slow to start answering, so the chat says it once in a row. */
 	const slowSaid = new Map<string, string>();
-	// When each bot last stored that its model answered.
 	const aliveAt = new Map<string, number>();
-	// Each bot's computer, while this process holds the bot.
 	const computers = new Map<string, BotComputer>();
 	const computerOf = async (botId: string, accountId: string) => {
 		if (!config.computers) return undefined;
@@ -226,34 +202,23 @@ export type HostContext = ReturnType<typeof hostContext>;
 
 export const context = BACKGROUND_CONTEXT;
 
-/** At most one progress line every 20 seconds, so long work says where it is without flooding the chat. */
 export const PROGRESS_GAP_MS = 20_000;
 
 export interface Hosted {
 	stopWatch(): Promise<unknown>;
 	stopCards(): void;
 	stopTools(): void;
-	/** Frame writes, one at a time in version order. */
 	writing: Promise<void>;
-	/** The text of the newest answer this run, for the sidebar when the run ends. */
 	lastReply?: string;
-	/** This run is a routine run that said it found nothing new: its answer is not previewed or pushed. */
 	quiet?: boolean;
-	/** This run's provider responses, whose usage is recorded when its work ends. */
 	responses: AssistantMessage[];
-	/** The chat as sockets see it, for the quick updates. */
 	view?: () => ConversationView;
-	/** Stops this run's quick updates. */
 	stopUpdates?: () => void;
-	/** How many runs have ended (or the bot closed), so updates started for one run never outlive it. */
 	runsEnded?: number;
-	/** The owner's message the quick updates were started for, so it gets them once. */
 	updatesFor?: string;
-	/** The stock acks this chat heard lately. */
 	recentAcks: string[];
 }
 
-/** The accounts' saved secret values for masking, read at most every 30 seconds, and the last ones read. */
 export const maskCache = new Map<string, { at: number; values: Promise<readonly string[]>; last: readonly string[] }>();
 
 export function maskValues(database: Database, kek: CryptoKey, accountId: string): () => Promise<readonly string[]> {
@@ -271,7 +236,6 @@ export function maskValues(database: Database, kek: CryptoKey, accountId: string
 	};
 }
 
-/** The values last read for masking, for code that cannot wait (the streamed answer's projection). */
 export function lastMaskValues(accountId: string): readonly string[] {
 	return maskCache.get(accountId)?.last ?? [];
 }

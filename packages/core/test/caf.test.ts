@@ -1,5 +1,3 @@
-// iMessage voice notes (Opus in Apple's CAF file) repackaged for speech to text: the same packets in an Ogg file, with
-// the right header, timing and checksums; plain PCM as WAV with its byte order turned; other codecs named.
 import { describe, expect, it } from "vitest";
 import { fromCaf, isCaf, opusSamples } from "../src/voice/caf.ts";
 
@@ -37,7 +35,6 @@ const describeAudio = (
 const caf = (...parts: Uint8Array[]) =>
 	Uint8Array.from([...new TextEncoder().encode("caff"), 0, 1, 0, 0, ...parts.flatMap((part) => [...part])]);
 
-/** An Ogg file's pages: each one's flags, granule, packets and whether its checksum holds. */
 function pages(ogg: Uint8Array) {
 	const found: { flags: number; granule: number; packets: Uint8Array[]; crcOk: boolean }[] = [];
 	const table = new Uint32Array(256).map((_, i) => {
@@ -74,7 +71,6 @@ function pages(ogg: Uint8Array) {
 
 describe("CAF voice notes", () => {
 	it("puts Opus packets in an Ogg file: the same packets, timed at 48 kHz, with valid checksums", () => {
-		// 20 ms hybrid frames (TOC 0x78: 960 samples each), one long enough to need two lacing values.
 		const packets = Array.from({ length: 300 }, (_, i) =>
 			Uint8Array.from([0x78, ...Array(i === 7 ? 300 : 40 + (i % 9)).fill(i % 256)]),
 		);
@@ -99,7 +95,6 @@ describe("CAF voice notes", () => {
 		expect(found.every((page) => page.crcOk)).toBe(true);
 		expect(found[0]!.flags).toBe(0x02);
 		expect(found.at(-1)!.flags).toBe(0x04);
-		// OpusHead: one channel, 120 frames at 24 kHz primed (240 at 48 kHz), 24 kHz input.
 		const head = new DataView(found[0]!.packets[0]!.buffer);
 		expect(new TextDecoder().decode(found[0]!.packets[0]!.subarray(0, 8))).toBe("OpusHead");
 		expect([found[0]!.packets[0]![9], head.getUint16(10, true), head.getUint32(12, true)]).toEqual([1, 240, 24_000]);

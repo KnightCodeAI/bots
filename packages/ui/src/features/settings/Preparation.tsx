@@ -1,5 +1,3 @@
-// Automatic preparation for every bot that has it on: pause it, say what to watch for in your own words, set quiet
-// hours when nudges wait, and the monthly allowance it may spend, with what it spent this month.
 import type { PreparationSettings } from "@bots/protocol";
 import { useState } from "react";
 import { Button } from "../../primitives/Button.tsx";
@@ -16,7 +14,6 @@ import {
 
 const RESOURCE = "preparation-settings";
 
-/** The preparation page. */
 export function Preparation() {
 	const store = useStore();
 	const { data, error, reload } = useResource(RESOURCE, (api) => api.getPreparationSettings({}));

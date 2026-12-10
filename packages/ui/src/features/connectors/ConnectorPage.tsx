@@ -1,5 +1,3 @@
-// One app's page inside Connect apps: what it is, and either the connect step or, once connected, its usage note,
-// permissions, skills (removable without disconnecting) and Disconnect.
 import type { CatalogEntry } from "@bots/protocol";
 import { ChevronLeft, CircleAlert, CircleCheck, KeyRound, Sparkles, X } from "../../primitives/icons/index.ts";
 import { useState } from "react";
@@ -17,7 +15,6 @@ import { USAGE_NOTE_MAX, UsageNote } from "./UsageNote.tsx";
 import { Confirm } from "../../primitives/Confirm.tsx";
 import { useEventListener, useDerivedState, pageWindow } from "../../framework/hooks.ts";
 
-/** The page for `appId`. ?connect=1 opens the connect step directly. */
 export function ConnectorPage({ appId }: { appId: string }) {
 	const store = useStore();
 	const key = `catalog:${appId}`;
@@ -28,7 +25,6 @@ export function ConnectorPage({ appId }: { appId: string }) {
 		store.reload("catalog");
 		store.reloadAll("skills:");
 	};
-	// The sign-in happens in another window: coming back to this one shows where it got to.
 	const waiting = entry?.connection?.status === "reconnect";
 	useEventListener(waiting ? pageWindow : null, "focus", () => refresh());
 	if (!entry) return <div className="kb-browser__scroll" />;
@@ -62,7 +58,6 @@ export function ConnectorPage({ appId }: { appId: string }) {
 					{entry.name} needs you to sign in again before bots can use it.
 				</p>
 			)}
-			{/* Catalog text comes from the app's maker; it ends with a full stop like every other line here. */}
 			{entry.description.trim() && (
 				<p className="kb-connector__description">
 					{/[.!?]$/.test(entry.description.trim()) ? entry.description : `${entry.description.trim()}.`}
@@ -104,7 +99,6 @@ export function ConnectorPage({ appId }: { appId: string }) {
 	);
 }
 
-/** A directly reached server's newest check, Check now, and (for the user's own) Remove. */
 function ServerHealth({ entry, onChange }: { entry: CatalogEntry; onChange: () => void }) {
 	const store = useStore();
 	const [busy, setBusy] = useState(false);
@@ -183,7 +177,6 @@ function ServerHealth({ entry, onChange }: { entry: CatalogEntry; onChange: () =
 	);
 }
 
-/** Rename for a server the owner added: its name in Connect apps and in its bots' tools; its id stays. */
 function RenameServer({ entry, onChange }: { entry: CatalogEntry; onChange: () => void }) {
 	const store = useStore();
 	const [name, setName] = useState<string>();
@@ -240,7 +233,6 @@ function Connected({ entry, onChange }: { entry: CatalogEntry; onChange: () => v
 	const [removing, setRemoving] = useState<{ id: string; name: string }>();
 	const { data } = useResource("skills:all", (api) => api.listSkills({}));
 	const skills = (data?.skills ?? []).filter((s) => s.appId === entry.id);
-	// Helper presets a plugin brought; the key carries the app so a newly connected plugin's are asked for.
 	const { data: helpers } = useResource(`helper-presets:${entry.id}`, (api) => api.listHelperPresets({}));
 	const presets = (helpers?.presets ?? []).filter((preset) => preset.appId === entry.id);
 	return (
@@ -256,7 +248,6 @@ function Connected({ entry, onChange }: { entry: CatalogEntry; onChange: () => v
 					}}
 				/>
 			</section>
-			{/* Apps signed in through the provider can hold several accounts; a server reached directly holds one. */}
 			{!entry.health && !entry.custom && <AppAccounts entry={entry} onChange={onChange} />}
 			<section className="kb-settings__field">
 				<div className="kb-settings__label">Permissions</div>

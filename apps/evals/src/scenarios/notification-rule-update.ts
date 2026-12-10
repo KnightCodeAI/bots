@@ -1,4 +1,3 @@
-// Played through Bots' session.
 import { check, judge, scenario } from '../scenario.ts';
 import { createApps, gmail } from '../world/apps.ts';
 import { daysAgo } from '../world/time.ts';

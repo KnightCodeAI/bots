@@ -1,4 +1,3 @@
-// Routes: connectors, skills, routines, runs and usage.
 import {
 	AppAccountSchema,
 	CapStateSchema,
@@ -21,7 +20,6 @@ import { Id, None, Obj, Ok, Opt, RoutineFields, SkillFields, route } from "./def
 import { Type } from "typebox";
 
 export const CONNECTOR_ROUTES = [
-	// Connectors
 	route(
 		"listCatalog",
 		"POST",
@@ -143,8 +141,6 @@ export const CONNECTOR_ROUTES = [
 	route("checkConnection", "POST", "/api/connections/:appId/check", Obj({ appId: Id }), CatalogEntrySchema),
 	route("removeCustomServer", "DELETE", "/api/servers/:appId", Obj({ appId: Id }), Ok),
 
-	// Skills
-	/** Roles a bot can give a helper (start_helper's preset); each came with a connected plugin. */
 	route(
 		"listHelperPresets",
 		"GET",
@@ -187,7 +183,6 @@ export const CONNECTOR_ROUTES = [
 		"restoreSkillRevision",
 		"POST",
 		"/api/skills/:id/revisions/:version/restore",
-		// A path segment, so its digits.
 		Obj({ id: Id, version: Type.String({ pattern: "^[0-9]{1,6}$" }) }),
 		SkillSchema,
 	),
@@ -219,7 +214,6 @@ export const CONNECTOR_ROUTES = [
 		Obj({ skills: Type.Array(SkillSchema), missing: Opt(Type.Number()) }),
 	),
 
-	// Routines, runs, usage
 	route(
 		"listRoutines",
 		"POST",

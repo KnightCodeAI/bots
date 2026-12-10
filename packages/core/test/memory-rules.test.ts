@@ -1,4 +1,3 @@
-// Memory's pure rules: secrets redacted from history, and old exchanges shortened by rule.
 import { expect, it } from "vitest";
 import { redactSecrets, shortenOldMessages } from "../src/memory/index.ts";
 
@@ -20,7 +19,6 @@ it("15: old exchanges are shortened by rule; recent ones and the structure are k
 	expect(out).toHaveLength(40);
 	expect((out[0]!.content as string).length).toBeLessThan(1_100);
 	expect((out[39]!.content as string).length).toBe(5_000);
-	// A thread that fits is left as it is.
 	const few = messages.slice(0, 10);
 	expect(shortenOldMessages(few)).toBe(few);
 });

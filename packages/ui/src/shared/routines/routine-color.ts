@@ -1,6 +1,5 @@
 import { ROUTINE_COLORS, type Routine, type RoutineColor } from "@bots/protocol";
 
-/** A routine's colour: its own, or for one saved before routines had colours, one from its place in the account. */
 export function routineColor(
 	routine: Pick<Routine, "id" | "color"> | undefined,
 	order: readonly string[],

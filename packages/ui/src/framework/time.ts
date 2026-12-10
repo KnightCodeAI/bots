@@ -1,6 +1,3 @@
-// How the app writes a moment: a day, a transcript stamp, an age, a time of day, and the Library's day groups.
-
-/** "Sun, Oct 18 8:55 AM". */
 export function formatDay(at: number, timeZone?: string): string {
 	const parts = new Intl.DateTimeFormat("en-US", {
 		timeZone,
@@ -14,7 +11,6 @@ export function formatDay(at: number, timeZone?: string): string {
 	return `${get("weekday")}, ${get("month")} ${get("day")} ${get("hour")}:${get("minute")} ${get("dayPeriod")}`;
 }
 
-/** A transcript stamp: "Today 2:12 PM", "Yesterday 2:12 PM", otherwise the full day ("Sun, Oct 18 8:55 AM"). */
 export function formatStamp(at: number, now = Date.now(), timeZone?: string): string {
 	const day = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
 	if (day.format(at) === day.format(now)) return `Today ${formatTime(at, timeZone)}`;
@@ -22,7 +18,6 @@ export function formatStamp(at: number, now = Date.now(), timeZone?: string): st
 	return formatDay(at, timeZone);
 }
 
-/** How long ago, as the Library shows it on hover: "now", "5m", "3h", "2d", "4mo", "1y". */
 export function formatAge(at: number, now = Date.now()): string {
 	const seconds = Math.max(0, Math.floor((now - at) / 1000));
 	const day = 86_400;
@@ -34,7 +29,6 @@ export function formatAge(at: number, now = Date.now()): string {
 	return `${Math.floor(seconds / (365 * day))}y`;
 }
 
-/** The Library's day group: since local midnight, since midnight six days ago, or older. */
 export function libraryGroup(at: number, now = Date.now()): "today" | "week" | "older" {
 	const midnight = (daysAgo: number) => {
 		const start = new Date(now);
@@ -44,12 +38,10 @@ export function libraryGroup(at: number, now = Date.now()): "today" | "week" | "
 	return at >= midnight(0) ? "today" : at >= midnight(6) ? "week" : "older";
 }
 
-/** "8:55 AM". */
 export function formatTime(at: number, timeZone?: string): string {
 	return new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", minute: "2-digit" }).format(at);
 }
 
-/** Resolves after `ms` milliseconds, or rejects with the signal's reason once `signal` aborts. */
 export function delay(ms: number, signal?: AbortSignal): Promise<void> {
 	return new Promise((resolve, reject) => {
 		if (signal?.aborted) return reject(signal.reason);
@@ -65,7 +57,6 @@ export function delay(ms: number, signal?: AbortSignal): Promise<void> {
 	});
 }
 
-/** `work`'s result, or `error()` thrown if it takes longer than `ms` milliseconds. */
 export function withTimeout<T>(work: Promise<T>, ms: number, error: () => Error): Promise<T> {
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	const late = new Promise<never>((_, reject) => {

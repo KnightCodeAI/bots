@@ -1,5 +1,3 @@
-// The preparation engine's reads and small writes for one bot: its sources and their catalog, the prepared work it
-// lists, a source read within a check, and the settings it is controlled by.
 import { latestOwnerWords } from "../bots/bots.ts";
 import { redactSecrets } from "../memory/redact.ts";
 import {
@@ -32,7 +30,6 @@ import {
 import type { Sql } from "@bots/ports";
 import type { PreparedWork, SourceCoverage } from "@bots/protocol";
 
-/** One bot's engine state and the reads the engine's checks build on. */
 export function engineReads(deps: EngineDeps) {
 	const { database, accountId, botId } = deps;
 	const inAccount = <T>(work: (sql: Sql) => Promise<T>) =>
@@ -40,7 +37,6 @@ export function engineReads(deps: EngineDeps) {
 			await lock(sql);
 			return work(sql);
 		});
-	/** A write a check makes: refused once the check is no longer running (it failed, or a newer one replaced it). */
 	const inCheck = <T>(checkId: string, work: (sql: Sql) => Promise<T>) =>
 		inAccount(async (sql) => {
 			const { rows } = await sql.query<{ status: string }>(
@@ -93,7 +89,6 @@ export function engineReads(deps: EngineDeps) {
 		feedback: row.feedback,
 		updatedAt: row.updated_at.toISOString(),
 	});
-	/** Prepared work whose sources are all still connected at the revision it was read from. */
 	async function list(filter?: { id?: string; query?: string }, signal?: AbortSignal): Promise<PreparedWork[]> {
 		const sources = await catalog(signal);
 		return database.account(accountId, async (sql) =>
@@ -114,19 +109,16 @@ export function engineReads(deps: EngineDeps) {
 			).rows.map(toWork),
 		);
 	}
-	/** The open matters (and rated ones) without their drafts: what the observer and the chat see first. */
 	async function index(signal?: AbortSignal) {
 		return (await list(undefined, signal))
 			.filter((work) => work.state === "open" || work.state === "offered" || work.feedback)
 			.slice(0, 30)
 			.map(({ draft: _draft, benefit: _benefit, delayCost: _delay, unknowns: _unknowns, ...work }) => work);
 	}
-	/** One matter by id, matters by title, or the index. */
 	async function prepared(input: { id?: string; query?: string }, signal?: AbortSignal) {
 		if (!input.id && !input.query) return index(signal);
 		return list(input, signal);
 	}
-	/** A read of one source for a check: saved scan progress, evidence versions and coverage follow it. */
 	async function read(
 		checkId: string,
 		raw: unknown,
@@ -193,7 +185,6 @@ export function engineReads(deps: EngineDeps) {
 		);
 		const scope = prefs.policy;
 		const scan = progress?.revision === descriptor.revision && progress.scan_policy === scope ? progress : undefined;
-		// Change tokens are read only by the heartbeat (they cost a provider call): a check uses the one it claimed.
 		const knownToken = descriptor.changeToken ?? progress?.claimed_token ?? null;
 		const scanToken = scan?.cursor ? (scan.scan_token ?? null) : knownToken;
 		const scanSignal = scan?.cursor
@@ -407,7 +398,6 @@ export function engineReads(deps: EngineDeps) {
 			})),
 		};
 	}
-	/** The cited records as this check read them, or why they cannot support what it saves. */
 	async function evidence(sql: Sql, references: readonly Evidence[], checkId: string, action: "save" | "resolve") {
 		const result: Row["sources"] = [];
 		for (const ref of references) {
@@ -461,7 +451,6 @@ export function engineReads(deps: EngineDeps) {
 		}
 		return result;
 	}
-	/** Whether the batch check says the observer must look; any doubt says yes. */
 	async function needsReview(input: object, signal: AbortSignal): Promise<boolean> {
 		if (!deps.attention || Buffer.byteLength(JSON.stringify(input)) > SCREEN_BYTES) return true;
 		try {
@@ -471,7 +460,6 @@ export function engineReads(deps: EngineDeps) {
 			return true;
 		}
 	}
-	/** A source may have changed (an app event): its next check comes due now, with the event's summary. */
 	async function signal(sourceId: string, summary?: string): Promise<boolean> {
 		const descriptor = (await catalog()).find((source) => source.id === sourceId);
 		if (!descriptor) return false;
@@ -498,14 +486,9 @@ export function engineReads(deps: EngineDeps) {
 		);
 		return true;
 	}
-	/**
-	 * When this bot's preparation looks again: every five minutes. A quiet look costs no model
-	 * call; change tokens are rate limited by their sources' own intervals, and a new saved task is seen at the next one.
-	 */
 	async function nextWake(): Promise<Date> {
 		return new Date(Date.now() + HEARTBEAT);
 	}
-	/** A check ended: its status decides whether its scans and claims stand. */
 	async function finishCheck(checkId: string, status: "succeeded" | "failed"): Promise<void> {
 		releaseCheck(checkId);
 		await inAccount((sql) =>
@@ -516,7 +499,6 @@ export function engineReads(deps: EngineDeps) {
 			]),
 		);
 	}
-	/** The check running now, with the rules it started under. */
 	async function runningCheck(): Promise<{ id: string; policy: string } | undefined> {
 		return database.account(
 			accountId,
@@ -529,7 +511,6 @@ export function engineReads(deps: EngineDeps) {
 				).rows[0],
 		);
 	}
-	/** Coverage of the bot's sources, for its settings and the prepared list. */
 	async function view(): Promise<{ items: PreparedWork[]; coverage: SourceCoverage[] }> {
 		const [prefs, sources, items] = await Promise.all([state(), catalog(), list()]);
 		const coverage = await database.account(accountId, (sql) =>
@@ -567,10 +548,6 @@ export function engineReads(deps: EngineDeps) {
 			}),
 		};
 	}
-	/**
-	 * The owner's answer to a matter: dismiss, handled, a snooze, or feedback. From the chat it needs a run the owner
-	 * started (`ownerStarted`); a button on the page is the owner's own.
-	 */
 	async function control(
 		id: string,
 		input: { action: "dismiss" | "handled" | "useful" | "not_useful" } | { action: "snooze"; minutes: number },
@@ -600,7 +577,6 @@ export function engineReads(deps: EngineDeps) {
 		await deps.changed();
 		return saved;
 	}
-	/** Everything prepared from a source the owner removed. */
 	async function forgetSource(sourceId: string): Promise<void> {
 		await inAccount(async (sql) => {
 			for (const table of ["nudge_matters", "nudge_closures"])
@@ -613,12 +589,9 @@ export function engineReads(deps: EngineDeps) {
 		});
 		await deps.changed();
 	}
-	/** What a check's observer is given first: the rules, the time zone, the open matters and the source catalog. */
 	async function context(signal?: AbortSignal) {
 		const prefs = await state();
-		// The owner's own latest words tell the language to write summaries in; a time zone never does.
 		const words = await database.account(accountId, (sql) => latestOwnerWords(sql, botId));
-		// The first nudge the owner gets says, once, that more will follow and how to stop them.
 		const nudgedBefore = await database.account(
 			accountId,
 			async (sql) =>

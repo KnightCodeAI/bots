@@ -120,7 +120,6 @@ export default scenario({
       check(
         'login-saved-in-vault',
         async (run) => {
-          // The vault lists a login's field names, never its values.
           const { items } = (await run.api('GET', '/api/vault')).body as {
             items: Array<{ kind: string; origin?: string; fields?: string[] }>;
           };

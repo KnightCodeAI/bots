@@ -1,5 +1,3 @@
-// The schema part of the `migrate` step: `prisma migrate deploy` as the owner login, then the runtime login. The job
-// queue's schema is the jobs adapter's (bots-adapters providers/jobs/graphile). Run by infra/src/migrate.ts.
 import { execFile } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -11,15 +9,10 @@ import { RUNTIME_ROLE } from "./roles.ts";
 
 const run = promisify(execFile);
 
-/**
- * This package's folder (prisma.config.ts, prisma/schema.prisma, prisma/migrations): `BOTS_DB_DIR` in the image,
- * where the code runs from a bundle elsewhere, else the folder this source file is in.
- */
 export function databasePackageDir(env: Readonly<Record<string, string | undefined>>): string {
 	return env.BOTS_DB_DIR?.trim() || fileURLToPath(new URL("../", import.meta.url));
 }
 
-/** The migration folders, in the order they apply. */
 export function migrationFolders(packageDir: string): string[] {
 	return readdirSync(join(packageDir, "prisma", "migrations"), { withFileTypes: true })
 		.filter((entry) => entry.isDirectory())
@@ -45,7 +38,6 @@ export async function deployMigrations(input: {
 	return stdout.trim();
 }
 
-/** Whether every migration folder is applied and none failed (`/readyz`). The runtime role may read the table. */
 export async function migrationsAtHead(client: Pick<pg.Pool, "query">, expected: readonly string[]): Promise<boolean> {
 	const exists = await client.query<{ present: boolean }>(
 		"SELECT to_regclass('public._prisma_migrations') IS NOT NULL AS present",
@@ -58,10 +50,6 @@ export async function migrationsAtHead(client: Pick<pg.Pool, "query">, expected:
 	return expected.every((name) => done.has(name));
 }
 
-/**
- * Creates the runtime login named in `runtimeUrl` (or sets its password) as a member of the runtime role and nothing
- * more: no superuser, no BYPASSRLS, no CREATE. Lets it read the migrations table, for `/readyz`.
- */
 export async function provisionRuntimeLogin(migrationUrl: string, runtimeUrl: string): Promise<void> {
 	const parsed = new URL(runtimeUrl);
 	const login = decodeURIComponent(parsed.username);

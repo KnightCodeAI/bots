@@ -1,17 +1,11 @@
-// Recall.ai: a meeting bot that joins Google Meet, Zoom, Microsoft Teams and Webex calls under the bot's name, says
-// it is taking notes, and keeps the call's transcript (RECALL_API_KEY, RECALL_API_URL for the region,
-// RECALL_WEBHOOK_SECRET for its signed status webhooks at /hooks/meetings).
 import type { MeetingProvider, MeetingStatus } from "@bots/core/meetings";
 
 export interface RecallConfig {
 	apiKey: string;
-	/** The region's API, such as https://us-west-2.recall.ai/api/v1. */
 	apiUrl: string;
-	/** The webhooks' signing secret (whsec_…). */
 	webhookSecret?: string;
 }
 
-/** Recall's status codes as a meeting's state. */
 const STATUS: Record<string, MeetingStatus> = {
 	joining_call: "joining",
 	in_waiting_room: "waiting",
@@ -27,7 +21,6 @@ const STATUS: Record<string, MeetingStatus> = {
 type Transcript = { participant?: { name?: string | null }; words?: { text: string }[] }[];
 
 export function recall(config: RecallConfig): MeetingProvider & {
-	/** A genuine status webhook: the bot it names, its state, and why it failed; undefined when not genuine. */
 	verify(input: {
 		id: string;
 		timestamp: string;

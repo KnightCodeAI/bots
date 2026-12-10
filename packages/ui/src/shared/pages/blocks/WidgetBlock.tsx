@@ -1,5 +1,3 @@
-// A live widget: data the bot's source refreshed (a routine's output, a connector read, a file), shown as a number,
-// list, table or chart. Refreshes read data directly; no model runs.
 import { type ChartSpec, ChartSpecSchema, type PageBlock, parse } from "@bots/protocol";
 import { Chart } from "../../rich/Chart.tsx";
 import { formatDay } from "../../../framework/time.ts";
@@ -74,7 +72,6 @@ function WidgetBody({ block }: { block: Widget }) {
 	}
 }
 
-/** A widget's rows: the objects in its data, anything else left out (the data is whatever a source returned). */
 export function tableRows(data: unknown): Record<string, unknown>[] {
 	if (!Array.isArray(data)) return [];
 	return data.filter(
@@ -82,7 +79,6 @@ export function tableRows(data: unknown): Record<string, unknown>[] {
 	);
 }
 
-/** Whether `value` is a chart the Chart component can draw, checked against the protocol's schema. */
 export function isChartSpec(value: unknown): value is ChartSpec {
 	try {
 		parse(ChartSpecSchema, value);

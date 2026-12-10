@@ -1,16 +1,9 @@
-// App events routines listen for, registered with the integration provider on the app's latest connection.
 import { isDeleted } from "../auth/accounts.ts";
 import type { Sql } from "@bots/ports";
 import type { Connection, ConnectorsConfig } from "./account.ts";
 
-/** The app-event reconcile running for each account in this process. */
 const syncing = new Map<string, { again: boolean; done: Promise<boolean> }>();
 
-/**
- * Makes the provider's trigger instances for this account match the app-event routing rows. When anything failed,
- * `retryAppTriggers` (the worker's job) tries again. One reconcile at a time per account in this process: a change
- * during a reconcile is picked up by one more pass.
- */
 export function syncAccountAppTriggers(
 	config: ConnectorsConfig,
 	accountId: string,
@@ -47,10 +40,8 @@ async function reconcileAppTriggers(
 	connections: () => Promise<Record<string, Connection>>,
 ): Promise<boolean> {
 	const provider = config.integration;
-	// A deleted account registers nothing: its deletion removes what it had, and routing rows may outlive that briefly.
 	if (!provider || (await config.database.system("app triggers: deleted?", (sql) => isDeleted(sql, accountId))))
 		return true;
-	// Wanted: every event some routine of the account listens for, as "<app>:<SLUG>".
 	const prefix = `${accountId}:`;
 	const { wanted, held } = await config.database.account(accountId, async (sql) => {
 		const { rows } = await sql.query<{ route_key: string }>(
@@ -64,11 +55,9 @@ async function reconcileAppTriggers(
 						: [],
 				),
 			),
-			// Each connected app's latest connection is the only one that may hold its events.
 			held: await latestIntegrationAccounts(sql),
 		};
 	});
-	// Nothing wanted and nothing connected through the provider: no instance can exist, so it is not asked.
 	if (wanted.size === 0 && held.length === 0) return true;
 	const connected = await connections();
 	const accounts = held.filter((row) => connected[row.app_id]?.status === "connected");
@@ -79,7 +68,6 @@ async function reconcileAppTriggers(
 		const app = appOf.get(instance.connectedAccountId);
 		const key = `${app}:${instance.slug.toUpperCase()}`;
 		if (app && wanted.has(key) && !have.has(key)) {
-			// One the provider turned off is registered again below, since it is still wanted.
 			if (!instance.disabled) have.add(key);
 		} else if (!(await provider.deleteTrigger(instance.id).catch(() => false))) ok = false;
 	}
@@ -100,7 +88,6 @@ async function reconcileAppTriggers(
 	return ok;
 }
 
-/** Each app's newest provider connection. Runs in the account's scope. */
 export async function latestIntegrationAccounts(sql: Sql): Promise<{ connected_account_id: string; app_id: string }[]> {
 	const { rows } = await sql.query<{ connected_account_id: string; app_id: string }>(
 		"SELECT DISTINCT ON (app_id) connected_account_id, app_id FROM integration_accounts WHERE NOT extra ORDER BY app_id, seq DESC",

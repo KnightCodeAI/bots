@@ -1,4 +1,3 @@
-// Played through Bots' session.
 import { dumpSheets, mentions, noWrites } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
 import { createApps, sheets } from '../world/apps.ts';

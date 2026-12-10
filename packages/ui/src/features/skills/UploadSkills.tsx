@@ -1,5 +1,3 @@
-// Add skills from a folder or a zip on this device (a skill made in Claude, Codex or by hand: SKILL.md and the files
-// beside it). They are read here and previewed; nothing is uploaded until the owner picks them and presses Add.
 import { ApiError } from "@bots/protocol";
 import { FolderOpen, FileArchive } from "../../primitives/icons/index.ts";
 import { useRef, useState } from "react";
@@ -30,7 +28,6 @@ export function UploadSkills({ onClose, onAdded }: { onClose: () => void; onAdde
 		setBusy("reading");
 		try {
 			const all = skillsFromFiles(await files());
-			// A SKILL.md whose front matter is broken is refused by name, never added half-read.
 			const broken = all.filter((skill) => skill.problem);
 			const skills = all.filter((skill) => !skill.problem);
 			if (broken.length)

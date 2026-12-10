@@ -25,7 +25,6 @@ describe("a page that asks to sign in", () => {
 		expect(note).toBe(
 			'This page asks to sign in. The vault has a login for news.example: "News" (vault item v1, fields username, password). Fill the fields with browser_act (vaultItem and field); you never see the values.',
 		);
-		// Another scheme or port is another site.
 		expect(signInNote("password", "http://news.example/login", [news])).toContain("no login for news.example");
 	});
 

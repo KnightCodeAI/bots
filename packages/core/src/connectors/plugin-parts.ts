@@ -1,17 +1,13 @@
-// What connecting an app or plugin adds besides the connection: the app's own skills, and a plugin's commands, skills
-// and helper roles read from its marketplace.
 import type { CatalogEntry, SkillFileUpload } from "@bots/protocol";
 import { readDoc, updateDoc } from "../account/docs.ts";
 import { SkillLibrary } from "../skills/library.ts";
 import type { ConnectorsConfig } from "./account.ts";
 import { fetchPluginPart, fetchPluginSkillFiles, pluginParts } from "./plugin-index.ts";
 
-/** A role a bot can give a helper: when to use it and the instructions the helper follows; from a plugin's agent file. */
 export interface HelperPreset {
 	name: string;
 	description: string;
 	instructions: string;
-	/** The plugin it came with. */
 	appId: string;
 }
 
@@ -20,7 +16,6 @@ const HELPER_PRESETS_MAX = 100;
 const PLUGIN_TEXT_MAX = 40_000;
 const PLUGIN_SKILL_FILES_MAX = 200;
 
-/** The skills written for an app, added once each when the owner asks for them. */
 export async function addAppSkills(
 	config: ConnectorsConfig,
 	accountId: string,
@@ -43,17 +38,11 @@ export async function addAppSkills(
 	});
 }
 
-/**
- * A connected plugin's own files, read from its marketplace: command files and skills become skills the owner runs
- * with "/", agent files become helper presets. False when the plugin has none. The files are read before the
- * transaction that stores them, so no request holds a pooled connection.
- */
 export async function addPluginParts(config: ConnectorsConfig, accountId: string, appId: string): Promise<boolean> {
 	const plugin = await config.database.account(accountId, (sql) => pluginParts(sql, appId));
 	if (!plugin || plugin.parts.length === 0) return false;
 	const fetcher = config.transport ? (url: string) => config.transport!(new URL(url), {}) : undefined;
 	const read: { kind: string; name: string; description: string; content: string; uploads?: SkillFileUpload[] }[] = [];
-	// Each file read is a request: one connect brings at most this many skill files.
 	let budget = PLUGIN_SKILL_FILES_MAX;
 	for (const part of plugin.parts) {
 		const file = await fetchPluginPart(plugin.repo, part, fetcher).catch(() => undefined);
@@ -87,7 +76,6 @@ export async function addPluginParts(config: ConnectorsConfig, accountId: string
 			const skill = old
 				? await library.update(old.id, { description, content: file.content })
 				: await library.add({ name: file.name, description, content: file.content, scope: "app", appId });
-			// Files that do not fit a skill's limits are left behind; the skill's steps still arrive.
 			if (file.uploads || old?.files?.length)
 				await library
 					.replaceFiles(skill.id, file.uploads ?? [])

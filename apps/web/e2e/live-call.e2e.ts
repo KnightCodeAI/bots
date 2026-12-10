@@ -1,5 +1,3 @@
-// A bot set to live calls: the call bar tries a live call (the microphone, a WebRTC offer to the server), and without
-// an OpenAI key says so and offers a call that takes turns instead.
 import { expect, test } from "./fixtures.ts";
 
 test.use({
@@ -16,7 +14,6 @@ test("a live call without an OpenAI key says why and offers taking turns", async
 	await page.getByRole("option", { name: "Live (OpenAI)" }).click();
 	await expect(calls).toHaveText("Live (OpenAI)");
 
-	// The soundwave beside the mic starts the call; the + menu no longer holds it.
 	await page.getByRole("button", { name: "Composer actions" }).click();
 	await expect(page.getByRole("menuitem", { name: "Voice call" })).toHaveCount(0);
 	await page.keyboard.press("Escape");

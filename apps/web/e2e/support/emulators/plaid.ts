@@ -1,4 +1,3 @@
-// An emulated Plaid (the endpoints src/finance/plaid.ts uses): link tokens, public token exchange and accounts.
 import { createServer, type IncomingMessage } from "node:http";
 
 export const PLAID_TEST = { clientId: "plaid-test-client", secret: "plaid-test-secret" };
@@ -16,7 +15,6 @@ const ACCOUNTS = [
 ];
 
 export async function startPlaid(): Promise<{ url: string; close(): Promise<void> }> {
-	/** Access tokens whose item was removed: they no longer work. */
 	const removed = new Set<string>();
 	const server = createServer(async (request, response) => {
 		const json = (status: number, body: unknown) => response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
@@ -29,7 +27,6 @@ export async function startPlaid(): Promise<{ url: string; close(): Promise<void
 				if (!body.public_token?.startsWith("public-")) return json(400, { error_code: "INVALID_PUBLIC_TOKEN" });
 				return json(200, { access_token: `access-${body.public_token.slice(7)}`, item_id: `item-${body.public_token.slice(7)}` });
 			case "/item/remove":
-				// A token named "access-fail" stands for Plaid being down.
 				if (body.access_token === "access-fail") return json(503, { error_code: "INTERNAL_SERVER_ERROR" });
 				if (!body.access_token?.startsWith("access-") || removed.has(body.access_token)) return json(400, { error_code: "ITEM_NOT_FOUND" });
 				removed.add(body.access_token);

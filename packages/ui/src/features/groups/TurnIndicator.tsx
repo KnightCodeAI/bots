@@ -1,9 +1,6 @@
-// Who is working in a group right now, as the transcript's last row: "Working on it…" until a bot starts its reply,
-// then "Reviewer is working…", "Reviewer and Social are working…".
 import type { Bot, ConversationView } from "@bots/protocol";
 import { BotAvatar } from "../../primitives/avatar/BotAvatar.tsx";
 
-/** The names of the bots replying (empty before any starts), or undefined when the group is idle. */
 export function workingNames(view: ConversationView | undefined, bots: ReadonlyMap<string, Bot>): string[] | undefined {
 	if (!view?.running) return undefined;
 	return [

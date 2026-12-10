@@ -1,4 +1,3 @@
-// An in-memory KnightCode Bots backend that serves every route and frame, for UI work and tests.
 import { matchRoute } from "../api.ts";
 import type { WebSocketLike } from "../frames.ts";
 import { ProtocolError, parse } from "../validate.ts";
@@ -15,23 +14,17 @@ export { defaultSeed, type FakeSeed, seedFrom } from "./seed.ts";
 export { FAKE_EPOCH, type FakeClock, manualClock, realtimeClock, WORD_MS } from "./stream.ts";
 
 export interface FakeBackend {
-	/** The seed the backend started from; the live state is a copy. */
 	readonly seed: FakeSeed;
 	readonly state: FakeSeed;
 	readonly clock: FakeClock;
-	/** Serves every route in `ROUTES`, like the API. */
 	fetch: typeof globalThis.fetch;
 	connect(): WebSocketLike;
-	/** How many times an approved action ran. */
 	executed(approvalId: string): number;
 }
 
-/** Builds a fake backend from a seed (the default world when omitted). */
 export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clock?: FakeClock } = {}): FakeBackend {
 	const ctx = fakeContext(seed, options);
 	const { state, clock, executions, hub } = ctx;
-	// Handlers call one another (an import makes the group it brings), so each group gets the whole table, filled before
-	// any handler runs.
 	const handlers = {} as Handlers;
 	Object.assign(handlers, {
 		...accountHandlers(ctx, handlers),
@@ -47,7 +40,6 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 		if (!match) return Response.json({ error: "not_found" }, { status: 404 });
 		const { route, params } = match;
 		try {
-			// A GET has only path params; every other field is the JSON body (a DELETE may send none).
 			const text = route.method === "GET" ? "" : await request.text();
 			const body: unknown =
 				text === ""
@@ -62,10 +54,8 @@ export function createFakeBackend(seed: FakeSeed = defaultSeed(), options: { clo
 			if (typeof body !== "object" || body === null || Array.isArray(body))
 				throw new FakeHttpError(400, "invalid", "expected a JSON object");
 			const input = parse(route.request, { ...body, ...params });
-			// The matcher pairs each route with its own handler; TypeScript cannot correlate the two unions.
 			const handler = handlers[route.name] as (request: unknown) => unknown;
 			const result = await handler(input);
-			// Checked as the client will see it: JSON drops undefined fields. A bad response is the fake's bug, not the caller's.
 			const json: unknown = JSON.parse(JSON.stringify(result ?? null));
 			try {
 				return Response.json(parse(route.response, json));

@@ -1,5 +1,4 @@
 /// <reference types="vite/client" />
-// Picks the component for a card entry. Every card stays answerable while the chat goes on.
 import { McpAppFrame } from "../McpAppFrame.tsx";
 import { ApprovalCard } from "./ApprovalCard.tsx";
 import { CodingCard } from "./CodingCard.tsx";
@@ -14,7 +13,6 @@ import type { CardActions, CardEntry, CardProps, FeatureCards } from "../../../s
 
 export type { CardActions } from "../../../shared/cards.ts";
 
-/** The cards other features draw, from their reserved `features/<name>/card.tsx` (see shared/cards.ts). */
 const featureCards: FeatureCards = Object.assign(
 	{},
 	...Object.values(import.meta.glob<{ cards: FeatureCards }>("../../*/card.tsx", { eager: true })).map(
@@ -22,7 +20,6 @@ const featureCards: FeatureCards = Object.assign(
 	),
 );
 
-/** The card for `entry`. */
 export function CardView({
 	entry,
 	actions,

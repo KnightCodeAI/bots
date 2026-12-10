@@ -1,5 +1,3 @@
-// Per-connector permissions: reads, writes and each tool set to Auto review, Needs approval or Blocked. They feed the
-// approval system.
 import type { ConnectorPermissions as Permissions, PermissionLevel } from "@bots/protocol";
 import { Select } from "../../primitives/Select.tsx";
 
@@ -9,12 +7,9 @@ const LEVELS: { value: PermissionLevel; label: string }[] = [
 	{ value: "blocked", label: "Blocked" },
 ];
 
-/** A tool's own setting: its kind's level unless the owner picked one. */
 const TOOL_LEVELS = [{ value: "default", label: "Same as its kind" }, ...LEVELS];
-/** A tool that deletes, while writes run on their own: its default is to ask first. */
 const DELETE_LEVELS = [{ value: "default", label: "Needs approval (deletes)" }, ...LEVELS];
 
-/** Reads, writes, then each tool: the server's own list when it gave one, else any overrides already set. */
 export function ConnectorPermissions({
 	value,
 	tools,

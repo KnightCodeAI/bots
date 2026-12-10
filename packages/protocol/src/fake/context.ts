@@ -1,4 +1,3 @@
-// The fake backend's state and the helpers its handlers share: one per createFakeBackend.
 import { AVATAR_SHAPES, type AvatarShape } from "../avatars.ts";
 import type {
 	Approval,
@@ -31,7 +30,6 @@ import {
 	defined,
 } from "./support.ts";
 
-/** The state of one fake backend, and the helpers its handlers share. Mutable settings live on `vars`. */
 export function fakeContext(seed: FakeSeed = defaultSeed(), options: { clock?: FakeClock } = {}) {
 	const vars: {
 		counter: number;
@@ -49,7 +47,6 @@ export function fakeContext(seed: FakeSeed = defaultSeed(), options: { clock?: F
 		codingModel: undefined,
 	};
 	const state: FakeSeed = structuredClone(seed);
-	// A seeded bot that manages others is a Chief of Staff, as the API's dev seed marks it.
 	for (const managerId of Object.keys(state.managed)) {
 		const manager = state.bots.find((b) => b.id === managerId);
 		if (manager) manager.manager = true;
@@ -58,7 +55,6 @@ export function fakeContext(seed: FakeSeed = defaultSeed(), options: { clock?: F
 	const executions = new Map<string, number>();
 	const enrollments = new Map<string, { provider: string; expiresAt: number }>();
 	const pageHistory = new Map<string, Page[]>();
-	/** Pages shared by link: page id to token. */
 	const shared = new Map<string, string>();
 	const uploads = new Map<
 		string,
@@ -66,25 +62,19 @@ export function fakeContext(seed: FakeSeed = defaultSeed(), options: { clock?: F
 	>();
 	const newId = (prefix: string) => `${prefix}-${++vars.counter}`;
 	const now = () => clock.now();
-	// An export is a file the account holds, as the API stores it, so the getFile that opens it finds it.
 	const exported = (name: string, mime: string, size: number, botId?: string) => {
 		const file = { id: newId("file"), name, mime, size, kind: "bot-output" as const, botId, createdAt: now() };
 		state.files.push(file);
 		return { fileId: file.id };
 	};
-	/** Each skill's files: path to its content as sent. */
 	const skillFiles = new Map<string, Map<string, { content: string; encoding?: "utf8" | "base64" }>>();
-	/** Each bot chat's pinned messages, newest pin first. */
 	const pins = new Map<string, PinnedMessage[]>();
-	// Browser tasks each bot saved as steps: the fake seeds none.
 	const savedSteps = new Map<string, SavedSteps[]>();
-	/** Each skill's earlier versions, newest first. */
 	const skillRevisions = new Map<string, SkillRevision[]>();
 	const fileSize = (file: { content: string; encoding?: string }) =>
 		file.encoding === "base64"
 			? Math.floor((file.content.length * 3) / 4) - (file.content.match(/=+$/)?.[0].length ?? 0)
 			: new TextEncoder().encode(file.content).length;
-	/** Adds `files` to the skill's own and lists them on it, as the API does. */
 	const withFiles = (
 		skill: Skill,
 		files: { path: string; content: string; encoding?: "utf8" | "base64" }[] = [],
@@ -100,7 +90,6 @@ export function fakeContext(seed: FakeSeed = defaultSeed(), options: { clock?: F
 		skill.updatedAt = now();
 		return skill;
 	};
-	// The hub gets its own copy: seed objects shared with `state` must change only through ops.
 	const hub: FakeHub = new FakeHub(structuredClone(state.threads), {
 		clock,
 		accountId: state.account.id,
@@ -118,7 +107,6 @@ export function fakeContext(seed: FakeSeed = defaultSeed(), options: { clock?: F
 			bot.lastActivityAt = now();
 			hub.emit({ kind: "bot", bot });
 			const tour = state.computer.status === "awake" && WANTS_COMPUTER.test(prompt);
-			// A run on an awake computer points and clicks around its screen, so the preview draws the bot's pointer.
 			if (running && state.computer.status === "awake" && !tour)
 				POINTER_PATH.forEach(([x, y, click], index) =>
 					clock.setTimeout(() => hub.emit({ kind: "cursor", botId, x, y, click }), 300 + index * 700),
@@ -137,7 +125,6 @@ export function fakeContext(seed: FakeSeed = defaultSeed(), options: { clock?: F
 						200 + index * TOUR_STEP_MS,
 					),
 				);
-			// Asked to sign in, it reaches the sign-in page and hands its screen to the owner.
 			if (!running && tour && WANTS_SIGN_IN.test(prompt)) {
 				const reason = "Sign in to example.com";
 				const entryId = hub.postCard(botId, { type: "takeover", reason, state: "requested" });
@@ -160,7 +147,6 @@ export function fakeContext(seed: FakeSeed = defaultSeed(), options: { clock?: F
 		computerTime: (_botId, prompt) =>
 			state.computer.status === "awake" && WANTS_COMPUTER.test(prompt) ? COMPUTER_TOUR.length * TOUR_STEP_MS : 0,
 		onAnswered: (entryId) => {
-			// A takeover answered hands the screen it asked for back to the bot, as the real one does.
 			for (const item of state.inbox)
 				if (item.entryId === entryId && item.kind === "takeover") {
 					const screens = state.computer.screens.filter((s) => s.botId !== item.botId);
@@ -170,7 +156,6 @@ export function fakeContext(seed: FakeSeed = defaultSeed(), options: { clock?: F
 			settleInbox((item) => item.entryId === entryId);
 		},
 	});
-	// The hub owns thread views from here on; `state.threads` would go stale.
 	const threadView = (key: ThreadKey) => hub.view(key);
 	const find = <T extends { id: string }>(list: T[], id: string, what: string): T => {
 		const item = list.find((entry) => entry.id === id);
@@ -182,7 +167,6 @@ export function fakeContext(seed: FakeSeed = defaultSeed(), options: { clock?: F
 		hub.emit({ kind: "bot", bot: b });
 		return b;
 	};
-	/** Marks matching inbox items done, and clears needs-you on bots with nothing left to answer. */
 	function settleInbox(match: (item: InboxItem) => boolean): void {
 		for (const item of state.inbox.filter(match)) {
 			item.done = true;
@@ -222,7 +206,6 @@ export function fakeContext(seed: FakeSeed = defaultSeed(), options: { clock?: F
 		for (let n = 2; taken(candidate); n++) candidate = `${base}-${n}`;
 		return candidate;
 	}
-	/** The model a request named, else the user's chosen default; the fake never picks one itself. */
 	function chosenModel(model: Bot["model"] | undefined): Bot["model"] {
 		const chosen = model ?? state.account.defaultModel;
 		if (!chosen) throw new FakeHttpError(400, "model_required", "choose a model for this bot");
@@ -240,7 +223,6 @@ export function fakeContext(seed: FakeSeed = defaultSeed(), options: { clock?: F
 			approvals: "default",
 			computerAccess: true,
 			notify: "input",
-			// Preparation and skill suggestions are on, and every connected app is the bot's, as on the server.
 			preparation: true,
 			suggestSkills: true,
 			finishCheck: true,
@@ -294,7 +276,6 @@ export function fakeContext(seed: FakeSeed = defaultSeed(), options: { clock?: F
 		return run;
 	}
 	const message = (entry: Entry) => (entry.kind === "message" ? entry : undefined);
-	/** Moves an approval out of pending: the card, the inbox item and every client hear about it. */
 	function settleApproval(approval: Approval, outcome: "allowed" | "denied" | "expired"): void {
 		approval.state = outcome;
 		hub.patchCards(
@@ -304,7 +285,6 @@ export function fakeContext(seed: FakeSeed = defaultSeed(), options: { clock?: F
 		settleInbox((item) => item.approvalId === approval.id);
 		hub.emit({ kind: "approval", approval });
 	}
-	/** Expires every pending approval whose time is up. Checked whenever approvals are read or answered. */
 	function expireDue(): void {
 		for (const approval of state.approvals)
 			if (approval.state === "pending" && now() > approval.expiresAt) settleApproval(approval, "expired");
@@ -328,7 +308,6 @@ export function fakeContext(seed: FakeSeed = defaultSeed(), options: { clock?: F
 		hub.commit(key, [["s", ["entries", index, "reactions"], reactions.filter((r) => r.count > 0)]]);
 		return { ok: true };
 	}
-	/** Keeps the version being replaced, then writes the patch as the next version. */
 	function savePage(page: Page, patch: Partial<Page>): Page {
 		const versions = pageHistory.get(page.id) ?? [];
 		versions.push(structuredClone(page));
@@ -354,7 +333,6 @@ export function fakeContext(seed: FakeSeed = defaultSeed(), options: { clock?: F
 		return undefined;
 	}
 
-	/** An onboarding step done, as the server marks it when the owner does that step. */
 	const markOnboarding = (id: Onboarding["items"][number]["id"]) => {
 		const item = state.onboarding.items.find((candidate) => candidate.id === id);
 		if (item) item.done = true;

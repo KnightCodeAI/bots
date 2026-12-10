@@ -1,4 +1,3 @@
-// What the fake backend's handlers share besides its state: canned data, fees, and small helpers.
 import type { RouteName, RouteRequest, RouteResponse } from "../api.ts";
 
 export const SPEECH_NAMES = [
@@ -11,7 +10,6 @@ export const SPEECH_NAMES = [
 	["fish", "Fish Audio"],
 ] as const;
 
-/** A failed request: the status and the `error` code the client sees. */
 export class FakeHttpError extends Error {
 	readonly status: number;
 	readonly code: string;
@@ -42,17 +40,12 @@ export const FEE_FIXED = 0.3;
 
 export const CREDIT_MARKUP = 1.1;
 
-/** Where a fake run points on its 1280x800 screen: [x, y, click]. */
 export const POINTER_PATH: [number, number, boolean][] = [
 	[640, 400, false],
 	[420, 120, true],
 	[900, 520, true],
 ];
 
-/**
- * A run asked to use its computer works it for a while first, as a real one does: each step's words, and where its
- * pointer goes (x, y, click) when the step points at something. Asked to sign in, it then hands the screen to the owner.
- */
 export const COMPUTER_TOUR: { label: string; at?: [number, number, boolean] }[] = [
 	{ label: "Opening example.com" },
 	{ label: "Reading the page" },
@@ -71,14 +64,12 @@ export const WANTS_COMPUTER = /\b(browse|browser|computer|screen|website|sign in
 
 export const WANTS_SIGN_IN = /\b(sign in|log in)\b/i;
 
-/** The files of the fake GitHub repository's skill. */
 export const GITHUB_FILES: Record<string, string> = {
 	"references/style.md": "# Release notes style\n\nOne line per change, past tense, no ticket numbers.\n",
 	"scripts/collect.py":
 		"import subprocess\n\nprint(subprocess.run(['gh', 'pr', 'list', '--state', 'merged'], capture_output=True, text=True).stdout)\n",
 };
 
-/** The request's fields without the undefined ones, so `Object.assign` never clears a field by accident. */
 export function defined<T extends object>(value: T): Partial<T> {
 	return Object.fromEntries(Object.entries(value).filter(([, field]) => field !== undefined)) as Partial<T>;
 }

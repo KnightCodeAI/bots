@@ -1,5 +1,4 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-/** A first-task suggestion shown after setup. */
 type SuggestedTask = { title: string };
 import { asksAtMost } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
@@ -61,7 +60,6 @@ export default scenario({
       return response;
     };
     await api('PATCH', '/api/account', { onboardingCompleted: true });
-    // Bots shows no first-task suggestions after setup; a short wait records that none arrived.
     for (let tries = 0; tries < 10 && !state.suggestions; tries++) {
       const view = await api('GET', '/api/state');
       state.suggestions = view.body.messages?.find(

@@ -1,6 +1,3 @@
-// The bot's skill tools: read_skill reads a skill and its files, save_skill and delete_skill keep the bot's own skills
-// (the owner's, shared and app skills are read-only from chat), and list_abilities says what the bot really has, so it
-// never claims a skill, routine or app it lacks.
 import { isReminder, type Skill } from "@bots/protocol";
 import type { ExecutionEnv } from "@knightcode/durable/env";
 import type { Database } from "@bots/ports";
@@ -16,28 +13,15 @@ import { redactSecrets } from "../memory/redact.ts";
 import { textOf } from "./files.ts";
 import { sameSkillName, SkillLibrary } from "./library.ts";
 
-/** What the skill tools read and what follows a change. */
 export interface AbilitiesContext {
 	database: Database;
 	accountId: string;
 	botId: string;
-	/** Whether outside text started or entered the run going now. */
 	outside(): Promise<boolean>;
-	/** The apps the bot may use, and whether each is connected. */
 	apps(): Promise<{ name: string; connected: boolean }[]>;
-	/** The helper presets a bot may start a helper with. */
 	presets(): Promise<{ name: string; description: string }[]>;
-	/** A skill changed: the chat shows the note. */
 	changed(): Promise<void>;
-	/**
-	 * The bot's computer, when it has one: whether it may use it now (undefined when it may; otherwise why not, and
-	 * whether a card now waits for the owner). A skill's scripts and assets go there, in the run's env.
-	 */
 	computer?: { allowed(): Promise<ComputerRefusal | undefined> };
-	/**
-	 * Rewrites a skill the bot saves without anything personal (prepareSkill); null when nothing reusable remains.
-	 * Absent where the bot has no model to do it with: the skill is saved as written.
-	 */
 	prepare?(draft: {
 		name: string;
 		description: string;
@@ -46,7 +30,6 @@ export interface AbilitiesContext {
 }
 
 const KNOWLEDGE_MAX = 40_000;
-/** How many skills of its own a bot keeps. */
 export const MAX_OWN_SKILLS = 50;
 const text = (value: string, isError = false) => ({
 	output: [{ type: "text" as const, text: value }],
@@ -61,12 +44,9 @@ const sizeText = (bytes: number) =>
 const clip = (body: string) => (body.length > KNOWLEDGE_MAX ? `${body.slice(0, KNOWLEDGE_MAX)}\n…(truncated)` : body);
 const when = (at: number | undefined) => (at ? `${new Date(at).toISOString().slice(0, 16).replace("T", " ")} UTC` : "");
 
-/** Files the bot reads through read_skill; anything else (scripts, assets) is for its computer. */
 const isReference = (path: string) => path.startsWith("references/") || /\.(md|txt)$/i.test(path);
-/** Holds the version of the skill a folder on the computer was copied from. */
 const MARKER = ".knightcode-skill";
 
-/** Where a skill's folder goes in the bot's home on its computer. */
 export const skillFolderName = (name: string) =>
 	name
 		.trim()
@@ -74,10 +54,6 @@ export const skillFolderName = (name: string) =>
 		.replace(/[^a-z0-9._-]+/g, "-")
 		.replace(/^[-.]+|-+$/g, "") || "skill";
 
-/**
- * Puts the skill's files in `~/skills/<name>/` on the bot's computer, once per version of the skill: a marker file
- * holds the version copied, and a newer version replaces the folder. Scripts are made executable. Returns the folder.
- */
 async function copyToComputer(
 	env: ExecutionEnv,
 	skill: Skill,
@@ -103,7 +79,6 @@ async function copyToComputer(
 	return dir;
 }
 
-/** read_skill, list_abilities, save_skill and delete_skill for one bot, and its skills section. */
 export function skillTools(context: AbilitiesContext): {
 	tools: ToolRegistration[];
 	section(): Promise<string | undefined>;
@@ -152,17 +127,14 @@ export function skillTools(context: AbilitiesContext): {
 						}`,
 						true,
 					);
-				// When it was last used, for the owner's library (at most one write a day).
 				await context.database
 					.account(context.accountId, (sql) => new SkillLibrary(sql, context.accountId).markUsed(skill.id))
 					.catch((error: unknown) => console.error("skill use", error));
 				const files = skill.files ?? [];
 				const env = context.computer ? (api as { env?: ExecutionEnv } | undefined)?.env : undefined;
 				const needsComputer = files.some((entry) => !isReference(entry.path));
-				// Scripts and assets are for the computer; a skill of references alone never starts it.
 				let dir: string | undefined;
 				let unavailable: string | undefined;
-				// A card for the computer now waits for the owner: the skill's text still comes back, and the turn ends.
 				let asked = false;
 				if (env && needsComputer) {
 					const refusal = await context.computer?.allowed();
@@ -227,7 +199,6 @@ export function skillTools(context: AbilitiesContext): {
 			name: "list_abilities",
 			description:
 				"What you really have: your skills (and whose they are), your routines, the apps you may use and the chat apps the owner reaches you on. Check it before saying you have one.",
-			// Found through tool_search: the visible tools are kept within their budget.
 			deferred: true,
 			parameters: obj({}),
 			execute: async () => {
@@ -235,8 +206,6 @@ export function skillTools(context: AbilitiesContext): {
 				const routines = await database.account(accountId, (sql) => new RoutineStore(sql, accountId, botId).list());
 				const apps = await context.apps();
 				const presets = await context.presets();
-				// The chats that reach this bot: those pinned to it, and those all the owner's bots share (a message there
-				// comes to it when it names it or is for it).
 				const reach = await database.account(accountId, (sql) => channels(sql, accountId));
 				const APP = CHANNEL_TITLES;
 				const chats = reach.links
@@ -303,8 +272,6 @@ export function skillTools(context: AbilitiesContext): {
 				remove: opt(arr(str())),
 			}),
 			execute: async (args) => {
-				// Steps written while outside text is in play could be someone else's instructions: a new skill becomes a
-				// draft the owner reads and saves, and the bot's saved skills stay as they are.
 				const outside = await context.outside();
 				const name = args.name.trim().normalize("NFC").slice(0, 80);
 				if (!name) return text("A skill needs a name.", true);
@@ -325,7 +292,6 @@ export function skillTools(context: AbilitiesContext): {
 						`Text from outside (a web page, an email, another bot) is in this run, so "${name}" is not changed now. Save your version under a new name: the owner reads it before it is kept.`,
 						true,
 					);
-				// A patch replaces one passage, found exactly once, of the steps the skill has now.
 				let content = args.content?.trim();
 				if (args.old !== undefined) {
 					if (!existing) return text(`You have no skill named "${name}" to change; save it with content.`, true);
@@ -343,15 +309,12 @@ export function skillTools(context: AbilitiesContext): {
 				if (!content || !description) return text("A new skill needs a one-line description and its steps.", true);
 				const fields = { name, description: description.slice(0, 300), content: content.slice(0, 20_000) };
 				const files = args.files ?? [];
-				// Secrets never reach a skill: every later run reads it.
 				const written = [fields.description, fields.content, ...files.map((file) => file.content)];
 				if (written.some((part) => redactSecrets(part) !== part))
 					return text(
 						"Not saved: a skill cannot hold a password, key, code, card number or a link with a login in it. Use the vault, and name the credential in the steps instead.",
 						true,
 					);
-				// Kept only once nothing personal is left in it: names, numbers and amounts of one task do not belong in a
-				// procedure every later run reads.
 				if (context.prepare && !outside) {
 					let prepared: { description: string; content: string } | null;
 					try {
@@ -391,7 +354,6 @@ export function skillTools(context: AbilitiesContext): {
 				}
 				const withFiles = files.length ? ` with ${files.length === 1 ? "1 file" : `${files.length} files`}` : "";
 				try {
-					// The skill and its files are saved together or not at all.
 					await library(async (skills) => {
 						if (!existing) return skills.add({ ...fields, files, scope: "bot", botId });
 						for (const path of args.remove ?? []) await skills.deleteFile(existing.id, path);
@@ -429,8 +391,7 @@ export function skillTools(context: AbilitiesContext): {
 		async section() {
 			const skills = await usable();
 			return skills.length > 0
-				? // read_skill is deferred: saying where to find it saves a failed call.
-					`Your skills (before using one, load read_skill with tool_search and read the skill; one with files lists them there; use one marked "only when the owner names it" only when the owner asks for it by name):\n${skills
+				? `Your skills (before using one, load read_skill with tool_search and read the skill; one with files lists them there; use one marked "only when the owner names it" only when the owner asks for it by name):\n${skills
 						.slice(0, 50)
 						.map(
 							(skill) =>

@@ -1,4 +1,3 @@
-// Public entry point of @bots/protocol.
 export * from "./api.ts";
 export * from "./avatars.ts";
 export * from "./routine-colors.ts";

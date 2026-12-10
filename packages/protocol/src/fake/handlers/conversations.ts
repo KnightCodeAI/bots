@@ -1,4 +1,3 @@
-// The fake backend's handlers: conversations, voice, memory and the computer.
 import type { Approval, Skill } from "../../entities.ts";
 import type { FakeContext } from "../context.ts";
 import { FakeHttpError, type Handlers, SPEECH_NAMES, defined, safeHost } from "../support.ts";
@@ -25,7 +24,6 @@ export function conversationHandlers(ctx: FakeContext) {
 		cardEntry,
 	} = ctx;
 	return {
-		// Conversations, files, approvals
 		getHistory: ({ botId, before, limit, routineId }) => {
 			if (!routineId) return history(`bot:${bot(botId).id}`, before, limit);
 			const routine = find(state.routines, routineId, "routine");
@@ -49,7 +47,6 @@ export function conversationHandlers(ctx: FakeContext) {
 			const entries = threadView(`bot:${bot(botId).id}`).entries;
 			const row = entries.find((e) => e.id === entryId);
 			if (row?.kind !== "bot-message") throw new FakeHttpError(404, "not_found", `no bot message ${entryId}`);
-			// Every message between the two bots, oldest first.
 			const messages = entries.flatMap((e) =>
 				e.kind === "bot-message" && e.peerBotId === row.peerBotId
 					? [
@@ -74,7 +71,6 @@ export function conversationHandlers(ctx: FakeContext) {
 			const panel = threadView(`bot:${bot(botId).id}`).entries.find((e) => e.id === entryId);
 			if (panel?.kind !== "card" || panel.card.type !== "app-panel")
 				throw new FakeHttpError(404, "not_found", `no app panel ${entryId}`);
-			// App actions take the same approval path as the model's own actions.
 			const approval: Approval = {
 				id: newId("appr"),
 				botId,
@@ -115,7 +111,6 @@ export function conversationHandlers(ctx: FakeContext) {
 					...(chosen ? ([["s", ["entries", index, "card", "chose"], chosen.name]] as const) : []),
 				],
 			);
-			// The value is discarded here; the real backend seals it and never returns it.
 			if (answered === "saved")
 				state.vault.push({ id: newId("v"), kind: kind === "code" ? "login" : kind, name, origin, createdAt: now() });
 			return { ok: true };
@@ -170,8 +165,6 @@ export function conversationHandlers(ctx: FakeContext) {
 			const host = safeHost(url);
 			return { title: host ?? url, site: host, description: `A page on ${host ?? "the web"}` };
 		},
-		// Voice in the fake: a clip is heard as a fixed line, and there is no voice to speak with.
-		// Speech services: a key "bad" is refused; any other is taken, and the service then lists two voices.
 		voiceStatus: () => ({
 			hears: true,
 			speaks: speechKeys.size > 0,
@@ -199,7 +192,6 @@ export function conversationHandlers(ctx: FakeContext) {
 			speechKeys.delete(provider);
 			return { ok: true };
 		},
-		// The fake has no voice service: a live call is refused as without a key.
 		startLiveCall: () => {
 			throw new FakeHttpError(
 				409,
@@ -257,10 +249,8 @@ export function conversationHandlers(ctx: FakeContext) {
 		answerApproval: ({ id, decision }) => {
 			const approval = find(state.approvals, id, "approval");
 			expireDue();
-			// Checked and consumed in one synchronous step, so two answers cannot both run the action.
 			if (approval.state !== "pending") return { result: approval.state === "expired" ? "expired" : "used", approval };
 			if (decision !== "deny") executions.set(id, (executions.get(id) ?? 0) + 1);
-			// As the server: narrowed to this bot and the action's target, and never for a card nothing would lift.
 			if (decision === "always" && !["always", "list", "tell", "spend"].includes(approval.why?.kind ?? ""))
 				state.approvalSettings.allow.push({
 					id: newId("rule"),
@@ -281,7 +271,6 @@ export function conversationHandlers(ctx: FakeContext) {
 			return found;
 		},
 
-		// Memory
 		listNotes: ({ botId }) => ({ notes: state.notes[bot(botId).id] ?? [] }),
 		getNote: ({ botId, name }) => {
 			const note = (state.notes[botId] ?? []).find((n) => n.name === name);
@@ -307,7 +296,6 @@ export function conversationHandlers(ctx: FakeContext) {
 		},
 		shareNotes: ({ botId, names }) => {
 			const notes = (state.notes[botId] ?? []).filter((n) => names.includes(n.name));
-			// Notes that look private, or that outside text wrote, stay with the bot.
 			const keep = notes.filter((n) => n.outside || /password|salary|address|phone|health/i.test(n.body));
 			const move = notes.filter((n) => !keep.includes(n));
 			state.notes[botId] = (state.notes[botId] ?? []).filter((n) => !move.includes(n));
@@ -328,10 +316,8 @@ export function conversationHandlers(ctx: FakeContext) {
 			return { ok: true };
 		},
 
-		// The computer
 		getComputer: () => state.computer,
 		getScreen: ({ botId, mode }) => {
-			// Opening a screen wakes an asleep computer, as the real one does: starting, then awake a moment later.
 			if (
 				state.computer.status === "off" ||
 				state.computer.status === "sleeping" ||
@@ -398,7 +384,6 @@ export function conversationHandlers(ctx: FakeContext) {
 				content:
 					"1. Open the CRM and sign in with the saved login.\n2. Filter contacts by this week.\n3. Export as CSV.\n4. Save it to shared/exports/.",
 			};
-			// The draft lands in the chat as a card to save, test or discard, as the real backend posts it.
 			const thread = `bot:${bot(botId).id}` as const;
 			const card = { type: "skill-draft" as const, draft, state: "draft" as const };
 			const entry = { kind: "card" as const, id: newId("card"), createdAt: now(), card };

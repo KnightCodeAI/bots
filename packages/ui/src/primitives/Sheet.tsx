@@ -1,6 +1,3 @@
-// A sheet: a tall panel centred over the app, for a form or a list too long for a dialog and too much for the details
-// pane. A header with the title (and whose it is), a body that scrolls, and an optional footer pinned to the bottom for
-// the form's actions. Modal like a dialog: Escape and the scrim close it. A phone gets the whole screen.
 import { X } from "./icons/index.ts";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import type { CSSProperties, ReactNode } from "react";
@@ -12,14 +9,11 @@ export interface SheetProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	title: string;
-	/** A quieter line under the title: whose this is ("Routine check"). */
 	subtitle?: ReactNode;
 	footer?: ReactNode;
 	children: ReactNode;
-	/** The sheet's width on a wide screen; a phone gets the whole screen. */
 	width?: number;
 	className?: string;
-	/** For screenshot comparisons and tests. */
 	dataRef?: string;
 }
 
@@ -44,12 +38,10 @@ export function Sheet({
 					style={{ "--kb-sheet-width": `${width}px` } as CSSProperties}
 					data-ref={dataRef}
 					aria-describedby={undefined}
-					// A toast shows above it: pressing one (Undo, Reload) is not a click outside that closes it.
 					onInteractOutside={(event) => {
 						if ((event.target as Element | null)?.closest?.(".kb-toast-layer")) event.preventDefault();
 					}}
 					onOpenAutoFocus={(event) => {
-						// The sheet itself takes focus, not its first field: Tab moves on from there.
 						event.preventDefault();
 						(event.currentTarget as HTMLElement | null)?.focus();
 					}}

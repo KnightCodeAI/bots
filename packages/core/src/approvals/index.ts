@@ -1,5 +1,3 @@
-// The approvals topic: the policy that decides an outward action, standing grants, input provenance, durable
-// approvals consumed once, the owner's approval settings, and the gate that ties them together.
 export { APPROVAL_TTL_MS } from "../inbox/inbox.ts";
 export { foldQuote, NOTE_REVIEW_INSTRUCTIONS, noteReviewInput, quoteFound } from "./note-review.ts";
 export {

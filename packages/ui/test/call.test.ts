@@ -1,5 +1,3 @@
-// A voice call takes turns: the owner's turn ends after quiet, is heard, sent, and the answer read aloud before the
-// microphone opens again. Muting, hanging up and a microphone that cannot open each stop it the right way.
 import { describe, expect, it } from "vitest";
 import { answerAfter, type CallDeps, CallSession } from "../src/features/chat/voice/call.ts";
 import type { Recording } from "../src/features/chat/voice/recorder.ts";
@@ -7,7 +5,6 @@ import { spokenDecision, TURN_QUIET_MS, turnQuietMs } from "../src/features/chat
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-/** A microphone whose turns the test ends; each turn "hears" the next clip. */
 function fakeCall(clips: (Uint8Array | undefined)[]) {
 	const turns: { end: () => void; cancelled: boolean; level: (value: number) => void }[] = [];
 	const said: string[] = [];
@@ -68,12 +65,10 @@ describe("voice call", () => {
 		expect(call.asked).toEqual(["Book the dentist"]);
 		expect(session.state).toMatchObject({ phase: "speaking", heard: "Book the dentist" });
 		expect(call.said).toEqual(["You said Book the dentist"]);
-		// The microphone stays closed while the bot speaks.
 		expect(call.turns).toHaveLength(1);
 		call.finishSaying();
 		await settle();
 		expect(session.state.phase).toBe("listening");
-		// A turn where nobody spoke is not sent.
 		call.turns[1]!.end();
 		await settle();
 		expect(call.asked).toHaveLength(1);
@@ -124,9 +119,7 @@ describe("voice call", () => {
 		expect(answerAfter([user, streaming], before, true, true).done).toBe(false);
 		const answered = { kind: "message", id: "a1", role: "assistant", text: "Hello there." };
 		expect(answerAfter([user, answered], before, false, false)).toEqual({ done: true, text: "Hello there." });
-		// Worked and finished with nothing to say (a card, say): done, with no words.
 		expect(answerAfter([user, { kind: "card", id: "c1" }], before, false, true)).toEqual({ done: true, text: "" });
-		// Not yet started: not done.
 		expect(answerAfter([user], before, false, false).done).toBe(false);
 	});
 
@@ -138,17 +131,14 @@ describe("voice call", () => {
 		call.turns[0]!.end();
 		await settle();
 		expect(session.state.phase).toBe("speaking");
-		// While the bot speaks, the microphone listens.
 		expect(call.turns).toHaveLength(2);
 		await new Promise((resolve) => setTimeout(resolve, 320));
-		// A short noise does not cut in; a voice past 160 ms does.
 		call.turns[1]!.level(0.2);
 		call.turns[1]!.level(0.01);
 		expect(call.hushed()).toBe(0);
 		for (let frame = 0; frame < 3; frame++) call.turns[1]!.level(0.2);
 		await settle();
 		expect(call.hushed()).toBe(1);
-		// The voice that cut in is the next turn.
 		call.turns[1]!.end();
 		await settle();
 		expect(call.asked).toEqual(["Book the dentist", "Actually, Friday"]);
@@ -183,7 +173,6 @@ describe("voice call", () => {
 		call.turns[1]!.end();
 		await settle();
 		await settle();
-		// Unclear: asked once more.
 		expect(call.said.at(-1)).toBe("I need a clear yes or no. Should it?");
 		expect(decided).toEqual([]);
 		call.finishSaying();

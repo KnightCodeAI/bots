@@ -1,5 +1,3 @@
-// Leases, the fanout and the per-bot harness storage against a real Postgres (skipped without
-// BOTS_TEST_DATABASE_URL), as the runtime login.
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import type { EntryId } from "@knightcode/durable";
 import { commitWrites } from "@knightcode/durable/testing";
@@ -56,7 +54,6 @@ describe.skipIf(!testServerUrl)("runtime primitives", () => {
 		});
 
 		it("lets another process take a lease its holder stopped renewing, with a higher fence", async () => {
-			// A holder that died: its row stays with an expiry in the past.
 			const { rows } = await runtime.query<{ fence: string }>(
 				"INSERT INTO leases (key, fence, expires_at) VALUES ('bot:dead', nextval('leases_fence_seq'), clock_timestamp() - interval '1 second') RETURNING fence",
 			);
@@ -90,7 +87,6 @@ describe.skipIf(!testServerUrl)("runtime primitives", () => {
 			await expect
 				.poll(async () => (await runtime.query("SELECT 1 FROM leases WHERE key = 'bot:stolen'")).rowCount)
 				.toBe(1);
-			// Another process takes the row from under it.
 			await runtime.query("UPDATE leases SET fence = nextval('leases_fence_seq') WHERE key = 'bot:stolen'");
 			await expect(outcome).rejects.toBeInstanceOf(LeaseLostError);
 		});
@@ -168,11 +164,9 @@ describe.skipIf(!testServerUrl)("runtime primitives", () => {
 			);
 			expect(await mine.conversation(ROOT, context)).toEqual({ id: ROOT });
 
-			// Another account opening the same bot's storage sees nothing and cannot write into it.
 			const intruder = await openHarnessStorage({ pool: runtime, accountId: "acct-b", botId: "bot-a" }).catch(
 				(error: unknown) => error,
 			);
-			// The bot's storage is registered to the first account: the second registration collides, it does not join.
 			expect(String(intruder)).toMatch(/duplicate key|row-level security/);
 			const rows = await inAccount(runtime, "acct-b", (db) =>
 				db.query("SELECT 1 FROM durable_entries WHERE storage_key = 'bot:bot-a'"),
@@ -183,7 +177,6 @@ describe.skipIf(!testServerUrl)("runtime primitives", () => {
 
 		it("refuses to open or commit with a lease that moved on", async () => {
 			const stale = { key: "bot:bot-l", fence: 0 };
-			// A process whose lease is gone stops at its first transaction: opening already checks.
 			await expect(
 				openHarnessStorage({ pool: runtime, accountId: "acct-a", botId: "bot-l", lease: stale }),
 			).rejects.toBeInstanceOf(LeaseLostError);
@@ -191,7 +184,6 @@ describe.skipIf(!testServerUrl)("runtime primitives", () => {
 				const held = await openHarnessStorage({ pool: runtime, accountId: "acct-a", botId: "bot-l", lease });
 				await commitWrites(held, [{ type: "conversation", value: { id: ROOT } }], context);
 				await held.close(context);
-				// The same storage opened under a fence the lease left behind: its commit is refused.
 				const late = await openHarnessStorage({ pool: runtime, accountId: "acct-a", botId: "bot-l", lease });
 				await runtime.query("UPDATE leases SET fence = nextval('leases_fence_seq') WHERE key = 'bot:bot-l'");
 				const entryId = await late.mintId<EntryId>();
@@ -204,7 +196,6 @@ describe.skipIf(!testServerUrl)("runtime primitives", () => {
 				).rejects.toBeInstanceOf(LeaseLostError);
 				await late.close(context);
 			}).catch((error: unknown) => {
-				// The fence moved under the holder, so it also loses the lease itself.
 				if (!(error instanceof LeaseLostError)) throw error;
 			});
 		});

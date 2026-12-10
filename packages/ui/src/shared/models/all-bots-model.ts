@@ -1,8 +1,6 @@
-// "All bots" in a bot's model picker: every bot the owner has (not archived ones) takes the model, and so do new bots.
 import type { Bot, ModelRef } from "@bots/protocol";
 import { BOTS, type BotsStore } from "../../client/store.ts";
 
-/** Gives every listed bot `model` and makes it the model for new bots; resolves to how many bots changed. */
 export async function giveAllBots(store: BotsStore, bots: readonly Bot[], model: ModelRef): Promise<number> {
 	const changing = bots.filter(
 		(bot) =>

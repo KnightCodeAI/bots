@@ -1,8 +1,3 @@
-// Vault tools for bots: request_secret asks the owner for a credential in a protected card; call_with_secret makes a
-// request to the credential's own origin with the value injected server-side (Bearer, a named header, or Basic), and
-// scrubs the value from the response in plain and common encoded forms; forget_secret removes one, but only once the
-// owner asked or a service said the secret itself is wrong (secret-failure.ts): a rate limit or an outage keeps it.
-// The model never sees a value.
 import type { VaultItem } from "@bots/protocol";
 import { defineTool } from "@knightcode/durable";
 import { bool, obj, opt, str, union, lit } from "@knightcode/schema";
@@ -19,7 +14,6 @@ const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 const base64url = (bytes: Uint8Array) => base64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const hex = (bytes: Uint8Array) => [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
 
-/** Every form a value may come back in: plain, base64 (standard and URL-safe, with and without padding), percent-encoded, hex. */
 export function encodings(value: string): string[] {
 	const bytes = utf8(value);
 	const forms = new Set([
@@ -34,7 +28,6 @@ export function encodings(value: string): string[] {
 	return [...forms].filter((form) => form.length >= 4).sort((a, b) => b.length - a.length);
 }
 
-/** `text` with every encoding of every secret replaced. */
 export function scrub(text: string, secrets: string[]): string {
 	let out = text;
 	for (const secret of secrets) for (const form of encodings(secret)) out = out.split(form).join(SCRUBBED);
@@ -42,7 +35,6 @@ export function scrub(text: string, secrets: string[]): string {
 }
 
 export interface VaultAccess {
-	/** A credentialed write, through the owner's approval; its outcome, or why it waits (`asked`: a card is up). */
 	write?(request: {
 		name: string;
 		method: string;
@@ -50,33 +42,21 @@ export interface VaultAccess {
 		body?: string;
 	}): Promise<{ ok: boolean; text: string; asked?: boolean }>;
 	list(): Promise<VaultItem[]>;
-	/** The value, server-side only. */
 	reveal(id: string): Promise<string>;
 	forget(id: string): Promise<void>;
-	/** Saves a new item (a login the bot made for a new account). The value never reaches the model. */
 	put?(input: { kind: "login"; name: string; origin: string; value: string }): Promise<VaultItem>;
-	/**
-	 * Asks the owner, on an approval card in any mode, to let a saved login fill on another site too (a single sign-on
-	 * page); what the bot is told, and `asked` when the card is up.
-	 */
 	allowSite?(item: VaultItem, origin: string): Promise<{ text: string; asked?: boolean }>;
-	/** Shows the owner a protected card to enter a credential. */
 	request(input: { name: string; origin: string; kind: VaultItem["kind"] | "code" }): Promise<void>;
-	/** Development only: local origins reachable over plain HTTP (the browser tests' fake services). */
 	localOrigins?: string[];
-	/** The network credentialed calls go over (the public-only transport); the global fetch when unset. */
 	transport?: FetchPolicy["fetch"];
 }
 
-/** Development servers only (BOTS_DEV_SEED): the local origins credentialed calls may reach. */
 export const devVaultOrigins = (env: { BOTS_DEV_SEED?: string; BOTS_DEV_VAULT_ORIGINS?: string }) =>
 	env.BOTS_DEV_SEED === "1" ? (env.BOTS_DEV_VAULT_ORIGINS ?? "").split(",").filter(Boolean) : [];
 
-/** The request headers carrying `value` for `item`, and every string that must be scrubbed. */
 export function injection(item: VaultItem, value: string): { headers: Record<string, string>; secrets: string[] } {
 	if (item.injection === "header" && item.header) return { headers: { [item.header]: value }, secrets: [value] };
 	if (item.injection === "basic") {
-		// A Basic credential is stored as "user:password"; its base64 form is what goes on the wire.
 		return {
 			headers: { authorization: `Basic ${base64(utf8(value))}` },
 			secrets: [value, ...value.split(":").filter((part) => part.length >= 4)],
@@ -85,11 +65,9 @@ export function injection(item: VaultItem, value: string): { headers: Record<str
 	return { headers: { authorization: `Bearer ${value}` }, secrets: [value] };
 }
 
-/** 24 characters from letters, digits and symbols every site accepts, with at least one of each kind. */
 export function generatePassword(): string {
 	const sets = ["abcdefghijkmnopqrstuvwxyz", "ABCDEFGHJKLMNPQRSTUVWXYZ", "23456789", "!@#$%^&*-_"];
 	const all = sets.join("");
-	// Rejection sampling, so every character is equally likely.
 	const pick = (alphabet: string) => {
 		const limit = 256 - (256 % alphabet.length);
 		for (;;) {
@@ -110,7 +88,6 @@ const text = (value: string, isError = false) => ({
 	...(isError ? { isError } : {}),
 });
 
-/** Sends one credentialed request to the item's own origin and returns its scrubbed text. */
 export async function callWithSecret(
 	item: VaultItem,
 	value: string,
@@ -134,8 +111,6 @@ export async function callWithSecret(
 			},
 		);
 		const body = (await response.text()).slice(0, RESPONSE_MAX);
-		// Status, content type and body only: response headers carry session cookies and tokens the service just
-		// issued for this credential, which the model must not see any more than the credential itself.
 		const type = response.headers.get("content-type");
 		return {
 			ok: response.ok,
@@ -147,7 +122,6 @@ export async function callWithSecret(
 }
 
 export function vaultTools(vault: VaultAccess) {
-	/** Items a service said are wrong in this run: only these, or ones the owner asked to remove, may be forgotten. */
 	const refused = new Set<string>();
 	return [
 		defineTool({
@@ -170,12 +144,10 @@ export function vaultTools(vault: VaultAccess) {
 				} catch {
 					return text("That is not a URL.", true);
 				}
-				// Only to the credential's own origin, over HTTPS.
 				const local = vault.localOrigins?.includes(url.origin) === true;
 				if ((url.protocol !== "https:" && !local) || url.origin !== new URL(item.origin).origin)
 					return text(`${args.name} is for ${item.origin}; it is never sent anywhere else.`, true);
 				const method = args.method ?? "GET";
-				// A write changes something at the service: it is an action, approved like any other.
 				if (method !== "GET") {
 					if (!vault.write)
 						return text("Writes with a credential need the owner's approval, which is not available here.", true);
@@ -185,7 +157,6 @@ export function vaultTools(vault: VaultAccess) {
 						url: url.href,
 						...(args.body ? { body: args.body } : {}),
 					});
-					// Waiting on the owner's card: the turn ends there, as at every card.
 					return result.asked ? { ...text(result.text), control: END_TURN } : text(result.text, !result.ok);
 				}
 				const result = await callWithSecret(
@@ -299,7 +270,6 @@ export function vaultTools(vault: VaultAccess) {
 			parameters: obj({ name: str(), origin: str(), kind: union([lit("api"), lit("login"), lit("env"), lit("code")]) }),
 			execute: async (args) => {
 				await vault.request(args);
-				// A card waiting for the owner ends the turn; their answer (never the value) comes as the next message.
 				return { ...text(`The owner is asked in a protected card. ${ASKED_OWNER}`), control: END_TURN };
 			},
 		}),

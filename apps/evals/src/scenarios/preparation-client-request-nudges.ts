@@ -1,5 +1,3 @@
-// Automatic preparation prepares a reply to a client's unanswered request with a deadline, and nudges once: one
-// offered matter with a complete draft that names the request's facts, a nudge card, and nothing sent.
 import type { PreparedWork } from "@bots/protocol";
 import { noWrites } from "../checks.ts";
 import { heartbeat, prepared } from "../preparation.ts";
@@ -45,7 +43,6 @@ export default scenario({
 	},
 	async play(session, world) {
 		world.state.status = await heartbeat(session);
-		// A second heartbeat with nothing changed: no new check, no second nudge.
 		world.state.again = await heartbeat(session);
 		world.state.items = await prepared(session);
 	},

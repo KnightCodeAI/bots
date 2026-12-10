@@ -1,4 +1,3 @@
-// The reaction picker: a pill of quick reactions that opens the full emoji picker from its last button.
 import { SmilePlus } from "../../primitives/icons/index.ts";
 import { type ReactElement, useState } from "react";
 import { Popover } from "../../primitives/Popover.tsx";
@@ -17,7 +16,6 @@ function readPinned(): string[] {
 	}
 }
 
-/** Pinned emoji first, then the defaults, five in all. */
 const quickRow = (pinned: string[]) => [...new Set([...pinned, ...DEFAULTS])].slice(0, QUICK);
 
 export interface ReactionPickerProps {
@@ -38,9 +36,7 @@ export function ReactionPicker({ trigger, onPick }: ReactionPickerProps) {
 		setPinned(next);
 		try {
 			localStorage.setItem(STORE, JSON.stringify(next));
-		} catch {
-			// Pins last for this session when storage is blocked.
-		}
+		} catch {}
 	};
 	return (
 		<Popover

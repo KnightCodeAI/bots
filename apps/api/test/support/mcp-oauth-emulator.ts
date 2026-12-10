@@ -1,16 +1,10 @@
-// Tests only. A remote MCP server that signs in with OAuth, on loopback: it answers 401 with its protected-resource
-// metadata until it is sent the token its own sign-in issued, registers a client dynamically, and records what the
-// registration and the token exchange were sent. It is a real server, reached like any other through the connectors'
-// transport.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 
-/** What the server saw: the client's registration, and the token exchange's form. */
 export interface OAuthSeen {
 	register?: Record<string, unknown>;
 	token?: URLSearchParams;
 }
 
-/** Starts the server on a free loopback port; its MCP endpoint is `${origin}/mcp`. */
 export async function startOAuthMcpServer(): Promise<{
 	origin: string;
 	seen: OAuthSeen;

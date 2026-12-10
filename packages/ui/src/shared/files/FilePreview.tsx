@@ -1,4 +1,3 @@
-// Files in a message, and the preview that opens when one is clicked.
 import type { FileRef } from "@bots/protocol";
 import { Download, FileText, ImageIcon } from "../../primitives/icons/index.ts";
 import { useState } from "react";
@@ -8,8 +7,6 @@ import { useStore } from "../../client/store.ts";
 import { InlineImage, useFileUrl } from "./ImageView.tsx";
 import { usePromise } from "../../framework/hooks.ts";
 
-/** Images and videos inline (a picture opens full screen with `caption`), voice notes and other sound as players, then
- * a row of file chips, each opening a preview. */
 export function FileList({ files, caption }: { files: FileRef[]; caption?: string }) {
 	const [open, setOpen] = useState<FileRef>();
 	const inline = (file: FileRef) => file.mime.startsWith("image/") || file.mime.startsWith("video/");
@@ -48,17 +45,12 @@ export function FileList({ files, caption }: { files: FileRef[]; caption?: strin
 	);
 }
 
-/** A video in the chat: it plays in place, with its controls; its name says what it is to a screen reader. */
 export function InlineVideo({ file }: { file: FileRef }) {
 	const url = useFileUrl(file);
 	if (!url) return <div className="kb-video kb-video--loading" aria-label={`${file.name}, loading`} />;
-	return (
-		// A recording of the bot's screen has no sound to caption.
-		<video className="kb-video" src={url} controls preload="metadata" playsInline aria-label={file.name} />
-	);
+	return <video className="kb-video" src={url} controls preload="metadata" playsInline aria-label={file.name} />;
 }
 
-/** A voice note or other sound in the chat: it plays in place, named for a screen reader. */
 export function InlineAudio({ file }: { file: FileRef }) {
 	const url = useFileUrl(file);
 	return (
@@ -72,7 +64,6 @@ export function InlineAudio({ file }: { file: FileRef }) {
 	);
 }
 
-/** Images, videos and text open inline; anything else offers a download. */
 export function FilePreview({ file, onClose }: { file: FileRef; onClose: () => void }) {
 	const store = useStore();
 	const url = usePromise(() => store.api.getFile({ id: file.id }), [store, file]).data?.url;

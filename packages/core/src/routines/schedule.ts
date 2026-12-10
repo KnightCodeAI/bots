@@ -1,13 +1,10 @@
-// Schedules: five-field cron expressions in the routine's time zone, and one-off reminders. Runs come from the bot
-// object's alarm; firings missed during an outage become one catch-up run, told it is late.
-
 type Field = { min: number; max: number };
 const FIELDS: Field[] = [
-	{ min: 0, max: 59 }, // minute
-	{ min: 0, max: 23 }, // hour
-	{ min: 1, max: 31 }, // day of month
-	{ min: 1, max: 12 }, // month
-	{ min: 0, max: 7 }, // day of week (0 = Sunday; 7 also means Sunday, folded into 0 once parsed)
+	{ min: 0, max: 59 },
+	{ min: 0, max: 23 },
+	{ min: 1, max: 31 },
+	{ min: 1, max: 12 },
+	{ min: 0, max: 7 },
 ];
 const NAMES: Record<string, number> = {
 	jan: 1,
@@ -61,18 +58,15 @@ function parseField(text: string, field: Field, weekday: boolean): Set<number> {
 			const [a, b] = range!.split("-");
 			from = value(a!);
 			to = b === undefined ? (stepText === undefined ? from : field.max) : value(b);
-			// A range that ends on Sunday by name ("fri-sun") ends on 7.
 			if (weekday && b !== undefined && to === 0 && from > 0) to = 7;
 		}
 		if (from < field.min || to > field.max || from > to) throw new Error(`"${text}" is out of range`);
 		for (let n = from; n <= to; n += step) values.add(n);
 	}
-	// Sunday as 7, kept until here so ranges such as "5-7" (Friday to Sunday) read as written.
 	if (weekday && values.delete(7)) values.add(0);
 	return values;
 }
 
-/** The most days each month can have (February in a leap year). */
 const MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
 export function parseCron(expression: string): Cron {
@@ -80,7 +74,6 @@ export function parseCron(expression: string): Cron {
 	if (parts.length !== 5) throw new Error("a schedule needs five fields: minute hour day month weekday");
 	const [minute, hour, day, month, weekday] = parts.map((part, i) => parseField(part, FIELDS[i]!, i === 4));
 	const dayOr = !parts[2]!.startsWith("*") && !parts[4]!.startsWith("*");
-	// When the day of the month must match, some month in the schedule has to have that day ("31 2" never comes).
 	if (!dayOr && ![...month!].some((m) => [...day!].some((d) => d <= MONTH_DAYS[m - 1]!)))
 		throw new Error(`"${expression}" never fires: no month in it has that day`);
 	return { minute: minute!, hour: hour!, day: day!, month: month!, weekday: weekday!, dayOr };
@@ -88,7 +81,6 @@ export function parseCron(expression: string): Cron {
 
 const formats = new Map<string, Intl.DateTimeFormat>();
 
-/** Wall-clock fields of `time` in `timeZone`. */
 function wallClock(time: number, timeZone: string) {
 	let format = formats.get(timeZone);
 	if (!format) {
@@ -118,7 +110,6 @@ function wallClock(time: number, timeZone: string) {
 
 type Wall = ReturnType<typeof wallClock>;
 
-/** A wall-clock time as if it were UTC, so wall-clock minutes can be counted and stepped across days. */
 const wallMs = (t: Wall) => Date.UTC(t.year, t.month - 1, t.day, t.hour, t.minute);
 function wallAt(ms: number): Wall {
 	const d = new Date(ms);
@@ -142,16 +133,10 @@ function dayMatches(cron: Cron, t: Wall): boolean {
 const matchesWall = (cron: Cron, t: Wall) => cron.minute.has(t.minute) && cron.hour.has(t.hour) && dayMatches(cron, t);
 
 const MINUTE = 60_000;
-/** How far ahead to look: eight years and a day, the longest gap between two 29 Februaries (2096 to 2104). */
 const HORIZON = (8 * 365 + 3) * 24 * 60 * MINUTE;
 const sameMinute = (a: Wall, b: Wall) =>
 	a.minute === b.minute && a.hour === b.hour && a.day === b.day && a.month === b.month;
 
-/**
- * The first firing strictly after `after`, within eight years; minute by minute in the zone, so DST is handled: a time the
- * clocks skip fires once just after the jump (a 02:30 job still runs on the spring-forward day), and a time the clocks
- * repeat fires only the first time.
- */
 export function nextFire(expression: string, timeZone: string, after: number): number | undefined {
 	const cron = parseCron(expression);
 	let time = Math.floor(after / MINUTE) * MINUTE + MINUTE;
@@ -163,24 +148,19 @@ export function nextFire(expression: string, timeZone: string, after: number): n
 		// midnight, as Chile's 24:00 -> 01:00 does), less when they went back.
 		const gap = (wallMs(t) - wallMs(before)) / MINUTE;
 		if (gap > 1) {
-			// The clocks jumped forward: any skipped wall-clock minute that matches fires now.
 			for (let skipped = 1; skipped < gap; skipped++)
 				if (matchesWall(cron, wallAt(wallMs(before) + skipped * MINUTE))) return time;
 		}
-		// Skip days that cannot match: to three hours before the day ends, then by hours, so no shift of the clocks (an
-		// hour or two) carries a jump into the next day. A yearly schedule then takes a few thousand steps, not millions.
 		if (!dayMatches(cron, t)) {
 			const left = (23 - t.hour) * 60 + (59 - t.minute);
 			time += (left > 180 ? left - 180 : 59 - t.minute) * MINUTE;
 			continue;
 		}
-		// Skip whole hours that cannot match, so a daily schedule takes a few hundred steps, not thousands.
 		if (!cron.hour.has(t.hour)) {
 			time += (59 - t.minute) * MINUTE;
 			continue;
 		}
 		if (!cron.minute.has(t.minute)) continue;
-		// The clocks went back and this wall-clock minute already happened (an hour or half an hour ago): it fired then.
 		if (
 			sameMinute(wallClock(time - 60 * MINUTE, timeZone), t) ||
 			sameMinute(wallClock(time - 30 * MINUTE, timeZone), t)
@@ -191,7 +171,6 @@ export function nextFire(expression: string, timeZone: string, after: number): n
 	return undefined;
 }
 
-/** Whether a schedule fired between `from` (exclusive) and `to` (inclusive): one catch-up run covers them all. */
 export function missedSince(expression: string, timeZone: string, from: number, to: number): boolean {
 	const next = nextFire(expression, timeZone, from);
 	return next !== undefined && next <= to;

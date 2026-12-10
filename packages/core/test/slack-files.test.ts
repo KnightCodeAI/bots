@@ -75,7 +75,6 @@ describe("files shared with the Slack app", () => {
 				download,
 			),
 		).toEqual([]);
-		// Without a way to fetch files, a share with words still reaches the bot as words.
 		expect(
 			slackDirectMessages(
 				body({

@@ -1,7 +1,3 @@
-// Microsoft Teams, through the Bot Framework: one KnightCode Bots app for everyone (TEAMS_APP_ID, TEAMS_APP_PASSWORD).
-// Teams posts each message to /hooks/teams with a token the Bot Framework signed; replies go back to the
-// conversation at the service address the message came from, with the app's own token. A personal chat is keyed by
-// the person (`user:<id>`); a group chat or a team channel by its conversation, where the app hears only mentions.
 import {
 	type ChannelDelivery,
 	type ChannelLink,
@@ -18,9 +14,7 @@ import { bearerToken, cachedToken, verifyJwt } from "../../../channels/jwt.ts";
 export interface TeamsConfig {
 	appId: string;
 	appPassword: string;
-	/** A single-tenant app's tenant; multi-tenant apps leave it out. */
 	tenantId?: string;
-	/** Tests: the Bot Framework's OpenID configuration and token addresses. */
 	openIdUrl?: string;
 	tokenUrl?: string;
 }
@@ -41,12 +35,10 @@ type Activity = {
 		contentType: string;
 		contentUrl?: string;
 		name?: string;
-		/** A file sent in a personal chat: a download address that needs no token. */
 		content?: { downloadUrl?: string; fileType?: string };
 	}[];
 };
 
-/** The file type a name or Teams' file type suggests. */
 const MIMES: Record<string, string> = {
 	pdf: "application/pdf",
 	png: "image/png",
@@ -135,7 +127,6 @@ export function teams(config: TeamsConfig, database: Database) {
 							},
 						],
 					}).catch(() => undefined);
-				// Teams bots cannot attach sound inline: a voice note is said in words.
 				let missed = 0;
 				for (const audio of message.audio ?? []) {
 					const said = await post(link.externalChat, { text: audio.fallback }).catch(() => undefined);
@@ -150,10 +141,6 @@ export function teams(config: TeamsConfig, database: Database) {
 		},
 	};
 
-	/**
-	 * A message's files: one sent in a personal chat comes with its own download address; a picture pasted into the
-	 * message is fetched with the app's token, which goes only to the Teams service the message came from.
-	 */
 	const filesOf = (activity: Activity): InboundAttachment[] =>
 		(activity.attachments ?? []).flatMap((attachment): InboundAttachment[] => {
 			const download = attachment.content?.downloadUrl;
@@ -204,7 +191,6 @@ export function teams(config: TeamsConfig, database: Database) {
 		notice: async (externalChat: string, text: string) => {
 			await post(externalChat, { text });
 		},
-		/** The message a genuine request carries; undefined when its token is not the Bot Framework's (trust boundary). */
 		async verify(request: Request): Promise<ChatAppMessage[] | undefined> {
 			const raw = await request.text();
 			const activity = JSON.parse(raw || "{}") as Activity;
@@ -213,7 +199,6 @@ export function teams(config: TeamsConfig, database: Database) {
 				issuers: [(await discovery()).issuer],
 				audiences: [config.appId],
 			});
-			// The token names the service address it may be answered at: a forged one in the body is refused.
 			if (
 				!claims ||
 				(claims.serviceurl !== undefined &&

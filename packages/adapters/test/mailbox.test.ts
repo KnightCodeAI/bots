@@ -1,5 +1,3 @@
-// A bot's mailbox on a real Postgres (skipped without BOTS_TEST_DATABASE_URL): every mail is kept, only the owner's
-// mail, a reply from someone the account wrote to, or a routine starts the bot, and read_email / delete_email read it.
 import {
 	receiveMail,
 	admitSend,
@@ -58,7 +56,6 @@ describe.skipIf(!testServerUrl)("mailbox", () => {
 			ACCOUNT,
 			"Owner@Example.com",
 		]);
-		// The account's address is its handle; each bot is reached at it tagged with its name ("box+mb@").
 		await owner.query("INSERT INTO handles (handle, account_id, created_at) VALUES ('box', $1, 0)", [ACCOUNT]);
 		for (const bot of ["mb", "flood", "other"])
 			await owner.query("INSERT INTO bots (id, account_id, name, purpose, created_at) VALUES ($1, $2, $1, '', 0)", [
@@ -91,7 +88,6 @@ describe.skipIf(!testServerUrl)("mailbox", () => {
 			raw: raw("friend@else.com", "Re: x", "a reply"),
 		});
 		expect(woken).toEqual(["from the owner", "a reply"]);
-		// Writing first does not make a stranger someone the bot wrote to.
 		await receiveMail(routing(), {
 			from: "spam@else.com",
 			to: "box+mb@bots.example",
@@ -103,7 +99,6 @@ describe.skipIf(!testServerUrl)("mailbox", () => {
 			mails: { from: string; subject: string }[];
 		};
 		expect(listed.mails.map((mail) => mail.subject)).toEqual(["Again", "Re: x", "Hi", "Win"]);
-		// Another bot's mail is not this bot's.
 		expect(JSON.parse((await call("other", "read_email", {})).text).mails).toEqual([]);
 	});
 
@@ -151,7 +146,6 @@ describe.skipIf(!testServerUrl)("mailbox", () => {
 		const since = Date.now();
 		let polls = 0;
 		const sleep = async () => {
-			// The code arrives while the bot waits.
 			if (++polls === 2)
 				await receiveMail(routing(), {
 					from: "noreply@site.com",
@@ -215,7 +209,6 @@ Lunch?`,
 			replyTo: "<m2@else.com>",
 			references: ["<m1@else.com>"],
 		});
-		// Another bot's mail is not one this bot can answer.
 		const other = emailWriteAdapter(senders as unknown as ChannelSenders, db, ACCOUNT, "other");
 		expect(
 			await other.send({ intent: { args: { to: "jo@else.com", subject: "x", body: "y", inReplyTo: id } } } as never),
@@ -258,7 +251,6 @@ Lunch?`,
 		const stored = await getFile(files, ACCOUNT, fileId);
 		expect(new TextDecoder().decode(stored!.body)).toBe("hello notes");
 		expect(stored!.ref).toMatchObject({ kind: "attachment", botId: "mb" });
-		// The bot is told the file's library id with the mail, and a small text file's words with it.
 		expect(woken.at(-1)).toContain(`notes.txt (${fileId})`);
 		expect(woken.at(-1)).toContain("--- Attached file notes.txt ---\nhello notes");
 		expect(full.text).toContain("hello notes");

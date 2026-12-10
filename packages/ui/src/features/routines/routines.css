@@ -1,5 +1,3 @@
-/* Routines in the details pane. */
-
 .kb-pane__stack {
 	display: flex;
 	flex-direction: column;
@@ -26,7 +24,6 @@
 .kb-group__value {
 	color: var(--kb-color-text-secondary);
 }
-/* On the pane's 12px inset, like Memory and the Details sections. */
 .kb-routine {
 	display: flex;
 	flex-direction: column;
@@ -41,7 +38,6 @@
 	justify-content: space-between;
 	gap: var(--kb-space-8);
 }
-/* The last day sits at the row's end at its own width, like the switches beside it. */
 .kb-routine__date {
 	width: auto;
 	flex: 0 0 auto;
@@ -97,7 +93,6 @@
 	font: inherit;
 	font-size: var(--kb-font-size-sm);
 }
-/* A plain section like Triggers above it, not a box with its legend cut into the border. */
 .kb-grant {
 	display: flex;
 	flex-direction: column;
@@ -107,7 +102,6 @@
 	padding: 0;
 	border: 0;
 }
-/* Floated, a legend takes a line in the flow like any heading. */
 .kb-grant legend {
 	float: left;
 	width: 100%;
@@ -121,7 +115,6 @@
 	gap: var(--kb-space-8);
 }
 
-/* Runs */
 .kb-runs {
 	display: flex;
 	flex-direction: column;
@@ -175,7 +168,6 @@
 .kb-runs__summary {
 	color: var(--kb-color-text-secondary);
 }
-/* In Activity a run's title opens its bot's chat: it reads as the title, not as a button. */
 .kb-runs__open {
 	padding: 0;
 	border: 0;
@@ -192,17 +184,14 @@
 	outline: var(--kb-focus-outline);
 	outline-offset: 2px;
 }
-/* The editor's notes read at the pane's body size, like the Routines empty line. */
 .kb-routine .kb-settings__hint {
 	color: var(--kb-color-text-secondary);
 	font-size: var(--kb-font-size-sm);
 	line-height: var(--kb-line-height-sm);
 }
-/* A quiet text action in a heading row ends where the fields below it end (its own padding hangs past). */
 .kb-routine__head > .kb-browser__more {
 	margin-right: calc(-1 * var(--kb-space-8));
 }
-/* The grant's field names are quieter than its own heading. */
 .kb-grant__label {
 	color: var(--kb-color-text-secondary);
 	font-weight: var(--kb-font-weight-regular);
@@ -212,9 +201,6 @@
 	min-width: 0;
 }
 
-/* In the sheet: the form takes the sheet's own padding, and its actions sit in the sheet's foot (a slot that lays
-   them out as the foot's own items): Delete or Cancel at the start, Test run and Save at the end, and a note about a
-   change made elsewhere on a line of its own above them. */
 .kb-routine-sheet .kb-routine {
 	padding: 0;
 }
@@ -225,7 +211,6 @@
 	margin-right: auto;
 }
 
-/* A run that opens: its title's button stretches over the whole row; the row's own buttons stay above it. */
 .kb-runs__open::after {
 	content: "";
 	position: absolute;
@@ -247,7 +232,6 @@
 .kb-runs__item:has(.kb-runs__open):hover {
 	background-color: var(--kb-color-fill-hover);
 }
-/* Phone width: Open chat moves under the run's text, so the title keeps the row's width. */
 @media (width <= 639px) {
 	.kb-runs__item:has(.kb-pill) {
 		flex-wrap: wrap;
@@ -260,19 +244,15 @@
 		margin-left: 18px;
 	}
 }
-/* A failed row's next step, in its details line: the row itself (and its chevron) opens the chat. */
 .kb-runs__open-hint {
 	color: var(--kb-color-text);
 	font-size: var(--kb-font-size-xs);
 	line-height: var(--kb-line-height-xs);
 }
-/* Open chat sits on the row's middle, so a failed row is no taller than the rest. */
 .kb-runs__item .kb-pill {
 	align-self: center;
 }
 
-/* The routine palette (ROUTINE_COLORS): fourteen hues set far apart, brighter on dark and deeper on light so each
-   reads on its theme's surface and as a tint. */
 :root,
 [data-theme="dark"] {
 	--kb-routine-blue: rgb(70, 152, 255);
@@ -325,10 +305,6 @@
 	--kb-routine-slate: rgb(92, 108, 134);
 }
 
-/* The routines calendar: a month of rounded day cells under weekday pills. Each routine has its own colour; a day
-   names its routines as chips in their colours, with a mark for how the runs stand (ring to come, dot ran, alert
-   failed). A key of the month's routines picks one out. A day lifts on hover and grows into a card over a blurred
-   calendar. Cells come in with a short stagger when a month opens. */
 .kb-calendar {
 	--kb-cal-cell: var(--kb-color-fill);
 	--kb-cal-cell-hover: var(--kb-color-fill-hover);
@@ -359,9 +335,6 @@
 	align-items: center;
 	gap: var(--kb-space-8);
 }
-/* Back, Today and forward as one control; Subscribe beside it at the same height. */
-/* Back, Today and forward as one outlined control with hairline dividers; Subscribe beside it, outlined at the same
-   height. Quiet next to the month's name: regular weight, secondary text, a tint on hover. */
 .kb-calendar__stepper {
 	display: inline-flex;
 	align-items: stretch;
@@ -436,7 +409,6 @@
 	transform: scale(0.94);
 }
 
-/* The month's routines, each a chip in its colour; pointing picks one out, pressing shows only its days. */
 .kb-calendar__key {
 	display: flex;
 	align-items: center;
@@ -644,8 +616,6 @@ button.kb-calendar__cell:active {
 	color: var(--kb-color-text);
 	font-weight: 700;
 }
-/* The day's routines: one dot each in its colour (ring to come, filled ran, filled with a red outline failed), then
-   "+N". The routine the key points at grows. */
 .kb-calendar__dots {
 	display: flex;
 	flex-wrap: wrap;
@@ -694,7 +664,6 @@ button.kb-calendar__cell:active {
 	font-weight: 600;
 	line-height: 10px;
 }
-/* A day with a failed run: a red badge on its corner. */
 .kb-calendar__alert {
 	position: absolute;
 	top: -4px;
@@ -712,7 +681,6 @@ button.kb-calendar__cell:active {
 	line-height: 1;
 }
 
-/* The day card: a blurred calendar under it, the card itself grown from the day's cell. */
 .kb-calendar__scrim {
 	position: absolute;
 	inset: 0;
@@ -756,8 +724,6 @@ button.kb-calendar__cell:active {
 		border-radius 440ms var(--kb-cal-ease),
 		opacity 200ms ease 240ms;
 }
-/* The card's content keeps its final width, so it does not reflow while the card grows; it fades in once moving, and
-   again when the card turns from the day's list to one run. */
 .kb-calendar__card-body {
 	display: flex;
 	flex-direction: column;
@@ -793,12 +759,10 @@ button.kb-calendar__cell:active {
 	gap: var(--kb-space-10);
 	min-width: 0;
 }
-/* The day's list has no rule under its head: the rows' own spacing parts them. */
 .kb-calendar__card-head[data-day] {
 	padding-bottom: var(--kb-space-8);
 	border-bottom: 0;
 }
-/* The day as a page off a desk calendar: the month small on top, the date under it. */
 .kb-calendar__card-day {
 	display: flex;
 	flex: none;
@@ -831,7 +795,6 @@ button.kb-calendar__cell:active {
 .kb-calendar__card-failed {
 	color: var(--kb-cal-failed);
 }
-/* A run's badge: a tile in its routine's colour, with the logo of what starts the run on it. */
 .kb-calendar__badge {
 	position: relative;
 	display: grid;
@@ -879,8 +842,6 @@ button.kb-calendar__cell:active {
 	padding: 0;
 	list-style: none;
 }
-/* The day's runs: plain rows, each led by a tile in its routine's colour with the run's mark on it. Inner corners
-   follow the card's (20px card, 8px inset, 12px rows). */
 .kb-calendar__runs {
 	gap: var(--kb-space-2);
 	padding: var(--kb-space-4) var(--kb-space-8) var(--kb-space-8);
@@ -917,7 +878,6 @@ button.kb-calendar__cell:active {
 	background: color-mix(in srgb, var(--kb-routine) 18%, transparent);
 	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kb-routine) 30%, transparent);
 }
-/* A failed run keeps its routine's tile and logo; a small red alert sits on the tile's top corner. */
 .kb-calendar__alert {
 	position: absolute;
 	top: -5px;
@@ -930,7 +890,6 @@ button.kb-calendar__cell:active {
 	background: var(--kb-color-surface);
 	color: var(--kb-cal-failed);
 }
-/* To come: a lighter tile, so the day reads as done above and ahead below. */
 .kb-calendar__run[data-state="next"] .kb-calendar__run-icon {
 	background: color-mix(in srgb, var(--kb-routine) 8%, transparent);
 	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kb-routine) 24%, transparent);
@@ -944,7 +903,6 @@ button.kb-calendar__cell:active {
 		opacity 150ms ease,
 		transform 200ms var(--kb-ease-out);
 }
-/* Today's line between the runs behind and the runs to come. */
 .kb-calendar__now {
 	display: flex;
 	align-items: center;
@@ -1029,7 +987,6 @@ button.kb-calendar__cell:active {
 	white-space: nowrap;
 }
 
-/* One run's details: how it went, what it found, what the routine does and when it runs, then its links. */
 .kb-calendar__facts {
 	display: flex;
 	flex-direction: column;
@@ -1199,7 +1156,6 @@ button.kb-calendar__cell:active {
 	}
 }
 
-/* Subscribe: the calendar link, made and shown once. */
 .kb-feed {
 	width: 340px;
 	padding: var(--kb-space-12);
@@ -1233,7 +1189,6 @@ button.kb-calendar__cell:active {
 	padding-top: var(--kb-space-4);
 }
 
-/* A routine's colour: a row of swatches, the chosen one ringed. */
 .kb-swatches {
 	display: flex;
 	flex-wrap: wrap;
@@ -1267,7 +1222,6 @@ button.kb-calendar__cell:active {
 	outline-offset: 4px;
 }
 
-/* Changed elsewhere while being edited: the owner picks the latest copy or saves theirs over it. */
 .kb-routine__newer {
 	display: flex;
 	flex-basis: 100%;
@@ -1301,8 +1255,6 @@ button.kb-calendar__cell:active {
 	}
 }
 
-/* A routine's conversation, over its bot's chat (RoutineConversation.tsx). It opens and closes as a bot exchange does
-   (.kb-exchange-sheet); the header's tail is "› ● Routine" in the routine's colour. */
 .kb-routine-head {
 	padding-inline-start: 0;
 }
@@ -1343,7 +1295,6 @@ button.kb-calendar__cell:active {
 	min-width: 0;
 }
 
-/* The conversation's first row: the routine, centred, as a chat opens on whom it is with. */
 .kb-routine-intro {
 	display: flex;
 	flex-direction: column;
@@ -1415,7 +1366,6 @@ button.kb-calendar__cell:active {
 	text-wrap: pretty;
 }
 
-/* Under a run's line in the chat: its routine conversation, as a thread's reply count. */
 .kb-run-open {
 	display: inline-flex;
 	align-items: center;
@@ -1444,14 +1394,12 @@ button.kb-calendar__cell:active {
 	outline-offset: 1px;
 }
 
-/* In the details pane: the routine's colour beside its name, as in its conversation's header. */
 .kb-routine-row__name {
 	display: inline-flex;
 	align-items: center;
 	gap: 8px;
 	min-width: 0;
 }
-/* Under a bot's answer bubble, on its side. */
 .kb-run-open-row {
 	display: flex;
 	margin-top: 2px;
@@ -1459,13 +1407,11 @@ button.kb-calendar__cell:active {
 .kb-routine-intro__loading {
 	margin-top: var(--kb-space-12);
 }
-/* The sheet stays as routines change; only what it holds is new, faded in over the sheet's own background. */
 .kb-routine-sheet__content {
 	position: absolute;
 	inset: 0;
 	animation: kb-routine-switch 160ms var(--kb-ease-out) both;
 }
-/* The first opening is the sheet's own rise; its content does not fade on top of it. */
 .kb-routine-sheet:not([data-switched]) > .kb-routine-sheet__content {
 	animation: none;
 }
@@ -1481,7 +1427,6 @@ button.kb-calendar__cell:active {
 	}
 }
 
-/* A routine's row in the bot's details: its name over when it runs, and its switch in the bot's colour. */
 .kb-routine-row {
 	display: flex;
 	align-items: center;
@@ -1553,7 +1498,6 @@ button.kb-calendar__cell:active {
 	background-color: var(--kb-bubble-user-magenta);
 }
 
-/* The editor's When row, and the watch's kind and address: controls side by side, wrapping on a narrow sheet. */
 .kb-when {
 	display: flex;
 	flex-wrap: wrap;
@@ -1574,7 +1518,6 @@ button.kb-calendar__cell:active {
 	color: var(--kb-color-danger);
 }
 
-/* More options: a quiet disclosure; what it holds sits under it. */
 .kb-routine__more {
 	display: inline-flex;
 	align-items: center;

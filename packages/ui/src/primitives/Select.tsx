@@ -1,4 +1,3 @@
-// A select: a 32 px trigger showing the value, and a listbox on the menu surface.
 import { ChevronDown } from "./icons/index.ts";
 import { Select as SelectPrimitive } from "radix-ui";
 import { cx } from "./cx.ts";
@@ -13,17 +12,13 @@ export interface SelectProps {
 	value: string;
 	onValueChange: (value: string) => void;
 	options: SelectOption[];
-	/** The accessible name. */
 	label: string;
 	className?: string;
 	disabled?: boolean;
-	/** For screenshot comparisons. */
 	dataRef?: string;
-	/** As the list closes and would hand focus back to its trigger; `preventDefault()` keeps focus where the caller put it. */
 	onCloseAutoFocus?: (event: Event) => void;
 }
 
-/** A select whose trigger is labelled `label` for assistive tech. */
 export function Select({
 	value,
 	onValueChange,

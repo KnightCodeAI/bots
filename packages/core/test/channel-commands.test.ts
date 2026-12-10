@@ -1,4 +1,3 @@
-// The owner's chat-app commands: which messages are commands, and what /status says.
 import { expect, it } from "vitest";
 import { channelCommand, memoryText, statusText, usageText } from "../src/channels/commands.ts";
 

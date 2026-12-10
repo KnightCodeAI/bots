@@ -1,9 +1,3 @@
-// scripts/checks/lint.ts — oxlint (.oxlintrc.json) over the repo, against a frozen baseline of existing findings.
-// A file may not gain findings of a rule beyond its baseline count, and the baseline only ever goes down:
-// `bun run lint` checks; after fixing findings, `bun run lint:update` lowers the counts and refuses while any finding
-// is new. A file moved since main keeps its counts (git's rename detection). `--freeze` is only for introducing a
-// rule: it records today's findings of every rule as the new baseline. Rules in UNBASELINED were brought to zero
-// and stay there: the baseline never holds them, so each finding of theirs fails at once.
 import { execFileSync, spawnSync } from "node:child_process";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -18,9 +12,9 @@ type Diagnostic = {
 };
 type Counts = Record<string, Record<string, number>>;
 
-/** Rules with no frozen findings, ever: Bots' own rules and React's rules for effects, refs and render purity. */
 const UNBASELINED = ["bots(", "react(", "react-hooks("];
-const unbaselined = (rule: string) => UNBASELINED.some((prefix) => rule.startsWith(prefix));
+const RATCHETED = new Set(["bots(no-comments)"]);
+const unbaselined = (rule: string) => !RATCHETED.has(rule) && UNBASELINED.some((prefix) => rule.startsWith(prefix));
 
 const root = join(import.meta.dirname, "..", "..");
 const baselinePath = join(import.meta.dirname, "lint-baseline.json");
@@ -68,7 +62,6 @@ if (process.argv.includes("--freeze")) {
 	process.exit(0);
 }
 
-/** Files renamed since the merge base with main, old path to new path. */
 function renames(): Map<string, string> {
 	const git = (...args: string[]) =>
 		execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });

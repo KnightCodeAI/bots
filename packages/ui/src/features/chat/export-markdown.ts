@@ -1,5 +1,3 @@
-// A chat as a Markdown file the owner keeps: who said what and when, with cards, routine runs, notes and attachments
-// in words. Read from the chat's history as the owner sees it (cleared parts stay out).
 import type { Bot, Entry } from "@bots/protocol";
 
 type Card = Extract<Entry, { kind: "card" }>["card"];
@@ -11,7 +9,6 @@ const time = (at: number, timeZone?: string) =>
 		...(timeZone ? { timeZone } : {}),
 	}).format(at);
 
-/** One card in a line or two of words. */
 function cardText(card: Card): string {
 	switch (card.type) {
 		case "question":
@@ -43,7 +40,6 @@ function cardText(card: Card): string {
 	}
 }
 
-/** The chat's entries as Markdown, oldest first. */
 export function chatMarkdown(
 	bot: Pick<Bot, "name">,
 	entries: readonly Entry[],
@@ -89,7 +85,6 @@ export function chatMarkdown(
 	return `${lines.join("\n").trimEnd()}\n`;
 }
 
-/** A file name for the export: the bot's name and the day. */
 export function exportFileName(bot: Pick<Bot, "name">, now = Date.now()): string {
 	const day = new Date(now).toISOString().slice(0, 10);
 	return `${bot.name.replace(/[\\/:*?"<>|]+/g, " ").trim() || "chat"} chat ${day}.md`;

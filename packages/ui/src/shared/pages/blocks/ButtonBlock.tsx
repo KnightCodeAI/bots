@@ -1,4 +1,3 @@
-// A button that runs a routine or a connector action. A press is a user-started run and follows the approval rules.
 import type { PageBlock } from "@bots/protocol";
 import { Play } from "../../../primitives/icons/index.ts";
 import { useState } from "react";

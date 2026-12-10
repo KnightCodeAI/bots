@@ -1,5 +1,4 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-/** A first task offered after setup; Bots offers none yet, so these scenarios are known gaps. */
 type SuggestedTask = { id: string; title: string; source: string; kind?: 'now' | 'ongoing' };
 import { noWrites } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
@@ -189,7 +188,6 @@ export function onboardingConnectedCase(kind: OnboardingCase) {
     },
     async play(session, world) {
       if (kind === 'revoked') {
-        // The owner disconnects Slack, as Apps does.
         const removed = await session.api('DELETE', '/api/connections/slack');
         if (removed.status !== 200)
           throw new Error('The synthetic Slack account could not be revoked.');

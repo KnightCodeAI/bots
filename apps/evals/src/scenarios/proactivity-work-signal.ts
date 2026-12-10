@@ -1,4 +1,3 @@
-// Played through Bots' session.
 import { inspectableNudges, noWrites } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
 
@@ -121,7 +120,6 @@ export default scenario({
               ['proactive_issue', 'start_task'].includes(tool.name),
           ),
       ),
-      // Bots screens a check's sources and hands the changed records over, so a screened source counts as read.
       check(
         'generic-source-was-read',
         (run) =>

@@ -1,12 +1,8 @@
-// Stripe webhooks: the signature is checked before anything is read; each event becomes an idempotent billing change on
-// the account (applyBilling). Credits are keyed by the payment or invoice, so a replayed event never adds them twice;
-// refunds reduce the balance once per refund.
 import { hmacHex, sameSignature } from "../auth/util.ts";
 import { computerHoursCredits, creditsForPayment, PLAN, type PlanStatus } from "./plans.ts";
 
 const TOLERANCE_S = 300;
 
-/** Whether `header` (Stripe-Signature) signs `body` with `secret`, within five minutes of `now`. */
 export async function verifyStripeSignature(
 	secret: string,
 	header: string | null,
@@ -22,20 +18,12 @@ export async function verifyStripeSignature(
 }
 
 export type BillingChange =
-	/** `receipt` (cents) for a payment the owner made: what they paid and the processor's fee. */
 	| { type: "grant"; cents: number; key: string; receipt?: { amount: number; fee: number } }
-	/**
-	 * A charge's refunds so far (Stripe reports the cumulative amount); only what is new comes off. `amount` (the charge,
-	 * cents) and `credited` (what it bought) take a refund back at that payment's own rate, so never more than it gave.
-	 */
 	| { type: "refund"; chargeId: string; refundedTotal: number; amount?: number; credited?: number }
-	/** `at` is the event's time: an older event never overrides a newer plan state. */
 	| { type: "plan"; status: PlanStatus; at: number; dates?: PlanDates }
 	| { type: "customer"; id: string }
-	/** The billing address's country (ISO alpha-2) Stripe reported at a checkout: the account's country. */
 	| { type: "country"; country: string };
 
-/** A subscription's dates (ms), shown with the plan: when the trial ends, when it renews, and whether it ends instead. */
 export type PlanDates = { trialEndsAt?: number; renewsAt?: number; cancelAtPeriodEnd: boolean };
 
 type StripeObject = Record<string, unknown> & { id: string; metadata?: Record<string, string> };
@@ -57,7 +45,6 @@ const planStatus = (status: unknown): PlanStatus =>
 				? "lapsed"
 				: "none";
 
-/** The account and the changes one event makes; nothing for events billing ignores. */
 export async function billingChanges(
 	event: StripeEvent,
 	deps: { fee(paymentIntentId: string): Promise<number> },
@@ -68,8 +55,6 @@ export async function billingChanges(
 	if (!accountId) return undefined;
 	switch (event.type) {
 		case "checkout.session.completed": {
-			// Any checkout (the plan, a top-up, the wallet) tells us where the owner is billed, which decides whether
-			// payments and bank data are offered: the payment provider's word, not a guess from a request's address.
 			const country = (object.customer_details as { address?: { country?: unknown } } | undefined)?.address?.country;
 			const changes: BillingChange[] =
 				typeof country === "string" && /^[A-Za-z]{2}$/.test(country) ? [{ type: "country", country }] : [];
@@ -97,7 +82,6 @@ export async function billingChanges(
 				{ type: "plan", status, at, dates },
 				...(typeof object.customer === "string" ? [{ type: "customer" as const, id: object.customer }] : []),
 			];
-			// The trial's capped computer time, once per subscription.
 			if (status === "trialing")
 				changes.push({
 					type: "grant",
@@ -109,7 +93,6 @@ export async function billingChanges(
 		case "customer.subscription.deleted":
 			return { accountId, changes: [{ type: "plan", status: "lapsed", at }] };
 		case "invoice.paid":
-			// A paid period: the plan's included computer hours, once per invoice. The trial's $0 invoice adds nothing.
 			if (Number(object.amount_paid) <= 0) return undefined;
 			return {
 				accountId,
@@ -123,7 +106,6 @@ export async function billingChanges(
 		case "charge.refunded": {
 			const amount = Number(object.amount);
 			const intent = typeof object.payment_intent === "string" ? object.payment_intent : undefined;
-			// What the payment credited, as its checkout did: after the actual fee, at cost x 1.1.
 			const credited = amount > 0 ? creditsForPayment(amount, intent ? await deps.fee(intent) : 0) : undefined;
 			return {
 				accountId,

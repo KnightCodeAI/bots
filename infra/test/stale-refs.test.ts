@@ -1,5 +1,3 @@
-// A ref the page has outgrown: the bridge refuses it without acting and hands back the page as it is now, and the tool
-// shows the bot both. The DevTools session here is a stand-in that answers as Chrome does.
 import { browserOutput, outputText } from "@bots/core/computers";
 import { expect, it } from "vitest";
 import { pageAction, type Send, STALE_REF } from "../../apps/computer/bridge/page.ts";
@@ -11,7 +9,6 @@ function fakePage() {
 		nodes: [{ id: 11, role: "button", name: "Save" }],
 		sent: [] as string[],
 	};
-	// A stand-in answers only the fields the bridge reads, so it is not a whole DevTools reply.
 	const send = (async (method: string, params: object = {}) => {
 		const args = params as { backendNodeId?: number; objectId?: string; expression?: string };
 		page.sent.push(method);
@@ -33,7 +30,6 @@ function fakePage() {
 					},
 				};
 			case "DOM.resolveNode":
-				// Chrome still resolves a removed element it remembers (11 here), but not a number it never gave out.
 				if (!page.connected.has(args.backendNodeId!) && args.backendNodeId !== 11)
 					throw new Error("No node with given id found");
 				return { object: { objectId: String(args.backendNodeId) } };
@@ -76,7 +72,6 @@ it("refuses a ref from the page before, even when the new page has an element wi
 	const result = await pageAction(send, "bot_left", { action: "fill", ref: "11", secret: "hunter2" });
 	expect(result).toMatchObject({ error: STALE_REF });
 	expect(page.sent).not.toContain("Input.insertText");
-	// The page that came back is the one its refs now belong to.
 	expect(await pageAction(send, "bot_left", { action: "act", ref: "11", do: "type", text: "ok" })).not.toHaveProperty(
 		"error",
 	);

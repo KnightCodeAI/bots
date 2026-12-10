@@ -1,5 +1,3 @@
-// The routines' routes: a bot's routines and their runs in Activity, a test run, a webhook's URL, and the cost of a
-// watch. Each change re-indexes the routine's events and re-arms its bot's alarm.
 import { listGroups } from "@bots/core/groups";
 import { type BotRoutinesConfig, dispatchEvent, fireRoutine, rearmBot, routinesChanged, stopCodingRun, wakeRun } from "@bots/adapters";
 import { codingClientRuns, codingRun } from "@bots/core/runs";
@@ -30,7 +28,6 @@ import type { Run } from "@bots/protocol";
 import type { Handlers, RouteDependencies } from "./index.ts";
 import { HttpError } from "./index.ts";
 
-/** What the routine routes need besides the shared dependencies. */
 export interface RoutineRoutes {
 	config: BotRoutinesConfig;
 	appOrigin: string;
@@ -48,14 +45,12 @@ const inAccount = <T>(deps: RouteDependencies, principal: Principal, work: (sql:
 
 const notFound = (what: string) => new HttpError(404, "not_found", `no ${what}`);
 
-/** The bot holding routine `id` (another account's routine is indistinguishable from none). */
 async function routineBot(sql: Sql, id: string): Promise<string> {
 	const { rows } = await sql.query<{ bot_id: string }>("SELECT bot_id FROM routines WHERE id = $1", [id]);
 	if (!rows[0]) throw notFound(`routine ${id}`);
 	return rows[0].bot_id;
 }
 
-/** A bot's runs as Activity shows them. */
 async function botRuns(sql: Sql, accountId: string, botId: string, routineId?: string): Promise<Run[]> {
 	const store = new RoutineStore(sql, accountId, botId);
 	const ids = routineId ? [routineId] : (await store.list()).map((routine) => routine.id);
@@ -63,17 +58,12 @@ async function botRuns(sql: Sql, accountId: string, botId: string, routineId?: s
 	return clientRuns(botId, runs, (await meta(sql, botId, "status")) === "working");
 }
 
-/**
- * A routine changed: its bot's alarm follows its schedules, and when an app event was added or removed the provider's
- * registrations follow too (behind the answer; a failure is tried again by the worker).
- */
 async function changed(deps: RouteDependencies, principal: Principal, botId: string, appEvents: boolean): Promise<void> {
 	await rearmBot(deps.routineRoutes.config, principal.accountId, botId);
 	await routinesChanged(deps.routineRoutes.config.pool, principal.accountId, botId);
 	if (appEvents) void deps.connectorRoutes.connectors(principal.accountId).syncAppTriggers();
 }
 
-/** Hours of computer a day a file or command watch may cost (a check keeps it up 10 minutes). */
 const computerHoursPerDay = (everyMinutes: number) => Math.round(((24 * 60) / Math.max(everyMinutes, 60)) * (10 / 60) * 10) / 10;
 
 export const ROUTINE_HANDLERS: Handlers = {
@@ -146,7 +136,6 @@ export const ROUTINE_HANDLERS: Handlers = {
 		await changed(deps, principal, botId, appEvents);
 		return { ok: true };
 	},
-	/** Runs a routine now, as its schedule would; the run as the client sees it. */
 	testRoutine: async (deps, principal, { id }) => {
 		const routine = await inAccount(deps, principal, async (sql) => new RoutineStore(sql, principal.accountId, await routineBot(sql, id)).get(id));
 		if (!routine) throw notFound(`routine ${id}`);
@@ -163,8 +152,6 @@ export const ROUTINE_HANDLERS: Handlers = {
 			const store = new RoutineStore(sql, principal.accountId, botId);
 			const routine = (await store.get(id))!;
 			const minted = await mintWebhook(sql, { routineId: id, botId, accountId: principal.accountId, origin: deps.routineRoutes.appOrigin });
-			// The new URL takes the place of the editor's "webhook" placeholder and of any earlier URL, which no longer works;
-			// the event type and filters set on it stay.
 			const kept = routine.triggers.find((existing) => existing.kind === "webhook");
 			const trigger = { ...kept, kind: "webhook" as const, id: minted.id };
 			const saved = await store.update(id, { triggers: [...routine.triggers.filter((existing) => existing.kind !== "webhook"), trigger] });
@@ -176,7 +163,6 @@ export const ROUTINE_HANDLERS: Handlers = {
 		const trigger = routine.triggers.find((existing): existing is Extract<typeof existing, { kind: "webhook" }> => existing.kind === "webhook" && Boolean(existing.id));
 		if (!trigger?.id) throw new HttpError(400, "bad_request", "Get the webhook URL first, then save the routine.");
 		if (!routine.active) return { fired: 0, ignored: "The routine is paused or has ended." };
-		// A body the routine's type and filters take, so the test shows the routine runs.
 		const body: Record<string, unknown> = { type: trigger.eventType ?? "test", test: true };
 		for (const filter of trigger.filters ?? []) {
 			const parts = filterPath(filter.path).split(".");
@@ -199,7 +185,6 @@ export const ROUTINE_HANDLERS: Handlers = {
 		computerHoursPerMonth: trigger.kind === "watch" && trigger.target !== "connector" ? Math.round(computerHoursPerDay(trigger.everyMinutes) * 30 * 10) / 10 : 0,
 	}),
 
-	// A bot's routine runs, and its coding tasks (long work it did for the owner) unless one routine's runs are asked for.
 	listRuns: async (deps, principal, filter) =>
 		inAccount(deps, principal, async (sql) => {
 			const ids = filter.botId ? [await ownedBot(sql, filter.botId)] : await accountBotIds(sql);
@@ -215,7 +200,6 @@ export const ROUTINE_HANDLERS: Handlers = {
 			};
 		}),
 	stopRun: async (deps, principal, { id }) => {
-		// A coding task: its run ends and nothing more is pushed.
 		const coding = await inAccount(deps, principal, async (sql) => {
 			const found = await codingRun(sql, id);
 			return found && (await codingClientRuns(sql, found.botId)).find((candidate) => candidate.id === id);
@@ -230,15 +214,12 @@ export const ROUTINE_HANDLERS: Handlers = {
 			return (await botRuns(sql, principal.accountId, rows[0].bot_id)).find((candidate) => candidate.id === id);
 		});
 		if (!run) throw notFound(`run ${id}`);
-		// A run that already ended stays as it ended.
 		if (run.status !== "running") return run;
 		await wakeRun(deps.pool, deps.routineRoutes.config.runner(), principal.accountId, run.botId, { kind: "stop", requestId: crypto.randomUUID() });
 		return { ...run, status: "stopped" as const, endedAt: Date.now() };
 	},
 };
 
-/** A routine's links as the owner saved them, checked as the bot's are: named routines exist, no loop, another bot
- * or a group chat its bot is in. */
 async function checkedChain(sql: Sql, accountId: string, botId: string, routineId: string | undefined, chain: unknown) {
 	let clean;
 	try {

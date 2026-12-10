@@ -1,4 +1,3 @@
-// The recorder's pure parts: when a call's turn ends, which frames make the clip, and the WAV they become.
 import { describe, expect, it } from "vitest";
 import {
 	clipToBase64,
@@ -47,7 +46,6 @@ describe("recorder", () => {
 		const hear = createEndpointer(undefined, 100);
 		const levels = [...Array<number>(20).fill(QUIET), LOUD, LOUD, LOUD, LOUD, ...Array<number>(20).fill(QUIET)];
 		for (const level of levels) clip.push(frame(level), level, hear(level));
-		// 4 lead frames plus the 3 that confirm speech, the 4 loud ones, and 4 of tail.
 		const kept = clip.frames();
 		expect(kept.filter((f) => f[0] === Math.fround(LOUD))).toHaveLength(4);
 		expect(kept.length).toBeLessThan(levels.length);

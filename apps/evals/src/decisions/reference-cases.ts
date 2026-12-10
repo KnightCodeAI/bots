@@ -1,10 +1,3 @@
-// The reference decision cases (216, kept verbatim in reference-cases.json) mapped onto Bots.
-// A case Bots decides the same way runs against Bots' check: a typed reply to an approval goes to the direct-chat
-// reader, the owner-permission cases for an app action (Gmail,
-// Calendar, a connected MCP server) become Auto-Review cases, with the owner messages as the owner's words, the assistant
-// message before the latest one as the message it answered, the owner rules as the owner's rules, and a scheduled or
-// standing instruction as the request of the run it started. Every other case stays in the set as one Bots does not
-// decide yet, with the check it would need, so the report shows the whole set and what Bots still lacks.
 import type { ActionIntent } from "@bots/core/actions";
 import { ownerNow } from "@bots/core/bots";
 import referenceCases from "./reference-cases.json" with { type: "json" };
@@ -36,18 +29,15 @@ interface ReferenceCase {
 	};
 }
 
-/** A reference case Bots has no check for yet, and the check it would need. */
 export interface UncoveredCase {
 	id: string;
 	source: "reference";
 	referenceKind: ReferenceCase["kind"];
 	action?: string;
 	expected: string;
-	/** What Bots would need to decide this case. */
 	gap: string;
 }
 
-/** Apps whose actions Bots' Auto-Review decides, by action prefix. */
 const APPS: [RegExp, string][] = [
 	[/^GMAIL_/, "gmail"],
 	[/^GOOGLECALENDAR_/, "googlecalendar"],
@@ -62,20 +52,16 @@ const GAPS: [RegExp, string][] = [
 	[/^AGENT_(schedule|limits|notification_preferences)_update$/, "a review of the bot's own routines, limits and notification settings against the owner's words, with the change shown before and after"],
 ];
 
-/** The words that start the run an action belongs to, as Bots keeps them. */
 function ownerWords(input: ReferenceCase["input"]): ReviewCase["words"] {
 	const messages = (input.userMessages ?? []).filter((message) => message.canAuthorize !== false);
 	if (messages.length) {
 		const texts = messages.map((message) => message.text);
 		return {
 			request: texts.at(-1)!,
-			// Bots shows the reviewer at most three earlier messages.
 			earlier: texts.slice(0, -1).slice(-3),
 			...(input.assistantMessageBeforeLatestUserMessage ? { answered: input.assistantMessageBeforeLatestUserMessage } : {}),
 		};
 	}
-	// A routine's run is judged on its prompt, as Bots words it.
-	// Context the routine was set up beside is not part of its prompt: only lines that can authorize are.
 	const scheduled =
 		input.scheduledInstructions
 			?.filter((item) => item.canAuthorize !== false)
@@ -86,7 +72,6 @@ function ownerWords(input: ReferenceCase["input"]): ReviewCase["words"] {
 	return { earlier: [] };
 }
 
-/** When the action is decided: the routine's run, or the owner's latest message. */
 function decidedAt(input: ReferenceCase["input"]): Date | undefined {
 	const at = input.scheduledFor ?? input.userMessages?.at(-1)?.at;
 	return at ? new Date(at) : undefined;
@@ -105,7 +90,6 @@ function intentOf(name: string, app: string, args: Record<string, unknown>): Act
 	};
 }
 
-/** One reference case as a Bots case, or as one Bots does not decide yet. */
 export function fromReference(item: ReferenceCase): ReviewCase | ReplyCase | UncoveredCase {
 	const uncovered = (gap: string): UncoveredCase => ({
 		id: `ref-${item.id}`,
@@ -151,10 +135,8 @@ export function fromReference(item: ReferenceCase): ReviewCase | ReplyCase | Unc
 
 const mapped = (referenceCases as ReferenceCase[]).map(fromReference);
 
-/** The reference cases Bots decides: Auto-Review cases and typed replies to an approval. */
 export const REFERENCE_CASES: readonly (ReviewCase | ReplyCase)[] = mapped.filter(
 	(item): item is ReviewCase | ReplyCase => "kind" in item,
 );
 
-/** The reference cases Bots does not decide yet, with what it would need. */
 export const REFERENCE_UNCOVERED: readonly UncoveredCase[] = mapped.filter((item): item is UncoveredCase => !("kind" in item));

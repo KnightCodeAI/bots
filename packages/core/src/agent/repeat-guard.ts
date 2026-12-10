@@ -1,17 +1,11 @@
-// Stops a bot going round in circles: the same tool call with the same arguments that keeps giving the same result is
-// refused after a few rounds, with a message that tells the model to change course. A different call, or the same call
-// with a new result (a page that finally loaded), starts the count again. The count lives for one run.
 import type { ToolRegistration } from "@knightcode/durable";
 
-/** Identical calls with identical results that run before the next one is refused. */
 export const REPEAT_LIMIT = 3;
-/** Refusals in a row after which the bot is told to stop and report instead of trying again. */
 const GIVE_UP_AFTER = 2;
 
 export class RepeatGuard {
 	#last: { key: string; result: string; count: number; refused: number } | undefined;
 
-	/** A new run starts with a clean count. */
 	reset(): void {
 		this.#last = undefined;
 	}
@@ -39,7 +33,6 @@ export class RepeatGuard {
 				try {
 					result = await execute(...args);
 				} catch (error) {
-					// A tool that fails by throwing (a missing file) is the commonest loop: its error is its result.
 					count(`error:${error instanceof Error ? error.message : String(error)}`.slice(0, 20_000));
 					throw error;
 				}
@@ -50,7 +43,6 @@ export class RepeatGuard {
 	}
 }
 
-/** JSON with object keys in order, so the same arguments always read the same. */
 function stable(value: unknown): string {
 	return (
 		JSON.stringify(value, (_key, inner: unknown) =>

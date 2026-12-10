@@ -1,8 +1,3 @@
-// Account deletion: a tombstone first, so recovery and jobs cannot recreate the account; then each bot's stored work
-// (its durable storage, frames, inputs), the stored file bodies (the caller removes them before the rows, see
-// files/deleteAccountObjects) and every account row. The integration provider's connections are revoked first
-// (`revokeIntegrations`), while their credentials still exist, and so are bank links and Stripe customers
-// (bots-adapters' `revokeBilling`); the computers are removed before any row goes.
 import type { Database, IntegrationProvider, Sql } from "@bots/ports";
 
 export interface DeletionReport {
@@ -11,7 +6,6 @@ export interface DeletionReport {
 	revoked: { composio: number; plaid: number; stripe: number };
 }
 
-/** Tables with an `account_id` column, cleared row by row; per-bot rows go with their bot (ON DELETE CASCADE). */
 const ACCOUNT_TABLES = [
 	"integration_accounts",
 	"shared_teams",
@@ -92,7 +86,6 @@ const ACCOUNT_TABLES = [
 	"sessions",
 ] as const;
 
-/** The durable tables, keyed by a bot's storage key. */
 const DURABLE_TABLES = [
 	"durable_document_revisions",
 	"durable_documents",
@@ -105,11 +98,6 @@ const DURABLE_TABLES = [
 	"durable_storages",
 ] as const;
 
-/**
- * Revokes every connection the integration provider holds for the account, its registered events first (they hang on
- * the connections). A failure stops here, before anything is deleted: the tombstone keeps the account frozen and running
- * the deletion again finishes it. Returns how many connections were revoked.
- */
 export async function revokeIntegrations(
 	database: Database,
 	provider: IntegrationProvider | undefined,
@@ -136,7 +124,6 @@ export async function revokeIntegrations(
 	return revoked;
 }
 
-/** Writes the tombstone, in its own commit before anything is deleted. Runs in the system scope. */
 export async function markDeleted(sql: Sql, accountId: string): Promise<void> {
 	await sql.query("INSERT INTO deleted_accounts (account_id, deleted_at) VALUES ($1, $2) ON CONFLICT DO NOTHING", [
 		accountId,
@@ -144,10 +131,6 @@ export async function markDeleted(sql: Sql, accountId: string): Promise<void> {
 	]);
 }
 
-/**
- * Deletes every row of the account. Runs in the system scope, after `markDeleted` and once no bot of the account
- * runs anywhere (the caller holds each bot's lease or found it free), so no run writes after its rows are gone.
- */
 export async function deleteAccountRows(sql: Sql, accountId: string): Promise<DeletionReport> {
 	const { rows: bots } = await sql.query<{ id: string }>("SELECT id FROM bots WHERE account_id = $1", [accountId]);
 	const { rows: storages } = await sql.query<{ storage_key: string }>(

@@ -1,4 +1,3 @@
-// apps/web/e2e/computer.e2e.ts
 import { defaultSeed } from "@bots/protocol";
 import { expect, REAL, shownView, test } from "./fixtures.ts";
 import { compareToReference } from "./reference/compare.ts";
@@ -6,11 +5,7 @@ test("take control, release, maintenance and teach", async ({ page }) => {
 	test.skip(REAL, "the real backend seeds no running computer and serves no fake screen viewer");
 	await page.goto("/bots/reviewer/computer");
 	await page.getByRole("button", { name: "Open computer" }).click();
-	// The full view holds only Exit fullscreen, as the reference does; the tools stay in the tab.
 	await expect(page.getByRole("dialog").getByRole("button", { name: "More computer actions" })).toHaveCount(0);
-	// Taking and handing back control turn input on and off on the same live screen, as the reference does: no new
-	// connection (a blank "Connecting" for seconds), only the page told whether input is on. The tab's one screen sits
-	// in a layer over the frame that shows it (the dialog's, here), so it is found there.
 	const screen = page.locator("[data-ref=screen-layer] iframe");
 	const src = await screen.getAttribute("src");
 	await page.getByRole("button", { name: "Take control" }).click();
@@ -22,7 +17,6 @@ test("take control, release, maintenance and teach", async ({ page }) => {
 	await expect(screen.contentFrame().getByText("reviewer · view only")).toBeVisible();
 	expect(await screen.getAttribute("src")).toBe(src);
 	await expect(page.locator("[data-ref=screen-layer] [data-ref=screen-viewer]")).toHaveAttribute("aria-busy", "false");
-	// Closing and opening the full view move the same screen between frames: still one connection.
 	const frame = await screen.elementHandle();
 	await page.getByRole("button", { name: "Exit fullscreen" }).click();
 	await expect(page.locator("[data-ref=screen-layer]")).toHaveAttribute("data-slot", "pane");
@@ -49,7 +43,6 @@ test("a takeover opens in control, and Done answers the card and hands the scree
 	await page.goto("/bots/reviewer/computer?control=1&handoff=card-1");
 	await expect(page.getByText("You're in control")).toBeVisible();
 	await page.getByRole("button", { name: "Done, return to Reviewer" }).click();
-	// The view stays open, so the owner sees the bot take its screen back.
 	await expect.poll(() => shownView(page)).toMatch(/\/bots\/reviewer\/computer\?full=1$/);
 	await expect(page.getByRole("dialog")).toBeVisible();
 });
@@ -60,7 +53,6 @@ test("while the bot works its screen it is in control: its pointer says what it 
 	await page.goto("/bots/reviewer/computer");
 	await page.getByRole("textbox", { name: "Message" }).fill("Use the browser to check example.com");
 	await page.keyboard.press("Enter");
-	// The pane's frame says so, with Take over.
 	const pane = page.locator(".kb-pane-control");
 	await expect(pane).toContainText("Reviewer is in control");
 	await expect(page.locator(".kb-computer__cursor-box .kb-agent")).toHaveAttribute("data-mode", "agent");
@@ -68,14 +60,12 @@ test("while the bot works its screen it is in control: its pointer says what it 
 	const bar = page.locator(".kb-computer-full__control");
 	await expect(bar).toContainText("Reviewer is in control");
 	await expect(page.locator(".kb-bot-cursor__label[data-visible]")).toHaveText(/Opening example.com|Reading the page|Clicking|Scrolling|Typing/);
-	// The owner takes over: the bot's pointer goes, the edge thins; returning gives the screen back.
 	await bar.getByRole("button", { name: "Take over" }).click();
 	await expect(bar).toContainText("You're in control");
 	await expect(page.locator(".kb-agent[data-mode=user]")).toHaveCount(1);
 	await expect(page.locator("[data-slot=full] .kb-bot-cursor")).toHaveCount(0);
 	await bar.getByRole("button", { name: "Return to Reviewer" }).click();
 	await expect(bar).toContainText("Reviewer is in control");
-	// × stops the bot's run.
 	await bar.getByRole("button", { name: "Stop Reviewer" }).click();
 	await expect(bar).toContainText("Watching");
 });
@@ -89,7 +79,6 @@ test("the bot asking for the owner hands them its screen in the open full view, 
 	await page.getByRole("button", { name: "Open computer" }).click();
 	const bar = page.locator(".kb-computer-full__control");
 	await expect(bar).toContainText("Reviewer is in control");
-	// The run ends asking to sign in: the screen is the owner's at once, saying why.
 	await expect(bar).toContainText("You're in control", { timeout: 25_000 });
 	await expect(bar).toContainText("Sign in to example.com");
 	await expect.poll(() => shownView(page)).toMatch(/handoff=/);
@@ -162,7 +151,6 @@ test("a view-only screen failure can be retried without giving the iframe pointe
 	});
 	await page.goto("/bots/reviewer/computer");
 	const preview = page.locator("[data-ref=screen-layer]");
-	// The reference's words for a screen that failed; a reason worth saying (no computer time left) replaces them.
 	await expect(preview.getByRole("alert")).toHaveText("Can't reach the screen");
 	await preview.getByRole("button", { name: "Try again", exact: true }).click();
 	await expect(preview.getByRole("alert")).toHaveCount(0);

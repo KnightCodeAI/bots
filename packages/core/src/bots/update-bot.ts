@@ -1,7 +1,3 @@
-// A bot changing its own settings from chat (update_bot): it reads them with no fields, may narrow its powers (computer
-// access off, approvals to "ask"), and may change its name, purpose, instructions, model and thinking unless outside
-// text is in the run. It may also keep itself off sites, or to fewer sites, in the owner's words ("stay off reddit"),
-// never the other way. Widening a power is the owner's, in the bot's settings.
 import { defineTool } from "@knightcode/durable";
 import { arr, bool, lit, obj, opt, str, union } from "@knightcode/schema";
 import { siteName } from "@bots/protocol";
@@ -27,22 +23,16 @@ export type UpdateBotInput = Partial<
 	Pick<BotSettings, "name" | "purpose" | "instructions" | "computerAccess" | "approvals" | "thinking">
 > & {
 	appIds?: string[];
-	/** "provider/modelId", one of the owner's own models. */
 	model?: string;
-	/** Sites to add to the ones it never opens. */
 	neverSites?: string[];
-	/** Keeps it to only these sites: each must be one it may open now. */
 	onlySites?: string[];
 };
 
 export interface UpdateRules {
-	/** True while outside text started or entered the current run. */
 	outside?: boolean;
-	/** Whether `provider/modelId` is one of the owner's models, and the thinking levels it supports. */
 	model?: (provider: string, modelId: string) => Promise<{ thinking: string[] } | undefined>;
 }
 
-/** Applies a chat-side change: reads without fields, patches the rest, narrows powers, refuses widening. */
 export async function updateBotFromChat(
 	store: SettingsStore,
 	input: UpdateBotInput,
@@ -56,11 +46,9 @@ export async function updateBotFromChat(
 		next.computerAccess = input.computerAccess;
 	}
 	if (input.approvals !== undefined) {
-		// Only to "ask", the strictest mode, from chat.
 		if (input.approvals !== "ask" && input.approvals !== current.approvals) throw new WidensPowers("approvals");
 		next.approvals = input.approvals;
 	}
-	// Its sites only ever narrow: more sites it never opens, or an only list within what it may open now.
 	if (input.neverSites !== undefined || input.onlySites !== undefined) {
 		const clean = (sites: readonly string[]) => {
 			const named = sites.map((site) => [site, siteName(site)] as const);
@@ -113,16 +101,11 @@ export async function updateBotFromChat(
 		next.thinking = input.thinking;
 	}
 	if (JSON.stringify(next) === JSON.stringify(current)) return current;
-	// A change from the bot itself is no longer the manager's.
 	delete next.updatedBy;
 	await store.write(next);
 	return next;
 }
 
-/**
- * What a model change costs, from the bot's last 30 days: what its model use cost, and the same tokens at the new
- * model's prices (per million tokens). Undefined when the bot used no tokens in that time.
- */
 export function modelCostNote(
 	used: { input: number; output: number; cost: number },
 	price: { input: number; output: number } | undefined,
@@ -135,7 +118,6 @@ export function modelCostNote(
 	return `Over the last 30 days your model use cost ${spent}; the same work on the new model would have cost about $${would.toFixed(2)}. Tell the owner.`;
 }
 
-/** update_bot: `update` applies the change and does what follows it (the model, the tools, the name's address). */
 export function updateBotTool(update: (input: UpdateBotInput) => Promise<BotSettings & { cost?: string }>) {
 	return defineTool({
 		name: "update_bot",

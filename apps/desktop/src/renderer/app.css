@@ -1,4 +1,3 @@
-/* The desktop window's own screens; everything else comes from @bots/ui. */
 .desktop-signin {
 	display: flex;
 	height: 100%;

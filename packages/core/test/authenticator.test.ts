@@ -1,5 +1,3 @@
-// Authenticator codes from a login's authenticator key: RFC 6238's own test values, the setup key forms sites show,
-// and values that are not keys.
 import { expect, it } from "vitest";
 import { authenticatorCode, authenticatorKey } from "../src/vault/authenticator.ts";
 
@@ -19,7 +17,6 @@ it("reads a bare setup key, in a field named for one, as six digits every 30 sec
 	expect(await authenticatorCode(key, 59_000)).toBe("287082");
 	for (const field of ["one-time code", "2FA", "TOTP secret", "two-step"])
 		expect(authenticatorKey(RFC_SECRET, field), field).toBeDefined();
-	// A password of letters alone looks like a setup key: elsewhere it stays a password.
 	expect(authenticatorKey("passwordpassword", "password")).toBeUndefined();
 	expect(authenticatorKey(RFC_SECRET)).toBeUndefined();
 });

@@ -1,7 +1,3 @@
-// Every agent session loads AGENTS.md and each skill's description before it reads a line of code, so that prose has
-// a budget. A rule that can be checked belongs in a check (see "Rules the repo enforces" in AGENTS.md), and a
-// procedure belongs in a skill body, which loads only when used. Raising a number here is a reviewed decision.
-// Usage: node scripts/checks/agent-context.ts
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 

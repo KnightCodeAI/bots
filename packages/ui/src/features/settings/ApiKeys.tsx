@@ -1,5 +1,3 @@
-// API & agents: keys that let scripts and other agents reach your bots, how to use one (the command line, an MCP
-// server, plain HTTP), and the latest work sent with them. A key is shown once; approvals still come to you here.
 import type { ApiKey, ApiTask } from "@bots/protocol";
 import { useState } from "react";
 import { formatAge } from "../../framework/time.ts";
@@ -20,7 +18,6 @@ import { SettingsCard, SettingsRow, SettingsSection } from "../../primitives/set
 const KEYS = "api-keys";
 const TASKS = "api-tasks";
 
-/** The API & agents page. */
 export function ApiKeys() {
 	const store = useStore();
 	const { data } = useResource(KEYS, (api) => api.listApiKeys({}));
@@ -29,7 +26,6 @@ export function ApiKeys() {
 	const [made, setMade] = useState<{ key: string; apiKey: ApiKey }>();
 	const [revoking, setRevoking] = useState<ApiKey>();
 	const keys = data?.keys ?? [];
-	// While the bots load, a bot is named by nothing rather than called removed.
 	const botName = (id: string) => (bots ? (bots.bots.find((bot) => bot.id === id)?.name ?? "a removed bot") : "");
 	return (
 		<>
@@ -94,7 +90,6 @@ export function ApiKeys() {
 	);
 }
 
-/** "Sends work · 2 bots · ends Q7xa · used 3h ago". */
 export function keyHint(key: ApiKey, botName: (id: string) => string, now = Date.now()): string {
 	const reach = !key.bots ? "every bot" : key.bots.length === 1 ? botName(key.bots[0]!) : `${key.bots.length} bots`;
 	const used = key.lastUsedAt
@@ -244,7 +239,6 @@ function ShowKeyDialog({ made, onClose }: { made: { key: string; apiKey: ApiKey 
 	);
 }
 
-/** Text in a code box with a copy button. */
 function CopyBlock({ text, label }: { text: string; label: string }) {
 	const toast = useToast();
 	return (
@@ -262,12 +256,10 @@ function CopyBlock({ text, label }: { text: string; label: string }) {
 	);
 }
 
-/** The three ways in, with this site's address filled in. */
 function UseIt() {
 	const [way, setWay] = useState<"cli" | "mcp" | "http">("cli");
 	const { data: bots } = useBots();
 	const origin = location.origin;
-	// The owner's own first bot, so the example runs as it is.
 	const name = bots?.bots[0]?.name ?? "Smoke";
 	const text =
 		way === "cli"

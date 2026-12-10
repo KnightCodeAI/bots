@@ -1,5 +1,3 @@
-/* Agent blocks in the chat: reasoning trace, task list, plan card, inline citations (AgentBlocks.tsx). */
-
 .kb-agent-card {
 	width: 100%;
 	max-width: 420px;
@@ -21,7 +19,6 @@
 	rotate: -90deg;
 }
 
-/* Open and close by animating the measured height. */
 .kb-collapse {
 	overflow: hidden;
 }
@@ -50,7 +47,6 @@
 	}
 }
 
-/* Thinking dots: a 3 x 3 grid breathing along the diagonals. */
 .kb-dots {
 	display: inline-grid;
 	grid-template-columns: repeat(3, 3px);
@@ -73,7 +69,6 @@
 	}
 }
 
-/* Reasoning */
 .kb-reasoning {
 	max-width: 560px;
 	color: var(--kb-color-text-secondary);
@@ -117,7 +112,6 @@
 	}
 }
 
-/* Task list */
 .kb-tasks__head {
 	display: flex;
 	align-items: center;
@@ -158,7 +152,6 @@
 	text-decoration-color: var(--kb-color-text-tertiary);
 }
 
-/* Plan card */
 .kb-plan {
 	display: grid;
 	gap: var(--kb-space-12);
@@ -289,7 +282,6 @@
 	font-size: var(--kb-font-size-xs);
 }
 
-/* Inline citations: a pill that inverts on hover or while its card is open. */
 .kb-cite {
 	display: inline-flex;
 	align-items: center;

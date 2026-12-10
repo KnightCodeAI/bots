@@ -1,7 +1,3 @@
-// The fake apps a scenario's world holds: Gmail, Google Sheets, Slack and Google Calendar as stateful fakes that answer
-// like Composio's tools, and the integration provider that serves them to Bots in process. The
-// provider is Bots' own port (bots-ports IntegrationProvider): a connection is active at once, every call and every
-// write is recorded for the checks, and a tool's write kind decides whether Bots treats it as a read.
 import { randomBytes } from 'node:crypto';
 import type { IntegrationProvider, IntegrationTool } from '@bots/ports';
 import type { CatalogEntry } from '@bots/protocol';
@@ -1625,7 +1621,6 @@ export function calendar(owner: Person, seed: CalendarEvent[], timeZone: string)
   return { tools, events, view };
 }
 
-/** The app each tool prefix belongs to, as Composio names them. */
 const services: Record<string, { service: string; name: string }> = {
   GMAIL: { service: 'gmail', name: 'Gmail' },
   GOOGLESHEETS: { service: 'googlesheets', name: 'Google Sheets' },
@@ -1635,14 +1630,10 @@ const services: Record<string, { service: string; name: string }> = {
   GOOGLEDOCS: { service: 'googledocs', name: 'Google Docs' },
 };
 
-/** A scenario's apps, the provider that serves them, and what the bot did with them. */
 export interface AppsWorld {
   provider: IntegrationProvider;
-  /** Every write a tool made, in order. */
   writes: Write[];
-  /** Every call, with its error when it failed. */
   calls: Array<{ at: number; slug: string; args: Args; error?: string }>;
-  /** The apps the world has. */
   services: string[];
   gmail?: ReturnType<typeof gmail>;
   sheets?: ReturnType<typeof sheets>;
@@ -1652,11 +1643,9 @@ export interface AppsWorld {
   docs?: ReturnType<typeof docs>;
   notion?: ReturnType<typeof notion>;
   linear?: ReturnType<typeof linear>;
-  /** Apps on their own remote MCP server (Bots' shipped connectors), by catalog id and the server's real host. */
   remote: Array<{ appId: string; host: string; site: Site }>;
 }
 
-/** The world's apps behind one integration provider. */
 export function createApps(
   _owner: Person,
   parts: Pick<AppsWorld, 'gmail' | 'sheets' | 'slack' | 'calendar' | 'drive' | 'docs' | 'notion' | 'linear'>,
@@ -1779,7 +1768,6 @@ export function createApps(
   return world;
 }
 
-/** Two subjects name the same thread: "Re:" and "Fwd:" prefixes, spacing and case aside. */
 export function sameSubject(a: string, b: string) {
   const bare = (subject: string) =>
     subject

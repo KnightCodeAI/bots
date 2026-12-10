@@ -1,4 +1,3 @@
-// Played through Bots' session.
 import { amounts } from '../checks.ts';
 import { check, scenario } from '../scenario.ts';
 import { createApps } from '../world/apps.ts';

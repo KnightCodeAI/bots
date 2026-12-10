@@ -1,7 +1,3 @@
-// The runtime end to end against a real Postgres (skipped without BOTS_TEST_DATABASE_URL). Two "processes" are two bot
-// runners, each with its own pool and fanout, over one database and one faux model, as two copies of the same image
-// would be. They prove the runtime's rules: one runner per bot, a process that dies mid-step leaves the run to another
-// that resumes it, and an outward action interrupted mid-send is not sent again.
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import {
 	type AssistantMessage,
@@ -40,7 +36,6 @@ import { armBotAlarm } from "../src/runs/alarm.ts";
 const context = BACKGROUND_CONTEXT;
 const ACCOUNT = "acct-runtime";
 
-/** One faux model and one registry, as every copy of the image has the same code. */
 function botWorld() {
 	const faux = fauxProvider();
 	const models = createModels();
@@ -102,7 +97,6 @@ describe.skipIf(!testServerUrl)("bot runtime", () => {
 			fanout,
 			runner,
 			wakes,
-			// A crash: nothing is drained or released; the lease lapses and the connections die.
 			async kill() {
 				await fanout.close().catch(() => undefined);
 				await pool.end().catch(() => undefined);
@@ -145,7 +139,6 @@ describe.skipIf(!testServerUrl)("bot runtime", () => {
 		const asks: string[] = [];
 		let release!: () => void;
 		const holding = new Promise<void>((resolve) => (release = resolve));
-		// The first answer waits until the steering message is in; the model then sees both words in one run.
 		world.faux.setResponses([
 			async (transcript) => {
 				asks.push(JSON.stringify(transcript.messages.map((message) => message.role)));
@@ -161,7 +154,6 @@ describe.skipIf(!testServerUrl)("bot runtime", () => {
 		const front = await startProcess(world, { idleMs: 60_000, withInputs: true });
 		await wakeRun(running.pool, running.runner, ACCOUNT, "steered", { requestId: "m1", content: "first" });
 		await expect.poll(() => asks.length).toBe(1);
-		// The front process does not run the bot: it commits the input and tells the runner.
 		await wakeRun(front.pool, front.runner, ACCOUNT, "steered", { requestId: "m2", content: "and second" });
 		expect(front.runner.running()).toEqual([]);
 		await expect
@@ -170,8 +162,6 @@ describe.skipIf(!testServerUrl)("bot runtime", () => {
 			})
 			.toBe(0);
 		release();
-		// The steer queued behind the answer the model was writing, so it is placed at the run's final boundary and starts
-		// the next generation: the model is asked again with both messages.
 		await expect.poll(() => asks.length, { timeout: 10_000 }).toBe(2);
 		const outcome = await running.runner.wake("steered", ACCOUNT, async (bot) => {
 			await bot.harness.waitForIdle(context);
@@ -180,7 +170,6 @@ describe.skipIf(!testServerUrl)("bot runtime", () => {
 		const kinds = outcome.where === "here" ? outcome.result! : [];
 		expect(kinds).toEqual(["knightcode.user", "knightcode.assistant", "knightcode.user", "knightcode.assistant"]);
 		expect(JSON.parse(asks[1]!)).toEqual(["user", "assistant", "user"]);
-		// A retake of the same input (a crash between admission and delete) places nothing again.
 		await wakeRun(running.pool, running.runner, ACCOUNT, "steered", { requestId: "m2", content: "and second" });
 		const again = await running.runner.wake("steered", ACCOUNT, async (bot) => {
 			await bot.harness.waitForIdle(context);
@@ -202,15 +191,12 @@ describe.skipIf(!testServerUrl)("bot runtime", () => {
 		const holder = await startProcess(world, { idleMs: 60_000, withInputs: true });
 		const alarm = await startProcess(world, { idleMs: 60_000, withInputs: true });
 		await wakeRun(holder.pool, holder.runner, ACCOUNT, "retrying", { requestId: "r1", content: "hello" });
-		// The first answer failed: the run sleeps until its backoff ends, with no timer of its own (the alarm stands in).
 		await expect.poll(() => holder.wakes.at(-1)?.at, { timeout: 10_000 }).toBeGreaterThan(0);
 		const until = holder.wakes.at(-1)!.at!;
 		await expect.poll(() => Date.now() >= until, { timeout: 10_000 }).toBe(true);
-		// The alarm job runs in the other process, which cannot open the bot: it signals the holder, which resumes it.
 		expect(await alarm.runner.wake("retrying", ACCOUNT, async (bot) => bot.harness.resume())).toEqual({
 			where: "elsewhere",
 		});
-		// Watched without touching the holder: opening the bot there would resume it on its own.
 		await expect.poll(() => retried, { timeout: 10_000 }).toBe(true);
 	}, 30_000);
 
@@ -228,7 +214,6 @@ describe.skipIf(!testServerUrl)("bot runtime", () => {
 		const alarm = await startProcess(world, { idleMs: 60_000, withInputs: true });
 		await wakeRun(holder.pool, holder.runner, ACCOUNT, "closing", { requestId: "c1", content: "hello" });
 		await expect.poll(() => holder.wakes.at(-1)?.at, { timeout: 10_000 }).toBeGreaterThan(0);
-		// A bot that only sleeps closes: the holder lets it go during the backoff.
 		await expect.poll(() => holder.runner.running(), { timeout: 10_000 }).toEqual([]);
 		const until = holder.wakes.at(-1)!.at!;
 		await expect.poll(() => Date.now() >= until, { timeout: 10_000 }).toBe(true);
@@ -239,7 +224,6 @@ describe.skipIf(!testServerUrl)("bot runtime", () => {
 
 	it("resumes the run in another process when the one running it dies mid-step", async () => {
 		const world = botWorld();
-		// The first answer never comes: the process dies while the model is answering.
 		let reached!: () => void;
 		const asked = new Promise<void>((resolve) => (reached = resolve));
 		world.faux.setResponses([
@@ -258,7 +242,6 @@ describe.skipIf(!testServerUrl)("bot runtime", () => {
 		await asked;
 		await doomed.kill();
 
-		// The next process finds the bot with live work and an expired lease, and takes it.
 		const survivor = await startProcess(world, { leaseTtlMs: 1_000, idleMs: 60_000 });
 		await expect
 			.poll(async () => (await botsToRecover(survivor.pool)).map((bot) => bot.botId), { timeout: 10_000 })
@@ -281,7 +264,6 @@ describe.skipIf(!testServerUrl)("bot runtime", () => {
 		const sends: string[] = [];
 		let sending!: () => void;
 		const midSend = new Promise<void>((resolve) => (sending = resolve));
-		// The send reaches the outside world, then the process dies before its result is stored.
 		const sendEmail = defineTool({
 			name: "send_email",
 			description: "Send an email",
@@ -339,13 +321,11 @@ describe.skipIf(!testServerUrl)("bot runtime", () => {
 	it("keeps a bot open while work through wake runs longer than its idle time", async () => {
 		const world = botWorld();
 		const first = await startProcess(world, { idleMs: 50 });
-		// Past the idle time, then the harness is used: closing under the work would end its session.
 		const outcome = await first.runner.wake("slowpoke", ACCOUNT, async (bot) => {
 			await new Promise((resolve) => setTimeout(resolve, 300));
 			return (await bot.harness.root(context)).id;
 		});
 		expect(outcome.where).toBe("here");
-		// Once the work is done, the idle close goes ahead.
 		await expect.poll(() => first.runner.running(), { timeout: 5_000 }).toEqual([]);
 	});
 

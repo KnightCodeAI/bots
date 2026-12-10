@@ -1,6 +1,3 @@
-// Group chats as the client sees them: the group (members, lead, turn budget) with its sidebar flags, and its thread
-// from the group's messages (the user's, each bot's under its own name, the group's own notes) and the turns a bot
-// passed on or let time out, in time order.
 import type { ConversationView, Entry, Group } from "@bots/protocol";
 import type { Sql } from "@bots/ports";
 import { AccountState, type GroupFlags } from "../account/state.ts";
@@ -17,11 +14,9 @@ type Row = {
 	preview: string | null;
 };
 
-/** The group's columns and its latest message's text. */
 const COLUMNS =
 	"id, name, lead_bot, members, turn_budget, created_at, (SELECT text FROM group_messages m WHERE m.group_id = bot_groups.id ORDER BY seq DESC LIMIT 1) AS preview";
 
-/** A group's turn budget when it is made. */
 const TURN_BUDGET = 12;
 
 const toGroup = (row: Row, flags: GroupFlags = {}): Group => ({
@@ -35,24 +30,20 @@ const toGroup = (row: Row, flags: GroupFlags = {}): Group => ({
 	unread: flags.unread ?? 0,
 	needsYou: flags.needsYou ?? false,
 	createdAt: Number(row.created_at),
-	// The sidebar shows what the message says, never its file list.
 	...(row.preview && splitAttachments(row.preview).text ? { preview: splitAttachments(row.preview).text } : {}),
 });
 
-/** The account's groups, oldest first, with their sidebar flags. */
 export async function listGroups(sql: Sql, accountId: string): Promise<Group[]> {
 	const flags = (await new AccountState(sql, accountId).sidebar()).groups;
 	const { rows } = await sql.query<Row>(`SELECT ${COLUMNS} FROM bot_groups ORDER BY created_at`);
 	return rows.map((row) => toGroup(row, flags[row.id]));
 }
 
-/** One group, or undefined when the account has none by that id. */
 export async function groupOf(sql: Sql, accountId: string, groupId: string): Promise<Group | undefined> {
 	const { rows } = await sql.query<Row>(`SELECT ${COLUMNS} FROM bot_groups WHERE id = $1`, [groupId]);
 	return rows[0] && toGroup(rows[0], (await new AccountState(sql, accountId).sidebar()).groups[groupId]);
 }
 
-/** Makes a group; its id comes from its name. */
 export async function createGroup(
 	sql: Sql,
 	accountId: string,
@@ -71,7 +62,6 @@ export async function createGroup(
 	return id;
 }
 
-/** Changes a group's name, lead, members or turn budget. */
 export async function updateGroup(
 	sql: Sql,
 	group: Group,
@@ -89,12 +79,10 @@ export async function updateGroup(
 	);
 }
 
-/** Deletes a group; its messages and turns go with it. */
 export async function deleteGroup(sql: Sql, groupId: string): Promise<void> {
 	await sql.query("DELETE FROM bot_groups WHERE id = $1", [groupId]);
 }
 
-/** The group's thread: its messages and the turns a bot passed on or let time out, in time order. */
 export async function groupEntries(
 	sql: Sql,
 	groupId: string,
@@ -111,9 +99,7 @@ export async function groupEntries(
 	const entries: Entry[] = [
 		...messages.rows.map((row): Entry => {
 			const id = `${groupId}-${row.seq}`;
-			// The group's own note (a handoff) is a line in the thread, not anyone's message.
 			if (row.author === GROUP_EVENT) return { kind: "event", id, text: row.text, createdAt: Number(row.at) };
-			// The owner's files ride ahead of their words, as in a bot's chat.
 			const { text, files } = row.author === "user" ? splitAttachments(row.text) : { text: row.text };
 			return {
 				kind: "message",
@@ -137,7 +123,6 @@ export async function groupEntries(
 	return entries.sort((a, b) => a.createdAt - b.createdAt);
 }
 
-/** A page of the thread: at most `limit` entries before `before`. */
 export function pageOf(entries: Entry[], running: boolean, before?: string, limit = 50): ConversationView {
 	const end = before ? entries.findIndex((entry) => entry.id === before) : entries.length;
 	const stop = end < 0 ? entries.length : end;

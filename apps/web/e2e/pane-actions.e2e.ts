@@ -1,4 +1,3 @@
-// Details-pane actions sit at the right edge without a window-controls divider.
 import { expect, test } from "./fixtures.ts";
 
 for (const width of [1440, 390]) {

@@ -1,4 +1,3 @@
-// A team file: its bots by key, and group chats that name only those bots, at least two each, led by one of them.
 import { expect, it } from "vitest";
 import { isTeamFile, parseTeamFile, TEAM_FORMAT } from "../src/team.ts";
 

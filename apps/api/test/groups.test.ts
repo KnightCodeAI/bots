@@ -1,7 +1,3 @@
-// Group chats and messages between bots, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL): the group's
-// turns (a pass, a cancelled turn's late answer, a member given only what came after its own last message), a group
-// chat run end to end over the socket, and bot messages (the hop limit, a duplicate, another account's bot, the rows
-// and the exchange, a request's result going back).
 import { type BotMessagesConfig, otherBots, receiveBotMessage, sendBotMessage } from "@bots/adapters";
 import { type BotMessage, GroupTurns, messageBotTool, type TurnAnswer } from "@bots/core/groups";
 import { hostEntries } from "@bots/core/threads";
@@ -38,7 +34,6 @@ describe.skipIf(!testServerUrl)("groups", () => {
 
 	const models = () => harness.models.url.replace(/\/v1$/, "");
 	const script = (body: unknown) => fetch(`${models()}/__script`, { method: "POST", body: JSON.stringify(body) });
-	/** An account with bots the fake model knows by name (the first from accountWithBot). */
 	const team = async (names: string[]) => {
 		await script({ byBot: Object.fromEntries(names.map((name) => [name, "ok"])) });
 		const made = await accountWithBot(front, names[0]!);
@@ -61,18 +56,14 @@ describe.skipIf(!testServerUrl)("groups", () => {
 		const answers: Record<string, () => Promise<TurnAnswer>> = { [ada!]: async () => ({ reply: "Ship on Friday." }), [bea!]: async () => ({ pass: true }) };
 		expect((await turns.requestTurn(group.id, ada!, { since: 0, peers, deadline, windingDown: false }, (m) => answers[m]!())).outcome).toBe("sent");
 		expect((await turns.requestTurn(group.id, bea!, { since: 0, peers, deadline, windingDown: false }, (m) => answers[m]!())).outcome).toBe("pass");
-		// cyd's turn is cancelled while it is still thinking; its answer arrives after.
 		const late = turns.requestTurn(group.id, cyd!, { since: 0, peers, deadline, windingDown: false }, async (_member, _request, turnId) => {
 			await turns.cancel(turnId);
 			return { reply: "Late thoughts." };
 		});
 		expect((await late).outcome).toBe("cancelled");
 		expect((await turns.messages(group.id)).map((m) => `${m.author}: ${m.text}`)).toEqual(["user: @everyone what's the plan?", `${ada}: Ship on Friday.`]);
-		// Nothing new since its last turn: skipped.
 		expect((await turns.requestTurn(group.id, ada!, { since: 2, peers, deadline, windingDown: false }, (m) => answers[m]!())).outcome).toBe("skipped");
-		// A member that does not answer in time: its turn times out.
 		expect((await turns.requestTurn(group.id, bea!, { since: 0, peers, deadline: Date.now() + 50, windingDown: false }, () => new Promise<TurnAnswer>(() => undefined))).outcome).toBe("timeout");
-		// The thread shows the pass and the timeout as turn rows.
 		const history = (await (await client.post(`/api/groups/${group.id}/history`, {})).json()) as { entries: Entry[] };
 		expect(history.entries.flatMap((entry) => (entry.kind === "turn" ? [`${entry.botId}:${entry.outcome}`] : []))).toEqual([`${bea}:pass`, `${bea}:timeout`]);
 	}, 60_000);
@@ -116,13 +107,10 @@ describe.skipIf(!testServerUrl)("groups", () => {
 			.poll(said, { timeout: 30_000 })
 			.toEqual(["user: Draft the launch post", `${nova!.id}: Draft is ready.`, "event: Nova handed the next step to Finley", `${finley!.id}: Reviewed: looks good.`]);
 		await expect.poll(() => latest()?.running, { timeout: 10_000 }).toBe(false);
-		// The sidebar row has the latest message, and the account's groups are listed with the bots.
 		expect(((await (await client.post("/api/bots/query", {})).json()) as { groups: Group[] }).groups).toEqual([expect.objectContaining({ id: group.id, preview: "Reviewed: looks good." })]);
-		// A member set to pass: a turn row, no message.
 		await script({ passInGroups: ["Nova"] });
 		socket.send({ type: "submit", groupId: group.id, text: "anything else?", requestId: "r-group-2" });
 		await expect.poll(() => (latest()?.entries ?? []).some((entry) => entry.kind === "turn" && entry.botId === nova!.id && entry.outcome === "pass"), { timeout: 30_000 }).toBe(true);
-		// Another account's socket cannot see the group.
 		const stranger = await accountWithBot(front, "Stranger");
 		const theirs = await uiSocket(front, await socketTicket(stranger.client));
 		theirs.send({ type: "subscribe", groupId: group.id });
@@ -130,7 +118,6 @@ describe.skipIf(!testServerUrl)("groups", () => {
 		expect((await stranger.client.get(`/api/groups/${group.id}`)).status).toBe(404);
 		theirs.ws.close();
 		socket.ws.close();
-		// Deleting a group takes its thread with it.
 		expect((await client.delete(`/api/groups/${group.id}`)).status).toBe(200);
 		expect((await harness.database.query("SELECT 1 FROM group_messages WHERE group_id = $1", [group.id])).rowCount).toBe(0);
 	}, 90_000);
@@ -149,10 +136,8 @@ describe.skipIf(!testServerUrl)("groups", () => {
 		await expect.poll(() => socket.groupView(group.id)?.entries.some((entry) => entry.kind === "message" && entry.botId === iris!.id), { timeout: 30_000 }).toBe(true);
 		const mine = socket.groupView(group.id)!.entries.find((entry) => entry.kind === "message" && entry.role === "user");
 		expect(mine).toMatchObject({ text: "@Iris read the brief", attachments: [{ id: note.id, name: "brief.txt" }] });
-		// The member read the file's words with the message.
 		const requests = ((await (await fetch(`${models()}/__requests`)).json()) as { requests: { bot?: string; user: string; recent: string }[] }).requests;
 		expect(requests.some((request) => request.bot === "Iris" && `${request.user}${request.recent}`.includes("The launch is on the 14th."))).toBe(true);
-		// The sidebar row shows words, never the file list.
 		await script({ passInGroups: ["Iris", "Juno"] });
 		socket.send({ type: "submit", groupId: group.id, text: "thanks", requestId: "r-group-file-2", attachments: [note.id] });
 		await expect.poll(async () => ((await (await client.post("/api/bots/query", {})).json()) as { groups: Group[] }).groups[0]?.preview, { timeout: 30_000 }).toBe("thanks");
@@ -179,11 +164,9 @@ describe.skipIf(!testServerUrl)("groups", () => {
 			.poll(said, { timeout: 30_000 })
 			.toEqual(["user: Find me a train to Leeds", "event: Auto answer picked Rover", `${rover!.id}: Two trains at 9 and 11.`]);
 		await expect.poll(() => latest()?.running, { timeout: 10_000 }).toBe(false);
-		// The router picks no one: the lead answers, with no note.
 		socket.send({ type: "submit", groupId: group.id, text: "thanks", requestId: "r-auto-2" });
 		await expect.poll(() => said().slice(3), { timeout: 30_000 }).toEqual(["user: thanks", `${quill!.id}: Noted.`]);
 		await expect.poll(() => latest()?.running, { timeout: 10_000 }).toBe(false);
-		// Off again: the group reads as before.
 		expect(((await (await client.patch(`/api/groups/${group.id}`, { autoAnswer: false })).json()) as Group).autoAnswer).toBeUndefined();
 		socket.ws.close();
 	}, 90_000);
@@ -197,7 +180,6 @@ describe.skipIf(!testServerUrl)("groups", () => {
 		intent: "request",
 		hop,
 	});
-	/** The bot's message_bot tool, as its extension holds it. */
 	const messageBot = (accountId: string, botId: string) => {
 		const db = scopedDatabase(pool);
 		const tool = messageBotTool({
@@ -219,12 +201,10 @@ describe.skipIf(!testServerUrl)("groups", () => {
 	it("refuses a seventh hop and has the bot report to the owner; a message from the owner starts a new chain", async () => {
 		const { client, accountId, bots } = await team(["HopA", "HopB"]);
 		const [a, b] = bots;
-		// HopA received a message at hop 6: its own messages would be the seventh.
 		expect(await receiveBotMessage(messages, accountId, message(b!.id, "HopB", a!.id, 6))).toBe(true);
 		const sent = await messageBot(accountId, a!.id)({ to: "HopB", text: "and you?", intent: "question" });
 		expect(sent.isError).toBe(true);
 		expect(sent.text).toMatch(/6 hops.*tell the owner/s);
-		// A message from a person starts a new chain.
 		const socket = await uiSocket(front, await socketTicket(client));
 		socket.send({ type: "subscribe", botId: a!.id });
 		await expect.poll(() => socket.view(a!.id), { timeout: 10_000 }).toBeDefined();
@@ -240,7 +220,6 @@ describe.skipIf(!testServerUrl)("groups", () => {
 		expect(paused.paused).toBe(true);
 		const asked = async () => ((await (await fetch(`${models()}/__requests`)).json()) as { requests: { bot?: string }[] }).requests.filter((request) => request.bot === "Sleeper").length;
 		const before = await asked();
-		// The owner's message: a line in the chat instead of a run.
 		const socket = await uiSocket(front, await socketTicket(client));
 		socket.send({ type: "subscribe", botId: sleeper!.id });
 		await expect.poll(() => socket.view(sleeper!.id), { timeout: 10_000 }).toBeDefined();
@@ -249,10 +228,8 @@ describe.skipIf(!testServerUrl)("groups", () => {
 			.poll(() => socket.view(sleeper!.id)?.entries.some((entry) => entry.kind === "event" && entry.text === "Sleeper is paused. Resume it to give it work."), { timeout: 10_000 })
 			.toBe(true);
 		socket.ws.close();
-		// Another bot is told, and nothing is sent.
 		const sent = await sendBotMessage(messages, accountId, waker!.id, { toBot: sleeper!.id, text: "Can you help?", intent: "request" });
 		expect(sent).toMatchObject({ ok: false, reason: expect.stringMatching(/^Sleeper is paused by the owner/) });
-		// In a group, the paused member sits the message out; the others answer.
 		const group = await groupOf(client, "Trio", [sleeper!.id, waker!.id, third!.id]);
 		const groupSocket = await uiSocket(front, await socketTicket(client));
 		groupSocket.send({ type: "subscribe", groupId: group.id });
@@ -261,7 +238,6 @@ describe.skipIf(!testServerUrl)("groups", () => {
 		await expect.poll(async () => ((await (await fetch(`${models()}/__requests`)).json()) as { requests: { bot?: string }[] }).requests.some((request) => request.bot === "Third"), { timeout: 30_000 }).toBe(true);
 		groupSocket.ws.close();
 		expect(await asked()).toBe(before);
-		// Resumed: it answers again.
 		expect(((await (await client.post(`/api/bots/${sleeper!.id}/resume`, {})).json()) as { paused?: boolean }).paused).toBeUndefined();
 		const again = await uiSocket(front, await socketTicket(client));
 		again.send({ type: "subscribe", botId: sleeper!.id });
@@ -285,11 +261,9 @@ describe.skipIf(!testServerUrl)("groups", () => {
 		const { client, accountId, bots } = await team(["Spender", "Sender"]);
 		const [spender, sender] = bots;
 		await harness.database.query("INSERT INTO usage (account_id, bot_id, model, input, output, cost, at) VALUES ($1, $2, 'fake/fake-model', 4000, 1000, 0, $3)", [accountId, spender!.id, Date.now()]);
-		// 5,000 tokens today against all bots' 1,000-token daily cap: a model with no price counts in tokens.
 		await client.patch("/api/account", { usageCaps: { account: { dailyTokens: 1000 } } });
 		const sent = await sendBotMessage(messages, accountId, sender!.id, { toBot: spender!.id, text: "Can you help?", intent: "request" });
 		expect(sent).toMatchObject({ ok: false, reason: expect.stringMatching(/^Nothing was sent to Spender: your bots' daily cap \(1,000 tokens\) is reached.*Do not retry/) });
-		// The owner's own message still runs by default.
 		const asked = async () => ((await (await fetch(`${models()}/__requests`)).json()) as { requests: { bot?: string }[] }).requests.filter((request) => request.bot === "Spender").length;
 		const before = await asked();
 		const socket = await uiSocket(front, await socketTicket(client));
@@ -298,7 +272,6 @@ describe.skipIf(!testServerUrl)("groups", () => {
 		socket.send({ type: "submit", botId: spender!.id, text: "Still there?", requestId: `r-${crypto.randomUUID()}` });
 		await expect.poll(asked, { timeout: 30_000 }).toBeGreaterThan(before);
 		await expect.poll(() => socket.view(spender!.id)?.running, { timeout: 30_000 }).toBe(false);
-		// Set to stop everything: the owner's message is held, and the chat says why.
 		const account = (await (await client.patch("/api/account", { usageCaps: { account: { dailyTokens: 1000 }, stops: "everything" } })).json()) as { usageCaps?: object };
 		expect(account.usageCaps).toEqual({ account: { dailyTokens: 1000 }, stops: "everything" });
 		const held = await asked();
@@ -326,14 +299,12 @@ describe.skipIf(!testServerUrl)("groups", () => {
 	it("shows bot messages as rows, not bubbles, opens the whole exchange, and sends a request's answer back as a result", async () => {
 		const { client, accountId, bots } = await team(["RowA", "RowB"]);
 		const [a, b] = bots;
-		// RowB asks RowA; RowA's run answers it, and the answer goes back to RowB as a result.
 		await script({ forBot: { RowA: ["The build is green."], RowB: ["Thanks, noted."] } });
 		const asked = await messageBot(accountId, b!.id)({ to: "RowA", text: "Can you check the build?", intent: "request" });
 		expect(asked).toEqual({ text: "Sent to RowA. Its reply will come as a message.", isError: false });
 		const rows = async (botId: string) => (await entries(accountId, botId)).flatMap((entry) => (entry.kind === "bot-message" ? [`${entry.direction}:${entry.peerBotId}:${entry.intent}`] : []));
 		await expect.poll(() => rows(a!.id), { timeout: 30_000 }).toEqual([`from:${b!.id}:request`, `to:${b!.id}:result`]);
 		await expect.poll(() => rows(b!.id), { timeout: 30_000 }).toEqual([`to:${a!.id}:request`, `from:${a!.id}:result`]);
-		// Neither the raw message nor the bot's answer to that bot shows as a bubble in RowA's chat.
 		const socket = await uiSocket(front, await socketTicket(client));
 		socket.send({ type: "subscribe", botId: a!.id });
 		await expect.poll(() => socket.view(a!.id), { timeout: 10_000 }).toBeDefined();
@@ -343,7 +314,6 @@ describe.skipIf(!testServerUrl)("groups", () => {
 		const exchange = (await (await client.get(`/api/bots/${a!.id}/exchanges/${row.id}`)).json()) as { peerBotId: string; messages: { from: string; text: string }[] };
 		expect(exchange.peerBotId).toBe(b!.id);
 		expect(exchange.messages.map((m) => `${m.from}:${m.text}`)).toEqual([`${b!.id}:Can you check the build?`, `${a!.id}:The build is green.`]);
-		// The sidebar says who messaged whom.
 		const bot = (await (await client.get(`/api/bots/${a!.id}`)).json()) as { preview?: string };
 		expect(bot.preview).toBe("Messaged RowB: The build is green.");
 	}, 90_000);
@@ -351,8 +321,6 @@ describe.skipIf(!testServerUrl)("groups", () => {
 	it("wakes a bot on a plain message, sends its answer back, and shows the sender's answer to that in its own chat", async () => {
 		const { client, accountId, bots } = await team(["HiA", "HiB"]);
 		const [a, b] = bots;
-		// HiB greets HiA (a status, not a request): HiA wakes and answers, and its answer goes back to HiB, whose answer to
-		// that result is for the owner.
 		await script({ forBot: { HiA: ["Hi HiB, all good here."], HiB: ["HiA says all is good."] } });
 		const sent = await messageBot(accountId, b!.id)({ to: "HiA", text: "Hello", intent: "status" });
 		expect(sent.isError).toBe(false);
@@ -365,7 +333,6 @@ describe.skipIf(!testServerUrl)("groups", () => {
 			.poll(() => socket.view(b!.id)?.entries.flatMap((entry) => (entry.kind === "message" ? [`${entry.role}:${entry.text}`] : [])), { timeout: 30_000 })
 			.toEqual(["assistant:HiA says all is good."]);
 		socket.ws.close();
-		// The owner hears it on the sidebar too, and HiB's answer did not go back to HiA.
 		await expect.poll(async () => ((await (await client.get(`/api/bots/${b!.id}`)).json()) as { preview?: string }).preview, { timeout: 10_000 }).toBe("HiA says all is good.");
 		expect(await rows(a!.id)).toHaveLength(2);
 	}, 90_000);
@@ -377,7 +344,6 @@ describe.skipIf(!testServerUrl)("groups", () => {
 		await messageBot(accountId, b!.id)({ to: "PassA", text: "FYI: the deploy finished.", intent: "status" });
 		const asked = async () => ((await (await fetch(`${models()}/__requests`)).json()) as { requests: { bot?: string }[] }).requests.filter((request) => request.bot === "PassA").length;
 		await expect.poll(asked, { timeout: 30_000 }).toBeGreaterThan(0);
-		// Its run settled: the request it was answering is done with, and nothing went back.
 		await expect.poll(async () => (await harness.database.query("SELECT 1 FROM bot_requests WHERE bot_id = $1", [a!.id])).rowCount, { timeout: 30_000 }).toBe(0);
 		expect((await entries(accountId, b!.id)).filter((entry) => entry.kind === "bot-message")).toHaveLength(1);
 	}, 90_000);
@@ -385,8 +351,6 @@ describe.skipIf(!testServerUrl)("groups", () => {
 	it("sends a request's answer back when the asked bot first stopped at a card for the owner", async () => {
 		const { client, accountId, bots } = await team(["CardA", "CardB"]);
 		const [a, b] = bots;
-		// CardA stops at a question for the owner (the turn ends there, with no words); the owner's answer starts the run
-		// whose answer goes back to CardB.
 		await script({ forBot: { CardA: [{ tool: "ask_owner", args: { question: "Which tea has no caffeine?", choices: ["Rooibos", "Sencha"] } }, "Rooibos has no caffeine."], CardB: ["Thanks, noted."] } });
 		await messageBot(accountId, b!.id)({ to: "CardA", text: "Which of our teas has no caffeine?", intent: "question" });
 		const card = async () => (await entries(accountId, a!.id)).find((entry) => entry.kind === "card" && entry.card.type === "question");
@@ -405,7 +369,6 @@ describe.skipIf(!testServerUrl)("groups", () => {
 	it("sends files from the sender's computer into the recipient's Library, and tells the recipient where they are", async () => {
 		const { client, accountId, bots } = await team(["FileA", "FileB"]);
 		const [a, b] = bots;
-		// FileB has no computer, so the file stays in the owner's Library for it.
 		await client.patch(`/api/bots/${b!.id}`, { computerAccess: false });
 		const fromComputer = async (path: string) =>
 			path === "~/report.csv" ? { name: "report.csv", bytes: new TextEncoder().encode("a,b\n1,2\n") } : { error: `${path}: no such file` };

@@ -1,5 +1,3 @@
-// After a compaction the bot no longer holds the page it read, so its next browser step shows the whole page instead of
-// a list of changes to refs it cannot see.
 import { expect, it } from "vitest";
 import type { BrowserRequest, ComputerAccess } from "../src/computers/browser-tools.ts";
 import { compactionKey, forgetPageOf, rememberingComputer } from "../src/computers/page-memory.ts";

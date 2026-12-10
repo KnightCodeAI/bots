@@ -1,6 +1,3 @@
-// The look of who has the bot's screen, drawn over it (its frame's screen box) and never taking a click: the WebGL
-// effect of agent-effect.ts, fed the mode and the bot's pointer. Where WebGL is missing, a CSS edge glow and wash stand
-// in. It draws only while something shows or changes, and not in a hidden tab.
 import { useRef } from "react";
 import { type BotCursor as Cursor, cursorKey } from "../../client/cursor.ts";
 import { useStore } from "../../client/store.ts";

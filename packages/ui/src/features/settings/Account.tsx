@@ -1,7 +1,3 @@
-// General: who you are (name, email, handle); how bots talk to you (talking style, quick updates, your messages'
-// colour); how the chat works on this device (the send key, sending while a bot works, streaming, links, a sound);
-// appearance and time zone, the model new bots start with, sign-in methods and passkeys, where you are signed in, and
-// your data (export, delete). The plan is on Usage; AI providers have their own page.
 import { confirmWithPasskey } from "../../client/spend.ts";
 import { KeyRound, Trash2 } from "../../primitives/icons/index.ts";
 import { CopyButton } from "../../primitives/CopyButton.tsx";
@@ -40,10 +36,8 @@ const ZONES = [
 	"Australia/Sydney",
 ];
 
-/** The sign-ins an owner can add to their account from here. */
 const LINKABLE = ["github", "google"] as const;
 
-/** The account page. */
 export function Account() {
 	const store = useStore();
 	const toast = useToast();
@@ -54,7 +48,6 @@ export function Account() {
 	const [theme, setTheme] = useState<ThemePreference>(getThemePreference);
 	const [deleting, setDeleting] = useState(false);
 	const web = usePlatform() === "web";
-	// A link from below that could not be made comes back here saying why.
 	const [linkError] = useState(() => {
 		return viewParam("link_error") ? viewParam("link") : null;
 	});
@@ -64,7 +57,6 @@ export function Account() {
 	const zones = ZONES.includes(zone) ? ZONES : [zone, ...ZONES];
 	const exportData = async () => {
 		try {
-			// An account with a passkey proves it is the owner before everything it holds leaves in one file.
 			const { challenge } = await store.api.exportChallenge({});
 			let passkey: unknown;
 			if (challenge) {
@@ -83,7 +75,6 @@ export function Account() {
 			});
 		}
 	};
-	// An export file brings its bots and skills back; it is read here, on this device.
 	const importFile = useRef<HTMLInputElement>(null);
 	const [importing, setImporting] = useState(false);
 	const importData = async (file: File) => {
@@ -113,8 +104,6 @@ export function Account() {
 	};
 	const addPasskey = async () => {
 		const { options } = await store.api.beginPasskey({});
-		// The server sends the options as JSON (base64url fields); the browser wants them as bytes, and the credential
-		// goes back as its JSON form.
 		const parse = (
 			globalThis.PublicKeyCredential as
 				{ parseCreationOptionsFromJSON?: (json: unknown) => PublicKeyCredentialCreationOptions } | undefined
@@ -135,7 +124,6 @@ export function Account() {
 							{(account?.name || account?.email || "?").slice(0, 1).toUpperCase()}
 						</span>
 						<div className="kb-account-card__body">
-							{/* The name is entered once: after that it is shown, with no way to change it. */}
 							{account?.name ? (
 								<span className="kb-account-card__name" data-ref="account-card-name">
 									{account.name}
@@ -249,7 +237,6 @@ export function Account() {
 					)}
 				</SettingsCard>
 			</SettingsSection>
-			{/* What applies everywhere by default, apart from how the app looks. */}
 			<SettingsSection title="Defaults">
 				<SettingsCard>
 					<SettingsRow
@@ -327,7 +314,6 @@ export function Account() {
 							hint={method.kind === "email" ? "One-time email code" : undefined}
 						/>
 					))}
-					{/* GitHub or Google not linked yet: linked here, the account opens with it whatever its email. */}
 					{web &&
 						signIn &&
 						LINKABLE.filter((kind) => !signIn.methods.some((method) => method.kind === kind)).map((kind) => (
@@ -405,7 +391,6 @@ export function Account() {
 	);
 }
 
-/** Typing the handle confirms deletion (every account has one; not every account has an email). */
 function DeleteAccount({ handle, onClose }: { handle: string; onClose: () => void }) {
 	const store = useStore();
 	const [confirm, setConfirm] = useState("");
@@ -427,7 +412,6 @@ function DeleteAccount({ handle, onClose }: { handle: string; onClose: () => voi
 						onClick={() =>
 							void store.api
 								.deleteAccount({ confirm })
-								// A full load: the session is gone, so the app starts again at sign-in.
 								.then(() => location.assign("/"))
 								.catch((cause: unknown) =>
 									setProblem(cause instanceof Error ? cause.message : "Could not delete the account. Try again."),
@@ -450,7 +434,6 @@ function DeleteAccount({ handle, onClose }: { handle: string; onClose: () => voi
 	);
 }
 
-/** One of this browser's preferences as a switch. */
 function PrefRow({
 	name,
 	title,
@@ -460,7 +443,6 @@ function PrefRow({
 	name: keyof Prefs;
 	title: string;
 	hint: string;
-	/** Also run when the switch changes (the reply sound plays once as it is turned on). */
 	onChange?: (next: boolean) => void;
 }) {
 	const value = usePref(name);
@@ -482,7 +464,6 @@ function PrefRow({
 	);
 }
 
-/** Two choices for one of this browser's switches, as a picker: `on` is the preference set, `off` not. */
 function ChoiceRow({
 	name,
 	title,
@@ -516,7 +497,6 @@ function ChoiceRow({
 	);
 }
 
-/** The owner's own messages in the bot's colour, or a neutral one. */
 function BubbleColor() {
 	const neutral = usePref("neutralBubbles");
 	return (

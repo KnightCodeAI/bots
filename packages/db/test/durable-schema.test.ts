@@ -1,5 +1,3 @@
-// The migration's copy of the agent harness's tables (0002_runtime) is durable's own schema, statement for statement:
-// a change to @knightcode/durable's Postgres schema must come with a new migration here.
 import { readFileSync } from "node:fs";
 import { POSTGRES_SCHEMA_VERSIONS } from "@knightcode/durable/storage/postgres";
 import { expect, it } from "vitest";

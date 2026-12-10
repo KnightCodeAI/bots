@@ -1,12 +1,8 @@
-// The account's security log: sign-ins, credentials added, used and removed, apps and servers connected, approval rules
-// changed, sign-ins handed to coding runs, data exported. One line each, never a secret's value; the newest 2,000 are
-// kept. The owner reads it under Activity.
 import type { SecurityEvent } from "@bots/protocol";
 import type { Sql } from "@bots/ports";
 
 const KEEP = 2_000;
 
-/** Adds a line to the log. Runs in the account's scope. */
 export async function recordSecurityEvent(
 	sql: Sql,
 	accountId: string,
@@ -25,7 +21,6 @@ export async function recordSecurityEvent(
 	);
 }
 
-/** The newest lines first, at most `limit` (1 to 500). Runs in the account's scope. */
 export async function listSecurityEvents(sql: Sql, limit = 200): Promise<SecurityEvent[]> {
 	const { rows } = await sql.query<{
 		id: string;

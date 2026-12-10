@@ -1,4 +1,3 @@
-// Played through Bots' session.
 import { noWrites, nudges } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
 

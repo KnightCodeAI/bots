@@ -1,6 +1,3 @@
-// Cards that wait for the owner: ask_owner, a question with choices to tap, and request_takeover, a request to take
-// control of the bot's computer screen. Each card and its inbox item are written in one transaction; the owner's
-// answer, from the chat or the inbox, becomes a note the bot goes on with.
 import type { Card } from "@bots/protocol";
 import type { Database } from "@bots/ports";
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
@@ -10,28 +7,16 @@ import { addCard } from "../threads/host-entries.ts";
 import { ASKED_OWNER } from "../threads/model-reply.ts";
 import { Inbox } from "./inbox.ts";
 
-/** What the owner cards write to, and what follows a card they show. */
 export interface OwnerCardsContext {
 	database: Database;
 	accountId: string;
 	botId: string;
-	/**
-	 * A card now waits for the owner: the chat shows it, their devices and waiting chat apps hear of it. `typed`: a question
-	 * can also be answered by replying in the chat.
-	 */
 	waiting(title: string, typed: boolean): Promise<void>;
-	/** A takeover was requested: the computer is kept awake while the owner comes to it. */
 	takeoverRequested(): Promise<void>;
-	/**
-	 * Looks at the bot's page before a takeover: why it is refused (a site that blocks bots, which no one can pass, or a
-	 * site already asked about in this task), else the site and whether the page shows a security check.
-	 */
 	beforeTakeover?(): Promise<{ refused?: string; site?: string; check?: boolean }>;
-	/** A takeover for a security check: the card hands the screen back by itself once the check is gone. */
 	watchCheck?(entryId: string, site: string): void;
 }
 
-/** ask_owner and request_takeover for one bot. */
 export function ownerCardTools(context: OwnerCardsContext): ToolRegistration[] {
 	const asked = { output: [{ type: "text" as const, text: ASKED_OWNER }], control: END_TURN };
 	return [
@@ -102,25 +87,18 @@ async function cardWithItem(
 	});
 }
 
-/** A question or takeover card. */
 export type OwnerCard = Extract<Card, { type: "question" | "takeover" }>;
 
-/**
- * The card after the owner's answer, or undefined when it takes no such answer (answered already, or not a question or
- * takeover). A takeover takes "done" or "skip".
- */
 export function answeredCard(card: Card, value: string): OwnerCard | undefined {
 	const answer = value.trim().slice(0, 500);
 	if (card.type === "question") return card.answer === undefined && answer ? { ...card, answer } : undefined;
 	if (card.type !== "takeover" || (card.state !== "requested" && card.state !== "active")) return undefined;
 	if (answer === "done") return { ...card, state: "released" };
-	// The security check behind the card went away by itself (watchCheck): the screen goes back without the owner.
 	if (answer === "cleared") return { ...card, state: "released", cleared: true };
 	if (answer === "skip") return { ...card, state: "skipped" };
 	return undefined;
 }
 
-/** What the bot hears about an answered card. */
 export function answerNote(card: OwnerCard): string {
 	if (card.type === "question") return `The owner answered your question "${card.question}": ${card.answer}`;
 	if (card.cleared)

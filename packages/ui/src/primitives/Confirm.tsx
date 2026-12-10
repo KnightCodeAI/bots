@@ -1,9 +1,7 @@
-// A question before an action that cannot be taken back: what goes and what that affects, then Cancel and the action.
 import { type ReactNode, useRef, useState } from "react";
 import { Button } from "./Button.tsx";
 import { Dialog } from "./Dialog.tsx";
 
-/** Asks before `onConfirm` runs; closes when it succeeds, and says what went wrong when it fails. */
 export function Confirm({
 	title,
 	action,
@@ -14,11 +12,8 @@ export function Confirm({
 	children,
 }: {
 	title: string;
-	/** The action button's label ("Delete", "Disconnect"). */
 	action: string;
-	/** The label while it runs ("Deleting…"). */
 	pending: string;
-	/** An action that cannot be undone: its label is drawn in the danger colour. */
 	danger?: boolean;
 	onConfirm: () => Promise<unknown>;
 	onClose: () => void;
@@ -41,11 +36,9 @@ export function Confirm({
 	return (
 		<Dialog
 			open
-			// While it runs the dialog stays: closing it would look like a cancel that did not happen.
 			onOpenChange={(open) => !open && !busy && onClose()}
 			title={title}
 			width={420}
-			// Cancel takes the focus, so an Enter pressed by habit never confirms.
 			onOpenAutoFocus={(event) => {
 				event.preventDefault();
 				cancel.current?.focus();

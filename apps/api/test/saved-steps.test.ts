@@ -1,7 +1,3 @@
-// Saved steps, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL), the fake model and the fake computer's
-// steps site (whose refs are new on every visit): a bot does a browser task, saves its steps (the chat says so, a typed
-// password is never kept), and in a later run replays them in one call, each element found again by name; the owner
-// lists and forgets them through the API.
 import { FakeComputerProvider } from "@bots/adapters/testing";
 import { grantCredits } from "@bots/core/billing";
 import { scopedDatabase } from "@bots/db";
@@ -68,7 +64,6 @@ describe.skipIf(!testServerUrl)("saved steps", () => {
 		const saved = (await results("Clerk")).find((text) => text.includes('Saved "Download statement"'));
 		expect(saved).toContain("filled at replay: month.");
 		expect(saved).toContain('4. click button "Download statement"');
-		// The chat says it, and where to find them.
 		await expect.poll(() => (socket.view(bot.id)?.entries ?? []).flatMap((entry) => (entry.kind === "event" ? [entry.text] : []))).toContain(
 			"Saved the steps for “Download statement” (4 steps): see Computer, Saved steps.",
 		);
@@ -84,7 +79,6 @@ describe.skipIf(!testServerUrl)("saved steps", () => {
 		});
 		expect(JSON.stringify(await list())).not.toContain("hunter2");
 
-		// A later run replays them: one tool call, the same elements under new refs.
 		const fake = [...fakes.values()].find((machine) => machine.stepsActs.length > 0)!;
 		fake.stepsActs.length = 0;
 		await script({
@@ -92,7 +86,6 @@ describe.skipIf(!testServerUrl)("saved steps", () => {
 				Clerk: [
 					{ tool: "tool_search", args: { query: "saved_steps" } },
 					{ tool: "saved_steps", args: { action: "replay", label: "download statement", values: { month: "april" } } },
-					// It pauses at the password; the bot would fill it from the vault, then goes on from the next step.
 					{ tool: "saved_steps", args: { action: "replay", label: "download statement", values: { month: "april" }, from: 4 } },
 					"Done: April's statement is downloaded.",
 				],
@@ -108,7 +101,6 @@ describe.skipIf(!testServerUrl)("saved steps", () => {
 		expect((await results("Clerk")).some((text) => text.includes('Replayed "Download statement" from step 4: 1 step ran.'))).toBe(true);
 		expect((await list())[0]).toMatchObject({ replays: 1, lastOutcome: { ok: true } });
 
-		// A replay missing a value runs nothing; the owner forgets the steps.
 		await script({ forBot: { Clerk: [{ tool: "tool_search", args: { query: "saved_steps" } }, { tool: "saved_steps", args: { action: "replay", label: "Download statement" } }, "It needs the month."] } });
 		socket.send({ type: "submit", botId: bot.id, text: "and the next one", requestId: "r-third" });
 		await expect.poll(() => socket.messages(bot.id).at(-1), { timeout: 40_000 }).toBe("assistant: It needs the month.");

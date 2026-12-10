@@ -1,5 +1,3 @@
-// Every command of `bun run evals`: run and compare campaigns, gate a change, read and review saved runs, and keep the
-// machine clean. `help` lists them.
 import { execFileSync } from 'node:child_process';
 import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';

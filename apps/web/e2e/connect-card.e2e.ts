@@ -1,4 +1,3 @@
-// A bot's offer to connect an app shows the app's own logo from the catalog, as the app list does, not its initial.
 import { defaultSeed } from "@bots/protocol";
 import { expect, test } from "./fixtures.ts";
 

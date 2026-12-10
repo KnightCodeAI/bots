@@ -1,0 +1,26 @@
+# 0101. Every tool result is fenced as outside text unless the tool is on the trusted list
+
+- Status: accepted
+- Code: `packages/core/src/bots/outside-results.ts` (`TRUSTED_TOOLS`, `passesAsIs`, `fenceOutsideResult`, `OWN_REPLIES`), `packages/core/src/bots/agent.ts` (`afterTool` hook)
+
+## Context
+
+Web pages, search results, the computer's screen and shell, files, connected apps and MCP servers all return text an
+attacker can write. Routine triggers, room messages and other bots' messages already reach the model fenced as data.
+New app and MCP tools appear without code changes.
+
+## Decision
+
+Deny by default: a result passes as-is only for the bot's own tools in `TRUSTED_TOOLS` (their output is the bot's
+state or the product's words; conversation history is included because it holds the owner's words and outside parts
+were fenced on arrival; `start_coding_task` returns only the product's words, and the run's later summary is fenced
+where it arrives). Everything else is wrapped with an opening and closing notice. Text that spells the fence is
+broken up so a page cannot close the block. The notice stands at both ends because output limits run after this hook
+and keep either the head or the tail. Errors, control results, exact card replies other code matches on, and nested
+calls (whose caller's result is fenced) pass unchanged.
+
+## Consequences
+
+A new tool is covered without anyone listing it. Adding a tool to `TRUSTED_TOOLS` is a security decision. An
+allow-list of tools to fence instead would leave every new app tool unfenced; fencing only one end would lose the
+notice when output is truncated; fencing card replies would break the reply guard that looks for them.

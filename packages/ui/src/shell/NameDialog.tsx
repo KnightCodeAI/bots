@@ -1,4 +1,3 @@
-// A small dialog that asks for one name: renaming a bot from the sidebar, or naming a new section to move it into.
 import { type FormEvent, useState } from "react";
 import { Button } from "../primitives/Button.tsx";
 import { Dialog } from "../primitives/Dialog.tsx";
@@ -13,12 +12,9 @@ export function NameDialog({
 	onClose,
 }: {
 	title: string;
-	/** The field's accessible name. */
 	label: string;
 	initial?: string;
-	/** The save button's words. */
 	action: string;
-	/** Saves the trimmed name; a thrown error shows under the field and keeps the dialog open. */
 	onSave: (name: string) => Promise<void>;
 	onClose: () => void;
 }) {

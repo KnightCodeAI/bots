@@ -1,25 +1,18 @@
-// read_file: the bot reads a text file the owner attached (or one of its own) in parts, without a computer: its last
-// lines, the lines that match a word, or a page from an offset. A text file too large to go to the model inline was
-// only named before, so a bot without a computer could not look at an attached log at all.
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import { num, obj, opt, str } from "@knightcode/schema";
 
-/** Characters one read returns at most. */
 export const READ_FILE_SHOWN = 40_000;
 const TAIL_MAX = 2_000;
 const MATCHES_MAX = 400;
 
-/** A file the bot may read: the owner's attachment or one of its own. */
 export interface ReadableFile {
 	name: string;
 	mime: string;
 	bytes: Uint8Array;
 }
 
-/** Whether a file's type is text the bot can read as it is. */
 export const isTextFile = (mime: string) => /^text\/|json|csv|xml|yaml|markdown|x-log|javascript|typescript/.test(mime);
 
-/** One read of `file`: the tail, the matching lines, or a page from `offset`, each within READ_FILE_SHOWN. */
 export function readPart(file: ReadableFile, ask: { tail?: number; grep?: string; offset?: number }): string {
 	const text = new TextDecoder().decode(file.bytes);
 	const cut = (part: string) => (part.length > READ_FILE_SHOWN ? `${part.slice(0, READ_FILE_SHOWN)}\n…(cut)` : part);
@@ -51,7 +44,6 @@ export function readPart(file: ReadableFile, ask: { tail?: number; grep?: string
 	return `${text.slice(start, end)}${next}`;
 }
 
-/** read_file over the files `read` gives the bot. */
 export function readFileTool(read: (id: string) => Promise<ReadableFile | undefined>): ToolRegistration {
 	return defineTool({
 		name: "read_file",

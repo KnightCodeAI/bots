@@ -1,11 +1,8 @@
-// Voice: talking to bots from the message box or a call, and hearing their replies, with the account's own AI keys.
-// A clip is heard and dropped; spoken audio goes straight back. Without the key a route says which one to add.
 import { cardsChanged, LiveCallBusy, LiveSessionError, NoVoiceKey } from "@bots/adapters";
 import { addHostEntry } from "@bots/core/threads";
 import type { Database } from "@bots/ports";
 import { type Handlers, HttpError } from "./index.ts";
 
-/** Throws 404 unless the bot is one of the account's. */
 const ownedBot = async (database: Database, accountId: string, botId: string) => {
 	const found = await database.account(accountId, (sql) => sql.query("SELECT 1 FROM bots WHERE id = $1", [botId]));
 	if (found.rows.length === 0) throw new HttpError(404, "not_found", "There is no such bot.");
@@ -79,7 +76,6 @@ export const VOICE_HANDLERS: Handlers = {
 	},
 };
 
-/** A finished call's line in the chat: "Voice call · 3 min · 4 turns · 1 approval by voice". */
 export function callRecord(call: { startedAt: number; endedAt: number; turns: number; approvals: number; live: boolean }): string {
 	const seconds = Math.max(0, Math.round((call.endedAt - call.startedAt) / 1000));
 	const length = seconds < 60 ? `${seconds} s` : `${Math.round(seconds / 60)} min`;

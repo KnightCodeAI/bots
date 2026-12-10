@@ -1,4 +1,3 @@
-// Interaction states against the reference: menus, hovers, a tooltip and the avatar picker, each in both themes.
 import { test } from "./fixtures.ts";
 import { compareToReference } from "./reference/compare.ts";
 

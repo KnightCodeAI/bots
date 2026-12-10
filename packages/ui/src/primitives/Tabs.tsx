@@ -1,5 +1,3 @@
-// Pill tabs: a list of triggers and the panel of the selected one. One pill slides between the tabs, with a clipped copy
-// of the labels riding on it (motion.css).
 import { Tabs as TabsPrimitive } from "radix-ui";
 import { type ReactNode, type RefObject, useRef } from "react";
 import { useLayoutMeasure, useResizeObserver } from "../framework/hooks.ts";
@@ -15,17 +13,13 @@ export interface TabsProps {
 	items: TabItem[];
 	value: string;
 	onValueChange: (value: string) => void;
-	/** Accessible name of the tab list. */
 	label: string;
-	/** `sm`: 26 px pills (detail panes); `md`: 28 px pills (settings). */
 	size?: "sm" | "md";
 	className?: string;
 	listClassName?: string;
-	/** `data-ref` names for the list and the tabs, for screenshot comparisons. */
 	refs?: { list?: string; active?: string; inactive?: string };
 }
 
-/** Writes the selected tab's box onto the list as the custom properties the sliding pill reads. */
 function measurePill(el: HTMLElement) {
 	const tab = el.querySelector<HTMLElement>(':scope > [role="tab"][data-state="active"]');
 	if (!tab) return;
@@ -36,13 +30,11 @@ function measurePill(el: HTMLElement) {
 	el.dataset.measured = "";
 }
 
-/** Keeps the sliding pill under the selected tab, as the selection or the list's size changes. */
 function useSlidingPill(list: RefObject<HTMLDivElement | null>, value: string) {
 	useLayoutMeasure(list, measurePill, [value]);
 	useResizeObserver(list, (entry) => measurePill(entry.target as HTMLElement));
 }
 
-/** Tabs whose panels render only when selected. */
 export function Tabs({ items, value, onValueChange, label, size = "sm", className, listClassName, refs }: TabsProps) {
 	const list = useRef<HTMLDivElement>(null);
 	useSlidingPill(list, value);

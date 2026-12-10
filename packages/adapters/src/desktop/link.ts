@@ -1,40 +1,27 @@
-// The desktop link's socket: the desktop app keeps one outbound WebSocket to a bots-api process and authenticates with
-// a "socket" ticket in its first frame. While it is open the process holds the relay's lease `desktop:<account>` and
-// runs the requests any process queues (relay.ts): a command, which the desktop decides on locally (asking before the
-// first command in a session), or a raw connection it makes (a local model server). The session that linked it is
-// checked again every 30 seconds; a revoked one closes the socket.
 import { type DesktopFrame, type ExecResult, OFFLINE } from "@bots/core/desktop";
 import { LeaseHeldError, withLease } from "@bots/db";
 import { topics } from "@bots/db";
 import type pg from "pg";
 import type { DesktopRelay, DesktopRequest } from "./relay.ts";
 
-/** How long a command may wait, including the owner answering the desktop's question. */
 const EXEC_TIMEOUT_MS = 10 * 60_000;
-/** How often a linked desktop's session is checked again. */
 const SESSION_RECHECK_MS = 30_000;
-/** The lease is renewed while the socket is open; another socket waits this long between tries for it. */
 const LEASE_MS = 30_000;
 const LEASE_RETRY_MS = 2_000;
 
 export interface DesktopLinkDeps {
 	pool: pg.Pool;
 	relay: DesktopRelay;
-	/** The principal a "socket" ticket names, if it is genuine and unused. */
 	verifyTicket(ticket: string): Promise<{ accountId: string; sessionId?: string } | undefined>;
-	/** Whether the session is still live. */
 	sessionLive(accountId: string, sessionId: string): Promise<boolean>;
-	/** How often the session is checked again; 30 seconds unless a test says otherwise. */
 	sessionRecheckMs?: number;
 }
 
-/** The app's side of one socket: send a frame, close it. */
 export interface DesktopSocket {
 	send(text: string): void;
 	close(code: number, reason: string): void;
 }
 
-/** One desktop socket for the account in the URL: its frames in, its close. */
 export function desktopLink(
 	deps: DesktopLinkDeps,
 	accountId: string,
@@ -60,7 +47,6 @@ export function desktopLink(
 		for (const tunnel of tunnels.values()) tunnel.closed("offline");
 		tunnels.clear();
 	};
-	/** A revoked or expired session closes the socket: the desktop stops receiving commands at once. */
 	const stillSignedIn = async () => {
 		if (!linked) return false;
 		if (Date.now() - linked.checkedAt < (deps.sessionRecheckMs ?? SESSION_RECHECK_MS)) return true;
@@ -73,7 +59,6 @@ export function desktopLink(
 	};
 	const answer = (request: DesktopRequest): AsyncIterable<string> =>
 		request.kind === "exec" ? execOnDesktop(request) : tunnelThroughDesktop(request);
-	/** Until its lease is let go the relay may still hand over a request; once the socket is gone it fails at once. */
 	const gone = () => {
 		if (!open) throw new Error(OFFLINE);
 	};
@@ -104,14 +89,12 @@ export function desktopLink(
 		yield JSON.stringify(result);
 	}
 
-	/** A raw connection the desktop makes: the request's bytes go down, the answer's come back as base64 pieces. */
 	async function* tunnelThroughDesktop(request: Extract<DesktopRequest, { kind: "tunnel" }>): AsyncIterable<string> {
 		gone();
 		if (!(await stillSignedIn())) throw new Error(OFFLINE);
 		const [host, port] = splitTarget(request.target);
 		const id = crypto.randomUUID();
 		const pieces: string[] = [];
-		// How the connection ended ("end", or why it did not), once it has.
 		const state: { done?: string } = {};
 		let wake: (() => void) | undefined;
 		tunnels.set(id, {
@@ -143,7 +126,6 @@ export function desktopLink(
 		}
 	}
 
-	/** Holds the relay's lease while the socket is open; a socket another process holds it for waits its turn. */
 	const hold = async () => {
 		while (open) {
 			try {

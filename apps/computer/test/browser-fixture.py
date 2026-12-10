@@ -1,6 +1,3 @@
-# Pages for the browser check (browser-check.ts), served inside the computer on 127.0.0.1:8765: a page with long
-# text, a frame, a popup link, a download, form controls and late text; a site's own sign-in prompt (HTTP sign-in);
-# a "checking your browser" page; and a page that freezes on a click.
 import base64
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -31,7 +28,6 @@ PAGES = {
     "/hang": "<!doctype html><title>Hang</title><button onclick=\"while (true) {}\">Freeze</button>",
 }
 
-
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -59,6 +55,5 @@ class Handler(BaseHTTPRequestHandler):
         if self.path in PAGES:
             return self.send(200, PAGES[self.path])
         return self.send(404, "not found", "text/plain")
-
 
 ThreadingHTTPServer(("127.0.0.1", 8765), Handler).serve_forever()

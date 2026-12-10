@@ -1,4 +1,3 @@
-// Findings from the Part 1 review, each pinned by the smallest check that fails without its fix.
 import { type ConversationView, createFakeBackend, type Recipe } from "@bots/protocol";
 import { describe, expect, it } from "vitest";
 import { cleanRecipe, defaultSelection } from "../src/features/bot/RecipePreview.tsx";
@@ -33,7 +32,6 @@ describe("recipe import", () => {
 			"abc123",
 		])
 			expect(sent).not.toContain(secret);
-		// Positions stay, so chosen indexes still point at the right entries; unchosen and blocked ones are empty.
 		const memory = cleanRecipe(recipe, selection).memory;
 		expect(memory.map((m) => m.content)).toEqual(["Likes tea", "", ""]);
 	});
@@ -73,18 +71,15 @@ describe("thread socket", () => {
 
 describe("transcript pinning", () => {
 	it("follows new entries only when the reader was at the bottom of what was there before", () => {
-		// 1000 px of content in a 400 px window: the bottom is at scrollTop 600.
 		expect(stayPinned(1000, 600, 400)).toBe(true);
 		expect(stayPinned(1000, 570, 400)).toBe(true);
 		expect(stayPinned(1000, 0, 400)).toBe(false);
-		// Content that fits the window is always at its bottom.
 		expect(stayPinned(300, 0, 400)).toBe(true);
 	});
 });
 
 describe("app panels", () => {
 	it("keep their own origin, so messages from them can be checked against the sandbox origin", () => {
-		// Without allow-same-origin a sandboxed frame's origin is "null" and no message could ever match.
 		expect(PANEL_SANDBOX.split(" ")).toContain("allow-same-origin");
 		expect(PANEL_SANDBOX.split(" ")).toContain("allow-scripts");
 	});
@@ -104,13 +99,9 @@ describe("spending approvals", () => {
 	it("never offers Always allow for a purchase", () => {
 		expect(approvalDecisions(purchase)).toEqual(["deny", "allow"]);
 		expect(approvalDecisions(plain)).toEqual(["deny", "always", "allow"]);
-		// A change the owner must always see whole: nothing would lift it, so no Always allow.
 		expect(approvalDecisions({ ...plain, why: { kind: "always" } })).toEqual(["deny", "allow"]);
-		// On the Always ask list: an Always allow would not hold over it.
 		expect(approvalDecisions({ ...plain, why: { kind: "list" } })).toEqual(["deny", "allow"]);
-		// Outside text asks over every Always allow.
 		expect(approvalDecisions({ ...plain, why: { kind: "outside" } })).toEqual(["deny", "allow"]);
-		// An app tool whose settings ask: Always allow lifts it.
 		expect(approvalDecisions({ ...plain, why: { kind: "app" } })).toEqual(["deny", "always", "allow"]);
 	});
 

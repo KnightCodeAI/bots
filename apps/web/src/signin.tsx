@@ -1,5 +1,3 @@
-// Signing in to the web app: GitHub, Google or a one-time email code, and choosing the handle a new account's bots'
-// addresses use. Passkeys sign in from the same screen once one is added in Settings.
 import { type ApiClient, ApiError } from "@bots/protocol";
 import { Button, currentHref, Input, viewParam } from "@bots/ui";
 import { type FormEvent, useState } from "react";
@@ -14,23 +12,18 @@ const ERRORS: Record<string, string> = {
 	signups_closed: "Registration is closed.",
 };
 
-/** A server failure is not the person's mistake: their code or passkey may be fine, so it is not blamed. */
 const UNAVAILABLE = "Sign-in is unavailable right now. Your details are kept; try again in a moment.";
 
 export function SignIn() {
 	const [email, setEmail] = useState("");
 	const [code, setCode] = useState("");
-	// The address the code went to: verification and the code step use it, whatever the field holds later.
 	const [sentTo, setSentTo] = useState<string>();
 	const sent = sentTo !== undefined;
 	const [error, setError] = useState(() => ERRORS[viewParam("error") ?? ""] ?? "");
-	// A request in flight: its button says so and the form cannot be sent twice.
-	// "send" is a code on its way (first or again), "verify" the code being checked: each says so on its own control.
 	const [busy, setBusy] = useState<"passkey" | "send" | "verify">();
 	const pending = busy !== undefined;
 	const post = (path: string, body: unknown) =>
 		fetch(path, { method: "POST", headers: { "content-type": "application/json" }, credentials: "same-origin", body: JSON.stringify(body) });
-	/** Runs one request with the form locked; a dropped connection says so instead of leaving the button stuck. */
 	const submit = async (which: "passkey" | "send" | "verify", work: () => Promise<void>) => {
 		setError("");
 		setBusy(which);
@@ -70,14 +63,12 @@ export function SignIn() {
 			return setError("This browser cannot use passkeys. Continue with GitHub, Google or email instead.");
 		void submit("passkey", async () => {
 			const options: unknown = await (await post("/auth/passkey/options", {})).json();
-			// The server sends the options as JSON (base64url fields); the browser wants bytes, and the assertion goes back as JSON.
 			const parse = (globalThis.PublicKeyCredential as { parseRequestOptionsFromJSON?: (json: unknown) => PublicKeyCredentialRequestOptions } | undefined)?.parseRequestOptionsFromJSON;
 			const publicKey = parse ? parse(options) : (options as PublicKeyCredentialRequestOptions);
 			let credential: (Credential & { toJSON?: () => unknown }) | null;
 			try {
 				credential = (await navigator.credentials.get({ publicKey })) as (Credential & { toJSON?: () => unknown }) | null;
 			} catch (failure) {
-				// The browser's own dialog closed or timed out ("NotAllowedError"); anything else is a real failure.
 				return setError(
 					failure instanceof DOMException && failure.name === "NotAllowedError"
 						? "Passkey sign-in was cancelled."
@@ -177,7 +168,6 @@ export function ChooseHandle({ api, suggestion }: { api: ApiClient; suggestion: 
 	);
 }
 
-/** A handle suggested from the account's name: lowercase letters, digits and hyphens, 3 to 20 characters. */
 export function suggestHandle(name: string): string {
 	const base = name
 		.toLowerCase()

@@ -1,9 +1,3 @@
-// A voice call with a bot, taking turns: the page listens until the owner stops
-// talking, hears it with their own key, sends it as a message, waits for the bot's answer, reads it aloud, and listens
-// again. With talking over on (`bargeIn`), the microphone listens while the bot speaks, and a voice that lasts cuts it
-// short and becomes the owner's turn; otherwise it is closed then, so the bot never hears itself. An approval the bot
-// waits on is read out, and only a clear yes or no answers it (asked once more, then left on the screen). Everything
-// said stays in the chat.
 import { FRAME_MS, micProblem, type Recording } from "./recorder.ts";
 import { approvalQuestion, spokenDecision } from "./turns.ts";
 import { delay } from "../../../framework/time.ts";
@@ -13,48 +7,32 @@ export type CallPhase = "listening" | "hearing" | "thinking" | "speaking" | "err
 export interface CallState {
 	phase: CallPhase;
 	muted: boolean;
-	/** What the owner said last, as heard. */
 	heard?: string;
-	/** Why the call stopped working, in words the owner can act on. */
 	problem?: string;
 }
 
 export interface CallDeps {
-	/** Opens the microphone for one turn; the turn ends by itself after quiet that follows speech. */
 	listen(): Promise<Recording>;
-	/** The words of one clip. */
 	hear(clip: Uint8Array): Promise<string>;
-	/** Sends the words as a message and resolves to the bot's answer once it is done (undefined: no answer to say). */
 	ask(words: string): Promise<string | undefined>;
-	/** Reads the answer aloud; resolves once it has been read or stopped. */
 	say(answer: string): Promise<void>;
-	/** Stops reading aloud. */
 	hush(): void;
-	/** Waits for the bot's next answer when something other than words moved it on (an approval answered). */
 	awaitAnswer?(): Promise<string | undefined>;
-	/** An approval the bot waits on in this chat, which the call can read out. */
 	pendingApproval?(): { id: string; title: string } | undefined;
-	/** Answers an approval. */
 	decide?(id: string, decision: "allow" | "deny"): Promise<void>;
-	/** Talking over the bot: how loud (0 to 1) and how long a voice must be to cut it short. Unset: the mic is closed. */
 	bargeIn?: { level: number; ms: number };
-	/** The bot's name, for what the call says. */
 	name?: string;
 }
 
-/** How long a spoken answer to an approval is waited for. */
 const APPROVAL_ANSWER_MS = 20_000;
 /** The first moments of the bot's speech never count as talking over it (its echo may come before the canceller adapts). */
 const BARGE_GRACE_MS = 300;
 
-/** Quiet this long after speech ends the owner's turn. */
 export const TURN_END_MS = 900;
 
 export class CallSession {
 	state: CallState = { phase: "listening", muted: false };
-	/** What the call did, for its record in the chat: the owner's turns sent, and approvals answered by voice. */
 	readonly counts = { turns: 0, approvals: 0 };
-	/** A recording the owner started by talking over the bot: the next turn, already open. */
 	private carried: Recording | undefined;
 	private readonly deps: CallDeps;
 	private readonly listeners = new Set<() => void>();
@@ -77,20 +55,17 @@ export class CallSession {
 		for (const listener of this.listeners) listener();
 	}
 
-	/** The loudness of the owner's voice while their turn is open, turn after turn. */
 	levels = (listener: (level: number) => void): (() => void) => {
 		this.heardLevels.add(listener);
 		return () => this.heardLevels.delete(listener);
 	};
 
-	/** Turns the microphone off (the bot can still finish speaking) or back on. */
 	mute(muted: boolean): void {
 		this.set({ muted });
 		if (muted) this.recording?.cancel();
 		this.wake?.();
 	}
 
-	/** Lets the owner cut the bot short and talk. */
 	interrupt(): void {
 		if (this.state.phase === "speaking") this.deps.hush();
 	}
@@ -104,7 +79,6 @@ export class CallSession {
 		this.set({ phase: "ended" });
 	}
 
-	/** Runs turns until the call is hung up or the microphone fails. */
 	async run(): Promise<void> {
 		while (!this.closed) {
 			if (this.state.muted) {
@@ -156,13 +130,11 @@ export class CallSession {
 		}
 	}
 
-	/** Says the answer, then reads out any approval the bot waits on and takes a clear spoken yes or no for it. */
 	private async respond(first: string | undefined): Promise<void> {
 		let answer = first;
 		for (let round = 0; round < 5 && !this.closed; round++) {
 			if (answer) {
 				this.carried = await this.speak(answer);
-				// The owner talked over the bot: their turn is open, and what they say comes first.
 				if (this.carried || this.closed) return;
 			}
 			const approval = this.deps.pendingApproval?.();
@@ -176,7 +148,6 @@ export class CallSession {
 		}
 	}
 
-	/** Reads `text` aloud; with talking over on, resolves to the owner's turn when they cut in, else undefined. */
 	private async speak(text: string): Promise<Recording | undefined> {
 		this.set({ phase: "speaking" });
 		const barge = this.deps.bargeIn;
@@ -208,7 +179,6 @@ export class CallSession {
 		return undefined;
 	}
 
-	/** Asks for an approval out loud: a clear yes or no, asked once more when unclear, else left on the screen. */
 	private async askApproval(approval: { id: string; title: string }): Promise<"allow" | "deny" | undefined> {
 		const name = this.deps.name ?? "Your bot";
 		for (let attempt = 0; attempt < 2 && !this.closed; attempt++) {
@@ -245,7 +215,6 @@ export class CallSession {
 	}
 }
 
-/** Whether a bot's answer to what was sent is complete: it is not working, and either answered or was seen working. */
 export function answerAfter(
 	entries: readonly { kind: string; id: string; role?: string; text?: string; streaming?: boolean }[],
 	before: ReadonlySet<string>,
@@ -253,7 +222,6 @@ export function answerAfter(
 	sawRunning: boolean,
 ): { done: boolean; text: string } {
 	const fresh = entries.filter(
-		// Quick updates ("beat-" rows) are the app's notes while the bot works, not its answer.
 		(entry) =>
 			!before.has(entry.id) &&
 			!entry.id.startsWith("beat-") &&

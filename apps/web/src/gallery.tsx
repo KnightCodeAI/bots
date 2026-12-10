@@ -1,4 +1,3 @@
-// The primitives gallery (development only, at /__gallery): every primitive, every avatar shape and every avatar state.
 import { AVATAR_COLORS, AVATAR_SHAPES } from "@bots/protocol";
 import {
 	Badge,
@@ -42,7 +41,6 @@ function ToastDemo() {
 	);
 }
 
-/** Renders every primitive in its main states. */
 export function Gallery() {
 	const [tab, setTab] = useState("details");
 	const [on, setOn] = useState(true);

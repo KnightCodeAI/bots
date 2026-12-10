@@ -1,6 +1,3 @@
-// The live calls a process holds, with the session and its sideband stood in: a second start while the first is still
-// being set up is refused rather than made beside it, and words the voice answered itself are not carried into the
-// next request it hands to the bot.
 import { afterEach, expect, it, vi } from "vitest";
 import { DELEGATION_SETTLE_MS, LiveCallBusy, LiveCalls, type LiveSocket } from "../src/voice/live-calls.ts";
 
@@ -74,10 +71,8 @@ it("hands the bot only the words of the turn being delegated, not an earlier one
 	});
 	await calls.start({ accountId: "acct", botId: "bot", sdp: "v=0 offer" });
 	socket.say({ type: "session.started" });
-	// A turn the voice answers on its own.
 	socket.say({ type: "session.input_transcript.delta", delta: "how are you" });
 	socket.say({ type: "session.output_transcript.delta", delta: "Great, thanks!" });
-	// The next turn is handed to the bot.
 	socket.say({ type: "session.input_transcript.delta", delta: "add milk to my list" });
 	socket.say({ type: "session.delegation.created", delegation: { id: "del_1", target: "client" } });
 	await vi.advanceTimersByTimeAsync(DELEGATION_SETTLE_MS + 10);

@@ -1,43 +1,25 @@
-// The desktop relay: the owner's desktop app holds one socket to one bots-api process, and a run on any process reaches
-// it through Postgres. The holder of the socket holds the lease `desktop:<account>`; a request is a row plus a signal
-// on `desktop:<account>`; the holder takes it once (the row's state moves to `taken` under the holder's fence), runs it
-// on the socket and streams the answer back on `desktop-reply:<request>` in chunks under the NOTIFY payload limit. A
-// request whose holder dies is failed and never run again: a command may already have run on the owner's PC, and a
-// model request may already be billed.
 import { randomUUID } from "node:crypto";
 import { assertLeaseHeld, type Fanout, type HeldLease, inAccount, publish, type Signal, topics } from "@bots/db";
 import type pg from "pg";
 
-/** What a run asks the desktop for. */
 export type DesktopRequest =
 	| { kind: "exec"; botId: string; session: string; command: string }
 	| { kind: "tunnel"; target: string; request: string };
 
-/** One piece of the answer. `data` chunks arrive in order; `end` or `error` closes it. */
 export type ReplyChunk = { seq: number; data: string } | { seq: number; end: true } | { seq: number; error: string };
 
 /** NOTIFY carries at most 8000 bytes; chunks stay below it with room for the envelope. */
 export const CHUNK_BYTES = 6_000;
 
-/** The relay's database work, shared by the asking side and the holding side. */
 export interface DesktopRelay {
-	/**
-	 * Asks the desktop of `accountId`, from any process, and returns the answer as it streams. Fails with `DesktopGone`
-	 * when no process holds the desktop, or when the holder stops answering mid-request. Never sends a request twice.
-	 */
 	ask(
 		accountId: string,
 		request: DesktopRequest,
 		options?: { timeoutMs?: number; silenceMs?: number },
 	): AsyncIterable<string>;
-	/**
-	 * The holding side: while `lease` is held, takes the queued requests of `accountId` (now and on each signal) and
-	 * answers each with `answer`. Returns a function that stops taking.
-	 */
 	hold(accountId: string, lease: HeldLease, answer: (request: DesktopRequest) => AsyncIterable<string>): () => void;
 }
 
-/** The desktop is not linked, or its holder died: the request did not run, or may have, and is not sent again. */
 export class DesktopGone extends Error {
 	override readonly name = "DesktopGone";
 }
@@ -68,12 +50,10 @@ export function createDesktopRelay(pool: pg.Pool, fanout: Fanout): DesktopRelay 
 					await publish(db, { topic: topics.desktop(accountId), detail: id });
 				});
 				const deadline = Date.now() + (options.timeoutMs ?? 5 * 60_000);
-				// Checked at least once a second: a desktop that went away is known within a second, not after a long silence.
 				const silenceMs = Math.min(options.silenceMs ?? 15_000, 1_000);
 				let next = 0;
 				let lastHeard = Date.now();
 				while (true) {
-					// Chunks can arrive out of order across reconnects; they are applied in seq order.
 					queue.sort((a, b) => a.seq - b.seq);
 					while (queue[0]?.seq === next) {
 						const chunk = queue.shift()!;
@@ -85,7 +65,6 @@ export function createDesktopRelay(pool: pg.Pool, fanout: Fanout): DesktopRelay 
 					}
 					if (Date.now() > deadline) throw new DesktopGone("Your computer did not answer in time.");
 					if (Date.now() - lastHeard > silenceMs) {
-						// Silence: has the holder died? If its lease lapsed, the request is failed, never sent again.
 						const alive = await inAccount(pool, accountId, (db) =>
 							db.query("SELECT 1 FROM leases WHERE key = $1 AND expires_at > clock_timestamp()", [
 								topics.desktop(accountId),

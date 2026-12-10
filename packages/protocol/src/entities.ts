@@ -1,5 +1,3 @@
-// The records every KnightCode Bots client and the API exchange, as TypeBox schemas.
-
 export {
 	ModelRefSchema,
 	FavoriteModelsSchema,

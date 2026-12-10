@@ -1,5 +1,3 @@
-// A bot's routines at the top of its details, one short row each: its name, when it runs, and a switch in the bot's
-// colour. A row opens the routine's conversation over the chat (Edit is there); New routine adds one.
 import { type Bot, isReminder, type Routine } from "@bots/protocol";
 import { CalendarClock, Plus } from "../../primitives/icons/index.ts";
 import { Toggle } from "../../primitives/Toggle.tsx";
@@ -9,7 +7,6 @@ import { useResource, useStore } from "../../client/store.ts";
 import { triggerWords } from "../../framework/schedule-words.ts";
 import { PHONE_QUERY } from "../../framework/platform.ts";
 
-/** A routine's state in the list: on (with its last day), ended, done or paused. */
 export function routineState(routine: Routine): string {
 	if (routine.ended && !routine.active) return "Ended";
 	if (routine.active)
@@ -22,7 +19,6 @@ export function routineState(routine: Routine): string {
 const routinePath = (botId: string, id = "new") =>
 	`/bots/${encodeURIComponent(botId)}/routines/${encodeURIComponent(id)}`;
 
-/** The list, or the empty note. */
 export function RoutineList({ bot }: { bot: Bot }) {
 	const { data } = useResource(`routines:${bot.id}`, (api) => api.listRoutines({ botId: bot.id }));
 	const routines = data?.routines ?? [];
@@ -39,7 +35,6 @@ export function RoutineList({ bot }: { bot: Bot }) {
 			</span>
 		</div>
 	);
-	// Empty, New routine is still here: otherwise the editor opens only from chat or the search palette.
 	if (data === undefined) return <section className="kb-group">{head}</section>;
 	if (routines.length === 0)
 		return (
@@ -62,7 +57,6 @@ export function RoutineList({ bot }: { bot: Bot }) {
 	);
 }
 
-/** When it runs, in plain words: its schedule, the event it waits for, or the routine it follows; and what it watches. */
 export function whenLine(routine: Routine, names?: ReadonlyMap<string, string>): string {
 	const schedule = routine.triggers.find((trigger) => trigger.kind === "schedule");
 	const first = schedule ?? routine.triggers[0];
@@ -89,7 +83,6 @@ export function whenLine(routine: Routine, names?: ReadonlyMap<string, string>):
 	return `${base}, if ${what} changed`;
 }
 
-/** One routine: its name and when it runs (or why it is off), and its switch in the bot's colour. */
 function RoutineRow({ bot, routine }: { bot: Bot; routine: Routine }) {
 	const store = useStore();
 	const toast = useToast();
@@ -102,7 +95,6 @@ function RoutineRow({ bot, routine }: { bot: Bot; routine: Routine }) {
 				className="kb-routine-row__open"
 				aria-label={`Open the ${routine.name} conversation, ${hint}`}
 				onClick={() =>
-					// On a phone the pane covers the chat: it closes, so the conversation shows.
 					matchMedia(PHONE_QUERY).matches
 						? navigate(`/bots/${encodeURIComponent(bot.id)}?routine=${encodeURIComponent(routine.id)}`)
 						: setViewParam("routine", routine.id)

@@ -1,4 +1,3 @@
-// When the engine next checks a bot: which sources are due, and the check that runs now if one is.
 import { asOutsideText } from "../routines/triggers.ts";
 import type { EngineReads } from "./engine-reads.ts";
 import {
@@ -15,13 +14,8 @@ import type { Row } from "./engine.ts";
 import { deliveryTime, isQuietTime } from "./settings.ts";
 import { randomUUID } from "node:crypto";
 
-/** Decides when the bot's next check runs, and starts it when it is due. */
 export function engineDue(ctx: EngineReads) {
 	const { deps, accountId, botId, inAccount, state, catalog, toWork, nextWake } = ctx;
-	/**
-	 * The heartbeat: tidies old work, settles checks that ended, and when sources or matters are due and no check runs,
-	 * queues one observer check for them. Returns the check queued, if any, and when to look again.
-	 */
 	async function due(): Promise<{ checkId?: string; next: Date }> {
 		const snapshot = await catalog(undefined, true);
 		const prefs = await state();
@@ -31,7 +25,6 @@ export function engineDue(ctx: EngineReads) {
 				`UPDATE nudge_checks SET status='failed',finished_at=now() WHERE bot_id=$1 AND status='running' AND created_at<now()-interval '${STALE_CHECK}'`,
 				[botId],
 			);
-			// Closed drafts go after 30 days; their closed state stays so dismissed work does not come back.
 			await sql.query(
 				`INSERT INTO nudge_closures(account_id,bot_id,identity,state,matter_key,primary_record,sources,updated_at)
 				SELECT account_id,bot_id,identity,state,proposal->>'matterKey',proposal->'primary',(
@@ -56,7 +49,6 @@ export function engineDue(ctx: EngineReads) {
 				`DELETE FROM nudge_checks WHERE bot_id=$1 AND created_at<now()-interval '${HORIZON_DAYS} days' AND status<>'running'`,
 				[botId],
 			);
-			// A failed check's scans go back to where they were, and the matters it claimed come due again.
 			await sql.query(
 				`UPDATE nudge_sources s SET ${RESTORED_SCAN} FROM nudge_checks c
 				WHERE s.bot_id=$1 AND c.bot_id=s.bot_id AND c.id=s.scan_check AND c.status='failed'`,
@@ -187,7 +179,6 @@ export function engineDue(ctx: EngineReads) {
 						`UPDATE nudge_evidence SET retry_after=${backoff("attempts")} WHERE bot_id=$1 AND source_id=$2 AND resource_id=ANY(SELECT jsonb_array_elements_text($3::jsonb)) AND available IS NULL`,
 						[botId, source.id, JSON.stringify(retries.get(source.id) ?? [])],
 					);
-			// Only a pure source batch can be screened without the model: due matters and retries always reach it.
 			if (!issues.length && !retries.size)
 				await sql.query(
 					"UPDATE nudge_sources SET claimed_check=$3 WHERE bot_id=$1 AND source_id=ANY(SELECT jsonb_array_elements_text($2::jsonb))",

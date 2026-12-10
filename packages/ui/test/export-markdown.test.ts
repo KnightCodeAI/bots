@@ -1,4 +1,3 @@
-// A chat exported as Markdown: who said what and when, cards and routine runs in words, nothing still streaming.
 import type { Entry } from "@bots/protocol";
 import { expect, it } from "vitest";
 import { chatMarkdown, exportFileName } from "../src/features/chat/export-markdown.ts";

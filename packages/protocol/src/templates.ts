@@ -1,9 +1,6 @@
-// The template gallery: one intentional setup per role (instructions, suggested apps, routines). A template never
-// carries files, credentials or memory. Routines arrive paused.
 import type { AvatarColorName, AvatarShape } from "./avatars.ts";
 import type { Template } from "./entities.ts";
 
-/** Gallery areas, in display order. */
 export const TEMPLATE_AREAS = [
 	"Engineering",
 	"Design",
@@ -32,7 +29,6 @@ function t(
 }
 
 const GALLERY: Template[] = [
-	// Engineering
 	t(
 		"pr-reviewer",
 		"PR Reviewer",
@@ -112,7 +108,6 @@ const GALLERY: Template[] = [
 		["github"],
 	),
 
-	// Design
 	t(
 		"figma-assistant",
 		"Figma Assistant",
@@ -139,7 +134,6 @@ const GALLERY: Template[] = [
 		["notion"],
 	),
 
-	// Marketing
 	t(
 		"social-media-manager",
 		"Social Media Manager",
@@ -189,7 +183,6 @@ const GALLERY: Template[] = [
 		["bigquery"],
 	),
 
-	// Customer support
 	t(
 		"ticket-triage",
 		"Ticket Triage",
@@ -228,7 +221,6 @@ const GALLERY: Template[] = [
 		["notion", "slack"],
 	),
 
-	// Product
 	t(
 		"feedback-analyst",
 		"Feedback Analyst",
@@ -277,7 +269,6 @@ const GALLERY: Template[] = [
 		["google-drive"],
 	),
 
-	// Operations and finance
 	t(
 		"expense-manager",
 		"Expense Manager",
@@ -324,7 +315,6 @@ const GALLERY: Template[] = [
 		["house", "orange"],
 	),
 
-	// Recruiting and people
 	t(
 		"talent-scout",
 		"Talent Scout",
@@ -363,7 +353,6 @@ const GALLERY: Template[] = [
 		[{ name: "Onboarding check-in", prompt: "Check each new hire's checklist and send reminders as drafts." }],
 	),
 
-	// Sales
 	t(
 		"sales-outbound",
 		"Sales Outbound",
@@ -412,7 +401,6 @@ const GALLERY: Template[] = [
 		["google-drive"],
 	),
 
-	// Productivity
 	{
 		...t(
 			"chief-of-staff",
@@ -466,7 +454,6 @@ const GALLERY: Template[] = [
 	),
 ];
 
-/** What to ask each template's bot first, shown as suggestions in its empty chat: three each, as a user would type them. */
 const STARTERS: Record<string, [string, string, string]> = {
 	"pr-reviewer": [
 		"Review my latest open pull request",

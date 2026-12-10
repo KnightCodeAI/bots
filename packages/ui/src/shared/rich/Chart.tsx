@@ -1,4 +1,3 @@
-// A chart drawn from a declarative spec (bar, line, area or pie) as plain SVG: no code from the data ever runs.
 import type { ChartSpec } from "@bots/protocol";
 
 const WIDTH = 520;
@@ -13,7 +12,6 @@ const SERIES_COLORS = [
 	"var(--kb-avatar-cyan)",
 ];
 
-/** Renders `spec`; named "Chart: <title>" for assistive tech. */
 export function Chart({ spec }: { spec: ChartSpec }) {
 	const label = `Chart: ${spec.title ?? spec.series.map((s) => s.name).join(", ")}`;
 	return (
@@ -107,7 +105,6 @@ function Pie({ spec }: { spec: ChartSpec }) {
 	const cx = WIDTH / 2;
 	const cy = HEIGHT / 2;
 	const r = HEIGHT / 2 - 12;
-	// Each slice starts where the ones before it end, from the top.
 	const ends = values.map(
 		(_, i) => -Math.PI / 2 + (values.slice(0, i + 1).reduce((a, b) => a + b, 0) / total) * Math.PI * 2,
 	);
@@ -138,7 +135,6 @@ function formatTick(value: number): string {
 	return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
-/** Reads a chart spec from a ```chart code block; undefined when it is not one. */
 export function parseChartSpec(source: string): ChartSpec | undefined {
 	try {
 		const value = JSON.parse(source) as Partial<ChartSpec>;

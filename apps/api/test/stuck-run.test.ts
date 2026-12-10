@@ -1,6 +1,3 @@
-// The stuck guard, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL) and the fake model server: a run
-// whose model does not answer is reported once at 15 quiet minutes and stopped at 45. The bot alarm job's check is
-// called here on a moved clock, from outside the process that holds the bot.
 import { checkStuck, STUCK_REMIND_MS, STUCK_STOP_MS } from "@bots/adapters";
 import { scopedDatabase } from "@bots/db";
 import { testServerUrl } from "@bots/db/testing";
@@ -26,7 +23,6 @@ describe.skipIf(!testServerUrl)("stuck runs", () => {
 
 	it("tells the owner about a run with no progress, then stops it", async () => {
 		const { client, accountId, bot } = await accountWithBot(front, "Scout");
-		// A model that takes far longer to answer than the test.
 		await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, {
 			method: "POST",
 			body: JSON.stringify({ forBot: { Scout: [{ text: "finally", delayMs: 60_000 }] } }),
@@ -39,14 +35,12 @@ describe.skipIf(!testServerUrl)("stuck runs", () => {
 		await expect.poll(() => socket.view(bot.id)?.running, { timeout: 30_000 }).toBe(true);
 		const events = () => (socket.view(bot.id)?.entries ?? []).flatMap((entry) => (entry.kind === "event" ? [entry.text] : []));
 
-		// The first look starts the count; nothing is said yet.
 		const start = Date.now();
 		await checkStuck(config, accountId, bot.id, start);
 		await new Promise((resolve) => setTimeout(resolve, 500));
 		expect(events()).toEqual([]);
 		await checkStuck(config, accountId, bot.id, start + STUCK_REMIND_MS);
 		await expect.poll(events).toEqual(["Scout has made no progress for 15 minutes. It is stopped at 45 minutes; you can stop it now."]);
-		// The reminder is said once.
 		await checkStuck(config, accountId, bot.id, start + STUCK_REMIND_MS + 60_000);
 		await new Promise((resolve) => setTimeout(resolve, 500));
 		expect(events()).toHaveLength(1);

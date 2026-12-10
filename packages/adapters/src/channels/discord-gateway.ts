@@ -1,15 +1,10 @@
-// Discord's gateway is one WebSocket per app: of all the API processes, the one holding a Postgres advisory lock keeps
-// it open, so each message is heard once. A process that loses its database connection drops the gateway and lets
-// another take over; the others try for the lock every half minute.
 import { type ChatAppRouting, chatAppMessages } from "@bots/core/channels";
 import type pg from "pg";
 import type { Discord } from "../providers/messaging/discord/index.ts";
 
-/** The advisory lock's key: "DISCORD" in ASCII. */
 const LOCK = 0x444953434f5244;
 const RETRY_MS = 30_000;
 
-/** Holds the gateway while this process has the lock; the returned function lets go. */
 export function holdDiscordGateway(
 	pool: pg.Pool,
 	discord: Pick<Discord, "listen">,
@@ -45,7 +40,6 @@ export function holdDiscordGateway(
 				return later(RETRY_MS);
 			}
 			client = candidate;
-			// The lock lives with this connection: losing it means another process may take the gateway.
 			candidate.on("error", () => {
 				letGo();
 				later(5_000);

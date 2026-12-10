@@ -1,5 +1,3 @@
-// A request refused because the owner's balance cannot cover the most the model may write goes again once, asking
-// for what the balance covers; any other error, or a refusal after the reply began, is left as it is.
 import { type AssistantMessage, createAssistantMessageEventStream, type MutableModels } from "@knightcode/ai";
 import { describe, expect, it } from "vitest";
 import { affordable, affordableTokens } from "../src/bots/affordable.ts";
@@ -10,7 +8,6 @@ const REFUSED =
 const message = (fields: Partial<AssistantMessage>) =>
 	({ role: "assistant", content: [], ...fields }) as AssistantMessage;
 
-/** A stand-in model: each request's answer by its call number, and the maxTokens each asked for. */
 function stand(answers: Array<"refused" | "ok" | "other">) {
 	const asked: Array<number | undefined> = [];
 	const answer = (options?: { maxTokens?: number }) => {

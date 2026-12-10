@@ -1,9 +1,6 @@
-// The vault, usage, the computer and channels; billing, payments, finance and routing.
 import { PlanStateSchema } from "./account.ts";
 import { Id, Lit, ModelRefSchema, Opt, Time } from "./shared.ts";
 import { type Static, Type } from "typebox";
-
-// ─── Vault, usage, computer, channels ───────────────────────────────────────
 
 /** Vault metadata. The value is write-only and appears in no response. */
 export const VaultItemSchema = Type.Object({
@@ -84,8 +81,6 @@ export const ChannelsSchema = Type.Object({
 });
 
 export type Channels = Static<typeof ChannelsSchema>;
-
-// ─── Billing, payments, finance, routing ────────────────────────────────────
 
 export const ReceiptSchema = Type.Object({
 	id: Id,

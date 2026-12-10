@@ -1,12 +1,7 @@
-// The owner's site rules for one bot: the sites its web reads and its browser may open. A site on its never list is
-// refused; with an only list, so is every site not on it. A site covers its subdomains ("example.com" is also
-// "mail.example.com"). Checked before anything else about an address, whether or not outside text came in.
 import type { SiteRules } from "@bots/protocol";
 
-/** Whether `host` is `site` or one of its subdomains. */
 const within = (host: string, site: string) => host === site || host.endsWith(`.${site}`);
 
-/** What the bot is told when its rules refuse `url`; undefined when they let it open. */
 export function siteRuleRefusal(url: string, rules: SiteRules | undefined): string | undefined {
 	if (!rules || (!rules.only && !rules.never?.length)) return undefined;
 	let host: string;

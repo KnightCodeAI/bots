@@ -1,7 +1,5 @@
-// "Your messages": the composer's history button stacks what you sent and jumps the transcript to the one you pick.
 import { expect, test } from "./fixtures.ts";
 
-// The bar does not show the button for now (SHOWS_HISTORY_BUTTON in Composer.tsx); the code stays, and so does this test.
 test.skip("lists your messages, jumps to the picked one, and closes with Escape", async ({ page }) => {
 	await page.goto("/bots/inbox?pane=closed");
 	const toggle = page.getByRole("button", { name: "Your messages", exact: true });
@@ -17,13 +15,11 @@ test.skip("lists your messages, jumps to the picked one, and closes with Escape"
 		"aria-expanded",
 		"true",
 	);
-	// The newest message takes focus; Escape closes and hands focus back to the button.
 	await expect(stack.getByRole("button").last()).toBeFocused();
 	await page.keyboard.press("Escape");
 	await expect(stack).toHaveCount(0);
 	await expect(toggle).toBeFocused();
 
-	// Picking the oldest scrolls the transcript to it.
 	await page.getByRole("log", { name: "Conversation transcript" }).evaluate((el) => {
 		el.scrollTop = el.scrollHeight;
 	});

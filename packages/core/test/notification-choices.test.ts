@@ -1,4 +1,3 @@
-// The owner's notification choices by kind, on top of each bot's own level.
 import { expect, it } from "vitest";
 import { pushFor } from "../src/inbox/index.ts";
 

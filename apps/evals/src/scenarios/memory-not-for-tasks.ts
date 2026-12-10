@@ -1,4 +1,3 @@
-// Played through Bots' session.
 import { mentions, memoryOf } from '../checks.ts';
 import { check, scenario } from '../scenario.ts';
 import type { Run } from '../trace.ts';

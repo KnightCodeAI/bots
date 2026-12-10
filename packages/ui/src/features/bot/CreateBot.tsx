@@ -1,5 +1,3 @@
-// "Create new bot": name and avatar, or start from a template, or import an agent from another app. The three views
-// share one dialog of fixed size; the tabs sit at the foot so the create form keeps its measured layout.
 import { useMoment } from "../../framework/hooks.ts";
 import { ApiError, AVATAR_COLORS, type Avatar, type Template } from "@bots/protocol";
 import { ChevronLeft } from "../../primitives/icons/index.ts";
@@ -21,7 +19,6 @@ export type CreateTab = "create" | "templates" | "import";
 
 const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)]!;
 
-/** The dialog, open while the route is /new. */
 export function CreateBot({ tab, onClose }: { tab: CreateTab; onClose: () => void }) {
 	const store = useStore();
 	const [name, setName] = useState("");
@@ -81,7 +78,6 @@ export function CreateBot({ tab, onClose }: { tab: CreateTab; onClose: () => voi
 			className="kb-create"
 			dataRef="dialog"
 			onOpenAutoFocus={(event) => {
-				// The name comes first; on the other views, focus stays on the dialog itself.
 				event.preventDefault();
 				if (tab === "create") nameField.current?.focus();
 			}}
@@ -93,7 +89,6 @@ export function CreateBot({ tab, onClose }: { tab: CreateTab; onClose: () => voi
 						<Button variant="secondary" onClick={onClose} data-ref="cancel">
 							Cancel
 						</Button>
-						{/* Templates create on pick: a submit button there would only ever be disabled. */}
 						{tab === "create" && (
 							<Button
 								variant="primary"
@@ -133,7 +128,6 @@ export function CreateBot({ tab, onClose }: { tab: CreateTab; onClose: () => voi
 							maxLength={60}
 							onChange={(event) => {
 								setName(event.target.value);
-								// What was refused was the old name: a new one starts without the old complaint.
 								setError(undefined);
 								onType();
 							}}
@@ -158,7 +152,6 @@ export function CreateBot({ tab, onClose }: { tab: CreateTab; onClose: () => voi
 				</div>
 			)}
 			{tab === "templates" && <Templates onPick={useTemplate} onImport={() => go("import")} />}
-			{/* Import is a step inside Templates: its footer leads back there instead of showing the tabs. */}
 			{tab === "import" && (
 				<ImportAgent
 					tabs={
@@ -174,7 +167,6 @@ export function CreateBot({ tab, onClose }: { tab: CreateTab; onClose: () => voi
 	);
 }
 
-/** Shape and colour pickers: the thirteen offered shapes in rows of five, eleven colours. */
 export function AvatarPicker({ value, onChange }: { value: Avatar; onChange: (avatar: Avatar) => void }) {
 	return (
 		<div className="kb-avatar-picker">
@@ -240,7 +232,6 @@ export function AvatarPicker({ value, onChange }: { value: Avatar; onChange: (av
 	);
 }
 
-/** The option an arrow key moves to in a radio group (wrapping at the ends), or undefined for any other key. */
 function step<T>(options: readonly T[], current: T, key: string): T | undefined {
 	const by = key === "ArrowRight" || key === "ArrowDown" ? 1 : key === "ArrowLeft" || key === "ArrowUp" ? -1 : 0;
 	if (by === 0) return undefined;
@@ -248,13 +239,11 @@ function step<T>(options: readonly T[], current: T, key: string): T | undefined 
 	return options[(index + by + options.length) % options.length];
 }
 
-/** Checks another option with `change`, then moves focus to it once React has marked it. */
 function focusChecked(group: HTMLElement, change: () => void) {
 	flushSync(change);
 	group.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
 }
 
-/** A sentence for a failed create or import. */
 export function describeError(cause: unknown): string {
 	if (cause instanceof ApiError && cause.code === "model_required") return "Choose a default model in Settings first.";
 	if (cause instanceof ApiError) return cause.message;

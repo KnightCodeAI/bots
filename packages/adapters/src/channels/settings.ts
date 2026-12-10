@@ -1,13 +1,3 @@
-// Channel settings from the variables the composition roots read (bots-api and bots-worker share them), and the
-// channels they open. TELEGRAM_BOT_TOKEN with TELEGRAM_WEBHOOK_SECRET turns Telegram on; SLACK_CLIENT_ID,
-// SLACK_CLIENT_SECRET and SLACK_SIGNING_SECRET the Slack app; MAIL_PROVIDER=cloudflare (the default and only one) with
-// CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_EMAIL_API_TOKEN outbound mail; INBOUND_MAIL_SECRET the forwarding Worker's
-// deliveries to /hooks/email. MAIL_DOMAIN names the bots' mail domain. DISCORD_BOT_TOKEN turns Discord on;
-// WHATSAPP_ACCESS_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_APP_SECRET and WHATSAPP_VERIFY_TOKEN WhatsApp; TEAMS_APP_ID
-// and TEAMS_APP_PASSWORD (TEAMS_TENANT_ID for a single-tenant app) Microsoft Teams; GOOGLE_CHAT_AUDIENCE (the project
-// number) and GOOGLE_CHAT_SERVICE_ACCOUNT (the key file's JSON) Google Chat. iMessage is each owner's own server, set
-// in Settings. TELEGRAM_API_URL, SLACK_API_URL, SLACK_OAUTH_URL and CLOUDFLARE_EMAIL_API_URL point at emulators in
-// tests and development. A channel not set up answers "not set up".
 import {
 	type ChannelId,
 	type ChannelSender,
@@ -32,12 +22,9 @@ import { type IMessage, imessage } from "../providers/messaging/imessage/index.t
 import { type Teams, teams, type TeamsConfig } from "../providers/messaging/teams/index.ts";
 import { type WhatsApp, whatsapp, type WhatsAppConfig } from "../providers/messaging/whatsapp/index.ts";
 
-/** How the channels reach the outside. */
 export interface ChannelSettings {
 	mailDomain: string;
-	/** Outbound mail; without it a bot's mail is not sent. */
 	mail?: MailSender;
-	/** Signs the forwarding Worker's deliveries; without it /hooks/email refuses every request. */
 	inboundMailSecret?: string;
 	telegram?: TelegramConfig;
 	slack: Pick<SlackConfig, "clientId" | "clientSecret" | "signingSecret" | "apiUrl" | "oauthUrl">;
@@ -47,7 +34,6 @@ export interface ChannelSettings {
 	googleChat?: GoogleChatConfig;
 }
 
-/** The channels' settings from `env`. */
 export function channelSettingsFrom(env: Readonly<Record<string, string | undefined>>): ChannelSettings {
 	const value = (name: string) => env[name]?.trim() || undefined;
 	const telegramToken = value("TELEGRAM_BOT_TOKEN");
@@ -71,7 +57,6 @@ export function channelSettingsFrom(env: Readonly<Record<string, string | undefi
 				}
 			: {}),
 		...defined({ inboundMailSecret: value("INBOUND_MAIL_SECRET") }),
-		// Both or neither: a token without the webhook's secret would accept anyone's updates.
 		...(telegramToken && telegramSecret
 			? {
 					telegram: {
@@ -92,7 +77,6 @@ export function channelSettingsFrom(env: Readonly<Record<string, string | undefi
 	};
 }
 
-/** The chat apps linked by a code, from `env`: each only when all it needs is set. */
 function chatAppSettings(
 	value: (name: string) => string | undefined,
 ): Pick<ChannelSettings, "discord" | "whatsapp" | "teams" | "googleChat"> {
@@ -150,7 +134,6 @@ function chatAppSettings(
 	return out;
 }
 
-/** The channels a process uses: each one's sender, the providers' own calls, and mail. */
 export interface Channels {
 	senders: ChannelSenders;
 	telegram?: Telegram;
@@ -161,15 +144,11 @@ export interface Channels {
 	whatsapp?: WhatsApp;
 	teams?: Teams;
 	googleChat?: GoogleChat;
-	/** Every owner's own iMessage server. */
 	imessage: IMessage;
-	/** Tells a chat app's chat something outside a bot's thread. */
 	chatNotice(channel: ChatAppId, externalChat: string, text: string): Promise<void>;
-	/** The chat apps set up here, by id. */
 	chatApps: ChatAppId[];
 }
 
-/** Opens the channels over `settings` for the site at `appOrigin`. */
 export function openChannels(
 	settings: ChannelSettings,
 	edges: { database: Database; kek: CryptoKey; sessionSecret: string; appOrigin: string },
@@ -179,7 +158,6 @@ export function openChannels(
 		...settings.slack,
 		sessionSecret: edges.sessionSecret,
 		appOrigin: edges.appOrigin,
-		// The app's bot token for the workspace, kept with the account's credentials when it was installed.
 		token: async (accountId, team) =>
 			(
 				(await accountCredentials(edges.database, edges.kek, accountId).read(`slack:${team}`)) as
@@ -236,10 +214,6 @@ export function openChannels(
 	};
 }
 
-/**
- * A chat app's sender that says which bot is speaking in a chat shared by the account's bots: Slack gets the bot's
- * name to post under, every other app has the message lead with it. A chat pinned to one bot is sent as it is.
- */
 function speaking(database: Database, channel: ChannelId, sender: ChannelSender): ChannelSender {
 	return {
 		async send(link, message) {

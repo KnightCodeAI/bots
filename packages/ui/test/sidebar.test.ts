@@ -1,4 +1,3 @@
-// The Connect apps button renders real catalog logos, not alphabetical initials such as 0, 1 and 2.
 import { createApiClient, createFakeBackend } from "@bots/protocol";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -54,6 +53,5 @@ it("orders bots as the sidebar shows them, so Alt+Down goes to the next row down
 it("orders pinned bots as the owner arranged them, any not arranged yet last", () => {
 	const bot = (id: string, createdAt: number) => ({ id, name: id, createdAt, pinned: true }) as never;
 	const bots = [bot("a", 1), bot("b", 2), bot("c", 3), bot("d", 4)];
-	// "gone" was unpinned or deleted since; it is ignored.
 	expect(sidebarBotOrder(bots, [], ["c", "gone", "a"]).map((b: { id: string }) => b.id)).toEqual(["c", "a", "b", "d"]);
 });

@@ -1,16 +1,9 @@
-// GitHub through the "KnightCode Bots" GitHub App: signed webhook events for pull requests, reviews, comments, issues
-// and CI, filtered by repository, event, branch and (optionally) the GitHub users who acted. An installation is bound
-// to the account whose GitHub sign-in installed it; its events reach only that account's routines. Posting as the app
-// is the source-control provider's (bots-adapters). A pull request a coding run opened, merged or closed, names the bot
-// whose card says so (`codingPull`).
 import type { Trigger } from "@bots/protocol";
 import type { Sql } from "@bots/ports";
 import { hmacHex, sameSignature } from "../auth/util.ts";
 import { markedBot } from "../runs/coding-runs.ts";
 import { asOutsideText, type TriggerEvent, type TriggerMatch } from "./triggers.ts";
 
-// GitHub's payloads, read field by field below (trust boundary: the signed webhook): every field is optional, and only
-// the ones read here are named.
 interface Issue {
 	number?: number;
 	title?: string;
@@ -30,7 +23,6 @@ interface Payload {
 	check_suite?: { conclusion?: string | null; head_branch?: string | null };
 }
 
-/** Our event names for GitHub's (event header + action). */
 export function eventName(event: string, payload: Payload): string | undefined {
 	const action = payload.action as string | undefined;
 	switch (event) {
@@ -89,21 +81,15 @@ function describe(name: string, payload: Payload): { title: string; text: string
 	return { title, text: body.join("\n"), ...(branch ? { branch } : {}), ...(user ? { user } : {}) };
 }
 
-/** What a genuine GitHub delivery is: an installation change, a routine event, or nothing for routines. */
 export type GithubDelivery =
 	| { kind: "installation"; action: string; installation: string; senderId?: string }
 	| {
 			kind: "event";
 			event: TriggerEvent;
-			/** A pull request a bot's coding run opened was merged or closed. */
 			codingPull?: { botId: string; installation: string; repo: string; number: number; merged: boolean };
 	  }
 	| { kind: "none" };
 
-/**
- * A GitHub App delivery, when its signature is good (trust boundary: the hook); undefined when it is not genuine. The
- * app's own comment (a routine's reply) starts nothing: a routine on "PR comment" would answer itself for ever.
- */
 export async function githubDelivery(
 	input: { event: string; signature: string; raw: string },
 	app: { webhookSecret: string | undefined; appId: string | undefined },
@@ -152,10 +138,6 @@ export async function githubDelivery(
 	};
 }
 
-/**
- * Binds an installation to the account whose GitHub sign-in installed it (created), or drops it (deleted). Runs in the
- * system scope: the delivery names a GitHub user, not an account.
- */
 export async function recordInstallation(
 	sql: Sql,
 	delivery: Extract<GithubDelivery, { kind: "installation" }>,

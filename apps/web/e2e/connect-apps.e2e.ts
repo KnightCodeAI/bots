@@ -1,4 +1,3 @@
-// The sidebar's app logos overlap at rest and fan out on pointer hover without moving the label, to the measured values.
 import { expect, test } from "./fixtures.ts";
 
 for (const colorScheme of ["light", "dark"] as const) {
@@ -34,7 +33,6 @@ for (const colorScheme of ["light", "dark"] as const) {
 				return end.x + end.width - start.x;
 			}).toBeGreaterThan(restWidth + 2);
 			expect(await label.boundingBox()).toEqual(restLabel);
-			// The rings around the logos take the button's hover colour, not its resting one.
 			const backgrounds = () =>
 				button.evaluate((el) => [el, ...el.querySelectorAll(".kb-app-logo")].map((n) => getComputedStyle(n).backgroundColor));
 			await expect.poll(async () => new Set(await backgrounds()).size).toBe(1);
@@ -63,7 +61,6 @@ test("each app not connected yet says in a line what it lets a bot do", async ({
 	await page.goto("/connectors");
 	const detail = page.locator(".kb-browser__detail").first();
 	await expect(detail).toBeVisible();
-	// A sentence about the app, not just its maker's name.
 	expect((await detail.innerText()).split(" ").length).toBeGreaterThan(2);
 	await page.screenshot({ path: "test-results/connect-apps.png" });
 });

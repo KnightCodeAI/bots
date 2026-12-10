@@ -1,4 +1,3 @@
-// One page: its blocks, its owner and last update, pin, version history with restore, and export as Markdown or PDF.
 import type { Page } from "@bots/protocol";
 import { ChevronLeft, Download, History, Pin, PinOff } from "../../primitives/icons/index.ts";
 import { useState } from "react";
@@ -13,12 +12,10 @@ import { pageIcon, pagesHref } from "./Library.tsx";
 import { PageBlocks } from "../../shared/pages/blocks/PageBlocks.tsx";
 import { PageFrame, pageCode } from "../../shared/pages/PageFrame.tsx";
 
-/** The previewed version, but only on the page it came from. */
 export function shownVersion(preview: { pageId: string; page: Page } | undefined, pageId: string): Page | undefined {
 	return preview?.pageId === pageId ? preview.page : undefined;
 }
 
-/** The page at /pages/<id>. */
 export function PageView({ pageId }: { pageId: string }) {
 	const store = useStore();
 	const toast = useToast();
@@ -27,7 +24,6 @@ export function PageView({ pageId }: { pageId: string }) {
 	const { data: bots } = useBots();
 	const [preview, setPreview] = useState<{ pageId: string; page: Page }>();
 	const version = shownVersion(preview, pageId);
-	// A version fetched for this page; a late answer for another page never shows here.
 	const setVersion = (page: Page | undefined) => setPreview(page && { pageId: page.id, page });
 	const { data: versions } = useResource(`page-versions:${pageId}:${page?.version}`, (api) =>
 		api.listPageVersions({ id: pageId }),
@@ -36,7 +32,6 @@ export function PageView({ pageId }: { pageId: string }) {
 	if (!page) return <div className="kb-view" />;
 	const shown = version ?? page;
 	const owner = bots?.bots.find((b) => b.id === page.ownerBotId);
-	/** A page action that failed says so, rather than failing silently. */
 	const failed = (text: string) => (cause: unknown) =>
 		toast({ text, detail: cause instanceof Error ? cause.message : undefined, tone: "error" });
 	const save = (patch: { pinned?: boolean }) =>
@@ -86,7 +81,6 @@ export function PageView({ pageId }: { pageId: string }) {
 														.then(setVersion, failed(`Version ${v.version} could not be opened`))
 										}
 									>
-										{/* The author is "user" or a bot's id: the menu names them. */}
 										Version {v.version} ·{" "}
 										{v.author === "user" ? "You" : (bots?.bots.find((b) => b.id === v.author)?.name ?? "A bot")} ·{" "}
 										{formatDay(v.updatedAt)}

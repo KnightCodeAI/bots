@@ -1,8 +1,3 @@
-// A model that sends nothing at all (no text, thinking or tool call) for a while after a request started is not left
-// to hang until its provider gives up minutes later. At 20 seconds (60 when it was asked to think hard, since some
-// providers think in silence) the run is asked what to do: with a backup model to go to, the request ends as an error
-// that says so, and the run's usual backup step carries on with the next model; without one, the chat says the model
-// is slow and the request keeps waiting. Silence after the first output is the stuck guard's business.
 import {
 	type AssistantMessage,
 	type AssistantMessageEvent,
@@ -11,12 +6,10 @@ import {
 	type MutableModels,
 } from "@knightcode/ai";
 
-/** How long a request may go without any output before the run is asked, and how long when asked to think hard. */
 export const FIRST_OUTPUT_MS = 20_000;
 export const FIRST_OUTPUT_THINKING_MS = 60_000;
 
 export interface SilentModelWatch {
-	/** The model has sent nothing for `waitedMs`: "switch" ends the request so a backup takes over; "wait" keeps it. */
 	onSilent(model: { provider: string; id: string; name: string }, waitedMs: number): Promise<"switch" | "wait">;
 }
 
@@ -48,7 +41,6 @@ function saidAt(event: AssistantMessageEvent, at: number): void {
 	else event.error.timestamp = at;
 }
 
-/** `start(signal)` is the request; the stream ends early as an error when the model stays silent and the run switches. */
 function watched(
 	model: Model,
 	waitMs: number,
@@ -105,7 +97,6 @@ function watched(
 	return out;
 }
 
-/** `models`, whose streamed requests are watched for a model that sends nothing at all. */
 export function quickToAnswer<T extends MutableModels>(models: T, watch: SilentModelWatch): T {
 	const waitFor = (options: { reasoning?: string } | undefined) =>
 		options?.reasoning === "high" || options?.reasoning === "xhigh" || options?.reasoning === "medium"

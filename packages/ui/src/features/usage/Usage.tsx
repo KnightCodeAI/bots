@@ -1,5 +1,3 @@
-// Usage: the plan, this month's computer hours against what the plan includes, the spending limit for credits, and what
-// each bot used. Model costs are the providers' own; the user pays them directly.
 import type { Billing } from "@bots/protocol";
 import { useRef, useState } from "react";
 import { BotAvatarView } from "../../primitives/avatar/BotAvatarView.tsx";
@@ -27,10 +25,6 @@ const CUSTOM = "custom";
 
 const DAY = 86_400_000;
 
-/**
- * The monthly limit on computer credits: a common amount from the list, or any amount the user types after choosing
- * Custom (whole dollars or cents). Shown at once; saving waits on the computer, which can take seconds to answer.
- */
 function SpendingLimit({ value }: { value: number | null }) {
 	const store = useStore();
 	const [typing, setTyping] = useState<string>();
@@ -53,7 +47,6 @@ function SpendingLimit({ value }: { value: number | null }) {
 	const saveTyped = () => {
 		if (typing === undefined) return;
 		const raw = typing.trim().replace(/[$,\s]/g, "");
-		// Left empty: nothing was typed, so the limit stays as it was.
 		if (!raw) {
 			setTyping(undefined);
 			return setProblem(undefined);
@@ -97,7 +90,6 @@ function SpendingLimit({ value }: { value: number | null }) {
 				<Select
 					label="Spending limit"
 					value={typing !== undefined ? CUSTOM : current}
-					// Choosing Custom shows the field: it takes focus instead of the list's button.
 					onCloseAutoFocus={(event) => {
 						if (!field.current) return;
 						event.preventDefault();
@@ -121,12 +113,10 @@ function SpendingLimit({ value }: { value: number | null }) {
 	);
 }
 
-/** Scrolls to the billing part of this page (top-ups, receipts). */
 export function showBilling(): void {
 	document.getElementById("kb-billing")?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-/** The plan and what it covers, with the user's bots as its art. Also heads the Account page. */
 export function PlanCard() {
 	const { data: billing } = useResource("billing", (api) => api.getBilling({}));
 	const { data: bots } = useBots();
@@ -169,7 +159,6 @@ export function PlanCard() {
 	);
 }
 
-/** The usage page. */
 export function Usage() {
 	const {
 		data: billing,
@@ -178,11 +167,8 @@ export function Usage() {
 	} = useResource("billing", (api) => api.getBilling({}));
 	const { data: usage } = useResource("usage", (api) => api.listUsage({ from: Date.now() - 30 * DAY }));
 	const { data: bots } = useBots();
-	// The server counts computer time per calendar month (UTC), from the moment this page opened.
 	const [now] = useState(() => new Date());
-	// Usage also covers archived bots, which the live list leaves out (the sidebar's archive request, shared).
 	const { data: archived } = useResource("bots:archived", (api) => api.listBots({ archived: true }));
-	// Only the plan card until billing loads: zero hours and $0.00 in credits would read as the account's real state.
 	if (!billing)
 		return (
 			<>
@@ -200,7 +186,6 @@ export function Usage() {
 	const used = billing?.computerHours.used ?? 0;
 	const included = billing?.computerHours.included ?? 0;
 	const percent = included ? Math.min(100, Math.round((used / included) * 100)) : 0;
-	// The server counts computer time per calendar month (UTC): it starts again on the 1st.
 	const resets = Math.max(
 		1,
 		Math.ceil((Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1) - now.getTime()) / DAY),
@@ -228,7 +213,6 @@ export function Usage() {
 								<div className="kb-usage-meter__header" data-ref="usage-meter-header">
 									<span>Computer hours this month</span>
 								</div>
-								{/* With no hours included (no plan) a share means nothing: "0% used" beside hours used read as none. */}
 								<div className="kb-usage-meter__value">
 									<span className="kb-usage-meter__number">{included > 0 ? `${percent}%` : formatHours(used)}</span>
 									<span className="kb-usage-meter__unit">
@@ -237,7 +221,6 @@ export function Usage() {
 								</div>
 							</div>
 							<div className="kb-usage-meter__bottom">
-								{/* A bar needs a whole to fill: without included hours an empty one read as nothing used. */}
 								{included > 0 && (
 									<div
 										className="kb-usage-meter__track"
@@ -272,7 +255,6 @@ export function Usage() {
 					</div>
 				</div>
 			</SettingsSection>
-			{/* After the bots load, so each row shows its bot's name rather than its id. */}
 			{bots && archived && <ModelUse bots={bots.bots} archived={archived.bots} rows={usage?.rows ?? []} />}
 		</>
 	);

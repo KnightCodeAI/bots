@@ -1,6 +1,3 @@
-// Tests only. A small remote MCP server for tests (Streamable HTTP, JSON responses), standing in for an app's official
-// server. It needs a bearer token, as hosted servers do, and offers two issue tools. At /apps it also offers tools with
-// a panel (MCP Apps): one the model and the panel may call, one for the panel only, one for the model only.
 import { createServer, type IncomingMessage, type Server } from "node:http";
 
 export const MCP_TEST_TOKEN = "mcp-test-token";
@@ -25,10 +22,6 @@ const TOOLS = [
 ];
 
 export const PANEL_URI = "ui://weather/panel.html";
-/**
- * A panel that speaks MCP Apps to its host: it asks `ui/initialize`, says it is ready, shows the tool result it is
- * sent, and its button asks the host to call `refresh_weather`, showing the host's answer.
- */
 export const PANEL_HTML = `<!doctype html><title>Weather</title>
 <body style="font:14px system-ui;margin:12px">
 <p id=t>Weather panel: waiting for the host</p>
@@ -114,11 +107,9 @@ function answer(message: { id?: number | string; method: string; params?: Record
 	}
 }
 
-/** `port` 0 picks a free one; a live check runs it on a fixed port. */
 export async function startMcpServer(port = 0): Promise<{
 	url: string;
 	close(): Promise<void>;
-	/** "revoked": every token is refused, as when a sign-in expires; "down": connections are dropped; "ok": serving. */
 	setMode(mode: "ok" | "revoked" | "down"): void;
 }> {
 	let mode: "ok" | "revoked" | "down" = "ok";

@@ -1,6 +1,3 @@
-// A bot's memory, in the process that holds the bot: its memory tools and the prompt sections for shared memory and its
-// own notes, recall just before the owner's message is submitted, and after a run what it learned (unless it saved
-// notes itself) and the daily consolidation. The helper model is the bot's own.
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import { readDoc } from "@bots/core/account";
 import { accountBotIds, accountModels, botModel, type ModelsConfig } from "@bots/core/bots";
@@ -39,19 +36,16 @@ import type { BotInput } from "../runs/wake.ts";
 
 const context = BACKGROUND_CONTEXT;
 
-/** What the memory work runs on: the account's models (the helper is the bot's own model) and the vault key. */
 export interface BotMemoryConfig {
 	database: Database;
 	models: ModelsConfig;
 	kek: CryptoKey;
 }
 
-/** The account's shared memory document. */
 export const SHARED_MEMORY = "shared-memory";
 export type SharedMemory = { notes: Note[]; summary: string };
 export const emptyShared = (): SharedMemory => ({ notes: [], summary: "" });
 
-/** The bot's memory for its extension: its tools, and what the prompt shows of shared memory and its own. */
 export function memoryAgent(
 	config: BotMemoryConfig,
 	accountId: string,
@@ -82,7 +76,6 @@ export function memoryAgent(
 	};
 }
 
-/** The bot's own model as a helper (memory, drafting a taught skill); undefined when it has none. */
 export async function helperOf(config: BotMemoryConfig, accountId: string, botId: string): Promise<Helper | undefined> {
 	const model = await config.database.account(accountId, (sql) => botModel(sql, botId));
 	return model
@@ -90,7 +83,6 @@ export async function helperOf(config: BotMemoryConfig, accountId: string, botId
 		: undefined;
 }
 
-/** A helper for work outside any bot's run, on the model of the account's first bot that has one. */
 export async function accountHelper(config: BotMemoryConfig, accountId: string): Promise<Helper | undefined> {
 	const model = await config.database.account(accountId, async (sql) => {
 		for (const botId of await accountBotIds(sql)) {
@@ -104,7 +96,6 @@ export async function accountHelper(config: BotMemoryConfig, accountId: string):
 		: undefined;
 }
 
-/** Recall before the owner's message: the notes it needs join the transcript ahead of it. A failure never stops it. */
 export async function recallBeforeInput(
 	config: BotMemoryConfig,
 	bot: RunningBot,
@@ -127,11 +118,6 @@ export async function recallBeforeInput(
 	}
 }
 
-/**
- * After a run: memory saves what it learned (unless the run saved notes itself), and consolidation runs once a day
- * after enough runs. The entries already read are tracked in `bot_meta`, so each run is handled once, even across
- * restarts and processes.
- */
 export async function learnFromRun(
 	config: BotMemoryConfig,
 	bot: RunningBot,
@@ -178,7 +164,6 @@ export async function learnFromRun(
 						: undefined;
 		if (who) lines.push(`${who}: ${redactSecrets(text).slice(0, 4_000)}`);
 	}
-	// The helper call runs outside a transaction; the notes it returns are written in one.
 	const transcript = lines.join("\n");
 	const existing = await database.account(accountId, (sql) => new NotesStore(sql, accountId, botId).indexText());
 	await extractAfterRun({

@@ -1,13 +1,7 @@
-// Whether a saved secret failing when used proves it wrong. Only a clear auth failure (a 401, "invalid API key", "wrong
-// password") counts against it; a rate limit, a network fault, a CAPTCHA or "try again later" never does, and anything
-// unclear (billing, a locked account) is the owner's to look at.
-/** invalid: the service said the secret itself is wrong. check: it failed, but not provably for that. transient: it may
- * work on a later try. */
 export type SecretVerdict = "invalid" | "check" | "transient";
 
 const TRANSIENT =
 	/rate[ _-]?limit|too many|try (?:again )?later|again (?:later|in a)|temporar|timed? ?out|timeout|network|connection|socket|econn|enotfound|eai_again|dns|unavailable|overloaded|bad gateway|gateway time|internal server error|server error|something went wrong|unusual (?:activity|traffic)|captcha|robot|are human|you(?:'| a)re human|slow down|before (?:you )?try(?:ing)? again|wait (?:a|\d+) (?:few |couple of )?(?:moments?|minutes?|seconds?|hours?)/iu;
-// failed, but the secret may be fine: billing, a locked account, a code that only went stale
 const CHECK =
 	/quota|billing|\bcredits?\b|payment|upgrade|\blocked|suspended|disabled account|account (?:is |has been )?disabled|deactivated|expired code|code (?:has )?expired/iu;
 
@@ -40,7 +34,6 @@ const CODE_INVALID = new RegExp(
 	"iu",
 );
 
-/** What a service answered when a saved API key or token was used: a status code and its message, either may be missing. */
 export function classifyApiFailure(failure: { status?: number; message?: string }): SecretVerdict {
 	const message = (failure.message ?? "").slice(0, 600);
 	const status = failure.status ?? statusIn(message);
@@ -48,18 +41,14 @@ export function classifyApiFailure(failure: { status?: number; message?: string 
 	if (TRANSIENT.test(message)) return "transient";
 	if (CHECK.test(message)) return "check";
 	if (status === 401) return "invalid";
-	// a 403 is as often "this key may not do that" as "this key is wrong": only its words decide
 	return API_INVALID.test(message) ? "invalid" : "check";
 }
 
-/** A status code written in an error's text, such as "HTTP 401" or "401 Unauthorized". */
 export function statusIn(message: string): number | undefined {
 	const found = /(?:^|[^\d.])([45]\d\d)(?![\d.])/u.exec(message);
 	return found ? Number(found[1]) : undefined;
 }
 
-/** A site that did not accept a saved login: `step` is what was refused (the username and password, or a one-time code
- * from the saved 2FA key), `alert` the error line the page showed, if any. */
 export function classifyLoginFailure(failure: { step: "login" | "code"; alert: string }): SecretVerdict {
 	const alert = failure.alert.slice(0, 300);
 	if (!alert.trim()) return "check";
@@ -69,7 +58,6 @@ export function classifyLoginFailure(failure: { step: "login" | "code"; alert: s
 	return LOGIN_INVALID.test(alert) ? "invalid" : "check";
 }
 
-/** What the bot is told about a failed use of a saved secret, by verdict. */
 export function secretFailureNote(verdict: SecretVerdict, name: string): string {
 	if (verdict === "invalid")
 		return `The service says ${name} itself is wrong. Ask the owner for a new one with request_secret under the same name (it replaces the old one); you may remove it with forget_secret.`;

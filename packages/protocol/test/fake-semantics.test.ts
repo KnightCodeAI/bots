@@ -37,7 +37,6 @@ describe("webhooks", () => {
 	});
 });
 
-// Export data once handed out a file id the fake never stored, so opening it threw.
 describe("exports", () => {
 	it("stores the account and page exports as files that open", async () => {
 		const { api } = client();
@@ -46,7 +45,6 @@ describe("exports", () => {
 	});
 });
 
-// A seeded page once listed versions 1 to N that the fake never held, and opening one threw.
 describe("page versions", () => {
 	it("lists only versions that open, the bot's first and the owner's after", async () => {
 		const { api } = client();

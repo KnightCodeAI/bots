@@ -1,5 +1,3 @@
-// The model for using the computer: while a bot works its computer's screen, its requests run on this model, which
-// must read images; afterwards the bot goes back to its own. None set: every bot uses its own model throughout.
 import type { ModelRef } from "@bots/protocol";
 import { X } from "../../primitives/icons/index.ts";
 import { ModelPicker, modelKey, THINKING_LABELS, useModels } from "../../shared/models/ModelPicker.tsx";
@@ -8,7 +6,6 @@ import { useResource, useStore } from "../../client/store.ts";
 import { SettingsCard, SettingsRow, SettingsSection } from "../../primitives/settings-parts.tsx";
 
 const KEY = "computer-model";
-/** The choice of no level of its own. */
 const BOTS_LEVEL = "bot";
 
 export function ComputerModel() {

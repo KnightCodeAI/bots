@@ -1,4 +1,3 @@
-// A small label that appears on hover or focus.
 import { Tooltip as TooltipPrimitive } from "radix-ui";
 import type { ReactElement, ReactNode } from "react";
 import { cx } from "./cx.ts";
@@ -11,7 +10,6 @@ export interface TooltipProps {
 	className?: string;
 }
 
-/** Wraps one focusable child. A provider higher up is optional; each tooltip carries its own. */
 export function Tooltip({ content, children, side = "bottom", className }: TooltipProps) {
 	const layer = useLayer();
 	return (

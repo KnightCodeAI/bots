@@ -1,4 +1,3 @@
-// The board topic: the account's tickets and a bot's my_tickets tool.
 export {
 	BOARD_DOC,
 	BoardError,

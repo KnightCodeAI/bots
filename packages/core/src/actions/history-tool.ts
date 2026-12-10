@@ -1,11 +1,7 @@
-// What the bot did outside its chat, from the record of its actions: each outward write it asked for (an email, an app
-// action, a comment, a purchase, a rule change), when, and how it went. The bot answers "what did you send this week?"
-// or "did that email go?" from this record, not from what it remembers of the chat.
 import type { Sql } from "@bots/ports";
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import { num, obj, opt } from "@knightcode/schema";
 
-/** How an action went, as the owner would say it. */
 export type ActionOutcome = "done" | "sending" | "failed" | "unknown" | "waiting" | "declined" | "expired";
 
 export interface RecentAction {
@@ -13,7 +9,6 @@ export interface RecentAction {
 	title: string;
 	outcome: ActionOutcome;
 	error?: string;
-	/** Why it ran without a card ("your Always allow rule"), or that the owner approved its card. */
 	allowedBy?: string;
 }
 
@@ -27,7 +22,6 @@ const OUTCOME_TEXT: Record<ActionOutcome, string> = {
 	expired: "expired unanswered",
 };
 
-/** The bot's actions since `since`, newest first, with their approval's answer where there was one. */
 export async function recentActions(sql: Sql, botId: string, since: number, limit = 50): Promise<RecentAction[]> {
 	const { rows } = await sql.query<{
 		created_at: string;
@@ -74,7 +68,6 @@ export async function recentActions(sql: Sql, botId: string, since: number, limi
 
 const DAY = 86_400_000;
 
-/** my_actions for one bot: its recent outward actions and how each went. */
 export function actionsTool(read: (since: number) => Promise<RecentAction[]>): ToolRegistration {
 	return defineTool({
 		name: "my_actions",

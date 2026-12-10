@@ -1,5 +1,3 @@
-// "Send to a bot": shown when something was shared to the app from another app. Picking a bot opens its chat with the
-// shared text in the message box, not yet sent.
 import type { Bot } from "@bots/protocol";
 import { BotAvatar } from "../primitives/avatar/BotAvatar.tsx";
 import { Dialog } from "../primitives/Dialog.tsx";

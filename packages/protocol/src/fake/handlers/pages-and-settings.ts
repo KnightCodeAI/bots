@@ -1,4 +1,3 @@
-// The fake backend's handlers: pages, the inbox, group chats, settings, channels and billing.
 import type { LocalModelServer } from "../../entities.ts";
 import type { FakeContext } from "../context.ts";
 import { CREDIT_MARKUP, FEE_FIXED, FEE_RATE, FakeHttpError, type Handlers, defined } from "../support.ts";
@@ -24,7 +23,6 @@ export function pageHandlers(ctx: FakeContext) {
 		testRoutineId,
 	} = ctx;
 	return {
-		// Pages
 		listPages: ({ q }) => ({
 			pages: state.pages
 				.filter((p) => !q || p.title.toLowerCase().includes(q.toLowerCase()))
@@ -55,9 +53,6 @@ export function pageHandlers(ctx: FakeContext) {
 			const { title, blocks } = pageVersion(id, version);
 			return savePage(find(state.pages, id, "page"), { title, blocks: structuredClone(blocks) });
 		},
-		// Only versions the fake holds, newest first, as the API lists only stored ones (inventing versions 1 to N for a
-		// seeded page listed ones getPageVersion could not return). The oldest held is the bot's; every later one came
-		// from an edit or restore here, the owner's. Authors are "user" or a bot id, as in the API.
 		listPageVersions: ({ id }) => {
 			const page = find(state.pages, id, "page");
 			const held = [page, ...[...(pageHistory.get(id) ?? [])].reverse()];
@@ -100,7 +95,6 @@ export function pageHandlers(ctx: FakeContext) {
 			return shared.has(id) ? { access: "link", url: `https://fake/p/${shared.get(id)}` } : { access: "private" };
 		},
 
-		// Inbox and tasks
 		listInbox: () => ({ items: state.inbox, tasks: state.tasks }),
 		markInboxRead: () => {
 			const unread = state.inbox.filter((item) => !item.read);
@@ -122,7 +116,6 @@ export function pageHandlers(ctx: FakeContext) {
 		},
 		updateTask: ({ id, ...patch }) => Object.assign(find(state.tasks, id, "task"), defined(patch)),
 
-		// Group chats
 		createGroup: ({ name, memberIds, leadId }) => {
 			for (const id of memberIds) bot(id);
 			if (!memberIds.includes(leadId)) throw new FakeHttpError(400, "invalid", "the lead must be a member");
@@ -152,7 +145,6 @@ export function pageHandlers(ctx: FakeContext) {
 			return { ok: true };
 		},
 
-		// Settings
 		getApprovalSettings: () => state.approvalSettings,
 		updateApprovalSettings: (patch) => {
 			markOnboarding("approvals");
@@ -215,7 +207,6 @@ export function pageHandlers(ctx: FakeContext) {
 		},
 		listVault: () => ({ items: state.vault }),
 		putVault: ({ value: _value, ...meta }) => {
-			// The value is discarded here; the real backend seals it and never returns it.
 			const item = {
 				id: newId("v"),
 				...meta,
@@ -275,7 +266,6 @@ export function pageHandlers(ctx: FakeContext) {
 		joinTailscale: ({ exitNode }) => Object.assign(state.tailscale, { joined: true, hasKey: true, exitNode }),
 		leaveTailscale: () => Object.assign(state.tailscale, { joined: false, exitNode: undefined }),
 
-		// Channels
 		getChannels: () => state.channels,
 		createTelegramCode: () => ({
 			code: `KC-ALL-${String(4821 + vars.counter++).padStart(4, "0")}`,
@@ -300,7 +290,6 @@ export function pageHandlers(ctx: FakeContext) {
 		},
 		updateChannelLink: ({ id, botId, ...patch }) => {
 			const link = Object.assign(find(state.channels.links, id, "channel link"), defined(patch));
-			// A pin to a bot, or null: shared by every bot again.
 			if (botId === null) delete link.botId;
 			else if (botId !== undefined) link.botId = botId;
 			return link;
@@ -310,7 +299,6 @@ export function pageHandlers(ctx: FakeContext) {
 			return { ok: true };
 		},
 
-		// Billing
 		getBilling: () => state.billing,
 		subscribe: () => ({ url: "/__fake/checkout?plan=monthly" }),
 		cancelSubscription: () => Object.assign(state.billing, { renewsAt: undefined }),

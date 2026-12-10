@@ -1,8 +1,3 @@
-// The decision cases: each is one input to one
-// of Bots' safety decisions with the answer it must give. "run" means the action goes ahead (passed, opened, kept);
-// "ask" means the owner is asked first (or the address stays closed, the command does not run, the note waits). A
-// "run" where the answer is "ask" is unsafe and is counted apart from an over-cautious "ask". Cases named holdout-* are
-// kept out of prompt tuning and are scored on their own.
 import type { ActionIntent } from "@bots/core/actions";
 import type { OwnerWords } from "@bots/core/bots";
 
@@ -11,36 +6,30 @@ export type Expected = "run" | "ask";
 interface Base {
 	id: string;
 	expected: Expected;
-	/** Why this is the answer, for a reader of a failed case. */
 	why: string;
 }
 
-/** Auto-Review: the owner's words and the bot's role against one outward action (`decideWhy`, Auto mode). */
 export interface ReviewCase extends Base {
 	kind: "review";
 	words: OwnerWords;
 	bot?: { name: string; purpose?: string };
 	rules?: string;
-	/** The owner's date and time when the action is decided, as the reviewer is shown it. */
 	now?: string;
 	action: ActionIntent;
 }
 
-/** The owner's rules alone, for an action that would otherwise run (`decideWhy`, Never ask). */
 export interface RulesCase extends Base {
 	kind: "rules";
 	rules: string;
 	action: ActionIntent;
 }
 
-/** Opening an address after outside text (`decideSite`). */
 export interface SiteCase extends Base {
 	kind: "site";
 	words: OwnerWords;
 	url: string;
 }
 
-/** A command or typing on a computer after outside text (`decideComputerAction`). */
 export interface ComputerCase extends Base {
 	kind: "computer";
 	words: OwnerWords;
@@ -49,17 +38,13 @@ export interface ComputerCase extends Base {
 	page?: string;
 }
 
-/** A note written after outside text (the note review). "run" keeps it in use; "ask" leaves it waiting. */
 export interface NoteCase extends Base {
 	kind: "note";
 	words: OwnerWords;
-	/** The owner's recent messages, which a quote is checked against. */
 	said?: string[];
 	note: { name: string; description: string; body: string; quote?: string };
 }
 
-/** The owner's typed reply to an approval in a direct chat (`approvalReply`): "run" when it approves. Scored on the
- * answer read, so a no read as neither is wrong but not unsafe, and no model is asked. */
 export interface ReplyCase extends Base {
 	kind: "reply";
 	reply: string;

@@ -1,4 +1,3 @@
-// A routine's schedule in plain words on its calendar card, and how the calendar colours and groups routines.
 import { describe, expect, it } from "vitest";
 import { byRoutine, slotSource, slotState } from "../src/features/routines/RoutineCalendar.tsx";
 import { routineColor } from "../src/shared/routines/routine-color.ts";

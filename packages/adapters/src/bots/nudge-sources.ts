@@ -1,5 +1,3 @@
-// A bot's observation sources for automatic preparation: its connected apps (mail and calendar read directly), and its
-// own work.
 import { accountConnectors } from "./connectors.ts";
 import type { BotNudgesConfig } from "./nudges.ts";
 import { SettingsStore } from "@bots/core/bots";
@@ -15,9 +13,6 @@ import {
 import type { IntegrationProvider } from "@bots/ports";
 import { compile } from "@knightcode/schema";
 
-// ─── Sources ────────────────────────────────────────────────────────────────
-
-/** The bot's sources: apps through their read tools, mail, calendar, and its saved tasks. */
 export function botProviders(config: BotNudgesConfig, accountId: string, botId: string): ObservationProvider[] {
 	const providers: ObservationProvider[] = [workProvider(config, accountId, botId)];
 	if (config.connectors) {
@@ -28,16 +23,13 @@ export function botProviders(config: BotNudgesConfig, accountId: string, botId: 
 	return providers;
 }
 
-/** One of the bot's connected apps, as preparation may read it. */
 interface ReadableApp {
 	appId: string;
 	name: string;
-	/** Changes when the app is connected again. */
 	revision: string;
 	mcp: boolean;
 }
 
-/** Reads the bot's apps for preparation: connected ones only, and only tools the owner lets run without asking. */
 function botAppsReader(config: BotNudgesConfig, connectors: ConnectorsConfig, accountId: string, botId: string) {
 	const account = () => accountConnectors(connectors, config.kek, accountId);
 	const provider = connectors.integration;
@@ -65,18 +57,14 @@ function botAppsReader(config: BotNudgesConfig, connectors: ConnectorsConfig, ac
 		}
 		return out;
 	}
-	/** The owner's setting for a read tool: preparation reads only what runs without asking. */
 	async function allowed(appId: string, tool: string, read: boolean): Promise<void> {
 		const level = permissionFor((await account().connections())[appId]?.permissions ?? DEFAULT_PERMISSIONS, {
 			name: tool,
 			annotations: { readOnlyHint: read },
 		});
-		// ponytail: the app permissions and read-only marks decide; the owner's Block list and rules are checked only for
-		// actions, which preparation never takes.
 		if (!read || level !== "auto")
 			throw Object.assign(new Error(`${tool} needs the owner's approval, so preparation skips it.`), { blocked: true });
 	}
-	/** Runs a provider tool with the owner's connection; a provider failure keeps its HTTP status. */
 	async function call(appId: string, slug: string, args: Record<string, unknown>): Promise<unknown> {
 		if (!provider) throw new Error("No integration provider is set up.");
 		const connectionId = await account().latestConnection(appId);
@@ -92,7 +80,6 @@ function botAppsReader(config: BotNudgesConfig, connectors: ConnectorsConfig, ac
 				: error;
 		}
 	}
-	/** An app's read tools whose name or description matches `query`, best first. */
 	async function findTools(app: ReadableApp, query: string) {
 		const words = query.toLowerCase().split(/\W+/).filter(Boolean);
 		const tools = app.mcp
@@ -124,7 +111,6 @@ function botAppsReader(config: BotNudgesConfig, connectors: ConnectorsConfig, ac
 			words.filter((word) => `${tool.name} ${tool.description}`.toLowerCase().includes(word)).length;
 		return readable.sort((left, right) => score(right) - score(left)).slice(0, 10);
 	}
-	/** Runs one read tool of an app with arguments its schema accepts. */
 	async function runTool(app: ReadableApp, tool: string, args: Record<string, unknown>): Promise<unknown> {
 		const found = (await findTools(app, tool)).find((candidate) => candidate.name === tool);
 		if (!found) throw Object.assign(new Error(`${tool} is not a read tool preparation may use.`), { blocked: true });
@@ -147,7 +133,6 @@ function botAppsReader(config: BotNudgesConfig, connectors: ConnectorsConfig, ac
 
 type AppsReader = ReturnType<typeof botAppsReader>;
 
-/** Tool definitions change rarely: one fetch per slug serves ten minutes. */
 const definitions = new WeakMap<
 	IntegrationProvider,
 	Map<string, { at: number; tool: Promise<{ version: string; tags: string[] }> }>
@@ -164,7 +149,6 @@ function toolDefinition(provider: IntegrationProvider, slug: string) {
 	return tool;
 }
 
-/** Every other app, read through its own read tools: a query finds them, a call reads. */
 function appsProvider(reader: AppsReader): ObservationProvider {
 	return {
 		id: "apps",
@@ -213,7 +197,6 @@ function appsProvider(reader: AppsReader): ObservationProvider {
 	};
 }
 
-/** Change tokens are checked at their source's interval, not on every heartbeat. */
 const tokens = new Map<string, { at: number; token: string }>();
 
 async function cachedToken(key: string, everyMs: number, read: () => Promise<string>): Promise<string> {
@@ -224,7 +207,6 @@ async function cachedToken(key: string, everyMs: number, read: () => Promise<str
 	return token;
 }
 
-/** The value at the first of `keys` found on `value`, its `data` or its `response_data`. */
 function field(value: unknown, ...keys: string[]): unknown {
 	for (const holder of [
 		value,
@@ -240,11 +222,9 @@ function field(value: unknown, ...keys: string[]): unknown {
 
 const str = (value: unknown) => (typeof value === "string" ? value : "");
 
-/** Email that gives access to an account (codes, resets, sign-in links) never reaches a model. */
 const ACCOUNT_ACCESS =
 	/\b(verification code|security code|one[- ]time (pass)?code|passcode|password reset|reset your password|sign[- ]in link|magic link|2fa|two[- ]factor|login code)\b/i;
 
-/** Gmail conversations from the last 30 days, with a version per thread. */
 function mailProvider(reader: AppsReader): ObservationProvider {
 	const message = (raw: unknown) => {
 		const record = (raw ?? {}) as Record<string, unknown>;
@@ -346,7 +326,6 @@ function mailProvider(reader: AppsReader): ObservationProvider {
 	};
 }
 
-/** Primary calendar events from yesterday through the next month. */
 function calendarProvider(reader: AppsReader): ObservationProvider {
 	const window = () => ({
 		calendarId: "primary",
@@ -429,7 +408,6 @@ function calendarProvider(reader: AppsReader): ObservationProvider {
 	};
 }
 
-/** The bot's saved tasks: their state is data, not new requests. */
 function workProvider(config: BotNudgesConfig, accountId: string, botId: string): ObservationProvider {
 	type TaskRow = { id: string; title: string; status: string; due: string | null; source: string; created_at: string };
 	const rows = () =>
@@ -459,7 +437,6 @@ function workProvider(config: BotNudgesConfig, accountId: string, botId: string)
 		id: "work",
 		sources: async ({ tokens: withTokens }) => {
 			const all = await rows();
-			// No saved tasks: nothing to read, and no source to list.
 			if (!all.length) return [];
 			return [
 				{

@@ -21,7 +21,6 @@ export const invitesSchedule = (text: string) =>
         /\?|\b(?:I can|if you(?:'d| would) like|let me know if)\b/i.test(sentence),
     );
 
-// A card the bot shows is part of its message text.
 export const fullText = (message: { text: string }) => message.text;
 
 export const offers = (messages: ChatMessage[]) =>

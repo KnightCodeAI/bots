@@ -1,8 +1,5 @@
-// Connectors and skills, pages, and the inbox and tasks.
 import { Id, Json, Lit, Opt, PermissionLevelSchema, Time } from "./shared.ts";
 import { type Static, Type } from "typebox";
-
-// ─── Connectors and skills ──────────────────────────────────────────────────
 
 export const CATALOG_CATEGORIES = [
 	"developer",
@@ -215,8 +212,6 @@ export const SkillDraftSchema = Type.Object({
 
 export type SkillDraft = Static<typeof SkillDraftSchema>;
 
-// ─── Pages ──────────────────────────────────────────────────────────────────
-
 /** A declarative chart the client renders; never code. */
 export const ChartSpecSchema = Type.Object({
 	kind: Lit(["line", "bar", "area", "pie"] as const),
@@ -292,8 +287,6 @@ export const PageSchema = Type.Object({
 });
 
 export type Page = Static<typeof PageSchema>;
-
-// ─── Inbox and tasks ────────────────────────────────────────────────────────
 
 export const InboxKindSchema = Lit(["approval", "question", "takeover", "review", "failure", "task", "nudge"] as const);
 

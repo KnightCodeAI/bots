@@ -12,7 +12,8 @@ https://github.com/gravity-ui/icons, Copyright (c) 2022 YANDEX LLC, MIT License.
 
 https://github.com/cursor/plugins/tree/main/pstack, Copyright (c) 2026 Lauren Tan, MIT License. The skills
 `correct`, `blast-radius`, `create-verification-skill` and `maintain-verification-skill` under `.agents/skills` are
-its skills, with paths changed to this repository's and references to skills not copied here removed.
+its skills, with paths changed to this repository's and references to skills not copied here removed. The keep rules
+in `.agents/skills/delete-comment/reviewer.md` come from its `no-comments` skill and `comment-sicko` agent.
 
 ## bklit ui
 

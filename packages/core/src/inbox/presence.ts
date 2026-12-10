@@ -1,30 +1,23 @@
-// Presence and held pushes: while the user is active in the desktop or web app, pushes wait; once they are away,
-// everything held goes out as one push. Each bot notifies when it finishes, when it needs input, or never; the body
-// carries only the preview the user allowed. `active_until` and `push_preview` are account documents.
 import type { NotificationChoices } from "@bots/protocol";
 import type { Sql } from "@bots/ports";
 import { readDoc, writeDoc } from "../account/docs.ts";
 import type { PushPayload, PushSubscription } from "./web-push.ts";
 
-/** How long one sign of activity keeps the user "active". */
 export const ACTIVE_MS = 60_000;
 const PREVIEW_CHARS = 80;
 
 export type NotifyLevel = "finish" | "input" | "never";
 
-/** Which of the owner's notification choices a notice falls under. */
 export type NotifyTopic = "needsYou" | "replies" | "routines" | "prepared" | "problems";
 
 const CHOICES_DOC = "notification_choices";
 const CHOICES_DEFAULT = { needsYou: true, replies: true, routines: true, prepared: true, problems: true } as const;
 
-/** The owner's notification choices: every kind on until they turn one off; previews as push_preview keeps them. */
 export async function notificationChoices(sql: Sql, accountId: string): Promise<NotificationChoices> {
 	const kinds = await readDoc<Partial<NotificationChoices>>(sql, accountId, CHOICES_DOC, () => ({}));
 	return { ...CHOICES_DEFAULT, ...kinds, previews: await previewsAllowed(sql, accountId) };
 }
 
-/** Changes some of the owner's notification choices; the whole set after. */
 export async function setNotificationChoices(
 	sql: Sql,
 	accountId: string,
@@ -44,17 +37,14 @@ export interface Notice {
 	botId: string;
 	botName: string;
 	kind: "finish" | "input";
-	/** The kind of notice, for the owner's choices; a reply or a need of theirs when not given. */
 	topic?: NotifyTopic;
 	level: NotifyLevel;
-	/** The text a preview would show (a reply, or what the bot needs). */
 	text?: string;
 }
 
 export const activeUntil = (sql: Sql, accountId: string) => readDoc<number>(sql, accountId, "active_until", () => 0);
 export const isActive = async (sql: Sql, accountId: string, now: number) => (await activeUntil(sql, accountId)) > now;
 
-/** Records activity (or that the user left); returns when the user turns away if nothing else happens. */
 export async function markPresence(sql: Sql, accountId: string, active: boolean, now: number): Promise<number> {
 	return writeDoc(sql, accountId, "active_until", active ? now + ACTIVE_MS : 0);
 }
@@ -64,7 +54,6 @@ export const previewsAllowed = async (sql: Sql, accountId: string) =>
 export const setPreviewsAllowed = (sql: Sql, accountId: string, allowed: boolean) =>
 	writeDoc(sql, accountId, "push_preview", allowed ? "on" : "off");
 
-/** The push a notice becomes, or nothing when the bot's setting or the owner's choice for its kind says not to. */
 export function pushFor(
 	notice: Notice,
 	previews: boolean,
@@ -89,7 +78,6 @@ export async function hold(sql: Sql, accountId: string, push: PushPayload): Prom
 	]);
 }
 
-/** Everything held, as one push (and the queue emptied); nothing when nothing is held. */
 export async function takeHeld(sql: Sql): Promise<PushPayload | undefined> {
 	const { rows: taken } = await sql.query<{
 		seq: string;
@@ -124,7 +112,6 @@ export async function addSubscription(
 	subscription: PushSubscription,
 	now = Date.now(),
 ): Promise<void> {
-	// Wire input: the browser's subscription as the client sent it.
 	const url = new URL(subscription.endpoint);
 	if (url.protocol !== "https:") throw new Error("a push endpoint is https");
 	if (!subscription.keys?.p256dh || !subscription.keys?.auth) throw new Error("a push subscription has keys");

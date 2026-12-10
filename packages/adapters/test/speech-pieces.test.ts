@@ -1,5 +1,3 @@
-// A text longer than a speech service takes in one request is said in parts: each within the limit, cut at a sentence
-// (or else a space) where one is near, with nothing lost.
 import { expect, it } from "vitest";
 import { pieces } from "../src/voice/providers.ts";
 

@@ -1,4 +1,3 @@
-// Importing another agent app's folder or zip, read on the device.
 import { parseRecipe } from "@bots/protocol";
 import { expect, it } from "vitest";
 import {
@@ -171,7 +170,6 @@ it("says a folder with nothing in it is empty, and leaves an unfilled name templ
 	expect(frontmatter("no marks")).toEqual({ fields: {}, body: "no marks" });
 });
 
-/** A small zip: each entry stored or deflated, as zip tools write them. */
 async function zip(entries: [path: string, content: string, deflate: boolean][]): Promise<Uint8Array> {
 	const encoder = new TextEncoder();
 	const parts: Uint8Array[] = [];
@@ -276,6 +274,5 @@ it("brings a skill's files with it, never its hidden or secret ones", async () =
 		"1 skill comes with its files (references, scripts, assets). A bot runs a script only on its computer.",
 	);
 	expect(JSON.stringify(found.recipe)).not.toMatch(/not-read/);
-	// The recipe still parses as the API reads it.
 	expect(parseRecipe(found.recipe).skills[0]!.files).toHaveLength(2);
 });

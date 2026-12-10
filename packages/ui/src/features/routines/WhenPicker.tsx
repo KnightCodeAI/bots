@@ -1,6 +1,3 @@
-// When a routine runs, the short way: Every day, Every weekday, Every week (on a day), Every hour, Once (on a date), at a
-// time; or only when the owner runs it. It edits the routine's first schedule trigger and leaves its other triggers
-// alone. A schedule too unusual for the presets shows as itself and stays as it is until the owner picks another.
 import type { Trigger } from "@bots/protocol";
 import { Input } from "../../primitives/Input.tsx";
 import { Select } from "../../primitives/Select.tsx";
@@ -11,13 +8,11 @@ import { useState } from "react";
 type Schedule = Extract<Trigger, { kind: "schedule" }>;
 export type WhenPreset = "daily" | "weekdays" | "weekly" | "hourly" | "once" | "never" | "keep";
 
-/** Where a routine's main schedule is in its triggers: its first schedule trigger, or -1. */
 export const mainSchedule = (triggers: readonly Trigger[]) => triggers.findIndex((t) => t.kind === "schedule");
 
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** What the picker shows for a schedule: its preset, time ("HH:MM"), weekday and date. */
 export function whenOf(schedule: Schedule | undefined): {
 	preset: WhenPreset;
 	time: string;
@@ -47,7 +42,6 @@ export function whenOf(schedule: Schedule | undefined): {
 	return { preset: "keep", ...fallback };
 }
 
-/** The schedule a pick stands for, or undefined for "Only when you run it". */
 function scheduleOf(when: ReturnType<typeof whenOf>, kept: Schedule | undefined): Schedule | undefined {
 	const [hour, minute] = when.time.split(":").map(Number) as [number, number];
 	const timeZone = kept?.timeZone ?? zone();
@@ -82,7 +76,6 @@ const PRESETS: { value: WhenPreset; label: string }[] = [
 	{ value: "never", label: "Only when you run it" },
 ];
 
-/** The When row: a preset, then the day, date or time it needs. Changes the routine's triggers through `onChange`. */
 export function WhenPicker({ triggers, onChange }: { triggers: Trigger[]; onChange: (next: Trigger[]) => void }) {
 	const [today] = useState(() => dayOf(Date.now()));
 	const at = mainSchedule(triggers);

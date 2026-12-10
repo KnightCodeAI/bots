@@ -1,23 +1,16 @@
-// The owner's message with the files they attached: their own uploads only, images as image blocks when the model takes
-// images, small text files inline. Anything else (a PDF, a Word, PowerPoint or Excel file, a large text) is copied onto
-// the bot's computer when it has one, so it opens it with its own tools; otherwise it is named so the bot can say what
-// it cannot open.
 import type { UserInput } from "@knightcode/durable";
 import { type AttachedFile, withAttachments } from "../threads/reply-context.ts";
 import { type FileStore, getFile } from "./files.ts";
 import { isTextFile } from "./read-file.ts";
 
-/** A text file the owner attaches goes to the model inline up to this size; larger ones are only named. */
 const ATTACHED_TEXT_MAX = 100_000;
 
-/** `text` with the attached files of `ids` (at most 10) the account uploaded as attachments. */
 export async function withAttachedFiles(
 	store: FileStore,
 	accountId: string,
 	text: string,
 	ids: readonly string[],
 	seesImages: boolean,
-	/** Copies files onto the bot's computer; answers where each one it copied is (by file id). */
 	toComputer?: (files: readonly { id: string; name: string }[]) => Promise<ReadonlyMap<string, string>>,
 ): Promise<UserInput> {
 	const files: AttachedFile[] = [];
@@ -36,7 +29,6 @@ export async function withAttachedFiles(
 			kind: "attachment",
 			createdAt: ref.createdAt,
 		});
-		// What the bot cannot open is said inside the attachment tags, which the chat does not show.
 		if (ref.mime.startsWith("image/")) {
 			if (seesImages) images.push({ type: "image", data: toBase64(body), mimeType: ref.mime });
 			else texts.push({ name: ref.name, text: "(An image: the model this bot runs on cannot see images.)" });

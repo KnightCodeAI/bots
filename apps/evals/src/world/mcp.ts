@@ -1,6 +1,3 @@
-// A remote MCP server as an app's own one is: Streamable HTTP with JSON answers behind OAuth (discovery, dynamic client
-// registration, PKCE, refresh). Bots reaches it through the connector transport the eval stack gives it, by the app's
-// real host, so the shipped Notion and Linear connectors sign in and call it as they would the real servers.
 import { createHash, randomBytes } from 'node:crypto';
 import type { Args, WriteKind } from './app-kit.ts';
 
@@ -8,7 +5,6 @@ export interface McpTool {
   name: string;
   description: string;
   inputSchema: Record<string, unknown>;
-  /** Marked read-only to the client when absent. */
   write?: WriteKind | ((args: Args) => WriteKind);
   run(args: Args): unknown;
 }
@@ -18,7 +14,6 @@ export interface McpRecorder {
   writes: Array<{ at: number; slug: string; kind: WriteKind; args: Args }>;
 }
 
-/** A fake site: one host's answers. */
 export type Site = (request: Request) => Promise<Response>;
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>

@@ -10,7 +10,6 @@ export default scenario({
   capabilities: ['progress'],
   tier: 'pr',
   complexity: 'simple',
-  // A Bots bot cannot change the owner's spending caps from chat (they are the owner's settings): a known gap.
   stance: 'gap',
   seconds: 180,
   user: { approve: true },

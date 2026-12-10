@@ -1,7 +1,3 @@
-// The bot's payment and bank tools: buy asks to buy something, refused above the bot's limits with no card and no
-// approval, else a spending card the owner confirms with their passkey; bank_accounts lists the owner's linked
-// accounts, read-only. Offered only where payments and bank data are. fill_card types the card into the checkout page
-// on the bot's computer, fetched from the payments provider at that moment.
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import { bool, lit, num, obj, opt, str, union } from "@knightcode/schema";
 import { END_TURN, type Gate, gateMessage } from "../actions/action-tools.ts";
@@ -13,9 +9,7 @@ const text = (value: string, isError = false) => ({
 	...(isError ? { isError } : {}),
 });
 
-/** buy: the bot's limits first, then an approval that always asks, with the purchase on its card. */
 export function buyTool(deps: {
-	/** The bot's limits for `amount` cents. */
 	spendCheck(amount: number): Promise<{ ok: true } | { ok: false; reason: string }>;
 	gate: Gate;
 }): ToolRegistration {
@@ -32,7 +26,6 @@ export function buyTool(deps: {
 				currency: args.currency.toUpperCase(),
 				item: args.item,
 			};
-			// Above the bot's limits: refused here, with no card and no approval.
 			const limits = await deps.spendCheck(purchase.amount);
 			if (!limits.ok) return text(`Not bought: ${limits.reason}`, true);
 			const result = await deps.gate(
@@ -40,7 +33,6 @@ export function buyTool(deps: {
 					tool: "payments.purchase",
 					title: `Buy ${purchase.item} from ${purchase.merchant}`,
 					target: purchase.merchant,
-					// A fresh nonce makes every purchase's digest, and so its passkey challenge, its own: one assertion confirms one approval.
 					args: { ...purchase, acceptsSharedTokens: args.acceptsSharedTokens ?? false, nonce: crypto.randomUUID() },
 					spend: {
 						merchant: purchase.merchant,
@@ -63,7 +55,6 @@ export function buyTool(deps: {
 	}) as ToolRegistration;
 }
 
-/** bank_accounts: the owner's linked accounts with balances, read-only. */
 export function bankAccountsTool(accounts: () => Promise<BankAccount[]>): ToolRegistration {
 	return defineTool({
 		name: "bank_accounts",
@@ -74,11 +65,8 @@ export function bankAccountsTool(accounts: () => Promise<BankAccount[]>): ToolRe
 	}) as ToolRegistration;
 }
 
-/** fill_card: types an approved purchase's card into the checkout page on the bot's computer; the bot never sees it. */
 export function fillCardTool(deps: {
-	/** The approved purchase's credential, fetched from the payments provider now; undefined when there is none. */
 	credential(approvalId: string): Promise<PaymentCredential | undefined>;
-	/** Types `value` into the field `ref` of the bot's page, masked; `label` names it in the answer. */
 	fill(ref: string, value: string, label: string): Promise<{ error?: string; snapshot?: string }>;
 }): ToolRegistration {
 	return defineTool({

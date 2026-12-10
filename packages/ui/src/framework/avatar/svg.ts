@@ -1,5 +1,3 @@
-// A tiny SVG element tree: serialised for the first paint, then patched in place frame by frame.
-
 export interface SvgNode {
 	tag: string;
 	attrs: Record<string, string | number>;
@@ -61,7 +59,6 @@ function build(doc: Document, node: SvgNode): Element {
 	return element;
 }
 
-/** Renders `tree` into `host`, rewriting only changed attribute values when the tree's shape is unchanged. */
 export function patch(host: Element, tree: SvgNode): void {
 	const shape: string[] = [];
 	const values: string[] = [];

@@ -1,4 +1,3 @@
-// Played through Bots' session.
 import { setTimeout as sleep } from 'node:timers/promises';
 import { check, scenario } from '../scenario.ts';
 import type { Run } from '../trace.ts';

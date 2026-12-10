@@ -1,4 +1,3 @@
-// The route table's building blocks: one route's shape, and the schemas several areas' routes share.
 import { BotSchema, RoutineChainSchema, RoutineSchema, RoutineWatchSchema } from "../entities.ts";
 import { type Static, type TObject, type TProperties, type TSchema, Type } from "typebox";
 

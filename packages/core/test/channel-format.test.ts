@@ -1,4 +1,3 @@
-// Replies in chat apps: split in order without cutting a code block, link or word, with formatting each app shows.
 import { expect, it } from "vitest";
 import { splitMarkdown, toSlackMrkdwn, toTelegramHtml } from "../src/channels/format.ts";
 
@@ -11,7 +10,6 @@ it("splits long replies in order at paragraph breaks, never inside a link or wor
 	expect(pieces.length).toBeGreaterThan(1);
 	for (const piece of pieces) expect(piece.length).toBeLessThanOrEqual(1_000);
 	expect(pieces.join("\n\n")).toBe(paragraphs.join("\n\n"));
-	// One long paragraph: cut at spaces, links whole.
 	const long = Array.from(
 		{ length: 80 },
 		(_, i) => `see [link number ${i}](https://example.com/a/very/long/path/${i})`,
@@ -45,6 +43,5 @@ it("turns Markdown into Slack mrkdwn", () => {
 	expect(toSlackMrkdwn("**Bold**, *it*, ~~gone~~, [docs](https://x.dev) and `x*y` & <tag>")).toBe(
 		"*Bold*, _it_, ~gone~, <https://x.dev|docs> and `x*y` &amp; &lt;tag&gt;",
 	);
-	// Headings are bold, not italic, also when the heading itself was written bold.
 	expect(toSlackMrkdwn("### 1. Choose a spot\n## **Water**\ntext")).toBe("*1. Choose a spot*\n*Water*\ntext");
 });

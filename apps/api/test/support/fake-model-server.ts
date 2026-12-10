@@ -1,24 +1,3 @@
-// An OpenAI-compatible chat-completions server with scripted replies, for running the real Worker in the browser tests
-// without billing a provider. Replies stream as server-sent events; words stream WORD_MS apart.
-//
-// POST /__script scripts what comes next: { forBot: { [botName]: Reply[] } } the next replies of one bot, known by the
-// "You are <name>" line of its prompt { replies: Reply[] } the next replies of any request { byBot: { [botName]: string
-// } } what a bot answers whenever nothing else is scripted { forText: { [text]: string } } the answer, once, to the
-// request whose latest user message holds <text> { passInGroups: string[] } bots that pass on their group turns {
-// finishFor: { [text]: string } } the finish check's answer, once, for the run whose request holds <text>; unscripted
-// it answers done. Its requests are listed at GET /__finish, not /__requests. { memoryFor: { [text]: string } } the
-// notes-after-a-run helper's answer for the run whose transcript has <text>, once (another bot's late helper call never
-// takes it) { routeFor: { [text]: string } } the router's pick (a bot's name, confident) for the message holding
-// <text>, once; unscripted it answers that it is unsure. Its requests are listed at GET /__routes, not /__requests. A
-// Reply is text, { tool, args, say? } for a tool call (with words said before it), or { calls: [{ tool, args }, ...] }
-// for calls side by side, or { error, status } for a refused request, or { text, delayMs } for a slow answer (delayMs
-// on a tool reply slows the call); an argument "{{last.<field>}}" takes that field of the previous tool result (JSON).
-// With nothing scripted the server answers "You said: <message>" (its first 300 characters: a compaction request
-// carries a whole transcript). GET /__echo answers with the request's own headers (a service that reflects what it was
-// sent). GET /__seen?text=<t> counts the requests whose body held <t>. GET /__requests lists what each request asked
-// (bot, last user text, the last few messages, tool result, tools offered) and when it ran, for tests to check. The
-// bots' memory helper (notes after a run, the daily tidy, recall's pick) answers from its own scripts, `memoryFor`, and
-// "[]" when none matches, so the call a bot makes after each run never takes a reply a test scripted for its chat.
 import { createServer, type IncomingMessage, type Server } from "node:http";
 
 export const FAKE_MODELS = ["fake-model", "fake-fast"];
@@ -39,7 +18,6 @@ type Message = { role: string; content?: string | { type: string; text?: string 
 const textOf = (message: Message | undefined) =>
 	typeof message?.content === "string" ? message.content : (message?.content ?? []).map((part) => part.text ?? "").join("");
 
-/** Arguments with "{{last.<field>}}" replaced by that field of the previous tool result. */
 function fill(args: Record<string, unknown>, previous: Message | undefined): Record<string, unknown> {
 	let result: Record<string, unknown> = {};
 	try {
@@ -67,16 +45,12 @@ export async function startFakeModelServer(port = 0): Promise<{ url: string; ser
 	const byBot = new Map<string, string>();
 	const forText = new Map<string, string>();
 	const passing = new Set<string>();
-	// The finish check's answers, by text of the request it checks, and what each check was asked.
 	const finishFor = new Map<string, string>();
 	const finishChecks: { input: string; answer: string }[] = [];
-	// The router's picks, by text of the message it routes, and what each routing was asked.
 	const routeFor = new Map<string, string>();
-	/** Quick updates' writer, by bot name: its scripted lines in turn, else SKIP (so no other test sees an update). */
 	const beatsFor = new Map<string, string[]>();
 	const beatPrompts: { bot: string; prompt: string }[] = [];
 	const routes: { system: string; user: string; answer: string }[] = [];
-	/** Every chat request's body, as sent. */
 	const bodies: string[] = [];
 	const requests: { bot?: string; model: string; user: string; recent: string; system: string; tool?: string; tools: string[]; toolBytes: number; start: number; end?: number }[] = [];
 	const server = createServer(async (request, response) => {
@@ -120,7 +94,6 @@ export async function startFakeModelServer(port = 0): Promise<{ url: string; ser
 		const lastUser = [...body.messages].reverse().find((message) => message.role === "user");
 		const last = body.messages.at(-1);
 		const system = body.messages.filter((message) => message.role === "system" || message.role === "developer").map(textOf).join("\n");
-		// The finish check: answered from its scripts (done unless scripted), and kept apart from the bots' requests.
 		if (system.startsWith("You check whether an assistant finished")) {
 			const input = textOf(lastUser);
 			const key = [...finishFor.keys()].find((text) => input.includes(text));
@@ -136,7 +109,6 @@ export async function startFakeModelServer(port = 0): Promise<{ url: string; ser
 			}
 			return json(200, { id: `chatcmpl-${Date.now()}`, object: "chat.completion", model: body.model, choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: answer } }], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 } });
 		}
-		// Quick updates' writer: its scripted line for the bot, else SKIP; kept apart from the bots' requests.
 		if (system.startsWith("You write one short chat message for")) {
 			const name = /^You write one short chat message for (.+?)\. /.exec(system)?.[1] ?? "";
 			beatPrompts.push({ bot: name, prompt: system });
@@ -150,7 +122,6 @@ export async function startFakeModelServer(port = 0): Promise<{ url: string; ser
 			}
 			return json(200, { id: `chatcmpl-${Date.now()}`, object: "chat.completion", model: body.model, choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: answer } }], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 } });
 		}
-		// The router of chats shared by the bots: its scripted pick, else unsure; kept apart from the bots' requests.
 		if (system.startsWith("You route the owner's message")) {
 			const input = textOf(lastUser);
 			const key = [...routeFor.keys()].find((text) => input.includes(text));
@@ -174,9 +145,6 @@ export async function startFakeModelServer(port = 0): Promise<{ url: string; ser
 		const inGroup = system.includes("You are in the group chat");
 		let reply: Reply;
 		const helper = /^(You keep a bot's long-term notes|You tidy a bot's notes|Pick the notes)/.test(system);
-		// Scripted memory replies are the after-run extraction's, for the run whose transcript has their text: a recall or
-		// tidy call, or another bot's extraction running late, never takes one.
-		// The skill preparer (a bot saving a skill), unless scripted: the draft back as it was.
 		const preparing = system.startsWith("You are the skill preparer") && !(bot && forBot.get(bot)?.length);
 		if (preparing) reply = (() => {
 				try {
@@ -197,20 +165,16 @@ export async function startFakeModelServer(port = 0): Promise<{ url: string; ser
 		else reply = scripted.shift() ?? (bot && byBot.has(bot) ? byBot.get(bot)! : `You said: ${textOf(lastUser).slice(0, 300)}`);
 		const id = `chatcmpl-${Date.now()}`;
 		const usage = { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 };
-		// A provider that refuses the request (a bad key, say): its error as an HTTP answer.
 		if (typeof reply !== "string" && "error" in reply) return json(reply.status ?? 401, { error: { message: reply.error } });
-		// A model that takes its time: the text after the delay (a client that gives up first closes the request).
 		if (typeof reply !== "string" && "text" in reply) {
 			const { text, delayMs } = reply;
 			await new Promise((resolve) => setTimeout(resolve, delayMs));
 			reply = text;
 		}
-		// A slow call: the call after the delay.
 		if (typeof reply !== "string" && "tool" in reply && reply.delayMs)
 			await new Promise((resolve) => setTimeout(resolve, reply.delayMs));
 		if (typeof reply !== "string") {
 			const previous = [...body.messages].reverse().find((message) => message.role === "tool");
-			// Words said before the calls (progress), when the script gives them.
 			const say = "say" in reply ? reply.say : undefined;
 			const calls = ("calls" in reply ? reply.calls : [reply]).map((one) => ({ id: `call_${Math.random().toString(36).slice(2, 10)}`, type: "function", function: { name: one.tool, arguments: JSON.stringify(fill(one.args, previous)) } }));
 			if (!body.stream)
@@ -226,7 +190,6 @@ export async function startFakeModelServer(port = 0): Promise<{ url: string; ser
 			return json(200, { id, object: "chat.completion", model: body.model, choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: reply } }], usage });
 		response.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
 		const send = (chunk: unknown) => response.write(`data: ${JSON.stringify(chunk)}\n\n`);
-		// Small chunks, so the client sees the reply stream in.
 		for (const word of reply.split(/(?<=\s)/)) {
 			send({ id, object: "chat.completion.chunk", model: body.model, choices: [{ index: 0, delta: { content: word }, finish_reason: null }] });
 			await new Promise((resolve) => setTimeout(resolve, WORD_MS));
@@ -239,13 +202,11 @@ export async function startFakeModelServer(port = 0): Promise<{ url: string; ser
 	return { url: `http://127.0.0.1:${bound}/v1`, server, close: () => new Promise<void>((resolve) => server.close(() => resolve())) };
 }
 
-// Run directly: `bun test/fake-model-server.ts [port]` serves until stopped.
 if (import.meta.main) {
 	const running = await startFakeModelServer(Number(process.argv[2] ?? 0));
 	console.log(`fake model server at ${running.url}`);
 }
 
-/** The size of the tool definitions a request carried (name, description, parameters): what every request pays for. */
 function toolBytes(tools: readonly { function?: { name?: string; description?: string; parameters?: unknown } }[]): number {
 	const definitions = tools.map((tool) => ({ name: tool.function?.name, description: tool.function?.description, parameters: tool.function?.parameters }));
 	return new TextEncoder().encode(JSON.stringify(definitions)).length;

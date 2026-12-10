@@ -1,10 +1,7 @@
-// The `Database` port of bots-ports over a pg pool: each call runs in one row-level-security scope (an account's
-// transaction, or the audited system scope), so bots-core's topics receive a scoped `Sql` and never pick their scope.
 import type { Database as ScopedDatabase, Sql } from "@bots/ports";
 import type pg from "pg";
 import { asSystem, inAccount, type ScopedClient } from "./scope.ts";
 
-/** The port over `pool`. */
 export function scopedDatabase(pool: pg.Pool): ScopedDatabase {
 	return {
 		account: (accountId, work) => inAccount(pool, accountId, (client) => work(sqlOf(client))),

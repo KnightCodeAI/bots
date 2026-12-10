@@ -1,26 +1,16 @@
-// What automatic preparation reads (observation providers and their sources): each provider offers
-// sources, each source returns only the owner's records, each with an id, a version and data, and only reads. Records
-// are outside data: secret fields are dropped, known secrets redacted and every payload bounded before any model sees
-// them. A source with `tools` is an app read through its own read-only tools rather than by record ids.
 import { redactSecrets } from "../memory/redact.ts";
 
-/** One source a provider offers. */
 export interface ObservationSource {
 	id: string;
 	label: string;
 	description: string;
-	/** Changes when the source's connection changes (a reconnect): evidence from another revision no longer counts. */
 	revision: string;
 	readable: boolean;
-	/** How often its change token is checked; 30 minutes by default. */
 	pollIntervalMs?: number;
-	/** Changes whenever the source's records may have: an unchanged token costs no model call. */
 	changeToken?: string;
-	/** Read through the app's own read-only tools: a query finds them, a tool call reads. */
 	tools?: boolean;
 }
 
-/** One read of a source: recent records (a page), exact ids, a tool search or a tool call. */
 export interface ObservationQuery {
 	revision?: string;
 	ids?: string[];
@@ -32,7 +22,6 @@ export interface ObservationQuery {
 	args?: Record<string, unknown>;
 }
 
-/** One record as the source has it now. */
 export interface ObservationRecord {
 	id: string;
 	version: string;
@@ -42,24 +31,19 @@ export interface ObservationRecord {
 	data: Record<string, unknown>;
 }
 
-/** A page of records, with the cursor of the next page when there is one. */
 export interface ObservationBatch {
 	records: ObservationRecord[];
 	nextCursor?: string;
 }
 
-/** A source of records. */
 export interface ObservationProvider {
-	/** A short id without ":"; a source's full id is `<provider>:<source>`. */
 	id: string;
 	sources(options: { tokens: boolean }): Promise<ObservationSource[]>;
 	read(sourceId: string, query: ObservationQuery, signal: AbortSignal): Promise<ObservationBatch>;
 }
 
-/** A saved page cursor the source no longer accepts: the scan starts again. */
 export class ObservationCursorExpired extends Error {}
 
-/** A read that failed with the service's own status (a rate limit, an outage): its state stays unknown. */
 export class SourceReadFailed extends Error {
 	readonly status: number;
 	constructor(status: number, message: string) {
@@ -68,7 +52,6 @@ export class SourceReadFailed extends Error {
 	}
 }
 
-/** The sources and reads of every provider, sanitised. */
 export interface Observations {
 	sources(options?: { tokens: boolean }): Promise<ObservationSource[]>;
 	read(
@@ -81,7 +64,6 @@ const MAX_RECORDS = 20;
 const SECRET_KEY =
 	/^(?:password|passcode|pin|secret|client_secret|token|access_token|refresh_token|id_token|api_?key|authorization|cookie|set-cookie|private_key|otp|cvv|cvc)$/i;
 
-/** One catalog and one read path over `providers`. */
 export function observations(providers: readonly ObservationProvider[]): Observations {
 	const byId = new Map(providers.map((provider) => [provider.id, provider]));
 	async function sources(options = { tokens: false }): Promise<ObservationSource[]> {
@@ -126,7 +108,6 @@ export function observations(providers: readonly ObservationProvider[]): Observa
 		);
 		signal.throwIfAborted();
 		const result = sanitize(batch);
-		// The connection may have changed while the provider answered: what it read then is not this revision's.
 		if (
 			!(await sources()).some(
 				(current) => current.id === source.id && current.readable && current.revision === source.revision,
@@ -138,7 +119,6 @@ export function observations(providers: readonly ObservationProvider[]): Observa
 	return { sources, read };
 }
 
-/** Trust boundary (provider output): bounded records, no secret fields, known secrets redacted, safe identifiers. */
 export function sanitize(batch: ObservationBatch): ObservationBatch {
 	if (!Array.isArray(batch.records) || batch.records.length > MAX_RECORDS)
 		throw new Error("The source returned an invalid observation batch.");
@@ -156,14 +136,12 @@ export function sanitize(batch: ObservationBatch): ObservationBatch {
 	};
 }
 
-/** An identifier a source returned, refused when it carries a secret. */
 function identifier(value: string): string {
 	if (typeof value !== "string" || !value || redactSecrets(value) !== value)
 		throw new Error("A source returned a private identifier.");
 	return value;
 }
 
-/** The value without secret fields, its strings redacted and cut at 64,000 characters. */
 function clean(value: unknown, depth = 0): unknown {
 	if (typeof value === "string") return redactSecrets(value.slice(0, 64_000));
 	if (value === null || typeof value !== "object" || depth > 12) return typeof value === "object" ? null : value;
@@ -175,7 +153,6 @@ function clean(value: unknown, depth = 0): unknown {
 	);
 }
 
-/** A record's data within `budget` characters of JSON: what does not fit is marked truncated. */
 function bounded(data: Record<string, unknown>, budget: number): Record<string, unknown> {
 	const json = JSON.stringify(data);
 	if (json.length <= budget) return data;

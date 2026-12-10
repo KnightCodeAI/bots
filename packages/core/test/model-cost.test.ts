@@ -1,4 +1,3 @@
-// What a model change costs: the bot's last 30 days of model use, repriced at the new model's prices per million tokens.
 import { describe, expect, it } from "vitest";
 import { modelCostNote } from "../src/bots/index.ts";
 

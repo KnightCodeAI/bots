@@ -1,5 +1,3 @@
-// A browser's push subscription for tests: its keys, and the decryption of what a push service would deliver to it
-// (RFC 8291's aes128gcm), so a test reads each push's payload as the device would.
 import { expect } from "vitest";
 
 export interface PushSubscriber {
@@ -8,7 +6,6 @@ export interface PushSubscriber {
 	decrypt(body: Uint8Array): Promise<unknown>;
 }
 
-/** A fresh subscription's keys. */
 export async function pushSubscriber(): Promise<PushSubscriber> {
 	const keys = (await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"])) as CryptoKeyPair;
 	const publicRaw = new Uint8Array((await crypto.subtle.exportKey("raw", keys.publicKey)) as ArrayBuffer);

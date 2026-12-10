@@ -1,5 +1,3 @@
-// OpenAPI servers: an OpenAPI 3 document read into tools (one per operationId, references inlined, reads and writes
-// told apart), and a call's request built from a tool's arguments.
 import { describe, expect, it } from "vitest";
 import { importOpenApi, openApiRequest } from "../src/connectors/openapi.ts";
 
@@ -49,13 +47,11 @@ describe("reading a document", () => {
 		]);
 		const get = tools[0]!;
 		expect(get.description).toBe("GET /pets/{petId}: One pet");
-		// The path item's parameter is shared; header parameters are left out.
 		expect(get.inputSchema).toEqual({
 			type: "object",
 			properties: { petId: { type: "string" }, fields: { type: "array", items: { type: "string" } } },
 			required: ["petId"],
 		});
-		// References are inlined, nested ones too.
 		expect(tools[2]!.inputSchema).toMatchObject({
 			properties: { body: { properties: { owner: { properties: { email: { type: "string" } } } } } },
 			required: ["body"],
@@ -69,7 +65,6 @@ describe("reading a document", () => {
 			/operationId/,
 		);
 		const looping = { ...DOC, components: { schemas: { Pet: { $ref: "#/components/schemas/Pet" } } } };
-		// A reference to itself stops at the depth limit instead of looping.
 		expect(importOpenApi(looping, "https://api.example.com/").tools).toHaveLength(3);
 	});
 });

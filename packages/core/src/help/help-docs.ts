@@ -1,4 +1,3 @@
-// The bundled help documents the help tool answers from. They are strings so every runtime and bundler reads them.
 import type { HelpDocs } from "./help-tool.ts";
 
 export const HELP_DOCS: HelpDocs = {

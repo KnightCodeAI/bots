@@ -1,7 +1,3 @@
-// Catch-up: when the user returns after at least 4 hours with no activity in any app, the first screen shows "While you
-// were away": what finished, what waits and what failed across all bots, each linking to its place. The user's helper
-// model writes it, and only when something happened: with nothing to say, no model is called.
-
 export const AWAY_MS = 4 * 60 * 60_000;
 
 export interface AwayEvents {
@@ -22,7 +18,6 @@ export async function catchUp(input: {
 	lastActivityAt: number;
 	now?: number;
 	events: AwayEvents;
-	/** A one-shot call to the owner's helper model: system and user text in, text out. */
 	helper: (system: string, user: string) => Promise<string>;
 }): Promise<CatchUpSummary | undefined> {
 	const now = input.now ?? Date.now();

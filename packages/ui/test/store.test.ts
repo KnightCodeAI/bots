@@ -1,4 +1,3 @@
-// The store keeps a bot's file list current: a file the bot makes arrives as bot activity, not as a file event.
 import { ApiError, type ApiClient, type ServerEvent } from "@bots/protocol";
 import { expect, it, vi } from "vitest";
 import type { ThreadSocket } from "../src/client/socket.ts";
@@ -17,7 +16,6 @@ it("reloads a loaded file list when its bot has new activity", async () => {
 	expect(loads).toBe(1);
 	emit({ kind: "bot-activity", botId: "b1", preview: "hello.txt", at: 1 } as ServerEvent);
 	expect(loads).toBe(2);
-	// Another bot's activity leaves this list alone, and a list nobody loaded is not fetched.
 	emit({ kind: "bot-activity", botId: "b2", preview: "x", at: 2 } as ServerEvent);
 	expect(loads).toBe(2);
 });
@@ -82,7 +80,6 @@ it("reads every loaded screen again after a reconnect, except what never changes
 	for (const key of ["board", "routines:all", "usage", "link:https://example.com", "file:f1"])
 		store.read(key, async () => void loads.push(key));
 	loads.length = 0;
-	// The first ready is the first connection: nothing was missed.
 	ready(false);
 	expect(loads).toEqual([]);
 	ready(true);

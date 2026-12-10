@@ -1,23 +1,9 @@
-// What a coding run executes on the bot's computer, as the bot's own OS user: a bash script that installs a pinned Node
-// and KnightCode when they are missing, clones the repository with a token limited to it, runs KnightCode headless with
-// the cloud sign-in extension, commits as the bot, pushes the branch, and reports back. Every input arrives in the
-// environment; nothing secret is written into the repository, and the access token file is removed at the end.
-
-/** Pinned so every run is the same program; moved deliberately. */
 export const CLI_VERSION = "0.23.10";
 /** Ubuntu 24.04's Node (18) is too old for the CLI (22.19 or later). */
 export const NODE_VERSION = "24.22.1";
 export const NODE_SHA256 = "6c172a9ab6718f7b801fb5a7bd486af2ee5e32758086a04b84fcce2aa77095e6";
-/** How long KnightCode may work before the run is stopped. */
 export const CLI_TIMEOUT_SECONDS = 90 * 60;
 
-/**
- * The CLI extension for cloud runs. For each provider the run may use it registers that built-in provider again with
- * one change: refreshing the sign-in asks KnightCode Bots for a fresh access token instead of using a refresh token,
- * which never leaves the server. Request headers still come from the provider's own `toAuth`, so a subscription
- * sign-in works exactly as it does on the owner's machine. However many runs use one sign-in, the server refreshes it
- * once, under its lock.
- */
 export const CLOUD_AUTH_EXTENSION = [
 	"// KnightCode Bots: sign-ins for cloud coding runs. Written by the server for this run; removed with it.",
 	'import { builtinProviders } from "@knightcode/ai/providers/all";',
@@ -61,7 +47,6 @@ export const CLOUD_AUTH_EXTENSION = [
 	"",
 ].join("\n");
 
-/** What KnightCode is told about working unattended for a bot. */
 export function runRules(input: { botName: string; branch: string }): string {
 	return [
 		`You are working unattended on ${input.botName}'s cloud computer, for its owner. Nobody can answer questions during this run.`,
@@ -72,7 +57,6 @@ export function runRules(input: { botName: string; branch: string }): string {
 	].join("\n");
 }
 
-/** The bash script. Bash's own `${...}` is escaped here as `\${...}`; there are no backslashes in it. */
 export const RUN_SCRIPT = `set -uo pipefail
 umask 077
 KC_HOME="$HOME/.knightcode-cloud"
@@ -193,7 +177,6 @@ git_auth push --quiet origin "HEAD:refs/heads/$KC_BRANCH" || fail "Could not pus
 report pushed "$RUN/reply.txt" "" "$(git log --reverse --format=%s "$start..HEAD" | head -n 1)"
 `;
 
-/** A branch name from the task: readable, and unique to the run. */
 export function branchFor(task: string, runId: string): string {
 	const words = task
 		.toLowerCase()
@@ -204,7 +187,6 @@ export function branchFor(task: string, runId: string): string {
 	return `knightcode/${words || "change"}-${runId.slice(-6)}`;
 }
 
-/** The commit and pull-request title: the task's first line, kept short. */
 export function titleFor(task: string): string {
 	const line = task.split("\n")[0]!.trim().replace(/\s+/g, " ");
 	return line.length > 72 ? `${line.slice(0, 71)}…` : line || "Change by KnightCode";

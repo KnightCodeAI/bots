@@ -1,5 +1,3 @@
-// A routine the bot just scheduled, shown where it was asked for: its name and live state, with Edit (the routine's
-// editor), Pause or Resume, and Undo (removes it). The state is the routines list's, so a change anywhere shows here.
 import type { Card } from "@bots/protocol";
 import { useState } from "react";
 import { CalendarClock } from "../../primitives/icons/index.ts";
@@ -16,7 +14,6 @@ export function RoutineCard({ card }: { card: Extract<Card, { type: "routine" }>
 	const bot = useBot(card.botId);
 	const key = `routines:${card.botId}`;
 	const { data } = useResource(key, (api) => api.listRoutines({ botId: card.botId }));
-	// The list may have been read before the bot made this routine: read it again once, and only then call it removed.
 	const fresh =
 		usePromise(
 			(signal) =>

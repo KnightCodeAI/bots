@@ -1,6 +1,3 @@
-// browser_run in a real QuickJS sandbox: a program's page calls go through the bot's own tools (so their checks apply),
-// a failed step throws where the program can catch it, a step that waits for the owner stops the program and ends the
-// turn, the step limit holds, and the program reaches nothing but its page object.
 import { loadQuickJSWasm } from "@knightcode/codemode";
 import { InlineCodemodeSandbox } from "@knightcode/codemode/portable";
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
@@ -12,7 +9,6 @@ import { BROWSER_RUN_STEPS, browserRunTool, findRef } from "../src/computers/bro
 const PAGE =
 	'URL: https://shop.example/\nTitle: Shop\nElements:\n[11] searchbox "Search products"\n[12] button "Search"';
 
-/** Stand-ins for the bot's browser tools, recording each call. */
 function tools(
 	answer: (
 		name: string,

@@ -1,8 +1,3 @@
-// Markdown is where agents put what they could not make the code say: plans, summaries, notes beside the code. Nothing
-// reads those files again, and they go stale. Markdown belongs in docs/ (help pages and records) and .agents/skills/
-// (procedures an agent loads when it needs them); anything else is one of the files listed here.
-// The index is read, so a file is caught once it is staged (pre-commit) and on every commit (CI).
-// Usage: node scripts/checks/markdown-files.ts
 import { execFileSync } from "node:child_process";
 
 const FOLDERS = ["docs/", ".agents/skills/", ".claude/skills/"];

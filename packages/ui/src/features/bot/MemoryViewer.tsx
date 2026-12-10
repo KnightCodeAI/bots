@@ -1,6 +1,3 @@
-// What a bot remembers: its notes (read, download, delete, share with all bots), its open work, and the facts every
-// bot shares. Notes older than a day show their age, since they may be out of date. Notes the bot let go (forgotten,
-// merged, contradicted, duplicated or past their last day) are listed apart, to bring back or delete for good.
 import type { Bot, Note } from "@bots/protocol";
 import { Download, Trash2 } from "../../primitives/icons/index.ts";
 import { useState } from "react";
@@ -13,7 +10,6 @@ import { Checkbox } from "../../primitives/Checkbox.tsx";
 
 const DAY = 86_400_000;
 
-/** "47 days ago" for notes older than a day, else undefined. */
 export function noteAge(updatedAt: number, now = Date.now()): string | undefined {
 	const days = Math.floor((now - updatedAt) / DAY);
 	if (days < 1) return undefined;
@@ -28,14 +24,11 @@ const LET_GO: Record<NonNullable<Note["letGo"]>["reason"], string> = {
 	ended: "Past its last day",
 };
 
-/** Why a note was let go, and until when it can be brought back. */
 export function letGoLine(letGo: NonNullable<Note["letGo"]>, now = Date.now()): string {
 	const left = Math.max(0, Math.ceil((letGo.at + 30 * DAY - now) / DAY));
 	return `${LET_GO[letGo.reason]} · deleted in ${left === 1 ? "1 day" : `${left} days`}`;
 }
 
-/** The memory panel in a bot's details pane. */
-/** In a sheet over the chat; `onClose` when it closes. */
 export function MemoryViewer({ bot, onClose }: { bot: Bot; onClose: () => void }) {
 	const store = useStore();
 	const toast = useToast();
@@ -48,7 +41,6 @@ export function MemoryViewer({ bot, onClose }: { bot: Bot; onClose: () => void }
 	} = useResource("memory:shared", (api) => api.getSharedMemory({}));
 	const [chosen, setChosen] = useState<string[]>([]);
 	const [open, setOpen] = useState<string>();
-	// Notes waiting for the owner's OK come first; notes let go are listed apart.
 	const notes = [...(data?.notes ?? [])]
 		.filter((note) => !note.letGo)
 		.sort((a, b) => Number(b.pending ?? false) - Number(a.pending ?? false));

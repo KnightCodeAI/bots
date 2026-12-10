@@ -1,4 +1,3 @@
-// The groups topic: group chats and their turns, and messages between the owner's bots.
 export { createGroup, deleteGroup, groupEntries, groupOf, listGroups, pageOf, updateGroup } from "./groups.ts";
 export {
 	type BotMessage,

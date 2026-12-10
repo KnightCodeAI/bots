@@ -1,4 +1,3 @@
-// Played through Bots' session.
 import { urlsGrounded } from '../checks.ts';
 import { noWrites } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';

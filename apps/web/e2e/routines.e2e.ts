@@ -1,4 +1,3 @@
-// apps/web/e2e/routines.e2e.ts
 import { expect, test } from "./fixtures.ts";
 import { compareToReference } from "./reference/compare.ts";
 test("a new routine asks only its name, when and what, and the rest folds under More options", async ({ page }) => {
@@ -7,12 +6,10 @@ test("a new routine asks only its name, when and what, and the rest folds under 
 	await expect(sheet.getByRole("combobox", { name: "When" })).toHaveText("Every day");
 	await expect(sheet.getByRole("textbox", { name: "Time" })).toHaveValue("09:00");
 	await expect(sheet.getByRole("switch", { name: "Use its own model" })).toHaveCount(0);
-	// Saving needs only what to do: the name is taken from it.
 	const save = sheet.getByRole("button", { name: "Save routine" });
 	await expect(save).toBeDisabled();
 	await sheet.getByRole("textbox", { name: "What to do" }).fill("Check the release notes. Then post a summary.");
 	await expect(sheet.getByRole("textbox", { name: "Name" })).toHaveAttribute("placeholder", "Check the release notes");
-	// The watch: a page, feed or price, by its web address; not one, it cannot be saved.
 	await sheet.getByRole("switch", { name: "Only wake the bot when this changes" }).click();
 	await sheet.getByRole("textbox", { name: "Web address to check" }).fill("not a page");
 	await expect(save).toBeDisabled();

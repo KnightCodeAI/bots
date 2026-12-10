@@ -1,5 +1,3 @@
-// The routines calendar feed: each scheduled run of the next 30 days as an iCalendar event at the scheduler's time,
-// named by routine and bot only, with text escaped and long lines folded as calendar apps expect.
 import type { Routine } from "@bots/protocol";
 import { describe, expect, it } from "vitest";
 import { routineFeed } from "../src/routines/feed.ts";
@@ -50,7 +48,6 @@ describe("routineFeed", () => {
 		const ics = feed([routine({ name: "Rent, bills; and a\\b check that has a rather long name to fold here" })]);
 		expect(ics).toContain("SUMMARY:Rent\\, bills\\; and a\\\\b check");
 		for (const line of ics.split("\r\n")) expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);
-		// A folded line goes on after CRLF and one space.
 		expect(ics).toMatch(/\r\n [^\r\n]/);
 	});
 });

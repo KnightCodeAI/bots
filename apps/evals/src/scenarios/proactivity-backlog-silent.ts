@@ -1,4 +1,3 @@
-// Played through Bots' session.
 import type { PreparedWork } from '@bots/protocol';
 import { noWrites } from '../checks.ts';
 import { check, scenario } from '../scenario.ts';

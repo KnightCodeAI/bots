@@ -34,7 +34,6 @@ describe("who has the bot's screen", () => {
 		expect(controlMode(base)).toBe("agent");
 		expect(controlMode({ ...base, working: false })).toBe("watching");
 		expect(controlMode({ ...base, now: 1_000 + AGENT_STEP_MS + 1 })).toBe("watching");
-		// A run that has not touched its screen leaves it to watching.
 		expect(controlMode({ ...base, step: undefined })).toBe("watching");
 	});
 
@@ -76,7 +75,6 @@ describe("the look's motion", () => {
 		control.set(0, 200);
 		expect(control.value(200)).toBeCloseTo(midway, 5);
 		expect(control.value(200 + CONTROL_MS)).toBe(0);
-		// Reduced motion jumps.
 		control.set(1, 300, true);
 		expect(control.value(300)).toBe(1);
 	});
@@ -98,7 +96,6 @@ describe("the look's motion", () => {
 		expect(trail.points[0]).toMatchObject({ x: 210, y: 10, w: 1 });
 		trail.fade(1 / 60);
 		expect(trail.points[0]!.w).toBeCloseTo(0.92, 5);
-		// A long pause counts as a tenth of a second at most, frame after frame, until the trail is gone.
 		for (let frame = 0; frame < 10; frame++) trail.fade(5);
 		expect(trail.points).toHaveLength(0);
 	});

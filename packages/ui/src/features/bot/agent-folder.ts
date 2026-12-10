@@ -1,7 +1,3 @@
-// Import from another agent app's folder (OpenClaw, Hermes) or a zip of it, read on this device: nothing is uploaded
-// until the owner has reviewed the preview and pressed Create. Only the files named here are opened; settings and
-// secret files (.env, auth and config files, keys) are never read. The result is a recipe for the existing preview.
-// A skill's folder comes with it: the files beside its SKILL.md (not hidden, not secret-looking) go into the recipe.
 import type { Recipe } from "@bots/protocol";
 import { frontmatter, isSkillFile, SKILL_FILE_MAX, skillRoots, skillsFromFiles } from "../../shared/skill-files.ts";
 
@@ -15,7 +11,6 @@ const base = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 const INSTRUCTION_FILES = ["IDENTITY.md", "SOUL.md", "AGENTS.md", "TOOLS.md"];
 const MEMORY_FILES = ["USER.md", "MEMORY.md"];
 
-/** Whether `path` (forward slashes) is one of the files an import reads. */
 export function wanted(path: string): boolean {
 	const name = base(path);
 	if (path.split("/").some((part) => part === "node_modules" || part === ".git")) return false;
@@ -26,13 +21,10 @@ export function wanted(path: string): boolean {
 
 export interface FolderImport {
 	recipe: Recipe;
-	/** Which app the folder looks like it came from. */
 	source: "OpenClaw" | "Hermes" | "another app";
-	/** What the owner should check or finish after creating the bot. */
 	checklist: string[];
 }
 
-/** The shortest path ending in `name`: the top-level one when a folder holds several (profiles, other agents). */
 function find(files: Map<string, string>, name: string): string | undefined {
 	const paths = [...files.keys()]
 		.filter((path) => base(path) === name && !/(^|\/)skills\//.test(path))
@@ -41,13 +33,8 @@ function find(files: Map<string, string>, name: string): string | undefined {
 	return text || undefined;
 }
 
-/** `key: value` fields between the leading `---` marks (block scalars too), and the text after them. */
 export { frontmatter };
 
-/**
- * One memory file as separate facts: Hermes separates entries with a line holding "§"; otherwise each list item is a
- * fact (with its heading for context), and loose paragraphs are facts of their own.
- */
 export function memoryEntries(text: string): string[] {
 	const clean = (entry: string) => entry.replace(/\s+/g, " ").trim().slice(0, ENTRY_MAX);
 	if (/^\s*§\s*$/m.test(text))
@@ -67,7 +54,6 @@ export function memoryEntries(text: string): string[] {
 		const item = /^\s{0,3}[-*+]\s+(.*)$/.exec(line);
 		if (title) {
 			close();
-			// The file's own title ("# MEMORY.md", "# User") says nothing about a fact.
 			heading = /^#\s/.test(line) ? "" : title[1]!.trim().replace(/:$/, "");
 		} else if (item) {
 			close();
@@ -82,7 +68,6 @@ export function memoryEntries(text: string): string[] {
 type Job = Record<string, unknown>;
 const text = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : undefined);
 
-/** A cron job's schedule in words, whatever shape the app wrote it in. */
 function scheduleWords(job: Job): string {
 	const schedule = job.schedule ?? job.cron ?? job.when;
 	if (typeof schedule === "string") return `Schedule: ${schedule}`;
@@ -144,10 +129,6 @@ function routinesFrom(raw: string): Recipe["routines"] {
 	return out;
 }
 
-/**
- * A recipe from the folder's files (`files`: path to text, only `wanted` paths; `paths`: every path, for telling the
- * app; `skillFiles`: the bytes of the files inside skill folders, which come with their skills).
- */
 export function recipeFromFiles(
 	files: Map<string, string>,
 	paths: readonly string[] = [...files.keys()],
@@ -166,7 +147,6 @@ export function recipeFromFiles(
 	const named = identity
 		? /^\s*[-*]?\s*\**Name:?\**:?\s*(.+)$/im.exec(identity)?.[1]?.replace(/[*_`]/g, "").trim()
 		: undefined;
-	// An unfilled template line ("(pick something you like)") is not a name.
 	const name = (named && !/^[([_]/.test(named) ? named : folderName.replace(/^\./, "") || "Imported bot").slice(0, 60);
 	const sections = INSTRUCTION_FILES.flatMap((file) => {
 		const content = find(files, file);
@@ -190,7 +170,6 @@ export function recipeFromFiles(
 	const skillPaths = [...files.keys()].filter((path) => base(path) === "SKILL.md").sort();
 	const skills: Recipe["skills"] = [];
 	const seen = new Set<string>();
-	// Each skill's folder as read: its other files, by the folder's path.
 	const folders = new Map(
 		skillsFromFiles(
 			new Map([
@@ -267,18 +246,14 @@ export function recipeFromFiles(
 	};
 }
 
-/** Whether anything an import can use was found. */
 export const isEmptyImport = (found: FolderImport) =>
 	!found.recipe.profile.description &&
 	found.recipe.memory.length === 0 &&
 	found.recipe.skills.length === 0 &&
 	found.recipe.routines.length === 0;
 
-// ─── Reading a picked folder or zip ───────────────────────────────────────────
-
 const decoder = new TextDecoder();
 
-/** What a picked folder or zip gave: the wanted files as text, every path, its name, and the files of its skills. */
 export interface ReadAgent {
 	files: Map<string, string>;
 	paths: string[];
@@ -286,11 +261,9 @@ export interface ReadAgent {
 	skillFiles: Map<string, Uint8Array>;
 }
 
-/** Files read from all skill folders together, at most: a skill keeps 100 of 10 MB, and there are up to 100 skills. */
 const SKILL_READ_FILES_MAX = 1_000;
 const SKILL_READ_BYTES_MAX = 50 * 1024 * 1024;
 
-/** The wanted files of a folder picked with a directory input. */
 export async function readFolder(picked: readonly File[]): Promise<ReadAgent> {
 	const files = new Map<string, string>();
 	const skillFiles = new Map<string, Uint8Array>();
@@ -320,10 +293,6 @@ async function inflate(bytes: Uint8Array): Promise<Uint8Array> {
 	return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-/**
- * The wanted files of a zip, read from its directory at the end. Only stored and deflated entries, each at most 1 MB
- * unpacked (by the directory's own count, checked again after unpacking); encrypted and oversized entries are skipped.
- */
 export async function readZip(bytes: Uint8Array, zipName = ""): Promise<ReadAgent> {
 	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 	let end = -1;
@@ -338,7 +307,6 @@ export async function readZip(bytes: Uint8Array, zipName = ""): Promise<ReadAgen
 	const files = new Map<string, string>();
 	const skillFiles = new Map<string, Uint8Array>();
 	const paths: string[] = [];
-	// The directory first: which folders are skills is known only once every path is.
 	const entries: { path: string; flags: number; method: number; packed: number; size: number; local: number }[] = [];
 	for (let index = 0; index < count && at + 46 <= bytes.length && view.getUint32(at, true) === 0x02014b50; index++) {
 		const nameLength = view.getUint16(at + 28, true);

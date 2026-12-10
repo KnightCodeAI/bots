@@ -1,5 +1,3 @@
-// The public MCP registry for Add your own server: servers KnightCode can connect to (a streamable HTTP address over
-// https, with nothing of the owner's own to fill in), each once.
 import { expect, it } from "vitest";
 import { registrySearchUrl, registryServers } from "../src/connectors/registry.ts";
 

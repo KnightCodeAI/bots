@@ -1,4 +1,3 @@
-// An approval card reads what an action would write, field by field, never a secret or a before-and-after twice.
 import { expect, it } from "vitest";
 import { detailsOf } from "../src/approvals/approvals.ts";
 

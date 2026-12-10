@@ -1,4 +1,3 @@
-// packages/ui/test/avatar.test.ts
 import { AVATAR_SHAPES, type ComputerState, type ConversationView } from "@bots/protocol";
 import { expect, it } from "vitest";
 import { botState, computerState, threadState } from "../src/primitives/avatar/BotAvatar.tsx";
@@ -22,7 +21,6 @@ it("draws every avatar shape with its body and eyes", () => {
 		const svg = render(shape, "idle", 0.5);
 		expect(svg, shape).toMatch(/^<svg [^>]*viewBox="0 0 92 92"/);
 		expect(svg, shape).toMatch(/fill="#ff6700"/);
-		// Cut-out eyes: a mask (shapes) or even-odd holes in the body (the blob).
 		expect(svg, shape).toMatch(/-holes|fill-rule="evenodd"/);
 	}
 });
@@ -64,7 +62,6 @@ it("bridges into a state: waking from sleep, finishing work, calling for attenti
 	sequencer.setState("working");
 	expect(sequencer.state).toBe("waking");
 	run(2);
-	// Waking hands over to where the avatar was headed, not to waking's own idle.
 	expect(sequencer.state).toBe("working");
 	sequencer.setState("idle");
 	expect(sequencer.state).toBe("finished");
@@ -108,9 +105,7 @@ it("reads a bot, a thread and a computer as states", () => {
 	expect(threadState(view([user]))).toBe("thinking");
 	expect(threadState(view([user, reply]))).toBe("streaming");
 	expect(threadState(view([user, reply, question]))).toBe("waiting");
-	// A question the user moved past is no longer waited on.
 	expect(threadState(view([question, user], false))).toBeUndefined();
-	// In a group only a member's own entries count.
 	expect(threadState(view([user, { ...reply, botId: "b1" }]), "b1")).toBe("streaming");
 	expect(threadState(view([user, { ...reply, botId: "b1" }]), "b2")).toBeUndefined();
 

@@ -1,5 +1,3 @@
-// Traces the zero contour of a signed distance field: marching squares, refined against the field, then simplified.
-
 type Field = (x: number, y: number) => number;
 type Point = [number, number];
 
@@ -12,9 +10,7 @@ export interface Grid {
 }
 
 export interface Tolerance {
-	/** The furthest the outline may stray from the true contour. */
 	deviation: number;
-	/** The longest edge kept without a check. */
 	edge: number;
 }
 
@@ -31,7 +27,6 @@ interface Context {
 	reach: number;
 }
 
-/** The closed loops where `field` crosses zero, negative inside. */
 export function contours(field: Field, grid: Grid, tolerance: Tolerance): Point[][] {
 	const context: Context = {
 		field,
@@ -125,7 +120,6 @@ function march(context: Context, grid: Grid): Point[][] {
 	return loops;
 }
 
-/** Illinois false position for the zero between two samples, as a fraction of the way. */
 function findRoot(context: Context, ax: number, ay: number, fa: number, bx: number, by: number, fb: number): number {
 	let low = 0;
 	let lowValue = fa;
@@ -152,7 +146,6 @@ function findRoot(context: Context, ax: number, ay: number, fa: number, bx: numb
 	return t;
 }
 
-/** Adds points where the straight edges stray from the contour. */
 function refine(context: Context, loop: Point[]): Point[] {
 	const points: Point[] = [];
 	for (let i = 0; i < loop.length; i++) {
@@ -187,7 +180,6 @@ function subdivide(context: Context, a: Point, b: Point, depth: number, points: 
 	subdivide(context, hit, b, depth + 1, points);
 }
 
-/** From outside, a shorter path to the contour along the field's gradient when it points the same way. */
 function alongGradient(
 	context: Context,
 	x: number,
@@ -211,7 +203,6 @@ function alongGradient(
 	return along === null || along * (tx * nx + ty * ny) <= distance ? straight : [x + tx * along, y + ty * along];
 }
 
-/** Sphere-traces from (x, y) along a direction to the zero crossing. */
 function marchTo(context: Context, x: number, y: number, value: number, dx: number, dy: number): number | null {
 	if (value === 0) return 0;
 	let travelled = 0;
@@ -232,7 +223,6 @@ function marchTo(context: Context, x: number, y: number, value: number, dx: numb
 	return null;
 }
 
-/** Douglas-Peucker on a closed loop, split at its farthest pair. */
 function simplify(points: Point[], tolerance: Tolerance): Point[] {
 	const count = points.length;
 	if (count < 4) return points;

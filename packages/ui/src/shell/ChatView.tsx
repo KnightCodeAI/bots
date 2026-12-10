@@ -1,4 +1,3 @@
-// A bot's chat screen: its header, and its thread with the exchange or routine conversation that can cover it.
 import { useMoment } from "../framework/hooks.ts";
 import { useBots, useConversation } from "../client/store.ts";
 import { Thread } from "../features/chat/Thread.tsx";
@@ -17,19 +16,15 @@ export interface ChatViewProps {
 	paneOpen: boolean;
 }
 
-/** The middle column for one bot. */
 export function ChatView({ bot, paneOpen }: ChatViewProps) {
 	const target = useMemo(() => ({ botId: bot.id }), [bot.id]);
 	const view = useConversation(target);
 	const [isTyping, onType] = useMoment();
 	const [isUploading, setUploading] = useState(false);
 	const [reaction, react] = useAvatarReaction();
-	// A bot-to-bot row opened: the exchange covers the chat until it is closed. A routine's conversation does the same.
 	const exchange = useViewParam("exchange");
 	const routineParam = useViewParam("routine");
 	const routine = exchange ? null : routineParam;
-	// The chat shows each run as one line; what was said in a routine's conversation stays there, and so does the
-	// bot's work answering it.
 	const chatView = useMemo(
 		() => view && { ...view, entries: chatOnly(view.entries), running: view.running && !answeringInRoutine(view) },
 		[view],
@@ -49,12 +44,9 @@ export function ChatView({ bot, paneOpen }: ChatViewProps) {
 	}, [view]);
 	const { data: botList } = useBots();
 	const bots = useMemo(() => new Map((botList?.bots ?? []).map((b) => [b.id, b])), [botList]);
-	// The pill pops in when a chat opens, but not when an exchange closes: the exchange tail has already shrunk back
-	// into this bot's pill, so it is the same pill (as in the reference). Stays set until another bot's chat opens.
 	const [quietPill, setQuietPill] = useState<string | undefined>(undefined);
 	const quiet = exchange || routine ? bot.id : quietPill === bot.id ? quietPill : undefined;
 	if (quiet !== quietPill) setQuietPill(quiet);
-	// Waiting on the user outranks everything; then the user's upload, the bot's turn, and the user typing.
 	const thread = threadState(view);
 	const state =
 		thread === "blocked" || thread === "waiting"
@@ -73,7 +65,6 @@ export function ChatView({ bot, paneOpen }: ChatViewProps) {
 					<div role="group" data-ref="chat-header" style={{ display: "flex", justifyContent: "center", minWidth: 0 }}>
 						<span role="heading" aria-level={1} aria-label={bot.name} style={{ display: "flex", minWidth: 0 }}>
 							<button
-								// Keyed by bot: opening another chat mounts a new pill, which pops in (shell.css).
 								key={bot.id}
 								type="button"
 								className="kb-identity kb-identity--details"
@@ -98,7 +89,6 @@ export function ChatView({ bot, paneOpen }: ChatViewProps) {
 					</div>
 				)}
 			</header>
-			{/* Keyed by bot: a draft, its reply and its files never carry over to another conversation. */}
 			<Thread
 				key={bot.id}
 				target={target}
@@ -113,8 +103,6 @@ export function ChatView({ bot, paneOpen }: ChatViewProps) {
 					exchange ? (
 						<ExchangeSheet botId={bot.id} entryId={exchange} bots={bots} />
 					) : routine ? (
-						// One sheet across routines: moving from one routine's conversation to another changes what it holds,
-						// never shows the chat underneath for a frame (RoutineSheet fades the new content in).
 						<RoutineSheet bot={bot} routineId={routine} view={view} />
 					) : undefined
 				}

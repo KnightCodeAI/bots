@@ -1,5 +1,3 @@
-// Connecting an app: its skills on one checkbox (ticked by default), a usage note, an API key when the app needs one,
-// and the one-line notice naming a third party that processes its data, when one does. OAuth opens in a new window.
 import type { CatalogEntry } from "@bots/protocol";
 import { useState } from "react";
 import { Button } from "../../primitives/Button.tsx";
@@ -10,7 +8,6 @@ import { signInWindow } from "./sign-in-window.ts";
 import { USAGE_NOTE_MAX, UsageNote } from "./UsageNote.tsx";
 import { Checkbox } from "../../primitives/Checkbox.tsx";
 
-/** The connect step for one app. */
 export function ConnectFlow({
 	entry,
 	onConnected,
@@ -26,7 +23,6 @@ export function ConnectFlow({
 	const [apiKey, setApiKey] = useState("");
 	const [busy, setBusy] = useState(false);
 	const [problem, setProblem] = useState<string>();
-	// The sign-in address, when the browser would not open a window for it.
 	const [blocked, setBlocked] = useState<string>();
 	const platform = usePlatform();
 	const needsKey = entry.auth === "api_key";
@@ -39,7 +35,6 @@ export function ConnectFlow({
 			const result = await store.api.connectApp({ appId: entry.id, skills, apiKey: needsKey ? apiKey : undefined });
 			if (note !== (entry.usageNote ?? "")) await store.api.updateConnection({ appId: entry.id, usageNote: note });
 			if (!result.authorizeUrl) signIn?.close();
-			// The desktop app hands the address to the person's browser and never reports a window.
 			else if (!signIn?.go(result.authorizeUrl) && platform === "web") return setBlocked(result.authorizeUrl);
 			onConnected();
 		} catch (cause) {

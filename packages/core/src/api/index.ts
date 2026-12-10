@@ -1,4 +1,3 @@
-// The API topic: the owner's keys, and the work scripts and other agents send to bots with them.
 export {
 	API_KEY_PREFIX,
 	API_KEYS_MAX,

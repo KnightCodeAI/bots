@@ -1,5 +1,3 @@
-// Settings: a 900 x 702 dialog with its sections down the left and the open one on the right. Activity lives here too.
-// Usage and billing share one page: usage first, then the plan, credits and receipts.
 import {
 	Activity as ActivityIcon,
 	BarChart3,
@@ -44,10 +42,6 @@ export type SettingsView = SettingsSection | "activity";
 
 type NavId = Exclude<SettingsView, "billing">;
 
-/**
- * The sections, in nav order; billing opens the Usage & billing page. `groupStart` opens a group in the nav: your
- * account and its computer, then money, then what connects to the bots, then the activity log.
- */
 export const SETTINGS_NAV: {
 	id: NavId;
 	label: string;
@@ -82,7 +76,6 @@ export const SETTINGS_NAV: {
 		groupStart: true,
 	},
 	{ id: "voice", label: "Voice", icon: <Mic size={15} />, page: () => <VoiceSettings /> },
-	// After the sections the reference app has, so theirs keep their places.
 	{ id: "providers", label: "AI providers", icon: <Sparkles size={15} />, page: () => <ProviderSettings /> },
 	{
 		id: "coding",
@@ -103,12 +96,10 @@ export const SETTINGS_NAV: {
 
 const open = (id: NavId) => navigate(id === "activity" ? { name: "activity" } : { name: "settings", section: id });
 
-/** The dialog showing `view`. */
 export function SettingsDialog({ view, onClose }: { view: SettingsView; onClose: () => void }) {
 	const id: NavId = view === "billing" ? "usage" : view;
 	const current = SETTINGS_NAV.find((item) => item.id === id) ?? SETTINGS_NAV[0]!;
 	const firstOther = SETTINGS_NAV.find((item) => item.id !== current.id)?.id;
-	// A copied link opens on its setting: a frame after the section opens, once the dialog's layer is showing.
 	const [scrolledFor, setScrolledFor] = useState<string>();
 	useAnimationFrame(() => {
 		const anchor = decodeURIComponent(location.hash.slice(1));
@@ -149,7 +140,6 @@ export function SettingsDialog({ view, onClose }: { view: SettingsView; onClose:
 						);
 					})}
 				</nav>
-				{/* At phone width the eleven sections do not fit a row: one picker names the section you are in. */}
 				<div className="kb-settings-picker">
 					<Select
 						label="Settings section"
@@ -172,7 +162,6 @@ export function SettingsDialog({ view, onClose }: { view: SettingsView; onClose:
 						</h2>
 						{current.action?.()}
 					</header>
-					{/* Keyed by section, so a section opens at its top rather than at the last one's scroll position. */}
 					<div className="kb-settings-panel__body" data-ref="settings-body" key={current.id}>
 						<div className="kb-settings-panel__content">{current.page()}</div>
 					</div>
@@ -182,7 +171,6 @@ export function SettingsDialog({ view, onClose }: { view: SettingsView; onClose:
 	);
 }
 
-/** Where models come from: provider accounts, models on your own computer, the backups and the computer's model. */
 function ProviderSettings() {
 	return (
 		<>
@@ -194,7 +182,6 @@ function ProviderSettings() {
 	);
 }
 
-/** The computer's network settings. */
 function ComputerSettings() {
 	return (
 		<>

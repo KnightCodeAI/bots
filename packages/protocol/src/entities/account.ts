@@ -1,8 +1,5 @@
-// The account: its settings, sign-in, devices and onboarding.
 import { FavoriteModelsSchema, Id, Lit, ModelRefSchema, Opt, Time } from "./shared.ts";
 import { type Static, Type } from "typebox";
-
-// ─── Account ────────────────────────────────────────────────────────────────
 
 export const PlanStateSchema = Lit(["none", "trial", "active", "lapsed"] as const);
 

@@ -254,7 +254,6 @@ const MARKS: Record<string, LogoPath[]> = {
 	],
 };
 
-/** Which mark each provider id shows. Unlisted providers get their initial. */
 const PROVIDER_MARKS: Record<string, string> = {
 	"amazon-bedrock": "bedrock",
 	"ant-ling": "ling",
@@ -298,5 +297,4 @@ const PROVIDER_MARKS: Record<string, string> = {
 	"zai-coding-cn": "zai",
 };
 
-/** The mark for `provider`, or undefined when there is none. */
 export const providerMark = (provider: string): LogoPath[] | undefined => MARKS[PROVIDER_MARKS[provider] ?? ""];

@@ -1,19 +1,11 @@
-// The present moment, stated before each input a run takes. Models have no clock: without an anchor they guess "now"
-// from training data or from times quoted in the chat, and "remind me in 2 minutes" needs the owner's time. The note
-// is its own entry before the input, so the system prompt (the cached prefix) does not change every minute, and the
-// chat never shows it. With the owner's time zone their wall-clock time leads; after a pause it says when the last
-// message came, so the bot does not read its own earlier "it's Wednesday night" as a mistake. It replaces the date-only
-// "today" section of the prompt.
 import type { Database } from "@bots/ports";
 import { readAccount } from "../account/account.ts";
 import { meta, setMeta } from "./bots.ts";
 
-/** The entry kind the note is written as: the model reads it, the chat does not show it. */
 export const TIME_ENTRY = "bots.time";
 
 const HOUR_MS = 3_600_000;
 
-/** What the bot is told about the present moment, in the owner's zone when it is known. */
 export function currentTimeText(now: Date, timeZone?: string, previousInputAt?: Date): string {
 	const iso = now.toISOString().replace(/\.\d{3}Z$/, "Z");
 	const local = timeZone ? localDateTime(now, timeZone) : undefined;
@@ -43,7 +35,6 @@ function previousNote(now: Date, sentAt: Date, timeZone?: string): string | unde
 	return `The previous message in this chat was sent ${when}, ${ago} earlier. Time passing is not an error in what you said earlier.`;
 }
 
-/** The owner's present moment for a check that reads their words: "Saturday, 2026-10-17 22:15 (UTC+13:00), Pacific/Auckland". */
 export function ownerNow(now: Date, timeZone: string): string {
 	const local = localDateTime(now, timeZone);
 	return local
@@ -55,7 +46,6 @@ function weekdayIn(now: Date, timeZone: string): string {
 	return new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone }).format(now);
 }
 
-/** "Saturday, 2026-10-17 22:15 (UTC+13:00)", or undefined for a zone the runtime does not know. */
 function localDateTime(now: Date, timeZone: string): string | undefined {
 	let parts: Intl.DateTimeFormatPart[];
 	try {
@@ -74,15 +64,10 @@ function localDateTime(now: Date, timeZone: string): string | undefined {
 		return undefined;
 	}
 	const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((entry) => entry.type === type)?.value ?? "";
-	// "GMT+05:30" / "GMT" from longOffset, shown as UTC to match the instant beside it.
 	const offset = part("timeZoneName").replace(/^GMT/, "UTC") || "UTC";
 	return `${part("weekday")}, ${part("year")}-${part("month")}-${part("day")} ${part("hour")}:${part("minute")} (${offset === "UTC" ? "UTC+00:00" : offset})`;
 }
 
-/**
- * The note for the input `requestId` is about to take, and the time of this input remembered for the next one. The
- * note goes to `write` (the run's conversation), ahead of the input.
- */
 export async function noteCurrentTime(
 	database: Database,
 	bot: { accountId: string; botId: string },

@@ -1,16 +1,8 @@
-// The skills library: skills the user writes or adds are every bot's; a skill a bot saves is that bot's alone until the
-// user shares it with all bots; an app's skills arrive with the app. Each skill may come with files (an Agent Skills
-// folder). Run a change that must be whole (a skill with its files) in one transaction. File bodies are bytea, sent and
-// read as base64, since `Sql` carries no bytes.
 import { readDoc, updateDoc } from "../account/docs.ts";
 import type { Skill, SkillFile, SkillFileUpload, SkillRevision, SkillScope } from "@bots/protocol";
 import type { Sql } from "@bots/ports";
 import { SKILL_BYTES_MAX, SKILL_FILE_MAX, SKILL_FILES_MAX, skillFilePath, toBase64, uploadBytes } from "./files.ts";
 
-/**
- * Whether two skill names are the same name: compared without case, and in one Unicode form, so "Café" typed with an
- * accent letter and "Café" typed with a combining accent are one skill.
- */
 export function sameSkillName(a: string, b: string): boolean {
 	const key = (name: string) => name.trim().normalize("NFC").toLowerCase();
 	return key(a) === key(b);
@@ -23,13 +15,10 @@ export interface SkillInput {
 	scope: SkillScope;
 	botId?: string;
 	appId?: string;
-	/** Files that come with it; checked all together before anything is saved. */
 	files?: SkillFileUpload[];
-	/** Only the owner starts it: bots use it only when the owner names it. */
 	ownerOnly?: boolean;
 }
 
-/** A refusal the owner can act on (a bad file, too many files, a skill that is not there). */
 export class SkillError extends Error {
 	constructor(message: string) {
 		super(message);
@@ -64,9 +53,7 @@ const toSkill = (row: Row, files: SkillFile[] = []): Skill => ({
 	updatedAt: Number(row.updated_at),
 });
 
-/** The account document holding when each skill was last read. */
 const SKILL_USE = "skill-use";
-/** The account document counting each skill's reads. */
 const SKILL_USES = "skill-uses";
 const USE_EVERY_MS = 24 * 60 * 60 * 1000;
 const withUse = (skill: Skill, used: Record<string, number>, uses: Record<string, number>): Skill => ({
@@ -83,7 +70,6 @@ const refuse = <T>(work: () => T): T => {
 	}
 };
 
-/** Uploads as paths and bytes, refused as a whole when one is bad or they are too many or too large together. */
 export function checkUploads(files: readonly SkillFileUpload[]): { path: string; body: Uint8Array }[] {
 	return refuse(() => {
 		const out = new Map<string, Uint8Array>();
@@ -99,7 +85,6 @@ export function checkUploads(files: readonly SkillFileUpload[]): { path: string;
 	});
 }
 
-/** One line, so a description cannot add lines to a prompt. */
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim().slice(0, 300);
 
 const megabytes = (bytes: number) =>
@@ -115,7 +100,6 @@ async function listFiles(sql: Sql, skillId: string): Promise<SkillFile[]> {
 	return rows.map((row) => ({ path: row.path, size: row.size }));
 }
 
-/** Adds or replaces one file, within the per-file, per-skill count and per-skill size limits. */
 async function putFile(
 	sql: Sql,
 	accountId: string,
@@ -129,7 +113,6 @@ async function putFile(
 			`"${clean}" is ${megabytes(body.byteLength)}; a skill file is at most ${megabytes(SKILL_FILE_MAX)}.`,
 		);
 	const others = (await listFiles(sql, skillId)).filter((file) => file.path !== clean);
-	// A folder and a file cannot share a name: "scripts" and "scripts/run.py" would not both fit on a disk.
 	if (others.some((file) => file.path.startsWith(`${clean}/`) || clean.startsWith(`${file.path}/`)))
 		throw new SkillError(`"${clean}" clashes with a folder or file of the same name.`);
 	if (others.length >= SKILL_FILES_MAX) throw new SkillError(`A skill holds at most ${SKILL_FILES_MAX} files.`);
@@ -145,8 +128,6 @@ async function putFile(
 
 const touch = (sql: Sql, id: string) => sql.query("UPDATE skills SET updated_at = $1 WHERE id = $2", [Date.now(), id]);
 
-/** One account's skills library. */
-/** How many earlier versions of a skill are kept. */
 export const SKILL_REVISIONS_KEPT = 20;
 
 export class SkillLibrary {
@@ -188,20 +169,14 @@ export class SkillLibrary {
 		return rows[0] && withUse(toSkill(rows[0], await listFiles(this.#sql, id)), await this.#used(), await this.#uses());
 	}
 
-	/** When each skill was last read, by id. */
 	#used(): Promise<Record<string, number>> {
 		return readDoc(this.#sql, this.#accountId, SKILL_USE, () => ({}) as Record<string, number>);
 	}
 
-	/** How many times each skill was read, by id. */
 	#uses(): Promise<Record<string, number>> {
 		return readDoc(this.#sql, this.#accountId, SKILL_USES, () => ({}) as Record<string, number>);
 	}
 
-	/**
-	 * Notes that a bot read the skill now: one more use, and when (the time is written at most once a day, so the
-	 * library can say "used today" without a write on every read).
-	 */
 	async markUsed(id: string, now = Date.now()): Promise<void> {
 		await updateDoc(
 			this.#sql,
@@ -224,10 +199,6 @@ export class SkillLibrary {
 		);
 	}
 
-	/**
-	 * Skills by scope. With `botId`, what that bot may use: every skill not scoped to a bot, plus its own bot skills;
-	 * another bot's skills never appear.
-	 */
 	async list(filter: { scope?: SkillScope; botId?: string; q?: string } = {}): Promise<Skill[]> {
 		const { rows: fileRows } = await this.#sql.query<{ skill_id: string; path: string; size: number }>(
 			"SELECT skill_id, path, size FROM skill_files ORDER BY path",
@@ -251,10 +222,6 @@ export class SkillLibrary {
 			);
 	}
 
-	/**
-	 * Changes a skill. A change to its name, when to use it or its steps keeps the text it replaces as a version, with
-	 * who made the change (`by`: "owner" or a bot's id); the newest SKILL_REVISIONS_KEPT are kept.
-	 */
 	async update(
 		id: string,
 		patch: Partial<Pick<SkillInput, "name" | "description" | "content" | "ownerOnly">>,
@@ -283,7 +250,6 @@ export class SkillLibrary {
 		return (await this.get(id))!;
 	}
 
-	/** Keeps the skill's text as it is now as its next version, dropping versions past the newest kept. */
 	async #keepRevision(current: Skill, by: string | undefined, now = Date.now()): Promise<void> {
 		const { rows } = await this.#sql.query<{ version: number | null }>(
 			"SELECT max(version) AS version FROM skill_revisions WHERE skill_id = $1",
@@ -311,7 +277,6 @@ export class SkillLibrary {
 		]);
 	}
 
-	/** The skill's earlier versions, newest first. */
 	async revisions(id: string): Promise<SkillRevision[]> {
 		const { rows } = await this.#sql.query<{
 			version: number;
@@ -336,19 +301,16 @@ export class SkillLibrary {
 		}));
 	}
 
-	/** Puts version `version` back (by `by`); the text it replaces is kept as a version in turn. */
 	async restore(id: string, version: number, by?: string): Promise<Skill> {
 		const revision = (await this.revisions(id)).find((entry) => entry.version === version);
 		if (!revision) throw new SkillError("no such version of that skill");
 		return this.update(id, { name: revision.name, description: revision.description, content: revision.content }, by);
 	}
 
-	/** The owner changed a bot's skill (its steps or files): the bot no longer changes it without asking. */
 	async markOwnerEdited(id: string): Promise<void> {
 		await this.#sql.query("UPDATE skills SET owner_edited = true WHERE id = $1 AND scope = 'bot'", [id]);
 	}
 
-	/** Shares a bot's skill with all the user's bots. */
 	async share(id: string): Promise<Skill> {
 		if (!(await this.get(id))) throw new SkillError("no such skill");
 		await this.#sql.query(
@@ -362,7 +324,6 @@ export class SkillLibrary {
 		await this.#sql.query("DELETE FROM skills WHERE id = $1", [id]);
 	}
 
-	/** One of a skill's files, or undefined when it has none at `path`. */
 	async readFile(id: string, path: string): Promise<Uint8Array | undefined> {
 		const clean = refuse(() => skillFilePath(path));
 		const { rows } = await this.#sql.query<{ body: string }>(
@@ -372,7 +333,6 @@ export class SkillLibrary {
 		return rows[0] ? Uint8Array.from(atob(rows[0].body.replace(/\s+/g, "")), (char) => char.charCodeAt(0)) : undefined;
 	}
 
-	/** Adds or replaces files of a skill, as one change: the skill's time moves so a bot's copy is refreshed. */
 	async putFiles(id: string, uploads: readonly SkillFileUpload[]): Promise<Skill> {
 		if (!(await this.get(id))) throw new SkillError("no such skill");
 		for (const file of checkUploads(uploads)) await putFile(this.#sql, this.#accountId, id, file.path, file.body);
@@ -380,7 +340,6 @@ export class SkillLibrary {
 		return (await this.get(id))!;
 	}
 
-	/** Replaces all of a skill's files with `uploads` (a re-import), refused as a whole when one is bad. */
 	async replaceFiles(id: string, uploads: readonly SkillFileUpload[]): Promise<Skill> {
 		const files = checkUploads(uploads);
 		await this.#sql.query("DELETE FROM skill_files WHERE skill_id = $1", [id]);

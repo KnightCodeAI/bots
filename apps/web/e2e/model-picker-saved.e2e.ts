@@ -1,4 +1,3 @@
-// Starred models are kept on the account: against the real Worker (BOTS_BACKEND=real) they survive a reload.
 import { expect, REAL, test } from "./fixtures.ts";
 
 test("a starred model is still starred after a reload, and unstarring is kept too", async ({ page }) => {
@@ -11,7 +10,6 @@ test("a starred model is still starred after a reload, and unstarring is kept to
 	const name = (await first.textContent())!.replace(/ · text only$/, "");
 	await panel.getByRole("button", { name: `Star ${name}` }).first().click();
 	await expect(panel.getByRole("button", { name: `Unstar ${name}` }).first()).toBeVisible();
-	// The save is a request of its own; wait for it before reloading.
 	await expect
 		.poll(async () => ((await (await page.request.get("/api/account")).json()) as { favoriteModels: unknown[] }).favoriteModels.length)
 		.toBe(1);

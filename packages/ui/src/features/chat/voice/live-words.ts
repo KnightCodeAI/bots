@@ -1,7 +1,3 @@
-// The words of the owner's turn while they are still talking, from the browser's own speech recognizer (Chrome and Edge
-// have one): only to judge when the turn is over, never as what is sent, which is still heard with the owner's key.
-// Undefined where the browser has none, or it fails; the call then ends turns after a fixed quiet.
-
 type Recognition = {
 	lang: string;
 	continuous: boolean;
@@ -15,7 +11,6 @@ type Recognition = {
 };
 
 export interface LiveWords {
-	/** Everything heard so far in this turn. */
 	latest(): string;
 	stop(): void;
 }
@@ -62,9 +57,7 @@ export function liveWords(lang: string | undefined): LiveWords | undefined {
 			stopped = true;
 			try {
 				recognition.abort();
-			} catch {
-				// Already stopped.
-			}
+			} catch {}
 		},
 	};
 }

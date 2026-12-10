@@ -1,4 +1,3 @@
-// An error the server sent no message for reads as a sentence on screen, not a status code.
 import { expect, it } from "vitest";
 import { ApiError } from "../src/api.ts";
 

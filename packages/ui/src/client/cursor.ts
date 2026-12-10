@@ -1,14 +1,9 @@
-// The bot's pointer on its computer, as the screen preview draws it. Each move or click bumps `seq` (the first point
-// appears in place, later ones glide), a click bumps `clickSeq` (its pulse), and `msSinceMove` says how long before
-// this event the pointer last moved, so a click right after a move pulses once the glide lands.
-
 export interface BotCursor {
 	x: number;
 	y: number;
 	click: boolean;
 	seq: number;
 	clickSeq: number;
-	/** When the pointer last changed position; null until it has moved once. */
 	movedAt: number | null;
 	msSinceMove: number | null;
 }
@@ -32,10 +27,8 @@ export function stepCursor(
 	};
 }
 
-/** What the bot last did on its computer ("Clicking", "Opening github.com"), and when, as its pointer says it. */
 export interface ScreenStep {
 	label: string;
-	/** performance.now() when it arrived. */
 	at: number;
 	seq: number;
 }

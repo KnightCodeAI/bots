@@ -1,10 +1,3 @@
-// The account's connectors: the catalog an account sees (curated servers, indexed plugins, the integration provider's
-// apps, its own servers) with its connections; connecting an app (the provider's sign-in page, an API key, or a
-// server's own sign-in), disconnecting it with its connections revoked at the provider, and the MCP servers a bot
-// reaches through the account. Also an app's skills and a plugin's own skills and helper presets on connect (the skills
-// library), and the provider's registrations of the app events routines listen for (`syncAppTriggers`). Connections are
-// `integration_accounts` rows, and the provider's catalog is one stored copy (`integration-catalog`, refreshed after
-// ten minutes) that every process reads.
 import type { CatalogEntry, ServerAuth, SecurityEvent } from "@bots/protocol";
 import type { CredentialStore } from "@knightcode/ai";
 import type { Database, IntegrationProvider, ObjectStorage, Sql } from "@bots/ports";
@@ -33,7 +26,6 @@ import { pluginEntries, pluginParts } from "./plugin-index.ts";
 import { SkillLibrary } from "../skills/library.ts";
 import { giveAppToBots } from "../bots/bots.ts";
 
-/** One app's connection as the account keeps it. */
 export interface Connection {
 	status: "connected" | "reconnect";
 	connectedAt: number;
@@ -41,46 +33,25 @@ export interface Connection {
 	permissions?: CatalogEntry["permissions"];
 }
 
-/** What the account's connectors run on. */
 export interface ConnectorsConfig {
 	database: Database;
-	/** Panel bodies, beside the account's files. */
 	storage: ObjectStorage;
-	/** The integration provider (Composio); undefined when none is set up, and its apps are not offered. */
 	integration?: IntegrationProvider;
-	/** The site's own origin: where the provider's sign-in and a server's OAuth send the owner back. */
 	appOrigin: string;
-	/** Hosts allowed to be private (development emulators only). */
 	allowPrivate: readonly string[];
-	/** Makes each connector request hop; see FetchPolicy.fetch. */
 	transport?: FetchPolicy["fetch"];
-	/** Reads a YAML document (an OpenAPI document may be one); throws when the text is not YAML. */
 	readYaml(text: string): unknown;
-	/**
-	 * Revokes the provider did not answer are tried again later: the worker runs `revokeLeftovers` for the account until
-	 * it goes through.
-	 */
 	retryRevokes?(accountId: string): Promise<void>;
-	/**
-	 * App events the provider did not register or remove are tried again later: the worker runs `syncAppTriggers` for the
-	 * account until it goes through.
-	 */
 	retryAppTriggers?(accountId: string): Promise<void>;
-	/** An app's sign-in completed (learning the owner's writing style when Gmail connects). Must not throw. */
 	onConnected?(accountId: string, appId: string): void;
 }
 
 const CONNECTIONS = "connections";
-/** What the main account is called until the owner names it. */
 export const MAIN_LABEL = "Main";
-/** At most this many accounts per app, the main one included. */
 const APP_ACCOUNTS_MAX = 5;
-/** The provider's states of a connection whose sign-in ended. */
 const ENDED_STATES = new Set(["EXPIRED", "FAILED", "INACTIVE"]);
 
-/** One account of an app. */
 export interface AppAccount {
-	/** The provider's connection id. */
 	id: string;
 	label: string;
 	main: boolean;
@@ -88,10 +59,8 @@ export interface AppAccount {
 }
 const CUSTOM = "custom-servers";
 const CUSTOM_MAX = 50;
-/** An app's event list is asked of the provider once a day. */
 const APP_EVENTS_TTL_MS = 24 * 60 * 60_000;
 
-/** The account's connectors over `config`. */
 export class AccountConnectors {
 	readonly #config: ConnectorsConfig;
 	readonly #accountId: string;
@@ -108,7 +77,6 @@ export class AccountConnectors {
 		return this.#config.database.account(this.#accountId, work);
 	}
 
-	/** The MCP servers this account reaches directly: the shipped ones and its own. */
 	servers(): McpServers {
 		this.#servers ??= new McpServers({
 			database: this.#config.database,
@@ -128,13 +96,11 @@ export class AccountConnectors {
 		return this.#servers;
 	}
 
-	/** The account's connections, by app. */
 	connections(): Promise<Record<string, Connection>> {
 		return this.#scope((sql) => readDoc(sql, this.#accountId, CONNECTIONS, () => ({}) as Record<string, Connection>));
 	}
 
 	async #log(kind: SecurityEvent["kind"], text: string): Promise<void> {
-		// The log never stops the action it describes.
 		await this.#scope((sql) => recordSecurityEvent(sql, this.#accountId, { kind, text })).catch((error: unknown) =>
 			console.error("security log", error),
 		);
@@ -149,14 +115,10 @@ export class AccountConnectors {
 		];
 	}
 
-	/** The catalog (every source, the account's own servers) with this account's connections. */
 	async catalog(
 		filter: { q?: string; category?: CatalogEntry["category"]; ids?: readonly string[] } = {},
 	): Promise<CatalogEntry[]> {
 		const custom = await this.#scope((sql) => readDoc(sql, this.#accountId, CUSTOM, () => [] as CatalogEntry[]));
-		// One entry per app: a server added by hand never duplicates an app a source already offers. Apps without skills of
-		// their own get the ones KnightCode writes for the most used apps. A bot asking for its few apps gets only those:
-		// the whole catalog is over a thousand entries.
 		const only = filter.ids && new Set(filter.ids.map(appKey));
 		const sources = (await this.#sources()).map((source) =>
 			only ? { ...source, entries: source.entries.filter((entry) => only.has(appKey(entry.id))) } : source,
@@ -169,7 +131,6 @@ export class AccountConnectors {
 		let connections = await this.connections();
 		const provider = this.#config.integration;
 		if (provider && Object.values(connections).some((connection) => connection.status === "reconnect")) {
-			// Only the latest attempt for each app can complete its current sign-in.
 			for (const row of await this.#scope((sql) => latestIntegrationAccounts(sql))) {
 				if (connections[row.app_id]?.status !== "reconnect") continue;
 				if ((await provider.connectionStatus(row.connected_account_id).catch(() => "")) !== "ACTIVE") continue;
@@ -184,12 +145,9 @@ export class AccountConnectors {
 						},
 					);
 					await markOnboarding(sql, this.#accountId, "app");
-					// Every bot uses the account's apps, except one the owner switched it off for.
 					await giveAppToBots(sql, this.#accountId, row.app_id);
 				});
-				// The sign-in completed: events routines already listen for on this app are registered on it.
 				void this.syncAppTriggers();
-				// Earlier attempts for the app, finished or abandoned, are superseded: revoked so their tokens do not linger.
 				void this.#revokeSuperseded(row.app_id, row.connected_account_id).catch((error: unknown) =>
 					console.error("revoke superseded", error),
 				);
@@ -199,7 +157,6 @@ export class AccountConnectors {
 		}
 		const needle = filter.q?.toLowerCase();
 		const ownIds = new Set(custom.map((entry) => entry.id));
-		// Apps with more than their main account, or a named main one, list their accounts (from the rows alone).
 		const accountsOf = await this.#scope(async (sql) => {
 			const { rows } = await sql.query<{
 				id: string;
@@ -226,7 +183,6 @@ export class AccountConnectors {
 				];
 			};
 		});
-		// One read for the whole catalog: it has well over a thousand entries.
 		const serverOf = await this.servers().reader();
 		return merged
 			.filter(
@@ -236,7 +192,6 @@ export class AccountConnectors {
 					(!needle || `${entry.name} ${entry.maker} ${entry.description}`.toLowerCase().includes(needle)),
 			)
 			.map((entry) => {
-				// A server KnightCode reaches itself: its health and tools, and for the user's own, its address.
 				const server = serverOf(entry.id);
 				const direct = server
 					? {
@@ -257,7 +212,6 @@ export class AccountConnectors {
 				const connection = connections[entry.id];
 				if (!connection) return { ...entry, ...direct };
 				const { connectedAt, usageNote, permissions } = connection;
-				// A server that now refuses the sign-in shows as needing one.
 				const status =
 					connection.status === "connected" && server?.health?.status === "signin" ? "reconnect" : connection.status;
 				const accounts = accountsOf(entry.id, status === "connected");
@@ -276,7 +230,6 @@ export class AccountConnectors {
 		return (await this.catalog({ ids: [appId] }))[0];
 	}
 
-	/** Connects an app: the provider's sign-in page (returned), the owner's API key, or a server's own sign-in. */
 	async connectApp(
 		appId: string,
 		options: { skills: boolean; apiKey?: string },
@@ -284,15 +237,12 @@ export class AccountConnectors {
 		const entry = await this.#entry(appId);
 		if (!entry) throw new Error(`no app ${appId}`);
 		const source = sourceOf(await this.#sources(), appId);
-		// A server KnightCode reaches itself (a shipped one, or the user's own): signed in and checked here.
 		const server = source === "composio" ? undefined : await this.servers().config(appId);
 		if (server) {
 			const connected = await this.#connectServer(appId, server.auth, options);
 			await addAppSkills(this.#config, this.#accountId, connected.entry, options.skills);
 			return connected;
 		}
-		// A provider-backed app: the user signs in on the provider's page, or gives the app's API key when it runs no
-		// sign-in for it. Either way the provider holds the credential, so the key is not kept here.
 		let authorizeUrl: string | undefined;
 		const provider = source === "composio" ? this.#config.integration : undefined;
 		if (options.apiKey && !provider)
@@ -331,7 +281,6 @@ export class AccountConnectors {
 			);
 			if (!authorizeUrl) await markOnboarding(sql, this.#accountId, "app");
 		});
-		// A plugin brings its own commands, skills and helper presets; other apps get the skills written for them.
 		if (!(source === "plugins" && options.skills && (await addPluginParts(this.#config, this.#accountId, appId))))
 			await addAppSkills(this.#config, this.#accountId, entry, options.skills);
 		return { entry: (await this.#entry(appId))!, ...(authorizeUrl ? { authorizeUrl } : {}) };
@@ -355,13 +304,11 @@ export class AccountConnectors {
 				},
 			);
 			if (status === "connected") await markOnboarding(sql, this.#accountId, "app");
-			// Every bot uses the account's apps, except one the owner switched it off for.
 			if (first) await giveAppToBots(sql, this.#accountId, appId);
 		});
 		if (first) this.#config.onConnected?.(this.#accountId, appId);
 	}
 
-	/** An app's name for the security log, without a network call: a shipped server's, the owner's own, else its id. */
 	async #appName(appId: string): Promise<string> {
 		const custom = await this.#scope((sql) => readDoc(sql, this.#accountId, CUSTOM, () => [] as CatalogEntry[]));
 		return (
@@ -369,11 +316,6 @@ export class AccountConnectors {
 		);
 	}
 
-	/**
-	 * Connects a server KnightCode reaches itself. OAuth returns the sign-in page (the connection waits as "reconnect"
-	 * until the user comes back); a token or no sign-in is checked now, and a server that does not answer is not
-	 * connected.
-	 */
 	async #connectServer(
 		appId: string,
 		auth: ServerAuth["kind"],
@@ -391,7 +333,6 @@ export class AccountConnectors {
 		return { entry: (await this.#entry(appId))!, ...(authorizeUrl ? { authorizeUrl } : {}) };
 	}
 
-	/** The redirect back from a server's sign-in page: the id of the server now connected. */
 	async finishServerSignIn(state: string, code: string, iss?: string): Promise<string> {
 		const appId = await this.servers().finishSignIn(state, code, iss);
 		await this.servers().check(appId);
@@ -399,7 +340,6 @@ export class AccountConnectors {
 		return appId;
 	}
 
-	/** Servers the public MCP registry lists for `query`, through the guarded fetch. */
 	async searchRegistry(query: string): Promise<RegistryServer[]> {
 		const words = query.trim();
 		if (words.length < REGISTRY_QUERY.min || words.length > REGISTRY_QUERY.max)
@@ -444,10 +384,6 @@ export class AccountConnectors {
 		);
 	}
 
-	/**
-	 * Disconnects an app here at once, and revokes its provider connections there. When the provider does not answer,
-	 * what it still holds stays listed in `integration_accounts` and `retryRevokes` (the worker's job) tries again.
-	 */
 	async disconnectApp(appId: string): Promise<{ revoked: boolean }> {
 		if ((await this.connections())[appId]) await this.#log("app", `Disconnected ${await this.#appName(appId)}`);
 		await this.#scope((sql) =>
@@ -461,13 +397,11 @@ export class AccountConnectors {
 				},
 			),
 		);
-		// Its events are removed from the provider first, while the connection they hang on still exists.
 		await this.syncAppTriggers();
 		const revoked = await this.revokeLeftovers();
 		if (!revoked) await this.#config.retryRevokes?.(this.#accountId);
 		if (await this.servers().config(appId)) await this.servers().signOut(appId);
 		else await this.#credentials().delete(`app:${appId}`);
-		// What a plugin brought goes with it: its commands and skills, and its helper presets.
 		await this.#scope(async (sql) => {
 			const plugin = await pluginParts(sql, appId);
 			const library = new SkillLibrary(sql, this.#accountId);
@@ -485,10 +419,6 @@ export class AccountConnectors {
 		return { revoked };
 	}
 
-	/**
-	 * Revokes the provider connections whose app is no longer connected here (a connecting or connected app keeps its
-	 * own). False when the provider refused or did not answer for any of them: those stay listed for the next try.
-	 */
 	async revokeLeftovers(): Promise<boolean> {
 		const provider = this.#config.integration;
 		if (!provider) return true;
@@ -506,7 +436,6 @@ export class AccountConnectors {
 		return clean;
 	}
 
-	/** Revokes an app's provider connections other than `keep`; one the provider refuses stays listed. */
 	async #revokeSuperseded(appId: string, keep: string): Promise<void> {
 		const provider = this.#config.integration;
 		if (!provider) return;
@@ -525,7 +454,6 @@ export class AccountConnectors {
 		appId: string,
 		patch: { usageNote?: string; permissions?: CatalogEntry["permissions"]; name?: string },
 	): Promise<CatalogEntry> {
-		// Only a server the owner added can be renamed; its id stays, so its bots' tool names do too.
 		const name = patch.name?.trim().slice(0, 60);
 		if (patch.name !== undefined) {
 			if (!name) throw new Error("A server needs a name.");
@@ -564,7 +492,6 @@ export class AccountConnectors {
 		return (await this.#entry(appId))!;
 	}
 
-	/** Adds the user's own MCP server. A token or open server is checked and connected now; OAuth connects next. */
 	async addCustomServer(
 		name: string,
 		rawUrl: string,
@@ -607,7 +534,6 @@ export class AccountConnectors {
 				throw new Error(health.error ?? "The server did not answer.");
 			}
 		}
-		// Logged once it is kept: a server that failed its check was never added.
 		await this.#log("app", `Added your server ${name.trim().slice(0, 60)} (${new URL(url).host})`);
 		await this.#scope((sql) =>
 			updateDoc(
@@ -622,7 +548,6 @@ export class AccountConnectors {
 		return (await this.#entry(id))!;
 	}
 
-	/** For the account's bots: the directly reached servers among `appIds` that are connected, with their tools. */
 	async mcpTools(
 		appIds: readonly string[],
 	): Promise<{ appId: string; name: string; usageNote?: string; tools: ServerTool[] }[]> {
@@ -634,7 +559,6 @@ export class AccountConnectors {
 		const out = [];
 		for (const appId of wanted) {
 			let config = configOf(appId)!;
-			// Never listed yet: list now. Listed a while ago: use what is known and refresh behind the bot.
 			if (!config.tools) {
 				await this.servers().check(appId);
 				config = (await this.servers().config(appId))!;
@@ -654,7 +578,6 @@ export class AccountConnectors {
 		return out;
 	}
 
-	/** What the owner's permissions say about `tool` of a directly reached server; undefined when `appId` is not one. */
 	async mcpPermission(appId: string, tool: string): Promise<"auto" | "approval" | "blocked" | undefined> {
 		const config = await this.servers().config(appId);
 		const connection = (await this.connections())[appId];
@@ -667,16 +590,11 @@ export class AccountConnectors {
 		});
 	}
 
-	/** False when the server's tool is meant for the model only (MCP Apps `visibility`), so a panel may not call it. */
 	async mcpPanelMayCall(appId: string, tool: string): Promise<boolean> {
 		const known = (await this.servers().config(appId))?.tools?.find((candidate) => candidate.name === tool);
 		return known !== undefined && (known.app?.visibility ?? ["model", "app"]).includes("app");
 	}
 
-	/**
-	 * Calls a server's tool for a bot, rechecking the owner's permissions at the moment of the call. A tool with a panel
-	 * also returns the panel: its HTML is stored once per distinct body, and the card carries its name.
-	 */
 	async mcpCall(
 		appId: string,
 		tool: string,
@@ -688,8 +606,6 @@ export class AccountConnectors {
 		if (permission === "blocked") throw new Error(`${tool} is blocked in this app's permissions.`);
 		if (permission === "approval" && approval !== "approved")
 			throw new Error("This app tool needs the owner's approval.");
-		// The call records the server's health itself: a refused sign-in shows Reconnect at once, and a server that cannot
-		// be reached counts as down from its second miss in a row, not from one dropped call.
 		const { text, isError, result, panel } = await this.servers().call(appId, tool, args);
 		if (!panel) return { text, isError };
 		const resource = await panelResource(panel.html);
@@ -709,7 +625,6 @@ export class AccountConnectors {
 		};
 	}
 
-	/** The newest main provider connection of `appId`, which a tool call runs with unless it names another account. */
 	latestConnection(appId: string): Promise<string | undefined> {
 		return this.#scope(async (sql) => {
 			const { rows } = await sql.query<{ id: string }>(
@@ -720,18 +635,10 @@ export class AccountConnectors {
 		});
 	}
 
-	// ─── Several accounts of one app ────────────────────────────────────────────
-
-	/**
-	 * The app's accounts: its main one first (the newest connection that is not extra), then the extra ones the owner
-	 * added beside it, oldest first. Empty for an app not connected through the provider. An extra account still signing
-	 * in is asked about, and marked connected once its sign-in completed.
-	 */
 	async appAccounts(appId: string): Promise<AppAccount[]> {
 		return (await this.refreshAppAccounts(appId)).accounts;
 	}
 
-	/** The app's accounts, and whether one of them finished or lost its sign-in just now (its bots' tools change). */
 	async refreshAppAccounts(appId: string): Promise<{ accounts: AppAccount[]; changed: boolean }> {
 		let changed = false;
 		const rows = await this.#scope(
@@ -778,10 +685,6 @@ export class AccountConnectors {
 		return { accounts, changed };
 	}
 
-	/**
-	 * Adds another account of a connected app (a personal Gmail beside the work one): the provider's sign-in page, or
-	 * the account's API key. The main account stays what bots use unless they name this one.
-	 */
 	async addAppAccount(appId: string, label: string, apiKey?: string): Promise<{ authorizeUrl?: string }> {
 		const provider = this.#config.integration;
 		const name = label.trim().slice(0, 40);
@@ -814,7 +717,6 @@ export class AccountConnectors {
 		return started.redirectUrl ? { authorizeUrl: started.redirectUrl } : {};
 	}
 
-	/** Renames one of the app's accounts (the main one too). */
 	async labelAppAccount(appId: string, id: string, label: string): Promise<void> {
 		const name = label.trim().slice(0, 40);
 		if (!name) throw new Error("Name the account, such as Work or Personal.");
@@ -831,7 +733,6 @@ export class AccountConnectors {
 		);
 	}
 
-	/** Removes an extra account: revoked at the provider first. The main account goes with Disconnect. */
 	async removeAppAccount(appId: string, id: string): Promise<void> {
 		const account = (await this.appAccounts(appId)).find((one) => one.id === id);
 		if (!account) throw new Error("No such account.");
@@ -843,10 +744,6 @@ export class AccountConnectors {
 		await this.#log("app", `Removed the ${await this.#appName(appId)} account ${account.label}`);
 	}
 
-	/**
-	 * The connection a tool call runs with: the main account, or the one `account` names (by its label, any case).
-	 * Throws, naming the accounts there are, when no connected account has that name.
-	 */
 	async connectionFor(
 		appId: string,
 		account?: string,
@@ -870,19 +767,10 @@ export class AccountConnectors {
 		return { id: found.id, label: found.label, main: found.main };
 	}
 
-	// ─── An app's skills and a plugin's parts ─────────────────
-
-	/** Roles a bot can give a helper: each a name, when to use it, and the instructions the helper follows. */
 	helperPresets(): Promise<HelperPreset[]> {
 		return this.#scope((sql) => readDoc(sql, this.#accountId, HELPER_PRESETS, () => [] as HelperPreset[]));
 	}
 
-	// ─── App events ─────────────────────────────────────────
-
-	/**
-	 * The events a provider app can start a routine on, kept for a day per app; none for other sources, which have no
-	 * event channel. Only events that need no settings of their own are offered: they are registered as they are.
-	 */
 	async appEvents(appId: string): Promise<{ id: string; name: string; description: string }[]> {
 		const provider = this.#config.integration;
 		if (!provider || sourceOf(await this.#sources(), appId) !== "composio") return [];
@@ -906,7 +794,6 @@ export class AccountConnectors {
 		}
 	}
 
-	/** "Gmail: New Gmail Message" for run history and notices, from what is already stored (no call to the provider). */
 	async appEventTitle(appId: string, slug?: string): Promise<string> {
 		const catalog = await this.#config.database.system("integration catalog: read", (sql) =>
 			readGlobal<{ entries: CatalogEntry[] }>(sql, CATALOG_CACHE),
@@ -924,17 +811,11 @@ export class AccountConnectors {
 		return `${app}: ${events?.events.find((event) => event.id === slug)?.name ?? slug}`;
 	}
 
-	/** Makes the provider's trigger instances for this account match its routines' app events (syncAccountAppTriggers). */
 	syncAppTriggers(): Promise<boolean> {
 		return syncAccountAppTriggers(this.#config, this.#accountId, () => this.connections());
 	}
 
-	/**
-	 * The provider says an app's sign-in expired: its current connection waits for the owner to connect again, since
-	 * routines on its events stop firing. True when it did (the owner is then told); an older sign-in changes nothing.
-	 */
 	async appSignInExpired(appId: string, connectedAccountId: string): Promise<boolean> {
-		// An extra account's sign-in ended: only that account shows Reconnect.
 		const extra = await this.#scope(
 			async (sql) =>
 				(
@@ -955,5 +836,4 @@ export class AccountConnectors {
 	}
 }
 
-/** How long a revoke the provider did not answer waits before the next try. */
 export const REVOKE_RETRY_MS = 10 * 60_000;

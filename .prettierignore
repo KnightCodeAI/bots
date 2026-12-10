@@ -1,11 +1,5 @@
-# Prettier also honours .gitignore, so node_modules/, dist/ and friends are
-# already excluded. This file covers what is tracked but must not be reformatted.
-
-# The apps have their own Prettier configs and format scripts.
 apps/*
 
-# Plugin-managed, not repo source.
 .superpowers/
 
-# The KnightCode engine, a pinned submodule of the public repository. It is formatted there, never here.
 vendor/

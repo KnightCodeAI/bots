@@ -1,5 +1,3 @@
-// The desktop link's pure parts: the HTTP reader for a raw connection the desktop app makes (answers arrive in any
-// pieces), the request it writes, and Tailscale's single-use key and join script.
 import { expect, it } from "vitest";
 import { BOT_TAG, ephemeralKey, HttpResponseReader, joinScript, requestBytes } from "../src/desktop/index.ts";
 
@@ -8,7 +6,6 @@ const bytes = (text: string) => new TextEncoder().encode(text);
 function read(pieces: string[], closeReason?: string | null) {
 	const seen = { status: 0, type: "", body: "", ended: false, error: "" };
 	const reader = new HttpResponseReader({
-		// A receiver that strips the framing headers, as the tunnel's does, must not change how the body is read.
 		head: (status, headers) =>
 			void ((seen.status = status),
 			(seen.type = headers.get("content-type") ?? ""),
@@ -23,7 +20,6 @@ function read(pieces: string[], closeReason?: string | null) {
 	return seen;
 }
 
-/** Every way of cutting `text` into two pieces, and one byte at a time. */
 const cuts = (text: string) => [
 	...Array.from({ length: text.length - 1 }, (_unused, at) => [text.slice(0, at + 1), text.slice(at + 1)]),
 	[...text],
@@ -52,9 +48,7 @@ it("reads an answer with a length, in chunks, or ending with the connection, how
 		});
 	for (const pieces of cuts(untilClose))
 		expect(read(pieces, "end")).toEqual({ status: 200, type: "text/plain", body: "all of it", ended: true, error: "" });
-	// Nothing after the end is read as more of the answer.
 	expect(read([withLength, "HTTP/1.1 500 no\r\n\r\n"]).status).toBe(200);
-	// "100 Continue" comes before the real answer.
 	expect(read(["HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n"])).toMatchObject({
 		status: 404,
 		ended: true,

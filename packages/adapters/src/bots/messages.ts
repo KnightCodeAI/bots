@@ -1,9 +1,3 @@
-// Messages between the owner's bots: message_bot sends a request, question, status or result to another of the owner's
-// bots, which wakes and takes it as outside text in its own run; a delivery seen before is dropped, a bot of another
-// account refuses it, and a chain stops after six hops. The answer to anything but a result goes back as a result when
-// the receiving bot's run settles, unless it sent one itself or answered PASS; its answer to a result is for the owner.
-// Both chats show a "Messaged"/"Message from" row, and the sidebar says so. Files go with a message from the sender's
-// computer, into the owner's Library for the receiving bot, and onto its computer in ~/from-bots/<sender>/.
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import { capName, capResets, reachedCap } from "@bots/core/billing";
 import { noteCap } from "./caps.ts";
@@ -23,23 +17,18 @@ import { acquireComputer, type BotComputersConfig, onComputer, releaseHold } fro
 
 const context = BACKGROUND_CONTEXT;
 
-/** What messages between bots run on. */
 export interface BotMessagesConfig {
 	pool: pg.Pool;
 	database: Database;
 	runner(): BotRunner;
-	/** The file store a message's files are kept in; without it files are not sent. */
 	files?: FileStore;
-	/** The computers a message's files are copied onto. */
 	computers?: BotComputersConfig;
 }
 
-/** The chain hop of the bot's current run: 0 in a run a person started. */
 export async function chainHop(database: Database, accountId: string, botId: string): Promise<number> {
 	return Number((await database.account(accountId, (sql) => meta(sql, botId, "chain_hop"))) || 0);
 }
 
-/** The owner's other bots, with their "what I'm for" lines (message_bot's directory). Archived bots are left out. */
 export async function otherBots(
 	database: Database,
 	accountId: string,
@@ -57,16 +46,13 @@ export async function otherBots(
 	});
 }
 
-/** Sends a message from `fromBot` to another of the owner's bots, one hop further along the chain. */
 export async function sendBotMessage(
 	config: BotMessagesConfig,
 	accountId: string,
 	fromBot: string,
 	message: { toBot: string; text: string; intent: BotMessage["intent"]; replyTo?: string; paths?: string[] },
-	/** Reads a file from the sender's computer; undefined when it has none. */
 	readFile?: (path: string) => Promise<{ name: string; bytes: Uint8Array } | { error: string }>,
 ): Promise<SendResult> {
-	// An archived bot is put away: it takes nothing, and the sender is not told it still exists to work around that.
 	const archived = await config.database.account(accountId, (sql) => isArchived(sql, accountId, message.toBot));
 	if (archived)
 		return {
@@ -83,7 +69,6 @@ export async function sendBotMessage(
 			ok: false,
 			reason: `${pausedName} is paused by the owner, so nothing was sent. Do not try to reach it another way; tell the owner if you need it.`,
 		};
-	// A usage cap the recipient has reached holds messages from other bots: nobody is waiting on that work.
 	const capped = await config.database.account(accountId, async (sql) => {
 		const cap = await reachedCap(sql, accountId, message.toBot, false);
 		if (!cap) return undefined;
@@ -95,7 +80,6 @@ export async function sendBotMessage(
 		};
 	});
 	if (capped) {
-		// The note shows in the recipient's chat even while it is open nowhere.
 		if (capped.noted) await wakeBot(config.pool, config.runner(), accountId, message.toBot);
 		return { ok: false, reason: capped.reason };
 	}
@@ -108,7 +92,6 @@ export async function sendBotMessage(
 			};
 		const read = await readFile(path);
 		if ("error" in read) return { ok: false, reason: `Nothing was sent. ${read.error}` };
-		// The copy is the recipient's: it shows in that bot's Library. Made only once the recipient takes the message.
 		const ref = await putFile(
 			config.files,
 			accountId,
@@ -133,7 +116,6 @@ export async function sendBotMessage(
 		...(message.replyTo ? { replyTo: message.replyTo } : {}),
 		...(files.length ? { files } : {}),
 	};
-	// A result (or status) to a bot that messaged this one: it has replied, so the automatic reply is no longer needed.
 	if (message.intent === "result" || message.intent === "status")
 		await config.database.account(accountId, (sql) =>
 			sql.query("UPDATE bot_requests SET result_sent = true WHERE bot_id = $1 AND from_bot = $2", [
@@ -146,11 +128,6 @@ export async function sendBotMessage(
 	return delivered ? { ok: true, id: full.id } : { ok: false, reason: "That bot could not take the message." };
 }
 
-/**
- * A message from another of the owner's bots: outside text, dropped when its id was seen before, refused for a bot that
- * is not the account's. It wakes the bot; the answer to anything but a result goes back when this bot's run settles, so
- * two bots can talk without either having to message the other again.
- */
 export async function receiveBotMessage(
 	config: BotMessagesConfig,
 	accountId: string,
@@ -158,7 +135,6 @@ export async function receiveBotMessage(
 ): Promise<boolean> {
 	const requestId = `bot:${message.id}`;
 	const fresh = await config.database.account(accountId, async (sql) => {
-		// Row-level security: a bot of another account is none at all.
 		const { rows: both } = await sql.query("SELECT id FROM bots WHERE id = $1 OR id = $2", [
 			message.fromBot,
 			message.toBot,
@@ -169,9 +145,7 @@ export async function receiveBotMessage(
 			[accountId, message.toBot, message.id, Date.now()],
 		);
 		if (rows.length === 0) return false;
-		// The run it starts belongs to this chain, and another bot's words are outside text.
 		await setMeta(sql, accountId, message.toBot, "chain_hop", String(message.hop));
-		// A result answers what this bot asked: its answer to it is for the owner (host.ts reads this).
 		await setMeta(sql, accountId, message.toBot, "chain_intent", message.intent);
 		await markFromOthers(sql, accountId, message.toBot, "bot");
 		if (message.intent !== "result")
@@ -191,10 +165,6 @@ export async function receiveBotMessage(
 	return true;
 }
 
-/**
- * Copies files from the owner's Library into `~/<folder>/` on the bot's computer; answers the path of each one copied,
- * by file id. Nothing is copied for a bot without a computer, and a copy that fails leaves the file out.
- */
 export async function copyFilesToComputer(
 	config: { database: Database; computers?: BotComputersConfig; files?: FileStore },
 	accountId: string,
@@ -230,10 +200,6 @@ export async function copyFilesToComputer(
 	return copied;
 }
 
-/**
- * Copies a message's files into `~/from-bots/<sender>/` on the receiving bot's computer, and says where they are.
- * Without a computer (or when the copy fails) the files stay in the owner's Library and the note says so.
- */
 async function receiveFiles(config: BotMessagesConfig, accountId: string, message: BotMessage): Promise<string> {
 	if (!message.files?.length) return "";
 	const folder = `from-bots/${message.fromName.replace(/[^\w.-]+/g, "-") || "bot"}`;
@@ -248,7 +214,6 @@ async function receiveFiles(config: BotMessagesConfig, accountId: string, messag
 
 const safeName = (name: string) => name.replace(/[/\\]+/g, "-");
 
-/** The runner's hook for each admitted input: a request from a bot now has the submission its result waits for. */
 export async function botRequestAdmitted(
 	database: Database,
 	bot: RunningBot,
@@ -265,7 +230,6 @@ export async function botRequestAdmitted(
 	);
 }
 
-/** Answers finished requests from bots that did not get a result yet. Called by the holder when the bot's work ends. */
 export async function returnResults(config: BotMessagesConfig, bot: RunningBot): Promise<void> {
 	const { accountId, botId, harness } = bot;
 	const { rows } = await config.database.account(accountId, (sql) =>
@@ -296,8 +260,6 @@ export async function returnResults(config: BotMessagesConfig, bot: RunningBot):
 			.filter((block) => block.type === "text")
 			.map((block) => block.text)
 			.join("");
-		// A run that ended without words stopped for the owner (a card): the asking bot gets the answer of the run the
-		// owner's answer starts, once that one is admitted (it may already be, when the owner answered quickly).
 		if (answered && !text) {
 			const started = await config.database.account(accountId, (sql) => meta(sql, botId, "after_card_submission"));
 			if (started && Number(started) > Number(row.submission_id)) {
@@ -315,7 +277,6 @@ export async function returnResults(config: BotMessagesConfig, bot: RunningBot):
 		await config.database.account(accountId, (sql) =>
 			sql.query("DELETE FROM bot_requests WHERE bot_id = $1 AND request_id = $2", [botId, row.request_id]),
 		);
-		// PASS: it chose to say nothing back.
 		if (!answered || !text || isQuiet(text)) continue;
 		const fromName = await config.database.account(
 			accountId,
@@ -334,11 +295,9 @@ export async function returnResults(config: BotMessagesConfig, bot: RunningBot):
 		if (await receiveBotMessage(config, accountId, result).catch(() => false))
 			await noteBotMessage(config, accountId, botId, "to", result);
 	}
-	// A request moved to an already finished run is answered now.
 	if (again) await returnResults(config, bot);
 }
 
-/** The owner's "Messaged <bot>" / "Message from <bot>" row in `botId`'s chat, and the sidebar line. */
 async function noteBotMessage(
 	config: BotMessagesConfig,
 	accountId: string,
@@ -358,7 +317,6 @@ async function noteBotMessage(
 			text: message.text,
 			createdAt: at,
 		});
-		// The sidebar line, as the reference words it: "Messaged Page Tester: hello" / "Message from Page Tester: hi".
 		const peer =
 			direction === "from"
 				? message.fromName

@@ -1,4 +1,3 @@
-// The editor's GitHub events are the names the API gives GitHub's deliveries: a routine made in the app can fire.
 import { GITHUB_EVENTS } from "@bots/protocol";
 import { expect, it } from "vitest";
 import { eventName } from "../src/routines/index.ts";

@@ -1,24 +1,17 @@
-// Tests only. A throwaway Postgres database per test file, on the server in BOTS_TEST_DATABASE_URL (an owner login that may
-// create databases and roles; compose's postgres service, or the CI service). Each file gets a fresh database,
-// migrated as the owner, with a runtime login of its own; `drop` removes both.
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { databasePackageDir, deployMigrations, provisionRuntimeLogin } from "../migrate.ts";
 
 export interface TestDatabase {
-	/** The owner login on the test database. */
 	ownerUrl: string;
-	/** A runtime login (member of bots_app) on the test database. */
 	runtimeUrl: string;
 	drop(): Promise<void>;
 }
 
 const DROP_WAIT_MS = 2_000;
 
-/** The server URL, or undefined when tests needing Postgres should skip. */
 export const testServerUrl = process.env.BOTS_TEST_DATABASE_URL?.trim() || undefined;
 
-/** Creates a database and a runtime login, and applies the migrations. */
 export async function createTestDatabase(): Promise<TestDatabase> {
 	if (!testServerUrl) throw new Error("BOTS_TEST_DATABASE_URL is not set");
 	const suffix = randomUUID().replaceAll("-", "").slice(0, 12);

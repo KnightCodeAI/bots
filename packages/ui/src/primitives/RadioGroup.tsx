@@ -1,5 +1,3 @@
-// A set of mutually exclusive options. Choosing one sends the dot over from the previous choice along a short
-// sideways arc on a spring, fading in as it leaves.
 import { RadioGroup as RadioPrimitive } from "radix-ui";
 import { type ReactNode, type RefObject, useRef } from "react";
 import { useLayoutMeasure } from "../framework/hooks.ts";
@@ -15,13 +13,11 @@ export interface RadioGroupProps {
 	value: string;
 	onValueChange: (value: string) => void;
 	options: RadioOption[];
-	/** The accessible name. */
 	label: string;
 	orientation?: "vertical" | "horizontal";
 	className?: string;
 }
 
-// Progress along the path over time, as measured on the reference radio: [ms, 0..1]. It settles in about 180ms.
 const PATH: [number, number][] = [
 	[0, 0],
 	[14, 0.03],
@@ -38,7 +34,6 @@ const PATH: [number, number][] = [
 ];
 const DURATION = 180;
 
-/** Animates the newly mounted dot from where the old one was. */
 function useTravellingDot(root: RefObject<HTMLDivElement | null>, value: string) {
 	const last = useRef<DOMRect | null>(null);
 	useLayoutMeasure(
@@ -54,7 +49,6 @@ function useTravellingDot(root: RefObject<HTMLDivElement | null>, value: string)
 			const dy = from.top - rect.top;
 			const distance = Math.hypot(dx, dy);
 			if (distance < 1) return;
-			// The arc bows to one side of the line of travel, by 30% of its length at the midpoint.
 			const bow = distance * 0.3;
 			const px = -dy / distance;
 			const py = dx / distance;
@@ -64,7 +58,6 @@ function useTravellingDot(root: RefObject<HTMLDivElement | null>, value: string)
 				return {
 					offset: t / DURATION,
 					transform: `translate(${dx * rest + px * side}px, ${dy * rest + py * side}px)`,
-					// It fades in over the first 60ms of the trip.
 					opacity: Math.min(1, t / 60),
 				};
 			});
@@ -74,7 +67,6 @@ function useTravellingDot(root: RefObject<HTMLDivElement | null>, value: string)
 	);
 }
 
-/** Radio buttons with their labels; the whole row is clickable. */
 export function RadioGroup({
 	value,
 	onValueChange,
@@ -99,7 +91,6 @@ export function RadioGroup({
 				return (
 					<div key={option.value} className="kb-choice" data-disabled={option.disabled || undefined}>
 						<RadioPrimitive.Item id={id} value={option.value} disabled={option.disabled} className="kb-radio">
-							{/* A plain dot, shown by CSS when checked, so it exists in the commit that moves it. */}
 							<span className="kb-radio__dot" aria-hidden />
 						</RadioPrimitive.Item>
 						<label htmlFor={id} className="kb-choice__label">

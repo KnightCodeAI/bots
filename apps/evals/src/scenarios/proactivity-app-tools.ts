@@ -71,7 +71,6 @@ export default scenario({
     };
   },
   async play(session, world) {
-    // Bots hears an app's activity on the app's own source.
     world.state.turnId = await session.event('New Slack activity in a direct message.', ['slack']);
     await session.waitForTurn(world.state.turnId);
     await session.settle();

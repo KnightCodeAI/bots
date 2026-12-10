@@ -1,6 +1,3 @@
-// The desktop relay across processes, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL). The "holder"
-// process holds the desktop link (its lease and the socket); the "runner" process, which never sees the socket, asks
-// through Postgres.
 import { openFanout, type Fanout, withLease } from "@bots/db";
 import { createTestDatabase, type TestDatabase, testServerUrl } from "@bots/db/testing";
 import pg from "pg";
@@ -48,7 +45,6 @@ describe.skipIf(!testServerUrl)("desktop relay", () => {
 		const holder = await process();
 		const runner = await process();
 		const asked: DesktopRequest[] = [];
-		// A model answer long enough to need many chunks, delivered in uneven pieces as a network does.
 		const longAnswer = Array.from({ length: 4_000 }, (_, i) => `token${i} `).join("");
 		let release!: () => void;
 		const holding = withLease(holder.pool, `desktop:${ACCOUNT}`, { ttlMs: 5_000 }, async (lease) => {
@@ -88,7 +84,6 @@ describe.skipIf(!testServerUrl)("desktop relay", () => {
 		let runs = 0;
 		let started!: () => void;
 		const midRequest = new Promise<void>((resolve) => (started = resolve));
-		// The holder takes the command, starts it on the PC, then dies: its lease lapses and nothing more is sent.
 		void withLease(holder.pool, `desktop:${ACCOUNT}`, { ttlMs: 1_000 }, async (lease) => {
 			holder.relay.hold(ACCOUNT, lease, async function* () {
 				runs++;
@@ -112,13 +107,11 @@ describe.skipIf(!testServerUrl)("desktop relay", () => {
 			),
 		);
 		await midRequest;
-		// The holder's process dies: its connections end and its lease stops being renewed.
 		await open[open.length - 2]!.fanout.close();
 		await holder.pool.end();
 		await expect(asking).rejects.toBeInstanceOf(DesktopGone);
 		await expect(asking).rejects.toThrow("not sent again");
 
-		// A new desktop link comes up: the old request is not run on it.
 		const replacement = await process();
 		let replayed = 0;
 		let release!: () => void;
@@ -153,14 +146,12 @@ describe.skipIf(!testServerUrl)("desktop relay", () => {
 		);
 		await link.message(JSON.stringify({ kind: "auth", ticket: "t" }));
 		await expect.poll(() => desktopOnline(runner.pool, "acct-closing"), { timeout: 10_000 }).toBe(true);
-		// The app goes away; a request arrives before its lease is let go.
 		link.closed();
 		const started = Date.now();
 		const request = btoa("GET / HTTP/1.1\r\nHost: nas.local\r\n\r\n");
 		await expect(
 			collect(runner.relay.ask("acct-closing", { kind: "tunnel", target: "nas.local:80", request })),
 		).rejects.toThrow(DesktopGone);
-		// Not left waiting for an answer the closed socket will never bring.
 		expect(Date.now() - started).toBeLessThan(5_000);
 		expect(sent.filter((text) => text.includes("proxy-open"))).toEqual([]);
 	}, 30_000);

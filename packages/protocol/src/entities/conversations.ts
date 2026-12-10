@@ -1,11 +1,8 @@
-// Conversations: messages, runs, files and what a thread shows.
 import { ApprovalSchema } from "./approvals.ts";
 import { SkillDraftSchema } from "./connectors.ts";
 import type { Trigger } from "./routines.ts";
 import { FileRefSchema, Id, Lit, Opt, Time } from "./shared.ts";
 import { type Static, Type } from "typebox";
-
-// ─── Conversations ──────────────────────────────────────────────────────────
 
 export const ReactionSchema = Type.Object({ emoji: Type.String(), count: Type.Number(), mine: Type.Boolean() });
 

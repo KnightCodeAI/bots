@@ -1,5 +1,3 @@
-// Quick updates watch one run: an ack for the owner's new message, and nothing for a run that carries on after the bot
-// already answered it (a follow-up step), which would post "One sec" under the answer.
 import type { ConversationView, Entry } from "@bots/protocol";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { watchQuickUpdates } from "../src/bots/quick-updates.ts";

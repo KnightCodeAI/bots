@@ -1,5 +1,3 @@
-// Browser tasks the bot saved as steps: each with its site, how many steps and how its last replay went. Its steps
-// open below it; Replay asks the bot in the chat (with the values it needs, typed here), and Forget removes it.
 import type { Bot, SavedSteps } from "@bots/protocol";
 import { useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Play, Trash2 } from "../../primitives/icons/index.ts";
@@ -12,22 +10,18 @@ import { useLayoutMeasure } from "../../framework/hooks.ts";
 
 export const savedStepsKey = (botId: string) => `saved-steps:${botId}`;
 
-/** A step as the owner reads it: a value filled at replay shows as ‹month›. */
 export const shownStep = (step: string) => {
 	const slot = (_: string, name: string) => `‹${name.replaceAll("_", " ")}›`;
 	return step.replace(/"\{\{(\w+)\}\}"/g, slot).replace(/\{\{(\w+)\}\}/g, slot);
 };
 
-/** What the chat says when the owner replays saved steps from here. */
 export function replayMessage(label: string, values: Record<string, string>): string {
 	const given = Object.entries(values).filter(([, value]) => value.trim());
 	return `Replay the saved steps “${label}”${given.length ? ` with ${given.map(([name, value]) => `${name.replaceAll("_", " ")}: ${value.trim()}`).join(", ")}` : ""}.`;
 }
 
-/** How the steps' replays went, in a line. */
 export function replayLine(saved: SavedSteps, now = Date.now()): string {
 	if (!saved.lastReplayAt) return "Not replayed yet";
-	// "Today 3:26 PM", "Yesterday 9:10 AM" or the day.
 	const when = formatStamp(saved.lastReplayAt, now);
 	if (saved.lastOutcome && !saved.lastOutcome.ok)
 		return `Last replay stopped at step ${saved.lastOutcome.step} (${when})`;
@@ -36,7 +30,6 @@ export function replayLine(saved: SavedSteps, now = Date.now()): string {
 
 export function SavedStepsDock({ bot, onClose }: { bot: Bot; onClose: () => void }) {
 	const { data } = useResource(savedStepsKey(bot.id), (api) => api.listSavedSteps({ botId: bot.id }));
-	// The chat's latest note that steps were saved, and whether the bot works: a save, or a replay ending, shows here.
 	const view = useConversation({ botId: bot.id });
 	const lastSaved = view?.entries.findLast(
 		(entry) => entry.kind === "event" && entry.id.startsWith("event-steps-"),
@@ -77,7 +70,6 @@ function SavedRow({ bot, saved }: { bot: Bot; saved: SavedSteps }) {
 	const [forgetting, setForgetting] = useState(false);
 	const [values, setValues] = useState<Record<string, string>>({});
 	const form = useRef<HTMLFormElement>(null);
-	// The form opens under the steps: brought into view.
 	useLayoutMeasure(
 		form,
 		(element) => {
@@ -169,7 +161,6 @@ function SavedRow({ bot, saved }: { bot: Bot; saved: SavedSteps }) {
 						<label key={name} className="kb-steps__value">
 							<span>{name.replaceAll("_", " ")}</span>
 							<Input
-								// The form opens for these: the first field takes the typing.
 								autoFocus={index === 0}
 								value={values[name] ?? ""}
 								onChange={(event) => setValues({ ...values, [name]: event.target.value })}

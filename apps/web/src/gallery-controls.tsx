@@ -1,4 +1,3 @@
-// The gallery's section for the form controls, pickers, feedback pieces and agent blocks.
 import {
 	Alert,
 	Button,
@@ -58,7 +57,6 @@ function Demo({ title, children }: { title: string; children: React.ReactNode })
 	);
 }
 
-/** Steps a task list along so its badges and count animate on their own. */
 function useMovingTasks(): TaskItem[] {
 	const [step, setStep] = useState(1);
 	useEffect(() => {

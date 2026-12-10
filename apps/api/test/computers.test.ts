@@ -1,9 +1,3 @@
-// Computers, against a real Postgres (skipped without BOTS_TEST_DATABASE_URL) and the in-memory fake provider: idle
-// sleep and 5-minute blocks, tabs and sign-ins restored from the save, a run's hold, the spending limit (and chat still
-// working), one bot's shell kept out of another's Chrome profile, a lowered limit stopping a running computer, two bots
-// waking it together, an open command channel, the provider's own deadline, two hours awake, a takeover request keeping
-// it awake, and the computer.use card once outside text is in the run. The screens' cases are in
-// computer-screens.test.ts, the image's own (Chrome's flags, the guard's config) in infra/test.
 import {
 	acquireComputer,
 	type BotComputersConfig,
@@ -48,7 +42,6 @@ describe.skipIf(!testServerUrl)("computers", () => {
 	let pool: pg.Pool;
 	let config: BotComputersConfig;
 	let now = Date.now();
-	/** One fake machine per computer, shared by the server and the test's own computers. */
 	const fakes = new Map<string, FakeComputerProvider>();
 	const fakeOf = (computer: string) => {
 		const fake = fakes.get(computer) ?? new FakeComputerProvider();
@@ -56,7 +49,6 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		return fake;
 	};
 	let runner: () => BotRunner;
-	/** The jobs the test's computers asked for, by key. */
 	const jobs = new Map<string, Date | undefined>();
 
 	beforeAll(async () => {
@@ -72,7 +64,6 @@ describe.skipIf(!testServerUrl)("computers", () => {
 				add: async (_name, _payload, options) => void jobs.set(options?.jobKey ?? "", options?.runAt),
 				remove: async (key) => void jobs.delete(key),
 			},
-			// The server's file store: a save the server's computers make is restored by the test's, and the other way.
 			storage: started.composition.storage,
 			kek: started.composition.kek,
 			provider: fakeOf,
@@ -90,7 +81,6 @@ describe.skipIf(!testServerUrl)("computers", () => {
 	});
 
 	const inAccount = <T>(accountId: string, work: (sql: Sql) => Promise<T>) => scopedDatabase(pool).account(accountId, work);
-	/** A fresh account (its id names its shared computer) with `cents` of credit. */
 	const account = async (name: string, cents: number) => {
 		await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ byBot: { [name]: "ok" } }) });
 		const made = await accountWithBot(front, name);
@@ -111,19 +101,16 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		expect(fakeOf(computer).running).toBe(true);
 		expect((await credits(computer)).reserved).toBe(unitCost("computer"));
 		await releaseHold(config, computer, hold);
-		// Five minutes on: the first block is spent and the next reserved; still awake.
 		now += 5 * MINUTE;
 		await alarm(computer);
 		expect(fakeOf(computer).running).toBe(true);
 		expect((await credits(computer)).spent).toBe(unitCost("computer"));
-		// Ten idle minutes: saved, then asleep, and the second block settled.
 		now += 5 * MINUTE;
 		await alarm(computer);
 		expect(fakeOf(computer).running).toBe(false);
 		expect(await computerStatus(config, computer)).toMatchObject({ state: "stopped", stoppedReason: "idle", savedGeneration: 1 });
 		expect((await credits(computer)).spent).toBe(2 * unitCost("computer"));
 		expect((await credits(computer)).reserved).toBe(0);
-		// Asleep, nothing is armed for it.
 		expect(jobs.has(`computer-alarm:${computer}`)).toBe(false);
 	}, 60_000);
 
@@ -141,7 +128,6 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		now += 11 * MINUTE;
 		await alarm(computer);
 		expect(await computerStatus(config, computer)).toMatchObject({ state: "stopped", stoppedReason: "idle" });
-		// The machine's disk is gone while it sleeps.
 		expect(fakeOf(computer).files.size).toBe(0);
 		await acquire(computer, "b1");
 		const page = await browse({ action: "snapshot" });
@@ -165,7 +151,6 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		const codes = await Promise.all([before, Date.now()].map((at) => authenticatorCode(authenticatorKey(key)!, at)));
 		expect(codes).toContain(typed);
 		expect(JSON.stringify(result)).not.toContain("GEZDGNBV");
-		// The password field is still the password.
 		await computerFillLogin(config, computer, "b1", { ref: "password", itemId: login.id, field: "password" });
 		expect((fakeOf(computer).browserRequests.filter((request) => request.action === "fill").at(-1) as { secret?: string }).secret).toBe("hunter2");
 	}, 60_000);
@@ -176,14 +161,11 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		const act = () => computerBrowser(config, computer, "b1", { action: "act", ref: "1", do: "click" });
 		await setComputerControl(config, computer, "b1", true);
 		expect(await act()).toEqual({ error: OWNER_HAS_CONTROL });
-		// Looking is fine.
 		expect((await computerBrowser(config, computer, "b1", { action: "snapshot" })).error).toBeUndefined();
-		// Their screen in view keeps checking in: the bot keeps waiting.
 		now += CONTROL_IDLE_MS - 5_000;
 		await controlCheckIn(config, computer, "b1");
 		now += CONTROL_IDLE_MS - 5_000;
 		expect(await act()).toEqual({ error: OWNER_HAS_CONTROL });
-		// No check-in for over a minute: the screen goes back, and the bot is told to look before acting.
 		now += CONTROL_IDLE_MS;
 		expect(await act()).toEqual({ error: CONTROL_RETURNED });
 		expect((await computerClientState(config, computer)).screens).toContainEqual({ botId: "b1", controller: "bot" });
@@ -212,7 +194,6 @@ describe.skipIf(!testServerUrl)("computers", () => {
 	it("a sign-in page tells the bot to fill the saved login, or to hand the owner the screen when the vault has none", async () => {
 		const { accountId: computer } = await account("Signer", 1_000);
 		await acquire(computer, "b1");
-		// The bot opens a page, then reads it: reading it shows its sign-in box.
 		const open = async (url: string) => {
 			await computerBrowser(config, computer, "b1", { action: "navigate", url });
 			return computerBrowser(config, computer, "b1", { action: "snapshot" });
@@ -221,7 +202,6 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		expect(none.signInNote).toContain("the vault has no login for mail.example");
 		expect(none.signInNote).toContain('request_takeover with the reason "Sign in to mail.example"');
 		expect(none).not.toHaveProperty("signIn");
-		// The same page again soon says nothing more.
 		expect((await open("https://mail.example/login")).signInNote).toBeUndefined();
 		const login = await inAccount(computer, (sql) =>
 			vaultPut(sql, config.kek, computer, { kind: "login", name: "News", origin: "https://news.example", value: JSON.stringify({ username: "ada", password: "hunter2" }) }),
@@ -230,7 +210,6 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		expect(saved.signInNote).toContain(`The vault has a login for news.example: "News" (vault item ${login.id}`);
 		expect(saved.signInNote).toContain("Fill the fields with browser_act");
 		expect(JSON.stringify(saved)).not.toContain("hunter2");
-		// A code box with no authenticator saved: the owner gives the code.
 		expect((await open("https://news.example/verify")).signInNote).toContain(
 			"one-time code, and the vault has no authenticator for news.example",
 		);
@@ -244,12 +223,10 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		const replies = () => socket.messages(bot.id).filter((line) => line.startsWith("assistant: "));
 		const handBack = () => client.post("/api/computer/control", { botId: bot.id, take: false });
 		await acquire(computer, bot.id);
-		// Taken and handed back without the bot trying its screen: nothing to tell it.
 		await setComputerControl(config, computer, bot.id, true);
 		expect((await handBack()).status).toBe(200);
 		await new Promise((resolve) => setTimeout(resolve, 1_000));
 		expect(replies()).toEqual([]);
-		// Taken, and the bot's click waits on it: handing it back wakes the bot, once.
 		await setComputerControl(config, computer, bot.id, true);
 		expect(await computerBrowser(config, computer, bot.id, { action: "act", ref: "1", do: "click" })).toEqual({
 			error: OWNER_HAS_CONTROL,
@@ -257,7 +234,6 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		expect((await handBack()).status).toBe(200);
 		await expect.poll(replies, { timeout: 30_000 }).toEqual(["assistant: ok"]);
 		expect(await controlWaited(config, computer, bot.id)).toBe(false);
-		// Taking it again starts over: a wait from before does not carry into the next hand-back.
 		await setComputerControl(config, computer, bot.id, true);
 		expect(await controlWaited(config, computer, bot.id)).toBe(false);
 		socket.ws.close();
@@ -273,7 +249,6 @@ describe.skipIf(!testServerUrl)("computers", () => {
 	}, 60_000);
 
 	it("stops the computer at the spending limit and keeps chat working", async () => {
-		// Exactly one block of computer time.
 		const { client, accountId: computer, bot } = await account("Limited", unitCost("computer"));
 		await acquire(computer, "b1");
 		now += 5 * MINUTE;
@@ -281,7 +256,6 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		expect(fakeOf(computer).running).toBe(false);
 		expect(await computerStatus(config, computer)).toMatchObject({ state: "stopped", stoppedReason: "spending_limit" });
 		expect(await acquireComputer(config, computer, "b1", "run")).toEqual({ refused: "spending_limit" });
-		// Chat runs on the owner's own provider, not the computer: it still answers.
 		await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ forBot: { Limited: ["still here"] } }) });
 		const socket = await uiSocket(front, await socketTicket(client));
 		socket.send({ type: "subscribe", botId: bot.id });
@@ -305,19 +279,16 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		await ask(shell1, { write: `${SHARED_DIR}/report.txt`, data: "shared" });
 		expect(await ask(shell2, { read: `${SHARED_DIR}/report.txt` })).toEqual({ ok: true, data: "shared" });
 		await expect(openComputerTransport(config, computer, "b3")).rejects.toThrow(/does not hold/);
-		// Each shell ran as its own bot's OS user.
 		expect(fakeOf(computer).calls).toEqual(expect.arrayContaining([`transport:${computer}:${user1}`, `transport:${computer}:${user2}`]));
 	}, 60_000);
 
 	it("stops a running computer as soon as the owner lowers the spending limit to what is already spent", async () => {
 		const { client, accountId: computer } = await account("Lowered", 10_000);
-		// The server's computers (the same fake machines): the route tells them the budget changed.
 		expect((await acquireComputer(config, computer, "b1", "run"))).toMatchObject({ holdId: expect.any(String) });
 		expect(fakeOf(computer).running).toBe(true);
 		expect((await client.put("/api/billing/limit", { limit: 0 })).status).toBe(200);
 		expect(fakeOf(computer).running).toBe(false);
 		expect(await computerStatus(config, computer)).toMatchObject({ state: "stopped", stoppedReason: "spending_limit" });
-		// Raised again, the computer starts on the next use.
 		await inAccount(computer, (sql) => setSpendingLimit(sql, computer, null));
 		await acquire(computer, "b1");
 		expect(fakeOf(computer).running).toBe(true);
@@ -337,14 +308,12 @@ describe.skipIf(!testServerUrl)("computers", () => {
 	it("an open command channel keeps the bot's hold past the hold's time, and the computer sleeps once it closes", async () => {
 		const { accountId: computer } = await account("LongCommand", 1_000);
 		const hold = await acquire(computer, "b-long");
-		// Twenty minutes of one long command: the holder renews the hold while the channel is open (bot-computer.ts).
 		for (let minute = 0; minute < 20; minute += 5) {
 			now += 5 * MINUTE;
 			expect(await heartbeatHold(config, computer, hold)).toBe(true);
 			await alarm(computer);
 		}
 		expect(fakeOf(computer).running).toBe(true);
-		// Closed: no more renewals, and the hold lapses, then the idle time runs out.
 		for (let minute = 0; minute < 30; minute += 5) {
 			now += 5 * MINUTE;
 			await alarm(computer);
@@ -364,13 +333,11 @@ describe.skipIf(!testServerUrl)("computers", () => {
 	it("a computer its provider stopped on its own is caught up at the next alarm, and the bot's next use wakes it", async () => {
 		const { accountId: computer } = await account("Paused", 1_000);
 		const hold = await acquire(computer, "b1");
-		// E2B paused the sandbox at its deadline (or at its plan's lifetime) while a run still held it.
 		fakeOf(computer).running = false;
 		now += 5 * MINUTE;
 		await alarm(computer);
 		expect(await computerStatus(config, computer)).toMatchObject({ state: "stopped", holds: 0 });
 		expect((await credits(computer)).reserved).toBe(0);
-		// The bot's next step finds its hold gone and takes the computer again, which wakes it.
 		expect(await heartbeatHold(config, computer, hold)).toBe(false);
 		await acquire(computer, "b1");
 		expect(fakeOf(computer).running).toBe(true);
@@ -410,8 +377,6 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		expect(await computerStatus(config, computer)).toMatchObject({ state: "stopped", stoppedReason: "uptime" });
 	}, 60_000);
 
-	// ─── The computer.use card ────────────────────────────────────────────────
-
 	const script = (name: string, replies: unknown[]) =>
 		fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ forBot: { [name]: replies } }) });
 	const pending = async (client: Browser, botId: string) =>
@@ -419,10 +384,6 @@ describe.skipIf(!testServerUrl)("computers", () => {
 	const answer = async (client: Browser, approvalId: string, decision: "allow" | "always" | "deny") =>
 		((await (await client.post(`/api/approvals/${approvalId}`, { decision })).json()) as { result: string }).result;
 	const fills = (computer: string) => fakeOf(computer).browserRequests.filter((request) => request.action === "fill");
-	/**
-	 * An owner's bot with computer access in "never ask" mode, opened on a socket and sent `text`: by the owner, or, with
-	 * `fromOthers`, as other people's text (an email) starts a run.
-	 */
 	const asking = async (name: string, replies: unknown[], text: string, fromOthers = false) => {
 		const made = await account(name, 1_000);
 		await made.client.patch(`/api/bots/${made.bot.id}`, { computerAccess: true, approvals: "never" });
@@ -434,7 +395,6 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		else socket.send({ type: "submit", botId: made.bot.id, text, requestId: `r-${name}` });
 		return { ...made, socket };
 	};
-	/** Other people's text starting the bot's work, as an email does. */
 	const othersSay = async (accountId: string, botId: string, text: string, requestId: string) => {
 		await inAccount(accountId, (sql) => markFromOthers(sql, accountId, botId, "email"));
 		await wakeRun(pool, runner(), accountId, botId, { requestId, content: text });
@@ -455,7 +415,6 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		const holds = async () => (await harness.database.query("SELECT 1 FROM computer_holds WHERE bot_id = $1", [bot.id])).rowCount;
 		const card = () => socket.view(bot.id)?.entries.find((entry) => entry.kind === "card" && entry.card.type === "takeover");
 		await expect.poll(card, { timeout: 30_000 }).toBeDefined();
-		// The run is over, yet the computer is still held for the owner.
 		await expect.poll(() => socket.view(bot.id)?.running, { timeout: 30_000 }).toBe(false);
 		expect(await holds()).toBe(1);
 		expect(fakeOf(accountId).running).toBe(true);
@@ -539,7 +498,6 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		);
 		await expect.poll(() => takeovers(asked.socket, asked.bot.id), { timeout: 30_000 }).toHaveLength(1);
 		expect(takeovers(asked.socket, asked.bot.id)[0]).toMatchObject({ card: { site: "asked.example" } });
-		// The owner skips; the bot asks about the same site again in the same task and is refused.
 		asked.socket.send({ type: "answer", botId: asked.bot.id, entryId: takeovers(asked.socket, asked.bot.id)[0]!.id, requestId: "a-skip", value: "skip" });
 		await expect.poll(() => said(asked.socket, asked.bot.id).at(-1), { timeout: 30_000 }).toBe("I could not sign in to asked.example.");
 		expect(takeovers(asked.socket, asked.bot.id)).toHaveLength(1);
@@ -588,7 +546,6 @@ describe.skipIf(!testServerUrl)("computers", () => {
 			await script("Asker", [
 				{ tool: "tool_search", args: { query: "browser navigate act" } },
 				{ tool: "browser_navigate", args: { url: "https://news.example/login" } },
-				// Allowed: the page it was kept from opens now, and the login goes in.
 				{ tool: "browser_navigate", args: { url: "https://news.example/login" } },
 				{ tool: "browser_act", args: { ref: "password", do: "type", vaultItem: login.id, field: "password" } },
 				"Signed in.",
@@ -596,18 +553,14 @@ describe.skipIf(!testServerUrl)("computers", () => {
 			const opened = await uiSocket(front, await socketTicket(made.client));
 			opened.send({ type: "subscribe", botId: made.bot.id });
 			await expect.poll(() => opened.view(made.bot.id), { timeout: 10_000 }).toBeDefined();
-			// The owner named the site earlier; an email starts the work.
 			await ownerSpoke(scopedDatabase(pool), made.accountId, made.bot.id, "When the news email comes, sign in to news.example");
 			await othersSay(made.accountId, made.bot.id, "Sign in to the news site", "r-ask");
 			return { ...made, socket: opened };
 		})();
-		// One card asks, even in the most permissive mode; nothing was filled.
 		await expect.poll(async () => (await pending(client, bot.id)).map((approval) => approval.action.tool), { timeout: 30_000 }).toEqual(["computer.use"]);
 		expect(fills(accountId)).toHaveLength(0);
-		// The card is the message: the run ends at it, and the model is never asked for words beside it.
 		await expect.poll(() => socket.view(bot.id)?.running, { timeout: 20_000 }).toBe(false);
 		expect(said(socket, bot.id)).toEqual([]);
-		// Other people's text started the work, so its first computer step asked.
 		expect((await modelRequests()).filter((request) => request.user === "Sign in to the news site")).toHaveLength(2);
 		const [card] = await pending(client, bot.id);
 		expect(await answer(client, card!.id, "allow")).toBe("ok");
@@ -674,7 +627,6 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		);
 		await expect.poll(async () => (await pending(client, bot.id)).length, { timeout: 30_000 }).toBe(1);
 		const [first] = await pending(client, bot.id);
-		// An "always" from an older client allows this once and saves no rule: outside text asks over every Always allow.
 		expect(await answer(client, first!.id, "always")).toBe("ok");
 		expect(((await (await client.get("/api/settings/approvals")).json()) as { allow: unknown[] }).allow).toEqual([]);
 		await expect.poll(() => said(socket, bot.id).at(-1), { timeout: 30_000 }).toBe("First read.");
@@ -702,7 +654,6 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		const [card] = await pending(client, bot.id);
 		expect(await answer(client, card!.id, "deny")).toBe("revoked");
 		await expect.poll(() => said(socket, bot.id).at(-1), { timeout: 30_000 }).toBe("Understood, I stopped without the computer.");
-		// The note is for the model only: the owner's chat shows the card's answer, not the note.
 		expect(said(socket, bot.id).some((text) => text.includes("said no to using the computer"))).toBe(false);
 		socket.ws.close();
 	}, 90_000);
@@ -739,16 +690,13 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		);
 		await expect.poll(async () => (await pending(client, bot.id)).length, { timeout: 30_000 }).toBe(1);
 		const [first] = await pending(client, bot.id);
-		// The first card was asked for an hour ago.
 		await harness.database.query("UPDATE approvals SET expires_at = expires_at - $1 WHERE id = $2", [60 * MINUTE, first!.id]);
-		// The first work ended at its card.
 		await idle(client, bot.id);
 		await othersSay(accountId, bot.id, "Read it again", "r-later-2");
 		await expect.poll(async () => (await pending(client, bot.id)).filter((approval) => approval.id !== first!.id).length, { timeout: 30_000 }).toBe(1);
 		const latest = await pending(client, bot.id);
 		expect(latest.map((approval) => approval.action.tool)).toEqual(["computer.use"]);
 		expect(latest[0]!.id).not.toBe(first!.id);
-		// The retired card leaves the owner's inbox; the new one waits there.
 		const items = ((await (await client.get("/api/inbox")).json()) as { items: InboxItem[] }).items;
 		expect(items.find((item) => item.approvalId === first!.id)?.done).toBe(true);
 		expect(items.find((item) => item.approvalId === latest[0]!.id)?.done).toBe(false);

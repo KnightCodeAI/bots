@@ -1,10 +1,7 @@
-/* Creating, importing and configuring bots. */
-
 .kb-create .kb-dialog__footer {
 	align-items: center;
 	padding: var(--kb-space-12) var(--kb-space-12) var(--kb-space-12) var(--kb-space-16);
 }
-/* Dialog actions are regular weight, enabled or not, as measured. */
 .kb-create .kb-dialog__footer .kb-button {
 	font-weight: var(--kb-font-weight-regular);
 }
@@ -14,7 +11,6 @@
 .kb-create__tabs {
 	gap: var(--kb-space-2);
 }
-/* Every view of the dialog keeps the create form's measured height. */
 .kb-create__body {
 	height: 468px;
 	padding: var(--kb-space-16);
@@ -28,20 +24,16 @@
 	flex-direction: column;
 	gap: var(--kb-space-12);
 }
-/* The preview keeps clear of the header (see below); the form's gaps give back that room, so every swatch row
-   still fits the dialog's fixed height. */
 .kb-create .kb-create__form {
 	gap: var(--kb-space-8);
 }
 .kb-create .kb-avatar-picker {
 	gap: var(--kb-space-6);
 }
-/* Three rows of shapes exactly (3 x 48px, 2 x 8px gaps, 2px above and below), no spare band under the last. */
 .kb-create .kb-avatar-picker__shapes {
 	height: 164px;
 	padding-block: var(--kb-space-2);
 }
-/* Keep the measured avatar position; the full-width area above the name field owns its cursor attention. */
 .kb-create__preview {
 	display: flex;
 	align-items: center;
@@ -49,7 +41,6 @@
 	justify-content: center;
 	width: 100%;
 	height: 147px;
-	/* The tallest shapes (and their motion) reach the box's edges: it keeps clear of the header and the name field. */
 	margin: -18px 0 -12px;
 	line-height: 0;
 }
@@ -89,13 +80,11 @@
 	cursor: pointer;
 }
 
-/* Avatar picker: shapes (three rows show) and colours */
 .kb-avatar-picker {
 	display: flex;
 	flex-direction: column;
 	gap: var(--kb-space-12);
 }
-/* Rows of five on a 56 px step, the last row centred, as measured. */
 .kb-avatar-picker__shapes {
 	display: flex;
 	flex-wrap: wrap;
@@ -131,9 +120,7 @@
 .kb-avatar-picker__shape:hover [data-avatar-outline] {
 	opacity: 0.1;
 }
-/* The ring uses the animated body's silhouette, not the button's circular box. */
 .kb-avatar-picker__shape[aria-checked="true"] [data-avatar-outline] {
-	/* As strong as the chosen colour's ring, so the chosen shape is as easy to find. */
 	opacity: 0.6;
 }
 .kb-avatar-picker__mark {
@@ -185,13 +172,11 @@
 		0 0 0 4px var(--kb-color-swatch-ring);
 }
 
-/* Template gallery */
 .kb-templates {
 	display: flex;
 	flex-direction: column;
 	gap: var(--kb-space-2);
 	padding: var(--kb-space-8) var(--kb-space-8) var(--kb-space-32);
-	/* The list fades into the footer as settings pages do, so a cut-off row reads as "more below". */
 	mask-image: linear-gradient(to bottom, black calc(100% - 24px), transparent);
 }
 .kb-templates__import,
@@ -243,7 +228,6 @@
 .kb-templates__name {
 	font-weight: var(--kb-font-weight-medium);
 }
-/* Up to two lines, never cut mid-word on one line: the description is what tells templates apart. */
 .kb-templates__description {
 	display: -webkit-box;
 	overflow: hidden;
@@ -273,7 +257,6 @@
 	list-style: none;
 }
 
-/* Import */
 .kb-import {
 	display: flex;
 	flex-direction: column;
@@ -360,7 +343,6 @@
 	white-space: pre-wrap;
 }
 
-/* Bot settings */
 .kb-settings {
 	display: flex;
 	flex-direction: column;
@@ -388,7 +370,6 @@
 .kb-settings .kb-avatar-picker__colors {
 	align-self: flex-start;
 }
-/* The model picker: provider rail, search and list, then the thinking levels. */
 .kb-model-picker__value {
 	min-width: 0;
 	overflow: hidden;
@@ -447,8 +428,6 @@
 	color: var(--kb-color-text);
 	--kb-mark-ring: var(--kb-color-fill-active);
 }
-/* A provider's mark: one colour, in the text's colour, with a person badge when it is a sign-in. */
-/* Over the picker's own surface, a tooltip needs the menu's edge to stand out. */
 .kb-model-picker__tooltip {
 	box-shadow: var(--kb-shadow-menu), var(--kb-shadow-menu-ring);
 }
@@ -621,7 +600,6 @@
 	background-color: var(--kb-color-fill-active);
 	color: var(--kb-color-text);
 }
-/* A phone: the levels sit under the list, and the rail narrows. */
 @media (max-width: 560px) {
 	.kb-model-picker {
 		height: min(420px, var(--radix-popover-content-available-height, 420px));
@@ -681,7 +659,6 @@
 	align-items: flex-start;
 	gap: var(--kb-space-6);
 }
-/* The add field spans the column like the routine form's fields. */
 .kb-open-work > form {
 	align-self: stretch;
 }
@@ -716,7 +693,6 @@
 	text-decoration: line-through;
 }
 
-/* Memory, in the details pane: on the Details sections' 12px inset. */
 .kb-memory {
 	padding: 0 var(--kb-space-12);
 	display: flex;
@@ -772,7 +748,6 @@
 	color: var(--kb-color-text-secondary);
 }
 
-/* What a picked folder held, and what is left to do after importing it. */
 .kb-import__found {
 	padding: var(--kb-space-8) 12px;
 	border: 1px solid var(--kb-color-border);
@@ -789,7 +764,6 @@
 	color: var(--kb-color-text-secondary, inherit);
 }
 
-/* Notes the bot let go: folded under the notes in use, opened to bring one back. */
 .kb-memory__let-go {
 	margin-top: var(--kb-space-8);
 }
@@ -798,9 +772,7 @@
 	margin-bottom: var(--kb-space-4);
 }
 
-/* Phone width: every shape shows, rows as wide as the dialog allows, nothing hidden in a scroll. */
 @media (width <= 639px) {
-	/* Five to a row (5 x 48px + 4 x 8px), so the thirteen shapes end in a centred row of three, not a stray pair. */
 	.kb-avatar-picker__shapes {
 		height: auto;
 		max-width: 272px;
@@ -810,7 +782,6 @@
 	}
 }
 
-/* Phone width: the tabs take their own row above Cancel and Create bot instead of being squeezed against the edge. */
 @media (width <= 639px) {
 	.kb-create .kb-dialog__footer {
 		flex-wrap: wrap;
@@ -821,8 +792,6 @@
 	}
 }
 
-/* The bot's site rules: a choice of any site or only listed ones, then each list as chips that wrap with a field to
-   add one. A chip that is added fades and settles in; one that is removed goes at once. */
 .kb-sites {
 	display: flex;
 	flex-direction: column;
@@ -883,7 +852,6 @@
 	}
 }
 
-/* The avatar popover on a bot's pane: Bot and Upload tabs with Reset at the right, then the picker or the drop zone. */
 .kb-avatar-pop {
 	width: 324px;
 	max-width: calc(100vw - 16px);
@@ -937,7 +905,6 @@
 .kb-avatar-pop__body {
 	padding: var(--kb-space-12) var(--kb-space-8);
 }
-/* Rows of five, as the create dialog has them. */
 .kb-avatar-pop .kb-avatar-picker__shapes {
 	height: 172px;
 	padding-inline: 18px;
@@ -987,13 +954,10 @@
 	color: var(--kb-color-danger);
 	font-size: var(--kb-font-size-sm);
 }
-/* In its sheet, the memory list takes the sheet's own padding. */
 .kb-memory-sheet .kb-memory {
 	padding: 0;
 }
 
-/* A bot's picker: whether the pick is for this bot or all bots, as a slim two-way switch in a row across the top. The
-   panel then stacks that row over the rail, list and levels, and grows by its height. */
 .kb-model-picker:has(> .kb-model-picker__scope) {
 	flex-direction: column;
 	height: min(388px, var(--radix-popover-content-available-height, 388px));
@@ -1030,7 +994,6 @@
 	color: var(--kb-color-text);
 }
 
-/* A provider not connected yet, under Connect: its mark, its name, how it stands, and Connect. */
 .kb-model-picker__connect {
 	display: flex;
 	align-items: center;

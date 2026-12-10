@@ -1,7 +1,3 @@
-// Google Chat: one KnightCode Bots Chat app for everyone. Google posts each message to /hooks/googlechat with a token
-// it signed for the app's project number (GOOGLE_CHAT_AUDIENCE); replies go out through the Chat API as the app, with
-// a token from its service account (GOOGLE_CHAT_SERVICE_ACCOUNT, the key file's JSON). A direct message is keyed by
-// the person (`users/<id>`, its space kept as the address); a space by its name, where the app hears only mentions.
 import {
 	type ChannelDelivery,
 	type ChannelLink,
@@ -17,15 +13,9 @@ import type { Database } from "@bots/ports";
 import { bearerToken, cachedToken, verifyJwt } from "../../../channels/jwt.ts";
 
 export interface GoogleChatConfig {
-	/** What Google's tokens are issued for: the project number, or the app's endpoint address. */
 	audiences: readonly string[];
 	serviceAccount: { client_email: string; private_key: string; token_uri?: string };
-	/**
-	 * A Chat app built as a Workspace add-on (the only kind a personal Google account can build): Google signs its
-	 * requests for the endpoint's address (one of `audiences`) on behalf of this project's add-on service account.
-	 */
 	projectNumber?: string;
-	/** Tests: the keys (Chat's, and Google's for add-ons), the Chat API and the token address. */
 	jwksUrl?: string;
 	googleJwksUrl?: string;
 	apiUrl?: string;
@@ -44,7 +34,6 @@ type ChatEvent = {
 		sender?: { name: string; type?: string };
 		thread?: { name?: string };
 		annotations?: { type: string; userMention?: { user?: { name?: string; type?: string } } }[];
-		/** Files sent with it: an upload is read through the Chat API's media download, as the app. */
 		attachment?: {
 			contentName?: string;
 			contentType?: string;
@@ -53,11 +42,9 @@ type ChatEvent = {
 		}[];
 	};
 	space?: { name: string; type?: string; spaceType?: string; displayName?: string; singleUserBotDm?: boolean };
-	/** The Workspace add-on shape of the same event. */
 	chat?: { messagePayload?: { message: ChatEvent["message"]; space: ChatEvent["space"] } };
 };
 
-/** A PEM private key (PKCS #8) for signing. */
 async function signingKey(pem: string): Promise<CryptoKey> {
 	const body = pem.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
 	return crypto.subtle.importKey(
@@ -120,7 +107,6 @@ export function googleChat(config: GoogleChatConfig, database: Database) {
 			let first: string | undefined;
 			try {
 				for (const piece of message.text.trim() ? splitMarkdown(message.text, LIMIT - 96) : []) {
-					// Chat's own marks are WhatsApp's: *bold*, _italic_, ~struck~.
 					const response = await post(link.externalChat, toWhatsApp(piece).slice(0, LIMIT));
 					if (!response.ok)
 						return {
@@ -132,7 +118,6 @@ export function googleChat(config: GoogleChatConfig, database: Database) {
 				}
 				for (const image of message.images ?? [])
 					await post(link.externalChat, image.fallback.slice(0, LIMIT)).catch(() => undefined);
-				// Google Chat bots cannot send sound: a voice note is said in words.
 				let missed = 0;
 				for (const audio of message.audio ?? []) {
 					const said = await post(link.externalChat, audio.fallback.slice(0, LIMIT)).catch(() => undefined);
@@ -152,7 +137,6 @@ export function googleChat(config: GoogleChatConfig, database: Database) {
 		notice: async (externalChat: string, text: string) => {
 			await post(externalChat, text);
 		},
-		/** The message a genuine request carries; undefined when Google did not sign it for this app (trust boundary). */
 		async verify(request: Request): Promise<ChatAppMessage[] | undefined> {
 			const signed = bearerToken(request.headers.get("authorization"));
 			const chat = await verifyJwt(signed, {
@@ -160,8 +144,6 @@ export function googleChat(config: GoogleChatConfig, database: Database) {
 				issuers: [CHAT_ISSUER],
 				audiences: config.audiences,
 			});
-			// An add-on's request: Google's own token, which anyone can have minted for our address, so it counts only when
-			// it speaks for this project's add-on service account.
 			const addon =
 				chat || !config.projectNumber
 					? undefined
@@ -182,7 +164,6 @@ export function googleChat(config: GoogleChatConfig, database: Database) {
 			const text = (message.argumentText ?? message.text ?? "").trim();
 			const files = (message.attachment ?? []).flatMap((attachment): InboundAttachment[] => {
 				const resource = attachment.attachmentDataRef?.resourceName;
-				// A Drive file is a link the bot cannot open as the app; only uploads are fetched.
 				if (!resource) return [];
 				return [
 					{

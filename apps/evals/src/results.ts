@@ -1,7 +1,5 @@
-/** A model's reasoning effort, as a run asks for it. */
 export type ModelEffort = 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 import type { Capability, FailureClass } from './scenario.ts';
-/** One model request's usage, as the trace keeps it. */
 type UsageDetails = Record<string, unknown>;
 
 export interface CheckResult {

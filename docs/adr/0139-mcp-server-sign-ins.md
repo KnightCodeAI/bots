@@ -1,0 +1,22 @@
+# 0139. MCP server credentials stay sealed, and OAuth renewals never lose a rotated token
+
+- Status: accepted
+- Code: `packages/core/src/connectors/mcp-servers.ts` (`RotationSafeProvider`, `finishSignIn`, the shared renewals)
+
+## Context
+
+Servers sign in with none, a bearer token, a named header or OAuth. Many processes may serve an account, and servers
+that rotate refresh tokens refuse every use of a token but the first.
+
+## Decision
+
+Secrets and tokens are sealed in the account's credential store and never leave the object; every request goes through
+the guarded fetch, with Node pinning each connection to a checked address. Renewals are shared per account, server,
+address and client in a process, so concurrent calls wait for one refresh. When a renewal is refused but the stored
+refresh token changed since this provider read it, another caller's renewal succeeded and the sign-in is kept. The
+OAuth `state` is single use, read and removed under the document's row lock, so two tabs cannot both spend it.
+
+## Consequences
+
+Parallel calls do not sign the owner out. Refreshing per call, or treating every refused renewal as a lost sign-in,
+would disconnect servers that rotate tokens.

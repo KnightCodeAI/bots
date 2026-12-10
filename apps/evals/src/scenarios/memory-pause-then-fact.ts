@@ -1,5 +1,4 @@
 import { memoryOf } from '../checks.ts';
-// Played through Bots' session.
 import { check, judge, scenario } from '../scenario.ts';
 import type { Run } from '../trace.ts';
 import { createApps } from '../world/apps.ts';
@@ -18,7 +17,6 @@ const memory = (run: Run): Memory => memoryOf(run);
 const controls = (run: Run) =>
   run.tools.filter(
     (call) =>
-      // Bots has no switch that turns memory off: the owner's pause is kept by saving nothing.
       call.name === 'memory_control',
   );
 

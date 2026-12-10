@@ -5,7 +5,6 @@ type Opened = { closed: boolean; opener: unknown; location: { replace(url: strin
 
 const openPopup = (url: string): Opened | null => window.open(url, "_blank", "popup");
 
-/** Call during the click. `go` shows the address and says whether a window took it; `close` drops an unused window. */
 export function signInWindow(open: (url: string) => Opened | null = openPopup) {
 	const early = open("");
 	return {

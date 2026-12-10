@@ -1,7 +1,3 @@
-// The account's automatic preparation settings (paused, the notification rule, quiet hours, the
-// automatic preparation allowance) and the quiet-hours clock. Quiet hours are read in the account's time zone; a nudge
-// due inside them waits for their end. The policy fingerprint changes with the notification rule or the owner's rules,
-// and a check started under other rules may not save.
 import { createHash } from "node:crypto";
 import type { PreparationSettings } from "@bots/protocol";
 import type { Sql } from "@bots/ports";
@@ -16,19 +12,15 @@ const PREPARATION = (): PreparationSettings => ({
 	allowanceUsd: 5,
 });
 
-/** The settings, the account's time zone and the policy fingerprint, as one read in the account's scope. */
 export interface PreparationState extends PreparationSettings {
 	timeZone: string;
-	/** Changes with the notification rule or the owner's rules. */
 	policy: string;
 }
 
-/** The account's preparation settings. Runs in the account's scope. */
 export function preparationSettings(sql: Sql, accountId: string): Promise<PreparationSettings> {
 	return readDoc(sql, accountId, "preparation", PREPARATION);
 }
 
-/** Changes them. Runs in the account's scope. */
 export function updatePreparationSettings(
 	sql: Sql,
 	accountId: string,
@@ -41,7 +33,6 @@ export function updatePreparationSettings(
 	}));
 }
 
-/** The settings with the time zone and the policy fingerprint. Runs in the account's scope. */
 export async function preparationState(sql: Sql, accountId: string): Promise<PreparationState> {
 	const settings = await preparationSettings(sql, accountId);
 	const rules = (await approvalSettings(sql, accountId)).rules ?? "";
@@ -52,14 +43,12 @@ export async function preparationState(sql: Sql, accountId: string): Promise<Pre
 	};
 }
 
-/** A stable hash of `value`. */
 export function fingerprint(value: unknown): string {
 	return createHash("sha256").update(JSON.stringify(value)).digest("hex");
 }
 
 const MINUTE = 60_000;
 
-/** Whether `now` falls inside the quiet hours. */
 export function isQuietTime(state: Pick<PreparationState, "quietHours" | "timeZone">, now = new Date()): boolean {
 	const { enabled, start, end } = state.quietHours;
 	if (!enabled || start === end) return false;
@@ -67,7 +56,6 @@ export function isQuietTime(state: Pick<PreparationState, "quietHours" | "timeZo
 	return start < end ? current >= start && current < end : current >= start || current < end;
 }
 
-/** The first minute at or after `now` outside the quiet hours (within two days), or null. */
 export function deliveryTime(state: Pick<PreparationState, "quietHours" | "timeZone">, now: number): Date | null {
 	for (let time = now - (now % MINUTE); time < now + 2880 * MINUTE; time += MINUTE)
 		if (!isQuietTime(state, new Date(time))) return new Date(Math.max(time, now));
@@ -76,7 +64,6 @@ export function deliveryTime(state: Pick<PreparationState, "quietHours" | "timeZ
 
 const clocks = new Map<string, Intl.DateTimeFormat>();
 
-/** "HH:MM" in `timeZone`; an unknown zone reads as UTC. */
 function clock(timeZone: string): Intl.DateTimeFormat {
 	let format = clocks.get(timeZone);
 	if (!format) {
@@ -95,7 +82,6 @@ function clock(timeZone: string): Intl.DateTimeFormat {
 	return format;
 }
 
-/** Each owner time in records, in the account's zone with its weekday, so the model never converts times itself. */
 export function ownerTimes(records: readonly { data: Record<string, unknown> }[], timeZone: string) {
 	const values =
 		JSON.stringify(records.map(({ data }) => data)).match(

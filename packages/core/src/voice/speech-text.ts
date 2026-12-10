@@ -1,6 +1,3 @@
-// What a voice says for a bot's reply: the prose, with code, links, tables and paths named rather than read out, and
-// split into utterances so the first can play while the next is made.
-
 function describeCodeBlock(fence: string): string {
 	const lang =
 		fence
@@ -40,11 +37,9 @@ export function speakable(input: string): string {
 	if (!input) return "";
 	let text = input;
 
-	// Fenced code first: nothing inside it may meet the rules below.
 	text = text.replace(/```([^\n]*)\n[\s\S]*?(?:```|$)/g, (_m, fence: string) => describeCodeBlock(fence));
 	text = text.replace(/~~~([^\n]*)\n[\s\S]*?(?:~~~|$)/g, (_m, fence: string) => describeCodeBlock(fence));
 
-	// Images before links: the syntax differs by one character.
 	text = text.replace(/!\[([^\]]*)\]\([^)]*\)/g, (_m, alt: string) => (alt ? `. (image: ${alt}) ` : ". (an image) "));
 	text = text.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
 	text = text.replace(/<https?:\/\/[^>\s]+>/g, " a link ");
@@ -78,7 +73,6 @@ export function speakable(input: string): string {
 
 	text = shortenPaths(text);
 
-	// A voice either ignores emoji or announces them by name.
 	text = text.replace(
 		/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2190}-\u{21FF}\u{2B00}-\u{2BFF}]|\p{Variation_Selector}/gu,
 		"",
@@ -97,8 +91,6 @@ export function speakable(input: string): string {
 	return /[\p{L}\p{N}]/u.test(text) ? text : "";
 }
 
-// The first spoken block bounds time-to-first-audio, so the voice path caps it
-// tighter than the general maxChars.
 export const VOICE_FIRST_BLOCK_MAX_CHARS = 90;
 
 const BOUNDARY = /(?<!\b(?:e\.g|i\.e|etc|vs|Dr|Mr|Mrs|Ms|No|approx))(?<![.\d])([.!?])(["')\]]*)\s+/g;
@@ -118,7 +110,6 @@ export function toUtterances(
 	const text = speakable(input);
 	if (!text) return [];
 
-	// A sentinel, not " ": the boundary match consumes the trailing space.
 	const MARK = "\u0000";
 	const rough = text
 		.replace(BOUNDARY, `$1$2${MARK}`)
@@ -138,8 +129,6 @@ export function toUtterances(
 			}
 		}
 	}
-	// The cap goes on the assembled first block: the minChars merge above can
-	// glue a later piece onto it, so capping the first rough piece is not enough.
 	const first = out[0];
 	if (firstBlockMaxChars !== undefined && first !== undefined && first.length > firstBlockMaxChars) {
 		out.splice(0, 1, ...splitLong(first, firstBlockMaxChars));

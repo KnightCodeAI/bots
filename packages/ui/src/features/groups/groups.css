@@ -1,5 +1,3 @@
-/* Group chats. */
-
 .kb-group-members__list {
 	margin: 0;
 	padding: 0;
@@ -139,7 +137,6 @@
 	flex-wrap: wrap;
 }
 
-/* The owner sits behind the bots: diagonal (one bot), triangle (two), square (three or more). */
 .kb-group-avatar {
 	position: relative;
 	display: block;
@@ -198,7 +195,6 @@
 	left: auto;
 }
 
-/* Measured: the 1:1 pill's size, 2px more room on the left for the cluster. */
 .kb-identity--group {
 	max-width: 100%;
 	min-width: 0;

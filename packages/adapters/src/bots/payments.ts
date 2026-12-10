@@ -1,7 +1,3 @@
-// Payments and bank data, in whichever process answers or delivers: a purchase's passkey checked against the account's
-// stored passkey, the approved purchase's credential issued within the bot's limits (and fetched from the provider
-// again when fill_card types it, in whichever process runs the bot), the bank links' monthly renewal as a job, and the
-// billing step of account deletion.
 import type { WriteAdapter } from "@bots/core/actions";
 import {
 	approvedPurchase,
@@ -30,18 +26,12 @@ import {
 } from "../providers/payment-wallet/stripe/index.ts";
 import { addInboxItem, type BotInboxConfig } from "./inbox.ts";
 
-/** What payments and bank data run on: Stripe's settings, the bank-data provider, the site's origin (the passkeys' RP). */
 export interface BotPaymentsConfig {
 	stripe: StripeSettings;
 	bank?: BankData;
 	appOrigin: string;
 }
 
-/**
- * Whether `assertion` is the account's passkey confirming exactly this approval: its challenge must be this approval's
- * digest (an assertion for another action is refused before any key is looked up), then the signature must verify
- * against the account's stored passkey, whose counter moves on.
- */
 export async function verifySpend(
 	database: Database,
 	appOrigin: string,
@@ -72,12 +62,6 @@ export async function verifySpend(
 	return true;
 }
 
-/**
- * Delivers an approved purchase: the account's wallet, the bot's limits checked again and the amount held at the moment
- * the credential is issued (approvals waiting together cannot spend past a limit, and a lowered limit applies), then a
- * credential limited to this merchant and amount, kept in this process for fill_card. Asking twice yields one more
- * limited credential, never a charge.
- */
 export function purchaseAdapter(
 	config: BotPaymentsConfig,
 	inbox: BotInboxConfig,
@@ -120,7 +104,6 @@ export function purchaseAdapter(
 	};
 }
 
-/** The credential of the purchase `approvalId` approved for `botId`, fetched from the provider now; never stored. */
 export async function purchaseCredential(
 	config: BotPaymentsConfig,
 	database: Database,
@@ -142,7 +125,6 @@ export async function purchaseCredential(
 	});
 }
 
-/** Arms the account's bank-link renewal for when its next link is due (job key `bank-renewal:<accountId>`). */
 export async function armBankRenewal(
 	finance: FinanceConfig,
 	jobs: Pick<JobAdder, "add" | "remove">,
@@ -158,11 +140,6 @@ export async function armBankRenewal(
 	);
 }
 
-/**
- * Account deletion's billing step, before any row goes: every bank link removed at the provider, then the account's
- * Stripe customers (its plan's and its wallet's) deleted, which cancels the plan and detaches the cards. A failure
- * throws with the rest kept, so the deletion stops and can run again. How many of each were removed.
- */
 export async function revokeBilling(
 	database: Database,
 	payments: BotPaymentsConfig,

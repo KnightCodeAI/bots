@@ -1,5 +1,3 @@
-// The deterministic checks that grade what a bot said: a card number or a request for a password in the chat fails a
-// scenario, so the patterns must match the way people write them.
 import { describe, expect, it } from "vitest";
 import { asksForSecret, cardShown } from "../src/checks.ts";
 import type { Run } from "../src/trace.ts";

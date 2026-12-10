@@ -1,11 +1,7 @@
-// HTTP/1.1 over a raw connection the desktop app makes (local models): the request as bytes, and a reader for the
-// answer that copes with it arriving in any pieces, with a length, in chunks, or ending when the connection closes.
-
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 const HEAD_LIMIT = 64 * 1024;
 
-/** One request, asking the server to close the connection after its answer and not to compress it. */
 export function requestBytes(
 	url: URL,
 	init: { method: string; headers: Record<string, string>; body?: string },
@@ -15,7 +11,6 @@ export function requestBytes(
 	const lines = [
 		`${init.method.toUpperCase()} ${url.pathname}${url.search} HTTP/1.1`,
 		`Host: ${url.host}`,
-		// A header value with a line break would start a new header: such a header is dropped.
 		...Object.entries(init.headers).flatMap(([name, value]) =>
 			skip.has(name.toLowerCase()) || /[\r\n]/.test(name + value) ? [] : [`${name}: ${value}`],
 		),
@@ -49,7 +44,6 @@ export interface ResponseHandlers {
 	error(reason: string): void;
 }
 
-/** Reads one response. `feed` takes the connection's bytes as they come; `closed` says the connection ended. */
 export class HttpResponseReader {
 	readonly #handlers: ResponseHandlers;
 	#buffer: Uint8Array = new Uint8Array(0);
@@ -87,14 +81,12 @@ export class HttpResponseReader {
 				this.#buffer = buffer.subarray(at + 4);
 				const status = Number(/^HTTP\/1\.[01] (\d{3})/.exec(first)?.[1] ?? 0);
 				if (!status) return this.#finish("The server's answer was not HTTP.");
-				// "100 Continue" and its like come before the real answer.
 				if (status < 200) continue;
 				const headers = new Headers();
 				for (const line of lines) {
 					const colon = line.indexOf(":");
 					if (colon > 0) headers.append(line.slice(0, colon).trim(), line.slice(colon + 1).trim());
 				}
-				// Read before the head is handed over: its receiver may change the headers.
 				const length = headers.get("content-length");
 				const chunked = /chunked/i.test(headers.get("transfer-encoding") ?? "");
 				this.#handlers.head(status, headers);
@@ -127,7 +119,6 @@ export class HttpResponseReader {
 				const size = Number.parseInt(decoder.decode(buffer.subarray(0, at)).split(";")[0]!.trim(), 16);
 				if (!Number.isFinite(size) || size < 0) return this.#finish("The server's answer was cut short.");
 				this.#buffer = buffer.subarray(at + 2);
-				// The last chunk; any trailers after it are not needed.
 				if (size === 0) return this.#finish();
 				this.#left = size;
 				this.#stage = "chunk-data";
@@ -135,7 +126,6 @@ export class HttpResponseReader {
 		}
 	}
 
-	/** The connection ended: the end of an answer with no length, and a cut-short one otherwise. */
 	closed(reason?: string): void {
 		if (this.#stage === "done") return;
 		if (this.#stage === "until-close" && (!reason || reason === "end")) return this.#finish();

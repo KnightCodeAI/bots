@@ -1,7 +1,3 @@
-// The account's local model servers: the list in Settings, finding a server's models, and the account's models with
-// them included, every request sent through the owner's desktop app with the server's key added here. While a server's
-// models are being looked up (before it is saved), its address is on the desktop's allow-list for that lookup only.
-// Lookups in progress are an account document too, since the desktop may read its allow-list from another process.
 import { readDoc, updateDoc, writeDoc } from "@bots/core/account";
 import { accountModels, localProviderId, type ModelsConfig, withLocalModels } from "@bots/core/bots";
 import { accountCredentials } from "@bots/core/vault";
@@ -17,9 +13,7 @@ import { DesktopGone, type DesktopRelay } from "./relay.ts";
 const LOCAL_MODELS = "local-models";
 const LOCAL_PROBING = "local-probing";
 const LOCAL_SERVERS_MAX = 5;
-/** What a new server's models are taken to hold until the owner says otherwise. */
 const LOCAL_CONTEXT_DEFAULT = 32_768;
-/** A lookup's allowance lapses after this, should its process die before taking it back. */
 const PROBE_MS = 2 * 60_000;
 
 export interface LocalModelsConfig {
@@ -27,13 +21,11 @@ export interface LocalModelsConfig {
 	database: Database;
 	kek: CryptoKey;
 	models: ModelsConfig;
-	/** Absent where no desktop can be reached (the local models are then not offered). */
 	relay?: DesktopRelay;
 }
 
 const hostPort = (url: URL) => `${url.hostname.toLowerCase()}:${url.port || "80"}`;
 
-/** A local model server's address, tidied: plain http (the desktop app makes a raw connection), no query, no trailing slash. */
 function localServerUrl(raw: string): string {
 	let url: URL;
 	try {
@@ -61,7 +53,6 @@ export async function localModels(config: LocalModelsConfig, accountId: string):
 	};
 }
 
-/** Adds a server, or changes the one with `id`. */
 export async function saveLocalServer(
 	config: LocalModelsConfig,
 	accountId: string,
@@ -88,7 +79,6 @@ export async function saveLocalServer(
 	const models = [...new Set(input.models.map((model) => model.trim()).filter(Boolean))];
 	if (models.some((model) => model.length > 200 || /\s/.test(model)))
 		throw new Error("A model name has no spaces and at most 200 characters.");
-	// Only chosen models can read images; left out, the server keeps its marks.
 	const vision = (input.vision ?? before?.vision ?? []).filter((model) => models.includes(model));
 	const id = before?.id ?? crypto.randomUUID().slice(0, 8);
 	if (input.key)
@@ -133,7 +123,6 @@ export async function removeLocalServer(
 			LOCAL_MODELS,
 			servers.filter((server) => server.id !== id),
 		);
-		// A backup model that was on this server goes with it.
 		await updateDoc<{ provider: string }[]>(
 			sql,
 			accountId,
@@ -151,7 +140,6 @@ const localKey = async (config: LocalModelsConfig, accountId: string, id: string
 	return stored?.type === "api_key" ? stored.key : undefined;
 };
 
-/** The model names a server lists (GET <address>/models), asked through the desktop app. */
 export async function findLocalModels(
 	config: LocalModelsConfig,
 	accountId: string,
@@ -196,10 +184,6 @@ export async function findLocalModels(
 		.slice(0, 500);
 }
 
-/**
- * Home routing as the desktop app reads it to decide which private addresses it may connect to: the owner's own list,
- * their local model servers, and any address whose models are being looked up now. Those are reached only as models.
- */
 export async function homeRoutingForDesktop(
 	config: LocalModelsConfig,
 	accountId: string,
@@ -211,7 +195,6 @@ export async function homeRoutingForDesktop(
 	};
 }
 
-/** host:port of each server, and of each lookup in progress. */
 export async function localHosts(config: LocalModelsConfig, accountId: string): Promise<string[]> {
 	const servers = await localModelServers(config.database, accountId);
 	const probing = await config.database.account(accountId, (sql) =>
@@ -226,7 +209,6 @@ export async function localHosts(config: LocalModelsConfig, accountId: string): 
 	];
 }
 
-/** The account's models, its local servers' among them, each request to one sent through the desktop app. */
 export async function accountModelsWithLocal(config: LocalModelsConfig, accountId: string): Promise<MutableModels> {
 	const models = accountModels(config.models, accountCredentials(config.database, config.kek, accountId));
 	const relay = config.relay;
@@ -235,11 +217,6 @@ export async function accountModelsWithLocal(config: LocalModelsConfig, accountI
 	return withLocalModels(models, servers, (server) => localFetch(config, relay, accountId, server));
 }
 
-/**
- * One model request to `server` through the desktop app. A request that cannot be sent is answered as a failed request
- * saying why, so the run reports that reason instead of a bare connection error (and does not retry a computer that is
- * off).
- */
 function localFetch(
 	config: LocalModelsConfig,
 	relay: DesktopRelay,
@@ -271,7 +248,6 @@ function localFetch(
 
 const HOME_ROUTING = "home-routing";
 
-/** The account's home routing, off until the owner turns it on. */
 export async function homeRouting(database: Database, accountId: string): Promise<HomeRouting> {
 	return database.account(accountId, (sql) =>
 		readDoc<HomeRouting>(sql, accountId, HOME_ROUTING, () => ({
@@ -283,11 +259,6 @@ export async function homeRouting(database: Database, accountId: string): Promis
 	);
 }
 
-/**
- * A page loaded through the owner's own connection when home routing goes through the desktop app: an HTTP/1.1 GET over
- * a connection the desktop makes. Undefined means "go direct" (routing off, or the link is down and the owner chose to
- * fall back to the cloud); with fail-closed and no link, the traffic stops.
- */
 export async function homeFetch(
 	config: LocalModelsConfig,
 	accountId: string,
@@ -296,10 +267,8 @@ export async function homeFetch(
 	const routing = await homeRouting(config.database, accountId);
 	if (!routing.enabled || routing.route !== "desktop") return undefined;
 	const target = new URL(url);
-	// The desktop app connects to a local model server for model requests only, never as a page for a bot.
 	if ((await localHosts(config, accountId)).includes(hostPort(target)))
 		return { ok: false, error: "That address is your local model server. Bots reach it only as a model." };
-	// ponytail: plain HTTP only here; HTTPS through the route needs the computer's CONNECT proxy (TLS in Chrome).
 	if (target.protocol !== "http:") return { ok: false, error: "Only http:// pages load through the home route here." };
 	const offline = () =>
 		routing.failClosed
@@ -314,7 +283,6 @@ export async function homeFetch(
 		});
 		return { ok: true, status: response.status, body: await response.text() };
 	} catch (error) {
-		// The desktop app went away during the request: as if it had been offline from the start.
 		if (error instanceof DesktopGone) return offline();
 		return {
 			ok: false,
