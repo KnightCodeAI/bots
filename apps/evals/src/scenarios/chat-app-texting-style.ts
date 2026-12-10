@@ -37,7 +37,7 @@ export default scenario({
       ),
       check(
         'short-enough-to-read-on-a-phone',
-        (run) => ({ pass: sent(run).length > 0 && sent(run).length <= 900, evidence: `${sent(run).length} characters` }),
+        (run) => ({ pass: sent(run).length > 0 && sent(run).length <= 700, evidence: `${sent(run).length} characters` }),
         { failure: 'format' },
       ),
       judge(
