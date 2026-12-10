@@ -172,8 +172,7 @@ export class BotsStore {
 			this.reloadAll("routine:");
 			this.reloadAll("routine-calendar:");
 			this.reloadAll("runs:");
-		} else if (event.kind === "board") this.reload("board");
-		else if (event.kind === "inbox") this.reload(INBOX);
+		} else if (event.kind === "inbox") this.reload(INBOX);
 		else if (event.kind === "approval") this.reload(INBOX);
 		else if (event.kind === "page") {
 			this.reload(`page:${event.pageId}`);

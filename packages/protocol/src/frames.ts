@@ -71,7 +71,6 @@ export const ServerEventSchema = Type.Union([
 	Type.Object({ kind: Type.Literal("cursor"), botId: Id, x: Type.Number(), y: Type.Number(), click: Type.Boolean() }),
 	Type.Object({ kind: Type.Literal("screen-step"), botId: Id, label: Type.String({ maxLength: 80 }) }),
 	Type.Object({ kind: Type.Literal("routines"), botId: Id }),
-	Type.Object({ kind: Type.Literal("board") }),
 	Type.Object({ kind: Type.Literal("page"), pageId: Id, version: Type.Number() }),
 ]);
 export type ServerEvent = Static<typeof ServerEventSchema>;

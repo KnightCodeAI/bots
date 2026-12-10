@@ -40,7 +40,6 @@ import type {
 	Tailscale,
 	Task,
 	Template,
-	Ticket,
 	UsageRow,
 	VaultItem,
 } from "../entities.ts";
@@ -58,8 +57,6 @@ export interface FakeSeed {
 	models: ModelOption[];
 	bots: Bot[];
 	groups: Group[];
-	board?: Ticket[];
-	boardDispatch?: string[];
 	sections: Section[];
 	pins?: string[];
 	threads: Record<string, ConversationView>;

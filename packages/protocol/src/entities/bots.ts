@@ -116,49 +116,6 @@ export const GroupSchema = Type.Object({
 
 export type Group = Static<typeof GroupSchema>;
 
-export const TICKET_STATUSES = ["todo", "doing", "blocked", "done"] as const;
-
-export const TicketStatusSchema = Lit(TICKET_STATUSES);
-
-export type TicketStatus = Static<typeof TicketStatusSchema>;
-
-/** A note on a ticket, by the owner or a bot. */
-export const TicketCommentSchema = Type.Object({
-	author: Type.Union([
-		Type.Object({ kind: Type.Literal("owner") }),
-		Type.Object({ kind: Type.Literal("bot"), botId: Id }),
-	]),
-	text: Type.String({ minLength: 1, maxLength: 4_000 }),
-	at: Time,
-});
-
-/** One piece of work on the account's board, which the owner and their bots move through its columns. */
-export const TicketSchema = Type.Object({
-	id: Id,
-	/** "T-12": how people and bots name it. */
-	ref: Type.String(),
-	title: Type.String({ minLength: 1, maxLength: 200 }),
-	description: Type.String({ maxLength: 10_000 }),
-	status: TicketStatusSchema,
-	/** The bot working on it; assigning one wakes it with the ticket. */
-	assigneeBotId: Opt(Id),
-	/** What came of it, once done. */
-	result: Opt(Type.String({ maxLength: 4_000 })),
-	/** High tickets are handed out first; normal when absent. */
-	priority: Opt(Lit(["high", "low"] as const)),
-	/** Refs of tickets that must be done first: until they are, a bot it is handed to is not woken for it. */
-	waitsOn: Opt(Type.Array(Type.String())),
-	createdBy: Type.Union([
-		Type.Object({ kind: Type.Literal("owner") }),
-		Type.Object({ kind: Type.Literal("bot"), botId: Id }),
-	]),
-	comments: Type.Array(TicketCommentSchema),
-	createdAt: Time,
-	updatedAt: Time,
-});
-
-export type Ticket = Static<typeof TicketSchema>;
-
 /** A named sidebar section holding bots and groups in order. */
 export const SectionSchema = Type.Object({ id: Id, name: Type.String(), itemIds: Type.Array(Id) });
 
