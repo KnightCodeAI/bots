@@ -231,6 +231,42 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		socket.ws.close();
 	}, 60_000);
 
+	it("puts a question's choices and an approval's yes and no on Telegram buttons, and a tap answers", async () => {
+		const { bot, accountId } = await owner("Tapper");
+		await withoutAddress(accountId);
+		await answering("Tapper", [
+			{ tool: "ask_owner", args: { question: "Which city?", choices: ["Paris", "Rome"] } },
+			"",
+			"Rome it is.",
+			{ tool: "send_email", args: { to: "dana@example.com", subject: "Hi", body: "hello" } },
+			"",
+			"Sent.",
+		]);
+		await setLink(accountId, bot.id, "telegram", "571");
+		type Sent = { text: string; message_id?: number; reply_markup?: { inline_keyboard: { text: string; callback_data: string }[][] } };
+		const sent = async () => (await (await fetch(`${telegram.url}/test/sent`)).json() as (Sent & { chat_id: string | number })[]).filter((m) => String(m.chat_id) === "571");
+		const tap = (data: string, messageId: number) =>
+			fetch(`${front}/hooks/telegram`, {
+				method: "POST",
+				headers: { "content-type": "application/json", "x-telegram-bot-api-secret-token": TELEGRAM_TEST_SECRET },
+				body: JSON.stringify({ update_id: messageId + 1, callback_query: { id: `cb${messageId}`, from: { id: 571 }, data, message: { message_id: messageId, chat: { id: 571, type: "private" } } } }),
+			});
+		await postTelegramUpdate(front, 571, "Book me a trip");
+		await expect.poll(async () => (await sent()).find((m) => m.text.startsWith("Which city?")), { timeout: 20_000 }).toBeDefined();
+		const asked = (await sent()).find((m) => m.text.startsWith("Which city?"))!;
+		expect(asked.reply_markup?.inline_keyboard.map((row) => row.map((button) => [button.text, button.callback_data]))).toEqual([[["Paris", "Paris"]], [["Rome", "Rome"]]]);
+		expect((await tap("Rome", 900_001)).status).toBe(200);
+		await expect.poll(async () => (await sent()).map((m) => m.text), { timeout: 30_000 }).toContain("Rome it is.");
+		const card = await harness.database.query<{ answer: string }>("SELECT entry->'card'->>'answer' AS answer FROM host_entries WHERE bot_id = $1 AND entry->'card'->>'type' = 'question'", [bot.id]);
+		expect(card.rows[0]?.answer).toBe("Rome");
+		await postTelegramUpdate(front, 571, "Mail Dana");
+		await expect.poll(async () => (await sent()).find((m) => m.text.startsWith("Email dana@example.com")), { timeout: 20_000 }).toBeDefined();
+		const approval = (await sent()).find((m) => m.text.startsWith("Email dana@example.com"))!;
+		expect(approval.reply_markup?.inline_keyboard.flat().map((button) => button.text)).toEqual(["Yes", "No"]);
+		expect((await tap("Yes", 900_002)).status).toBe(200);
+		await expect.poll(async () => (await sent()).map((m) => m.text), { timeout: 30_000 }).toEqual(expect.arrayContaining([expect.stringMatching(/^Allowed: Email dana@example\.com/)]));
+	}, 90_000);
+
 	it("posts what the bot says between steps to the chat, at most one line every 20 seconds", async () => {
 		const { bot, accountId } = await owner("Stepper");
 		await answering("Stepper", [

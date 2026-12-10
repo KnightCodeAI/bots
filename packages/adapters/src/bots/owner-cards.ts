@@ -24,7 +24,7 @@ export function ownerCards(
 		database,
 		accountId,
 		botId,
-		waiting: (title, typed) => ownerWaits(actions, accountId, botId, title, typed),
+		waiting: (title, typed, choices) => ownerWaits(actions, accountId, botId, title, typed, choices),
 		takeoverRequested: async () => {
 			if (computers)
 				await holdForTakeover(computers, database, accountId, botId).catch((error: unknown) =>
@@ -144,11 +144,13 @@ export async function ownerWaits(
 	botId: string,
 	title: string,
 	typed: boolean,
+	choices: readonly string[] = [],
 ): Promise<void> {
 	await needsYouChanged(actions, accountId, [botId]);
 	await cardsChanged(actions.pool, botId);
 	await notifyOwner(actions, accountId, botId, "input", title);
-	if (actions.channels) await tellWaitingChats(actions.database, actions.channels, accountId, botId, title, typed);
+	if (actions.channels)
+		await tellWaitingChats(actions.database, actions.channels, accountId, botId, title, typed, choices);
 }
 
 async function holdForTakeover(

@@ -49,7 +49,7 @@ import { type AccountConnectors, type ConnectorsConfig, REVOKE_RETRY_MS } from "
 import { jobKeys } from "@bots/ports";
 import { framesSince, scopedDatabase } from "@bots/db";
 import { createApp } from "./app.ts";
-import { holdDiscordGateway, meetingStatus } from "@bots/adapters";
+import { answerOpenQuestions, holdDiscordGateway, meetingStatus } from "@bots/adapters";
 import { type ChatAppRouting, type RouteJudge } from "@bots/core/channels";
 import { modelHelper } from "@bots/core/memory";
 import { botFrame, botModelChanged, type BotWork, channelFiles } from "./bot-frames.ts";
@@ -93,6 +93,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 				senders: channels.senders,
 				appOrigin: composition.appOrigin,
 				approvals: (link, decision) => answerFromChat(link.accountId, link.botId, decision),
+				questions: (link, text) => answerOpenQuestions(work.cards, link.accountId, link.botId, text),
 				files: channelFiles(work, composition.meetings?.transcribeUrl),
 			}),
 		notice: (channel, externalChat, text) => channels.chatNotice(channel, externalChat, text),
@@ -384,6 +385,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 							senders: channels.senders,
 							appOrigin: composition.appOrigin,
 							approvals: (link, decision) => answerFromChat(link.accountId, link.botId, decision),
+				questions: (link, text) => answerOpenQuestions(work.cards, link.accountId, link.botId, text),
 							files: channelFiles(work, composition.meetings?.transcribeUrl),
 						}),
 					telegramNotice: async (chatId, text) => {

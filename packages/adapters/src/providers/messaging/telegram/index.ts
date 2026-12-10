@@ -35,7 +35,24 @@ type Message = {
 	document?: TelegramFile;
 	reply_to_message?: { from?: { id: number } };
 };
-type Update = { message?: Message };
+type CallbackQuery = {
+	id: string;
+	from: { id: number };
+	data?: string;
+	message?: Pick<Message, "message_id" | "chat">;
+};
+type Update = { message?: Message; callback_query?: CallbackQuery };
+
+const CALLBACK_BYTES = 64;
+
+export function callbackData(choice: string): string {
+	let data = "";
+	for (const char of choice) {
+		if (new TextEncoder().encode(data + char).length > CALLBACK_BYTES) break;
+		data += char;
+	}
+	return data;
+}
 
 export function telegram(config: TelegramConfig) {
 	const api = (method: string) => `${config.apiUrl ?? "https://api.telegram.org"}/bot${config.token}/${method}`;
@@ -104,7 +121,17 @@ export function telegram(config: TelegramConfig) {
 	const sender: ChannelSender = {
 		async send(link: ChannelLink, message: ChannelOutbound): Promise<ChannelDelivery> {
 			let first: string | undefined;
-			for (const [index, piece] of (message.text.trim() ? splitMarkdown(message.text, MARKDOWN_LIMIT) : []).entries()) {
+			const pieces = message.text.trim() ? splitMarkdown(message.text, MARKDOWN_LIMIT) : [];
+			const buttons = message.choices?.length
+				? {
+						reply_markup: {
+							inline_keyboard: message.choices.map((choice) => [
+								{ text: choice.slice(0, 80), callback_data: callbackData(choice) },
+							]),
+						},
+					}
+				: {};
+			for (const [index, piece] of pieces.entries()) {
 				const sendPiece = (html: boolean) =>
 					fetch(api("sendMessage"), {
 						method: "POST",
@@ -116,6 +143,7 @@ export function telegram(config: TelegramConfig) {
 							...(index === 0 && message.replyTo
 								? { reply_parameters: { message_id: Number(message.replyTo), allow_sending_without_reply: true } }
 								: {}),
+							...(index === pieces.length - 1 ? buttons : {}),
 						}),
 					});
 				let response = await sendPiece(true);
@@ -166,6 +194,30 @@ export function telegram(config: TelegramConfig) {
 			body: JSON.stringify({ chat_id: chatId, text }),
 		});
 
+	const tap = async (query: CallbackQuery): Promise<InboundMessage[]> => {
+		const post = (method: string, body: object) =>
+			fetch(api(method), {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify(body),
+			}).catch(() => undefined);
+		await post("answerCallbackQuery", { callback_query_id: query.id });
+		if (!query.data || !query.message || query.message.chat.type !== "private") return [];
+		await post("editMessageReplyMarkup", {
+			chat_id: query.message.chat.id,
+			message_id: query.message.message_id,
+			reply_markup: { inline_keyboard: [] },
+		});
+		return [
+			{
+				channel: "telegram",
+				externalChat: String(query.message.chat.id),
+				externalUser: String(query.from.id),
+				text: query.data,
+				messageId: String(query.message.message_id),
+			},
+		];
+	};
 	return {
 		sender,
 		notice,
@@ -173,6 +225,8 @@ export function telegram(config: TelegramConfig) {
 			if (!(await safeEqual(request.headers.get("x-telegram-bot-api-secret-token") ?? "", config.webhookSecret)))
 				return undefined;
 			const update = (await request.json().catch(() => ({}))) as Update;
+			const tapped = update.callback_query;
+			if (tapped) return tap(tapped);
 			const message = update.message;
 			if (!message?.from) return [];
 			const files = attachments(message);
