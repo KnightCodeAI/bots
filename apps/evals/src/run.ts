@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { cp, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { summarize } from './aggregate.ts';
@@ -11,6 +11,7 @@ import { html, terminal } from './report.ts';
 import type { AttemptResult, ModelEffort, RunManifest } from './results.ts';
 import { scenarios } from './scenarios/index.ts';
 import { loadEnvironment, parseModel, repository } from './stack.ts';
+import { checkout, removeCheckout } from './ref-checkout.ts';
 import { pruneAttempts, readAttempts, saveRun } from './store.ts';
 import { createSpend, mergeAttemptCosts } from './spend.ts';
 
@@ -185,40 +186,6 @@ export function select(
   return sliceShard(chosen, options.shard);
 }
 
-async function checkout(commit: string) {
-  const source = join(tmpdir(), `bots-eval-ref-${commit.slice(0, 10)}-${randomUUID().slice(0, 6)}`);
-  git('worktree', 'add', '--detach', source, commit);
-  await rm(join(source, 'apps', 'evals'), { recursive: true, force: true });
-  await cp(join(repository, 'apps', 'evals'), join(source, 'apps', 'evals'), {
-    recursive: true,
-    filter: (path) => !/[\\/]node_modules([\\/]|$)/.test(path),
-  });
-  await rm(join(source, 'vendor', 'knightcode'), { recursive: true, force: true });
-  await symlink(join(repository, 'vendor', 'knightcode'), join(source, 'vendor', 'knightcode'), 'junction');
-  await mkdir(join(source, 'node_modules', '@knightcode'), { recursive: true });
-  for (const name of await readdir(join(repository, 'node_modules')))
-    if (name !== '@knightcode' && name !== '.bin')
-      await symlink(join(repository, 'node_modules', name), join(source, 'node_modules', name), 'junction');
-  const workspaces = [
-    ...(await readdir(join(source, 'apps'))).map((name) => join(source, 'apps', name)),
-    ...(await readdir(join(source, 'packages'))).map((name) => join(source, 'packages', name)),
-    ...(await readdir(join(repository, 'vendor', 'knightcode', 'packages'))).map((name) =>
-      join(repository, 'vendor', 'knightcode', 'packages', name),
-    ),
-  ];
-  for (const directory of workspaces) {
-    const manifest = await readFile(join(directory, 'package.json'), 'utf8')
-      .then((text) => JSON.parse(text) as { name?: string })
-      .catch(() => undefined);
-    if (manifest?.name?.startsWith('@knightcode/'))
-      await symlink(directory, join(source, 'node_modules', manifest.name), 'junction').catch(() => {});
-  }
-  execFileSync(process.execPath, [join(repository, 'node_modules', 'prisma', 'build', 'index.js'), 'generate'], {
-    cwd: join(source, 'packages', 'db'),
-    stdio: 'ignore',
-  });
-  return source;
-}
 
 async function attemptOnce(options: {
   directory: string;
@@ -505,12 +472,6 @@ export async function runSuite(options: RunOptions) {
     }
     return { label, directory, manifest, attempts: results, summary };
   } finally {
-    if (options.ref) {
-      await rm(join(source, 'node_modules'), { recursive: true, force: true }).catch(() => {});
-      await rm(join(source, 'vendor', 'knightcode'), { recursive: true, force: true }).catch(() => {});
-      try {
-        execFileSync('git', ['worktree', 'remove', '--force', source], { cwd: repository });
-      } catch {}
-    }
+    if (options.ref) await removeCheckout(source).catch(() => {});
   }
 }
