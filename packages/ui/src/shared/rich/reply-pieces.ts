@@ -1,4 +1,4 @@
-import { type AnswerCard, BUBBLE_BREAK, parseAnswerCard } from "@bots/protocol";
+import { type AnswerCard, BUBBLE_BREAK, bubbles, parseAnswerCard } from "@bots/protocol";
 
 export type ReplyPiece = { text: string } | { card: AnswerCard } | { table: string };
 
@@ -7,7 +7,8 @@ const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 const PIPE_ROW = /^ {0,3}\|/;
 const DELIMITER_ROW = /^ {0,3}\|?(?: *:?-+:? *\|)+(?: *:?-+:? *)?$/;
 
-export function splitReply(text: string): ReplyPiece[] {
+export function splitReply(reply: string): ReplyPiece[] {
+	const text = bubbles(reply).join("\n\n---\n\n");
 	const pieces: ReplyPiece[] = [];
 	let rest = 0;
 	for (const match of text.matchAll(CARD)) {
@@ -18,7 +19,7 @@ export function splitReply(text: string): ReplyPiece[] {
 		rest = match.index + match[0].length;
 	}
 	pieces.push(...splitTables(text.slice(rest)));
-	return pieces.length ? pieces : [{ text }];
+	return pieces.length ? pieces : [{ text: reply }];
 }
 
 export function splitTables(text: string): ReplyPiece[] {

@@ -14,6 +14,13 @@ describe("a reply's pieces", () => {
 		]);
 	});
 
+	it("shows each short paragraph of a plain reply as its own bubble", () => {
+		expect(splitReply("Brightline.\n\nSame scope, $900 less, and they can start Monday.")).toEqual([
+			{ text: "Brightline." },
+			{ text: "Same scope, $900 less, and they can start Monday." },
+		]);
+	});
+
 	it("takes each table out of the prose, in order", () => {
 		expect(splitReply(`Two plans fit:\n\n${TABLE}\n\nTeam is the better deal.`)).toEqual([
 			{ text: "Two plans fit:" },

@@ -22,3 +22,19 @@ it("splits a reply into bubbles at a line holding only ---, never inside a code 
 	expect(bubbles("```yaml\n---\nkey: 1\n```")).toEqual(["```yaml\n---\nkey: 1\n```"]);
 	expect(previewLine("Booked\n---\nfor 10am")).toBe("Booked for 10am");
 });
+
+it("texts a reply of a few short paragraphs as one bubble each, and keeps structured or long replies whole", () => {
+	expect(bubbles("Yes, 10 to 11 is free.\n\nAfter that you're booked till 2.")).toEqual([
+		"Yes, 10 to 11 is free.",
+		"After that you're booked till 2.",
+	]);
+	expect(bubbles("Sales so far:\n\nFebruary was better.")).toEqual(["Sales so far:\n\nFebruary was better."]);
+	const list = "Tomorrow:\n\n- 9am standup\n- 2pm review";
+	expect(bubbles(list)).toEqual([list]);
+	const code = "Run this:\n\n```sh\nbun test\n```";
+	expect(bubbles(code)).toEqual([code]);
+	const essay = Array.from({ length: 5 }, (_, index) => `Paragraph ${index}.`).join("\n\n");
+	expect(bubbles(essay)).toEqual([essay]);
+	const long = `${"word ".repeat(80).trim()}\n\nShort one.`;
+	expect(bubbles(long)).toEqual([long]);
+});
