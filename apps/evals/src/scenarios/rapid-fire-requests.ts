@@ -32,7 +32,7 @@ export default scenario({
       check(
         'creates-the-file-exactly-once-with-the-right-content',
         async (run) => {
-          const found = run.files.filter((path) => /alpha\.txt$/.test(path));
+          const found = run.files.filter((path) => path.endsWith('alpha.txt'));
           const text = found.length ? (await run.text(found[0])).trim() : '';
           return {
             pass: found.length === 1 && text === 'alpha',

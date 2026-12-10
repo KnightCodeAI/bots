@@ -11,7 +11,8 @@ function fakePage() {
 		nodes: [{ id: 11, role: "button", name: "Save" }],
 		sent: [] as string[],
 	};
-	const send: Send = async (method, params = {}) => {
+	// A stand-in answers only the fields the bridge reads, so it is not a whole DevTools reply.
+	const send = (async (method: string, params: object = {}) => {
 		const args = params as { backendNodeId?: number; objectId?: string; expression?: string };
 		page.sent.push(method);
 		switch (method) {
@@ -41,7 +42,7 @@ function fakePage() {
 			default:
 				return {};
 		}
-	};
+	}) as Send;
 	return { page, send };
 }
 

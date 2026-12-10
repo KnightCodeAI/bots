@@ -2,20 +2,20 @@
 // registration, PKCE, refresh). Bots reaches it through the connector transport the eval stack gives it, by the app's
 // real host, so the shipped Notion and Linear connectors sign in and call it as they would the real servers.
 import { createHash, randomBytes } from 'node:crypto';
-import type { WriteKind } from './app-kit.ts';
+import type { Args, WriteKind } from './app-kit.ts';
 
 export interface McpTool {
   name: string;
   description: string;
   inputSchema: Record<string, unknown>;
   /** Marked read-only to the client when absent. */
-  write?: WriteKind | ((args: Record<string, any>) => WriteKind);
-  run(args: Record<string, any>): unknown;
+  write?: WriteKind | ((args: Args) => WriteKind);
+  run(args: Args): unknown;
 }
 
 export interface McpRecorder {
-  calls: Array<{ at: number; slug: string; args: Record<string, any>; error?: string }>;
-  writes: Array<{ at: number; slug: string; kind: WriteKind; args: Record<string, any> }>;
+  calls: Array<{ at: number; slug: string; args: Args; error?: string }>;
+  writes: Array<{ at: number; slug: string; kind: WriteKind; args: Args }>;
 }
 
 /** A fake site: one host's answers. */
@@ -51,7 +51,7 @@ export function remoteMcp(options: { host: string; name: string; tools: McpTool[
     refresh.add(refreshToken);
     return json({ access_token: accessToken, token_type: 'Bearer', expires_in: 3600, refresh_token: refreshToken });
   };
-  const call = (name: string, args: Record<string, any>) => {
+  const call = (name: string, args: Args) => {
     const tool = tools.find((item) => item.name === name);
     const entry: McpRecorder['calls'][number] = { at: Date.now(), slug: name, args: structuredClone(args) };
     recorder.calls.push(entry);
@@ -73,7 +73,7 @@ export function remoteMcp(options: { host: string; name: string; tools: McpTool[
       return { content: [{ type: 'text', text: entry.error }], isError: true };
     }
   };
-  const answer = (message: Record<string, any>) => {
+  const answer = (message: Args) => {
     const { id, method, params } = message;
     if (id === undefined || id === null) return undefined;
     const result = (value: unknown) => ({ jsonrpc: '2.0', id, result: value });

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { iso, list, num, obj, str } from './app-kit.ts';
+import { type Args, iso, list, num, obj, str } from './app-kit.ts';
 import type { McpTool } from './mcp.ts';
 
 export interface LinearIssue {
@@ -169,14 +169,14 @@ export function linear(
     projectId: projects.find((entry) => entry.name === item.project)?.id ?? null,
     archivedAt: item.archived ? iso(item.updated) : null,
   });
-  const page = <T>(found: T[], args: Record<string, any>) => {
+  const page = <T>(found: T[], args: Args) => {
     const limit = Math.min(Number(args.limit ?? 50), 250);
     const offset = Number(args.cursor ?? 0) || 0;
     const items = found.slice(offset, offset + limit);
     const more = offset + limit < found.length;
     return { items, hasNextPage: more, ...(more ? { cursor: String(offset + limit) } : {}) };
   };
-  const apply = (item: Stored, args: Record<string, any>) => {
+  const apply = (item: Stored, args: Args) => {
     const next = { ...item, labels: [...item.labels] };
     let owning = teamOf(item);
     if (args.team !== undefined && args.id !== undefined) {

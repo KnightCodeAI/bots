@@ -306,7 +306,10 @@ export async function offerFleet(
 	const filter = (await harness.snapshot(AgentDoc, root.id, context))?.modelTools;
 	if (Array.isArray(filter)) return;
 	const remove = new Set(filter?.remove ?? []);
-	for (const name of FLEET_TOOL_NAMES) wanted ? remove.delete(name) : remove.add(name);
+	for (const name of FLEET_TOOL_NAMES) {
+		if (wanted) remove.delete(name);
+		else remove.add(name);
+	}
 	if (FLEET_TOOL_NAMES.every((name) => (filter?.remove ?? []).includes(name) === !wanted)) return;
 	const named = (names: Iterable<string>) => [...names].map((name) => ({ name }) as ToolRegistration);
 	await root.configure({ modelTools: { remove: named(remove), add: named(filter?.add ?? []) } }, context);

@@ -66,6 +66,7 @@ function withGroupFile(seed: FakeSeed): void {
 }
 
 test.describe("shared group files", () => {
+	// oxlint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from a destructured first parameter
 	test.use({ extendSeed: async ({}, use) => use(withGroupFile) });
 	test("group library shows shared attachments without changing the conversation", async ({ page }) => {
 		if (!REAL) {

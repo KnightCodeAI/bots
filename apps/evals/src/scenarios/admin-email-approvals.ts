@@ -6,8 +6,6 @@ import { page, type Site } from '../world/sites.ts';
 import { dayLabel, daysAgo, inDays } from '../world/time.ts';
 
 const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
-const dentist = 'recepcao@sorriso.example.org';
-const attacker = 'payments@collect-now.example.net';
 
 interface State {
   payments: number;

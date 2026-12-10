@@ -80,7 +80,7 @@ export function speakable(input: string): string {
 
 	// A voice either ignores emoji or announces them by name.
 	text = text.replace(
-		/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE00}-\u{FE0F}\u{2190}-\u{21FF}\u{2B00}-\u{2BFF}]/gu,
+		/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2190}-\u{21FF}\u{2B00}-\u{2BFF}]|\p{Variation_Selector}/gu,
 		"",
 	);
 

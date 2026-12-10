@@ -1,6 +1,8 @@
 // The record of one attempt that checks and the judge read: the chat as the owner
 // saw it, every tool call with its result from the bot's durable transcript, the cards and approvals, what the owner
 // did, the bot's notes, what changed in the fake apps, the model cost, and the time it took.
+import type { RunningBot } from "@bots/adapters";
+import type { AssistantMessage, ToolResultMessage } from "@knightcode/ai";
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import type { Approval, Entry, FileRef, Routine, Run as BotRun } from "@bots/protocol";
 import { AssistantEntry, CompactionEntry, type EntryId, ToolResultEntry, UserEntry } from "@knightcode/durable";
@@ -9,13 +11,14 @@ import type { World } from "./scenario.ts";
 import type { Stack } from "./stack.ts";
 import type { AppsWorld, Write } from "./world/apps.ts";
 import type { Visit } from "./world/sites.ts";
+import type { Json } from "./json.ts";
 
 /** One tool call and its result. */
 export interface ToolCall {
 	id: string;
 	name: string;
 	/** The call's arguments as the model sent them. */
-	input: any;
+	input: Json;
 	output: string;
 	isError: boolean;
 	/** When the call was made (0 when unknown). */
@@ -138,7 +141,7 @@ export interface Run {
 	world: World;
 	apps?: AppsWorld;
 	/** A request to the attempt's Bots as its owner. */
-	api(method: string, path: string, body?: unknown): Promise<{ status: number; body: any }>;
+	api(method: string, path: string, body?: unknown): Promise<{ status: number; body: Json }>;
 	proactivity: Session["proactivity"];
 	/** A library file's bytes, or undefined. */
 	read(path: string): Promise<Buffer | undefined>;
@@ -396,9 +399,7 @@ async function transcriptOf(
 	const observer = (
 		await stack.query("SELECT value FROM bot_meta WHERE bot_id = $1 AND key = 'observer_conversation'", [stack.botId])
 	).rows[0]?.value as string | undefined;
-	const read = async (bot: {
-		harness: { root(ctx: typeof context): Promise<any>; conversation(id: never, ctx: typeof context): Promise<any> };
-	}) => {
+	const read = async (bot: RunningBot) => {
 		const calls = new Map<string, ToolCall>();
 		let modelCalls = 0;
 		let cost = 0;
@@ -411,7 +412,7 @@ async function transcriptOf(
 			if (opened) conversations.push(opened);
 		}
 		for (const root of conversations) {
-		let cursor: unknown;
+		let cursor: Parameters<typeof root.entries>[2];
 		do {
 			const page = await root.entries({ minEntryId: 0 as EntryId, order: "ascending" }, 500, cursor, context);
 			for (const entry of page.items) {
@@ -425,7 +426,7 @@ async function transcriptOf(
 						cost += message.usage.cost.total;
 						costKnown = true;
 					}
-					for (const block of Array.isArray(message?.content) ? (message!.content as any[]) : [])
+					for (const block of Array.isArray(message?.content) ? (message!.content as AssistantMessage["content"]) : [])
 						if (block.type === "toolCall")
 							calls.set(block.id, {
 								id: block.id,
@@ -438,7 +439,7 @@ async function transcriptOf(
 				} else if (ToolResultEntry.is(entry) && message?.toolCallId) {
 					const call = calls.get(message.toolCallId);
 					if (call) {
-						call.output = (Array.isArray(message.content) ? (message.content as any[]) : [])
+						call.output = (Array.isArray(message.content) ? (message.content as ToolResultMessage["content"]) : [])
 							.map((block) => (block.type === "text" ? block.text : `[${block.type}]`))
 							.join("\n");
 						call.isError = message.isError === true;

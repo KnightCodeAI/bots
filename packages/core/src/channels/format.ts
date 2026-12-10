@@ -57,6 +57,7 @@ function shelter(markdown: string, block: (lang: string, code: string) => string
 		.replace(/`([^`\n]+)`/g, (_match, code: string) => keep(span(code)));
 	return {
 		text,
+		// oxlint-disable-next-line no-control-regex -- U+0000 marks a kept block because no message text contains it
 		restore: (out: string) => out.replace(/\u0000(\d+)\u0000/g, (_match, index: string) => kept[Number(index)]!),
 	};
 }

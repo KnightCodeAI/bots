@@ -74,7 +74,7 @@ export class SettingsStore {
 			"SELECT value FROM bot_settings WHERE bot_id = $1",
 			[this.#botId],
 		);
-		return { ...DEFAULTS, ...(rows[0]?.value ?? {}) };
+		return { ...DEFAULTS, ...rows[0]?.value };
 	}
 
 	/** Stores `settings`, keeping the settings it replaces in the history. */

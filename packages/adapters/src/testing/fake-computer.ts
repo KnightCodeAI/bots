@@ -458,7 +458,7 @@ export class FakeComputerProvider implements ComputerProvider {
 			};
 		// A click or hover lands on the element's centre; the ref stands in for where that is on the screen.
 		const pointer =
-			request.action === "act" && (/click$/.test(request.do) || request.do === "hover")
+			request.action === "act" && (request.do.endsWith("click") || request.do === "hover")
 				? { pointer: { x: Number(request.ref) || 0, y: 100 } }
 				: {};
 		return { url, title: url === "https://shop.example/checkout" ? "Checkout" : new URL(url).host, ...pointer };

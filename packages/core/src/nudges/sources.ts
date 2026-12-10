@@ -150,7 +150,7 @@ export function sanitize(batch: ObservationBatch): ObservationBatch {
 			version: identifier(version),
 			available: available === true,
 			...(error ? { error } : {}),
-			...(url && /^https:\/\//.test(url) && redactSecrets(url) === url && url.length <= 2048 ? { url } : {}),
+			...(url?.startsWith("https://") && redactSecrets(url) === url && url.length <= 2048 ? { url } : {}),
 			data: bounded(clean(data) as Record<string, unknown>, budget),
 		})),
 	};

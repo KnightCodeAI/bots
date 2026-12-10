@@ -6,7 +6,6 @@ import { type BotInboxConfig, flushPushes, notifyOwner, ownerPresence } from "@b
 import { base64url, fromBase64url } from "@bots/core/auth";
 import { ACTIVE_MS, addSubscription, Inbox, setPreviewsAllowed, setPushTransport } from "@bots/core/inbox";
 import { NotesStore } from "@bots/core/memory";
-import { hostEntries } from "@bots/core/threads";
 import { scopedDatabase } from "@bots/db";
 import { testServerUrl } from "@bots/db/testing";
 import type { Bot, CatchUp, InboxItem, Task } from "@bots/protocol";
@@ -61,8 +60,6 @@ describe.skipIf(!testServerUrl)("inbox", () => {
 	const inbox = (accountId: string) => <T>(work: (inbox: Inbox) => Promise<T>) => db().account(accountId, (sql) => work(new Inbox(sql, accountId)));
 	const itemsOf = async (client: Browser) => ((await (await client.get("/api/inbox")).json()) as { items: InboxItem[]; tasks: Task[] });
 	const botOf = async (client: Browser, botId: string) => (await (await client.get(`/api/bots/${botId}`)).json()) as Bot;
-	/** The next replies of one bot (by the "You are <name>" line of its prompt); `byBot` registers it first. */
-	const forBot = (body: unknown) => fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify(body) });
 	const say = async (client: Browser, botId: string, text: string, requestId: string) => {
 		const socket = await uiSocket(front, await socketTicket(client));
 		socket.send({ type: "subscribe", botId });

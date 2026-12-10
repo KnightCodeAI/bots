@@ -468,7 +468,7 @@ const fakeEmbedder: Embedder = {
 	model: "fake-embedding",
 	embed: async (texts) =>
 		texts.map((text) => {
-			const vector = new Array<number>(GROUPS.length + 1).fill(0);
+			const vector = Array.from({ length: GROUPS.length + 1 }, () => 0);
 			for (const word of text.toLowerCase().match(/[a-z]+/g) ?? []) {
 				const group = GROUPS.findIndex((words) => words.includes(word));
 				vector[group < 0 ? GROUPS.length : group] += group < 0 ? 0.05 : 1;

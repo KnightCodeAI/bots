@@ -113,7 +113,7 @@ export function slack(config: SlackConfig) {
 		/** A file someone shared with the app, fetched with the app's token for the workspace it was shared in. */
 		async download(accountId: string, team: string, url: string): Promise<Uint8Array> {
 			// Only Slack's own file host gets the workspace's token.
-			if (!/^https:\/\/files\.slack\.com\//.test(url) && !(config.apiUrl && url.startsWith(config.apiUrl)))
+			if (!url.startsWith("https://files.slack.com/") && !(config.apiUrl && url.startsWith(config.apiUrl)))
 				throw new Error("not a Slack file");
 			const token = await config.token(accountId, team);
 			if (!token) throw new Error("the Slack app is not installed for this workspace");

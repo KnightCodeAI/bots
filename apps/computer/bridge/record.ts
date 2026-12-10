@@ -4,6 +4,7 @@
 // when the tab closes; a video that ended by itself is kept until the bot (or the owner) takes it.
 import { mkdirSync, readFileSync, statSync } from "node:fs";
 import { RUNUSER, run } from "./desktop.ts";
+import type { On, Send } from "./page.ts";
 
 /** Frames a second in the video. */
 const FPS = 6;
@@ -12,8 +13,8 @@ export const RECORDING_MAX_SECONDS = 5 * 60;
 
 type Connection = {
 	socket: WebSocket;
-	send: (method: string, params?: object) => Promise<any>;
-	on: (method: string, handler: (params: any) => void) => () => void;
+	send: Send;
+	on: On;
 };
 
 type Finished = { path: string; seconds: number; bytes: number; note?: string };
@@ -86,7 +87,7 @@ export async function startRecording(
 		limit: setTimeout(() => void endBy(user, `it stopped by itself after ${RECORDING_MAX_SECONDS / 60} minutes`), RECORDING_MAX_SECONDS * 1000),
 	};
 	recordings.set(user, recording);
-	connection.on("Page.screencastFrame", (params: { data: string; sessionId: number }) => {
+	connection.on("Page.screencastFrame", (params) => {
 		recording.frame = Uint8Array.from(atob(params.data), (c) => c.charCodeAt(0));
 		void connection.send("Page.screencastFrameAck", { sessionId: params.sessionId }).catch(() => undefined);
 	});

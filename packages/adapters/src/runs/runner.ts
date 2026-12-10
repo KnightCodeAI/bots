@@ -254,7 +254,7 @@ export function createBotRunner(options: BotRunnerOptions): BotRunner {
 		...(options.inputHooks ? { inputHooks: options.inputHooks } : {}),
 		async drain() {
 			draining = true;
-			const bots = await Promise.allSettled([...open.values()]);
+			const bots = await Promise.allSettled(open.values());
 			for (const bot of bots) if (bot.status === "fulfilled") bot.value.close();
 			await Promise.allSettled(bots.map((bot) => (bot.status === "fulfilled" ? bot.value.done : undefined)));
 		},

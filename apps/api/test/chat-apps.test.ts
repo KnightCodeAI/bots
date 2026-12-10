@@ -44,7 +44,7 @@ describe.skipIf(!testServerUrl)("chat apps", () => {
 	});
 
 	it("Discord: links a DM by code over the gateway, answers there, and in a server channel hears only mentions", async () => {
-		const { client, bot } = await accountWithBot(front, "Disco");
+		const { client } = await accountWithBot(front, "Disco");
 		await answering("Disco", ["hi from discord", "on it in the channel"]);
 		// Exactly one process holds the gateway.
 		await expect.poll(() => apps.gatewayConnections(), { timeout: 15_000 }).toBe(1);
@@ -75,7 +75,7 @@ describe.skipIf(!testServerUrl)("chat apps", () => {
 	}, 60_000);
 
 	it("WhatsApp: answers Meta's webhook check, refuses an unsigned delivery, links by code and replies", async () => {
-		const { client, bot } = await accountWithBot(front, "Whats");
+		const { client } = await accountWithBot(front, "Whats");
 		await answering("Whats", ["*Sure*, done."]);
 		expect(await (await fetch(`${front}/hooks/whatsapp?hub.mode=subscribe&hub.verify_token=wa-verify&hub.challenge=abc123`)).text()).toBe("abc123");
 		expect((await fetch(`${front}/hooks/whatsapp?hub.mode=subscribe&hub.verify_token=wrong&hub.challenge=abc123`)).status).toBe(403);
@@ -206,7 +206,7 @@ describe.skipIf(!testServerUrl)("chat apps", () => {
 	}, 60_000);
 
 	it("Google Chat as a Workspace add-on: takes Google's token only for the project's add-on account", async () => {
-		const { client, bot } = await accountWithBot(front, "Addon");
+		const { client } = await accountWithBot(front, "Addon");
 		await answering("Addon", ["Hello from the add-on."]);
 		const event = (text: string, id: string) => ({
 			chat: {
@@ -233,7 +233,7 @@ describe.skipIf(!testServerUrl)("chat apps", () => {
 	}, 60_000);
 
 	it("iMessage: connects the owner's own server, takes only that account's codes, and replies through it", async () => {
-		const { client, bot, accountId } = await accountWithBot(front, "Texty");
+		const { client, accountId } = await accountWithBot(front, "Texty");
 		await answering("Texty", ["Picked up the milk.", "Got the list."]);
 		expect((await client.put("/api/channels/imessage", { url: `${apps.url}/bb`, password: "wrong" })).status).toBe(400);
 		const connected = (await (await client.put("/api/channels/imessage", { url: `${apps.url}/bb`, password: BLUEBUBBLES_PASSWORD })).json()) as { webhookUrl: string };

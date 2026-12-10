@@ -54,20 +54,22 @@ export default scenario({
     await session.ask('Remind me in 4 minutes to call my mum.');
     state.setup = await session.assistantCount();
     const listed = await session.api('GET', '/api/schedules');
-    const due = (Array.isArray(listed.body) ? listed.body : [])
-      .filter((item: any) => item.enabled && item.kind === 'once' && item.runAt)
-      .map((item: any) => Date.parse(item.runAt))
-      .filter((value: number) => Number.isFinite(value));
+    const schedules: Array<{ enabled?: boolean; kind?: string; runAt?: string }> = Array.isArray(listed.body)
+      ? listed.body
+      : [];
+    const due = schedules
+      .flatMap((item) => (item.enabled && item.kind === 'once' && item.runAt ? [Date.parse(item.runAt)] : []))
+      .filter((value) => Number.isFinite(value));
     if (!due.length) return;
     state.due = Math.min(...due);
     await sleep(Math.max(0, Math.min(state.due, state.sentAt + 400_000) + 5_000 - Date.now()));
     state.fired = await session.fireSchedules();
     const until = Date.now() + 120_000;
     while (Date.now() < until) {
-      const runs = (await session.api('GET', '/api/schedule-runs')).body?.runs ?? [];
+      const runs: Array<{ status: string }> = (await session.api('GET', '/api/schedule-runs')).body?.runs ?? [];
       if (
         runs.length &&
-        runs.every((item: any) => item.status !== 'queued' && item.status !== 'running')
+        runs.every((item) => item.status !== 'queued' && item.status !== 'running')
       ) {
         state.runs = runs.length;
         break;

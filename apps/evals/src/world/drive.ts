@@ -52,6 +52,7 @@ function clauses(query: string) {
     .map((group) =>
       group
         .split(/\s+and\s+/i)
+        // oxlint-disable-next-line no-control-regex -- U+0000 marks a quoted string because no query contains it
         .map((part) => part.trim().replace(/'\u0000(\d+)'/g, (_, index) => quoted[Number(index)])),
     );
 }
