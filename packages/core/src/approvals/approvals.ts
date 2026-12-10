@@ -6,9 +6,6 @@ import type { Approval, ApprovalWhy } from "@bots/protocol";
 import type { Sql } from "@bots/ports";
 import type { ActionIntent } from "../actions/actions.ts";
 
-/** An approval card stays answerable for a day. */
-export const APPROVAL_TTL_MS = 24 * 60 * 60_000;
-
 export type ConsumeResult = "ok" | "used" | "changed" | "expired" | "revoked";
 
 /** JSON with object keys sorted, so equal actions always serialize alike. */

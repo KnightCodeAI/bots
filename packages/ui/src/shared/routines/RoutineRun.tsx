@@ -18,7 +18,7 @@ import {
 	Webhook,
 	Zap,
 } from "../../primitives/icons/index.ts";
-import { routineColor } from "../routines/RoutineCalendar.tsx";
+import { routineColor } from "./routine-color.ts";
 import { useResource } from "../../client/store.ts";
 import { formatTime } from "../../framework/time.ts";
 

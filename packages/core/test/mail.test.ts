@@ -1,7 +1,7 @@
 // The mail topic's pure parts: what a mail says, read as text, and the account's addresses (the database half is in
 // apps/api/test/channels.test.ts).
 import { expect, it } from "vitest";
-import { accountAddress, mailAttachments, mailText, taggedAddress, threadHeaders } from "../src/mail/index.ts";
+import { accountAddress, mailAttachments, mailText, taggedAddress, threadHeaders } from "../src/channels/index.ts";
 
 it("reads a mail's own words: no headers, the plain part of multipart mail, transfer encodings undone", () => {
 	expect(mailText("From: a@b.c\r\nSubject: Hi\r\n\r\nWhat is 7 times 6?\r\n")).toBe("What is 7 times 6?");

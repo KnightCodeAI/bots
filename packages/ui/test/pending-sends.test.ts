@@ -1,6 +1,6 @@
 // A sent message shows until the view has it, in a short chat and in a long one whose view is a window.
 import { expect, it } from "vitest";
-import { unconfirmedSends } from "../src/features/chat/ChatView.tsx";
+import { unconfirmedSends } from "../src/features/chat/Thread.tsx";
 
 const row = (id: string) => ({ id, text: id, at: 0 });
 const msgs = (...ids: string[]) => ids.map((id) => ({ id }));

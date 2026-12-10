@@ -5,7 +5,7 @@
 // reviewer model is asked one narrow question, judged on the owner's own words alone: does the note keep only what the
 // owner's work needs, or does it add a standing order they never gave? A pass keeps the note in use; an ask, or no
 // answer, leaves it waiting as before.
-import { cut } from "../approvals/review-text.ts";
+import { cut } from "./review-text.ts";
 import type { OwnerWords } from "../bots/bots.ts";
 
 /** Text as quotes are compared: accents, case, spacing and the kind of quote marks do not matter. */

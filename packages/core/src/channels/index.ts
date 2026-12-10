@@ -92,3 +92,44 @@ export {
 	updateChannelLink,
 } from "./settings.ts";
 export { slackChannelMessages, type SlackDownload, slackDirectMessages, verifySlack } from "./slack-events.ts";
+export {
+	accountAddress,
+	botAddress,
+	botPart,
+	DEFAULT_MAIL_DOMAIN,
+	mailOwner,
+	namedAddress,
+	taggedAddress,
+} from "./mail-addresses.ts";
+export {
+	INBOX_DAILY_LIMIT,
+	inboxTools,
+	keepMail,
+	mailKept,
+	type MailFile,
+	mailThread,
+	mayStartBot,
+	type StoredMail,
+} from "./mail-inbox.ts";
+export {
+	admitSend,
+	BOUNCE_RATE,
+	botSender,
+	emailSender,
+	MAIL_CONVERSATION_MS,
+	mailConversationBot,
+	htmlToText,
+	type MailConfig,
+	type MailAttachment,
+	mailAttachments,
+	mailHeaders,
+	mailText,
+	messageId,
+	NEW_RECIPIENTS_PER_DAY,
+	recordBounce,
+	recordCorrespondent,
+	recordMailRoute,
+	sendMail,
+	threadHeaders,
+	verifyInboundMail,
+} from "./mail.ts";

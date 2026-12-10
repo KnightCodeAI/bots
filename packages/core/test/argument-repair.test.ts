@@ -3,7 +3,7 @@
 import { validateToolArguments } from "@knightcode/ai";
 import { arr, bool, obj, opt, str } from "@knightcode/schema";
 import { describe, expect, it } from "vitest";
-import { repairToolArguments } from "../src/bots/argument-repair.ts";
+import { repairToolArguments } from "../src/agent/argument-repair.ts";
 
 const search = obj({
 	queries: arr(str()),

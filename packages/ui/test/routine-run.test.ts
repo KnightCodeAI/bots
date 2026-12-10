@@ -1,6 +1,6 @@
 // A routine's run in the chat: the few words on its row, and the event laid out for its kind in the opened run.
 import { describe, expect, it } from "vitest";
-import { eventParts, runLabel } from "../src/features/chat/RoutineRun.tsx";
+import { eventParts, runLabel } from "../src/shared/routines/RoutineRun.tsx";
 
 describe("a routine's run in the chat", () => {
 	it("names what started a run in a few words for its row", () => {

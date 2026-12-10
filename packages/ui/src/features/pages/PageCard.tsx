@@ -1,7 +1,7 @@
 // A page the bot made or changed: a live preview of it over its title; pressing it opens the page over the chat. An
 // earlier card for a page that changed again further down shrinks to its title and "Updated below".
 import type { Card } from "@bots/protocol";
-import { PageFrame } from "./PageFrame.tsx";
+import { PageFrame } from "../../shared/pages/PageFrame.tsx";
 import { setViewParam } from "../../framework/routes.ts";
 import { useResource } from "../../client/store.ts";
 

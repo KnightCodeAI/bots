@@ -15,7 +15,7 @@ import { formatStamp } from "../../framework/time.ts";
 import { NotLoaded, SettingsCard, SettingsRow } from "../../primitives/settings-parts.tsx";
 import { Chips } from "../../primitives/browser.tsx";
 import { Select } from "../../primitives/Select.tsx";
-import { RunHistory } from "../routines/RunHistory.tsx";
+import { RunHistory } from "../../shared/routines/RunHistory.tsx";
 import { navigate } from "../../framework/routes.ts";
 import { useBots, useResource, useStore } from "../../client/store.ts";
 

@@ -1,8 +1,7 @@
 // Teach a task in the full view (measured from the reference): before recording, a banner offers Start recording;
 // while recording, a bar says the bot is watching, with Stop & save (the elapsed time) and Discard.
-import { X } from "../../primitives/icons/index.ts";
+import { RecordMark, X } from "../../primitives/icons/index.ts";
 import { useEffect, useState } from "react";
-import { RecordMark } from "../chat/Composer.tsx";
 import { useStore } from "../../client/store.ts";
 import { recordingTime, startRecording, stopRecording } from "./teach.ts";
 

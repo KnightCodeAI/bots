@@ -4,7 +4,9 @@
 // `inbox_items` and `inbox_tasks` rows in the account's scope.
 import type { InboxItem, InboxKind, Task } from "@bots/protocol";
 import type { Sql } from "@bots/ports";
-import { APPROVAL_TTL_MS } from "../approvals/approvals.ts";
+
+/** An approval card stays answerable for a day; its inbox item closes then. */
+export const APPROVAL_TTL_MS = 24 * 60 * 60_000;
 
 type ItemRow = {
 	id: string;

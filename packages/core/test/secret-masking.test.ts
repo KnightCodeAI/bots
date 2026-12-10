@@ -1,7 +1,7 @@
 // The owner's saved secret values are masked in every tool result the bot reads and in its own words.
 import type { AssistantMessage } from "@knightcode/ai";
 import { expect, it } from "vitest";
-import { maskedResult, maskResponse } from "../src/bots/agent.ts";
+import { maskedResult, maskResponse } from "../src/agent/agent.ts";
 
 it("masks a saved value a command printed, in plain and encoded forms, and leaves other results as they are", () => {
 	const secrets = ["deploy-key-98765"];

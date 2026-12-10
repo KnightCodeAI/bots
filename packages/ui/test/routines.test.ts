@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dayState, monthCells, monthStart } from "../src/features/routines/RoutineCalendar.tsx";
-import { runDuration } from "../src/features/routines/RunHistory.tsx";
+import { runDuration } from "../src/shared/routines/RunHistory.tsx";
 import { TRIGGER_KINDS } from "../src/features/routines/TriggerPicker.tsx";
 
 describe("routines", () => {

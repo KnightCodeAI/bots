@@ -47,16 +47,8 @@ export {
 	usageSummary,
 	type UsageTotal,
 } from "./usage.ts";
-export {
-	blockingCap,
-	CAP_WARN_PERCENT,
-	capLimits,
-	capName,
-	capResets,
-	capNotice,
-	capStates,
-	reachedCap,
-} from "./caps.ts";
+export { blockingCap, CAP_WARN_PERCENT, capName, capResets, capNotice, capStates, reachedCap } from "./caps.ts";
+export { capLimits } from "../account/cap-limits.ts";
 export {
 	type BillingChange,
 	billingChanges,

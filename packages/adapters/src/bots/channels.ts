@@ -31,6 +31,7 @@ import {
 	waitAfterCard,
 	waitingChats,
 	waitingNotice,
+	mailThread,
 } from "@bots/core/channels";
 import { isQuiet } from "@bots/core/threads";
 import { type FileStore, getFile } from "@bots/core/files";
@@ -41,7 +42,6 @@ import { isPaused, meta, pausedText, SettingsStore } from "@bots/core/bots";
 import { botWaitingCount } from "@bots/core/inbox";
 import { NotesStore, OpenWork } from "@bots/core/memory";
 import { usageRows } from "@bots/core/billing";
-import { mailThread } from "@bots/core/mail";
 import type { Database } from "@bots/ports";
 import type pg from "pg";
 import type { BotRunner, RunningBot } from "../runs/runner.ts";

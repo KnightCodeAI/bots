@@ -24,7 +24,7 @@ import { useToast } from "../../primitives/Toast.tsx";
 import { useViewParam } from "../../framework/routes.ts";
 import { useResource, useStore } from "../../client/store.ts";
 import { GrantEditor } from "./GrantEditor.tsx";
-import { RunHistory } from "./RunHistory.tsx";
+import { RunHistory } from "../../shared/routines/RunHistory.tsx";
 import { AddTrigger, TriggerCard } from "./TriggerPicker.tsx";
 import { Confirm } from "../../primitives/Confirm.tsx";
 import { Select } from "../../primitives/Select.tsx";
