@@ -378,6 +378,23 @@ export function hostExtensions(ctx: HostContext) {
 								: undefined;
 						});
 					},
+					...(connectors
+						? {
+								appEvents: async (app: string) => {
+									const own = accountConnectors(connectors, config.kek, accountId);
+									const entries = await own.catalog({ ids: (await settingsOf(botId, accountId)).appIds ?? [] });
+									const wanted = app.toLowerCase();
+									const entry = entries.find(
+										(one) =>
+											one.connection?.status === "connected" &&
+											(one.id.toLowerCase() === wanted || one.name.toLowerCase() === wanted),
+									);
+									return entry
+										? { appId: entry.id, name: entry.name, events: await own.appEvents(entry.id) }
+										: undefined;
+								},
+							}
+						: {}),
 					quieted: () => {
 						const entry = hosted.get(botId);
 						if (!entry) return;

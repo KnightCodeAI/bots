@@ -820,6 +820,36 @@ describe.skipIf(!testServerUrl)("routines", () => {
 		socket.ws.close();
 	}, 90_000);
 
+	it("makes a routine that runs on a connected app's event from chat, keeps it through a schedule change, and clears it", async () => {
+		const { bot, accountId } = await owner("Watcher");
+		const events = { appId: "github", name: "GitHub", events: [{ id: "GITHUB_ISSUE_ADDED_EVENT", name: "Issue opened", description: "A new issue in a repository." }] };
+		const tool = myRoutinesTool({
+			database: scopedDatabase(pool),
+			accountId,
+			botId: bot.id,
+			outside: async () => false,
+			changed: async () => undefined,
+			appEvents: async (app) => (["github", "GitHub"].includes(app) ? events : undefined),
+		});
+		const call = async (args: Record<string, unknown>) => {
+			const out = (await tool.execute(args as never, { conversationId: "c1" } as never, undefined as never)) as { output: { text: string }[]; isError?: boolean };
+			return `${out.isError ? "ERROR " : ""}${out.output[0]!.text}`;
+		};
+		expect(await call({ action: "events", app: "GitHub" })).toBe("GitHub (github) can start a routine on:\n- GITHUB_ISSUE_ADDED_EVENT: Issue opened. A new issue in a repository.");
+		expect(await call({ action: "events", app: "Jira" })).toBe("ERROR Jira is not one of your connected apps.");
+		expect(await call({ action: "create", name: "New issues", prompt: "Triage the issue.", app: "github", app_event: "NOPE" })).toMatch(/^ERROR GitHub has no event NOPE/);
+		const made = await call({ action: "create", name: "New issues", prompt: "Triage the issue.", app: "GitHub", app_event: "GITHUB_ISSUE_ADDED_EVENT", words: ["bug"] });
+		expect(made).toContain('"New issues" (on; GITHUB_ISSUE_ADDED_EVENT in github mentioning "bug"');
+		const stored = async () => (await scopedDatabase(pool).account(accountId, (sql) => sql.query<{ triggers: { kind: string }[] }>("SELECT triggers FROM routines WHERE bot_id = $1 AND name = 'New issues'", [bot.id]))).rows[0]!.triggers;
+		expect(await stored()).toEqual([{ kind: "composio", appId: "github", event: "GITHUB_ISSUE_ADDED_EVENT", words: ["bug"] }]);
+		const id = /- (\S+) "New issues"/.exec(made)![1]!;
+		expect(await call({ action: "update", id, app_event: "none" })).toMatch(/^ERROR That would leave the routine nothing to start it/);
+		await call({ action: "update", id, cron: "0 9 * * *", app_event: "" });
+		expect((await stored()).map((trigger) => trigger.kind).sort()).toEqual(["composio", "schedule"]);
+		await call({ action: "update", id, app_event: "none" });
+		expect((await stored()).map((trigger) => trigger.kind)).toEqual(["schedule"]);
+	}, 60_000);
+
 	it("remembers the items a run reported or skipped once it ends, and drops a failed run's marks", async () => {
 		let now = Date.UTC(2026, 0, 5, 8, 50);
 		setRoutineClock(() => now);

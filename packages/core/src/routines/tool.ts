@@ -20,7 +20,10 @@ export interface RoutineToolContext {
 	changed(appEvents: boolean): Promise<void>;
 	routineRun?(conversationId: string): Promise<RoutineRunHere | undefined>;
 	quieted?(): void;
+	appEvents?(app: string): Promise<AppEvents | undefined>;
 }
+
+export type AppEvents = { appId: string; name: string; events: { id: string; name: string; description: string }[] };
 
 export type RoutineRunHere = { requestId: string; routineId: string; test: boolean; lane: "chat" | "alongside" };
 
@@ -38,9 +41,11 @@ function describe(routine: Routine, all: readonly ChainRoutine[] = []): string {
 				? trigger.cron
 					? `cron "${trigger.cron}" ${trigger.timeZone}`
 					: `once at ${new Date(trigger.at ?? 0).toISOString()}`
-				: "words" in trigger && trigger.words?.length
-					? `${trigger.kind} mentioning ${trigger.words.map((word) => `"${word}"`).join(" or ")}`
-					: trigger.kind,
+				: `${trigger.kind === "composio" ? `${trigger.event} in ${trigger.appId}` : trigger.kind}${
+						"words" in trigger && trigger.words?.length
+							? ` mentioning ${trigger.words.map((word) => `"${word}"`).join(" or ")}`
+							: ""
+					}`,
 		)
 		.join(", ");
 	const next = routine.nextRunAt ? `; next ${new Date(routine.nextRunAt).toISOString()}` : "";
@@ -147,11 +152,12 @@ export function myRoutinesTool(context: RoutineToolContext): ToolRegistration {
 	return defineTool({
 		name: "my_routines",
 		description:
-			"Your routines (prompts you run on a schedule). action list: all of them, with ids, and the other bots' routines you can link to. create: needs name, prompt, and cron (five fields, in timeZone) or at (one ISO time, a reminder), or after alone; optional ends (ISO time: no run after it) and until (an outcome: it runs until that is reached). Links to other routines (any of the owner's bots'): read_from (ids whose latest reports each run reads as input), after (ids it runs after, each time one finishes with something to say; it may have no schedule then), hand_to (a bot id its report goes on to) or hand_to_group (a group chat you are in: its report is posted there under its name and starts no turns). watch (with a schedule): a public web address; each scheduled run then wakes you only when it changed, told what changed. watch_kind: page (its words, the default), feed (new posts) or price; watch_part: one part of the page. For “tell me when this price drops” or “when this page changes”, use a schedule with watch rather than reading the page every run. update: id plus any of name, prompt, cron/at, timeZone, active (false pauses), ends (none clears), until, read_from, after, hand_to, hand_to_group, watch (an empty list or \"none\" clears a link or the watch). cancel: id. finish: id and reached (what was reached), for a routine that runs until an outcome, once the outcome is reached. record: id and value (what this run checked: a price, a count, a status), with summary and source (its link), so the next run compares with it. Inside a routine run only: seen, with keys (ids or links of the items this run found: emails, posts, listings), says which ones an earlier run already reported or skipped in the last 30 days; mark, with items ({key, decision: reported or skipped, note}), remembers what this run reported or skipped once it ends; nothing_new, when the run found nothing the owner needs to hear and changed nothing (nothing is shown or sent); failed, with reason, when its task could not be done (the run shows as failed). You may change or cancel only routines you made; ask the owner for theirs.",
+			"Your routines (prompts you run on a schedule). action list: all of them, with ids, and the other bots' routines you can link to. create: needs name, prompt, and cron (five fields, in timeZone) or at (one ISO time, a reminder), or after alone; optional ends (ISO time: no run after it) and until (an outcome: it runs until that is reached). Links to other routines (any of the owner's bots'): read_from (ids whose latest reports each run reads as input), after (ids it runs after, each time one finishes with something to say; it may have no schedule then), hand_to (a bot id its report goes on to) or hand_to_group (a group chat you are in: its report is posted there under its name and starts no turns). watch (with a schedule): a public web address; each scheduled run then wakes you only when it changed, told what changed. watch_kind: page (its words, the default), feed (new posts) or price; watch_part: one part of the page. For “tell me when this price drops” or “when this page changes”, use a schedule with watch rather than reading the page every run. update: id plus any of name, prompt, cron/at, timeZone, active (false pauses), ends (none clears), until, read_from, after, hand_to, hand_to_group, watch (an empty list or \"none\" clears a link or the watch). cancel: id. finish: id and reached (what was reached), for a routine that runs until an outcome, once the outcome is reached. record: id and value (what this run checked: a price, a count, a status), with summary and source (its link), so the next run compares with it. events: app (one of your connected apps, by name or id) lists the events it can start a routine on; create or update with app and app_event (an event's id) runs the routine each time it happens, with words to start it only when the event mentions one of them. Inside a routine run only: seen, with keys (ids or links of the items this run found: emails, posts, listings), says which ones an earlier run already reported or skipped in the last 30 days; mark, with items ({key, decision: reported or skipped, note}), remembers what this run reported or skipped once it ends; nothing_new, when the run found nothing the owner needs to hear and changed nothing (nothing is shown or sent); failed, with reason, when its task could not be done (the run shows as failed). You may change or cancel only routines you made; ask the owner for theirs.",
 		deferred: true,
 		parameters: obj({
 			action: union([
 				lit("list"),
+				lit("events"),
 				lit("create"),
 				lit("update"),
 				lit("cancel"),
@@ -200,6 +206,9 @@ export function myRoutinesTool(context: RoutineToolContext): ToolRegistration {
 				}),
 			),
 			watch_kind: opt(union([lit("page"), lit("feed"), lit("price")])),
+			app: opt(str({ description: "A connected app, by name or id: for events, and for app_event" })),
+			app_event: opt(str({ description: "An event id from action events: the routine runs each time it happens" })),
+			words: opt(arr(str(), { description: "With app_event: start only when the event mentions one of these" })),
 			watch_part: opt(str({ description: "One part of the page to watch: #id, .class or a tag" })),
 		}),
 		execute: async (args, api) => {
@@ -255,6 +264,30 @@ Report only the new ones unless the prompt asks for all; mark what you report or
 				if (run.lane === "chat") context.quieted?.();
 				return say(`${QUIET_TAKEN} End now: reply with exactly PASS.`);
 			}
+			if (args.action === "events") {
+				const app = args.app?.trim();
+				if (!app) return say("events needs app: one of your connected apps, by name or id.", true);
+				const found = await context.appEvents?.(app);
+				if (!found) return say(`${app} is not one of your connected apps.`, true);
+				return say(
+					found.events.length
+						? `${found.name} (${found.appId}) can start a routine on:\n${found.events.map((event) => `- ${event.id}: ${event.name}. ${event.description}`).join("\n")}`
+						: `${found.name} has no events a routine can start on.`,
+				);
+			}
+			const appTrigger = async (): Promise<Trigger | string | undefined> => {
+				const event = args.app_event?.trim();
+				if (!event) return undefined;
+				const found = args.app?.trim() ? await context.appEvents?.(args.app.trim()) : undefined;
+				if (!found) return "app_event needs app: one of your connected apps, by name or id.";
+				if (!found.events.some((one) => one.id === event))
+					return `${found.name} has no event ${event}; list them with action events.`;
+				const words = (args.words ?? [])
+					.map((word) => word.trim().slice(0, 100))
+					.filter(Boolean)
+					.slice(0, 20);
+				return { kind: "composio", appId: found.appId, event, ...(words.length ? { words } : {}) };
+			};
 			const routines = await database.account(accountId, (sql) => new RoutineStore(sql, accountId, botId).list());
 			const all = await database.account(accountId, (sql) => accountRoutines(sql, accountId));
 			if (args.action === "list") {
@@ -332,7 +365,10 @@ Report only the new ones unless the prompt asks for all; mark what you report or
 					return say(`You already have ${MAX_OWN} routines of your own; cancel one first.`, true);
 				const links = await linksFor(undefined);
 				if (typeof links === "string") return say(links, true);
-				const unscheduled = !args.cron?.trim() && !args.at && Boolean(links?.chain?.after?.length);
+				const onEvent = await appTrigger();
+				if (typeof onEvent === "string") return say(onEvent, true);
+				const unscheduled =
+					!args.cron?.trim() && !args.at && (Boolean(links?.chain?.after?.length) || onEvent !== undefined);
 				const trigger = unscheduled ? undefined : schedule(args);
 				if (typeof trigger === "string") return say(trigger, true);
 				const endsAt = endTime(args.ends);
@@ -348,7 +384,7 @@ Report only the new ones unless the prompt asks for all; mark what you report or
 							{
 								name,
 								prompt,
-								triggers: trigger ? [trigger] : [],
+								triggers: [...(trigger ? [trigger] : []), ...(onEvent ? [onEvent] : [])],
 								grant: { actions: [], targets: [], limits: {} },
 								...(links?.chain ? { chain: links.chain } : {}),
 								...(watched ? { watch: watched } : {}),
@@ -426,8 +462,22 @@ Report only the new ones unless the prompt asks for all; mark what you report or
 					timeZone: args.timeZone ?? current?.timeZone,
 				});
 				if (typeof trigger === "string") return say(trigger, true);
-				patch.triggers = [trigger];
+				patch.triggers = [trigger, ...routine.triggers.filter((one) => one.kind !== "schedule")];
 			}
+			const clearsEvent = args.app_event?.trim().toLowerCase() === "none";
+			const onEvent = clearsEvent ? undefined : await appTrigger();
+			if (typeof onEvent === "string") return say(onEvent, true);
+			if (onEvent || clearsEvent)
+				patch.triggers = [
+					...(patch.triggers ?? routine.triggers).filter((one) => one.kind !== "composio"),
+					...(onEvent ? [onEvent] : []),
+				];
+			if (
+				clearsEvent &&
+				patch.triggers?.length === 0 &&
+				!("chain" in patch ? patch.chain : routine.chain)?.after?.length
+			)
+				return say("That would leave the routine nothing to start it: give it a schedule, or cancel it.", true);
 			const updated = await change(`Changed the routine "${patch.name ?? routine.name}"`, async (store, sql) => {
 				const saved = await store.update(routine.id, patch);
 				return { value: saved, appEvents: await indexRoutine(sql, saved, accountId) };
