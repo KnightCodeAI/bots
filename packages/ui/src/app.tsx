@@ -46,7 +46,7 @@ import {
 	viewParam,
 } from "./framework/routes.ts";
 import { Sidebar, sidebarBotOrder } from "./shell/Sidebar.tsx";
-import { StoreContext, useBots, useBotsStore, useResource } from "./client/store.ts";
+import { StoreContext, useBots, useBotsStore, useReloadOnOpen, useResource } from "./client/store.ts";
 import { useDerivedState, useEventListener, pageWindow } from "./framework/hooks.ts";
 
 export interface BotsAppProps {
@@ -270,6 +270,7 @@ function useOnboarding(home: boolean): OnboardingItem[] | null | undefined {
 	useEventListener(pageWindow, ONBOARDING_SKIPPED, () => setSkipped(true));
 	const wanted = home && (forced || !skipped);
 	const { data } = useResource(wanted ? "onboarding" : null, (api) => api.getOnboarding({}));
+	useReloadOnOpen(wanted ? ["onboarding"] : []);
 	if (!home) return undefined;
 	if (!wanted) return null;
 	if (data === undefined) return undefined;

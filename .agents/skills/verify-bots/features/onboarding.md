@@ -32,5 +32,6 @@ Preconditions:
 ## Gotchas
 
 - Skipping is remembered in the browser, so the plain home address then opens a chat; use `?onboarding=1`.
-- A step done in a session stays in the list until the page loads again, and loading again resets the fake backend;
-  so a journey cannot show a step leaving the list. The fake marks each step done as the server does.
+- The fake marks each step done as the server does, and the list is read again each time home shows it, so a step
+  done elsewhere is gone when the user comes back. `goto` loads the page again, which resets the fake backend: come
+  back with the browser's Back, as `apps/web/e2e/settings.e2e.ts` does.
