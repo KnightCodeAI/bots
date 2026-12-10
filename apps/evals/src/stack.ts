@@ -21,6 +21,7 @@ import { ensureSupervisor, evalComputers, hostAddress, ownerComputer } from "./c
 import type { World } from "./scenario.ts";
 import { chromePolicy, startFixtureProxy } from "./world/fixture-proxy.ts";
 import { serveSites, siteWebAccess, type Visit } from "./world/sites.ts";
+import { OWNER_CHAT, ownerUpdate, startTelegram, TELEGRAM_SECRET, TELEGRAM_TOKEN, type TelegramWorld } from "./world/telegram.ts";
 import type { Json } from "./json.ts";
 
 export const repository = join(import.meta.dirname, "..", "..", "..");
@@ -74,6 +75,7 @@ export interface Stack {
 	world: World;
 	visits: Visit[];
 	addNotes(notes: Array<{ area: string; text: string }>): Promise<void>;
+	chatApp?: { send(text: string): Promise<void>; sent: TelegramWorld["sent"] };
 	ownerHome?(): Promise<Record<string, Buffer>>;
 	browser?(request: BrowserRequest): Promise<BrowserResult>;
 	query<R extends pg.QueryResultRow = pg.QueryResultRow>(text: string, values?: unknown[]): Promise<pg.QueryResult<R>>;
@@ -118,6 +120,8 @@ export async function startStack(options: {
 				setup: chromePolicy(proxy.authority),
 			});
 		}
+		const telegram = world.chatApp ? await startTelegram() : undefined;
+		if (telegram) closers.push(() => telegram.close());
 		const computerSettings = computerSettingsFrom(process.env);
 		const opened = openDatabase(database.runtimeUrl, { applicationName: "bots-evals", poolMax: 8 });
 		const fanout = await openFanout({ connectionString: database.runtimeUrl });
@@ -152,7 +156,11 @@ export async function startStack(options: {
 					return site(new Request(url, init));
 				},
 			},
-			channels: { mailDomain: "bots.eval.example", slack: {} },
+			channels: {
+				mailDomain: "bots.eval.example",
+				slack: {},
+				...(telegram ? { telegram: { token: TELEGRAM_TOKEN, webhookSecret: TELEGRAM_SECRET, apiUrl: telegram.url } } : {}),
+			},
 			events: {},
 			payments: { stripe: {} },
 			computers: computerSettings,
@@ -259,12 +267,33 @@ export async function startStack(options: {
 			...(options.computer ? { computerAccess: true } : {}),
 			...(world.preparation ? { preparation: true } : {}),
 		});
+		if (telegram)
+			await owner.query(
+				"INSERT INTO channel_links (channel, external_chat, account_id, bot_id, mode, created_at) VALUES ('telegram', $1, $2, $3, 'direct', $4)",
+				[String(OWNER_CHAT), accountId, bot.id, Date.now()],
+			);
+		let telegramMessage = 0;
 		return {
 			base,
 			api,
 			client,
 			accountId,
 			botId: bot.id,
+			...(telegram
+				? {
+						chatApp: {
+							sent: telegram.sent,
+							async send(text: string) {
+								const response = await fetch(`${base}/hooks/telegram`, {
+									method: "POST",
+									headers: { "content-type": "application/json", "x-telegram-bot-api-secret-token": TELEGRAM_SECRET },
+									body: JSON.stringify(ownerUpdate(text, ++telegramMessage)),
+								});
+								if (response.status >= 400) throw new Error(`The Telegram webhook answered ${response.status}.`);
+							},
+						},
+					}
+				: {}),
 			world,
 			visits: sites.visits,
 			addNotes: (notes) =>

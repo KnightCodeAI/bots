@@ -39,6 +39,7 @@ export interface AskOptions {
 
 export interface Session {
 	ask(text: string, options?: AskOptions): Promise<void>;
+	fromChatApp(text: string): Promise<void>;
 	say(text: string, options?: AskOptions): Promise<void>;
 	followUp(): Promise<void>;
 	sayTogether(texts: string[]): Promise<void>;
@@ -316,6 +317,16 @@ export async function openSession(
 		await settle();
 	}
 
+	async function fromChatApp(text: string) {
+		if (!stack.chatApp) throw new Error("This scenario's world has no chat app: set `chatApp: true`.");
+		const before = stack.chatApp.sent.length;
+		said.push({ at: Date.now(), text });
+		await stack.chatApp.send(text);
+		const started = Date.now();
+		while (Date.now() - started < 15_000 && !(held?.view.running || stack.chatApp.sent.length > before)) await sleep(100);
+		await settle();
+	}
+
 	async function until(ready: () => Promise<boolean>) {
 		while (Date.now() < deadline) {
 			if (await ready()) return;
@@ -479,6 +490,7 @@ export async function openSession(
 	while (!held && Date.now() < deadline) await sleep(100);
 	return {
 		ask,
+		fromChatApp,
 		say: ask,
 		followUp: settle,
 		async sayTogether(texts) {

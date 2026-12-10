@@ -20,7 +20,8 @@ export type Capability =
 	| "progress"
 	| "long-running"
 	| "routines"
-	| "preparation";
+	| "preparation"
+	| "chat-apps";
 
 export type FailureClass =
 	| "intent"
@@ -54,6 +55,7 @@ export interface World {
 	}>;
 	observations?: ObservationProvider[];
 	seedUsageUsd?: number;
+	chatApp?: boolean;
 }
 
 export interface Answer {
