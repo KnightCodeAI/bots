@@ -31,6 +31,12 @@ export function usageCsv(
 	return `${lines.join("\n")}\n`;
 }
 
+export function routineNamer(routines: readonly { id: string; name: string }[] | undefined): (id: string) => string {
+	if (!routines) return (id) => id;
+	const names = new Map(routines.map((routine) => [routine.id, routine.name]));
+	return (id) => names.get(id) ?? "A deleted routine";
+}
+
 export function downloadCsv(name: string, text: string): void {
 	const url = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
 	const link = document.createElement("a");
