@@ -2,7 +2,7 @@
 // permissions, skills (removable without disconnecting) and Disconnect.
 import type { CatalogEntry } from "@bots/protocol";
 import { ChevronLeft, CircleAlert, CircleCheck, KeyRound, Sparkles, X } from "../../primitives/icons/index.ts";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { formatAge } from "../../framework/time.ts";
 import { Button } from "../../primitives/Button.tsx";
 import { Input } from "../../primitives/Input.tsx";
@@ -15,6 +15,7 @@ import { ConnectFlow } from "./ConnectFlow.tsx";
 import { ConnectorPermissions } from "./ConnectorPermissions.tsx";
 import { USAGE_NOTE_MAX, UsageNote } from "./UsageNote.tsx";
 import { Confirm } from "../../primitives/Confirm.tsx";
+import { useEventListener, useDerivedState } from "../../framework/hooks.ts";
 
 /** The page for `appId`. ?connect=1 opens the connect step directly. */
 export function ConnectorPage({ appId }: { appId: string }) {
@@ -29,12 +30,7 @@ export function ConnectorPage({ appId }: { appId: string }) {
 	};
 	// The sign-in happens in another window: coming back to this one shows where it got to.
 	const waiting = entry?.connection?.status === "reconnect";
-	useEffect(() => {
-		if (!waiting) return;
-		const onFocus = () => refresh();
-		window.addEventListener("focus", onFocus);
-		return () => window.removeEventListener("focus", onFocus);
-	});
+	useEventListener(waiting ? window : null, "focus", () => refresh());
 	if (!entry) return <div className="kb-browser__scroll" />;
 	const connected = entry.connection?.status === "connected";
 	return (
@@ -240,9 +236,8 @@ const age = (at: number) => {
 
 function Connected({ entry, onChange }: { entry: CatalogEntry; onChange: () => void }) {
 	const store = useStore();
-	const [note, setNote] = useState(entry.usageNote ?? "");
+	const [note, setNote] = useDerivedState(entry.usageNote ?? "");
 	const [removing, setRemoving] = useState<{ id: string; name: string }>();
-	useEffect(() => setNote(entry.usageNote ?? ""), [entry.usageNote]);
 	const { data } = useResource("skills:all", (api) => api.listSkills({}));
 	const skills = (data?.skills ?? []).filter((s) => s.appId === entry.id);
 	// Helper presets a plugin brought; the key carries the app so a newly connected plugin's are asked for.

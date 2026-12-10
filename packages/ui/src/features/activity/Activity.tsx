@@ -10,7 +10,7 @@ import {
 	ShieldCheck,
 	Terminal,
 } from "../../primitives/icons/index.ts";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { formatStamp } from "../../framework/time.ts";
 import { NotLoaded, SettingsCard, SettingsRow } from "../../primitives/settings-parts.tsx";
 import { Chips } from "../../primitives/browser.tsx";
@@ -18,6 +18,7 @@ import { Select } from "../../primitives/Select.tsx";
 import { RunHistory } from "../../shared/routines/RunHistory.tsx";
 import { navigate } from "../../framework/routes.ts";
 import { useBots, useResource, useStore } from "../../client/store.ts";
+import { usePromise } from "../../framework/hooks.ts";
 
 const DAY = 86_400_000;
 const RANGES = [
@@ -33,10 +34,12 @@ export function Activity() {
 	const [tab, setTab] = useState<"runs" | "security">("runs");
 	const [status, setStatus] = useState<RunStatus | "all">("all");
 	const [range, setRange] = useState("7");
-	const from = range === "all" ? undefined : Date.now() - Number(range) * DAY;
 	const key = `runs:all:${status}:${range}`;
 	const { data, error } = useResource(key, (api) =>
-		api.listRuns({ status: status === "all" ? undefined : status, from }),
+		api.listRuns({
+			status: status === "all" ? undefined : status,
+			from: range === "all" ? undefined : Date.now() - Number(range) * DAY,
+		}),
 	);
 	const { data: bots } = useBots();
 	const runs = [...(data?.runs ?? [])].sort((a, b) => b.startedAt - a.startedAt);
@@ -130,9 +133,9 @@ const KIND_LABEL: Record<SecurityEvent["kind"], string> = {
 
 /** The account's security log: who signed in, which credentials were added, used and removed, what was connected. */
 function SecurityLog({ botName }: { botName: (id: string) => string | undefined }) {
-	const { data, error, reload } = useResource("security-events", (api) => api.listSecurityEvents({}));
+	const store = useStore();
 	// A log is read for what just happened: fetched again each time the tab opens.
-	useEffect(() => void reload(), [reload]);
+	const { data, error, retry: reload } = usePromise(() => store.api.listSecurityEvents({}), [store]);
 	if (!data) return <NotLoaded error={error} onRetry={reload} />;
 	if (data.events.length === 0)
 		return (

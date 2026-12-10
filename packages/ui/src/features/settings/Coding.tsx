@@ -3,12 +3,12 @@
 // shared by every run.
 import type { CodingSettings } from "@bots/protocol";
 import { Building2, ExternalLink, UserRound } from "../../primitives/icons/index.ts";
-import { useEffect } from "react";
 import { ModelPicker, useModels } from "../../shared/models/ModelPicker.tsx";
 import { Button } from "../../primitives/Button.tsx";
 import { navigate } from "../../framework/routes.ts";
 import { useResource, useStore } from "../../client/store.ts";
 import { NotLoaded, SettingsCard, SettingsRow, SettingsSection } from "../../primitives/settings-parts.tsx";
+import { useEventListener } from "../../framework/hooks.ts";
 
 const KEY = "coding-settings";
 
@@ -31,11 +31,7 @@ export function Coding() {
 	const { data, error, reload } = useResource(KEY, (api) => api.getCodingSettings({}));
 	const models = useModels();
 	// Installing happens on GitHub: coming back to this window shows the new installation.
-	useEffect(() => {
-		const onFocus = () => store.reload(KEY);
-		window.addEventListener("focus", onFocus);
-		return () => window.removeEventListener("focus", onFocus);
-	}, [store]);
+	useEventListener(window, "focus", () => store.reload(KEY));
 	if (!data) return <NotLoaded error={error} onRetry={reload} />;
 	const usable = models.filter((model) => data.signedIn.includes(model.provider));
 	return (

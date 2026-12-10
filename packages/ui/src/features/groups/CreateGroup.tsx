@@ -1,9 +1,10 @@
 // Create a group inline by choosing recipients, then pressing Enter.
 import { X } from "../../primitives/icons/index.ts";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { BotAvatar } from "../../primitives/avatar/BotAvatar.tsx";
 import { navigate, useViewParam } from "../../framework/routes.ts";
 import { BOTS, type BotList, useBots, useStore } from "../../client/store.ts";
+import { useAnimationFrame, useLayoutMeasure } from "../../framework/hooks.ts";
 
 export const MIN_MEMBERS = 2;
 export const MAX_MEMBERS = 10;
@@ -36,12 +37,12 @@ export function CreateGroup({ onClose }: { onClose: () => void }) {
 	const full = members.length >= MAX_MEMBERS;
 	const highlighted = active === null ? undefined : choices[active];
 
-	useEffect(() => {
-		// A menu or command palette may restore focus as it closes; focus the new field after that restoration.
-		const frame = requestAnimationFrame(() => input.current?.focus());
-		return () => cancelAnimationFrame(frame);
-	}, []);
-	useEffect(() => {
+	// A menu or command palette may restore focus as it closes; focus the new field a frame later, after that.
+	useAnimationFrame(() => {
+		input.current?.focus();
+		return false;
+	}, true);
+	useLayoutMeasure(input, () => {
 		if (highlighted) document.getElementById(`${resultsId}-option-${active}`)?.scrollIntoView({ block: "nearest" });
 	}, [highlighted, resultsId, active]);
 

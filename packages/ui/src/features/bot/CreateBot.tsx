@@ -15,6 +15,7 @@ import { navigate } from "../../framework/routes.ts";
 import { BOTS, useStore } from "../../client/store.ts";
 import { ImportAgent } from "./ImportAgent.tsx";
 import { Templates } from "./Templates.tsx";
+import { flushSync } from "react-dom";
 
 export type CreateTab = "create" | "templates" | "import";
 
@@ -186,8 +187,7 @@ export function AvatarPicker({ value, onChange }: { value: Avatar; onChange: (av
 					const next = step(PICKER_SHAPES, value.shape, event.key);
 					if (!next) return;
 					event.preventDefault();
-					onChange({ ...value, shape: next });
-					focusChecked(event.currentTarget);
+					focusChecked(event.currentTarget, () => onChange({ ...value, shape: next }));
 				}}
 			>
 				{PICKER_SHAPES.map((shape, i) => (
@@ -217,8 +217,7 @@ export function AvatarPicker({ value, onChange }: { value: Avatar; onChange: (av
 					const next = step(AVATAR_COLORS, value.color, event.key);
 					if (!next) return;
 					event.preventDefault();
-					onChange({ ...value, color: next });
-					focusChecked(event.currentTarget);
+					focusChecked(event.currentTarget, () => onChange({ ...value, color: next }));
 				}}
 			>
 				{AVATAR_COLORS.map((color, i) => (
@@ -249,9 +248,10 @@ function step<T>(options: readonly T[], current: T, key: string): T | undefined 
 	return options[(index + by + options.length) % options.length];
 }
 
-/** Moves focus to the group's newly checked option once React has marked it. */
-function focusChecked(group: HTMLElement) {
-	requestAnimationFrame(() => group.querySelector<HTMLElement>('[aria-checked="true"]')?.focus());
+/** Checks another option with `change`, then moves focus to it once React has marked it. */
+function focusChecked(group: HTMLElement, change: () => void) {
+	flushSync(change);
+	group.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
 }
 
 /** A sentence for a failed create or import. */

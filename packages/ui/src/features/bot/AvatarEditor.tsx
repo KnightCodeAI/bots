@@ -2,10 +2,11 @@
 // Bot (a drawn face: its shape and colour) and Upload (a picture, dropped, pasted or browsed), and Reset to go back to
 // the face a new bot starts with.
 import type { Avatar, Bot } from "@bots/protocol";
-import { type ReactElement, useEffect, useRef, useState } from "react";
+import { type ReactElement, useRef, useState } from "react";
 import { Popover } from "../../primitives/Popover.tsx";
 import { BOTS, type BotList, type BotsStore, useStore } from "../../client/store.ts";
 import { AvatarPicker } from "./CreateBot.tsx";
+import { useEventListener } from "../../framework/hooks.ts";
 
 /** The face a bot starts with, which Reset goes back to. */
 const DEFAULT_AVATAR: Avatar = { shape: "blob", color: "blue" };
@@ -128,15 +129,11 @@ function UploadZone({ bot, onUploaded }: { bot: Bot; onUploaded: (imageId: strin
 		}
 	};
 	// A pasted image lands here while the tab is open, wherever focus is in the popover.
-	useEffect(() => {
-		const onPaste = (event: ClipboardEvent) => {
-			const file = [...(event.clipboardData?.files ?? [])].find((item) => item.type.startsWith("image/"));
-			if (!file) return;
-			event.preventDefault();
-			void take(file);
-		};
-		window.addEventListener("paste", onPaste);
-		return () => window.removeEventListener("paste", onPaste);
+	useEventListener<ClipboardEvent>(window, "paste", (event) => {
+		const file = [...(event.clipboardData?.files ?? [])].find((item) => item.type.startsWith("image/"));
+		if (!file) return;
+		event.preventDefault();
+		void take(file);
 	});
 	return (
 		<div

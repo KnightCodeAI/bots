@@ -5,7 +5,7 @@
 import { confirmWithPasskey } from "../../client/spend.ts";
 import { KeyRound, Trash2 } from "../../primitives/icons/index.ts";
 import { CopyButton } from "../../primitives/CopyButton.tsx";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ModelPicker, useModels } from "../../shared/models/ModelPicker.tsx";
 import { Button } from "../../primitives/Button.tsx";
 import { Dialog } from "../../primitives/Dialog.tsx";
@@ -25,6 +25,7 @@ import { DevicePush } from "./DevicePush.tsx";
 import { SignedInDevices } from "./Devices.tsx";
 import { SettingsCard, SettingsRow, SettingsSection } from "../../primitives/settings-parts.tsx";
 import { playReplySound } from "../../framework/reply-sound.ts";
+import { useDerivedState } from "../../framework/hooks.ts";
 
 const ZONES = [
 	"UTC",
@@ -49,7 +50,7 @@ export function Account() {
 	const { data: account } = useResource("account", (api) => api.getAccount({}));
 	const { data: signIn } = useResource("sign-in", (api) => api.listSignInMethods({}));
 	const models = useModels();
-	const [name, setName] = useState("");
+	const [name, setName] = useDerivedState(account?.name ?? "");
 	const [theme, setTheme] = useState<ThemePreference>(getThemePreference);
 	const [deleting, setDeleting] = useState(false);
 	const web = usePlatform() === "web";
@@ -57,7 +58,6 @@ export function Account() {
 	const [linkError] = useState(() => {
 		return viewParam("link_error") ? viewParam("link") : null;
 	});
-	useEffect(() => setName(account?.name ?? ""), [account?.name]);
 	const update = (patch: Parameters<typeof store.api.updateAccount>[0]) =>
 		void store.api.updateAccount(patch).then(() => store.reload("account"));
 	const zone = account?.timeZone ?? "UTC";

@@ -1,12 +1,13 @@
 // Payments: link a Link wallet once; each purchase then needs a spending approval confirmed with your passkey, and
 // per-bot limits (per purchase, per month) refuse anything above them. Available where Stripe offers it.
 import type { SpendLimit } from "@bots/protocol";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button } from "../../primitives/Button.tsx";
 import { Input } from "../../primitives/Input.tsx";
 import { useBots, useResource, useStore } from "../../client/store.ts";
 import { Finance } from "./Finance.tsx";
 import { NotLoaded, SettingsCard, SettingsRow, SettingsSection } from "../../primitives/settings-parts.tsx";
+import { useDerivedState } from "../../framework/hooks.ts";
 
 /** A dollar amount as typed: digits, and at most two decimals. Empty is no limit set. */
 const AMOUNT = /^(\d+(\.\d{0,2})?)?$/;
@@ -15,8 +16,7 @@ export function Payments() {
 	const store = useStore();
 	const { data, error, reload } = useResource("payments", (api) => api.getPayments({}));
 	const { data: bots } = useBots();
-	const [limits, setLimits] = useState<SpendLimit[]>([]);
-	useEffect(() => setLimits(data?.limits ?? []), [data]);
+	const [limits, setLimits] = useDerivedState<SpendLimit[]>(data?.limits ?? [], [data]);
 	// What each field shows, as typed: converting on every keystroke would drop a trailing "." mid-entry.
 	const [typed, setTyped] = useState<Record<string, string>>({});
 	const [saving, setSaving] = useState<"saving" | "saved" | "failed">();
