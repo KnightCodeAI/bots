@@ -41,8 +41,9 @@ describe.skipIf(!testServerUrl)("the finish check", () => {
 	};
 	const events = (socket: Awaited<ReturnType<typeof open>>, botId: string) =>
 		(socket.view(botId)?.entries ?? []).flatMap((entry) => (entry.kind === "event" ? [entry.text] : []));
+	const notes = async (bot: string) => (await requests(bot)).filter((request) => request.user.startsWith("<finish-check>"));
 
-	it("sends a bot that stopped half way on, says so in the chat, and hides the note it gets", async () => {
+	it("sends a bot that stopped half way on, quietly, and hides the note it gets", async () => {
 		const { client, bot } = await accountWithBot(front, "Halfway");
 		await script({
 			forBot: { Halfway: ["I checked the first site. Next I'll check the other two.", "All three sites are up."] },
@@ -52,7 +53,6 @@ describe.skipIf(!testServerUrl)("the finish check", () => {
 		});
 		const socket = await open(client, bot.id, "check the three status pages and tell me which are down");
 		await expect.poll(() => socket.messages(bot.id), { timeout: 30_000 }).toContain("assistant: All three sites are up.");
-		expect(events(socket, bot.id)).toContain("Not finished yet: Two of the three sites are not checked yet. Kept going.");
 		const asked = await requests("Halfway");
 		expect(asked.at(-1)?.user).toMatch(/^<finish-check>A check of your last answer .*Two of the three sites/);
 		expect(JSON.stringify(socket.view(bot.id)!.entries)).not.toMatch(/finish-check|A check of your last answer/);
@@ -60,7 +60,8 @@ describe.skipIf(!testServerUrl)("the finish check", () => {
 		expect(seen.some((check) => check.input.includes("Next I'll check the other two."))).toBe(true);
 		await expect.poll(async () => (await checks()).some((check) => check.input.includes("All three sites are up.")), { timeout: 15_000 }).toBe(true);
 		await expect.poll(() => socket.view(bot.id)?.running, { timeout: 15_000 }).toBe(false);
-		expect(events(socket, bot.id).filter((text) => text.startsWith("Not finished yet"))).toHaveLength(1);
+		expect(await notes("Halfway")).toHaveLength(1);
+		expect(events(socket, bot.id)).toEqual([]);
 	}, 60_000);
 
 	it("sends one request on at most twice", async () => {
@@ -75,7 +76,7 @@ describe.skipIf(!testServerUrl)("the finish check", () => {
 		await expect.poll(() => socket.messages(bot.id), { timeout: 30_000 }).toContain("assistant: Here is part of it.");
 		await expect.poll(() => socket.view(bot.id)?.running, { timeout: 15_000 }).toBe(false);
 		await new Promise((resolve) => setTimeout(resolve, 1_500));
-		expect(events(socket, bot.id).filter((text) => text.startsWith("Not finished yet"))).toHaveLength(2);
+		expect(await notes("Stubborn")).toHaveLength(2);
 		expect((await requests("Stubborn")).length).toBe(3);
 		expect((await checks()).filter((check) => check.input.includes("write the weekly report"))).toHaveLength(2);
 	}, 60_000);
@@ -92,7 +93,7 @@ describe.skipIf(!testServerUrl)("the finish check", () => {
 		await expect.poll(() => socket.messages(bot.id), { timeout: 30_000 }).toContain("assistant: Checked it again.");
 		await expect.poll(() => socket.view(bot.id)?.running, { timeout: 15_000 }).toBe(false);
 		await new Promise((resolve) => setTimeout(resolve, 1_500));
-		expect(events(socket, bot.id).filter((text) => text.startsWith("Not finished yet"))).toHaveLength(1);
+		expect((await checks()).filter((check) => check.input.includes("check both inboxes"))).toHaveLength(1);
 		expect(socket.messages(bot.id)).not.toContain("assistant: Never asked.");
 	}, 60_000);
 
@@ -134,7 +135,7 @@ describe.skipIf(!testServerUrl)("the finish check", () => {
 		const socket = await open(client, bot.id, "what is the weather in Paris");
 		await expect.poll(() => socket.messages(bot.id), { timeout: 30_000 }).toContain("assistant: It is 21°C in Paris.");
 		await expect.poll(async () => (await checks()).some((check) => check.input.includes("It is 21°C in Paris.")), { timeout: 15_000 }).toBe(true);
-		expect(events(socket, bot.id).filter((text) => text.startsWith("Not finished yet"))).toEqual([]);
+		expect(await notes("Done")).toEqual([]);
 
 		const { client: other, bot: off } = await accountWithBot(front, "Unchecked");
 		const updated = (await (await other.patch(`/api/bots/${off.id}`, { finishCheck: false })).json()) as Bot;
