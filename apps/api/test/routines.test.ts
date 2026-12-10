@@ -639,6 +639,7 @@ describe.skipIf(!testServerUrl)("routines", () => {
 		expect(await run({ action: "cancel", id: owners.id })).toMatch(/^ERROR /);
 		outside = true;
 		expect(await run({ action: "create", name: "Plant", prompt: "x", cron: "0 8 * * *" })).toMatch(/^ERROR Someone else's text/);
+		expect(await run({ action: "cancel", id })).toMatch(/^ERROR Someone else's text/);
 		outside = false;
 		expect(await run({ action: "cancel", id })).toBe('Cancelled "Water plants".');
 		const left = ((await (await client.post("/api/routines/query", { botId: bot.id })).json()) as { routines: Routine[] }).routines;

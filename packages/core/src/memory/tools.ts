@@ -38,7 +38,7 @@ export function pastNotesText(found: StoredNote[]): string {
 			note.letGo?.reason === "contradicted"
 				? `replaced by a newer note on ${isoDay(note.letGo.at)}`
 				: `ended ${note.endsOn ?? isoDay(note.letGo?.at ?? note.updatedAt)}`;
-		const full = `- ${note.name} (${when}): ${note.description}\n  ${note.body.replace(/\s*\n\s*/g, " ")}`;
+		const full = `- ${note.name} (${when}${note.outside ? "; written while reading outside text" : ""}): ${note.description}\n  ${note.body.replace(/\s*\n\s*/g, " ")}`;
 		const entry = full.length > PAST_NOTE_MAX ? `${full.slice(0, PAST_NOTE_MAX - 1)}…` : full;
 		if (lines.join("\n").length + entry.length > PAST_NOTES_MAX) {
 			lines.push("(more not shown; pass a narrower query)");
