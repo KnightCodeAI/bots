@@ -246,6 +246,7 @@ export function gateContext(config: BotActionsConfig, accountId: string, botId: 
 					botId,
 					title,
 					purchase ? false : "approval",
+					purchase ? [] : ["Yes", "No"],
 				);
 		},
 	};

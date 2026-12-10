@@ -11,7 +11,7 @@ export interface OwnerCardsContext {
 	database: Database;
 	accountId: string;
 	botId: string;
-	waiting(title: string, typed: boolean): Promise<void>;
+	waiting(title: string, typed: boolean, choices?: readonly string[]): Promise<void>;
 	takeoverRequested(): Promise<void>;
 	beforeTakeover?(): Promise<{ refused?: string; site?: string; check?: boolean }>;
 	watchCheck?(entryId: string, site: string): void;
@@ -54,7 +54,11 @@ export function ownerCardTools(context: OwnerCardsContext): ToolRegistration[] {
 					"question",
 					question.slice(0, 200),
 				);
-				await context.waiting(question, true);
+				await context.waiting(
+					question,
+					true,
+					more.length ? [] : args.choices.slice(0, 6).map((choice) => choice.slice(0, 80)),
+				);
 				return asked;
 			},
 		}) as ToolRegistration,

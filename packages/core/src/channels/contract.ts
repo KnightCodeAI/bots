@@ -60,6 +60,7 @@ export interface ChannelOutbound {
 	subject?: string;
 	purpose?: "reply" | "progress" | "waiting" | "refused";
 	speaker?: string;
+	choices?: string[];
 }
 
 export type ChannelDelivery = { ok: true; messageId?: string } | { ok: false; error: string; retryable: boolean };

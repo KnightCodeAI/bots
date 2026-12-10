@@ -53,6 +53,7 @@ export interface BotChannelsConfig {
 	senders: ChannelSenders;
 	appOrigin: string;
 	approvals?: (link: ChannelLink, decision: "allow" | "deny") => Promise<string | undefined>;
+	questions?: (link: ChannelLink, text: string) => Promise<void>;
 	mailDomain?: string;
 	files?: ChannelFilesConfig;
 	voiceNotes?: FileStore;
@@ -65,7 +66,7 @@ export async function channelToBot(
 	link: ChannelLink,
 	inbound: InboundMessage,
 	options: { outside: boolean },
-	commands?: Pick<BotChannelsConfig, "senders" | "appOrigin" | "approvals" | "files">,
+	commands?: Pick<BotChannelsConfig, "senders" | "appOrigin" | "approvals" | "questions" | "files">,
 ): Promise<void> {
 	const { accountId, botId } = link;
 	const command =
@@ -128,6 +129,8 @@ export async function channelToBot(
 		if (capped.first) await wakeBot(pool, runner, accountId, botId);
 		return;
 	}
+	if (!options.outside && link.mode === "direct" && inbound.channel !== "email" && inbound.channel !== "api")
+		await commands?.questions?.(link, inbound.text);
 	const requestId = channelRequestId(inbound);
 	const rules = await database.account(accountId, async (sql) => {
 		if (options.outside) await markFromOthers(sql, accountId, botId, inbound.channel === "email" ? "email" : "channel");
@@ -341,11 +344,16 @@ export async function tellWaitingChats(
 	botId: string,
 	title: string,
 	typed: boolean | "approval" = false,
+	choices: readonly string[] = [],
 ): Promise<void> {
 	const where = `${config.appOrigin}/bots/${encodeURIComponent(botId)}`;
 	for (const link of await database.account(accountId, (sql) => waitingChats(sql, botId)))
 		await config.senders[link.channel]
-			.send(link, { text: waitingNotice(link, title, where, typed), purpose: "waiting" })
+			.send(link, {
+				text: waitingNotice(link, title, where, typed),
+				purpose: "waiting",
+				...(choices.length && link.mode === "direct" ? { choices: [...choices] } : {}),
+			})
 			.catch((error: unknown) => console.error(`bot ${botId}: waiting notice`, error));
 }
 
