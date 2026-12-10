@@ -222,6 +222,16 @@ describe.skipIf(!testServerUrl)("nudges", () => {
 		socket.ws.close();
 	}, 90_000);
 
+	it("prepares nothing for an archived bot, and starts again once it is restored", async () => {
+		const { client, bot, accountId } = await watcher("Archived");
+		await client.post(`/api/bots/${bot.id}/archive`, {});
+		await runNudges(process().nudges, accountId, bot.id);
+		expect((await checks(bot.id)).rows).toEqual([]);
+		await client.post(`/api/bots/${bot.id}/restore`, {});
+		await runNudges(process().nudges, accountId, bot.id);
+		expect((await checks(bot.id)).rows).not.toEqual([]);
+	}, 60_000);
+
 	it("prepares nothing while paused or with preparation off, and keeps the allowance", async () => {
 		const { client, bot, accountId } = await watcher("Pauser");
 		await client.patch("/api/settings/preparation", { paused: true });

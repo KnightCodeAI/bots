@@ -7,7 +7,16 @@ import { type PushKeys, notifyOwner } from "./inbox.ts";
 import { CALENDAR, MAIL, MINUTE, botProviders } from "./nudge-sources.ts";
 import { fenceOutsideResult } from "@bots/core/agent";
 import { reachedCap } from "@bots/core/billing";
-import { type ModelsConfig, SettingsStore, accountModels, botModel, isPaused, meta, setMeta } from "@bots/core/bots";
+import {
+	type ModelsConfig,
+	SettingsStore,
+	accountModels,
+	botModel,
+	isArchived,
+	isPaused,
+	meta,
+	setMeta,
+} from "@bots/core/bots";
 import type { ConnectorsConfig } from "@bots/core/connectors";
 import { Inbox } from "@bots/core/inbox";
 import {
@@ -411,7 +420,7 @@ export async function runNudges(config: BotNudgesConfig, accountId: string, botI
 		const settings = await preparationSettings(sql, accountId);
 		return {
 			on: (await new SettingsStore(sql, accountId, botId).read()).preparation === true,
-			paused: settings.paused || (await isPaused(sql, accountId, botId)),
+			paused: settings.paused || (await isPaused(sql, accountId, botId)) || (await isArchived(sql, accountId, botId)),
 			spent: await spentThisMonth(sql, accountId),
 			allowance: settings.allowanceUsd,
 		};
