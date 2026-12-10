@@ -157,7 +157,7 @@ export async function channelToBot(
 	const text = channelInputText(link, said, options.outside, rules);
 	await wakeRun(pool, runner, accountId, botId, {
 		requestId,
-		...(said.text.trim() ? { recall: said.text.slice(0, RECALL_TEXT_MAX) } : {}),
+		...(said.text.trim() && !options.outside ? { recall: said.text.slice(0, RECALL_TEXT_MAX) } : {}),
 		content:
 			!kept.length || options.outside
 				? text
