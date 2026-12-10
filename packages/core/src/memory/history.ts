@@ -3,6 +3,7 @@ import { AssistantEntry, defineTool, UserEntry } from "@knightcode/durable";
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import { num, obj, opt, str } from "@knightcode/schema";
 import type { Database } from "@bots/ports";
+import { withoutRoomNotes } from "../threads/live-view.ts";
 import { ROUTINE_RUN_ENTRY } from "../threads/routine-runs.ts";
 import { anyWord } from "./notes.ts";
 import { redactSecrets } from "./redact.ts";
@@ -46,7 +47,7 @@ function messageText(entry: EntryRecord): { role: "user" | "assistant"; text: st
 				: "";
 	return {
 		role: fromUser ? "user" : "assistant",
-		text: redactSecrets(text),
+		text: redactSecrets(fromUser ? withoutRoomNotes(text) : text),
 		at: message.timestamp ?? 0,
 	};
 }

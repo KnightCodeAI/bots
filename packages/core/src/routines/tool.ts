@@ -9,6 +9,7 @@ import { type ChainRoutine, chainRefusal, cleanChain, describeChain } from "./ch
 import { parseCron } from "./schedule.ts";
 import { accountRoutines, type RoutineInput, RoutineStore } from "./store.ts";
 import { indexRoutine } from "./triggers.ts";
+import { type ItemDecision, itemProblem, ITEMS_PER_RUN, itemsSeen, seenText, stageItems } from "./items.ts";
 import { setRunVerdict } from "./verdict.ts";
 
 export interface RoutineToolContext {
@@ -21,7 +22,7 @@ export interface RoutineToolContext {
 	quieted?(): void;
 }
 
-export type RoutineRunHere = { requestId: string; test: boolean; lane: "chat" | "alongside" };
+export type RoutineRunHere = { requestId: string; routineId: string; test: boolean; lane: "chat" | "alongside" };
 
 const MAX_OWN = 20;
 
@@ -146,7 +147,7 @@ export function myRoutinesTool(context: RoutineToolContext): ToolRegistration {
 	return defineTool({
 		name: "my_routines",
 		description:
-			"Your routines (prompts you run on a schedule). action list: all of them, with ids, and the other bots' routines you can link to. create: needs name, prompt, and cron (five fields, in timeZone) or at (one ISO time, a reminder), or after alone; optional ends (ISO time: no run after it) and until (an outcome: it runs until that is reached). Links to other routines (any of the owner's bots'): read_from (ids whose latest reports each run reads as input), after (ids it runs after, each time one finishes with something to say; it may have no schedule then), hand_to (a bot id its report goes on to) or hand_to_group (a group chat you are in: its report is posted there under its name and starts no turns). watch (with a schedule): a public web address; each scheduled run then wakes you only when it changed, told what changed. watch_kind: page (its words, the default), feed (new posts) or price; watch_part: one part of the page. For “tell me when this price drops” or “when this page changes”, use a schedule with watch rather than reading the page every run. update: id plus any of name, prompt, cron/at, timeZone, active (false pauses), ends (none clears), until, read_from, after, hand_to, hand_to_group, watch (an empty list or \"none\" clears a link or the watch). cancel: id. finish: id and reached (what was reached), for a routine that runs until an outcome, once the outcome is reached. record: id and value (what this run checked: a price, a count, a status), with summary and source (its link), so the next run compares with it. Inside a routine run only: nothing_new, when the run found nothing the owner needs to hear and changed nothing (nothing is shown or sent); failed, with reason, when its task could not be done (the run shows as failed). You may change or cancel only routines you made; ask the owner for theirs.",
+			"Your routines (prompts you run on a schedule). action list: all of them, with ids, and the other bots' routines you can link to. create: needs name, prompt, and cron (five fields, in timeZone) or at (one ISO time, a reminder), or after alone; optional ends (ISO time: no run after it) and until (an outcome: it runs until that is reached). Links to other routines (any of the owner's bots'): read_from (ids whose latest reports each run reads as input), after (ids it runs after, each time one finishes with something to say; it may have no schedule then), hand_to (a bot id its report goes on to) or hand_to_group (a group chat you are in: its report is posted there under its name and starts no turns). watch (with a schedule): a public web address; each scheduled run then wakes you only when it changed, told what changed. watch_kind: page (its words, the default), feed (new posts) or price; watch_part: one part of the page. For “tell me when this price drops” or “when this page changes”, use a schedule with watch rather than reading the page every run. update: id plus any of name, prompt, cron/at, timeZone, active (false pauses), ends (none clears), until, read_from, after, hand_to, hand_to_group, watch (an empty list or \"none\" clears a link or the watch). cancel: id. finish: id and reached (what was reached), for a routine that runs until an outcome, once the outcome is reached. record: id and value (what this run checked: a price, a count, a status), with summary and source (its link), so the next run compares with it. Inside a routine run only: seen, with keys (ids or links of the items this run found: emails, posts, listings), says which ones an earlier run already reported or skipped in the last 30 days; mark, with items ({key, decision: reported or skipped, note}), remembers what this run reported or skipped once it ends; nothing_new, when the run found nothing the owner needs to hear and changed nothing (nothing is shown or sent); failed, with reason, when its task could not be done (the run shows as failed). You may change or cancel only routines you made; ask the owner for theirs.",
 		deferred: true,
 		parameters: obj({
 			action: union([
@@ -156,6 +157,8 @@ export function myRoutinesTool(context: RoutineToolContext): ToolRegistration {
 				lit("cancel"),
 				lit("finish"),
 				lit("record"),
+				lit("seen"),
+				lit("mark"),
 				lit("nothing_new"),
 				lit("failed"),
 			]),
@@ -173,6 +176,17 @@ export function myRoutinesTool(context: RoutineToolContext): ToolRegistration {
 			summary: opt(str({ description: "For record: what the value means, in a few words" })),
 			source: opt(str({ description: "For record: where it was read (a link)" })),
 			reason: opt(str({ description: "For failed: why the task could not be done, in a sentence" })),
+			keys: opt(arr(str(), { description: "For seen: the items' stable ids or links" })),
+			items: opt(
+				arr(
+					obj({
+						key: str({ description: "The item's stable id or link, the same one seen checks" }),
+						decision: union([lit("reported"), lit("skipped")]),
+						note: opt(str({ description: "A few words on what it was" })),
+					}),
+					{ description: "For mark: what this run reported or skipped" },
+				),
+			),
 			read_from: opt(arr(str(), { description: "Routine ids whose latest reports each run reads" })),
 			after: opt(arr(str(), { description: "Routine ids this one runs after, when one finishes with a report" })),
 			hand_to: opt(str({ description: "A bot id its reports go on to; none clears it" })),
@@ -189,6 +203,33 @@ export function myRoutinesTool(context: RoutineToolContext): ToolRegistration {
 			watch_part: opt(str({ description: "One part of the page to watch: #id, .class or a tag" })),
 		}),
 		execute: async (args, api) => {
+			if (args.action === "seen" || args.action === "mark") {
+				const run = await context.routineRun?.(String(api.conversationId));
+				if (!run) return say(`${args.action} is only for a routine run, and none is running here.`, true);
+				if (args.action === "seen") {
+					const keys = (args.keys ?? []).slice(0, ITEMS_PER_RUN);
+					if (keys.length === 0) return say("seen needs keys: the ids or links of the items this run found.", true);
+					const seen = await database.account(accountId, (sql) => itemsSeen(sql, run.routineId, keys));
+					return say(
+						`${seenText(keys, seen)}
+Report only the new ones unless the prompt asks for all; mark what you report or skip.`,
+					);
+				}
+				const items = (args.items ?? []).map((item) => ({
+					key: item.key,
+					decision: item.decision as ItemDecision,
+					...(item.note ? { note: item.note } : {}),
+				}));
+				if (items.length === 0) return say("mark needs items: {key, decision}.", true);
+				const problem = items.map(itemProblem).find(Boolean);
+				if (problem) return say(`Not marked: ${problem}.`, true);
+				const staged = await database.account(accountId, (sql) =>
+					stageItems(sql, accountId, botId, run.requestId, items),
+				);
+				return staged === undefined
+					? say(`A run can mark at most ${ITEMS_PER_RUN} items.`, true)
+					: say(`Marked ${items.length}; kept for later runs once this run ends.`);
+			}
 			if (args.action === "nothing_new" || args.action === "failed") {
 				const run = await context.routineRun?.(String(api.conversationId));
 				if (!run)
