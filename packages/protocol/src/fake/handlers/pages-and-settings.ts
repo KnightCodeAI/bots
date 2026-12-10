@@ -5,6 +5,7 @@ import { CREDIT_MARKUP, FEE_FIXED, FEE_RATE, FakeHttpError, type Handlers, defin
 
 export function pageHandlers(ctx: FakeContext) {
 	const {
+		markOnboarding,
 		vars,
 		state,
 		pageHistory,
@@ -153,7 +154,10 @@ export function pageHandlers(ctx: FakeContext) {
 
 		// Settings
 		getApprovalSettings: () => state.approvalSettings,
-		updateApprovalSettings: (patch) => Object.assign(state.approvalSettings, defined(patch)),
+		updateApprovalSettings: (patch) => {
+			markOnboarding("approvals");
+			return Object.assign(state.approvalSettings, defined(patch));
+		},
 		listSecurityEvents: () => ({
 			events: [
 				{
@@ -291,6 +295,7 @@ export function pageHandlers(ctx: FakeContext) {
 				createdAt: now(),
 			};
 			state.channels.links.push(link);
+			markOnboarding("chat-app");
 			return link;
 		},
 		updateChannelLink: ({ id, botId, ...patch }) => {

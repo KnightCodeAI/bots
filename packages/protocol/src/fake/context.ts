@@ -9,6 +9,7 @@ import type {
 	InboxItem,
 	LocalModelServer,
 	ModelRef,
+	Onboarding,
 	Page,
 	PinnedMessage,
 	Run,
@@ -353,8 +354,15 @@ export function fakeContext(seed: FakeSeed = defaultSeed(), options: { clock?: F
 		return undefined;
 	}
 
+	/** An onboarding step done, as the server marks it when the owner does that step. */
+	const markOnboarding = (id: Onboarding["items"][number]["id"]) => {
+		const item = state.onboarding.items.find((candidate) => candidate.id === id);
+		if (item) item.done = true;
+	};
+
 	return {
 		vars,
+		markOnboarding,
 		state,
 		clock,
 		executions,
