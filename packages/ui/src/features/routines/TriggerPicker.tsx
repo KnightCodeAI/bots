@@ -12,7 +12,7 @@ import {
 	X,
 	Zap,
 } from "../../primitives/icons/index.ts";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Button } from "../../primitives/Button.tsx";
 import { Input, Textarea } from "../../primitives/Input.tsx";
 import { Menu, MenuItem } from "../../primitives/Menu.tsx";
@@ -20,6 +20,7 @@ import { Select } from "../../primitives/Select.tsx";
 import { useResource, useStore } from "../../client/store.ts";
 import { Checkbox } from "../../primitives/Checkbox.tsx";
 import { useToast } from "../../primitives/Toast.tsx";
+import { usePromise } from "../../framework/hooks.ts";
 
 type Kind = Trigger["kind"];
 
@@ -125,9 +126,12 @@ const WORD_KINDS = new Set<Trigger["kind"]>(["github", "slack", "email", "compos
 function WordsField({ trigger, onChange }: { trigger: Trigger; onChange: (t: Trigger) => void }) {
 	const saved = "words" in trigger ? (trigger.words ?? []) : [];
 	const [text, setText] = useState(saved.join(", "));
-	useEffect(() => {
-		setText((current) => ((splitList(current) ?? []).join("|") === saved.join("|") ? current : saved.join(", ")));
-	}, [saved.join("|")]);
+	// Words changed from outside replace the text, unless the text already says them (a trailing comma kept).
+	const [seen, setSeen] = useState(saved.join("|"));
+	if (seen !== saved.join("|")) {
+		setSeen(saved.join("|"));
+		if ((splitList(text) ?? []).join("|") !== saved.join("|")) setText(saved.join(", "));
+	}
 	return (
 		<div className="kb-trigger__fields">
 			<Input
@@ -511,16 +515,12 @@ function WatchFields({
 	onChange: (t: Trigger) => void;
 }) {
 	const store = useStore();
-	const [hours, setHours] = useState<number>();
 	const needsComputer = trigger.target !== "connector";
-	useEffect(() => {
-		if (!needsComputer) return setHours(undefined);
-		let live = true;
-		void store.api.estimateWatch({ trigger }).then((r) => live && setHours(r.computerHoursPerMonth));
-		return () => {
-			live = false;
-		};
-	}, [store, needsComputer, trigger]);
+	const estimate = usePromise(
+		() => store.api.estimateWatch({ trigger }).then((r) => r.computerHoursPerMonth),
+		needsComputer ? [store, trigger] : null,
+	);
+	const hours = needsComputer ? estimate.data : undefined;
 	return (
 		<div className="kb-trigger__fields">
 			<label className="kb-field">
