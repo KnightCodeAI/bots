@@ -8,7 +8,7 @@ export interface QuickUpdatesDeps {
 	purpose?: string;
 	view(): ConversationView;
 	write(prompt: string): Promise<string>;
-	post(id: string, text: string): Promise<void>;
+	post(id: string, text: string, createdAt: number): Promise<void>;
 	recentAcks: string[];
 	now?: () => number;
 	tickMs?: number;
@@ -20,11 +20,13 @@ export function watchQuickUpdates(deps: QuickUpdatesDeps): () => void {
 	const first = deps.view();
 	const before = new Set(first.entries.map((entry) => entry.id));
 	let ask = "";
+	let askedAt: number | undefined;
 	for (const entry of [...first.entries].reverse()) {
 		if (entry.kind !== "message") continue;
 		if (entry.role === "assistant" && entry.text.trim() !== "") break;
 		if (entry.role === "user") {
 			ask = entry.text;
+			askedAt = entry.createdAt;
 			break;
 		}
 	}
@@ -96,7 +98,11 @@ export function watchQuickUpdates(deps: QuickUpdatesDeps): () => void {
 			if ((kind !== "milestone" && spokeSince) || !latest.running) return;
 			if (repeats(text, said)) return;
 			if (kind === "ack" && cleaned !== "GENERAL") ackSaidGoal = true;
-			await deps.post(`${BEAT_ID_PREFIX}${crypto.randomUUID()}`, text);
+			await deps.post(
+				`${BEAT_ID_PREFIX}${crypto.randomUUID()}`,
+				text,
+				kind === "ack" && askedAt !== undefined ? askedAt + 1 : now(),
+			);
 			said.push(text);
 			lastSaidAt = now();
 		} catch {
