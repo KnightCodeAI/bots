@@ -1,7 +1,8 @@
 // A small icon button that copies text: its icon morphs into a tick for a moment once the text is on the clipboard,
 // and a screen reader hears "Copied". Both icons stay in the button so the swap is a cross-fade, not a jump.
 import { Check, Copy } from "./icons/index.ts";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { useMoment } from "../framework/hooks.ts";
 
 export interface CopyButtonProps {
 	/** What goes on the clipboard; a function is read at the moment of the click. */
@@ -32,19 +33,13 @@ export function CopyButton({
 	className = "kb-hover-actions__button",
 	onBlocked,
 }: CopyButtonProps) {
-	const [copied, setCopied] = useState(false);
-	const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-	useEffect(() => () => clearTimeout(timer.current), []);
+	const [copied, tick] = useMoment(TICK_MS);
 	const copy = () => {
 		const value = typeof text === "function" ? text() : text;
 		const write = navigator.clipboard?.writeText(value);
 		if (!write) return onBlocked?.();
 		void write.then(
-			() => {
-				setCopied(true);
-				clearTimeout(timer.current);
-				timer.current = setTimeout(() => setCopied(false), TICK_MS);
-			},
+			() => tick(),
 			() => onBlocked?.(),
 		);
 	};

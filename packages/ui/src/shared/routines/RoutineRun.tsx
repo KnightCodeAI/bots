@@ -4,7 +4,7 @@
 // place, what started the run: the event as it arrived and the routine's instruction. Quiet runs of one routine in a
 // row fold into one line. Approvals the run needs stay in the chat as cards.
 import type { CatalogEntry, Routine, RoutineColor, RoutineRunEntry, RoutineRunSource } from "@bots/protocol";
-import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 import { AppTile } from "../../primitives/browser.tsx";
 import {
 	CalendarClock,
@@ -19,7 +19,7 @@ import {
 	Zap,
 } from "../../primitives/icons/index.ts";
 import { routineColor } from "./routine-color.ts";
-import { useResource } from "../../client/store.ts";
+import { useResource, useStore } from "../../client/store.ts";
 import { formatTime } from "../../framework/time.ts";
 
 /** Each source as the opened line names its sender. */
@@ -36,24 +36,22 @@ const SOURCE_NAMES: Record<RoutineRunSource, string> = {
 
 const paint = (color: RoutineColor) => ({ "--kb-routine": `var(--kb-routine-${color})` }) as CSSProperties;
 
-/** Routines the list was read again for, because a run named one it did not hold. */
-const reloadedFor = new Set<string>();
-
 /** The routine a run belongs to and its colour; a run from before runs named their routine is found by its name. */
 export function useRunRoutine(run: Pick<RoutineRunEntry, "routineId" | "name">, botId: string | undefined) {
-	const { data, reload } = useResource("routines:all", (api) => api.listRoutines({}));
+	const store = useStore();
+	const { data } = useResource("routines:all", (api) => api.listRoutines({}));
 	const routines = data?.routines ?? [];
 	const routine =
 		routines.find((candidate) => candidate.id === run.routineId) ??
 		routines.find((candidate) => candidate.name === run.name && (!botId || candidate.botId === botId));
 	// A routine made after the list was read (a bot set a reminder, say) runs with the default colour until the list
-	// knows it: read it again, once per routine, so a deleted routine does not read it on every render.
+	// knows it: read it again, once per routine (its own key), so a deleted routine does not read it on every render.
 	const missing = data !== undefined && run.routineId !== undefined && routine === undefined;
-	useEffect(() => {
-		if (!missing || reloadedFor.has(run.routineId!)) return;
-		reloadedFor.add(run.routineId!);
-		reload();
-	}, [missing, run.routineId, reload]);
+	useResource(missing ? `routine-list-for:${run.routineId}` : null, async (api) => {
+		const list = await api.listRoutines({});
+		store.set("routines:all", () => list);
+		return list;
+	});
 	return {
 		routine,
 		color: routineColor(

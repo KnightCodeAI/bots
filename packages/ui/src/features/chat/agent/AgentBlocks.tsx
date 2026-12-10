@@ -12,7 +12,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "../../../primitives/Button.tsx";
 import { cx } from "../../../primitives/cx.ts";
 import { type BadgeState, StatusBadge, TextSwap } from "../../../primitives/Feedback.tsx";
-import { useLayer } from "../../../primitives/layer.tsx";
+import { useLayer } from "../../../framework/layer.tsx";
 
 /** Nine dots breathing in turn: the bot is thinking. */
 function ThinkingDots() {

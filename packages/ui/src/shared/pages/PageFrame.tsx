@@ -3,10 +3,11 @@
 // page reaches the app only by messages: open a link, run a routine, or run an app action (both under the approval
 // rules, as the owner's own press).
 import { type Page, type PageTheme, pageDocument, pageMessage } from "@bots/protocol";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useToast } from "../../primitives/Toast.tsx";
 import { useBot, useStore } from "../../client/store.ts";
 import { useResolvedTheme } from "../../framework/theme.ts";
+import { useEventListener } from "../../framework/hooks.ts";
 
 /** Frames are given scripts and nothing else: no same-origin, forms, popups or top navigation. */
 export const PAGE_SANDBOX = "allow-scripts";
@@ -65,41 +66,36 @@ export function PageFrame({ page, preview, className }: PageFrameProps) {
 		() => (code ? pageDocument({ html: code.html, data: code.data, theme: hostTheme(), scheme, preview }) : ""),
 		[code, scheme, preview],
 	);
-	useEffect(() => {
-		if (!code) return;
-		const listener = (event: MessageEvent) => {
-			// Only this frame's own window; its origin is opaque ("null"), so the window is the check.
-			if (event.source !== frame.current?.contentWindow) return;
-			const message = pageMessage(event.data);
-			if (!message) return;
-			if (message.type === "height") setHeight(message.height);
-			else if (preview) return;
-			else if (message.type === "link") window.open(message.url, "_blank", "noopener,noreferrer");
-			else
-				void store.api
-					.pressPageButton({
-						id: page.id,
-						blockId: code.id,
-						action:
-							message.type === "routine"
-								? { kind: "routine", routineId: message.routineId }
-								: { kind: "connector", appId: message.appId, tool: message.tool, args: message.args as never },
-						...(message.label ? { label: message.label } : {}),
-					})
-					.then((result) =>
-						toast(
-							result.approval
-								? { text: "That needs your approval first", detail: "It is in the chat.", tone: "warning" }
-								: { text: "Started", tone: "success" },
-						),
-					)
-					.catch(() =>
-						toast({ text: "That did not start", detail: "Ask the bot about it in the chat.", tone: "error", bot }),
-					);
-		};
-		window.addEventListener("message", listener);
-		return () => window.removeEventListener("message", listener);
-	}, [store, toast, page.id, code, preview]);
+	useEventListener<MessageEvent>(code ? window : null, "message", (event) => {
+		// Only this frame's own window; its origin is opaque ("null"), so the window is the check.
+		if (!code || event.source !== frame.current?.contentWindow) return;
+		const message = pageMessage(event.data);
+		if (!message) return;
+		if (message.type === "height") setHeight(message.height);
+		else if (preview) return;
+		else if (message.type === "link") window.open(message.url, "_blank", "noopener,noreferrer");
+		else
+			void store.api
+				.pressPageButton({
+					id: page.id,
+					blockId: code.id,
+					action:
+						message.type === "routine"
+							? { kind: "routine", routineId: message.routineId }
+							: { kind: "connector", appId: message.appId, tool: message.tool, args: message.args as never },
+					...(message.label ? { label: message.label } : {}),
+				})
+				.then((result) =>
+					toast(
+						result.approval
+							? { text: "That needs your approval first", detail: "It is in the chat.", tone: "warning" }
+							: { text: "Started", tone: "success" },
+					),
+				)
+				.catch(() =>
+					toast({ text: "That did not start", detail: "Ask the bot about it in the chat.", tone: "error", bot }),
+				);
+	});
 	if (!code) return null;
 	return (
 		<iframe

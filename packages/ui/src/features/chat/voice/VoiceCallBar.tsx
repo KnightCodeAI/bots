@@ -3,7 +3,7 @@
 import type { Bot, ConversationView } from "@bots/protocol";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { BotAvatar } from "../../../primitives/avatar/BotAvatar.tsx";
-import type { AvatarState } from "../../../primitives/avatar/sequencer.ts";
+import type { AvatarState } from "../../../framework/avatar/sequencer.ts";
 import { Mic, MicOff, PhoneCall } from "../../../primitives/icons/index.ts";
 import { useStore } from "../../../client/store.ts";
 import { answerAfter, type CallPhase, CallSession, type CallState, TURN_END_MS } from "./call.ts";

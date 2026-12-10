@@ -1,7 +1,7 @@
 // Markdown to React elements. Uses marked's lexer only: raw HTML in the source is shown as text, and the only HTML
 // injected is what KaTeX draws for a formula (see MathTex.tsx).
 import { type Token, type Tokens, lexer } from "marked";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { parseAnswerCard } from "@bots/protocol";
 import { Check, Copy, FileText } from "../../primitives/icons/index.ts";
 import { AnswerCard } from "./AnswerCard.tsx";
@@ -10,6 +10,7 @@ import { tableCsv, tableMarkdown } from "./copy-text.ts";
 import { lexMath, type MathToken, mayHoldMath } from "./math.ts";
 import { MathTex } from "./MathTex.tsx";
 import { Mermaid } from "./Mermaid.tsx";
+import { useMoment } from "../../framework/hooks.ts";
 
 export interface MarkdownProps {
 	text: string;
@@ -110,9 +111,7 @@ function CopyButton({
 	text: () => string;
 	icon?: ReactNode;
 }) {
-	const [copied, setCopied] = useState(false);
-	const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-	useEffect(() => () => clearTimeout(timer.current), []);
+	const [copied, tick] = useMoment(1500);
 	const check = <Check size={14} aria-hidden />;
 	return (
 		<button
@@ -121,13 +120,7 @@ function CopyButton({
 			data-copied={copied ? "" : undefined}
 			aria-label={icon ? (copied ? done : label) : undefined}
 			title={icon ? label : undefined}
-			onClick={() =>
-				void navigator.clipboard?.writeText(text()).then(() => {
-					setCopied(true);
-					clearTimeout(timer.current);
-					timer.current = setTimeout(() => setCopied(false), 1500);
-				})
-			}
+			onClick={() => void navigator.clipboard?.writeText(text()).then(tick)}
 		>
 			{icon ? (
 				copied ? (

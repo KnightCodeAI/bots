@@ -1,8 +1,9 @@
 // A bot's usage caps as four fields (its settings use CapFields), and the check that turns typed caps into limits
 // (the Usage page's Model use editor shares it).
 import type { CapLimits } from "@bots/protocol";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Input } from "../primitives/Input.tsx";
+import { useDerivedState } from "../framework/hooks.ts";
 
 const FIELDS = [
 	{ field: "dailyUsd", label: "Per day", unit: "usd" },
@@ -38,10 +39,9 @@ export function CapFields({
 	onSave: (limits: CapLimits) => Promise<unknown>;
 	label: string;
 }) {
-	const [draft, setDraft] = useState(() => draftOf(limits));
-	const [problem, setProblem] = useState<string>();
 	const saved = JSON.stringify(limits ?? {});
-	useEffect(() => setDraft(draftOf(JSON.parse(saved) as CapLimits)), [saved]);
+	const [draft, setDraft] = useDerivedState(draftOf(limits), [saved]);
+	const [problem, setProblem] = useState<string>();
 	const save = () => {
 		const next = limitsOf(draft);
 		if (!next)

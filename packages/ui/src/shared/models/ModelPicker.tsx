@@ -6,7 +6,7 @@
 // under Connect.
 import type { Account, ModelOption, ModelRef } from "@bots/protocol";
 import { ChevronDown, Monitor, Plus, Star, UserRound } from "../../primitives/icons/index.ts";
-import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
 import { cx } from "../../primitives/cx.ts";
 import { Popover } from "../../primitives/Popover.tsx";
 import { useToast } from "../../primitives/Toast.tsx";
@@ -23,6 +23,8 @@ import {
 	toggleFavorite,
 } from "./model-list.ts";
 import { providerMark } from "./provider-marks.ts";
+import { useDerivedState, useEventListener, useLayoutMeasure } from "../../framework/hooks.ts";
+import { flushSync } from "react-dom";
 
 export const THINKING_LABELS: Record<string, string> = { off: "Off", low: "Low", medium: "Medium", high: "High" };
 
@@ -259,15 +261,9 @@ function ModelList({
 	const bodyRef = useRef<HTMLDivElement>(null);
 	// An open dialog locks scrolling everywhere outside its own box, and this panel sits outside it (in the top layer).
 	// Scrolls that start here stop here, before the lock's document listener can cancel them; the list scrolls itself.
-	useEffect(() => {
-		const body = bodyRef.current;
-		if (!body) return;
-		const keep = (event: Event) => event.stopPropagation();
-		for (const type of ["wheel", "touchmove"]) body.addEventListener(type, keep, { passive: true });
-		return () => {
-			for (const type of ["wheel", "touchmove"]) body.removeEventListener(type, keep);
-		};
-	}, []);
+	const keep = (event: Event) => event.stopPropagation();
+	useEventListener(bodyRef, "wheel", keep, { passive: true });
+	useEventListener(bodyRef, "touchmove", keep, { passive: true });
 	const searching = query.trim().length > 0;
 	const rows = listedModels(models, { tab, query, favorites });
 	const showNone = none !== undefined && !searching;
@@ -278,11 +274,10 @@ function ModelList({
 		const index = rows.findIndex((m) => modelKey(m) === modelKey(value));
 		return index < 0 ? -1 : index + (showNone ? 1 : 0);
 	})();
-	const [rawHighlight, setHighlight] = useState(Math.max(chosenIndex, 0));
+	// A new tab or search starts at its chosen row, else its first; `chosenIndex` is read, not watched.
+	const [rawHighlight, setHighlight] = useDerivedState(searching ? 0 : Math.max(chosenIndex, 0), [tab, query]);
 	// Unstarring on Favorites shortens the list under the highlight.
 	const highlight = Math.min(rawHighlight, Math.max(count - 1, 0));
-	// A new tab or search starts at its chosen row, else its first; `chosenIndex` is read, not watched.
-	useEffect(() => setHighlight(searching ? 0 : Math.max(chosenIndex, 0)), [tab, query]);
 	const current = value ? models.find((m) => modelKey(m) === modelKey(value)) : undefined;
 	const levels = thinking && current && current.thinking.length > 0 ? current.thinking : [];
 	const level = current ? nextThinking(current, value?.thinking) : undefined;
@@ -294,11 +289,13 @@ function ModelList({
 		if (!model) return;
 		const ref: ModelRef = { provider: model.provider, modelId: model.modelId };
 		if (!thinking || model.thinking.length === 0) return onPick(ref, true);
-		onPick({ ...ref, thinking: nextThinking(model, value?.thinking)! }, false);
-		setTab(model.provider);
-		setQuery("");
-		// The levels render with the new value; focus moves to its level.
-		requestAnimationFrame(() => levelsRef.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus());
+		// The levels render with the new value, then focus moves to its level.
+		flushSync(() => {
+			onPick({ ...ref, thinking: nextThinking(model, value?.thinking)! }, false);
+			setTab(model.provider);
+			setQuery("");
+		});
+		levelsRef.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
 	};
 	const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
 		if (event.nativeEvent.isComposing || count === 0) return;
@@ -514,9 +511,7 @@ function Row({
 	star?: { on: boolean; name: string; shortcut: string; toggle: () => void };
 }) {
 	const ref = useRef<HTMLDivElement>(null);
-	useEffect(() => {
-		if (highlighted) ref.current?.scrollIntoView?.({ block: "nearest" });
-	}, [highlighted]);
+	useLayoutMeasure(ref, (row) => void (highlighted && row.scrollIntoView?.({ block: "nearest" })), [highlighted]);
 	return (
 		<div className="kb-model-picker__row" role="none">
 			<div

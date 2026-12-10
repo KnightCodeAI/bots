@@ -1,7 +1,8 @@
 // A set of mutually exclusive options. Choosing one sends the dot over from the previous choice along a short
 // sideways arc on a spring, fading in as it leaves.
 import { RadioGroup as RadioPrimitive } from "radix-ui";
-import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
+import { type ReactNode, type RefObject, useRef } from "react";
+import { useLayoutMeasure } from "../framework/hooks.ts";
 import { cx } from "./cx.ts";
 
 export interface RadioOption {
@@ -40,33 +41,37 @@ const DURATION = 180;
 /** Animates the newly mounted dot from where the old one was. */
 function useTravellingDot(root: RefObject<HTMLDivElement | null>, value: string) {
 	const last = useRef<DOMRect | null>(null);
-	useLayoutEffect(() => {
-		const item = root.current?.querySelector<HTMLElement>('[role="radio"][data-state="checked"]');
-		const dot = item?.querySelector<HTMLElement>(".kb-radio__dot");
-		const rect = item?.getBoundingClientRect() ?? null;
-		const from = last.current;
-		last.current = rect;
-		if (!dot || !rect || !from || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-		const dx = from.left - rect.left;
-		const dy = from.top - rect.top;
-		const distance = Math.hypot(dx, dy);
-		if (distance < 1) return;
-		// The arc bows to one side of the line of travel, by 30% of its length at the midpoint.
-		const bow = distance * 0.3;
-		const px = -dy / distance;
-		const py = dx / distance;
-		const frames = PATH.map(([t, p]) => {
-			const rest = 1 - p;
-			const side = bow * Math.sin(Math.PI * p);
-			return {
-				offset: t / DURATION,
-				transform: `translate(${dx * rest + px * side}px, ${dy * rest + py * side}px)`,
-				// It fades in over the first 60ms of the trip.
-				opacity: Math.min(1, t / 60),
-			};
-		});
-		dot.animate(frames, { duration: DURATION, easing: "linear" });
-	}, [root, value]);
+	useLayoutMeasure(
+		root,
+		(element) => {
+			const item = element.querySelector<HTMLElement>('[role="radio"][data-state="checked"]');
+			const dot = item?.querySelector<HTMLElement>(".kb-radio__dot");
+			const rect = item?.getBoundingClientRect() ?? null;
+			const from = last.current;
+			last.current = rect;
+			if (!dot || !rect || !from || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+			const dx = from.left - rect.left;
+			const dy = from.top - rect.top;
+			const distance = Math.hypot(dx, dy);
+			if (distance < 1) return;
+			// The arc bows to one side of the line of travel, by 30% of its length at the midpoint.
+			const bow = distance * 0.3;
+			const px = -dy / distance;
+			const py = dx / distance;
+			const frames = PATH.map(([t, p]) => {
+				const rest = 1 - p;
+				const side = bow * Math.sin(Math.PI * p);
+				return {
+					offset: t / DURATION,
+					transform: `translate(${dx * rest + px * side}px, ${dy * rest + py * side}px)`,
+					// It fades in over the first 60ms of the trip.
+					opacity: Math.min(1, t / 60),
+				};
+			});
+			dot.animate(frames, { duration: DURATION, easing: "linear" });
+		},
+		[value],
+	);
 }
 
 /** Radio buttons with their labels; the whole row is clickable. */

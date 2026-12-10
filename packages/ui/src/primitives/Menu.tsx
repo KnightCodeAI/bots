@@ -3,7 +3,7 @@ import { ChevronRight } from "./icons/index.ts";
 import { DropdownMenu } from "radix-ui";
 import type { ReactElement, ReactNode } from "react";
 import { cx } from "./cx.ts";
-import { useLayer } from "./layer.tsx";
+import { useLayer } from "../framework/layer.tsx";
 
 export interface MenuProps {
 	trigger: ReactElement;

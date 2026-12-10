@@ -1,7 +1,8 @@
 // A formula drawn by KaTeX, loaded the first time a reply has math (its styles come with the app's: components.css).
 // KaTeX runs untrusted: no \href, \url, \html* or \includegraphics, and size and macro limits, so a reply can
 // neither run code nor stall the page. Until KaTeX loads, and when the formula does not parse, the source shows.
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { usePromise } from "../../framework/hooks.ts";
 
 /** KaTeX itself (the module's default export). */
 type KatexModule = typeof import("katex").default;
@@ -34,20 +35,14 @@ export function renderTex(katex: KatexModule, tex: string, display: boolean): st
 }
 
 export function MathTex({ tex, display }: { tex: string; display: boolean }) {
-	const [html, setHtml] = useState(() => (loaded ? renderTex(loaded, tex, display) : undefined));
-	const [failed, setFailed] = useState(false);
-	useEffect(() => {
-		let live = true;
-		void loadKatex().then((katex) => {
-			if (!live) return;
-			const out = renderTex(katex, tex, display);
-			setHtml(out);
-			setFailed(out === undefined);
-		});
-		return () => {
-			live = false;
-		};
-	}, [tex, display]);
+	// Drawn at once when KaTeX is already loaded, so a formula never flashes its source.
+	const [first] = useState(() => (loaded ? renderTex(loaded, tex, display) : undefined));
+	const { data: drawn } = usePromise(
+		async () => ({ html: renderTex(await loadKatex(), tex, display) }),
+		[tex, display],
+	);
+	const html = drawn ? drawn.html : first;
+	const failed = drawn !== undefined && drawn.html === undefined;
 	if (html)
 		return display ? (
 			<div className="kb-math kb-math--display" dangerouslySetInnerHTML={{ __html: html }} />
