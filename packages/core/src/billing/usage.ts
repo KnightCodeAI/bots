@@ -107,9 +107,12 @@ export async function runCosts(
 		if (run.routineId) byRoutine.set(run.routineId, [...(byRoutine.get(run.routineId) ?? []), run]);
 	for (const [routineId, list] of byRoutine) {
 		const ordered = [...list].sort((a, b) => a.startedAt - b.startedAt);
+		const until = ordered.some((one) => one.endedAt === undefined)
+			? Number.MAX_SAFE_INTEGER
+			: Math.max(...ordered.map((one) => one.endedAt!)) + LATE_USAGE_MS;
 		const { rows } = await sql.query<{ at: string; cost: number | string }>(
-			"SELECT at, cost FROM usage WHERE routine_id = $1 AND at >= $2 ORDER BY at",
-			[routineId, ordered[0]!.startedAt],
+			"SELECT at, cost FROM usage WHERE routine_id = $1 AND at >= $2 AND at <= $3 ORDER BY at",
+			[routineId, ordered[0]!.startedAt, until],
 		);
 		for (const row of rows) {
 			const at = Number(row.at);
