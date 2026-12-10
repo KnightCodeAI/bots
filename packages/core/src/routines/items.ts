@@ -17,6 +17,22 @@ const NOTE_MAX = 200;
 
 const stagedKey = (requestId: string) => `routine_items:${requestId}`;
 
+async function stagedItems(sql: Sql, botId: string, requestId: string): Promise<RoutineItem[]> {
+	try {
+		const parsed: unknown = JSON.parse((await meta(sql, botId, stagedKey(requestId))) || "[]");
+		return Array.isArray(parsed)
+			? parsed.filter(
+					(item): item is RoutineItem =>
+						typeof item?.key === "string" &&
+						item.key.length > 0 &&
+						(item.decision === "reported" || item.decision === "skipped"),
+				)
+			: [];
+	} catch {
+		return [];
+	}
+}
+
 export function itemProblem(item: { key: string; note?: string | undefined }): string | undefined {
 	const key = item.key.trim();
 	if (!key) return "an item needs a key";
@@ -33,12 +49,7 @@ export async function stageItems(
 	requestId: string,
 	items: readonly RoutineItem[],
 ): Promise<number | undefined> {
-	const staged = new Map(
-		(JSON.parse((await meta(sql, botId, stagedKey(requestId))) || "[]") as RoutineItem[]).map((item) => [
-			item.key,
-			item,
-		]),
-	);
+	const staged = new Map((await stagedItems(sql, botId, requestId)).map((item) => [item.key, item]));
 	for (const item of items)
 		staged.set(item.key.trim(), {
 			key: item.key.trim(),
@@ -59,7 +70,7 @@ export async function settleRunItems(
 	keep: boolean,
 	now = Date.now(),
 ): Promise<number> {
-	const staged = JSON.parse((await meta(sql, botId, stagedKey(requestId))) || "[]") as RoutineItem[];
+	const staged = await stagedItems(sql, botId, requestId);
 	await sql.query("DELETE FROM bot_meta WHERE bot_id = $1 AND key = $2", [botId, stagedKey(requestId)]);
 	await sql.query("DELETE FROM routine_items WHERE routine_id = $1 AND decided_at < $2", [
 		routineId,

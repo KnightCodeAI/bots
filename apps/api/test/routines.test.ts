@@ -1,6 +1,7 @@
 import type { ActionRecord, WriteAdapter } from "@bots/core/actions";
 import { fireDue, type BotRoutinesConfig } from "@bots/adapters";
-import { myRoutinesTool, routineInput, setRoutineClock } from "@bots/core/routines";
+import { setMeta } from "@bots/core/bots";
+import { myRoutinesTool, routineInput, setRoutineClock, settleRunItems } from "@bots/core/routines";
 import { hostEntries } from "@bots/core/threads";
 import { scopedDatabase } from "@bots/db";
 import { testServerUrl } from "@bots/db/testing";
@@ -848,6 +849,11 @@ describe.skipIf(!testServerUrl)("routines", () => {
 		expect(seen).toContain("- https://flats.example/3: new");
 		expect(await call({ action: "mark", items: [{ key: "https://user:pw@flats.example/4", decision: "reported" }] })).toMatch(/^ERROR Not marked/);
 		expect(await call({ action: "seen" })).toMatch(/^ERROR seen needs keys/);
+
+		await scopedDatabase(pool).account(accountId, (sql) => setMeta(sql, accountId, bot.id, "routine_items:routine:x:2", "{not json"));
+		expect(await scopedDatabase(pool).account(accountId, (sql) => settleRunItems(sql, accountId, bot.id, routine.id, "routine:x:2", true))).toBe(0);
+		await scopedDatabase(pool).account(accountId, (sql) => setMeta(sql, accountId, bot.id, "routine_items:routine:x:3", JSON.stringify([{ key: "https://flats.example/5", decision: "maybe" }, { key: "https://flats.example/6", decision: "skipped" }])));
+		expect(await scopedDatabase(pool).account(accountId, (sql) => settleRunItems(sql, accountId, bot.id, routine.id, "routine:x:3", true))).toBe(1);
 	}, 120_000);
 
 	it("refuses nothing_new outside a routine run and in the owner's Test run, and failed without a reason", async () => {
