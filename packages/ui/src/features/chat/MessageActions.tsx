@@ -1,4 +1,4 @@
-import type { Entry } from "@bots/protocol";
+import { bubbles, type Entry } from "@bots/protocol";
 import {
 	Copy,
 	MoreHorizontal,
@@ -84,7 +84,10 @@ export function MessageActions({
 					</button>
 				}
 			>
-				<MenuItem icon={<Copy size={14} />} onSelect={() => void navigator.clipboard?.writeText(entry.text)}>
+				<MenuItem
+					icon={<Copy size={14} />}
+					onSelect={() => void navigator.clipboard?.writeText(bubbles(entry.text).join("\n\n"))}
+				>
 					Copy
 				</MenuItem>
 				{entry.requestId && (

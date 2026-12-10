@@ -67,3 +67,11 @@ describe("a table", () => {
 		expect(html).toContain('aria-label="Copy as CSV"');
 	});
 });
+
+it("draws each bubble of a reply in its own box", () => {
+	expect(splitReply("Done\n---\nMoved it to 4pm\n\n| a | b |\n|---|---|\n| 1 | 2 |")).toEqual([
+		{ text: "Done" },
+		{ text: "Moved it to 4pm" },
+		{ table: "| a | b |\n|---|---|\n| 1 | 2 |" },
+	]);
+});

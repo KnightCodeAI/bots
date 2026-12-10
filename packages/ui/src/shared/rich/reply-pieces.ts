@@ -1,4 +1,4 @@
-import { type AnswerCard, parseAnswerCard } from "@bots/protocol";
+import { type AnswerCard, BUBBLE_BREAK, parseAnswerCard } from "@bots/protocol";
 
 export type ReplyPiece = { text: string } | { card: AnswerCard } | { table: string };
 
@@ -42,6 +42,10 @@ export function splitTables(text: string): ReplyPiece[] {
 		if (marker) {
 			fence = marker;
 			prose.push(line);
+			continue;
+		}
+		if (BUBBLE_BREAK.test(line)) {
+			flush();
 			continue;
 		}
 		if (!PIPE_ROW.test(line) || !DELIMITER_ROW.test(lines[index + 1] ?? "")) {

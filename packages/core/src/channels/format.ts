@@ -1,6 +1,12 @@
+import { bubbles } from "@bots/protocol";
+
 const FENCE = /^```/;
 
 export function splitMarkdown(text: string, limit: number): string[] {
+	return bubbles(text).flatMap((bubble) => chunk(bubble, limit));
+}
+
+function chunk(text: string, limit: number): string[] {
 	const out: string[] = [];
 	let rest = text.trim();
 	let reopen = "";

@@ -544,7 +544,7 @@ export function defaultSeed(): FakeSeed {
 		replies: {
 			reviewer:
 				"On it. I'll pull the branch, run the tests, and leave comments on anything risky. I'll post a summary here when the review is done, with the files that need a second look and the tests I added.",
-			inbox: "Got it. I'll keep drafting and wait for your approval before anything is sent.",
+			inbox: "Got it\n---\nI'll draft them and wait for your yes before anything goes out",
 		},
 		instructionVersions: Object.fromEntries(
 			bots.map((bot) => [

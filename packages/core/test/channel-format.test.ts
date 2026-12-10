@@ -45,3 +45,10 @@ it("turns Markdown into Slack mrkdwn", () => {
 	);
 	expect(toSlackMrkdwn("### 1. Choose a spot\n## **Water**\ntext")).toBe("*1. Choose a spot*\n*Water*\ntext");
 });
+
+it("sends each bubble of a reply as its own message", () => {
+	expect(splitMarkdown("On it\n---\nFound 3, the cheapest is €40", 1_000)).toEqual([
+		"On it",
+		"Found 3, the cheapest is €40",
+	]);
+});
