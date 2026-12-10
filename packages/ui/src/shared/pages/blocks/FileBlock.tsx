@@ -2,7 +2,7 @@
 import type { PageBlock } from "@bots/protocol";
 import { FileText } from "../../../primitives/icons/index.ts";
 import { useState } from "react";
-import { FilePreview } from "../../../shared/files/FilePreview.tsx";
+import { FilePreview } from "../../files/FilePreview.tsx";
 
 export function FileBlock({ block }: { block: Extract<PageBlock, { type: "file" }> }) {
 	const [open, setOpen] = useState(false);

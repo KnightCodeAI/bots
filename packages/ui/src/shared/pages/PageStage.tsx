@@ -8,7 +8,8 @@ import { IconButton } from "../../primitives/IconButton.tsx";
 import { Popover } from "../../primitives/Popover.tsx";
 import { useToast } from "../../primitives/Toast.tsx";
 import { useResource, useStore } from "../../client/store.ts";
-import { PageFrame } from "./PageFrame.tsx";
+import { PageBlocks } from "./blocks/PageBlocks.tsx";
+import { PageFrame, pageCode } from "./PageFrame.tsx";
 import { useEventListener } from "../../framework/hooks.ts";
 
 export function PageStage({ pageId, onClose }: { pageId: string; onClose: () => void }) {
@@ -29,7 +30,17 @@ export function PageStage({ pageId, onClose }: { pageId: string; onClose: () => 
 			{error ? (
 				<p className="kb-pane__empty">This page does not exist, or it was deleted.</p>
 			) : (
-				page && <PageFrame page={page} className="kb-page-stage__frame" />
+				page &&
+				(pageCode(page) ? (
+					<PageFrame page={page} className="kb-page-stage__frame" />
+				) : (
+					// An older page, made of blocks rather than code, scrolls in the app's own page column.
+					<div className="kb-page-stage__blocks">
+						<div className="kb-view__inner">
+							<PageBlocks blocks={page.blocks} pageId={page.id} botId={page.ownerBotId} />
+						</div>
+					</div>
+				))
 			)}
 		</div>
 	);
