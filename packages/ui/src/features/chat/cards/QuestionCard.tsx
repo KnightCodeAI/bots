@@ -11,12 +11,15 @@ export function joinedAnswers(questions: readonly { question: string }[], picks:
 	return questions.map((one, index) => `${one.question} ${picks[index] ?? ""}`.trim()).join("\n");
 }
 
-export function splitAnswers(questions: readonly { question: string }[], answer: string): string[] | undefined {
+export function splitAnswers(
+	questions: readonly { question: string; choices: readonly string[] }[],
+	answer: string,
+): string[] | undefined {
 	const lines = answer.split("\n");
 	const picks = questions.map(
 		(one) => lines.find((line) => line.startsWith(`${one.question} `))?.slice(one.question.length + 1) ?? "",
 	);
-	return picks.every(Boolean) ? picks : undefined;
+	return picks.every((pick, index) => questions[index]!.choices.includes(pick)) ? picks : undefined;
 }
 
 function Choices({
