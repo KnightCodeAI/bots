@@ -205,6 +205,7 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 					},
 				}),
 				registry,
+				settings: { followUpMode: "all" },
 				env: async () =>
 					(await settingsOf(botId, accountId)).computerAccess ? (await computerOf(botId, accountId))?.env : undefined,
 			};
