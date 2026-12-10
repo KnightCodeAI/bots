@@ -98,7 +98,7 @@ export function sentMail(): SentMail[] {
 	const file = process.env.E2E_MAIL_LOG!;
 	if (!existsSync(file)) return [];
 	return readFileSync(file, "utf8")
-		.split("\n")
+		.split(/\r?\n/)
 		.filter(Boolean)
 		.map((line) => {
 			const mail = JSON.parse(line) as { from: string | { address: string }; to: string; subject: string; text?: string };
