@@ -95,6 +95,9 @@ jobs:
       - name: Check the agent skills copy
         run: bun run check:skills
 
+      - name: Check that Markdown stays in docs/ and the skills
+        run: bun run check:markdown
+
       - name: Check the verify-bots citations and the agent context budget
         run: |
           bun run check:verification-docs

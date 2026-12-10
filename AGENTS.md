@@ -63,7 +63,7 @@ Bots uses these engine packages from the public repository: `ai`, `chord`, `code
 ## Code Quality
 
 - Read files in full before wide-ranging changes, before editing files you have not fully inspected, and when asked to investigate or audit. Do not rely on search snippets for broad changes.
-- Formatting is Prettier, configured in `.prettierrc`: tabs, 120 columns, LF. `bun run format` formats `.ts`/`.tsx`. `.prettierignore` keeps it out of `apps/` (never run `prettier --write` there) and `vendor/`. Prose is not formatted — Markdown is hand-wrapped, keep it that way.
+- `bun run format` formats `.ts`/`.tsx` with Prettier; never run `prettier --write` under `apps/`. Markdown is hand-wrapped at 120 columns.
 - No `any`; `bun run lint` fails on a new one. Where one is truly needed, disable the rule on that line
   (`// oxlint-disable-next-line typescript/no-explicit-any -- <reason>`).
 - Inline single-line helpers that have only one call site.
@@ -97,6 +97,7 @@ below. A rule enforced by nothing that is broken again is moved up a level in th
 | `packages/core/src` folders import each other in no cycle | `bun run check:structure` |
 | UI feature code uses `framework/hooks.ts` and `useResource`, not raw effects or timers | `bun run lint` (`bots/no-raw-effects`, `scripts/lint/bots-plugin.mjs`) |
 | Migrations already on `main` are never edited; new ones sort last | `bun run check:migrations` (CI, pre-commit) |
+| Markdown lives in `docs/`, `.agents/skills/` and a listed few files; plans and reports go in the PR | `bun run check:markdown` (CI, pre-commit) |
 | `verify-bots` cites only real commands, screens and files, and lists every UI feature folder | `bun run check:verification-docs`; CI drives the chat journey |
 | AGENTS.md and skill descriptions stay within budget; `CLAUDE.md` is only `@AGENTS.md` | `bun run check:agent-context` (CI) |
 | Code works on Windows (path joins, shells, line endings) | nothing yet |
