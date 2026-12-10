@@ -18,6 +18,7 @@ import {
 	searchNotes,
 	shareNotes,
 } from "@bots/core/memory";
+import { TEXTING_NOTE } from "@bots/core/threads";
 import { scopedDatabase } from "@bots/db";
 import { createTestDatabase, type TestDatabase, testServerUrl } from "@bots/db/testing";
 import type { Database, Sql } from "@bots/ports";
@@ -332,6 +333,23 @@ describe.skipIf(!testServerUrl)("memory", () => {
 		expect(JSON.stringify(await callTool("reviewer", "read_history", { ref: found.hits[0]!.ref }))).not.toMatch(
 			/sk-ant-|hunter2/,
 		);
+	});
+
+	it("history search finds the owner's words, not the note the host adds to a chat-app message", async () => {
+		await seedMessages("ender", [
+			{
+				role: "user",
+				text: `lunch at noon on Friday?
+
+${TEXTING_NOTE}`,
+				at: Date.now(),
+			},
+		]);
+		expect(((await callTool("ender", "search_history", { query: "headings tables" })) as { hits: Hit[] }).hits).toEqual(
+			[],
+		);
+		const found = (await callTool("ender", "search_history", { query: "lunch Friday" })) as { hits: Hit[] };
+		expect(found.hits[0]!.excerpt).toBe("lunch at noon on Friday?");
 	});
 
 	it("keeps notes from outside text out of the bot's view until the owner keeps them", async () => {
