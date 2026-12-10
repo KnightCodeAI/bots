@@ -6,11 +6,17 @@ function fakePage() {
 	const page = {
 		loaderId: "load-1",
 		connected: new Set([11, 12]),
+		passwords: new Set<number>(),
 		nodes: [{ id: 11, role: "button", name: "Save" }],
 		sent: [] as string[],
 	};
 	const send = (async (method: string, params: object = {}) => {
-		const args = params as { backendNodeId?: number; objectId?: string; expression?: string };
+		const args = params as {
+			backendNodeId?: number;
+			objectId?: string;
+			expression?: string;
+			functionDeclaration?: string;
+		};
 		page.sent.push(method);
 		switch (method) {
 			case "Page.getFrameTree":
@@ -34,7 +40,13 @@ function fakePage() {
 					throw new Error("No node with given id found");
 				return { object: { objectId: String(args.backendNodeId) } };
 			case "Runtime.callFunctionOn":
-				return { result: { value: page.connected.has(Number(args.objectId)) } };
+				return {
+					result: {
+						value: args.functionDeclaration?.includes("'password'")
+							? page.passwords.has(Number(args.objectId))
+							: page.connected.has(Number(args.objectId)),
+					},
+				};
 			default:
 				return {};
 		}
@@ -48,6 +60,14 @@ it("acts on a ref that is still on the page", async () => {
 	const result = await pageAction(send, "bot_live", { action: "act", ref: "11", do: "type", text: "hello" });
 	expect(result).toEqual({ url: "https://shop.example/", title: "Shop" });
 	expect(page.sent).toContain("Input.insertText");
+});
+
+it("says when it typed into a password field, and never returns what it typed", async () => {
+	const { page, send } = fakePage();
+	page.passwords.add(11);
+	await pageAction(send, "bot_password", { action: "snapshot" });
+	const result = await pageAction(send, "bot_password", { action: "act", ref: "11", do: "type", text: "hunter2" });
+	expect(result).toEqual({ url: "https://shop.example/", title: "Shop", typedPassword: true });
 });
 
 it("refuses a ref whose element was replaced, and returns the page as it is now", async () => {

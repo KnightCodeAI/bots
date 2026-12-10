@@ -334,6 +334,7 @@ export function seedSettings() {
 		signIns: {
 			reviewer: [
 				{ site: "github.com", at: hours(3), how: "owner" },
+				{ site: "discord.com", at: days(1), how: "typed" },
 				{ site: "linear.app", at: days(2), how: "login" },
 			],
 		},

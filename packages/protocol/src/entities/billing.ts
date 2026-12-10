@@ -40,7 +40,7 @@ export type MaintenanceAction = Static<typeof MaintenanceActionSchema>;
 export const SignInSchema = Type.Object({
 	site: Type.String(),
 	at: Time,
-	how: Lit(["login", "owner"] as const),
+	how: Lit(["login", "owner", "typed"] as const),
 });
 
 export type SignIn = Static<typeof SignInSchema>;

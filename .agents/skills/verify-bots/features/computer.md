@@ -31,8 +31,8 @@ Preconditions:
   `node .agents/skills/verify-bots/scripts/drive.ts snapshot --out .verify/evidence/computer/control.aria.txt`.
 - **Return.** `node .agents/skills/verify-bots/scripts/drive.ts click --role button --name "Return to Reviewer"`. The dialog shows "Watching" again.
 - **Signed-in sites.** On `bots/reviewer/computer`, `node .agents/skills/verify-bots/scripts/drive.ts click --role button --name "More computer actions" --exact`,
-  then `node .agents/skills/verify-bots/scripts/drive.ts click --role menuitem --name "Signed-in sites"`. `dialog "Signed-in sites"` lists github.com and
-  linear.app. `node .agents/skills/verify-bots/scripts/drive.ts click --role button --name "Sign out of linear.app" --exact` leaves github.com alone.
+  then `node .agents/skills/verify-bots/scripts/drive.ts click --role menuitem --name "Signed-in sites"`. `dialog "Signed-in sites"` lists github.com ("You took
+  over its screen"), discord.com ("It typed a password") and linear.app ("Signed in with a saved login"). `node .agents/skills/verify-bots/scripts/drive.ts click --role button --name "Sign out of linear.app" --exact` leaves github.com alone.
 
 ## Gotchas
 

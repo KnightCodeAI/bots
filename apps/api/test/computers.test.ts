@@ -154,6 +154,14 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		expect(fakeOf(computer).browserRequests.at(-1)).toEqual({ action: "signOut", site: "news.example" });
 		expect((await browse({ action: "snapshot" })).snapshot).not.toContain("Signed in to: https://news.example");
 
+		await browse({ action: "navigate", url: "https://forum.example/login" });
+		await browse({ action: "act", ref: "username", do: "type", text: "ada" });
+		expect(await inAccount(computer, (sql) => signedInSites(sql, bot.id))).toEqual([]);
+		await browse({ action: "act", ref: "password", do: "type", text: "typed-by-the-bot" });
+		expect(await inAccount(computer, (sql) => signedInSites(sql, bot.id))).toEqual([{ site: "forum.example", at: expect.any(Number), how: "typed" }]);
+		expect(JSON.stringify(await inAccount(computer, (sql) => signedInSites(sql, bot.id)))).not.toContain("typed-by-the-bot");
+		expect(await computerSignOut(config, computer, bot.id, "forum.example")).toEqual([]);
+
 		const sites = ["a.example", "b.example", "c.example", "d.example", "e.example", "f.example"];
 		await Promise.all(sites.map((site) => inAccount(computer, (sql) => noteSignIn(sql, computer, bot.id, site, "owner"))));
 		expect((await inAccount(computer, (sql) => signedInSites(sql, bot.id))).map((one) => one.site).sort()).toEqual(sites);

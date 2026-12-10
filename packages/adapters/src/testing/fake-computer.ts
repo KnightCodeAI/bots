@@ -267,6 +267,16 @@ export class FakeComputerProvider implements ComputerProvider {
 			if (!session.signedIn.includes(origin)) session.signedIn.push(origin);
 			save();
 		}
+		if (request.action === "act" && request.do === "type" && /^(username|password)$/i.test(request.ref)) {
+			if (request.ref === "password" && !session.signedIn.includes(new URL(current()).origin))
+				session.signedIn.push(new URL(current()).origin);
+			save();
+			return {
+				url: current(),
+				title: new URL(current()).host,
+				...(request.ref === "password" ? { typedPassword: true } : {}),
+			};
+		}
 		const tabs = () =>
 			session.tabs.map((tabUrl, index) => ({
 				id: `t${index + 1}`,

@@ -1,7 +1,7 @@
 import type { Sql } from "@bots/ports";
 import { meta, setMeta } from "../bots/bots.ts";
 
-export type SignIn = { site: string; at: number; how: "login" | "owner" };
+export type SignIn = { site: string; at: number; how: "login" | "owner" | "typed" };
 
 const KEY = "signed_in_sites";
 const KEPT = 50;

@@ -69,6 +69,7 @@ export type BrowserResult = {
 	challenge?: string;
 	blocked?: string;
 	signIn?: "password" | "code";
+	typedPassword?: boolean;
 	signInNote?: string;
 	uncertain?: boolean;
 	recording?: TabRecording;
