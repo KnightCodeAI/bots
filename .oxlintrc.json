@@ -6,7 +6,8 @@
 		"correctness": "error"
 	},
 	"rules": {
-		"typescript/no-explicit-any": "error"
+		"typescript/no-explicit-any": "error",
+		"bots/windows-portable": "error"
 	},
 	"overrides": [
 		{
@@ -19,6 +20,12 @@
 			],
 			"rules": {
 				"bots/no-raw-effects": "error"
+			}
+		},
+		{
+			"files": ["apps/computer/**", "packages/ui/**", "apps/web/src/**"],
+			"rules": {
+				"bots/windows-portable": "off"
 			}
 		}
 	],

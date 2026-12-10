@@ -14,7 +14,7 @@ export const REAL = process.env.BOTS_BACKEND === "real";
  * file: a retried test runs in a new worker process.
  */
 const LEFTOVERS = fileURLToPath(new URL("../.e2e/leftover-accounts", import.meta.url));
-const leftovers = () => (existsSync(LEFTOVERS) ? readFileSync(LEFTOVERS, "utf8").split("\n").filter(Boolean) : []);
+const leftovers = () => (existsSync(LEFTOVERS) ? readFileSync(LEFTOVERS, "utf8").split(/\r?\n/).filter(Boolean) : []);
 
 export const test = base.extend<{ seedName: string | undefined; extendSeed: ((seed: FakeSeed) => void) | undefined; account: string | undefined }>({
 	/** A named seed from the reference folder (as `?seed=<name>` loads into the fake); the default world otherwise. */

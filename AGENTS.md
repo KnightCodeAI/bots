@@ -72,7 +72,6 @@ Bots uses these engine packages from the public repository: `ai`, `chord`, `code
 - The root config sets `erasableSyntaxOnly`: no parameter properties, `enum`, `namespace`/`module`, `import =`, `export =`, or other constructs needing JS emit.
 - Always ask before removing functionality or code that appears intentional.
 - The model catalog (`vendor/knightcode/packages/ai/src/providers/data/`) is generated, not committed: nothing type-checks, tests or builds until you run `bun run hydrate:model-data`. From a home connection the generator also rewrites the one committed file, `agentrouter.json` (CI runners are refused by AgentRouter and keep the committed one), which can break the type check: restore it with `git -C vendor/knightcode checkout -- packages/ai/src/providers/data/agentrouter.json`.
-- Code must work on Windows as well as POSIX. Path joins, spawned shells, and line endings are the usual breakages.
 
 ## Rules the repo enforces
 
@@ -100,7 +99,7 @@ below. A rule enforced by nothing that is broken again is moved up a level in th
 | Markdown lives in `docs/`, `.agents/skills/` and a listed few files; plans and reports go in the PR | `bun run check:markdown` (CI, pre-commit) |
 | `verify-bots` cites only real commands, screens and files, and lists every UI feature folder | `bun run check:verification-docs`; CI drives the chat journey |
 | AGENTS.md and skill descriptions stay within budget; `CLAUDE.md` is only `@AGENTS.md` | `bun run check:agent-context` (CI) |
-| Code works on Windows (path joins, shells, line endings) | nothing yet |
+| Code works on Windows (paths, shells, line endings) | `bun run lint` (`bots/windows-portable`); CI's `windows` job runs the checks and tests |
 
 ## Verification
 
