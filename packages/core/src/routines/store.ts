@@ -10,6 +10,7 @@ import {
 	type Trigger,
 } from "@bots/protocol";
 import type { Sql } from "@bots/ports";
+import { runCosts } from "../billing/usage.ts";
 import type { ChainRead, ChainRoutine } from "./chain.ts";
 import type { WatchState } from "./watch.ts";
 import { nextFire } from "./schedule.ts";
@@ -405,7 +406,23 @@ export class RoutineStore {
 							? "quiet"
 							: "ok";
 		const said = runs.find((run) => run.endedAt !== undefined && !run.failed && !run.stopped && !run.quiet);
-		return `last runs: ${runs.map(word).join(", ")}${said ? `; last report ${new Date(said.firedAt).toISOString()}` : "; no report among them"}`;
+		const costs = [
+			...(
+				await runCosts(
+					this.#sql,
+					runs.map((run) => ({
+						id: run.id,
+						routineId,
+						startedAt: run.firedAt,
+						...(run.endedAt !== undefined ? { endedAt: run.endedAt } : {}),
+					})),
+				)
+			).values(),
+		];
+		const cost = costs.length
+			? `; about $${(costs.reduce((sum, one) => sum + one, 0) / costs.length).toFixed(2)} a run`
+			: "";
+		return `last runs: ${runs.map(word).join(", ")}${said ? `; last report ${new Date(said.firedAt).toISOString()}` : "; no report among them"}${cost}`;
 	}
 
 	async closeOpen(at = Date.now()): Promise<void> {

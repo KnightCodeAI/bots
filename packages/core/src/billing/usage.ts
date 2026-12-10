@@ -94,3 +94,32 @@ export function usageByModel(messages: Reported[]): { model: string; input: numb
 export function planCovered<T extends { model: string; cost: number }>(deltas: T[], plans: ReadonlySet<string>): T[] {
 	return deltas.map((delta) => (plans.has(delta.model.split("/")[0] ?? "") ? { ...delta, cost: 0 } : delta));
 }
+
+const LATE_USAGE_MS = 5 * 60_000;
+
+export async function runCosts(
+	sql: Sql,
+	runs: readonly { id: string; routineId?: string; startedAt: number; endedAt?: number }[],
+): Promise<Map<string, number>> {
+	const costs = new Map<string, number>();
+	const byRoutine = new Map<string, typeof runs>();
+	for (const run of runs)
+		if (run.routineId) byRoutine.set(run.routineId, [...(byRoutine.get(run.routineId) ?? []), run]);
+	for (const [routineId, list] of byRoutine) {
+		const ordered = [...list].sort((a, b) => a.startedAt - b.startedAt);
+		const until = ordered.some((one) => one.endedAt === undefined)
+			? Number.MAX_SAFE_INTEGER
+			: Math.max(...ordered.map((one) => one.endedAt!)) + LATE_USAGE_MS;
+		const { rows } = await sql.query<{ at: string; cost: number | string }>(
+			"SELECT at, cost FROM usage WHERE routine_id = $1 AND at >= $2 AND at <= $3 ORDER BY at",
+			[routineId, ordered[0]!.startedAt, until],
+		);
+		for (const row of rows) {
+			const at = Number(row.at);
+			const run = ordered.findLast((one) => one.startedAt <= at);
+			if (!run || (run.endedAt !== undefined && at > run.endedAt + LATE_USAGE_MS)) continue;
+			costs.set(run.id, (costs.get(run.id) ?? 0) + Number(row.cost));
+		}
+	}
+	return costs;
+}

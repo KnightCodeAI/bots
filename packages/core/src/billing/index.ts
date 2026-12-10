@@ -44,6 +44,7 @@ export {
 	type UsageDelta,
 	usageByModel,
 	usageRows,
+	runCosts,
 	usageSummary,
 	type UsageTotal,
 } from "./usage.ts";

@@ -590,10 +590,12 @@ export function defaultSeed(): FakeSeed {
 				routineId: "rt-pr",
 				endedAt: hours(2.9),
 				summary: "Two comments on PR 11",
+				costUsd: 0.04,
 			}),
 			run("run-2", "chief", "Daily briefing", "succeeded", hours(8), {
 				routineId: "rt-briefing",
 				endedAt: hours(7.95),
+				costUsd: 0.003,
 			}),
 			run("run-3", "social", "Draft a post on #launch", "failed", hours(4), {
 				routineId: "rt-keyword",

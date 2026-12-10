@@ -1,7 +1,7 @@
 import { listGroups } from "@bots/core/groups";
 import { type BotRoutinesConfig, dispatchEvent, fireRoutine, rearmBot, routinesChanged, stopCodingRun, wakeRun } from "@bots/adapters";
 import { codingClientRuns, codingRun } from "@bots/core/runs";
-import { accountAllows } from "@bots/core/billing";
+import { accountAllows, runCosts } from "@bots/core/billing";
 import type { Principal } from "@bots/core/auth";
 import { accountBotIds, BotError, meta, ownedBot } from "@bots/core/bots";
 import {
@@ -54,8 +54,13 @@ async function routineBot(sql: Sql, id: string): Promise<string> {
 async function botRuns(sql: Sql, accountId: string, botId: string, routineId?: string): Promise<Run[]> {
 	const store = new RoutineStore(sql, accountId, botId);
 	const ids = routineId ? [routineId] : (await store.list()).map((routine) => routine.id);
-	const runs = (await Promise.all(ids.map((id) => store.runs(id)))).flat();
-	return clientRuns(botId, runs, (await meta(sql, botId, "status")) === "working");
+	const runs = clientRuns(
+		botId,
+		(await Promise.all(ids.map((id) => store.runs(id)))).flat(),
+		(await meta(sql, botId, "status")) === "working",
+	);
+	const costs = await runCosts(sql, runs);
+	return runs.map((run) => (costs.has(run.id) ? { ...run, costUsd: costs.get(run.id)! } : run));
 }
 
 async function changed(deps: RouteDependencies, principal: Principal, botId: string, appEvents: boolean): Promise<void> {
