@@ -596,8 +596,11 @@ async function signOut(send: Send, site: string) {
 	const gone = cookies.filter((cookie) => onSite(cookie.domain, site));
 	for (const cookie of gone) await send("Network.deleteCookies", { name: cookie.name, domain: cookie.domain, path: cookie.path });
 	const origins = new Set([site, `www.${site}`, ...gone.map((cookie) => cookie.domain.replace(/^\./, ""))]);
+	const kept: string[] = [];
 	for (const host of origins)
-		await send("Storage.clearDataForOrigin", { origin: `https://${host}`, storageTypes: "all" }).catch(() => undefined);
+		await send("Storage.clearDataForOrigin", { origin: `https://${host}`, storageTypes: "all" }).catch(() => kept.push(host));
+	if (kept.length)
+		return { error: `Removed ${gone.length} cookies, but the stored data of ${kept.join(", ")} could not be cleared. Try again.` };
 	return { snapshot: `Signed out of ${site}: ${gone.length} cookies and the site's storage removed.` };
 }
 

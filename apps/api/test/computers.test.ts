@@ -24,7 +24,7 @@ import {
 } from "@bots/adapters";
 import { FakeComputerProvider } from "@bots/adapters/testing";
 import { balance, grantCredits, setSpendingLimit, unitCost } from "@bots/core/billing";
-import { botUserFor, type BrowserRequest, chromeProfileDir, SHARED_DIR, signedInSites } from "@bots/core/computers";
+import { botUserFor, type BrowserRequest, chromeProfileDir, forgetSignIn, noteSignIn, SHARED_DIR, signedInSites } from "@bots/core/computers";
 import { authenticatorCode, authenticatorKey, vaultPut } from "@bots/core/vault";
 import { accountEventsSince, latestAccountEvent, scopedDatabase } from "@bots/db";
 import { testServerUrl } from "@bots/db/testing";
@@ -153,6 +153,12 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		expect(await computerSignOut(config, computer, bot.id, "news.example")).toEqual([]);
 		expect(fakeOf(computer).browserRequests.at(-1)).toEqual({ action: "signOut", site: "news.example" });
 		expect((await browse({ action: "snapshot" })).snapshot).not.toContain("Signed in to: https://news.example");
+
+		const sites = ["a.example", "b.example", "c.example", "d.example", "e.example", "f.example"];
+		await Promise.all(sites.map((site) => inAccount(computer, (sql) => noteSignIn(sql, computer, bot.id, site, "owner"))));
+		expect((await inAccount(computer, (sql) => signedInSites(sql, bot.id))).map((one) => one.site).sort()).toEqual(sites);
+		await Promise.all(sites.slice(0, 3).map((site) => inAccount(computer, (sql) => forgetSignIn(sql, computer, bot.id, site))));
+		expect((await inAccount(computer, (sql) => signedInSites(sql, bot.id))).map((one) => one.site).sort()).toEqual(sites.slice(3));
 	}, 60_000);
 
 	it("fills a login's authenticator field with the code it gives now, never the key", async () => {

@@ -6,6 +6,9 @@ export type SignIn = { site: string; at: number; how: "login" | "owner" };
 const KEY = "signed_in_sites";
 const KEPT = 50;
 
+const lockSignIns = (sql: Sql, botId: string) =>
+	sql.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`${KEY}:${botId}`]);
+
 export function siteHost(value: string): string | undefined {
 	try {
 		const host = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : `https://${value}`).hostname.toLowerCase();
@@ -36,11 +39,13 @@ export async function noteSignIn(
 ): Promise<void> {
 	const site = siteHost(where);
 	if (!site) return;
+	await lockSignIns(sql, botId);
 	const kept = (await signedInSites(sql, botId)).filter((one) => one.site !== site);
 	await setMeta(sql, accountId, botId, KEY, JSON.stringify([{ site, at, how }, ...kept].slice(0, KEPT)));
 }
 
 export async function forgetSignIn(sql: Sql, accountId: string, botId: string, site: string): Promise<SignIn[]> {
+	await lockSignIns(sql, botId);
 	const kept = (await signedInSites(sql, botId)).filter((one) => one.site !== site);
 	await setMeta(sql, accountId, botId, KEY, JSON.stringify(kept));
 	return kept;
