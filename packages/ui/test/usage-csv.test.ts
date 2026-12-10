@@ -41,4 +41,24 @@ describe("usage CSV", () => {
 			].join("\n"),
 		);
 	});
+
+	it("keeps a name that starts like a formula from running as one in a spreadsheet", () => {
+		const row: UsageRow = {
+			day: "2026-12-03",
+			botId: "b1",
+			routineId: "r1",
+			model: { provider: "openai", modelId: "gpt-5" },
+			runs: 1,
+			inputTokens: 1,
+			outputTokens: 1,
+			costUsd: 0.5,
+		};
+		expect(
+			usageCsv(
+				[row],
+				() => '=HYPERLINK("http://x.example","Inbox")',
+				() => "-2+3",
+			).split("\n")[1],
+		).toBe(`2026-12-03,"'=HYPERLINK(""http://x.example"",""Inbox"")",'-2+3,openai/gpt-5,1,1,1,0.5000`);
+	});
 });

@@ -1,7 +1,9 @@
 import type { UsageRow } from "@bots/protocol";
 
+const FORMULA_START = /^[=+\-@\t\r]/;
+
 const cell = (value: string | number) => {
-	const text = String(value);
+	const text = typeof value === "string" && FORMULA_START.test(value) ? `'${value}` : String(value);
 	return /[",\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 };
 
