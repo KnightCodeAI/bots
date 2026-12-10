@@ -16,12 +16,115 @@ const TIMERS = {
 		"UI code outside framework/ and client/ does not use requestIdleCallback: work deferred to idle time races with everything else. Do it in order, or add a hook to framework/hooks.ts.",
 };
 
+const PORTABLE = {
+	urlPathname:
+		"URL.pathname is not a file path on Windows (it reads /C:/...). Use fileURLToPath(url) from node:url, or import.meta.dirname and import.meta.filename.",
+	home: "HOME is not set on Windows. Use homedir() from node:os.",
+	tmp: "/tmp does not exist on Windows. Use tmpdir() from node:os, or mkdtempSync(join(tmpdir(), \"name-\")).",
+	posixCommand:
+		"{{command}} is not a command on Windows. Do the work with node:fs or node:child_process (run Node itself with process.execPath), or branch on process.platform and disable this rule on the line with the reason.",
+	splitLines:
+		'Text read from a file or a process ends lines with "\\r\\n" on Windows. Split on /\\r?\\n/ instead of "\\n".',
+	splitPath: 'Paths from node:path use "\\" on Windows. Split on sep from node:path, or on /[\\\\/]/, instead of "/".',
+};
+/** Commands that exist only on POSIX systems (or, like `find`, mean something else on Windows). */
+const POSIX_COMMANDS = new Set(
+	"sh bash zsh rm cp mv ln ls cat chmod chown which kill pkill killall ps lsof grep sed awk find touch mkdir head tail xargs open".split(" "),
+);
+const SPAWNS = new Set(["spawn", "spawnSync", "exec", "execSync", "execFile", "execFileSync", "fork"]);
+/** Calls whose result is text from a file or a process. */
+const READS = new Set(["readFileSync", "readFile", "execSync", "execFileSync", "spawnSync"]);
+const PATH_FUNCTIONS = new Set(["join", "resolve", "relative", "dirname", "normalize", "fileURLToPath"]);
+
+const calleeName = (node) =>
+	node?.type !== "CallExpression"
+		? undefined
+		: node.callee.type === "Identifier"
+			? node.callee.name
+			: node.callee.type === "MemberExpression" && !node.callee.computed
+				? node.callee.property.name
+				: undefined;
+const stringValue = (node) =>
+	node?.type === "Literal" && typeof node.value === "string"
+		? node.value
+		: node?.type === "TemplateLiteral" && node.quasis.length > 0
+			? node.quasis[0].value.cooked
+			: undefined;
+/** The call a chain like `readFileSync(f).toString().trim()` or `spawnSync(c).stdout` starts from. */
+function readOf(node) {
+	while (node) {
+		if (node.type === "AwaitExpression") node = node.argument;
+		else if (node.type === "MemberExpression") node = node.object;
+		else if (node.type === "CallExpression" && node.callee.type === "MemberExpression" && !READS.has(calleeName(node)))
+			node = node.callee.object;
+		else break;
+	}
+	return READS.has(calleeName(node)) ? node : undefined;
+}
+const isImportMetaUrl = (node) =>
+	node?.type === "MemberExpression" && node.object.type === "MetaProperty" && node.property.name === "url";
+
 const propertyName = (node) =>
 	!node.computed ? node.property.name : node.property.type === "Literal" && typeof node.property.value === "string" ? node.property.value : undefined;
 
 export default {
 	meta: { name: "bots" },
 	rules: {
+		"windows-portable": {
+			meta: { type: "problem", messages: PORTABLE },
+			create(context) {
+				/** Local names bound to node:child_process: its namespace, and each spawn function imported by name. */
+				const childProcess = new Set();
+				const spawns = new Set();
+				const isSpawn = (callee) =>
+					callee.type === "Identifier"
+						? spawns.has(callee.name)
+						: callee.type === "MemberExpression" &&
+							callee.object.type === "Identifier" &&
+							childProcess.has(callee.object.name) &&
+							SPAWNS.has(propertyName(callee));
+				return {
+					ImportDeclaration(node) {
+						if (node.source.value !== "node:child_process" && node.source.value !== "child_process") return;
+						for (const specifier of node.specifiers)
+							if (specifier.type === "ImportSpecifier") {
+								if (SPAWNS.has(specifier.imported.name)) spawns.add(specifier.local.name);
+							} else childProcess.add(specifier.local.name);
+					},
+					MemberExpression(node) {
+						const name = propertyName(node);
+						if (name === "pathname") {
+							const url = node.object;
+							if (isImportMetaUrl(url) || (url.type === "NewExpression" && url.arguments.some(isImportMetaUrl)))
+								context.report({ node, messageId: "urlPathname" });
+						}
+						if (name === "HOME" && propertyName(node.object) === "env" && node.object.object?.name === "process")
+							context.report({ node, messageId: "home" });
+					},
+					Literal(node) {
+						if (typeof node.value === "string" && /^\/tmp(\/|$)/.test(node.value)) context.report({ node, messageId: "tmp" });
+					},
+					TemplateLiteral(node) {
+						if (/^\/tmp(\/|$)/.test(node.quasis[0]?.value.cooked ?? "")) context.report({ node, messageId: "tmp" });
+					},
+					CallExpression(node) {
+						const name = calleeName(node);
+						if (isSpawn(node.callee)) {
+							const command = stringValue(node.arguments[0])?.trim().split(/\s+/)[0]?.split("/").at(-1);
+							if (command && POSIX_COMMANDS.has(command))
+								context.report({ node: node.arguments[0], messageId: "posixCommand", data: { command } });
+						}
+						if (name === "split" && node.callee.type === "MemberExpression") {
+							const by = stringValue(node.arguments[0]);
+							if (by === "\n" && node.arguments[0].type === "Literal" && readOf(node.callee.object))
+								context.report({ node: node.arguments[0], messageId: "splitLines" });
+							if (by === "/" && PATH_FUNCTIONS.has(calleeName(node.callee.object)))
+								context.report({ node: node.arguments[0], messageId: "splitPath" });
+						}
+					},
+				};
+			},
+		},
 		"no-raw-effects": {
 			meta: { type: "problem", messages: { ...HOOKS, ...TIMERS } },
 			create(context) {
