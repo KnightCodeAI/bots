@@ -1649,6 +1649,10 @@
 .kb-use__note {
 	padding: 0;
 }
+.kb-use__export {
+	display: flex;
+	justify-content: flex-end;
+}
 .kb-cap-editor {
 	display: flex;
 	flex-direction: column;

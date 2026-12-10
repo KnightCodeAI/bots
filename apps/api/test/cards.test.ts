@@ -73,6 +73,21 @@ describe.skipIf(!testServerUrl)("cards", () => {
 		bot.socket.ws.close();
 	}, 90_000);
 
+	it("one card asks several questions, and the bot hears every answer", async () => {
+		const bot = await asked(
+			"Scheduler",
+			[{ tool: "ask_owner", args: { question: "Which day?", choices: ["Tuesday", "Thursday"], more: [["What time?", "Morning", "Afternoon"], ["", "Dropped"]] } }, "Booked."],
+			"book a call",
+			"question",
+		);
+		expect(bot.card()).toMatchObject({ card: { question: "Which day?", more: [{ question: "What time?", choices: ["Morning", "Afternoon"] }] } });
+		await answer(bot.client, front, bot.bot.id, bot.card().id, "Which day? Thursday\nWhat time? Morning");
+		await expect.poll(bot.replies, { timeout: 30_000 }).toEqual(["assistant: Booked."]);
+		const { requests } = (await (await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__requests`)).json()) as { requests: { bot?: string; recent: string }[] };
+		expect(requests.filter((one) => one.bot === "Scheduler").at(-1)?.recent).toContain("The owner answered your questions:\nWhich day? Thursday\nWhat time? Morning");
+		bot.socket.ws.close();
+	}, 90_000);
+
 	it("a typed reply answers a question that is still open, and it leaves the inbox", async () => {
 		const bot = await asked("Mailer", [{ tool: "ask_owner", args: { question: "What address should I use?", choices: [] } }, "Using it."], "email me a note", "question");
 		expect((await inbox(bot.client)).some((item) => item.entryId === bot.card().id)).toBe(true);

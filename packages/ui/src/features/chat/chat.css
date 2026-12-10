@@ -690,6 +690,21 @@
 .kb-msg-card__question--answered {
 	color: var(--kb-color-text-tertiary);
 }
+.kb-msg-card__part + .kb-msg-card__part {
+	border-top: 1px solid var(--kb-color-border-subtle);
+}
+.kb-msg-card__answer {
+	margin: 0;
+	padding: var(--kb-space-4) var(--kb-space-16) 14px;
+	white-space: pre-line;
+	font-size: var(--kb-font-size-md);
+	line-height: var(--kb-line-height-md);
+}
+.kb-msg-card__send {
+	display: flex;
+	justify-content: flex-end;
+	padding: 0 var(--kb-space-16) 14px;
+}
 .kb-answers {
 	display: flex;
 	flex-direction: column;

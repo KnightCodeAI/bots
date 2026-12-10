@@ -1,6 +1,8 @@
 import type { ActionRecord, WriteAdapter } from "@bots/core/actions";
 import { fireDue, type BotRoutinesConfig } from "@bots/adapters";
-import { myRoutinesTool, routineInput, setRoutineClock } from "@bots/core/routines";
+import { setMeta } from "@bots/core/bots";
+import { NotesStore } from "@bots/core/memory";
+import { myRoutinesTool, routineInput, setRoutineClock, settleRunItems } from "@bots/core/routines";
 import { hostEntries } from "@bots/core/threads";
 import { scopedDatabase } from "@bots/db";
 import { testServerUrl } from "@bots/db/testing";
@@ -761,6 +763,22 @@ describe.skipIf(!testServerUrl)("routines", () => {
 		expect(out.output[0]!.text).toContain(`Group chats you are in (hand_to_group):\n- ${group.id} "Desk"`);
 	}, 120_000);
 
+	it("recalls the bot's notes for a routine run, as it does for a message the owner types", async () => {
+		let now = Date.UTC(2026, 0, 5, 8, 50);
+		setRoutineClock(() => now);
+		const { client, bot, accountId } = await owner("Reminder");
+		await scopedDatabase(pool).account(accountId, (sql) =>
+			new NotesStore(sql, accountId, bot.id).write({ name: "dentist", description: "dentist appointment", body: "The dentist is Dr Okafor, every second Tuesday at 3pm." }),
+		);
+		const routine = await create(client, bot.id, { name: "Dentist check", prompt: "Remind me before my dentist appointment.", triggers: [{ kind: "schedule", cron: "0 9 * * *", timeZone: "UTC" }], grant: noGrant });
+		await answering("Reminder", ["Your dentist appointment is on Tuesday at 3pm."]);
+		now = Date.UTC(2026, 0, 5, 9, 0, 10);
+		await fireDue(routines, accountId, bot.id);
+		await expect.poll(async () => (await runsOf(client, routine.id))[0]?.endedAt, { timeout: 30_000 }).toBeDefined();
+		const seen = ((await (await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__seen?text=${encodeURIComponent("Dr Okafor, every second Tuesday")}`)).json()) as { count: number }).count;
+		expect(seen).toBeGreaterThan(0);
+	}, 90_000);
+
 	it("ends a run that says it found nothing new without showing its words; a failed one shows why and is not tried again", async () => {
 		let now = Date.UTC(2026, 0, 5, 8, 50);
 		setRoutineClock(() => now);
@@ -802,9 +820,62 @@ describe.skipIf(!testServerUrl)("routines", () => {
 		socket.ws.close();
 	}, 90_000);
 
+	it("remembers the items a run reported or skipped once it ends, and drops a failed run's marks", async () => {
+		let now = Date.UTC(2026, 0, 5, 8, 50);
+		setRoutineClock(() => now);
+		const { client, bot, accountId } = await owner("Lister");
+		const routine = await create(client, bot.id, { name: "New listings", prompt: "Report new flats under 1500.", triggers: [{ kind: "schedule", cron: "0 9 * * *", timeZone: "UTC" }], grant: noGrant });
+		const items = async () =>
+			(await harness.database.query<{ key: string; decision: string; note: string | null }>("SELECT key, decision, note FROM routine_items WHERE routine_id = $1 ORDER BY key", [routine.id])).rows;
+		await answering("Lister", [
+			{ tool: "tool_search", args: { query: "my_routines" } },
+			{ tool: "my_routines", args: { action: "seen", keys: ["https://flats.example/1", "https://flats.example/2"] } },
+			{ tool: "my_routines", args: { action: "mark", items: [{ key: "https://flats.example/1", decision: "reported", note: "Two rooms, 1400" }, { key: "https://flats.example/2", decision: "skipped" }] } },
+			"One new flat: two rooms for 1400.",
+		]);
+		now = Date.UTC(2026, 0, 5, 9, 0, 10);
+		await fireDue(routines, accountId, bot.id);
+		await expect.poll(async () => (await runsOf(client, routine.id))[0]?.endedAt, { timeout: 30_000 }).toBeDefined();
+		await expect.poll(items, { timeout: 10_000 }).toEqual([
+			{ key: "https://flats.example/1", decision: "reported", note: "Two rooms, 1400" },
+			{ key: "https://flats.example/2", decision: "skipped", note: null },
+		]);
+		const asked = ((await (await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__requests`)).json()) as { requests: { bot?: string; user: string }[] }).requests;
+		expect(asked.find((request) => request.bot === "Lister" && request.user.includes('Routine "New listings" is running now'))?.user).toContain("remembers items");
+
+		await answering("Lister", [
+			{ tool: "my_routines", args: { action: "mark", items: [{ key: "https://flats.example/3", decision: "reported" }] } },
+			{ tool: "my_routines", args: { action: "failed", reason: "The listings site was down." } },
+			"I could not read the listings: the site was down.",
+		]);
+		now = Date.UTC(2026, 0, 6, 9, 0, 10);
+		await fireDue(routines, accountId, bot.id);
+		await expect.poll(async () => (await runsOf(client, routine.id))[0]?.status, { timeout: 30_000 }).toBe("failed");
+		expect(await items()).toHaveLength(2);
+		expect((await harness.database.query("SELECT 1 FROM bot_meta WHERE bot_id = $1 AND key LIKE 'routine_items:%'", [bot.id])).rowCount).toBe(0);
+
+		const tool = myRoutinesTool({ database: scopedDatabase(pool), accountId, botId: bot.id, outside: async () => false, changed: async () => undefined, routineRun: async () => ({ requestId: "routine:x:1", routineId: routine.id, test: false, lane: "chat" }) });
+		const call = async (args: Record<string, unknown>) => {
+			const out = (await tool.execute(args as never, { conversationId: "c1" } as never, undefined as never)) as { output: { text: string }[]; isError?: boolean };
+			return `${out.isError ? "ERROR " : ""}${out.output[0]!.text}`;
+		};
+		const seen = await call({ action: "seen", keys: ["https://flats.example/1", "https://flats.example/2", "https://flats.example/3"] });
+		expect(seen).toContain("- https://flats.example/1: reported 2026-");
+		expect(seen).toContain("(Two rooms, 1400)");
+		expect(seen).toContain("- https://flats.example/2: skipped");
+		expect(seen).toContain("- https://flats.example/3: new");
+		expect(await call({ action: "mark", items: [{ key: "https://user:pw@flats.example/4", decision: "reported" }] })).toMatch(/^ERROR Not marked/);
+		expect(await call({ action: "seen" })).toMatch(/^ERROR seen needs keys/);
+
+		await scopedDatabase(pool).account(accountId, (sql) => setMeta(sql, accountId, bot.id, "routine_items:routine:x:2", "{not json"));
+		expect(await scopedDatabase(pool).account(accountId, (sql) => settleRunItems(sql, accountId, bot.id, routine.id, "routine:x:2", true))).toBe(0);
+		await scopedDatabase(pool).account(accountId, (sql) => setMeta(sql, accountId, bot.id, "routine_items:routine:x:3", JSON.stringify([{ key: "https://flats.example/5", decision: "maybe" }, { key: "https://flats.example/6", decision: "skipped" }])));
+		expect(await scopedDatabase(pool).account(accountId, (sql) => settleRunItems(sql, accountId, bot.id, routine.id, "routine:x:3", true))).toBe(1);
+	}, 120_000);
+
 	it("refuses nothing_new outside a routine run and in the owner's Test run, and failed without a reason", async () => {
 		const { bot, accountId } = await owner("Refuser");
-		const tool = (routineRun?: () => Promise<{ requestId: string; test: boolean; lane: "chat" | "alongside" } | undefined>) =>
+		const tool = (routineRun?: () => Promise<{ requestId: string; routineId: string; test: boolean; lane: "chat" | "alongside" } | undefined>) =>
 			myRoutinesTool({ database: scopedDatabase(pool), accountId, botId: bot.id, outside: async () => false, changed: async () => undefined, ...(routineRun ? { routineRun } : {}) });
 		const run = async (registration: ReturnType<typeof tool>, args: Record<string, unknown>) => {
 			const out = (await registration.execute(args as never, { conversationId: "c1" } as never, undefined as never)) as { output: { text: string }[]; isError?: boolean };
@@ -812,7 +883,7 @@ describe.skipIf(!testServerUrl)("routines", () => {
 		};
 		expect(await run(tool(), { action: "nothing_new" })).toMatch(/^ERROR nothing_new is only for a routine run/);
 		expect(await run(tool(async () => undefined), { action: "failed", reason: "x" })).toMatch(/^ERROR failed is only for a routine run/);
-		const testRun = tool(async () => ({ requestId: "routine:t:test-1", test: true, lane: "chat" }));
+		const testRun = tool(async () => ({ requestId: "routine:t:test-1", routineId: "t", test: true, lane: "chat" }));
 		expect(await run(testRun, { action: "nothing_new" })).toMatch(/^This is the owner's Test run/);
 		expect(await run(testRun, { action: "failed" })).toMatch(/^ERROR failed needs the reason/);
 	}, 60_000);
