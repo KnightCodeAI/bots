@@ -253,9 +253,20 @@ export async function computerBrowser(
 			: undefined;
 	if (routed && !routed.ok) return { error: routed.error };
 	stepped(config, computer, botId, browserStepLabel(request));
-	const { pointer, ...result } = await provider.browser(computer, await botUserFor(botId), request, routed);
+	const { pointer, typedPassword, ...result } = await provider.browser(
+		computer,
+		await botUserFor(botId),
+		request,
+		routed,
+	);
 	if (pointer && request.action === "act")
 		await pointed(config, computer, botId, pointer.x, pointer.y, request.do.endsWith("click"));
+	if (typedPassword && result.url) {
+		const { accountId } = parseComputerName(computer);
+		await inAccount(config, accountId, (sql) => noteSignIn(sql, accountId, botId, result.url!, "typed")).catch(
+			(error: unknown) => console.error(`bot ${botId}: sign-in note`, error),
+		);
+	}
 	return withSignInNote(config, computer, botId, result);
 }
 

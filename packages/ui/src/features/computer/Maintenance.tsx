@@ -175,8 +175,9 @@ function SignedIn({ bot, initial, onClose }: { bot: Bot; initial: SignIn[]; onCl
 		>
 			<div className="kb-dialog__body kb-settings">
 				<p className="kb-settings__hint">
-					Sites {bot.name}'s browser may still be signed in to: ones it filled a saved login on, and ones where you took
-					over its screen. Signing out removes that site's cookies and stored data from its browser.
+					Sites {bot.name}'s browser may still be signed in to: ones it filled a saved login on, ones where it typed a
+					password itself, and ones where you took over its screen. Signing out removes that site's cookies and stored
+					data from its browser.
 				</p>
 				{sites.length === 0 ? (
 					<p className="kb-settings__hint">No sign-ins yet.</p>
@@ -187,8 +188,12 @@ function SignedIn({ bot, initial, onClose }: { bot: Bot; initial: SignIn[]; onCl
 								<div className="kb-sign-ins__copy">
 									<span className="kb-sign-ins__site">{one.site}</span>
 									<span className="kb-settings__hint">
-										{one.how === "owner" ? "You took over its screen" : "Signed in with a saved login"} ·{" "}
-										{formatDay(one.at)}
+										{one.how === "owner"
+											? "You took over its screen"
+											: one.how === "typed"
+												? "It typed a password"
+												: "Signed in with a saved login"}{" "}
+										· {formatDay(one.at)}
 									</span>
 									{problem?.site === one.site && (
 										<span className="kb-sign-ins__problem" role="alert">

@@ -621,7 +621,17 @@ async function act(send: Send, user: string, request: Extract<BrowserRequest, { 
 		if (request.do === "type" || request.do === "press") {
 			await send("DOM.focus", { backendNodeId });
 			started = true;
-			if (request.do === "type") await send("Input.insertText", { text: request.text ?? "" });
+			let password = false;
+			if (request.do === "type") {
+				const { object } = await send("DOM.resolveNode", { backendNodeId });
+				const field = await send("Runtime.callFunctionOn", {
+					objectId: object.objectId,
+					functionDeclaration: "function () { return this.type === 'password'; }",
+					returnByValue: true,
+				});
+				password = field.result?.value === true;
+				await send("Input.insertText", { text: request.text ?? "" });
+			}
 			else {
 				const name = request.text ?? "Enter";
 				const key = KEYS[name] ?? { key: name, code: name, keyCode: 0, ...(name.length === 1 ? { text: name } : {}) };
@@ -629,7 +639,8 @@ async function act(send: Send, user: string, request: Extract<BrowserRequest, { 
 				await send("Input.dispatchKeyEvent", { type: "keyUp", key: key.key, code: key.code, windowsVirtualKeyCode: key.keyCode });
 			}
 			await sleep(300);
-			return request.do === "type" ? pageInfo(send) : withDownloads(await afterStep(send, user), user, downloadsBefore);
+			if (request.do === "type") return { ...(await pageInfo(send)), ...(password ? { typedPassword: true } : {}) };
+			return withDownloads(await afterStep(send, user), user, downloadsBefore);
 		}
 		if (request.do === "scroll") {
 			await send("DOM.scrollIntoViewIfNeeded", { backendNodeId });
