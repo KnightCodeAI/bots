@@ -1,6 +1,7 @@
 import type { ActionRecord, WriteAdapter } from "@bots/core/actions";
 import { fireDue, type BotRoutinesConfig } from "@bots/adapters";
 import { setMeta } from "@bots/core/bots";
+import { NotesStore } from "@bots/core/memory";
 import { myRoutinesTool, routineInput, setRoutineClock, settleRunItems } from "@bots/core/routines";
 import { hostEntries } from "@bots/core/threads";
 import { scopedDatabase } from "@bots/db";
@@ -761,6 +762,22 @@ describe.skipIf(!testServerUrl)("routines", () => {
 		expect(out.output[0]!.text).toContain(`posts its report in group ${group.id}`);
 		expect(out.output[0]!.text).toContain(`Group chats you are in (hand_to_group):\n- ${group.id} "Desk"`);
 	}, 120_000);
+
+	it("recalls the bot's notes for a routine run, as it does for a message the owner types", async () => {
+		let now = Date.UTC(2026, 0, 5, 8, 50);
+		setRoutineClock(() => now);
+		const { client, bot, accountId } = await owner("Reminder");
+		await scopedDatabase(pool).account(accountId, (sql) =>
+			new NotesStore(sql, accountId, bot.id).write({ name: "dentist", description: "dentist appointment", body: "The dentist is Dr Okafor, every second Tuesday at 3pm." }),
+		);
+		const routine = await create(client, bot.id, { name: "Dentist check", prompt: "Remind me before my dentist appointment.", triggers: [{ kind: "schedule", cron: "0 9 * * *", timeZone: "UTC" }], grant: noGrant });
+		await answering("Reminder", ["Your dentist appointment is on Tuesday at 3pm."]);
+		now = Date.UTC(2026, 0, 5, 9, 0, 10);
+		await fireDue(routines, accountId, bot.id);
+		await expect.poll(async () => (await runsOf(client, routine.id))[0]?.endedAt, { timeout: 30_000 }).toBeDefined();
+		const seen = ((await (await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__seen?text=${encodeURIComponent("Dr Okafor, every second Tuesday")}`)).json()) as { count: number }).count;
+		expect(seen).toBeGreaterThan(0);
+	}, 90_000);
 
 	it("ends a run that says it found nothing new without showing its words; a failed one shows why and is not tried again", async () => {
 		let now = Date.UTC(2026, 0, 5, 8, 50);

@@ -169,6 +169,27 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		expect(await userMessages("Rememberer")).toEqual([]);
 	}, 60_000);
 
+	it("recalls the bot's notes for the owner's chat-app message, never for a stranger's", async () => {
+		const { bot, accountId } = await owner("Barista");
+		await setLink(accountId, bot.id, "telegram", "571");
+		await setLink(accountId, bot.id, "telegram", "-4171", "listen");
+		await answering("Barista", ["Noted.", "Oat milk, no sugar."]);
+		const pool = new pg.Pool({ connectionString: harness.database.runtimeUrl, max: 2 });
+		try {
+			await scopedDatabase(pool).account(accountId, (sql) =>
+				new NotesStore(sql, accountId, bot.id).write({ name: "coffee", description: "coffee order", body: "Coffee: oat milk, no sugar, from Kettlewick." }),
+			);
+		} finally {
+			await pool.end();
+		}
+		const seen = async () => ((await (await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__seen?text=Kettlewick`)).json()) as { count: number }).count;
+		await postTelegramUpdate(front, -4171, "how does the owner take their coffee?", undefined, { type: "group", from: 977 });
+		await expect.poll(async () => (await userMessages("Barista")).join(" "), { timeout: 20_000 }).toContain("how does the owner take their coffee?");
+		expect(await seen()).toBe(0);
+		await postTelegramUpdate(front, 571, "how do I take my coffee?");
+		await expect.poll(seen, { timeout: 20_000 }).toBeGreaterThan(0);
+	}, 60_000);
+
 	it("tells a Telegram chat where to answer when its run stops for an approval, then sends the answer that follows", async () => {
 		const { client, bot, accountId } = await owner("Asker");
 		await withoutAddress(accountId);
