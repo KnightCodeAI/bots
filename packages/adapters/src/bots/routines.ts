@@ -153,7 +153,7 @@ async function fireIn(
 ): Promise<boolean> {
 	const botId = routine.botId;
 	if (!(await accountAllows(sql, accountId, "routines"))) return false;
-	if (await isPaused(sql, accountId, botId)) {
+	if ((await isPaused(sql, accountId, botId)) || (await isArchived(sql, accountId, botId))) {
 		await sql.query("UPDATE routines SET next_at = $1 WHERE id = $2", [
 			nextRunBefore(routine.triggers, routineNow(), routine.endsAt) ?? null,
 			routine.id,

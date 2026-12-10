@@ -166,6 +166,14 @@ describe.skipIf(!testServerUrl)("inbox", () => {
 		expect(sent).toHaveLength(2);
 	}, 60_000);
 
+	it("sends no push for an archived bot: its page does not open", async () => {
+		const { client, bot, accountId, config } = await pushAccount();
+		await client.post(`/api/bots/${bot.id}/archive`, {});
+		await notifyOwner(config, accountId, bot.id, "input", "Prepared: Vercel usage at 75%.", "prepared");
+		await flushPushes(config, accountId, Date.now() + ACTIVE_MS + 1);
+		expect(sent).toEqual([]);
+	}, 60_000);
+
 	it("keeps a routine's report quiet during the owner's quiet hours, while a need of theirs still goes", async () => {
 		const { bot, accountId, config } = await pushAccount();
 		await ownerPresence(config, accountId, false);

@@ -1,5 +1,5 @@
 import { AccountState } from "@bots/core/account";
-import { SettingsStore } from "@bots/core/bots";
+import { isArchived, SettingsStore } from "@bots/core/bots";
 import {
 	activeUntil,
 	hold,
@@ -82,6 +82,7 @@ export async function notifyOwner(
 	topic?: NotifyTopic,
 ): Promise<void> {
 	const held = await config.database.account(accountId, async (sql) => {
+		if (await isArchived(sql, accountId, botId)) return false;
 		if (kind === "finish" && topic === "routines" && isQuietTime(await preparationState(sql, accountId))) return false;
 		const settings = await new SettingsStore(sql, accountId, botId).read();
 		const level: NotifyLevel = settings.notify ?? "input";
