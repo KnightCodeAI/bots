@@ -12,7 +12,7 @@ export function finishCheckNote(text: string): string {
 	return `<finish-check>${text.replaceAll("</finish-check>", "")}</finish-check>`;
 }
 
-export const FINISH_CHECK_SYSTEM = `You check whether an assistant finished the task its owner gave it. You see the owner's request, the tools the assistant called, and its final answer. Answer with JSON only: {"verdict": "done" | "continue" | "owner", "missing": "<what is left, one short sentence>"}.
+export const FINISH_CHECK_SYSTEM = `You check whether an assistant finished the task its owner gave it. You see the owner's request, the tools the assistant called, and everything it told the owner since, oldest first. Answer with JSON only: {"verdict": "done" | "continue" | "owner", "missing": "<what is left, one short sentence>"}.
 
 - "done": the request is fully handled, or answered. A short answer to a short question is done. A task that could not be done, with the reason said and nothing left to try, is done.
 - "owner": the assistant needs something only the owner can give before going on (an answer to its question, a choice, a sign-in, an approval, a file) and asked for it. When the request itself tells the assistant to ask the owner something first and then act on the answer, asking is the step: it is "owner" until the owner answers.
@@ -44,7 +44,7 @@ export function finishCheckInput({
 		"Task check.",
 		`The owner's request:\n~~~\n${fence(shownRequest(request))}\n~~~`,
 		`The tools it called:\n~~~\n${fence(shown.join("\n") || "(none)")}\n~~~`,
-		`Its final answer:\n~~~\n${fence(answer.slice(-4_000))}\n~~~`,
+		`What it told the owner:\n~~~\n${fence(answer.slice(-4_000))}\n~~~`,
 	].join("\n\n");
 }
 

@@ -35,7 +35,7 @@ import {
 	rulesTool,
 	siteChecker,
 } from "@bots/core/approvals";
-import { billingState } from "@bots/core/billing";
+import { billingState, usageTool } from "@bots/core/billing";
 import { boardTool, ticketPrompt } from "@bots/core/board";
 import { type BotAgent, botExtensions, choosableTools } from "@bots/core/agent";
 import { SettingsStore, accountModels, botModel, meta, setMeta, talkingStyleOf, updateBotTool } from "@bots/core/bots";
@@ -333,6 +333,7 @@ export function hostExtensions(ctx: HostContext) {
 						});
 					},
 				}),
+				usageTool({ database, accountId }),
 				myRoutinesTool({
 					database,
 					accountId,
@@ -350,18 +351,30 @@ export function hostExtensions(ctx: HostContext) {
 						return database.account(accountId, async (sql) => {
 							const beside = JSON.parse((await meta(sql, botId, ALONGSIDE)) || "null") as {
 								requestId: string;
+								routineId: string;
 								conversationId?: string;
 							} | null;
 							if (beside?.conversationId === conversationId)
-								return { requestId: beside.requestId, test: false, lane: "alongside" as const };
+								return {
+									requestId: beside.requestId,
+									routineId: beside.routineId,
+									test: false,
+									lane: "alongside" as const,
+								};
 							if (chat !== undefined && conversationId !== chat) return undefined;
 							const pending = JSON.parse((await meta(sql, botId, "routine_input")) || "null") as {
 								requestId: string;
+								routineId: string;
 								submission?: string;
 								run?: { test?: boolean };
 							} | null;
 							return pending?.submission
-								? { requestId: pending.requestId, test: pending.run?.test === true, lane: "chat" as const }
+								? {
+										requestId: pending.requestId,
+										routineId: pending.routineId,
+										test: pending.run?.test === true,
+										lane: "chat" as const,
+									}
 								: undefined;
 						});
 					},
