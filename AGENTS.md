@@ -94,7 +94,7 @@ below. A rule enforced by nothing that is broken again is moved up a level in th
 | `packages/ui/src`: `framework` <- `client`, `primitives` <- `shared` <- `features/<name>` <- `shell`; a feature never imports another (its chat cards go in its `card.tsx`, a screen combining features in `shell/`) | `bun run check:structure` (CI, pre-commit) |
 | Desktop `main`, `preload` and `renderer` share code only through `shared/`, not even types | `bun run check:structure` |
 | `packages/core/src` folders import each other in no cycle | `bun run check:structure` |
-| UI feature code uses `framework/hooks.ts` and `useResource`, not raw effects or timers | `bun run lint` (`bots/no-raw-effects`, `scripts/lint/bots-plugin.mjs`) |
+| UI code uses `framework/hooks.ts` and `useResource`, not raw effects or timers; React's rules pass | `bun run lint` (`bots/no-raw-effects`; `bots` and `react` rules take no baseline) |
 | Migrations already on `main` are never edited; new ones sort last | `bun run check:migrations` (CI, pre-commit) |
 | Markdown lives in `docs/`, `.agents/skills/` and a listed few files; plans and reports go in the PR | `bun run check:markdown` (CI, pre-commit) |
 | `verify-bots` cites only real commands, screens and files, and lists every UI feature folder | `bun run check:verification-docs`; CI drives the chat journey |

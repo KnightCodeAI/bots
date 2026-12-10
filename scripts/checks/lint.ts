@@ -2,7 +2,8 @@
 // A file may not gain findings of a rule beyond its baseline count, and the baseline only ever goes down:
 // `bun run lint` checks; after fixing findings, `bun run lint:update` lowers the counts and refuses while any finding
 // is new. A file moved since main keeps its counts (git's rename detection). `--freeze` is only for introducing a
-// rule: it records today's findings of every rule as the new baseline.
+// rule: it records today's findings of every rule as the new baseline. Rules in UNBASELINED were brought to zero
+// and stay there: the baseline never holds them, so each finding of theirs fails at once.
 import { execFileSync, spawnSync } from "node:child_process";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -16,6 +17,10 @@ type Diagnostic = {
 	labels: { span: { line: number; column: number } }[];
 };
 type Counts = Record<string, Record<string, number>>;
+
+/** Rules with no frozen findings, ever: Bots' own rules and React's rules for effects, refs and render purity. */
+const UNBASELINED = ["bots(", "react(", "react-hooks("];
+const unbaselined = (rule: string) => UNBASELINED.some((prefix) => rule.startsWith(prefix));
 
 const root = join(import.meta.dirname, "..", "..");
 const baselinePath = join(import.meta.dirname, "lint-baseline.json");
@@ -51,7 +56,14 @@ const sorted = (counts: Counts): Counts =>
 const write = (counts: Counts) => writeFileSync(baselinePath, `${JSON.stringify(sorted(counts), null, "\t")}\n`);
 
 if (process.argv.includes("--freeze")) {
-	write(current);
+	write(
+		Object.fromEntries(
+			Object.entries(current).map(([file, rules]) => [
+				file,
+				Object.fromEntries(Object.entries(rules).filter(([rule]) => !unbaselined(rule))),
+			]),
+		),
+	);
 	console.log(`Baseline frozen: ${diagnostics.length} findings in ${Object.keys(current).length} files.`);
 	process.exit(0);
 }
@@ -74,7 +86,20 @@ function renames(): Map<string, string> {
 
 const baseline: Counts = {};
 const moved = renames();
-for (const [file, rules] of Object.entries(JSON.parse(readFileSync(baselinePath, "utf8")) as Counts)) {
+const frozen = JSON.parse(readFileSync(baselinePath, "utf8")) as Counts;
+const smuggled = Object.entries(frozen).flatMap(([file, rules]) =>
+	Object.keys(rules)
+		.filter(unbaselined)
+		.map((rule) => `${file}: ${rule}`),
+);
+if (smuggled.length > 0) {
+	console.error(
+		`The baseline holds findings of rules it never takes (${UNBASELINED.join(", ")}). Remove them from ` +
+			`scripts/checks/lint-baseline.json and fix the code; each rule's message says how.\n${smuggled.join("\n")}`,
+	);
+	process.exit(1);
+}
+for (const [file, rules] of Object.entries(frozen)) {
 	const target = moved.get(file) ?? file;
 	const into = (baseline[target] ??= {});
 	for (const [rule, count] of Object.entries(rules)) into[rule] = (into[rule] ?? 0) + count;
