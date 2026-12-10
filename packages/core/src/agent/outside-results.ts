@@ -26,6 +26,7 @@ export const TRUSTED_TOOLS: ReadonlySet<string> = new Set([
 	"message_bot",
 	"my_routines",
 	"my_rules",
+	"my_usage",
 	"open_work",
 	"organize_sidebar",
 	"read_history",
