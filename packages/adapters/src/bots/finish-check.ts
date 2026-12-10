@@ -9,12 +9,15 @@ import {
 	endsWithQuestion,
 	finishCheckInput,
 	finishEventText,
+	isKept,
+	isQuiet,
 	messageSource,
 	parseFinishVerdict,
 	ROUTINE_RUN_ENTRY,
 	worthChecking,
 } from "@bots/core/threads";
-import { UserEntry } from "@knightcode/durable";
+import { stepLines } from "@bots/core/skills";
+import { AssistantEntry, UserEntry } from "@knightcode/durable";
 import type pg from "pg";
 import type { BotRunner, RunningBot } from "../runs/runner.ts";
 import { wakeRun } from "../runs/wake.ts";
@@ -46,16 +49,31 @@ const textOf = (content: unknown) =>
 					.join("\n")
 			: "";
 
-async function ownerRequest(bot: RunningBot): Promise<{ id: string; text: string } | undefined> {
+async function ownerRequest(
+	bot: RunningBot,
+): Promise<{ id: string; text: string; steps: string[]; replies: string } | undefined> {
 	const root = await bot.harness.root(context);
 	const page = await root.entries({ order: "descending" }, 60, undefined, context);
+	const steps: string[][] = [];
+	const replies: string[] = [];
 	for (const entry of page.items) {
 		if (entry.kind === ROUTINE_RUN_ENTRY) return undefined;
+		if (entry.kind === AssistantEntry.kind) {
+			const messages: readonly { content?: unknown }[] = entry.model ?? [];
+			steps.push(stepLines(messages));
+			const said = messages
+				.map((message) => textOf(message.content).trim())
+				.join("\n")
+				.trim();
+			if (said && !isQuiet(said) && !isKept(said)) replies.push(said);
+		}
 		if (entry.kind !== UserEntry.kind) continue;
 		const text = textOf((entry.model?.[0] as { content?: unknown } | undefined)?.content);
 		const source = messageSource(text);
 		if (source === "note") continue;
-		return source === "owner" ? { id: String(entry.id), text } : undefined;
+		return source === "owner"
+			? { id: String(entry.id), text, steps: steps.reverse().flat(), replies: replies.reverse().join("\n\n") }
+			: undefined;
 	}
 	return undefined;
 }
@@ -89,7 +107,10 @@ export async function checkFinished(config: FinishCheckConfig, bot: RunningBot, 
 	const helper = await helperOf(config, accountId, botId);
 	if (!helper) return false;
 	const verdict = parseFinishVerdict(
-		await helper(FINISH_CHECK_SYSTEM, finishCheckInput({ request: request.text, steps: run.steps, answer: run.reply })),
+		await helper(
+			FINISH_CHECK_SYSTEM,
+			finishCheckInput({ request: request.text, steps: request.steps, answer: request.replies || run.reply }),
+		),
 	);
 	if (verdict?.verdict !== "continue") return false;
 	const now = Date.now();

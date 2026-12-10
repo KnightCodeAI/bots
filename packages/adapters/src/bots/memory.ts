@@ -19,7 +19,7 @@ import {
 	sharedText,
 } from "@bots/core/memory";
 import { meta, setMeta } from "@bots/core/bots";
-import { ROUTINE_RUN_ENTRY } from "@bots/core/threads";
+import { ROUTINE_RUN_ENTRY, withoutRoomNotes } from "@bots/core/threads";
 import { accountCredentials } from "@bots/core/vault";
 import type { Database } from "@bots/ports";
 import type { Note } from "@bots/protocol";
@@ -162,7 +162,7 @@ export async function learnFromRun(
 					: ToolResultEntry.is(entry)
 						? "tool"
 						: undefined;
-		if (who) lines.push(`${who}: ${redactSecrets(text).slice(0, 4_000)}`);
+		if (who) lines.push(`${who}: ${redactSecrets(who === "user" ? withoutRoomNotes(text) : text).slice(0, 4_000)}`);
 	}
 	const transcript = lines.join("\n");
 	const existing = await database.account(accountId, (sql) => new NotesStore(sql, accountId, botId).indexText());
