@@ -30,6 +30,7 @@ import {
 	routesFor,
 	startedByOf,
 	takeEvent,
+	settleRunItems,
 	takeRunVerdict,
 	type TriggerEvent,
 	withoutBodyValues,
@@ -574,6 +575,14 @@ export async function routineOutcome(
 		const verdict = await takeRunVerdict(sql, botId, pending.requestId);
 		const stopped = record?.status !== "done" && ours && failure?.reason === "aborted";
 		const quiet = verdict !== undefined && "quiet" in verdict;
+		await settleRunItems(
+			sql,
+			accountId,
+			botId,
+			pending.routineId,
+			pending.requestId,
+			!failed && !stopped && !(verdict && "failed" in verdict),
+		);
 		await store.markEnded(pending.routineId, stopped, Date.now(), quiet);
 		if (!failed && !stopped && !quiet && !(verdict && "failed" in verdict) && !pending.run.test && reply?.trim())
 			chained = await chainAfterReport(sql, accountId, store, pending.routineId, reply);
