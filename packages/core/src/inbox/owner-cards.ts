@@ -23,21 +23,36 @@ export function ownerCardTools(context: OwnerCardsContext): ToolRegistration[] {
 		defineTool({
 			name: "ask_owner",
 			description:
-				"Ask the owner one short question as a card with up to 6 choices to tap (they can also type their own answer unless allowOther is false). Use it when you need their decision to go on; end your turn after asking. `content`: the draft or list they decide on (Markdown).",
-			parameters: obj({ question: str(), choices: arr(str()), allowOther: opt(bool()), content: opt(str()) }),
+				"Ask the owner on a card, then end your turn. choices: up to 6 to tap (they may type their own unless allowOther is false). content: Markdown they decide on. more: up to 3 more questions, each [question, ...choices].",
+			parameters: obj({
+				question: str(),
+				choices: arr(str()),
+				allowOther: opt(bool()),
+				content: opt(str()),
+				more: opt(arr(arr(str()))),
+			}),
 			execute: async (args) => {
-				const question = args.question.slice(0, 300);
+				const more = (args.more ?? [])
+					.map(([question = "", ...choices]) => ({ question, choices }))
+					.filter((one) => one.question.trim() && one.choices.length > 0)
+					.slice(0, 3)
+					.map((one) => ({
+						question: one.question.slice(0, 300),
+						choices: one.choices.slice(0, 6).map((choice) => choice.slice(0, 80)),
+					}));
+				const question = [args.question, ...more.map((one) => one.question)].join(" / ").slice(0, 300);
 				await cardWithItem(
 					context,
 					{
 						type: "question",
-						question,
+						question: args.question.slice(0, 300),
 						choices: args.choices.slice(0, 6).map((choice) => choice.slice(0, 80)),
 						allowOther: args.allowOther ?? true,
 						...(args.content?.trim() ? { content: args.content.trim().slice(0, 4000) } : {}),
+						...(more.length ? { more } : {}),
 					},
 					"question",
-					args.question.slice(0, 200),
+					question.slice(0, 200),
 				);
 				await context.waiting(
 					question,
@@ -50,7 +65,7 @@ export function ownerCardTools(context: OwnerCardsContext): ToolRegistration[] {
 		defineTool({
 			name: "request_takeover",
 			description:
-				"Ask the owner to take over your screen for what only they can do (a sign-in you lack, a CAPTCHA, a code sent to their phone). `reason`: what they should do, in one sentence. End your turn; you hear when they are done or skip it.",
+				"Ask the owner to use your screen for what only they can do (a sign-in, CAPTCHA or code sent to their phone). reason: what to do, in one sentence. End your turn; you hear when they finish or skip.",
 			parameters: obj({ reason: str() }),
 			execute: async (args) => {
 				const title = args.reason.slice(0, 200);
@@ -104,7 +119,10 @@ export function answeredCard(card: Card, value: string): OwnerCard | undefined {
 }
 
 export function answerNote(card: OwnerCard): string {
-	if (card.type === "question") return `The owner answered your question "${card.question}": ${card.answer}`;
+	if (card.type === "question")
+		return card.more?.length
+			? `The owner answered your questions:\n${card.answer}`
+			: `The owner answered your question "${card.question}": ${card.answer}`;
 	if (card.cleared)
 		return `The security check${card.site ? ` on ${card.site}` : ""} cleared by itself, so your screen came back without the owner. Look at the page again and go on.`;
 	return card.state === "released"

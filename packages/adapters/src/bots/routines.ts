@@ -30,6 +30,7 @@ import {
 	routesFor,
 	startedByOf,
 	takeEvent,
+	settleRunItems,
 	takeRunVerdict,
 	type TriggerEvent,
 	withoutBodyValues,
@@ -51,7 +52,7 @@ import type { JobAdder } from "../providers/jobs/graphile/index.ts";
 import { publicOnlyFetch } from "../network/public-fetch.ts";
 import { armBotAlarm } from "../runs/alarm.ts";
 import type { BotRunner, RunningBot } from "../runs/runner.ts";
-import { type BotInput, queueInput, wakeBot } from "../runs/wake.ts";
+import { type BotInput, queueInput, RECALL_TEXT_MAX, wakeBot } from "../runs/wake.ts";
 import { cardsChanged, markFromOthers, OTHERS_KEY, RUN_KEY } from "./actions.ts";
 import { alongsideRunning, laneBusy, queueAlongside } from "./alongside.ts";
 import { COMPUTER_ALLOWED_KEY } from "./bot-computer.ts";
@@ -217,6 +218,10 @@ async function fireIn(
 	await queueInput(sql, accountId, botId, {
 		requestId: input.requestId,
 		content: input.content,
+		recall: [routine.prompt, run.event?.text, run.watched?.change]
+			.filter(Boolean)
+			.join("\n\n")
+			.slice(0, RECALL_TEXT_MAX),
 		entry: input.entry,
 		whenBusy: "followUp",
 		grant: routine.tellOnly ? ({ ...routine.grant, tellOnly: true } as Grant) : routine.grant,
@@ -574,6 +579,14 @@ export async function routineOutcome(
 		const verdict = await takeRunVerdict(sql, botId, pending.requestId);
 		const stopped = record?.status !== "done" && ours && failure?.reason === "aborted";
 		const quiet = verdict !== undefined && "quiet" in verdict;
+		await settleRunItems(
+			sql,
+			accountId,
+			botId,
+			pending.routineId,
+			pending.requestId,
+			!failed && !stopped && !(verdict && "failed" in verdict),
+		);
 		await store.markEnded(pending.routineId, stopped, Date.now(), quiet);
 		if (!failed && !stopped && !quiet && !(verdict && "failed" in verdict) && !pending.run.test && reply?.trim())
 			chained = await chainAfterReport(sql, accountId, store, pending.routineId, reply);

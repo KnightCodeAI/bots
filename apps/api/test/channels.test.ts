@@ -49,9 +49,9 @@ describe.skipIf(!testServerUrl)("channels", () => {
 	};
 	const answering = (bot: string, replies: (string | { tool: string; args: Record<string, unknown>; say?: string })[]) =>
 		fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ forBot: { [bot]: replies } }) });
-	const userMessages = async (bot: string) => {
+	const userMessages = async (bot: string, raw = false) => {
 		const { requests } = (await (await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__requests`)).json()) as { requests: { bot?: string; user: string }[] };
-		return requests.filter((request) => request.bot === bot).map((request) => request.user);
+		return requests.filter((request) => request.bot === bot).map((request) => (raw ? request.user : withoutRoomNotes(request.user)));
 	};
 	const code = async (client: Browser, channel: "telegram" | "slack") =>
 		((await (await client.post(`/api/channels/${channel}/code`, {})).json()) as { code: string }).code;
@@ -73,6 +73,7 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		expect(channels.links).toMatchObject([{ id: "telegram:555", channel: "telegram", label: "Direct messages" }]);
 		await postTelegramUpdate(front, 555, "hello bot", 42);
 		await expect.poll(() => userMessages("Teleg"), { timeout: 20_000 }).toContain("hello bot");
+		expect(((await (await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__seen?text=${encodeURIComponent("Answer like a text message")}`)).json()) as { count: number }).count).toBeGreaterThan(0);
 		await expect.poll(async () => (await telegramSent(555)).find((m) => m.text === "hi from the bot"), { timeout: 20_000 }).toBeDefined();
 		const reply = (await telegramSent(555)).find((m) => m.text === "hi from the bot")!;
 		expect(reply.reply_parameters?.message_id).toBe(42);
@@ -166,6 +167,27 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		await postTelegramUpdate(front, -4103, "/memory", undefined, { type: "group", from: 563 });
 		await expect.poll(() => last(-4103), { timeout: 20_000 }).toMatch(/only answered in a direct chat/);
 		expect(await userMessages("Rememberer")).toEqual([]);
+	}, 60_000);
+
+	it("recalls the bot's notes for the owner's chat-app message, never for a stranger's", async () => {
+		const { bot, accountId } = await owner("Barista");
+		await setLink(accountId, bot.id, "telegram", "571");
+		await setLink(accountId, bot.id, "telegram", "-4171", "listen");
+		await answering("Barista", ["Noted.", "Oat milk, no sugar."]);
+		const pool = new pg.Pool({ connectionString: harness.database.runtimeUrl, max: 2 });
+		try {
+			await scopedDatabase(pool).account(accountId, (sql) =>
+				new NotesStore(sql, accountId, bot.id).write({ name: "coffee", description: "coffee order", body: "Coffee: oat milk, no sugar, from Kettlewick." }),
+			);
+		} finally {
+			await pool.end();
+		}
+		const seen = async () => ((await (await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__seen?text=Kettlewick`)).json()) as { count: number }).count;
+		await postTelegramUpdate(front, -4171, "how does the owner take their coffee?", undefined, { type: "group", from: 977 });
+		await expect.poll(async () => (await userMessages("Barista")).join(" "), { timeout: 20_000 }).toContain("how does the owner take their coffee?");
+		expect(await seen()).toBe(0);
+		await postTelegramUpdate(front, 571, "how do I take my coffee?");
+		await expect.poll(seen, { timeout: 20_000 }).toBeGreaterThan(0);
 	}, 60_000);
 
 	it("tells a Telegram chat where to answer when its run stops for an approval, then sends the answer that follows", async () => {
@@ -320,7 +342,7 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		expect(changed.status).toBe(200);
 		await group("anyone free tonight?");
 		await expect.poll(async () => (await userMessages("Grouper")).find((text) => text.includes("anyone free tonight?")), { timeout: 30_000 }).toBeDefined();
-		const heard = (await userMessages("Grouper")).find((text) => text.includes("anyone free tonight?"))!;
+		const heard = (await userMessages("Grouper", true)).find((text) => text.includes("anyone free tonight?"))!;
 		expect(heard).toContain("(The owner's rules for this chat: Only answer in French.)");
 		expect(heard).toContain("reply with exactly PASS");
 		expect(heard).toMatch(/^~~~ outside text/);

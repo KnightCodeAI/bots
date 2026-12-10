@@ -1,6 +1,6 @@
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import { meta, setMeta } from "@bots/core/bots";
-import { RoutineStore, takeRunVerdict } from "@bots/core/routines";
+import { RoutineStore, settleRunItems, takeRunVerdict } from "@bots/core/routines";
 import { addHostEntry, hostEntry, isQuiet, statusOf, viewOfFrames } from "@bots/core/threads";
 import { framesSince } from "@bots/db";
 import type { Database, Sql } from "@bots/ports";
@@ -207,6 +207,14 @@ async function settle(config: AlongsideConfig, bot: RunningBot, running: Running
 	await config.database.account(accountId, async (sql) => {
 		const store = new RoutineStore(sql, accountId, botId);
 		const verdict = await takeRunVerdict(sql, botId, running.requestId);
+		await settleRunItems(
+			sql,
+			accountId,
+			botId,
+			running.routineId,
+			running.requestId,
+			ok && !(verdict && "failed" in verdict),
+		);
 		if (ok && ((verdict && "quiet" in verdict) || isQuiet(text))) text = "";
 		if (ok) {
 			await store.markEnded(running.routineId, false, Date.now(), !text);

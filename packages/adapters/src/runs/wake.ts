@@ -38,6 +38,8 @@ export type BotInput =
 			shown?: RoutineRunShown;
 	  };
 
+export const RECALL_TEXT_MAX = 2000;
+
 export async function wakeRun(
 	pool: pg.Pool,
 	runner: BotRunner,
