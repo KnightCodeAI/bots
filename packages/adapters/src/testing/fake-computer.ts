@@ -275,6 +275,15 @@ export class FakeComputerProvider implements ComputerProvider {
 				active: index === session.active,
 			}));
 		if (request.action === "tabs") return { tabs: tabs() };
+		if (request.action === "signOut") {
+			const site = request.site;
+			session.signedIn = session.signedIn.filter((origin) => {
+				const host = new URL(origin).hostname;
+				return host !== site && !host.endsWith(`.${site}`);
+			});
+			save();
+			return { snapshot: `Signed out of ${site}.` };
+		}
 		if (request.action === "tab") {
 			const index = Number(request.id.replace(/^t/, "")) - 1;
 			if (!session.tabs[index]) return { error: `No tab ${request.id}. Your tabs:`, tabs: tabs() };

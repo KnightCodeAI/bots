@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blockOf, challengeOf } from "../bridge/page.ts";
+import { blockOf, challengeOf, onSite } from "../bridge/page.ts";
 
 describe("a page that blocks the bot", () => {
 	it("names firewall block pages", () => {
@@ -22,5 +22,16 @@ describe("a page that blocks the bot", () => {
 		expect(blockOf("Home", "Welcome to the shop", 200, [])).toBeUndefined();
 		expect(blockOf("Verify", "Unusual traffic. Please solve the CAPTCHA.", 200, ["https://www.google.com/recaptcha/api2/anchor"])).toBeUndefined();
 		expect(challengeOf("Just a moment...", "", [])).toMatch(/Cloudflare check/);
+	});
+});
+
+describe("cookies a sign-out removes", () => {
+	it("takes the site's cookies, its subdomains', and a parent domain's that the site is sent", () => {
+		expect(onSite("accounts.example.com", "accounts.example.com")).toBe(true);
+		expect(onSite(".mail.accounts.example.com", "accounts.example.com")).toBe(true);
+		expect(onSite(".example.com", "accounts.example.com")).toBe(true);
+		expect(onSite("example.com", "accounts.example.com")).toBe(false);
+		expect(onSite(".other.example.com", "accounts.example.com")).toBe(false);
+		expect(onSite(".notexample.com", "example.com")).toBe(false);
 	});
 });

@@ -1,6 +1,7 @@
 import {
 	type BotComputersConfig,
 	computerClientState,
+	computerSignOut,
 	CONTROL_HANDED_BACK,
 	controlWaited,
 	type Screens,
@@ -16,6 +17,7 @@ import {
 	holdsComputer,
 	parseComputerName,
 	setComputerMeta,
+	signedInSites,
 } from "@bots/core/computers";
 import { appendAccountEvent } from "@bots/db";
 import type { Handlers, RouteDependencies } from "./index.ts";
@@ -70,5 +72,14 @@ export const COMPUTER_HANDLERS: Handlers = {
 		if (!provider.desktop) throw new HttpError(501, "no_desktop", "This computer has no desktop.");
 		await provider.desktop(computer, await botUserFor(botId), { action: "type", text: value });
 		return { ok: true as const };
+	},
+	listSignIns: async (deps, principal, { botId }) => ({
+		sites: await deps.database.account(principal.accountId, async (sql) => signedInSites(sql, await ownedBot(sql, botId))),
+	}),
+	signOutSite: async (deps, principal, { botId, site }) => {
+		const computer = await computerFor(deps, principal, botId);
+		const left = await computerSignOut(deps.computerRoutes.config, computer, botId, site);
+		if ("error" in left) throw new HttpError(409, "not_running", left.error);
+		return { sites: left };
 	},
 };

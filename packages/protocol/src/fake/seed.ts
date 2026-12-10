@@ -1,4 +1,5 @@
 import type {
+	SignIn,
 	Account,
 	ApiKey,
 	ApiTask,
@@ -87,6 +88,7 @@ export interface FakeSeed {
 	onboarding: Onboarding;
 	computer: ComputerState;
 	setupScript: string;
+	signIns: Record<string, SignIn[]>;
 	vault: VaultItem[];
 	onePassword: OnePassword;
 	payments: Payments;

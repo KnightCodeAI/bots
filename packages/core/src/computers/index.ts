@@ -1,4 +1,5 @@
 export { BLOCKED_HOSTS, BLOCKED_PORTS, CONNECTIONS_PER_SECOND, hostsBlock, netguardConfig } from "./abuse.ts";
+export { forgetSignIn, noteSignIn, type SignIn, signedInSites, siteHost } from "./sign-ins.ts";
 export {
 	browserOutput,
 	clockOf,

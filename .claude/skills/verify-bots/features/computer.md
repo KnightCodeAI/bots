@@ -8,6 +8,7 @@ back.
 - `computer-preview` shows the bot's screen in the Computer tab of the conversation details.
 - `computer-open` opens the screen full size, watching.
 - `computer-control` takes control of the screen, then returns it to the bot.
+- `computer-sign-ins` lists the sites the bot's browser is signed in to, and signs it out of one.
 
 ## How to get to it (user POV)
 
@@ -29,6 +30,9 @@ Preconditions:
 - **Proof.** `node .agents/skills/verify-bots/scripts/drive.ts screenshot .verify/evidence/computer/control.png` and
   `node .agents/skills/verify-bots/scripts/drive.ts snapshot --out .verify/evidence/computer/control.aria.txt`.
 - **Return.** `node .agents/skills/verify-bots/scripts/drive.ts click --role button --name "Return to Reviewer"`. The dialog shows "Watching" again.
+- **Signed-in sites.** On `bots/reviewer/computer`, `node .agents/skills/verify-bots/scripts/drive.ts click --role button --name "More computer actions" --exact`,
+  then `node .agents/skills/verify-bots/scripts/drive.ts click --role menuitem --name "Signed-in sites"`. `dialog "Signed-in sites"` lists github.com and
+  linear.app. `node .agents/skills/verify-bots/scripts/drive.ts click --role button --name "Sign out of linear.app" --exact` leaves github.com alone.
 
 ## Gotchas
 

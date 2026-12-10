@@ -102,6 +102,7 @@ export {
 	computerDesktop,
 	computerFillCard,
 	computerFillLogin,
+	computerSignOut,
 	computerStatus,
 	CONTROL_IDLE_MS,
 	CONTROL_RETURNED,

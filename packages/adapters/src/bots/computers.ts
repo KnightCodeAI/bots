@@ -30,7 +30,10 @@ import {
 	SaveCoordinator,
 	saveWorkspace,
 	setComputerMeta,
+	forgetSignIn,
+	noteSignIn,
 	signInNote,
+	type SignIn,
 	type SleepReason,
 	openWorkspace,
 } from "@bots/core/computers";
@@ -360,12 +363,32 @@ export async function computerFillLogin(
 	const secret = key ? await authenticatorCode(key) : value;
 	const result = await provider.browser(computer, botUser, { action: "fill", ref: input.ref, secret });
 	if (result.error) return result;
+	if (/pass/i.test(input.field))
+		await inAccount(config, accountId, (sql) => noteSignIn(sql, accountId, botId, page.url!, "login")).catch(
+			(error: unknown) => console.error(`bot ${botId}: sign-in note`, error),
+		);
 	return {
 		...result,
 		snapshot: key
 			? `Filled the current one-time code from the ${input.field} of the vault item "${item.name}".`
 			: `Filled the ${input.field} from the vault item "${item.name}".`,
 	};
+}
+
+export async function computerSignOut(
+	config: BotComputersConfig,
+	computer: string,
+	botId: string,
+	site: string,
+): Promise<SignIn[] | { error: string }> {
+	const { accountId } = parseComputerName(computer);
+	const provider = config.provider(computer);
+	if (!(await holds(config, computer, botId)))
+		return { error: "Open the bot's screen first: its computer has to be running to sign it out." };
+	if (!provider.browser) return { error: "This computer has no browser." };
+	const done = await provider.browser(computer, await botUserFor(botId), { action: "signOut", site });
+	if (done.error) return { error: done.error };
+	return inAccount(config, accountId, (sql) => forgetSignIn(sql, accountId, botId, site));
 }
 
 export async function computerDesktop(

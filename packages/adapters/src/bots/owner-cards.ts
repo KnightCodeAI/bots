@@ -1,5 +1,5 @@
 import { meta, ownerSpokeAt, setMeta } from "@bots/core/bots";
-import { blockedAdvice, otherRoutesHint } from "@bots/core/computers";
+import { blockedAdvice, noteSignIn, otherRoutesHint } from "@bots/core/computers";
 import { answeredCard, answerNote, ownerCardTools } from "@bots/core/inbox";
 import { cardAnswerNote, hostEntries, patchCard } from "@bots/core/threads";
 import type { Card } from "@bots/protocol";
@@ -202,6 +202,10 @@ export async function answerOwnerCard(
 		patchCard(sql, botId, entryId, (card) => answeredCard(card, value)),
 	);
 	if (!answered) return;
+	if (answered.type === "takeover" && answered.state === "released" && !answered.cleared && answered.site)
+		await config.database
+			.account(accountId, (sql) => noteSignIn(sql, accountId, botId, answered.site!, "owner"))
+			.catch((error: unknown) => console.error(`bot ${botId}: sign-in note`, error));
 	if (answered.type === "takeover" && config.computers) {
 		await releaseTakeover(config.computers, config.database, accountId, botId);
 		await handBackControl(config.computers, await botComputerName(config.database, accountId, botId), botId);

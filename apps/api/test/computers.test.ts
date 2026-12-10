@@ -7,6 +7,7 @@ import {
 	computerBrowser,
 	computerClientState,
 	computerFillLogin,
+	computerSignOut,
 	computerStatus,
 	CONTROL_IDLE_MS,
 	CONTROL_RETURNED,
@@ -23,7 +24,7 @@ import {
 } from "@bots/adapters";
 import { FakeComputerProvider } from "@bots/adapters/testing";
 import { balance, grantCredits, setSpendingLimit, unitCost } from "@bots/core/billing";
-import { botUserFor, type BrowserRequest, chromeProfileDir, SHARED_DIR } from "@bots/core/computers";
+import { botUserFor, type BrowserRequest, chromeProfileDir, forgetSignIn, noteSignIn, SHARED_DIR, signedInSites } from "@bots/core/computers";
 import { authenticatorCode, authenticatorKey, vaultPut } from "@bots/core/vault";
 import { accountEventsSince, latestAccountEvent, scopedDatabase } from "@bots/db";
 import { testServerUrl } from "@bots/db/testing";
@@ -134,6 +135,30 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		expect(page.snapshot).toContain("Tabs: https://news.example/login, https://docs.example/start");
 		expect(page.snapshot).toContain("Signed in to: https://news.example");
 		expect(JSON.stringify(page)).not.toContain("hunter2");
+	}, 60_000);
+
+	it("lists the sites a vault login signed the bot's browser in to, and signs it out of one", async () => {
+		const { accountId: computer, bot } = await account("Signer", 1_000);
+		await acquire(computer, bot.id);
+		const browse = (request: BrowserRequest) => computerBrowser(config, computer, bot.id, request);
+		const login = await inAccount(computer, (sql) =>
+			vaultPut(sql, config.kek, computer, { kind: "login", name: "News", origin: "https://news.example", value: JSON.stringify({ username: "ada", password: "hunter2" }) }),
+		);
+		await browse({ action: "navigate", url: "https://news.example/login" });
+		await computerFillLogin(config, computer, bot.id, { ref: "username", itemId: login.id, field: "username" });
+		expect(await inAccount(computer, (sql) => signedInSites(sql, bot.id))).toEqual([]);
+		await computerFillLogin(config, computer, bot.id, { ref: "password", itemId: login.id, field: "password" });
+		expect(await inAccount(computer, (sql) => signedInSites(sql, bot.id))).toEqual([{ site: "news.example", at: expect.any(Number), how: "login" }]);
+		expect((await browse({ action: "snapshot" })).snapshot).toContain("Signed in to: https://news.example");
+		expect(await computerSignOut(config, computer, bot.id, "news.example")).toEqual([]);
+		expect(fakeOf(computer).browserRequests.at(-1)).toEqual({ action: "signOut", site: "news.example" });
+		expect((await browse({ action: "snapshot" })).snapshot).not.toContain("Signed in to: https://news.example");
+
+		const sites = ["a.example", "b.example", "c.example", "d.example", "e.example", "f.example"];
+		await Promise.all(sites.map((site) => inAccount(computer, (sql) => noteSignIn(sql, computer, bot.id, site, "owner"))));
+		expect((await inAccount(computer, (sql) => signedInSites(sql, bot.id))).map((one) => one.site).sort()).toEqual(sites);
+		await Promise.all(sites.slice(0, 3).map((site) => inAccount(computer, (sql) => forgetSignIn(sql, computer, bot.id, site))));
+		expect((await inAccount(computer, (sql) => signedInSites(sql, bot.id))).map((one) => one.site).sort()).toEqual(sites.slice(3));
 	}, 60_000);
 
 	it("fills a login's authenticator field with the code it gives now, never the key", async () => {

@@ -19,7 +19,8 @@ export type BrowserRequest =
 	| { action: "upload"; ref: string; paths: string[] }
 	| { action: "downloads" }
 	| { action: "record"; stop?: boolean }
-	| { action: "point"; x: number; y: number };
+	| { action: "point"; x: number; y: number }
+	| { action: "signOut"; site: string };
 
 export type PointedElement = { ref: string; role: string; name: string; selector?: string; text?: string };
 

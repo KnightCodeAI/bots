@@ -1,5 +1,13 @@
-import type { Bot, ComputerState } from "@bots/protocol";
-import { FileCode2, MoreHorizontal, Power, RefreshCw, RotateCcw, Wrench } from "../../primitives/icons/index.ts";
+import type { Bot, ComputerState, SignIn } from "@bots/protocol";
+import {
+	FileCode2,
+	KeyRound,
+	MoreHorizontal,
+	Power,
+	RefreshCw,
+	RotateCcw,
+	Wrench,
+} from "../../primitives/icons/index.ts";
 import { useState } from "react";
 import { Button } from "../../primitives/Button.tsx";
 import { Dialog } from "../../primitives/Dialog.tsx";
@@ -16,6 +24,7 @@ export function Maintenance({ computer, bot }: { computer: ComputerState | undef
 	const scope = bot.privateComputer ? { botId: bot.id } : {};
 	const [confirmReset, setConfirmReset] = useState(false);
 	const [script, setScript] = useState<string>();
+	const [signIns, setSignIns] = useState<SignIn[]>();
 	const busy = computer?.status === "maintenance";
 	const run = async (action: Action) => {
 		const next = await store.api.runMaintenance({ action, ...scope });
@@ -56,6 +65,12 @@ export function Maintenance({ computer, bot }: { computer: ComputerState | undef
 				>
 					Setup script
 				</MenuItem>
+				<MenuItem
+					icon={<KeyRound size={14} />}
+					onSelect={() => void store.api.listSignIns({ botId: bot.id }).then((result) => setSignIns(result.sites))}
+				>
+					Signed-in sites
+				</MenuItem>
 			</Menu>
 			{confirmReset && (
 				<Dialog
@@ -88,6 +103,7 @@ export function Maintenance({ computer, bot }: { computer: ComputerState | undef
 				</Dialog>
 			)}
 			{script !== undefined && <SetupScript initial={script} onClose={() => setScript(undefined)} />}
+			{signIns !== undefined && <SignedIn bot={bot} initial={signIns} onClose={() => setSignIns(undefined)} />}
 		</>
 	);
 }
@@ -124,6 +140,75 @@ function SetupScript({ initial, onClose }: { initial: string; onClose: () => voi
 					spellCheck={false}
 					onChange={(e) => setText(e.target.value)}
 				/>
+			</div>
+		</Dialog>
+	);
+}
+
+function SignedIn({ bot, initial, onClose }: { bot: Bot; initial: SignIn[]; onClose: () => void }) {
+	const store = useStore();
+	const [sites, setSites] = useDerivedState(initial);
+	const [busy, setBusy] = useState<string>();
+	const [problem, setProblem] = useState<{ site: string; text: string }>();
+	const signOut = async (site: string) => {
+		setBusy(site);
+		setProblem(undefined);
+		try {
+			setSites((await store.api.signOutSite({ botId: bot.id, site })).sites);
+		} catch (error) {
+			setProblem({ site, text: error instanceof Error ? error.message : "It could not be signed out." });
+		} finally {
+			setBusy(undefined);
+		}
+	};
+	return (
+		<Dialog
+			open
+			onOpenChange={(open) => !open && onClose()}
+			title="Signed-in sites"
+			width={480}
+			footer={
+				<Button variant="secondary" onClick={onClose}>
+					Done
+				</Button>
+			}
+		>
+			<div className="kb-dialog__body kb-settings">
+				<p className="kb-settings__hint">
+					Sites {bot.name}'s browser may still be signed in to: ones it filled a saved login on, and ones where you took
+					over its screen. Signing out removes that site's cookies and stored data from its browser.
+				</p>
+				{sites.length === 0 ? (
+					<p className="kb-settings__hint">No sign-ins yet.</p>
+				) : (
+					<ul className="kb-sign-ins" aria-label="Signed-in sites">
+						{sites.map((one) => (
+							<li key={one.site} className="kb-sign-ins__row">
+								<div className="kb-sign-ins__copy">
+									<span className="kb-sign-ins__site">{one.site}</span>
+									<span className="kb-settings__hint">
+										{one.how === "owner" ? "You took over its screen" : "Signed in with a saved login"} ·{" "}
+										{formatDay(one.at)}
+									</span>
+									{problem?.site === one.site && (
+										<span className="kb-sign-ins__problem" role="alert">
+											{problem.text}
+										</span>
+									)}
+								</div>
+								<Button
+									variant="secondary"
+									size="sm"
+									disabled={busy !== undefined}
+									aria-label={`Sign out of ${one.site}`}
+									onClick={() => void signOut(one.site)}
+								>
+									{busy === one.site ? "Signing out…" : "Sign out"}
+								</Button>
+							</li>
+						))}
+					</ul>
+				)}
 			</div>
 		</Dialog>
 	);
