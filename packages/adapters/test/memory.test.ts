@@ -18,6 +18,7 @@ import {
 	searchNotes,
 	shareNotes,
 } from "@bots/core/memory";
+import { TEXTING_NOTE } from "@bots/core/threads";
 import { scopedDatabase } from "@bots/db";
 import { createTestDatabase, type TestDatabase, testServerUrl } from "@bots/db/testing";
 import type { Database, Sql } from "@bots/ports";
@@ -47,7 +48,18 @@ describe.skipIf(!testServerUrl)("memory", () => {
 		const owner = new pg.Client({ connectionString: database.ownerUrl });
 		await owner.connect();
 		await owner.query("INSERT INTO accounts (id, workspace_id, created_at) VALUES ($1, $1, 0)", [ACCOUNT]);
-		for (const bot of ["b1", "b2", "dreamer", "reviewer", "ender", "forgetter", "eval-100", "eval-1000", "eval-10000"])
+		for (const bot of [
+			"b1",
+			"b2",
+			"dreamer",
+			"reviewer",
+			"ender",
+			"forgetter",
+			"historian",
+			"eval-100",
+			"eval-1000",
+			"eval-10000",
+		])
 			await owner.query("INSERT INTO bots (id, account_id, name, purpose, created_at) VALUES ($1, $2, 'Bot', '', 0)", [
 				bot,
 				ACCOUNT,
@@ -248,6 +260,50 @@ describe.skipIf(!testServerUrl)("memory", () => {
 		);
 	});
 
+	it("past_notes finds ended and replaced notes, never forgotten, pending or current ones", async () => {
+		const tools = memoryTools({ database: db, accountId: ACCOUNT, botId: "historian", outside: async () => false });
+		const past = (args: Record<string, unknown>) =>
+			(
+				tools.find((tool) => tool.name === "past_notes")!.execute as unknown as (
+					args: unknown,
+				) => Promise<{ output: { text: string }[] }>
+			)(args).then((result) => result.output[0]!.text);
+		expect(await past({})).toBe("No past notes.");
+		await writeNote("historian", { name: "office", description: "office address", body: "Office at 12 Elm Street" });
+		await writeNote("historian", {
+			name: "trip",
+			description: "Lisbon trip",
+			body: "In Lisbon for the conference",
+			endsOn: "2020-03-01",
+		});
+		await writeNote("historian", { name: "old-office", description: "office address", body: "Office at 4 Oak Road" });
+		await writeNote("historian", { name: "diet", description: "diet", body: "Vegan since spring" });
+		await writeNote("historian", {
+			name: "rumour",
+			description: "office move",
+			body: "Office moving to Oak Road",
+			pending: true,
+		});
+		await inBot("historian", async (notes) => {
+			await notes.letGo("old-office", "contradicted");
+			await notes.letGo("diet", "forgotten");
+			await notes.letGo("rumour", "contradicted");
+		});
+		const all = await past({});
+		expect(all).toContain("no longer in force");
+		expect(all).toMatch(
+			/- old-office \(replaced by a newer note on \d{4}-\d{2}-\d{2}\): office address\n {2}Office at 4 Oak Road/,
+		);
+		expect(all).toContain("- trip (ended 2020-03-01): Lisbon trip");
+		expect(all).not.toContain("Vegan");
+		expect(all).not.toContain("Elm Street");
+		expect(all).not.toContain("moving");
+		const office = await past({ query: "Oak office" });
+		expect(office).toContain("old-office");
+		expect(office).not.toContain("Lisbon");
+		expect(await past({ query: "Paris" })).toContain('No past note matches "Paris"');
+	});
+
 	it("save_note keeps the quote the check found and uses a note written after outside text when the check passes it", async () => {
 		const seen: { quote?: string; outside: boolean }[] = [];
 		const tools = memoryTools({
@@ -332,6 +388,23 @@ describe.skipIf(!testServerUrl)("memory", () => {
 		expect(JSON.stringify(await callTool("reviewer", "read_history", { ref: found.hits[0]!.ref }))).not.toMatch(
 			/sk-ant-|hunter2/,
 		);
+	});
+
+	it("history search finds the owner's words, not the note the host adds to a chat-app message", async () => {
+		await seedMessages("ender", [
+			{
+				role: "user",
+				text: `lunch at noon on Friday?
+
+${TEXTING_NOTE}`,
+				at: Date.now(),
+			},
+		]);
+		expect(((await callTool("ender", "search_history", { query: "headings tables" })) as { hits: Hit[] }).hits).toEqual(
+			[],
+		);
+		const found = (await callTool("ender", "search_history", { query: "lunch Friday" })) as { hits: Hit[] };
+		expect(found.hits[0]!.excerpt).toBe("lunch at noon on Friday?");
 	});
 
 	it("keeps notes from outside text out of the bot's view until the owner keeps them", async () => {

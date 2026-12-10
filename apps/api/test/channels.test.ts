@@ -49,9 +49,9 @@ describe.skipIf(!testServerUrl)("channels", () => {
 	};
 	const answering = (bot: string, replies: (string | { tool: string; args: Record<string, unknown>; say?: string })[]) =>
 		fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ forBot: { [bot]: replies } }) });
-	const userMessages = async (bot: string) => {
+	const userMessages = async (bot: string, raw = false) => {
 		const { requests } = (await (await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__requests`)).json()) as { requests: { bot?: string; user: string }[] };
-		return requests.filter((request) => request.bot === bot).map((request) => request.user);
+		return requests.filter((request) => request.bot === bot).map((request) => (raw ? request.user : withoutRoomNotes(request.user)));
 	};
 	const code = async (client: Browser, channel: "telegram" | "slack") =>
 		((await (await client.post(`/api/channels/${channel}/code`, {})).json()) as { code: string }).code;
@@ -73,6 +73,7 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		expect(channels.links).toMatchObject([{ id: "telegram:555", channel: "telegram", label: "Direct messages" }]);
 		await postTelegramUpdate(front, 555, "hello bot", 42);
 		await expect.poll(() => userMessages("Teleg"), { timeout: 20_000 }).toContain("hello bot");
+		expect(((await (await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__seen?text=${encodeURIComponent("Answer like a text message")}`)).json()) as { count: number }).count).toBeGreaterThan(0);
 		await expect.poll(async () => (await telegramSent(555)).find((m) => m.text === "hi from the bot"), { timeout: 20_000 }).toBeDefined();
 		const reply = (await telegramSent(555)).find((m) => m.text === "hi from the bot")!;
 		expect(reply.reply_parameters?.message_id).toBe(42);
@@ -305,7 +306,7 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		expect(changed.status).toBe(200);
 		await group("anyone free tonight?");
 		await expect.poll(async () => (await userMessages("Grouper")).find((text) => text.includes("anyone free tonight?")), { timeout: 30_000 }).toBeDefined();
-		const heard = (await userMessages("Grouper")).find((text) => text.includes("anyone free tonight?"))!;
+		const heard = (await userMessages("Grouper", true)).find((text) => text.includes("anyone free tonight?"))!;
 		expect(heard).toContain("(The owner's rules for this chat: Only answer in French.)");
 		expect(heard).toContain("reply with exactly PASS");
 		expect(heard).toMatch(/^~~~ outside text/);
