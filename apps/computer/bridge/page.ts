@@ -569,17 +569,27 @@ export async function pageAction(send: Send, user: string, request: BrowserReque
 			if (request.action === "fill") {
 				await send("DOM.focus", { backendNodeId });
 				const { object } = await send("DOM.resolveNode", { backendNodeId });
-				await send("Runtime.callFunctionOn", {
+				const cleared = await send("Runtime.callFunctionOn", {
 					objectId: object.objectId,
 					functionDeclaration:
-						"function () { this.setAttribute('data-kb-masked', ''); this.style.webkitTextSecurity = 'disc'; this.value = ''; }",
+						"function () { this.setAttribute('data-kb-masked', ''); this.style.webkitTextSecurity = 'disc'; this.value = ''; return this.type === 'password'; }",
+					returnByValue: true,
 				});
-				await send("Input.insertText", { text: request.secret });
+				if (cleared.result?.value === true) await typeKeys(send, request.secret);
+				else await send("Input.insertText", { text: request.secret });
 				filledDocuments.set(user, await documentId(send));
 				return pageInfo(send);
 			}
 			return act(send, user, request, backendNodeId);
 		}
+	}
+}
+
+export async function typeKeys(send: Send, text: string): Promise<void> {
+	for (const char of text) {
+		await send("Input.dispatchKeyEvent", { type: "keyDown", key: char, text: char, unmodifiedText: char });
+		await send("Input.dispatchKeyEvent", { type: "keyUp", key: char });
+		await sleep(20 + Math.floor(Math.random() * 40));
 	}
 }
 
