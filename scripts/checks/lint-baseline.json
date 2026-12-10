@@ -164,12 +164,6 @@
 	"packages/adapters/src/bots/fleet.ts": {
 		"eslint(no-unused-expressions)": 1
 	},
-	"packages/adapters/src/bots/host.ts": {
-		"eslint(no-unused-vars)": 1
-	},
-	"packages/adapters/src/bots/nudges.ts": {
-		"eslint(no-unused-vars)": 1
-	},
 	"packages/adapters/src/bots/self-settings.ts": {
 		"eslint(no-unused-vars)": 2
 	},
@@ -206,12 +200,6 @@
 	"packages/core/src/computers/screen-assets.ts": {
 		"eslint(no-useless-escape)": 1
 	},
-	"packages/core/src/memory/extract.ts": {
-		"eslint(no-unused-vars)": 1
-	},
-	"packages/core/src/nudges/engine.ts": {
-		"eslint(no-unused-vars)": 4
-	},
 	"packages/core/src/nudges/schema.ts": {
 		"eslint(no-control-regex)": 1
 	},
@@ -238,13 +226,6 @@
 	},
 	"packages/core/test/mcp-schema.test.ts": {
 		"typescript(no-explicit-any)": 2
-	},
-	"packages/protocol/src/api.ts": {
-		"eslint(no-unused-vars)": 1
-	},
-	"packages/protocol/src/fake/index.ts": {
-		"eslint(no-unsafe-optional-chaining)": 1,
-		"unicorn(prefer-string-starts-ends-with)": 1
 	},
 	"packages/protocol/test/fake.test.ts": {
 		"typescript(no-explicit-any)": 3

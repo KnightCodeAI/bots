@@ -1,13 +1,8 @@
 // The connectors topic: the catalog, connecting and disconnecting apps, the MCP servers KnightCode reaches directly and
 // their sign-ins, the integration provider's app tools, MCP App panels, the plugin index, and the fetch that checks
 // every hop of a request users and third parties choose.
-export {
-	AccountConnectors,
-	type Connection,
-	type ConnectorsConfig,
-	type HelperPreset,
-	REVOKE_RETRY_MS,
-} from "./account.ts";
+export { AccountConnectors, type Connection, type ConnectorsConfig, REVOKE_RETRY_MS } from "./account.ts";
+export type { HelperPreset } from "./plugin-parts.ts";
 export { type AppToolContext, appTools, executeAppTool } from "./app-tools.ts";
 export { readKeptResult, readResultTool, RESULT_KEEP_MS, RESULT_SHOWN, shownResult } from "./long-results.ts";
 export { REGISTRY_QUERY, type RegistryServer, registryServers, registrySearchUrl } from "./registry.ts";
