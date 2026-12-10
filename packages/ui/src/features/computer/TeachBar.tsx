@@ -1,9 +1,10 @@
 // Teach a task in the full view (measured from the reference): before recording, a banner offers Start recording;
 // while recording, a bar says the bot is watching, with Stop & save (the elapsed time) and Discard.
 import { RecordMark, X } from "../../primitives/icons/index.ts";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useStore } from "../../client/store.ts";
 import { recordingTime, startRecording, stopRecording } from "./teach.ts";
+import { useInterval } from "../../framework/hooks.ts";
 
 /** The banner before recording. */
 export function TeachBanner({
@@ -83,10 +84,7 @@ export function RecordingBar({ startedAt, name, onSaved }: { startedAt: number; 
 /** m:ss since `startedAt`, ticking each second. */
 export function useElapsed(startedAt: number): string {
 	const [now, setNow] = useState(() => Date.now());
-	useEffect(() => {
-		const timer = setInterval(() => setNow(Date.now()), 1000);
-		return () => clearInterval(timer);
-	}, []);
+	useInterval(() => setNow(Date.now()), 1000);
 	return recordingTime(startedAt, now);
 }
 

@@ -304,45 +304,6 @@
 		"bots(no-raw-effects)": 4,
 		"react(refs)": 1
 	},
-	"packages/ui/src/features/computer/AgentLayer.tsx": {
-		"bots(no-raw-effects)": 4
-	},
-	"packages/ui/src/features/computer/BotCursor.tsx": {
-		"react(refs)": 16
-	},
-	"packages/ui/src/features/computer/ComputerPane.tsx": {
-		"bots(no-raw-effects)": 11,
-		"react(set-state-in-effect)": 2
-	},
-	"packages/ui/src/features/computer/Maintenance.tsx": {
-		"bots(no-raw-effects)": 1,
-		"react(set-state-in-effect)": 1
-	},
-	"packages/ui/src/features/computer/PointNote.tsx": {
-		"bots(no-raw-effects)": 2
-	},
-	"packages/ui/src/features/computer/ProtectedInput.tsx": {
-		"bots(no-raw-effects)": 1
-	},
-	"packages/ui/src/features/computer/SavedStepsDock.tsx": {
-		"bots(no-raw-effects)": 2
-	},
-	"packages/ui/src/features/computer/ScreenViewer.tsx": {
-		"bots(no-raw-effects)": 3,
-		"react-hooks(exhaustive-deps)": 1,
-		"react(refs)": 2
-	},
-	"packages/ui/src/features/computer/TeachBar.tsx": {
-		"bots(no-raw-effects)": 2
-	},
-	"packages/ui/src/features/computer/TerminalDock.tsx": {
-		"bots(no-raw-effects)": 1,
-		"react(set-state-in-effect)": 1
-	},
-	"packages/ui/src/features/computer/agent-control.ts": {
-		"bots(no-raw-effects)": 2,
-		"react(purity)": 1
-	},
 	"packages/ui/src/features/pages/Library.tsx": {
 		"react(globals)": 1
 	},

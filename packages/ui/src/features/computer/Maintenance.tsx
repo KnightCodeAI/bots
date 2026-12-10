@@ -2,13 +2,14 @@
 // asks first, since it drops unsaved changes. The setup script (extra system packages) is edited here too.
 import type { Bot, ComputerState } from "@bots/protocol";
 import { FileCode2, MoreHorizontal, Power, RefreshCw, RotateCcw, Wrench } from "../../primitives/icons/index.ts";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button } from "../../primitives/Button.tsx";
 import { Dialog } from "../../primitives/Dialog.tsx";
 import { Textarea } from "../../primitives/Input.tsx";
 import { Menu, MenuItem, MenuSeparator } from "../../primitives/Menu.tsx";
 import { computerKey, useStore } from "../../client/store.ts";
 import { formatDay, formatTime } from "../../framework/time.ts";
+import { useDerivedState } from "../../framework/hooks.ts";
 
 type Action = NonNullable<ComputerState["job"]>["action"];
 
@@ -98,8 +99,7 @@ export function Maintenance({ computer, bot }: { computer: ComputerState | undef
 
 function SetupScript({ initial, onClose }: { initial: string; onClose: () => void }) {
 	const store = useStore();
-	const [text, setText] = useState(initial);
-	useEffect(() => setText(initial), [initial]);
+	const [text, setText] = useDerivedState(initial);
 	return (
 		<Dialog
 			open

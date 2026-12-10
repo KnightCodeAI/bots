@@ -22,7 +22,7 @@ import {
 	Minimize2,
 	SquareTerminal,
 } from "../../primitives/icons/index.ts";
-import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { BotAvatarView } from "../../primitives/avatar/BotAvatarView.tsx";
 import { useResolvedTheme } from "../../framework/theme.ts";
@@ -38,10 +38,19 @@ import { Maintenance } from "./Maintenance.tsx";
 import { PointLayer } from "./PointNote.tsx";
 import { ProtectedInput } from "./ProtectedInput.tsx";
 import { SavedStepsDock } from "./SavedStepsDock.tsx";
-import { type ScreenFailure, type ScreenState, ScreenViewer } from "./ScreenViewer.tsx";
+import { type ScreenFailure, type ScreenState, ScreenViewer, useScreenLoad } from "./ScreenViewer.tsx";
 import { RecordingBar, TeachBanner, useElapsed } from "./TeachBar.tsx";
 import { setControl, stopRecording, useRecording } from "./teach.ts";
 import { TerminalDock } from "./TerminalDock.tsx";
+import {
+	useInterval,
+	usePromise,
+	useFollowBox,
+	useLayoutMeasure,
+	useEventListener,
+	pageWindow,
+} from "../../framework/hooks.ts";
+import { delay } from "../../framework/time.ts";
 
 /** What the frame shows when it is not the live screen. */
 export type Stage =
@@ -113,11 +122,7 @@ export function ComputerPane({ bot }: { bot: Bot }) {
 	// While a job (Update, Recover…) runs, the state is asked for again every few seconds too: its end arrives as one
 	// event, and a page that missed it (a dropped connection) would show the last step for good.
 	const jobRunning = computer?.job !== undefined;
-	useEffect(() => {
-		if (!jobRunning) return;
-		const timer = setInterval(reloadState, JOB_RECHECK_MS);
-		return () => clearInterval(timer);
-	}, [jobRunning, reloadState]);
+	useInterval(reloadState, jobRunning ? JOB_RECHECK_MS : null);
 	const askControl = useViewParam("control") !== null;
 	const handoff = useViewParam("handoff");
 	const armed = useViewParam("teach") !== null;
@@ -147,30 +152,27 @@ export function ComputerPane({ bot }: { bot: Bot }) {
 	// Nothing is asked for before the computer's state is known: asking would wake an asleep one.
 	const requested = computer !== undefined && !busy && (!asleep || woken || full || recordingHere !== undefined);
 	// The press has done its job once the computer is up: when it sleeps again the frame goes back to asleep.
-	useEffect(() => {
-		if (status === "awake") setWoken(false);
-	}, [status]);
+	if (status === "awake" && woken) setWoken(false);
 	// Input goes only through the full view; the pane's small frame always just watches. Watching and control share one
 	// connection: taking control only turns its input on (the API passes input while the user holds control), so it never
 	// reconnects, as in the reference.
 	const inControl = controlling && full;
 	const { url, error, retry } = useCapability(bot.id, requested);
-	// The one screen's state as its viewer reports it, and the frames it can show in.
-	const [screen, setScreen] = useState<Omit<ScreenState, "retry">>({ loading: true });
+	// The one screen's state, which its viewer and this view's stage both read, and the frames it can show in.
+	const screenError = error ? "Could not connect to the computer." : undefined;
+	const screen = useScreenLoad(url, screenError);
 	const [paneSlot, setPaneSlot] = useState<HTMLDivElement | null>(null);
 	const [fullSlot, setFullSlot] = useState<HTMLDivElement | null>(null);
 	const [fullOverlay, setFullOverlay] = useState<HTMLDivElement | null>(null);
 	const layerId = useId();
 
 	// Arriving with ?control=1 asks for control once, as soon as the computer's state is known.
-	const asked = useRef(false);
-	useEffect(() => {
-		if (!askControl) asked.current = false;
-		else if (computer && !asked.current) {
-			asked.current = true;
-			if (!controlling) void setControl(store, bot.id, true);
-		}
-	});
+	usePromise(
+		async () => {
+			if (!controlling) await setControl(store, bot.id, true);
+		},
+		askControl && computer !== undefined ? [askControl] : null,
+	);
 	const path = `/bots/${encodeURIComponent(bot.id)}/computer`;
 	const open = () => navigate(`${path}?full=1`);
 	const close = () => {
@@ -188,12 +190,16 @@ export function ComputerPane({ bot }: { bot: Bot }) {
 	// over control is, with Done to give it back. Once per request; a request they hand back is not taken again.
 	const handedOver = useRef(new Set<string>());
 	const takeoverId = takeover?.entryId;
-	useEffect(() => {
-		if (!full || !takeoverId || status !== "awake" || handedOver.current.has(takeoverId)) return;
-		handedOver.current.add(takeoverId);
-		if (!controlling) void setControl(store, bot.id, true);
-		if (handoff !== takeoverId) navigate(`${path}?full=1&handoff=${encodeURIComponent(takeoverId)}`, { replace: true });
-	}, [full, takeoverId, status, controlling, handoff, path, store, bot.id]);
+	usePromise(
+		async () => {
+			if (!takeoverId || handedOver.current.has(takeoverId)) return;
+			handedOver.current.add(takeoverId);
+			if (!controlling) void setControl(store, bot.id, true);
+			if (handoff !== takeoverId)
+				navigate(`${path}?full=1&handoff=${encodeURIComponent(takeoverId)}`, { replace: true });
+		},
+		full && takeoverId && status === "awake" ? [takeoverId] : null,
+	);
 
 	// What the pane's frame draws over the screen: its stage, the bot's pointer, a recording, and the frame as a button.
 	const paneOverlay = (state: ScreenState) => {
@@ -363,10 +369,10 @@ export function ComputerPane({ bot }: { bot: Bot }) {
 						<ScreenViewer
 							capabilityUrl={url}
 							mode={inControl ? "control" : "view"}
-							error={error ? "Could not connect to the computer." : undefined}
+							error={screenError}
 							onRetry={retry}
 							title={`${bot.name}'s ${bot.privateComputer ? "own computer" : "screen"}`}
-							onState={setScreen}
+							load={screen}
 							// The full view draws its own overlay into this, from its own state.
 							overlay={full ? () => <div ref={setFullOverlay} className="kb-screen__overlay" /> : paneOverlay}
 						/>
@@ -397,44 +403,8 @@ function ScreenLayer({
 	children: ReactNode;
 }) {
 	const layer = useRef<HTMLDivElement>(null);
-	useLayoutEffect(() => {
-		const element = layer.current;
-		// Between one frame going and the next arriving the screen stays where it was.
-		if (!element || !slot) return;
-		const clips: Element[] = [];
-		for (let at = slot.parentElement; at && at !== document.body; at = at.parentElement)
-			if (getComputedStyle(at).overflow !== "visible") clips.push(at);
-		let last = "";
-		let next = 0;
-		const follow = () => {
-			next = requestAnimationFrame(follow);
-			const frame = slot.getBoundingClientRect();
-			let { top, right, bottom, left } = frame;
-			for (const clip of clips) {
-				const box = clip.getBoundingClientRect();
-				top = Math.max(top, box.top);
-				right = Math.min(right, box.right);
-				bottom = Math.min(bottom, box.bottom);
-				left = Math.max(left, box.left);
-			}
-			const inset = [top - frame.top, frame.right - right, frame.bottom - bottom, left - frame.left].map((edge) =>
-				Math.max(0, edge),
-			);
-			const key = `${frame.left},${frame.top},${frame.width},${frame.height},${inset}`;
-			if (key === last) return;
-			last = key;
-			// left/top, not a transform: layout snaps them to pixels, so the screen stays as sharp as it was in place.
-			element.style.left = `${frame.left}px`;
-			element.style.top = `${frame.top}px`;
-			element.style.width = `${frame.width}px`;
-			element.style.height = `${frame.height}px`;
-			element.style.clipPath = inset.some((edge) => edge > 0)
-				? `inset(${inset.map((edge) => `${edge}px`).join(" ")})`
-				: "";
-		};
-		follow();
-		return () => cancelAnimationFrame(next);
-	}, [slot]);
+	// Between one frame going and the next arriving the screen stays where it was.
+	useFollowBox(layer, slot);
 	return (
 		<div
 			ref={layer}
@@ -608,27 +578,21 @@ function FullView({
 }) {
 	// Pressing the screen while only watching pulses Take control (each press restarts it) for 2.5 s.
 	const [hint, setHint] = useState(0);
+	// Each press starts the 2.5 s over.
+	usePromise((signal) => delay(2500, signal).then(() => setHint(0)), hint === 0 ? null : [hint]);
 	// Pointing something out to the bot: the screen takes the owner's click for that, not the computer.
 	const [pointing, setPointing] = useState(false);
-	useEffect(() => {
-		if (hint === 0) return;
-		const timer = setTimeout(() => setHint(0), 2500);
-		return () => clearTimeout(timer);
-	}, [hint]);
 	// A phone's keyboard covers the bottom of the window without resizing it: the view ends where the keyboard begins,
 	// so the screen being typed into stays in sight. (Zooming the page is not a keyboard: the scale cancels it out.)
 	const root = useRef<HTMLDivElement>(null);
-	useEffect(() => {
-		const viewport = window.visualViewport;
+	const viewport = pageWindow?.visualViewport ?? null;
+	const fit = (element: HTMLElement) => {
 		if (!viewport) return;
-		const fit = () => {
-			const covered = Math.max(0, Math.round(window.innerHeight - viewport.height * viewport.scale));
-			root.current?.style.setProperty("--kb-keyboard-inset", `${covered}px`);
-		};
-		fit();
-		viewport.addEventListener("resize", fit);
-		return () => viewport.removeEventListener("resize", fit);
-	}, []);
+		const covered = Math.max(0, Math.round(window.innerHeight - viewport.height * viewport.scale));
+		element.style.setProperty("--kb-keyboard-inset", `${covered}px`);
+	};
+	useLayoutMeasure(root, fit, []);
+	useEventListener(viewport, "resize", () => root.current && fit(root.current));
 	const hasControl = controlling || handoff;
 	const status = computer?.status;
 	const job = computer?.job;
@@ -996,25 +960,17 @@ function PointerWindow() {
 /** Opening the capability wakes the computer; renew it before expiry and make request failures retryable. */
 function useCapability(botId: string, wanted: boolean) {
 	const store = useStore();
-	const [url, setUrl] = useState<string>();
-	const [error, setError] = useState(false);
-	const [attempt, setAttempt] = useState(0);
-	useEffect(() => {
-		setUrl(undefined);
-		setError(false);
-		if (!wanted) return;
-		let live = true;
-		// No renewal: the token is checked once, when the screen connects, and a new URL would reload the screen. A
-		// failed screen asks for a fresh one through retry.
-		store.api.getScreen({ botId, mode: "view" }).then(
-			(result) => live && setUrl(result.url),
-			() => live && setError(true),
-		);
-		return () => {
-			live = false;
-		};
-	}, [store, botId, wanted, attempt]);
-	return { url, error, retry: () => setAttempt((current) => current + 1) };
+	// No renewal: the token is checked once, when the screen connects, and a new URL would reload the screen. A failed
+	// screen asks for a fresh one through retry.
+	const screen = usePromise(
+		() => store.api.getScreen({ botId, mode: "view" }).then((result) => result.url),
+		wanted ? [store, botId] : null,
+	);
+	return {
+		url: wanted && !screen.loading ? screen.data : undefined,
+		error: wanted && screen.error !== undefined,
+		retry: screen.retry,
+	};
 }
 
 /** While the bot records its browser tab: how long so far, and Stop, which ends it and posts the video in the chat. */

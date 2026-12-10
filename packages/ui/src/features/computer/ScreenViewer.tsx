@@ -1,7 +1,8 @@
 // A bot's screen behind a short-lived capability. Keep startup visible until its page says the screen is up
 // (`computer-screen-ready`, once noVNC connects: the document loads seconds earlier), and put retry controls outside
 // the iframe so view-only screens never need pointer or keyboard input.
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
+import { pageWindow, useEventListener, usePostMessage } from "../../framework/hooks.ts";
 
 /** Why the screen could not be shown: the screen page's reason when it gave one. */
 export interface ScreenFailure {
@@ -16,6 +17,41 @@ export interface ScreenState {
 	retry: () => void;
 }
 
+/** Where a screen is in connecting: what its frame reported for the current capability. */
+export interface ScreenLoad {
+	loading: boolean;
+	failure?: ScreenFailure;
+	/** The capability whose screen said it is up. */
+	readyUrl?: string;
+	ready: (url: string) => void;
+	fail: (url: string, failure: ScreenFailure) => void;
+	/** Forgets what the frame said, for a retry. */
+	reset: () => void;
+}
+
+/** A screen's connecting state for `capabilityUrl`. A view that needs it too (the Computer tab's stage) calls this and
+ * hands it to the viewer as `load`. */
+export function useScreenLoad(capabilityUrl: string | undefined, error: string | undefined): ScreenLoad {
+	const [readyUrl, setReadyUrl] = useState<string>();
+	const [failed, setFailed] = useState<ScreenFailure & { url: string }>();
+	const failure: ScreenFailure | undefined = error
+		? { message: error }
+		: failed?.url === capabilityUrl && failed
+			? { message: failed.message, ...(failed.reason ? { reason: failed.reason } : {}) }
+			: undefined;
+	return {
+		loading: !failure && (!capabilityUrl || readyUrl !== capabilityUrl),
+		...(failure ? { failure } : {}),
+		...(readyUrl ? { readyUrl } : {}),
+		ready: setReadyUrl,
+		fail: (url, failure) => setFailed({ url, ...failure }),
+		reset: () => {
+			setFailed(undefined);
+			setReadyUrl(undefined);
+		},
+	};
+}
+
 export interface ScreenViewerProps {
 	/** The capability URL from the API; view and control are separate capabilities. */
 	capabilityUrl?: string;
@@ -28,8 +64,8 @@ export interface ScreenViewerProps {
 	onRetry?: () => void;
 	/** Replaces the built-in status and error block (the Computer tab draws the reference's states itself). */
 	overlay?: (state: ScreenState) => ReactNode;
-	/** Hears when loading starts or ends and when the screen fails. */
-	onState?: (state: Omit<ScreenState, "retry">) => void;
+	/** Its connecting state, when the caller reads it too (from useScreenLoad with the same URL and error). */
+	load?: ScreenLoad;
 	/** Controls laid over the frame. */
 	children?: ReactNode;
 	title?: string;
@@ -44,61 +80,44 @@ export function ScreenViewer({
 	error,
 	onRetry,
 	overlay,
-	onState,
+	load: given,
 	children,
 	title = "Screen",
 	className,
 }: ScreenViewerProps) {
 	const frame = useRef<HTMLIFrameElement>(null);
-	const [readyUrl, setReadyUrl] = useState<string>();
-	const [failed, setFailed] = useState<ScreenFailure & { url: string }>();
-	const failure: ScreenFailure | undefined = error
-		? { message: error }
-		: failed?.url === capabilityUrl && failed
-			? { message: failed.message, ...(failed.reason ? { reason: failed.reason } : {}) }
-			: undefined;
-	const loading = !failure && (!capabilityUrl || readyUrl !== capabilityUrl);
-	const report = useRef(onState);
-	report.current = onState;
-	useEffect(
-		() => report.current?.({ loading, ...(failure ? { failure } : {}) }),
-		// The failure is rebuilt on every render: what it says is what changes.
-		[loading, failure?.message, failure?.reason],
-	);
-	useEffect(() => {
-		if (!capabilityUrl) return;
-		const origin = new URL(capabilityUrl, location.href).origin;
-		const receive = (event: MessageEvent<unknown>) => {
-			// The iframe is a wire boundary: no other window or origin can replace the preview with an error.
-			if (event.origin !== origin || event.source !== frame.current?.contentWindow) return;
-			const data = event.data;
-			if (!data || typeof data !== "object" || !("kind" in data)) return;
-			if (data.kind === "computer-screen-ready") return setReadyUrl(capabilityUrl);
-			if (data.kind !== "computer-screen-error" || !("message" in data) || typeof data.message !== "string") return;
-			const reason = "reason" in data && typeof data.reason === "string" ? data.reason : undefined;
-			setFailed({ url: capabilityUrl, message: data.message, ...(reason ? { reason } : {}) });
-		};
-		window.addEventListener("message", receive);
-		return () => window.removeEventListener("message", receive);
-	}, [capabilityUrl]);
+	const own = useScreenLoad(capabilityUrl, error);
+	const load = given ?? own;
+	const { loading, failure } = load;
+	const origin = capabilityUrl ? new URL(capabilityUrl, pageWindow?.location.href ?? "http://localhost").origin : null;
+	useEventListener<MessageEvent<unknown>>(origin ? pageWindow : null, "message", (event) => {
+		// The iframe is a wire boundary: no other window or origin can replace the preview with an error.
+		if (!capabilityUrl || event.origin !== origin || event.source !== frame.current?.contentWindow) return;
+		const data = event.data;
+		if (!data || typeof data !== "object" || !("kind" in data)) return;
+		if (data.kind === "computer-screen-ready") return load.ready(capabilityUrl);
+		if (data.kind !== "computer-screen-error" || !("message" in data) || typeof data.message !== "string") return;
+		const reason = "reason" in data && typeof data.reason === "string" ? data.reason : undefined;
+		load.fail(capabilityUrl, { message: data.message, ...(reason ? { reason } : {}) });
+	});
 	// Control turns the connected screen's input on and off in place (the page flips noVNC's view-only flag; the
 	// Worker drops input unless the user holds control), so it never reconnects.
-	useEffect(() => {
-		if (!capabilityUrl || readyUrl !== capabilityUrl) return;
-		const origin = new URL(capabilityUrl, location.href).origin;
-		frame.current?.contentWindow?.postMessage({ kind: "computer-screen-input", on: mode === "control" }, origin);
-	}, [capabilityUrl, readyUrl, mode]);
+	usePostMessage(frame, capabilityUrl && load.readyUrl === capabilityUrl ? origin : null, {
+		kind: "computer-screen-input",
+		on: mode === "control",
+	});
+	// Without a fresh capability to ask for, a retry loads the same one again in a new frame.
+	const [reloads, setReloads] = useState(0);
 	const retry = () => {
-		setFailed(undefined);
-		setReadyUrl(undefined);
+		load.reset();
 		if (onRetry) onRetry();
-		else if (frame.current && capabilityUrl) frame.current.src = capabilityUrl;
+		else setReloads((count) => count + 1);
 	};
 	return (
 		<div className={className ?? "kb-screen"} data-mode={mode} data-ref="screen-viewer" aria-busy={loading}>
 			{capabilityUrl && (
 				<iframe
-					key={capabilityUrl}
+					key={`${capabilityUrl}#${reloads}`}
 					ref={frame}
 					className="kb-screen__frame"
 					src={capabilityUrl}
