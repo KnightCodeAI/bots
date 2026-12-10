@@ -63,6 +63,17 @@ describe("Slack choice buttons", () => {
 		});
 		await app.sender.send(link("slack", "T1:U1"), { text: "Done." });
 		expect(calls[1]!.body).not.toHaveProperty("blocks");
+		await app.sender.send(link("slack", "T1:U1"), { text: `${"R&D ".repeat(700)}end`, choices: ["Yes", "No"] });
+		const long = calls.splice(2);
+		expect(long.map((call) => [String(call.body.text).length, "blocks" in call.body])).toEqual([
+			[5_603, false],
+			[14, true],
+		]);
+		expect(long[0]!.body.text).toMatch(/R&amp;D end$/);
+		expect(long[1]!.body).toMatchObject({
+			text: "Tap an answer.",
+			blocks: [{ text: { text: "Tap an answer." } }, { type: "actions" }],
+		});
 
 		const payload = {
 			type: "block_actions",

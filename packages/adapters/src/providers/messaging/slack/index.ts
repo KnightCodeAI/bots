@@ -63,13 +63,15 @@ export function slack(config: SlackConfig) {
 			};
 			let ts: string | undefined;
 			const choices = message.choices?.slice(0, 25) ?? [];
-			const pieces = said.trim() ? splitMarkdown(said, choices.length ? SECTION_LIMIT : 3_500) : [];
-			for (const [index, piece] of pieces.entries()) {
-				const text = toSlackMrkdwn(piece);
-				const { status, body } = await post(
-					text,
-					choices.length && index === pieces.length - 1 ? choiceBlocks(text, choices) : undefined,
-				);
+			const texts = (said.trim() ? splitMarkdown(said, choices.length ? SECTION_LIMIT : 3_500) : []).map(toSlackMrkdwn);
+			const carried = choices.length > 0 && texts.length > 0 && texts.at(-1)!.length <= SECTION_LIMIT;
+			const posts: [string, unknown[] | undefined][] = texts.map((text, index) => [
+				text,
+				carried && index === texts.length - 1 ? choiceBlocks(text, choices) : undefined,
+			]);
+			if (choices.length && !carried) posts.push(["Tap an answer.", choiceBlocks("Tap an answer.", choices)]);
+			for (const [text, blocks] of posts) {
+				const { status, body } = await post(text, blocks);
 				if (!body.ok)
 					return { ok: false, error: `Slack: ${body.error ?? status}`, retryable: status >= 500 || status === 429 };
 				ts ??= body.ts;
@@ -189,7 +191,7 @@ const SECTION_LIMIT = 3_000;
 
 function choiceBlocks(text: string, choices: readonly string[]): unknown[] {
 	return [
-		{ type: "section", text: { type: "mrkdwn", text: text.slice(0, SECTION_LIMIT) } },
+		{ type: "section", text: { type: "mrkdwn", text } },
 		{
 			type: "actions",
 			elements: choices.map((choice, index) => ({
