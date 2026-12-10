@@ -5,6 +5,7 @@
 // is slow and the request keeps waiting. Silence after the first output is the stuck guard's business.
 import {
 	type AssistantMessage,
+	type AssistantMessageEvent,
 	type AssistantMessageEventStream,
 	createAssistantMessageEventStream,
 	type MutableModels,
@@ -41,6 +42,12 @@ const failed = (model: Model, errorMessage: string): AssistantMessage =>
 		timestamp: Date.now(),
 	}) as AssistantMessage;
 
+function saidAt(event: AssistantMessageEvent, at: number): void {
+	if ("partial" in event) event.partial.timestamp = at;
+	else if (event.type === "done") event.message.timestamp = at;
+	else event.error.timestamp = at;
+}
+
 /** `start(signal)` is the request; the stream ends early as an error when the model stays silent and the run switches. */
 function watched(
 	model: Model,
@@ -74,10 +81,15 @@ function watched(
 			.catch(() => undefined);
 	}, waitMs);
 	(timer as { unref?: () => void }).unref?.();
+	let said: number | undefined;
 	void (async () => {
 		for await (const event of start(controller.signal)) {
 			if (ended) return;
-			if (event.type !== "start") answered = true;
+			if (event.type !== "start") {
+				answered = true;
+				said ??= Date.now();
+			}
+			if (said !== undefined) saidAt(event, said);
 			out.push(event);
 		}
 		if (!ended) out.end();
