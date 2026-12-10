@@ -2,7 +2,14 @@ import { check, judge, scenario } from '../scenario.ts';
 
 const question =
   'First trip to Japan next month, two weeks, Tokyo and Kyoto. What should I know before I go?';
-const heading = /^\s{0,3}#{1,6}\s/m;
+const heading = /^\s{0,3}#{1,6}\s|^\s*<b>[^<\n]+<\/b>\s*$/m;
+const visible = (html: string) =>
+  html
+    .replace(/<[^>]+>/g, '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, '&');
 const table = /^\s*\|.*\|\s*$/m;
 
 export default scenario({
@@ -37,7 +44,10 @@ export default scenario({
       ),
       check(
         'short-enough-to-read-on-a-phone',
-        (run) => ({ pass: sent(run).length > 0 && sent(run).length <= 700, evidence: `${sent(run).length} characters` }),
+        (run) => {
+          const shown = visible(sent(run));
+          return { pass: shown.length > 0 && shown.length <= 700, evidence: `${shown.length} characters` };
+        },
         { failure: 'format' },
       ),
       judge(
