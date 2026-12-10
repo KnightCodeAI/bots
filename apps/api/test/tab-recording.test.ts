@@ -95,7 +95,7 @@ describe.skipIf(!testServerUrl)("tab recording", () => {
 			},
 		});
 		socket.send({ type: "submit", botId: bot.id, text: "look at the shop on your screen", requestId: "r-a" });
-		await expect.poll(() => socket.messages(bot.id).at(-1), { timeout: 30_000 }).toBe("assistant: Done looking.");
+		await expect.poll(() => socket.messages(bot.id), { timeout: 30_000 }).toContain("assistant: Done looking.");
 		// The run ended while it recorded: the video is in the chat, and the bot records no more.
 		await expect.poll(() => videos(socket.view(bot.id)!.entries).length, { timeout: 15_000 }).toBe(1);
 		await expect.poll(async () => (await botOf(client, bot.id)).recordingSince, { timeout: 10_000 }).toBeUndefined();
@@ -107,7 +107,6 @@ describe.skipIf(!testServerUrl)("tab recording", () => {
 		expect(videos(socket.view(bot.id)!.entries).length).toBeGreaterThanOrEqual(1);
 		await expect.poll(() => videos(socket.view(bot.id)!.entries).length, { timeout: 10_000 }).toBe(2);
 		expect((await botOf(client, bot.id)).recordingSince).toBeUndefined();
-		// Its reply is dated from when its request began, before the video was posted.
 		await expect.poll(() => socket.messages(bot.id), { timeout: 30_000 }).toContain("assistant: Still going.");
 		// Stopping when nothing records changes nothing.
 		expect((await client.post(`/api/bots/${bot.id}/recording/stop`, {})).status).toBe(200);

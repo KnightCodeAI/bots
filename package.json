@@ -13,6 +13,7 @@
     "check:verification-docs": "node --experimental-strip-types --no-warnings --test scripts/checks/verification-docs.test.ts",
     "check:agent-context": "node --experimental-strip-types --no-warnings scripts/checks/agent-context.ts",
     "check:migrations": "node --experimental-strip-types --no-warnings scripts/checks/frozen-migrations.ts",
+    "check:markdown": "node --experimental-strip-types --no-warnings scripts/checks/markdown-files.ts",
     "check:skills": "node --experimental-strip-types scripts/sync-agent-skills.ts --check",
     "sync:skills": "node --experimental-strip-types scripts/sync-agent-skills.ts",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
