@@ -18,18 +18,19 @@ file the lint reports.
 
 ## Steps
 
-1. List the scope: `node .agents/skills/delete-comment/scripts/comments.ts list <paths> > <out>/listing.txt`. Each
-   comment comes with an id (`file:line:column`) and the code after it. `estimate <paths>` says how many lines go if
-   every comment does.
-2. Sort every comment by the rules in [reviewer.md](reviewer.md). Past about 500 comments, split the scope by folder
-   and give each part to a reviewer subagent with `reviewer.md` as its brief, the listing as its input and its own
-   `<out>` folder. A reviewer does not write the code it judges, so prefer a fresh reviewer even for a small scope.
+1. List the scope: `node --experimental-strip-types .agents/skills/delete-comment/scripts/comments.ts list <paths> >
+   <out>/listing.txt`. Each comment comes with an id (`file:line:column`) and the code after it. `estimate <paths>`
+   says how many lines go if every comment does.
+2. Sort every comment by the rules in [reviewer.md](reviewer.md). A reviewer does not write the code it judges, so
+   prefer a fresh reviewer subagent with `reviewer.md` as its brief, the listing as its input and its own `<out>`
+   folder. Never run more than one at a time: past about 500 comments, split the scope by folder and work through the
+   parts one after another, or share them between yourself and one reviewer.
 3. Check each report before acting on it. Open a sample of every category, and every `keep`. A `keep` survives only
    with a named exception that holds today; a `stale` must name what is gone; an `excuse` must name the hack in code,
    not only in the comment. When in doubt the comment dies.
-4. Apply the plans: `node .agents/skills/delete-comment/scripts/comments.ts delete <out>/plan.tsv` (one call per
-   plan, or concatenate them). It removes the comment, a JSX `{/* */}` with its braces, and the blank line left
-   behind, and prints the counts per category and the lines shed.
+4. Apply the plans: `node --experimental-strip-types .agents/skills/delete-comment/scripts/comments.ts delete
+   <out>/plan.tsv` (one call per plan, or concatenate them). It removes the comment, a JSX `{/* */}` with its braces,
+   and the blank line left behind, and prints the counts per category and the lines shed.
 5. Decisions: merge the reviewers' drafts by topic into `docs/adr/NNNN-<slug>.md` (next free number, format in
    `docs/adr/README.md`) and add each to the index there. Drop a draft whose decision `docs/` already records.
 6. Excuses: one issue per distinct hack, `gh issue create --label comment-excuse`, titled with what to fix, the body

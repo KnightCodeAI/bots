@@ -7,9 +7,9 @@ type Span = { offset: number; length: number; line: number; column: number };
 type Comment = Span & { file: string };
 const DELETED = new Set(["tautology", "stale", "excuse", "decision"]);
 const USAGE = `Usage, from the repository root:
-  node .agents/skills/delete-comment/scripts/comments.ts list [paths...]      every comment with the code after it
-  node .agents/skills/delete-comment/scripts/comments.ts delete <plan.tsv>    delete the comments a plan sorts
-  node .agents/skills/delete-comment/scripts/comments.ts estimate [paths...]  lines shed if every comment went
+  node --experimental-strip-types .agents/skills/delete-comment/scripts/comments.ts list [paths...]      every comment with the code after it
+  node --experimental-strip-types .agents/skills/delete-comment/scripts/comments.ts delete <plan.tsv>    delete the comments a plan sorts
+  node --experimental-strip-types .agents/skills/delete-comment/scripts/comments.ts estimate [paths...]  lines shed if every comment went
 A plan line is "<file>:<line>:<column>\\t<tautology|stale|excuse|decision|keep>[\\t<note>]", as list prints the id.`;
 
 const root = join(import.meta.dirname, "..", "..", "..", "..");
@@ -55,9 +55,9 @@ function remove(source: string, doomed: Comment[]): string {
 		};
 		let before = buf.subarray(lineStart, start).toString();
 		let after = buf.subarray(end, lineEndAt()).toString();
-		if (/\{\s*$/.test(before) && /^\s*\}/.test(after)) {
-			start = lineStart + Buffer.byteLength(before.replace(/\{\s*$/, ""));
-			end += Buffer.byteLength(after.match(/^\s*\}/)![0]);
+		if (/\.[jt]sx$/.test(c.file) && before.endsWith("{") && after.startsWith("}")) {
+			start -= 1;
+			end += 1;
 			before = buf.subarray(lineStart, start).toString();
 			after = buf.subarray(end, lineEndAt()).toString();
 		}
@@ -70,7 +70,8 @@ function remove(source: string, doomed: Comment[]): string {
 			buf = Buffer.concat([buf.subarray(0, start), buf.subarray(end)]);
 		} else {
 			end += Buffer.byteLength(after) - Buffer.byteLength(after.trimStart());
-			buf = Buffer.concat([buf.subarray(0, start), buf.subarray(end)]);
+			const glue = /[\w$]$/.test(before) && /^[\w$]/.test(after.trimStart()) ? " " : "";
+			buf = Buffer.concat([buf.subarray(0, start), Buffer.from(glue), buf.subarray(end)]);
 		}
 	}
 	return buf.toString("utf8");

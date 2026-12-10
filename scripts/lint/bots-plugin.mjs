@@ -63,7 +63,8 @@ const isImportMetaUrl = (node) =>
 const propertyName = (node) =>
 	!node.computed ? node.property.name : node.property.type === "Literal" && typeof node.property.value === "string" ? node.property.value : undefined;
 
-const DIRECTIVE = /^\s*(oxlint-|eslint-|@ts-expect-error|prettier-ignore)|^\/\s*<reference /;
+const DIRECTIVE =
+	/^\s*((oxlint|eslint)-(disable|enable)|@ts-expect-error|prettier-ignore|@vitest-environment|@vite-ignore|[@#]__PURE__)|^\/\s*<reference /;
 
 export default {
 	meta: { name: "bots" },
