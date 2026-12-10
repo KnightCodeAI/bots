@@ -38,6 +38,7 @@ export interface ApiHarness {
 		idleMs?: number;
 		leaseTtlMs?: number;
 		modelUrl?: string;
+		vision?: boolean;
 		devVaultOrigins?: string[];
 		adapters?: ReadonlyMap<string, WriteAdapter>;
 		connectors?: Partial<ConnectorSettings>;
@@ -106,7 +107,7 @@ export async function openApiHarness(): Promise<ApiHarness> {
 				appOrigin: origin,
 				desktopOrigin: "app://desktop",
 				oauth: { appOrigin: origin, github: GITHUB, google: { clientId: "", clientSecret: "" }, emulateGithubUrl: github.url, ...(options.signups ? { signups: options.signups } : {}) },
-				models: { devModel: { url: options.modelUrl ?? models.url, ids: FAKE_MODELS } },
+				models: { devModel: { url: options.modelUrl ?? models.url, ids: FAKE_MODELS, ...(options.vision ? { vision: true } : {}) } },
 				storage,
 				kek,
 				devRoutes: true,
