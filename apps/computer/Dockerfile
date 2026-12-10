@@ -30,14 +30,6 @@ RUN curl -fsSL https://github.com/astral-sh/uv/releases/download/0.8.22/uv-x86_6
 	&& unzip -q /tmp/bun.zip -d /tmp && mv /tmp/bun-linux-x64-baseline/bun /usr/local/bin/bun && rm -rf /tmp/bun* \
 	&& bun build /usr/share/novnc/core/rfb.js --outfile /usr/share/novnc/core/rfb-bundle.js --format esm --minify
 # (The screen viewer loads noVNC as that one bundle: one fetch through the API instead of dozens of small modules.)
-# Coding runs: Node 24 (Ubuntu's is too old for KnightCode) and KnightCode itself, pinned and checksummed, at the paths
-# the run script looks in first (packages/core/src/runs/run-script.ts keeps the same versions). Not on PATH: only
-# runs use them.
-RUN curl -fsSL -o /tmp/node.tar.xz https://nodejs.org/dist/v24.22.1/node-v24.22.1-linux-x64.tar.xz \
-	&& echo "6c172a9ab6718f7b801fb5a7bd486af2ee5e32758086a04b84fcce2aa77095e6  /tmp/node.tar.xz" | sha256sum -c - \
-	&& mkdir -p /opt/knightcode-cloud/node && tar -xJf /tmp/node.tar.xz -C /opt/knightcode-cloud/node --strip-components=1 \
-	&& rm /tmp/node.tar.xz \
-	&& PATH=/opt/knightcode-cloud/node/bin:$PATH npm install -g --prefix /opt/knightcode-cloud/cli-0.23.10 --no-fund --no-audit @knightcodeai/cli@0.23.10
 
 COPY vendor/knightcode/packages/env/package.json /src/env/package.json
 COPY vendor/knightcode/packages/env/daemon/Cargo.toml vendor/knightcode/packages/env/daemon/Cargo.lock vendor/knightcode/packages/env/daemon/build.rs vendor/knightcode/packages/env/daemon/rust-toolchain.toml /src/env/daemon/

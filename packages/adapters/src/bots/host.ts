@@ -8,7 +8,6 @@ import { type BotActionsConfig, RUN_KEY, cardsChanged, gateContext, viewExtras }
 import { resumeAlongside, startAlongside } from "./alongside.ts";
 import { backupModels, fallBack, returnToOwnModel } from "./backup-models.ts";
 import { type BotChannelsConfig, channelInputAdmitted, deliverReplies } from "./channels.ts";
-import type { CodingStartConfig } from "./coding.ts";
 import { returnFromComputer } from "./computer-model.ts";
 import type { BotComputersConfig } from "./computers.ts";
 import { checkFinished } from "./finish-check.ts";
@@ -75,7 +74,6 @@ export interface BotHostConfig {
 	desktop?: DesktopRelay;
 	computers?: BotComputersConfig;
 	devVaultOrigins?: readonly string[];
-	coding?: CodingStartConfig;
 	searchKey?: string;
 	web?: Pick<WebAccess, "transport" | "resolve" | "fetch">;
 	meetings?: BotMeetingsConfig;

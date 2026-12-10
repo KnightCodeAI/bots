@@ -4,20 +4,15 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { type FakeSeed, PAGE_CSP, pageDocument, parse, ProtocolError, type Route, ROUTES, type RouteName, type RouteRequest } from "@bots/protocol";
-import { deleteAccountRows, markDeleted, recordSecurityEvent, revokeIntegrations } from "@bots/core/account";
+import { deleteAccountRows, markDeleted, revokeIntegrations } from "@bots/core/account";
 import {
 	addInboxItem,
 	beginPasskey,
-	codingPullRequestClosed,
-	codingRunLive,
-	codingStatus,
 	finishPasskey,
 	nudgeAppEvent,
 	publicOnlyFetch,
 	revokeBilling,
 } from "@bots/adapters";
-import { bearer, codingCredential, verifyRunToken } from "@bots/core/runs";
-import { accountCredentials } from "@bots/core/vault";
 import { stripeBillingFor } from "@bots/adapters/providers/payment-wallet/stripe";
 import { applyBilling, billingChanges, type StripeEvent, verifyStripeSignature } from "@bots/core/billing";
 import { BotError } from "@bots/core/bots";
@@ -177,7 +172,6 @@ export function createApp(dependencies: AppDependencies): Hono {
 		mountAuth(app, routes);
 		if (routes.devRoutes) mountDev(app, routes);
 		mountHooks(app, routes);
-		mountCodingRuns(app, routes, routes.sessionSecret);
 		app.get("/api/favicon/:host{[a-zA-Z0-9.-]{1,253}}", (c) => siteIcon(c, routes, c.req.param("host").toLowerCase()));
 		app.post("/api/account/delete", async (c) => {
 			const principal = await readSession(routes.database, credentials(c));
@@ -380,8 +374,6 @@ function mountHooks(app: Hono, routes: Routes): void {
 			: undefined;
 		if (!delivery) return c.json({ error: "unauthorized" }, 401);
 		if (delivery.kind === "installation") await routes.database.system("github: installation", (sql) => recordInstallation(sql, delivery));
-		if (delivery.kind === "event" && delivery.codingPull)
-			await codingPullRequestClosed(routes, delivery.codingPull).catch((error: unknown) => console.error("coding card", error));
 		return c.json({ ok: true, fired: delivery.kind === "event" ? await routes.routines.dispatch(delivery.event) : 0 });
 	});
 	app.post("/hooks/composio", async (c) => {
@@ -690,51 +682,6 @@ async function readiness({ pool, expectedMigrations }: AppDependencies): Promise
 		return { ok: false, reason: "database_unreachable" };
 	}
 	return (await migrationsAtHead(pool, expectedMigrations)) ? { ok: true } : { ok: false, reason: "migrations_pending" };
-}
-
-const CODING_STATES = new Set(["running", "pushed", "no_changes", "failed"]);
-
-function mountCodingRuns(app: Hono, deps: Routes, sessionSecret: string): void {
-	const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
-	const liveClaims = async (request: Request) => {
-		const token = bearer(request);
-		const claims = token ? await verifyRunToken(sessionSecret, token) : undefined;
-		return claims && (await codingRunLive(deps.database, claims)) ? claims : undefined;
-	};
-	app.post("/api/coding/credential", async (c) => {
-		const claims = await liveClaims(c.req.raw);
-		if (!claims) return json({ error: "unauthorized" }, 401);
-		const body = (await c.req.json().catch(() => undefined)) as { provider?: unknown } | undefined;
-		const provider = typeof body?.provider === "string" ? body.provider : "";
-		if (!claims.providers.includes(provider)) return json({ error: "forbidden" }, 403);
-		try {
-			const credential = await codingCredential(accountCredentials(deps.database, deps.kek, claims.accountId), provider);
-			await deps.database.account(claims.accountId, (sql) =>
-				recordSecurityEvent(sql, claims.accountId, { kind: "coding", text: `Handed a coding run a short-lived ${provider} sign-in`, botId: claims.botId }),
-			);
-			return json(credential);
-		} catch (error) {
-			console.error("coding credential", error);
-			return json({ error: "unavailable" }, 409);
-		}
-	});
-	app.post("/api/coding/status", async (c) => {
-		const claims = await liveClaims(c.req.raw);
-		if (!claims) return json({ error: "unauthorized" }, 401);
-		const body = (await c.req.json().catch(() => undefined)) as { state?: unknown; summary?: unknown; error?: unknown; title?: unknown } | undefined;
-		if (!body || typeof body.state !== "string" || !CODING_STATES.has(body.state)) return json({ error: "bad_request" }, 400);
-		const text = (value: unknown, max: number) => (typeof value === "string" && value ? value.slice(-max) : undefined);
-		const summary = text(body.summary, 8000);
-		const error = text(body.error, 3000);
-		const title = text(body.title, 200);
-		await codingStatus(deps.codingRoutes.config, claims, {
-			state: body.state as "running" | "pushed" | "no_changes" | "failed",
-			...(summary ? { summary } : {}),
-			...(error ? { error } : {}),
-			...(title ? { title } : {}),
-		});
-		return json({ ok: true });
-	});
 }
 
 async function webhookIgnored(database: Database, event: TriggerEvent): Promise<string | undefined> {

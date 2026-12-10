@@ -191,7 +191,7 @@ export {
 	SecurityEventSchema,
 	LocalModelServerSchema,
 	LocalModelsSchema,
-	CodingSettingsSchema,
+	GitHubSettingsSchema,
 	OnePasswordSchema,
 	type VaultItem,
 	type UsageRow,
@@ -212,7 +212,7 @@ export {
 	type SecurityEvent,
 	type LocalModelServer,
 	type LocalModels,
-	type CodingSettings,
+	type GitHubSettings,
 	type OnePassword,
 } from "./entities/billing.ts";
 export {

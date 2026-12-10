@@ -942,10 +942,10 @@
 	cursor: default;
 }
 
-.kb-coding-settings__intro {
+.kb-github-settings__intro {
 	margin: 0 0 var(--kb-space-16);
 }
-.kb-coding-settings__account {
+.kb-github-settings__account {
 	display: inline-flex;
 	align-items: center;
 	gap: var(--kb-space-6);

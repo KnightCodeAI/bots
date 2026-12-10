@@ -37,14 +37,12 @@ export function fakeContext(seed: FakeSeed = defaultSeed(), options: { clock?: F
 		computerModel: ModelRef | undefined;
 		feed: number | undefined;
 		localServers: LocalModelServer[];
-		codingModel: { provider: string; modelId: string; thinking?: string } | undefined;
 	} = {
 		counter: 0,
 		backupModels: [],
 		computerModel: undefined,
 		feed: undefined,
 		localServers: [],
-		codingModel: undefined,
 	};
 	const state: FakeSeed = structuredClone(seed);
 	for (const managerId of Object.keys(state.managed)) {
@@ -181,9 +179,7 @@ export function fakeContext(seed: FakeSeed = defaultSeed(), options: { clock?: F
 		}
 	}
 	const localModels = () => ({ servers: vars.localServers, desktopOnline: true });
-	const codingSettings = () => ({
-		...(vars.codingModel ? { model: vars.codingModel } : {}),
-		signedIn: ["anthropic"],
+	const githubSettings = () => ({
 		installUrl: "https://github.com/apps/knightcode-bots/installations/new",
 		githubLinked: true,
 		installations: [
@@ -364,7 +360,7 @@ export function fakeContext(seed: FakeSeed = defaultSeed(), options: { clock?: F
 		changed,
 		settleInbox,
 		localModels,
-		codingSettings,
+		githubSettings,
 		slug,
 		chosenModel,
 		makeBot,

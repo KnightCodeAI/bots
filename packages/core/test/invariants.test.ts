@@ -12,7 +12,6 @@ import { panelToken, readPanelToken } from "../src/connectors/mcp-apps.ts";
 import { redactSecrets } from "../src/memory/redact.ts";
 import { parseCron, nextFire } from "../src/routines/schedule.ts";
 import { webhookEventOf } from "../src/routines/webhook.ts";
-import { signRunToken, verifyRunToken } from "../src/runs/run-token.ts";
 import { authenticatorKey } from "../src/vault/authenticator.ts";
 
 function random(seed: number) {
@@ -273,17 +272,14 @@ describe("signed tokens: one kind never verifies as another under the same secre
 	const SECRET = "s".repeat(32);
 	const noDatabase = new Proxy({}, { get: () => () => Promise.reject(new Error("the signature check comes first")) });
 
-	it("holds for every pair of the four kinds", async () => {
+	it("holds for every pair of the three kinds", async () => {
 		const tokens = {
-			run: await signRunToken(SECRET, { accountId: "a", botId: "b", runId: "r", providers: [] }),
 			screen: (await issueScreenToken(SECRET, { accountId: "a", botId: "b" } as never)).token,
 			panel: await panelToken(SECRET, "a", "f".repeat(64)),
 		};
-		expect(await verifyRunToken(SECRET, tokens.run)).toBeDefined();
 		expect(await verifyScreenToken(SECRET, tokens.screen)).toBeDefined();
 		expect(await readPanelToken(SECRET, tokens.panel)).toBeDefined();
 		for (const [kind, token] of Object.entries(tokens)) {
-			if (kind !== "run") expect(await verifyRunToken(SECRET, token), kind).toBeUndefined();
 			if (kind !== "screen") expect(await verifyScreenToken(SECRET, token), kind).toBeUndefined();
 			if (kind !== "panel") expect(await readPanelToken(SECRET, token), kind).toBeUndefined();
 			expect(await verifyTicket(SECRET, noDatabase as never, token), kind).toBeUndefined();

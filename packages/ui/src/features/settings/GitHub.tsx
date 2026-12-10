@@ -1,16 +1,15 @@
-import type { CodingSettings } from "@bots/protocol";
+import type { GitHubSettings } from "@bots/protocol";
 import { Building2, ExternalLink, UserRound } from "../../primitives/icons/index.ts";
-import { ModelPicker, useModels } from "../../shared/models/ModelPicker.tsx";
 import { Button } from "../../primitives/Button.tsx";
 import { navigate } from "../../framework/routes.ts";
 import { useResource, useStore } from "../../client/store.ts";
 import { NotLoaded, SettingsCard, SettingsRow, SettingsSection } from "../../primitives/settings-parts.tsx";
 import { useEventListener, pageWindow } from "../../framework/hooks.ts";
 
-const KEY = "coding-settings";
+const KEY = "github-settings";
 
 export function AddGitHubApp() {
-	const { data } = useResource(KEY, (api) => api.getCodingSettings({}));
+	const { data } = useResource(KEY, (api) => api.getGitHubSettings({}));
 	if (!data?.installUrl) return null;
 	return (
 		<Button variant="primary" size="sm" className="kb-set-header-button" onClick={() => openInstall(data)}>
@@ -19,21 +18,19 @@ export function AddGitHubApp() {
 	);
 }
 
-const openInstall = (data: CodingSettings) =>
+const openInstall = (data: GitHubSettings) =>
 	data.installUrl && window.open(data.installUrl, "_blank", "noopener,noreferrer");
 
-export function Coding() {
+export function GitHub() {
 	const store = useStore();
-	const { data, error, reload } = useResource(KEY, (api) => api.getCodingSettings({}));
-	const models = useModels();
+	const { data, error, reload } = useResource(KEY, (api) => api.getGitHubSettings({}));
 	useEventListener(pageWindow, "focus", () => store.reload(KEY));
 	if (!data) return <NotLoaded error={error} onRetry={reload} />;
-	const usable = models.filter((model) => data.signedIn.includes(model.provider));
 	return (
 		<>
-			<p className="kb-set-section__hint kb-coding-settings__intro">
-				Bots can have KnightCode change code in your GitHub repositories. It works on the bot's computer, commits in the
-				bot's own name, and the bot opens a pull request for you to review. Your approval rules apply.
+			<p className="kb-set-section__hint kb-github-settings__intro">
+				Bots comment on pull requests and issues, and GitHub events can start their routines, in the repositories you
+				choose.
 			</p>
 			<SettingsSection
 				title="GitHub"
@@ -65,7 +62,7 @@ export function Coding() {
 									key={installation.id}
 									first={index === 0 && data.githubLinked}
 									title={
-										<span className="kb-coding-settings__account">
+										<span className="kb-github-settings__account">
 											{installation.organization ? (
 												<Building2 size={14} aria-hidden />
 											) : (
@@ -95,40 +92,6 @@ export function Coding() {
 								/>
 							)}
 						</>
-					)}
-				</SettingsCard>
-			</SettingsSection>
-			<SettingsSection
-				title="Model for coding runs"
-				hint="From a provider you signed in to, such as a Claude or ChatGPT subscription. One sign-in serves every run at once; it never leaves KnightCode Bots."
-			>
-				<SettingsCard>
-					{data.signedIn.length === 0 ? (
-						<SettingsRow
-							title="No sign-in yet"
-							hint="Sign in to a provider under AI providers. API keys are not used for coding runs."
-							control={
-								<Button variant="subtle" size="sm" onClick={() => navigate({ name: "settings", section: "providers" })}>
-									Open AI providers
-								</Button>
-							}
-						/>
-					) : (
-						<SettingsRow
-							title="Model"
-							hint={!data.model ? "Each bot's own model, when it is from a provider you signed in to." : undefined}
-							control={
-								<ModelPicker
-									label="Model for coding runs"
-									none="Each bot's own model"
-									models={usable}
-									value={data.model ?? null}
-									onChange={(model) =>
-										void store.api.setCodingModel({ model }).then((settings) => store.set(KEY, () => settings))
-									}
-								/>
-							}
-						/>
 					)}
 				</SettingsCard>
 			</SettingsSection>

@@ -182,9 +182,6 @@
 	"packages/core/src/routines/slack-trigger.ts": {
 		"bots(no-comments)": 1
 	},
-	"packages/core/src/runs/run-script.ts": {
-		"bots(no-comments)": 1
-	},
 	"packages/core/src/skills/tools.ts": {
 		"bots(no-comments)": 1
 	},
@@ -246,7 +243,7 @@
 		"bots(no-comments)": 19
 	},
 	"packages/protocol/src/entities/billing.ts": {
-		"bots(no-comments)": 27
+		"bots(no-comments)": 25
 	},
 	"packages/protocol/src/entities/bots.ts": {
 		"bots(no-comments)": 44
@@ -255,7 +252,7 @@
 		"bots(no-comments)": 39
 	},
 	"packages/protocol/src/entities/conversations.ts": {
-		"bots(no-comments)": 42
+		"bots(no-comments)": 39
 	},
 	"packages/protocol/src/entities/routines.ts": {
 		"bots(no-comments)": 22
@@ -267,7 +264,7 @@
 		"bots(no-comments)": 1
 	},
 	"packages/protocol/src/routes/account-and-bots.ts": {
-		"bots(no-comments)": 28
+		"bots(no-comments)": 27
 	},
 	"packages/protocol/src/routes/channels-and-billing.ts": {
 		"bots(no-comments)": 5

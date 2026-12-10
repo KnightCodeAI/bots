@@ -15,7 +15,7 @@ export type SettingsSection =
 	| "billing"
 	| "usage"
 	| "computer"
-	| "coding"
+	| "github"
 	| "api"
 	| "voice";
 
@@ -47,7 +47,7 @@ const SECTIONS = new Set<string>([
 	"billing",
 	"usage",
 	"computer",
-	"coding",
+	"github",
 	"api",
 	"voice",
 ]);

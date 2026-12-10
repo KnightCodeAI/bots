@@ -1,6 +1,5 @@
 import { listGroups } from "@bots/core/groups";
-import { type BotRoutinesConfig, dispatchEvent, fireRoutine, rearmBot, routinesChanged, stopCodingRun, wakeRun } from "@bots/adapters";
-import { codingClientRuns, codingRun } from "@bots/core/runs";
+import { type BotRoutinesConfig, dispatchEvent, fireRoutine, rearmBot, routinesChanged, wakeRun } from "@bots/adapters";
 import { accountAllows, runCosts } from "@bots/core/billing";
 import type { Principal } from "@bots/core/auth";
 import { accountBotIds, BotError, meta, ownedBot } from "@bots/core/bots";
@@ -196,7 +195,6 @@ export const ROUTINE_HANDLERS: Handlers = {
 			const runs = [];
 			for (const id of ids) {
 				runs.push(...(await botRuns(sql, principal.accountId, id, filter.routineId)));
-				if (!filter.routineId) runs.push(...(await codingClientRuns(sql, id)));
 			}
 			return {
 				runs: runs
@@ -205,14 +203,6 @@ export const ROUTINE_HANDLERS: Handlers = {
 			};
 		}),
 	stopRun: async (deps, principal, { id }) => {
-		const coding = await inAccount(deps, principal, async (sql) => {
-			const found = await codingRun(sql, id);
-			return found && (await codingClientRuns(sql, found.botId)).find((candidate) => candidate.id === id);
-		});
-		if (coding) {
-			if (coding.status === "running") await stopCodingRun(deps.codingRoutes.config, principal.accountId, id);
-			return { ...coding, status: "stopped" as const, endedAt: Date.now() };
-		}
 		const run = await inAccount(deps, principal, async (sql) => {
 			const { rows } = await sql.query<{ bot_id: string; routine_id: string }>("SELECT bot_id, routine_id FROM routine_runs WHERE id = $1", [id]);
 			if (!rows[0]) throw notFound(`run ${id}`);
