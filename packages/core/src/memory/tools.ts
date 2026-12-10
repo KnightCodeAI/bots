@@ -27,6 +27,7 @@ export const SITE_NOTE_MAX = 1500;
 
 const PAST_NOTES_SHOWN = 20;
 const PAST_NOTES_MAX = 8000;
+const PAST_NOTE_MAX = 1500;
 
 const isoDay = (at: number) => new Date(at).toISOString().slice(0, 10);
 
@@ -37,7 +38,8 @@ export function pastNotesText(found: StoredNote[]): string {
 			note.letGo?.reason === "contradicted"
 				? `replaced by a newer note on ${isoDay(note.letGo.at)}`
 				: `ended ${note.endsOn ?? isoDay(note.letGo?.at ?? note.updatedAt)}`;
-		const entry = `- ${note.name} (${when}): ${note.description}\n  ${note.body.replace(/\s*\n\s*/g, " ")}`;
+		const full = `- ${note.name} (${when}): ${note.description}\n  ${note.body.replace(/\s*\n\s*/g, " ")}`;
+		const entry = full.length > PAST_NOTE_MAX ? `${full.slice(0, PAST_NOTE_MAX - 1)}…` : full;
 		if (lines.join("\n").length + entry.length > PAST_NOTES_MAX) {
 			lines.push("(more not shown; pass a narrower query)");
 			break;
