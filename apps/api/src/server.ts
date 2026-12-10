@@ -4,7 +4,6 @@ import { serve } from "@hono/node-server";
 import {
 	type BotActionsConfig,
 	type BotComputersConfig,
-	type BotPaymentsConfig,
 	type CodingStartConfig,
 	botComputer,
 	computerProviders,
@@ -124,7 +123,6 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		},
 	};
 	const connectors: ConnectorsConfig = { ...connectorConfig, database, storage: composition.storage };
-	const payments: BotPaymentsConfig = { ...composition.payments, appOrigin: composition.appOrigin };
 	const desktop = createDesktopRelay(pool, composition.fanout);
 	const computers: BotComputersConfig = {
 		pool,
@@ -153,7 +151,6 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		appOrigin: composition.appOrigin,
 		mailDomain: composition.channels.mailDomain,
 	};
-	const finance = composition.payments.bank ? { database, kek: composition.kek, bank: composition.payments.bank } : undefined;
 	nudges = { pool, database, models: composition.models, kek: composition.kek, jobs: composition.jobs, runner: () => runnerRef!, connectors, ...push, ...(options.observations ? { observations: options.observations } : {}) };
 	const actions: BotActionsConfig = {
 		pool,
@@ -168,7 +165,6 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		...(composition.events.githubApp ? { githubApp: composition.events.githubApp } : {}),
 		...(composition.adapters ? { adapters: composition.adapters } : {}),
 		...push,
-		payments,
 		devVaultOrigins: composition.devVaultOrigins,
 		coding,
 		...(composition.meetings ? { meetings: composition.meetings } : {}),
@@ -210,7 +206,6 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		...(composition.events.githubApp ? { githubApp: composition.events.githubApp } : {}),
 		...(composition.adapters ? { adapters: composition.adapters } : {}),
 		...push,
-		payments,
 		computers,
 		devVaultOrigins: composition.devVaultOrigins,
 		coding,
@@ -348,7 +343,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 			},
 			desktop,
 			codingRoutes: { config: coding },
-			billingRoutes: { payments, ...(finance ? { finance } : {}), appOrigin: composition.appOrigin, jobs: composition.jobs },
+			billingRoutes: { stripe: composition.stripe, appOrigin: composition.appOrigin, jobs: composition.jobs },
 			routines: {
 				dispatch: (event, perAccount) => dispatchEvent(routines, event, perAccount),
 				slackNames: (event) => async (accountId) => {

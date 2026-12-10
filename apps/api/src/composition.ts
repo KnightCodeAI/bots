@@ -10,9 +10,7 @@ import {
 	UNBOUND_LOGIN_WARNING,
 } from "@bots/db";
 import { openJobAdder, type JobAdder } from "@bots/adapters/providers/jobs/graphile";
-import { plaidFrom } from "@bots/adapters/providers/finance/plaid";
 import { type StripeSettings, stripeSettingsFrom } from "@bots/adapters/providers/payment-wallet/stripe";
-import type { BankData } from "@bots/core/payments";
 import {
 	type ChannelSettings,
 	channelSettingsFrom,
@@ -56,7 +54,7 @@ export interface ApiComposition {
 	push?: PushKeys;
 	computers: ComputerSettings;
 	computerProvider?: (computer: string) => ComputerProvider;
-	payments: { stripe: StripeSettings; bank?: BankData };
+	stripe: StripeSettings;
 	devRoutes: boolean;
 	devVaultOrigins: readonly string[];
 	webRoot?: string;
@@ -95,7 +93,7 @@ export async function composeApi(env: Readonly<Record<string, string | undefined
 		events: eventSettingsFrom(env),
 		...(pushKeysFrom(env) ? { push: pushKeysFrom(env)! } : {}),
 		computers: computerSettingsFrom(env),
-		payments: { stripe: stripeSettingsFrom(env), ...(plaidFrom(env) ? { bank: plaidFrom(env)! } : {}) },
+		stripe: stripeSettingsFrom(env),
 		models: modelsConfigFrom(env),
 		storage,
 		kek,

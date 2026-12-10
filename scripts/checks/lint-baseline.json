@@ -167,9 +167,6 @@
 	"packages/core/src/memory/redact.ts": {
 		"bots(no-comments)": 1
 	},
-	"packages/core/src/payments/finance.ts": {
-		"bots(no-comments)": 1
-	},
 	"packages/core/src/routines/app-events.ts": {
 		"bots(no-comments)": 2
 	},

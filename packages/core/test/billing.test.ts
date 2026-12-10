@@ -3,7 +3,7 @@ import { base64url } from "../src/auth/util.ts";
 import { computerHoursCredits, creditsForPayment, PLAN, planAllows } from "../src/billing/plans.ts";
 import { planCovered, usageByModel } from "../src/billing/usage.ts";
 import { billingChanges, type StripeEvent } from "../src/billing/webhooks.ts";
-import { challengeMatches, spendChallenge } from "../src/payments/spend.ts";
+import { challengeMatches, passkeyChallenge } from "../src/auth/passkey-challenge.ts";
 
 const event = (type: string, object: Record<string, unknown>, created?: number): StripeEvent => ({
 	id: `evt_${crypto.randomUUID()}`,
@@ -153,7 +153,7 @@ it("refuses a passkey assertion made for a different approval, or one it cannot 
 		id: "pk-1",
 		response: {
 			clientDataJSON: base64url(
-				new TextEncoder().encode(JSON.stringify({ type: "webauthn.get", challenge: spendChallenge(digest) })),
+				new TextEncoder().encode(JSON.stringify({ type: "webauthn.get", challenge: passkeyChallenge(digest) })),
 			),
 		},
 	});

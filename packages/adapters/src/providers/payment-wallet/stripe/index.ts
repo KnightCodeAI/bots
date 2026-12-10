@@ -1,5 +1,4 @@
 import { MIN_TOP_UP_CENTS, PLAN } from "@bots/core/billing";
-import { CardsUnavailable, type PaymentCredential, type PaymentsProvider, type Purchase } from "@bots/core/payments";
 
 export interface StripeSettings {
 	secretKey?: string;
@@ -7,14 +6,12 @@ export interface StripeSettings {
 	planPrice?: string;
 	topUpProduct?: string;
 	webhookSecret?: string;
-	paymentsCountries?: string;
-	testPayments?: boolean;
 }
 
 export function stripeSettingsFrom(env: Readonly<Record<string, string | undefined>>): StripeSettings {
 	const value = (name: string) => env[name]?.trim() || undefined;
 	const settings: StripeSettings = {};
-	const set = (key: keyof Omit<StripeSettings, "testPayments">, name: string) => {
+	const set = (key: keyof StripeSettings, name: string) => {
 		const found = value(name);
 		if (found) settings[key] = found;
 	};
@@ -23,8 +20,6 @@ export function stripeSettingsFrom(env: Readonly<Record<string, string | undefin
 	set("planPrice", "STRIPE_PLAN_PRICE");
 	set("topUpProduct", "STRIPE_TOPUP_PRODUCT");
 	set("webhookSecret", "STRIPE_WEBHOOK_SECRET");
-	set("paymentsCountries", "PAYMENTS_COUNTRIES");
-	if (env.BOTS_DEV_SEED === "1" && env.BOTS_DEV_PAYMENTS === "test") settings.testPayments = true;
 	return settings;
 }
 
@@ -36,13 +31,6 @@ export function stripeBillingFor(settings: StripeSettings): StripeBilling | unde
 				...(settings.planPrice ? { planPrice: settings.planPrice } : {}),
 				...(settings.topUpProduct ? { topUpProduct: settings.topUpProduct } : {}),
 			})
-		: undefined;
-}
-
-export function paymentsProviderFor(settings: StripeSettings): PaymentsProvider | undefined {
-	if (settings.testPayments) return new TestModePayments();
-	return settings.secretKey
-		? new StripeLinkProvider({ secretKey: settings.secretKey, ...(settings.apiUrl ? { apiUrl: settings.apiUrl } : {}) })
 		: undefined;
 }
 
@@ -145,71 +133,5 @@ export class StripeBilling {
 		const transaction = intent.latest_charge?.balance_transaction;
 		if (typeof transaction?.fee !== "number") throw new Error("Stripe reported no fee for this payment yet");
 		return Math.round(transaction.fee / (transaction.exchange_rate || 1));
-	}
-}
-
-export class StripeLinkProvider implements PaymentsProvider {
-	readonly #key: string;
-	readonly #base: string;
-
-	constructor(input: { secretKey: string; apiUrl?: string }) {
-		this.#key = input.secretKey;
-		this.#base = (input.apiUrl ?? "https://api.stripe.com").replace(/\/$/, "");
-	}
-
-	async #post<T>(path: string, form: Record<string, string>): Promise<T> {
-		const response = await fetch(`${this.#base}${path}`, {
-			method: "POST",
-			headers: { authorization: `Bearer ${this.#key}`, "content-type": "application/x-www-form-urlencoded" },
-			body: new URLSearchParams(form),
-		});
-		if (!response.ok) throw new Error(`Stripe answered ${response.status}`);
-		return (await response.json()) as T;
-	}
-
-	async linkWallet(input: { accountId: string; returnUrl: string }) {
-		const customer = await this.#post<{ id: string }>("/v1/customers", { "metadata[account]": input.accountId });
-		const session = await this.#post<{ url: string }>("/v1/checkout/sessions", {
-			mode: "setup",
-			customer: customer.id,
-			currency: "usd",
-			"metadata[account]": input.accountId,
-			success_url: input.returnUrl,
-			cancel_url: input.returnUrl,
-		});
-		return { url: session.url, customerId: customer.id };
-	}
-
-	async requestCredential(
-		_input: Purchase & { customerId: string; acceptsSharedTokens: boolean },
-	): Promise<{ id: string }> {
-		throw new CardsUnavailable();
-	}
-
-	async revealCredential(_input: { customerId: string; id: string; limitedTo: Purchase }): Promise<PaymentCredential> {
-		throw new CardsUnavailable();
-	}
-}
-
-export class TestModePayments implements PaymentsProvider {
-	async linkWallet(input: { accountId: string; returnUrl: string }) {
-		return { url: `${input.returnUrl}?wallet=linked`, customerId: `cus_test_${input.accountId}` };
-	}
-
-	async requestCredential(
-		_input: Purchase & { customerId: string; acceptsSharedTokens: boolean },
-	): Promise<{ id: string }> {
-		return { id: `tc_${crypto.randomUUID()}` };
-	}
-
-	async revealCredential(input: { customerId: string; id: string; limitedTo: Purchase }): Promise<PaymentCredential> {
-		return {
-			kind: "card",
-			number: "4242424242424242",
-			expMonth: 12,
-			expYear: new Date().getUTCFullYear() + 2,
-			cvc: "123",
-			limitedTo: input.limitedTo,
-		};
 	}
 }

@@ -48,7 +48,6 @@ export interface GateContext {
 	done?(intent: ActionIntent): Promise<void>;
 	queueDelivery?(actionId: string): Promise<void>;
 	settled?(actionId: string): Promise<void>;
-	verifySpend?(digest: string, assertion: unknown): Promise<boolean>;
 }
 
 const POLICY_VERSION = 1;
@@ -272,7 +271,6 @@ export async function answerApproval(
 	context: GateContext,
 	approvalId: string,
 	decision: "allow" | "deny",
-	passkey?: unknown,
 ): Promise<ConsumeResult> {
 	const { database, accountId } = context;
 	const found = await database.account(accountId, async (sql) => {
@@ -285,7 +283,7 @@ export async function answerApproval(
 		await database.account(accountId, (sql) => denyApproval(sql, approvalId));
 		return "revoked";
 	}
-	if (found.record.intent.spend && !(await context.verifySpend?.(found.approval.digest, passkey))) return "revoked";
+	if (found.record.intent.spend) return "revoked";
 	const digest = await digestOf(found.record.intent);
 	const result = await database.account(accountId, async (sql) => {
 		const consumed = await consumeApproval(sql, approvalId, digest, POLICY_VERSION);
@@ -312,7 +310,6 @@ export async function answerClientApproval(
 	context: GateContext,
 	approvalId: string,
 	decision: "allow" | "always" | "deny",
-	passkey?: unknown,
 ): Promise<{ result: ConsumeResult | "full"; approval: Approval }> {
 	if (decision === "always") {
 		const full = await context.database.account(context.accountId, async (sql) => {
@@ -323,7 +320,7 @@ export async function answerClientApproval(
 		});
 		if (full) return { result: "full", approval: clientApproval(full) };
 	}
-	const result = await answerApproval(context, approvalId, decision === "deny" ? "deny" : "allow", passkey);
+	const result = await answerApproval(context, approvalId, decision === "deny" ? "deny" : "allow");
 	return context.database.account(context.accountId, async (sql) => {
 		const approval = (await getApproval(sql, approvalId))!;
 		if (

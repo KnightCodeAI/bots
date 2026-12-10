@@ -7,7 +7,7 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, openApiHarness } from "./support/api-harness.ts";
 import { testPasskey } from "./support/passkey.ts";
-import { spendChallenge } from "@bots/core/payments";
+import { passkeyChallenge } from "@bots/core/auth";
 
 describe.skipIf(!testServerUrl)("recipes and exports", () => {
 	let harness: ApiHarness;
@@ -211,9 +211,9 @@ describe.skipIf(!testServerUrl)("recipes and exports", () => {
 		expect((await client.post("/api/account/export", {})).status).toBe(403);
 		const { challenge } = (await (await client.post("/api/account/export/challenge", {})).json()) as { challenge: string };
 		expect(challenge).toMatch(/^export:/);
-		expect((await client.post("/api/account/export", { passkey: await passkey.assert(spendChallenge(challenge), "https://phish.example") })).status).toBe(403);
+		expect((await client.post("/api/account/export", { passkey: await passkey.assert(passkeyChallenge(challenge), "https://phish.example") })).status).toBe(403);
 		const fresh = ((await (await client.post("/api/account/export/challenge", {})).json()) as { challenge: string }).challenge;
-		const assertion = await passkey.assert(spendChallenge(fresh), harness.origin);
+		const assertion = await passkey.assert(passkeyChallenge(fresh), harness.origin);
 		const done = await client.post("/api/account/export", { passkey: assertion });
 		expect(done.status).toBe(200);
 		expect(((await done.json()) as { fileId: string }).fileId).toBeTruthy();

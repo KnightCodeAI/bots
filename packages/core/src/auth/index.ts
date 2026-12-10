@@ -49,3 +49,4 @@ export {
 	sameSignature,
 	sha256,
 } from "./util.ts";
+export { challengeMatches, passkeyChallenge } from "./passkey-challenge.ts";

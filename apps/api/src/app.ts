@@ -452,7 +452,7 @@ function mountHooks(app: Hono, routes: Routes): void {
 	});
 	app.post("/hooks/stripe", async (c) => {
 		const body = await c.req.text();
-		const { stripe } = routes.billingRoutes.payments;
+		const { stripe } = routes.billingRoutes;
 		if (!stripe.webhookSecret || !(await verifyStripeSignature(stripe.webhookSecret, c.req.header("stripe-signature") ?? null, body)))
 			return c.json({ error: "unauthorized" }, 401);
 		const billing = stripeBillingFor(stripe);
@@ -573,7 +573,7 @@ async function deleteEverything(routes: Routes, accountId: string) {
 	await routes.database.system("delete: tombstone", (sql) => markDeleted(sql, accountId));
 	await routes.stopBots(accountId);
 	const composio = await revokeIntegrations(routes.database, routes.integration, accountId);
-	const billing = await revokeBilling(routes.database, routes.billingRoutes.payments, routes.billingRoutes.finance, accountId);
+	const billing = await revokeBilling(routes.database, routes.billingRoutes.stripe, accountId);
 	const computers = await routes.database.account(accountId, async (sql) =>
 		(await sql.query<{ computer: string }>("SELECT DISTINCT computer FROM computer_meta")).rows.map((row) => row.computer),
 	);

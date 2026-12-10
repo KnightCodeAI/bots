@@ -45,7 +45,7 @@ export interface ApiHarness {
 		channels?: Partial<ChannelSettings>;
 		events?: EventSettings;
 		push?: PushKeys;
-		payments?: ApiComposition["payments"];
+		stripe?: ApiComposition["stripe"];
 		computerProvider?: ApiComposition["computerProvider"];
 		signups?: Signups;
 		meetings?: ApiComposition["meetings"];
@@ -118,7 +118,7 @@ export async function openApiHarness(): Promise<ApiHarness> {
 				events: options.events ?? {},
 				...(options.meetings ? { meetings: options.meetings } : {}),
 				...(options.push ? { push: options.push } : {}),
-				payments: options.payments ?? { stripe: {} },
+				stripe: options.stripe ?? {},
 				computers: { provider: "e2b", e2b: { template: "knightcode-computer" } },
 				...(options.computerProvider ? { computerProvider: options.computerProvider } : {}),
 				async close() {

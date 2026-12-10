@@ -44,7 +44,6 @@ export function hostContext(pool: pg.Pool, config: BotHostConfig) {
 		harnessOf: (botId) => config.runner().held(botId)?.harness,
 		...(config.githubApp ? { githubApp: config.githubApp } : {}),
 		...(config.push ? { push: config.push } : {}),
-		...(config.payments ? { payments: config.payments } : {}),
 		...(config.devVaultOrigins ? { devVaultOrigins: config.devVaultOrigins } : {}),
 		...(config.coding ? { coding: config.coding } : {}),
 		...(config.meetings ? { meetings: config.meetings } : {}),

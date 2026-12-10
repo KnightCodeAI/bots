@@ -6,7 +6,6 @@ export interface JobPayloads {
 	"connector-revoke": { accountId: string };
 	"app-triggers": { accountId: string };
 	"push-flush": { accountId: string };
-	"bank-renewal": { accountId: string };
 	"computer-alarm": { computer: string };
 	nudges: { botId: string; accountId: string };
 }
@@ -21,7 +20,6 @@ export const JOB_NAMES = Object.keys({
 	"connector-revoke": true,
 	"app-triggers": true,
 	"push-flush": true,
-	"bank-renewal": true,
 	"computer-alarm": true,
 	nudges: true,
 } satisfies Record<JobName, true>) as JobName[];
@@ -32,7 +30,6 @@ export const jobKeys = {
 	connectorRevoke: (accountId: string) => `connector-revoke:${accountId}`,
 	appTriggers: (accountId: string) => `app-triggers:${accountId}`,
 	pushFlush: (accountId: string) => `push-flush:${accountId}`,
-	bankRenewal: (accountId: string) => `bank-renewal:${accountId}`,
 	computerAlarm: (computer: string) => `computer-alarm:${computer}`,
 	nudges: (botId: string) => `nudges:${botId}`,
 };

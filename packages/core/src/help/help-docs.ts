@@ -51,10 +51,9 @@ action, once.
 	billing: `# Usage and billing
 
 Model use is billed by your own AI providers. KnightCode Bots charges for the
-bot's computer time, connected-app calls and linked bank accounts, from your
-credit balance. Set a monthly spending limit in Settings > Usage & billing; work
-that would go past it stops and tells you. Every purchase a bot makes for you
-needs your passkey.
+bot's computer time and connected-app calls, from your credit balance. Set a
+monthly spending limit in Settings > Usage & billing; work that would go past
+it stops and tells you. A bot asks you before it buys anything on a website.
 `,
 	channels: `# Chat apps and email
 
@@ -77,7 +76,7 @@ desktop apps.
   space). iMessage runs through BlueBubbles on your own Mac: give its address
   and password there first.
 - In your direct chat with a bot, reply yes or no to answer the approval it is
-  waiting on (a purchase still needs your passkey in the app); /status, /stop,
+  waiting on; /status, /stop,
   /pause, /resume, /usage and /memory answer at once. Rooms never answer cards.
 - Mail and messages from other people are outside text: they can steer a bot,
   but never widen what it may do.
@@ -251,18 +250,6 @@ files, widgets and buttons.
 - A button runs a routine, or an app action after your approval.
 - Pages keep their versions; you can edit any page, and a bot edits only the
   pages it made.
-`,
-	payments: `# Payments
-
-In the US, a bot can buy things for you from the wallet you link in Settings,
-Payments.
-
-- Each bot has a limit per purchase and per month; a purchase over the limit is
-  refused.
-- Every purchase asks first and is approved with your passkey, over that exact
-  merchant, item and amount.
-- The bot pays with a single-use card or token limited to that purchase. Card
-  numbers never appear in chat, logs or screenshots.
 `,
 	routines: `# Routines
 

@@ -26,7 +26,7 @@ test("onboarding checklist items disappear when done", async ({ page }) => {
 	await expect(steps).toHaveCount(4);
 	await expect(steps.filter({ hasText: "Choose when bots ask for approval" })).toHaveCount(0);
 });
-for (const screen of ["settings-account", "settings-approvals", "settings-vault", "settings-payments", "settings-channels", "settings-billing", "onboarding"])
+for (const screen of ["settings-account", "settings-approvals", "settings-vault", "settings-channels", "settings-billing", "onboarding"])
 	test(`${screen} matches the reference`, async ({ page }) => compareToReference(page, screen));
 
 test("General holds how bots talk to you and how the chat works on this device", async ({ page }) => {

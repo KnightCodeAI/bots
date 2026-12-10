@@ -2,7 +2,6 @@ import {
 	type BotActionsConfig,
 	type BotRoutinesConfig,
 	type BotRunner,
-	armBankRenewal,
 	checkCoding,
 	checkStuck,
 	type BotComputersConfig,
@@ -20,7 +19,6 @@ import { getAction } from "@bots/core/actions";
 import { deliverAction } from "@bots/core/approvals";
 import { type AccountConnectors, indexPlugins, REVOKE_RETRY_MS } from "@bots/core/connectors";
 import { isDeleted } from "@bots/core/auth";
-import { type FinanceConfig, renewBankLinks } from "@bots/core/payments";
 import { jobKeys } from "@bots/ports";
 
 export const CRONTAB = "17 4 * * * plugin-index";
@@ -40,7 +38,6 @@ export function jobHandlers(
 	actions?: BotActionsConfig,
 	connectors?: ConnectorJobs,
 	routines?: BotRoutinesConfig,
-	finance?: FinanceConfig,
 	computers?: BotComputersConfig,
 	nudges?: BotNudgesConfig,
 ): JobHandlers {
@@ -88,12 +85,6 @@ export function jobHandlers(
 			if (!actions) throw new Error("push-flush needs the actions configuration");
 			await flushPushes(actions, accountId);
 			record.ran("push-flush");
-		},
-		"bank-renewal": async ({ accountId }) => {
-			if (!actions || !finance) throw new Error("bank-renewal needs bank data");
-			if (await actions.database.system("bank renewal: deleted?", (sql) => isDeleted(sql, accountId))) return record.ran("bank-renewal");
-			await armBankRenewal(finance, actions.jobs, accountId, await renewBankLinks(finance, accountId));
-			record.ran("bank-renewal");
 		},
 		nudges: async ({ botId, accountId }) => {
 			if (!nudges) throw new Error("nudges needs the preparation configuration");

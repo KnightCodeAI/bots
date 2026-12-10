@@ -14,7 +14,6 @@ export const TRUSTED_TOOLS: ReadonlySet<string> = new Set([
 	"delete_skill",
 	"edit",
 	"edit_bot_profile",
-	"fill_card",
 	"forget_note",
 	"forget_secret",
 	"generate_image",
