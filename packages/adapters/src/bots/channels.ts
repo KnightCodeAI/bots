@@ -42,7 +42,7 @@ import { usageRows } from "@bots/core/billing";
 import type { Database } from "@bots/ports";
 import type pg from "pg";
 import type { BotRunner, RunningBot } from "../runs/runner.ts";
-import { type BotInput, wakeBot, wakeRun } from "../runs/wake.ts";
+import { type BotInput, RECALL_TEXT_MAX, wakeBot, wakeRun } from "../runs/wake.ts";
 import { replyWithCharts } from "../channels/charts.ts";
 import { markFromOthers, ownerSpoke } from "./actions.ts";
 import { setPaused } from "./pause.ts";
@@ -157,6 +157,7 @@ export async function channelToBot(
 	const text = channelInputText(link, said, options.outside, rules);
 	await wakeRun(pool, runner, accountId, botId, {
 		requestId,
+		...(said.text.trim() ? { recall: said.text.slice(0, RECALL_TEXT_MAX) } : {}),
 		content:
 			!kept.length || options.outside
 				? text
