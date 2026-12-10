@@ -1,8 +1,8 @@
 import type { Sql } from "@bots/ports";
 
-export type MeteredKind = "computer" | "composio" | "bank";
+export type MeteredKind = "computer" | "composio";
 
-export const COST_TABLE = { dated: "2026-11-02", computer: 2, composio: 1, bank: 50 } as const;
+export const COST_TABLE = { dated: "2026-11-02", computer: 2, composio: 1 } as const;
 
 export const unitCost = (kind: MeteredKind): number => COST_TABLE[kind];
 

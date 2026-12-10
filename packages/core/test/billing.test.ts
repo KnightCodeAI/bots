@@ -119,7 +119,6 @@ it("a lapsed plan still signs in, shows history and exports, but runs no routine
 	for (const feature of ["sign_in", "history", "export"] as const) expect(planAllows("lapsed", feature)).toBe(true);
 	expect(planAllows("lapsed", "routines")).toBe(false);
 	expect(planAllows("lapsed", "computer")).toBe(false);
-	expect(planAllows("trialing", "bank")).toBe(false);
 	expect(planAllows("trialing", "composio_overage")).toBe(false);
 	expect(planAllows("none", "routines")).toBe(true);
 });

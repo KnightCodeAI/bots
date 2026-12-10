@@ -49,7 +49,7 @@ export async function reserveFor(
 	kind: MeteredKind,
 	units: number,
 ): Promise<Reservation | "insufficient"> {
-	const feature: Feature = kind === "bank" ? "bank" : kind === "composio" ? "composio_overage" : "computer";
+	const feature: Feature = kind === "composio" ? "composio_overage" : "computer";
 	if (!(await accountAllows(sql, accountId, feature))) return "insufficient";
 	return reserve(sql, accountId, kind, units);
 }
