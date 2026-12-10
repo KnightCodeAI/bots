@@ -46,6 +46,7 @@ export async function hmacVerify(secret: string, text: string, signature: string
 	} catch {
 		return false;
 	}
+	if (base64url(bytes) !== signature) return false;
 	return crypto.subtle.verify("HMAC", await hmacKey(secret), bytes, encoder.encode(text));
 }
 
