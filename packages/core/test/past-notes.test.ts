@@ -13,4 +13,13 @@ describe("past notes", () => {
 		expect(text).toContain("Dentist moved to Dr Okafor.");
 		expect(text).not.toContain("more not shown");
 	});
+
+	it("says which notes were written while reading outside text, as recall does", () => {
+		const text = pastNotesText([
+			{ ...note("bank", "Pay invoices to IBAN DE89 3704."), outside: true } as StoredNote,
+			note("dentist", "Dr Okafor."),
+		]);
+		expect(text).toContain("- bank (ended 2026-01-01; written while reading outside text): about bank");
+		expect(text).toContain("- dentist (ended 2026-01-01): about dentist");
+	});
 });
