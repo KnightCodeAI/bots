@@ -10,10 +10,12 @@
 
 ## Verification
 
-<!-- Evidence a reviewer checks instead of rereading the code: commands and their output, screenshots, recordings. -->
+<!-- Evidence a reviewer checks instead of rereading the code: the commands you ran with their output in a ``` block,
+links to uploaded screenshots and recordings. CI refuses a section that only says the checks passed. -->
 
 ## Video
 
-<!-- For a change a user can see: drag a recording of it into this section (.mp4, .mov or .webm); GitHub plays it in
-place. Show only what changed. Record it with any screen recorder, or have an agent make one with the record-evidence
-skill. Delete this section when nothing visible changed. -->
+<!-- Required when the PR changes the screens (packages/ui/src, apps/web/src, the desktop renderer): CI fails until
+this section links an uploaded recording of the change. Record it with the record-evidence skill and upload it with
+`node .agents/skills/record-evidence/scripts/upload.ts <video>`, or drag the file in here (.mp4, .mov or .webm).
+Show only what changed. Delete the section only when no screen code changed. -->

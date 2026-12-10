@@ -10,14 +10,13 @@ const ATTRIBUTION = [
 	new RegExp(`(generated|written) (with|by|using) \\W*\\[?(${AGENTS}|an? ai)\\b`, "i"),
 	/\u{1F916}/u,
 ];
-const VERIFICATION_MIN = 40;
 const SUBJECT = /^(feat|fix|docs|refactor|chore|test)\(bots\): \S/;
 const GENERATED_SUBJECT = /^(Merge |Revert ")/;
 const AUTOSQUASH_SUBJECT = /^(fixup|squash|amend)! /;
 /** Below this line git appends the diff of `git commit -v`; it is not part of the message. */
 const SCISSORS = /^# -+ >8 -+$/m;
 
-type Source = { label: string; text: string; subject: boolean; autosquash?: boolean; body?: boolean };
+type Source = { label: string; text: string; subject: boolean; autosquash?: boolean };
 
 const args = process.argv.slice(2);
 const sources: Source[] = [];
@@ -28,7 +27,7 @@ if (args[0] === "--range") {
 		if (sha) sources.push({ label: `commit ${sha.slice(0, 10)}`, text: body ?? "", subject: true });
 	}
 } else if (args[0] === "--body-env") {
-	sources.push({ label: "PR description", text: process.env[args[1]] ?? "", subject: false, body: true });
+	sources.push({ label: "PR description", text: process.env[args[1]] ?? "", subject: false });
 } else if (args[0] === "--title-env") {
 	sources.push({ label: "PR title", text: process.env[args[1]] ?? "", subject: true });
 } else if (args[0]) {
@@ -41,19 +40,7 @@ if (args[0] === "--range") {
 }
 
 const failures: string[] = [];
-for (const { label, text, subject, autosquash, body } of sources) {
-	if (body) {
-		const section =
-			text
-				.replace(/\r\n/g, "\n")
-				.split(/^## Verification[ \t]*$/m)[1]
-				?.split(/^## /m)[0] ?? "";
-		const evidence = section.replace(/<!--[\s\S]*?-->/g, "").trim();
-		if (evidence.length < VERIFICATION_MIN)
-			failures.push(
-				`${label}: \`## Verification\` must hold the evidence a reviewer checks (commands and their output, screenshots, recordings); it has ${evidence ? `only "${evidence}"` : "nothing"}.`,
-			);
-	}
+for (const { label, text, subject, autosquash } of sources) {
 	for (const line of text.split("\n"))
 		if (ATTRIBUTION.some((pattern) => pattern.test(line)))
 			failures.push(

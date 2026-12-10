@@ -63,8 +63,9 @@ Save proof under `.verify/evidence/<feature>/` (ignored by git):
   `node .agents/skills/verify-bots/scripts/drive.ts snapshot --within main --out .verify/evidence/chat/replied.aria.txt`
 
 Capture the action and the resulting state, not only the final screen. Drive the user's path (the composer, the
-button), never internal setters. Put the screenshots in the PR's `Verification` section. For a
-change a user can see, also record the journey: the `record-evidence` skill.
+button), never internal setters. A reviewer cannot open your `.verify/`: upload the screenshots and link them in
+the PR's `Verification` section. For a change a user can see, also record the journey and upload the video: the
+`record-evidence` skill (CI refuses a screen change without one).
 
 ## Cleanup
 

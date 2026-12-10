@@ -39,15 +39,10 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: Check commit subjects, the PR title and description
+      - name: Check commit subjects
         env:
           RANGE: ${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}
-          PR_TITLE: ${{ github.event.pull_request.title }}
-          PR_BODY: ${{ github.event.pull_request.body }}
-        run: |
-          node --experimental-strip-types scripts/checks/commit-message.ts --range "$RANGE"
-          node --experimental-strip-types scripts/checks/commit-message.ts --title-env PR_TITLE
-          node --experimental-strip-types scripts/checks/commit-message.ts --body-env PR_BODY
+        run: node --experimental-strip-types scripts/checks/commit-message.ts --range "$RANGE"
 
       - name: Check that migrations on main are unchanged
         env:
@@ -95,6 +90,8 @@ jobs:
         run: |
           bun run check:verification-docs
           bun run check:agent-context
+          bun run check:pr-description
+          bun run check:pr-description
 
       - name: Lint
         run: bun run lint
@@ -316,6 +313,7 @@ jobs:
           bun run check:skills
           bun run check:verification-docs
           bun run check:agent-context
+          bun run check:pr-description
           bun run lint
           bun run check-types
 

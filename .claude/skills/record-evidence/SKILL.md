@@ -39,7 +39,16 @@ ffmpeg -i .verify/evidence/pr/journey.webm -vf "fps=1.5,scale=480:-1,tile=4x2" -
 Every frame should show the change as a user sees it. Dark or blank frames mean the driver reached a browser it did
 not start: `stop`, then record again.
 
-## Hand it over
+## Upload it, every time
 
-GitHub plays a `.webm`, `.mp4` or `.mov` dragged into a PR description, but only a person can upload one there. Give
-the person the video's absolute path and ask them to drag it into the PR's `## Video` section.
+A PR that changes the screens (`packages/ui/src`, `apps/web/src`, the desktop renderer) fails CI until its `## Video`
+section links an uploaded recording (`scripts/checks/pr-description.ts`). A path on your machine does not count: the
+reviewer cannot open it. Upload the video, and any screenshot the Verification section cites:
+
+```sh
+node .agents/skills/record-evidence/scripts/upload.ts .verify/evidence/pr/journey.webm .verify/evidence/pr/done.png
+```
+
+It puts each file on the repository's `evidence` pre-release, named after the branch, and prints a Markdown link per
+file. Paste the video link under `## Video` and the image links under `## Verification`. A person can instead drag
+the file into the section on GitHub, which also plays it in place.

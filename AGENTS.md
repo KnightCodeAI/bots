@@ -90,7 +90,8 @@ below. A rule enforced by nothing that is broken again is moved up a level in th
 | A lockfile change to external packages is reviewed | `scripts/check-lockfile-commit.ts` (pre-commit) |
 | `.claude/skills` matches `.agents/skills` | `bun run check:skills` (CI) |
 | No new oxlint findings: correctness rules, no `any`, no comments (decisions in `docs/adr`; `/delete-comment`) | `bun run lint` (CI, pre-commit); `.oxlintrc.json`, baseline in `scripts/checks/lint-baseline.json` |
-| No AI attribution in commits or PRs; subjects and PR titles read `type(bots): message`; a PR's `## Verification` holds evidence | `scripts/checks/commit-message.ts` (commit-msg hook, CI) |
+| No AI attribution in commits or PRs; subjects and PR titles read `type(bots): message` | `scripts/checks/commit-message.ts` (commit-msg hook, CI) |
+| A PR description holds the template's sections, pasted output, and an uploaded video for a screen change | `scripts/checks/pr-description.ts` (CI, rerun on each edit) |
 | `packages/ui/src`: `framework` <- `client`, `primitives` <- `shared` <- `features/<name>` <- `shell`; a feature never imports another (its chat cards go in its `card.tsx`, a screen combining features in `shell/`) | `bun run check:structure` (CI, pre-commit) |
 | Desktop `main`, `preload` and `renderer` share code only through `shared/`, not even types | `bun run check:structure` |
 | `packages/core/src` folders import each other in no cycle | `bun run check:structure` |
@@ -103,12 +104,11 @@ below. A rule enforced by nothing that is broken again is moved up a level in th
 
 ## Verification
 
-Prove a change on the real artifact before calling it done: run the feature, read the actual value, inspect the
+Prove a change on the real artifact before opening its PR: run the feature, read the actual value, inspect the
 diff. "It compiles" and "the tests pass" are not proof of behavior. The PR's `Verification` section carries the
-evidence a reviewer checks instead of rereading the code: commands with their output, screenshots, recordings.
-For the web app, the `verify-bots` skill drives it in a real browser and saves screenshots and accessibility snapshots;
-its `features/` map says how to reach and prove each feature, and `maintain-verification-skill` keeps the map in step
-with the app. `blast-radius` finds what a change breaks outside its diff.
+evidence a reviewer checks instead of rereading the code. `verify-bots` drives the web app in a real browser; its
+`features/` map says how to reach and prove each feature (`maintain-verification-skill` keeps it current), and
+`record-evidence` records and uploads the video. `blast-radius` finds what a change breaks outside its diff.
 
 ## Commands
 
@@ -127,7 +127,7 @@ Run from the repo root unless stated otherwise.
 ## Dependency and Install Security
 
 - Treat dependency and `bun.lock` changes as reviewed code. Direct external deps stay pinned to exact versions (`.npmrc` sets `save-exact=true`). Newly resolved versions must be two days old: `bunfig.toml` sets `minimumReleaseAge`, the setting bun enforces, and `.npmrc` keeps `min-release-age=2` for npm, which bun does not read. The gate only filters resolution; bun installs what `bun.lock` already records without rechecking it, frozen installs included, so reviewing the lockfile diff stays the control for those entries.
-- When updating `undici`, you MUST read its changelog/release notes for the target version and evaluate whether any changes may affect functionality before applying the update.
+- When updating `undici`, first read its release notes for the target version and check for changes that affect Bots.
 - Install with `bun install`; CI-style with `bun install --frozen-lockfile`.
 - `bunfig.toml` pins `linker = "hoisted"` on purpose: the engine's tests assume one physical copy of each dependency. Do not change it.
 - New deps with lifecycle scripts require review; never add one silently.
