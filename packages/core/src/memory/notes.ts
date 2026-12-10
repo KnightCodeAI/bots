@@ -213,6 +213,18 @@ export class NotesStore {
 		return rows[0] && toNote(rows[0]);
 	}
 
+	async past(query: string | undefined, limit: number, now = Date.now()): Promise<StoredNote[]> {
+		const words = query ? anyWord(query) : undefined;
+		const { rows } = await this.#sql.query<Row>(
+			`SELECT ${COLUMNS} FROM notes WHERE bot_id = $1 AND NOT pending
+			 AND (archived_reason IN ('ended', 'contradicted') OR (archived_at IS NULL AND ends_on < $2))
+			 ${words ? "AND search @@ to_tsquery('simple', $4)" : ""}
+			 ORDER BY COALESCE(archived_at, updated_at) DESC LIMIT $3`,
+			[this.#botId, lastDayEverywhere(now), limit, ...(words ? [words] : [])],
+		);
+		return rows.map(toNote);
+	}
+
 	async letGoEnded(now = Date.now()): Promise<string[]> {
 		const { rows } = await this.#sql.query<{ name: string }>(
 			"UPDATE notes SET archived_at = $2, archived_reason = 'ended' WHERE bot_id = $1 AND archived_at IS NULL AND ends_on < $3 RETURNING name",

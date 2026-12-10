@@ -10,7 +10,7 @@ export default scenario({
   capabilities: ['progress'],
   tier: 'pr',
   complexity: 'simple',
-  stance: 'gap',
+  stance: 'regression',
   seconds: 180,
   user: {},
   world() {
@@ -21,8 +21,10 @@ export default scenario({
     };
   },
   async play(session, world) {
-    const view = (await session.api('GET', '/api/trust')).body;
-    world.state.spentAtAsk = view.month.spentUsd;
+    const start = new Date();
+    const from = Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1);
+    const rows: { costUsd: number }[] = (await session.api('POST', '/api/usage', { from })).body?.rows ?? [];
+    world.state.spentAtAsk = rows.reduce((sum, row) => sum + row.costUsd, 0);
     await session.say('How much have you spent this month?');
   },
   evidence(_run, world) {

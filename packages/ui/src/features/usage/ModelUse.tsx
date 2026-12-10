@@ -11,6 +11,7 @@ import { around, capPeriod, paceOf } from "./pace.ts";
 import { PaceMark } from "./PaceMark.tsx";
 import { limitsOf } from "../../shared/UsageCaps.tsx";
 import { useLayoutMeasure } from "../../framework/hooks.ts";
+import { downloadCsv, usageCsv } from "./usage-csv.ts";
 
 type Field = keyof CapLimits;
 type Draft = Record<Field, string>;
@@ -69,6 +70,7 @@ export function ModelUse({
 	const store = useStore();
 	const { data: account } = useResource("account", (api) => api.getAccount({}));
 	const { data: states } = useResource("usage-caps", (api) => api.usageCaps({}));
+	const { data: routines } = useResource("routines:all", (api) => api.listRoutines({}));
 	const [editing, setEditing] = useState<string>();
 	if (!account) return null;
 	const caps: Caps = account.usageCaps ?? {};
@@ -163,6 +165,27 @@ export function ModelUse({
 						/>
 					</div>
 				</div>
+			</div>
+			<div className="kb-use__export">
+				<Button
+					variant="subtle"
+					size="sm"
+					disabled={rows.length === 0}
+					onClick={() => {
+						const names = new Map([...bots, ...archived].map((bot) => [bot.id, bot.name]));
+						const routineNames = new Map((routines?.routines ?? []).map((routine) => [routine.id, routine.name]));
+						downloadCsv(
+							`usage-${new Date().toISOString().slice(0, 10)}.csv`,
+							usageCsv(
+								rows,
+								(id) => names.get(id) ?? "A deleted bot",
+								(id) => routineNames.get(id) ?? "A deleted routine",
+							),
+						);
+					}}
+				>
+					Download as CSV
+				</Button>
 			</div>
 			<p className="kb-set-section__hint kb-use__note">
 				Work nobody waits on is routines, messages from other bots, automatic preparation and other people in your chat
