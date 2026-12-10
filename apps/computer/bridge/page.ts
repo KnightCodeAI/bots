@@ -588,7 +588,7 @@ export async function pageAction(send: Send, user: string, request: BrowserReque
 
 export const onSite = (domain: string, site: string) => {
 	const host = domain.replace(/^\./, "").toLowerCase();
-	return host === site || host.endsWith(`.${site}`);
+	return host === site || host.endsWith(`.${site}`) || (domain.startsWith(".") && site.endsWith(`.${host}`));
 };
 
 async function signOut(send: Send, site: string) {
