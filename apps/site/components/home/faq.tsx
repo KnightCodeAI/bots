@@ -1,6 +1,6 @@
 "use client";
 
-import { BOTS, Face } from "./bots";
+import { BOTS, Face } from "@/components/brand/bots";
 
 const QUESTIONS = [
   [

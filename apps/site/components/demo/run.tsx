@@ -5,7 +5,7 @@ import { createApiClient, createFakeBackend, defaultSeed, type FakeSeed, type No
 import { TEMPLATES } from "@bots/protocol/templates";
 import { BotsApp, routeInMemory } from "@bots/ui";
 import { useEffect, useState } from "react";
-import { replyTo } from "../demo-replies";
+import { replyTo } from "@/components/demo/replies";
 
 const GOFER = "chief";
 const BOOKING = "Find us a quiet table for 4 on Friday on Lupa's website";

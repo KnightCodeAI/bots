@@ -2,14 +2,14 @@
 
 import Image, { type StaticImageData } from "next/image";
 import type { ReactNode } from "react";
-import { BOTS, Face } from "./bots";
-import { AppLogo, type ChatLogo } from "./logos";
-import booking from "./shots/booking.webp";
-import call from "./shots/call.webp";
-import laptop from "./shots/laptop-closed.webp";
-import launch from "./shots/launch.webp";
-import memory from "./shots/memory.webp";
-import routines from "./shots/routines.webp";
+import { BOTS, Face } from "@/components/brand/bots";
+import { AppLogo, type ChatLogo } from "@/components/brand/chat-app-logos";
+import booking from "@/assets/shots/booking.webp";
+import call from "@/assets/shots/call.webp";
+import laptop from "@/assets/shots/laptop-closed.webp";
+import launch from "@/assets/shots/launch.webp";
+import memory from "@/assets/shots/memory.webp";
+import routines from "@/assets/shots/routines.webp";
 
 function Tile({
   title,

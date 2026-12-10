@@ -1,6 +1,7 @@
 "use client";
 
-import { BOTS, Face, GoferMark } from "./bots";
+import { BOTS, Face, GoferMark } from "@/components/brand/bots";
+import { APP_URL } from "@/lib/site";
 
 const INCLUDED = [
   ["60 hours", "a month on its own computer"],
@@ -9,7 +10,7 @@ const INCLUDED = [
   ["Routines", "memory and group chats"],
 ] as const;
 
-export function Pricing({ appUrl }: { appUrl: string }) {
+export function Pricing() {
   return (
     <section aria-labelledby="pricing" className="px-4 pb-28 sm:px-8">
       <div className="mx-auto max-w-6xl">
@@ -40,7 +41,7 @@ export function Pricing({ appUrl }: { appUrl: string }) {
             </dl>
             <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
               <a
-                href={appUrl}
+                href={APP_URL}
                 className="sticker-edge inline-flex min-h-12 items-center rounded-full bg-marker px-7 text-[17px] font-semibold whitespace-nowrap text-ink transition-[rotate,scale] duration-200 hover:-rotate-2 active:scale-[0.98] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink"
               >
                 Get your gofer

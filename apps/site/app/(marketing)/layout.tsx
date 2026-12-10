@@ -1,5 +1,8 @@
 import type { Metadata, Viewport } from "next";
+import type { ReactNode } from "react";
 import { Bricolage_Grotesque, Caveat, Libre_Franklin } from "next/font/google";
+import { Footer } from "@/components/site/footer";
+import { Header } from "@/components/site/header";
 import "../globals.css";
 
 const display = Bricolage_Grotesque({
@@ -20,17 +23,8 @@ const hand = Caveat({
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://heygofer.app"),
-  title: "Gofer: an AI helper you text to run your errands",
-  description:
-    "Text Gofer from iMessage, WhatsApp, Telegram or Slack. It has its own computer, signs in to sites, books, chases and fills forms, and asks before it pays.",
-  alternates: { canonical: "/" },
-  openGraph: {
-    type: "website",
-    siteName: "Gofer",
-    title: "Text a gofer. It runs the errand.",
-    description:
-      "An AI helper with its own computer. Text it from the chat app you already use and it gets the errand done.",
-  },
+  title: { default: "Gofer", template: "%s · Gofer" },
+  openGraph: { type: "website", siteName: "Gofer" },
   twitter: { card: "summary_large_image" },
 };
 
@@ -38,10 +32,16 @@ export const viewport: Viewport = {
   themeColor: "#fafaf7",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function MarketingLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${display.variable} ${body.variable} ${hand.variable} antialiased`}>
-      <body>{children}</body>
+      <body>
+        <div className="relative z-10">
+          <Header />
+          {children}
+          <Footer />
+        </div>
+      </body>
     </html>
   );
 }

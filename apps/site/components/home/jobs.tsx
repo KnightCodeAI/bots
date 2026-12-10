@@ -2,9 +2,9 @@
 
 import { TEMPLATE_AREAS, TEMPLATES } from "@bots/protocol/templates";
 import { useEffect, useRef, useState } from "react";
-import { Face, bubbleOf, inkOf, type SiteBot } from "./bots";
-import { CONNECTOR_LOGOS, CONNECTOR_MARKS } from "./connector-logos";
-import { AppLogo } from "./logos";
+import { Face, bubbleOf, inkOf, type SiteBot } from "@/components/brand/bots";
+import { CONNECTOR_LOGOS, CONNECTOR_MARKS } from "@/components/brand/connector-logos";
+import { AppLogo } from "@/components/brand/chat-app-logos";
 
 type Area = (typeof TEMPLATE_AREAS)[number];
 

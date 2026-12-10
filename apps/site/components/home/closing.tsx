@@ -1,10 +1,11 @@
 "use client";
 
-import { BOTS, Face } from "./bots";
+import { BOTS, Face } from "@/components/brand/bots";
+import { APP_URL } from "@/lib/site";
 
 const CREW = [BOTS.inbox, BOTS.reviewer, BOTS.gofer, BOTS.designer, BOTS.researcher];
 
-export function Closing({ appUrl }: { appUrl: string }) {
+export function Closing() {
   return (
     <section aria-labelledby="closing" className="px-4 pb-16 sm:px-8">
       <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[40px] bg-ink px-6 py-16 text-center sm:px-12 sm:py-20">
@@ -20,7 +21,7 @@ export function Closing({ appUrl }: { appUrl: string }) {
           Text Gofer what you need. It works on its own computer and messages you when it&rsquo;s done.
         </p>
         <a
-          href={appUrl}
+          href={APP_URL}
           className="sticker-edge mt-9 inline-flex min-h-12 items-center rounded-full bg-marker px-7 text-[17px] font-semibold text-ink transition-[rotate,scale] duration-200 hover:-rotate-2 active:scale-[0.98] focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-marker"
         >
           Get your gofer

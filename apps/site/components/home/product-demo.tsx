@@ -2,8 +2,8 @@
 
 import Image from "next/image";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import macbook from "./macbook.webp";
-import poster from "./shots/app-poster.webp";
+import macbook from "@/assets/macbook.webp";
+import poster from "@/assets/shots/app-poster.webp";
 
 const WIDE = "(min-width: 768px)";
 

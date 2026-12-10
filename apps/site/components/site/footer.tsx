@@ -1,7 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { BOTS, Face, GoferMark, type SiteBot } from "./bots";
+import { BOTS, Face, GoferMark, type SiteBot } from "@/components/brand/bots";
+import { APP_URL } from "@/lib/site";
 
 const LETTERS: { letter: string; bot?: SiteBot; top: number }[] = [
   { letter: "g", bot: BOTS.social, top: 0.42 },
@@ -19,7 +20,7 @@ const onResize = (notify: () => void) => {
 const link =
   "inline-flex min-h-11 items-center rounded-lg text-[15px] text-ink-soft transition-colors hover:text-ink focus-visible:outline-[3px] focus-visible:outline-ink";
 
-export function Footer({ appUrl }: { appUrl: string }) {
+export function Footer() {
   const width = useSyncExternalStore(onResize, () => window.innerWidth, () => 1440);
   const type = Math.min(width * 0.43, 544);
   const face = Math.round(type * 0.21);
@@ -36,8 +37,8 @@ export function Footer({ appUrl }: { appUrl: string }) {
     {
       title: "Get started",
       links: [
-        ["Get your gofer", appUrl],
-        ["Sign in", appUrl],
+        ["Get your gofer", APP_URL],
+        ["Sign in", APP_URL],
         ["Try the demo", "/demo"],
       ],
     },
