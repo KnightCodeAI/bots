@@ -331,6 +331,12 @@ export function seedSettings() {
 			hoursIncluded: 6,
 		},
 		setupScript: "apt-get install -y ripgrep jq\n",
+		signIns: {
+			reviewer: [
+				{ site: "github.com", at: hours(3), how: "owner" },
+				{ site: "linear.app", at: days(2), how: "login" },
+			],
+		},
 		vault: [
 			{
 				id: "v-search",

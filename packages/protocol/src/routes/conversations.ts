@@ -2,6 +2,7 @@ import {
 	ApprovalSchema,
 	BotSchema,
 	ComputerStateSchema,
+	SignInSchema,
 	ConversationViewSchema,
 	FileKindSchema,
 	FileRefSchema,
@@ -352,6 +353,14 @@ export const CONVERSATION_ROUTES = [
 		Obj({ script: Type.String() }),
 	),
 	route("protectedInput", "POST", "/api/computer/protected-input", Obj({ botId: Id, value: Type.String() }), Ok),
+	route("listSignIns", "POST", "/api/computer/sign-ins", Obj({ botId: Id }), Obj({ sites: Type.Array(SignInSchema) })),
+	route(
+		"signOutSite",
+		"POST",
+		"/api/computer/sign-out",
+		Obj({ botId: Id, site: Type.String({ minLength: 1, maxLength: 253 }) }),
+		Obj({ sites: Type.Array(SignInSchema) }),
+	),
 	route(
 		"startTeaching",
 		"POST",

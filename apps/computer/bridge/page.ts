@@ -29,7 +29,8 @@ export type BrowserRequest =
 	| { action: "upload"; ref: string; paths: string[] }
 	| { action: "downloads" }
 	| { action: "record"; stop?: boolean }
-	| { action: "point"; x: number; y: number };
+	| { action: "point"; x: number; y: number }
+	| { action: "signOut"; site: string };
 
 const SNAPSHOT_LINES = 400;
 const SNAPSHOT_TEXT = 8_000;
@@ -425,6 +426,8 @@ export function authNeeded(auth: PendingAuth): string {
 export async function pageAction(send: Send, user: string, request: BrowserRequest) {
 	await send("DOM.getDocument", { depth: 0 });
 	switch (request.action) {
+		case "signOut":
+			return signOut(send, request.site);
 		case "location": {
 			const auth = pendingAuths.get(user);
 			return auth ? { url: auth.url, title: "" } : pageInfo(send);
@@ -581,6 +584,21 @@ export async function pageAction(send: Send, user: string, request: BrowserReque
 			return act(send, user, request, backendNodeId);
 		}
 	}
+}
+
+export const onSite = (domain: string, site: string) => {
+	const host = domain.replace(/^\./, "").toLowerCase();
+	return host === site || host.endsWith(`.${site}`);
+};
+
+async function signOut(send: Send, site: string) {
+	const { cookies } = (await send("Network.getAllCookies")) as { cookies: { name: string; domain: string; path: string }[] };
+	const gone = cookies.filter((cookie) => onSite(cookie.domain, site));
+	for (const cookie of gone) await send("Network.deleteCookies", { name: cookie.name, domain: cookie.domain, path: cookie.path });
+	const origins = new Set([site, `www.${site}`, ...gone.map((cookie) => cookie.domain.replace(/^\./, ""))]);
+	for (const host of origins)
+		await send("Storage.clearDataForOrigin", { origin: `https://${host}`, storageTypes: "all" }).catch(() => undefined);
+	return { snapshot: `Signed out of ${site}: ${gone.length} cookies and the site's storage removed.` };
 }
 
 async function act(send: Send, user: string, request: Extract<BrowserRequest, { action: "act" }>, backendNodeId: number) {

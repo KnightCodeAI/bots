@@ -376,6 +376,12 @@ export function conversationHandlers(ctx: FakeContext) {
 			return { script };
 		},
 		protectedInput: () => ({ ok: true }),
+		listSignIns: ({ botId }) => ({ sites: state.signIns[bot(botId).id] ?? [] }),
+		signOutSite: ({ botId, site }) => {
+			const id = bot(botId).id;
+			state.signIns[id] = (state.signIns[id] ?? []).filter((one) => one.site !== site);
+			return { sites: state.signIns[id] };
+		},
 		startTeaching: ({ botId }) => ({ sessionId: `${bot(botId).id}-teach-${++vars.counter}` }),
 		stopTeaching: ({ botId }) => {
 			const draft = {

@@ -37,6 +37,14 @@ export const MaintenanceActionSchema = Lit(["stop", "update", "recover", "reset"
 
 export type MaintenanceAction = Static<typeof MaintenanceActionSchema>;
 
+export const SignInSchema = Type.Object({
+	site: Type.String(),
+	at: Time,
+	how: Lit(["login", "owner"] as const),
+});
+
+export type SignIn = Static<typeof SignInSchema>;
+
 export const ComputerStateSchema = Type.Object({
 	status: Lit(["off", "starting", "awake", "saving", "sleeping", "restoring", "maintenance", "error"] as const),
 	lastSavedAt: Opt(Time),
