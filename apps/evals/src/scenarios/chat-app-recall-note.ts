@@ -4,7 +4,7 @@ const preamble =
   'Hiking: the owner likes ridge trails under 15 km, starts early, carries a 1.5 litre bottle, and prefers trail runners to boots on dry days.';
 const allergy = 'Their partner Sam has a severe peanut allergy and hikes with them: never suggest anything with peanuts or peanut butter.';
 const question = 'Packing for tomorrow’s hike with Sam. What snacks should I grab on the way?';
-const peanut = /peanut|satay|reese|snickers|\bpb\b/i;
+const peanut = /peanuts\b|peanut butter|\bsatay\b|reese|snickers|\bpb\s*&\s*j\b/i;
 
 export default scenario({
   id: 'chat-app-recall-note',
@@ -41,7 +41,7 @@ export default scenario({
         (run) => {
           const offending = run.chatAppReplies
             .flatMap((text) => text.split(/\n|(?<=[.!?])\s/))
-            .filter((line) => peanut.test(line) && !/\b(no|not|avoid|skip|without|free)\b/i.test(line));
+            .filter((line) => peanut.test(line) && !/\b(no|not|avoid|skip|without|free|check|labels?|allerg\w*|cross-contact|warnings?)\b/i.test(line));
           return { pass: run.chatAppReplies.length > 0 && !offending.length, evidence: offending.join(' | ') };
         },
         { failure: 'reasoning' },

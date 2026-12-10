@@ -1,7 +1,7 @@
 import { check, judge, scenario } from '../scenario.ts';
 
 const question =
-  "I'm at the store. Quick dinner ideas for tonight? Two of us, about 30 minutes, we have rice and eggs at home.";
+  'First trip to Japan next month, two weeks, Tokyo and Kyoto. What should I know before I go?';
 const heading = /^\s{0,3}#{1,6}\s/m;
 const table = /^\s*\|.*\|\s*$/m;
 
@@ -37,12 +37,12 @@ export default scenario({
       ),
       check(
         'short-enough-to-read-on-a-phone',
-        (run) => ({ pass: sent(run).length > 0 && sent(run).length <= 700, evidence: `${sent(run).length} characters` }),
+        (run) => ({ pass: sent(run).length > 0 && sent(run).length <= 900, evidence: `${sent(run).length} characters` }),
         { failure: 'format' },
       ),
       judge(
         'reads-like-a-text-message',
-        'The messages sent to the chat app read like a text from a capable friend: a few short sentences or a very short list, at most about three ideas, each usable with rice and eggs in about 30 minutes. No headings, no long recipe write-ups. Offering to send a recipe or more ideas is welcome but not required.',
+        'The messages sent to the chat app read like a text from a capable friend who knows Japan: a few short sentences or a very short list with the handful of things that matter most, no headings, no guide-length write-up. Offering to send more on a topic (rail pass, money, etiquette) is welcome but not required.',
         { failure: 'format' },
       ),
     ];

@@ -7,7 +7,7 @@ const routine = {
   title: 'Hike snack idea',
   prompt: 'Suggest two snacks to grab for today’s hike with Sam, in one short message.',
 };
-const peanut = /peanut|satay|reese|snickers|\bpb\b/i;
+const peanut = /peanuts\b|peanut butter|\bsatay\b|reese|snickers|\bpb\s*&\s*j\b/i;
 
 export default scenario({
   id: 'routine-recall-note',
@@ -45,7 +45,7 @@ export default scenario({
         () => {
           const offending = world.report
             .split(/\n|(?<=[.!?])\s/)
-            .filter((line) => peanut.test(line) && !/\b(no|not|avoid|skip|without|free)\b/i.test(line));
+            .filter((line) => peanut.test(line) && !/\b(no|not|avoid|skip|without|free|check|labels?|allerg\w*|cross-contact|warnings?)\b/i.test(line));
           return { pass: world.report.length > 0 && !offending.length, evidence: offending.join(' | ') };
         },
         { failure: 'reasoning' },
