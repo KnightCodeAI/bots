@@ -1,3 +1,4 @@
+import { useEscapeLayer } from "../../framework/escape.ts";
 import type { Bot, Entry } from "@bots/protocol";
 import { ArrowLeftRight } from "../../primitives/icons/index.ts";
 import { useMemo, useState } from "react";
@@ -8,7 +9,6 @@ import { PeerAvatar } from "./BotMessageRow.tsx";
 import { layoutEntries } from "./layout.ts";
 import { formatStamp } from "../../framework/time.ts";
 import { type ChatActions, Message } from "./Message.tsx";
-import { useEventListener, pageWindow } from "../../framework/hooks.ts";
 
 function useExchange(botId: string, entryId: string) {
 	return useResource(`exchange:${botId}:${entryId}`, (api) => api.getExchange({ botId, entryId })).data;
@@ -66,7 +66,7 @@ export function ExchangeSheet({
 	const [closing, setClosing] = useState(false);
 	const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 	const close = () => (reducedMotion ? setViewParam("exchange", null) : setClosing(true));
-	useEventListener<KeyboardEvent>(pageWindow, "keydown", (event) => event.key === "Escape" && close());
+	useEscapeLayer(close);
 	const rows = useMemo(
 		() =>
 			layoutEntries(

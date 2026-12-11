@@ -12,7 +12,8 @@ import { busyInRoutine, routineEntries } from "../features/routines/conversation
 import { routineColor } from "../shared/routines/routine-color.ts";
 import { routineState } from "../features/routines/RoutineList.tsx";
 import { triggerWords } from "../framework/schedule-words.ts";
-import { usePromise, useEventListener, pageWindow } from "../framework/hooks.ts";
+import { useEscapeLayer } from "../framework/escape.ts";
+import { usePromise } from "../framework/hooks.ts";
 
 function useConversationRoutine(botId: string, routineId: string) {
 	const { data } = useResource(`routines:${botId}`, (api) => api.listRoutines({ botId }));
@@ -203,11 +204,9 @@ export function RoutineSheet({
 	const switched = routineId !== first;
 	const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 	const close = () => (reducedMotion ? closeRoutineConversation() : setClosing(true));
-	useEventListener<KeyboardEvent>(pageWindow, "keydown", (event) => {
-		if (event.key !== "Escape" || event.defaultPrevented) return;
-		if (document.querySelector("dialog[open], [role='dialog'], [role='alertdialog']")) return;
-		const typing = event.target instanceof HTMLTextAreaElement && event.target.value !== "";
-		if (!typing) close();
+	useEscapeLayer((event) => {
+		if (event.target instanceof HTMLTextAreaElement && event.target.value !== "") return false;
+		close();
 	});
 	useRedirect(loaded && !routine ? withoutViewParam("routine") : undefined);
 	const refId = routine?.id ?? routineId;

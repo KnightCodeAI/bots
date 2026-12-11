@@ -12,8 +12,9 @@ import {
 	Users,
 } from "../primitives/icons/index.ts";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 import { BotAvatar } from "../primitives/avatar/BotAvatar.tsx";
+import { closeTopEscapeLayer, useEscapeLayer } from "../framework/escape.ts";
 import { useTopLayer } from "../framework/layer.tsx";
 import { SETTINGS_NAV } from "./SettingsDialog.tsx";
 import { useBots } from "../client/store.ts";
@@ -52,6 +53,8 @@ export function CommandK({ open, onOpenChange }: CommandKProps) {
 	const route = useRoute();
 	const layer = useTopLayer(open);
 	const close = () => onOpenChange(false);
+	useEscapeLayer(close, open);
+	const choice = useRef<() => void>(undefined);
 	const go = (to: Route) => () => navigate(to);
 	const actions = useMemo<Row[]>(() => {
 		const action = (key: string, title: string, icon: ReactNode, run: () => void, detail?: string): Row => ({
@@ -99,8 +102,8 @@ export function CommandK({ open, onOpenChange }: CommandKProps) {
 	];
 	const run = (row: Row | undefined) => {
 		if (!row) return;
+		choice.current = row.run;
 		close();
-		row.run();
 	};
 	return (
 		<>
@@ -111,6 +114,17 @@ export function CommandK({ open, onOpenChange }: CommandKProps) {
 						className="kb-dialog kb-palette"
 						aria-describedby={undefined}
 						data-ref="search-dialog"
+						onEscapeKeyDown={(event) => {
+							event.preventDefault();
+							closeTopEscapeLayer(event);
+						}}
+						onCloseAutoFocus={(event) => {
+							const chosen = choice.current;
+							if (!chosen) return;
+							choice.current = undefined;
+							event.preventDefault();
+							chosen();
+						}}
 					>
 						<DialogPrimitive.Title className="kb-visually-hidden">Search</DialogPrimitive.Title>
 						<div className="kb-palette__head">

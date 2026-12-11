@@ -36,31 +36,18 @@ export function useTopLayer(open: boolean): HTMLDivElement | undefined {
 		if (!host?.showPopover) return;
 		const shown = host.matches(":popover-open");
 		if (open && !shown) host.showPopover();
-		if (!open && shown) {
-			const exits = host
-				.getAnimations({ subtree: true })
-				.filter((animation) => {
-					const target = (animation.effect as KeyframeEffect | null)?.target;
-					return (
-						target?.getAttribute("data-state") === "closed" && animation.effect?.getTiming().iterations !== Infinity
-					);
-				})
-				.map((animation) => animation.finished);
-			if (exits.length === 0) host.hidePopover();
-			else {
-				let reopened = false;
-				void Promise.allSettled(exits).then(() =>
-					requestAnimationFrame(() =>
-						requestAnimationFrame(() => {
-							if (!reopened && host.matches(":popover-open")) host.hidePopover();
-						}),
-					),
-				);
-				return () => {
-					reopened = true;
-				};
-			}
+		if (open || !shown) return;
+		if (host.childElementCount === 0) {
+			host.hidePopover();
+			return;
 		}
+		const unmounted = new MutationObserver(() => {
+			if (host.childElementCount > 0) return;
+			unmounted.disconnect();
+			host.hidePopover();
+		});
+		unmounted.observe(host, { childList: true });
+		return () => unmounted.disconnect();
 	}, [open, host]);
 	return host;
 }

@@ -3,6 +3,7 @@ import { Dialog as DialogPrimitive } from "radix-ui";
 import type { CSSProperties, ReactNode } from "react";
 import { cx } from "./cx.ts";
 import { IconButton } from "./IconButton.tsx";
+import { closeTopEscapeLayer, useEscapeLayer } from "../framework/escape.ts";
 import { LayerProvider, useTopLayer } from "../framework/layer.tsx";
 
 export interface DialogProps {
@@ -36,6 +37,7 @@ export function Dialog({
 }: DialogProps) {
 	const style: CSSProperties = { width, height };
 	const layer = useTopLayer(open);
+	useEscapeLayer(() => onOpenChange(false), open);
 	return (
 		<DialogPrimitive.Root open={open && layer !== undefined} onOpenChange={onOpenChange}>
 			<DialogPrimitive.Portal container={layer}>
@@ -46,7 +48,8 @@ export function Dialog({
 					data-ref={dataRef}
 					aria-describedby={undefined}
 					onEscapeKeyDown={(event) => {
-						if ((event.target as Element | null)?.closest?.("[data-own-escape]")) event.preventDefault();
+						event.preventDefault();
+						closeTopEscapeLayer(event);
 					}}
 					onInteractOutside={(event) => {
 						if ((event.target as Element | null)?.closest?.(".kb-toast-layer")) event.preventDefault();

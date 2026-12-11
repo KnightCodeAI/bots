@@ -29,14 +29,7 @@ import { type ScreenFailure, type ScreenState, ScreenViewer, useScreenLoad } fro
 import { RecordingBar, TeachBanner, useElapsed } from "./TeachBar.tsx";
 import { setControl, stopRecording, useRecording } from "./teach.ts";
 import { TerminalDock } from "./TerminalDock.tsx";
-import {
-	useInterval,
-	usePromise,
-	useFollowBox,
-	useLayoutMeasure,
-	useEventListener,
-	pageWindow,
-} from "../../framework/hooks.ts";
+import { usePromise, useFollowBox, useLayoutMeasure, useEventListener, pageWindow } from "../../framework/hooks.ts";
 import { delay } from "../../framework/time.ts";
 
 export type Stage =
@@ -44,8 +37,6 @@ export type Stage =
 	| { kind: "starting"; label: string }
 	| { kind: "unreachable"; title: string; outOfTime?: boolean }
 	| { kind: "live" };
-
-const JOB_RECHECK_MS = 5_000;
 
 const JOB_LABELS: Record<NonNullable<ComputerState["job"]>["action"], string> = {
 	stop: "Stopping",
@@ -99,8 +90,6 @@ export function ComputerPane({ bot }: { bot: Bot }) {
 		error: stateError,
 		reload: reloadState,
 	} = useResource(computerKey(bot), (api) => api.getComputer(bot.privateComputer ? { botId: bot.id } : {}));
-	const jobRunning = computer?.job !== undefined;
-	useInterval(reloadState, jobRunning ? JOB_RECHECK_MS : null);
 	const askControl = useViewParam("control") !== null;
 	const handoff = useViewParam("handoff");
 	const armed = useViewParam("teach") !== null;

@@ -1,3 +1,4 @@
+import { useEscapeLayer } from "../../framework/escape.ts";
 // The look and the cell-to-card expansion are adapted from the MIT-licensed "Cell-to-Card Calendar Expansion"
 // component (Cue Foundations), rewritten for this app's tokens, data and keyboard use.
 import {
@@ -33,14 +34,7 @@ import { navigate } from "../../framework/routes.ts";
 import { useBots, useResource, useStore, useReloadOnOpen } from "../../client/store.ts";
 import { runDuration } from "../../shared/routines/RunHistory.tsx";
 import { triggerWords } from "../../framework/schedule-words.ts";
-import {
-	useInterval,
-	useDerivedState,
-	useLayoutMeasure,
-	useEventListener,
-	useTimeout,
-	pageWindow,
-} from "../../framework/hooks.ts";
+import { useInterval, useDerivedState, useLayoutMeasure, useTimeout } from "../../framework/hooks.ts";
 
 export function monthStart(time: number): number {
 	const day = new Date(time);
@@ -545,17 +539,7 @@ function DayCard({
 		cell.focus({ preventScroll: true });
 	};
 
-	useEventListener<KeyboardEvent>(
-		pageWindow,
-		"keydown",
-		(event) => {
-			if (event.key !== "Escape") return;
-			event.stopImmediatePropagation();
-			event.preventDefault();
-			shut();
-		},
-		{ capture: true },
-	);
+	useEscapeLayer(shut);
 	useTimeout(onClosed, closing ? (still ? 0 : CLOSE_MS) : null);
 
 	const date = new Date(day);
