@@ -8,13 +8,11 @@ import { useResource } from "../../client/store.ts";
 import { PeerAvatar } from "./BotMessageRow.tsx";
 import { layoutEntries } from "./layout.ts";
 import { formatStamp } from "../../framework/time.ts";
-import { type ChatActions, Message } from "./Message.tsx";
+import { Message } from "./Message.tsx";
 
 function useExchange(botId: string, entryId: string) {
 	return useResource(`exchange:${botId}:${entryId}`, (api) => api.getExchange({ botId, entryId })).data;
 }
-
-const NO_ACTIONS = {} as ChatActions;
 
 export function ExchangeHeader({ bot, entryId, bots }: { bot: Bot; entryId: string; bots: ReadonlyMap<string, Bot> }) {
 	const exchange = useExchange(bot.id, entryId);
@@ -100,15 +98,7 @@ export function ExchangeSheet({
 								</div>
 							</div>
 						) : (
-							<Message
-								key={row.key}
-								entry={row.entry}
-								place={row.place}
-								bots={bots}
-								botId={botId}
-								actions={NO_ACTIONS}
-								readOnly
-							/>
+							<Message key={row.key} entry={row.entry} place={row.place} bots={bots} botId={botId} />
 						),
 					)}
 				</div>
