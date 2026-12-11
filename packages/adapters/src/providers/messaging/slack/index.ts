@@ -17,6 +17,8 @@ export interface SlackConfig {
 const SCOPES =
 	"app_mentions:read,channels:history,channels:read,chat:write,chat:write.customize,files:write,im:history,im:write,reactions:read,reactions:write,users:read";
 const STATE_TTL_MS = 10 * 60_000;
+export const SLACK_NAME_TTL_MS = 10 * 60_000;
+const SLACK_NAMES_HELD = 5_000;
 
 export type SlackInstall =
 	| { outcome: "installed"; accountId: string; team: string; token: string; scope?: string; ownerUserId?: string }
@@ -52,68 +54,87 @@ export function slack(config: SlackConfig) {
 		return body?.ok ? body : undefined;
 	};
 
-	const sender: ChannelSender = {
-		async send(link: ChannelLink, message: ChannelOutbound): Promise<ChannelDelivery> {
-			const [team] = link.externalChat.split(":");
-			const token = await config.token(link.accountId, team!);
-			if (!token) return { ok: false, error: "the Slack app is not installed for this workspace", retryable: false };
-			const [channel] = (message.replyTo ?? "").split(":");
-			const target = channel || link.externalChat.split(":")[1]!;
-			const renamed = message.speaker ? ((await config.canRename?.(link.accountId, team!)) ?? false) : false;
-			const said = message.speaker && !renamed ? speakerLine(message.speaker, message.text) : message.text;
-			const post = async (text: string, blocks?: unknown[]) => {
-				const response = await fetch(`${api}/chat.postMessage`, {
-					method: "POST",
-					headers: { authorization: `Bearer ${token}`, "content-type": "application/json; charset=utf-8" },
-					body: JSON.stringify({
-						channel: target,
-						text,
-						...(blocks ? { blocks } : {}),
-						...(renamed ? { username: message.speaker } : {}),
-					}),
-				});
-				return {
-					status: response.status,
-					body: (await response.json().catch(() => ({}))) as { ok?: boolean; error?: string; ts?: string },
-				};
+	const names = new Map<string, { until: number; name: Promise<string | undefined> }>();
+	const named = (key: string, look: () => Promise<string | undefined>): Promise<string | undefined> => {
+		const now = Date.now();
+		const held = names.get(key);
+		if (held && held.until > now) return held.name;
+		if (names.size >= SLACK_NAMES_HELD) for (const [old, entry] of names) if (entry.until <= now) names.delete(old);
+		if (names.size >= SLACK_NAMES_HELD) names.clear();
+		const name = look();
+		names.set(key, { until: now + SLACK_NAME_TTL_MS, name });
+		void name.then((found) => {
+			if (found === undefined && names.get(key)?.name === name) names.delete(key);
+		});
+		return name;
+	};
+
+	const deliver = async (
+		accountId: string,
+		externalChat: string,
+		message: ChannelOutbound,
+	): Promise<ChannelDelivery> => {
+		const [team] = externalChat.split(":");
+		const token = await config.token(accountId, team!);
+		if (!token) return { ok: false, error: "the Slack app is not installed for this workspace", retryable: false };
+		const [channel] = (message.replyTo ?? "").split(":");
+		const target = channel || externalChat.split(":")[1]!;
+		const renamed = message.speaker ? ((await config.canRename?.(accountId, team!)) ?? false) : false;
+		const said = message.speaker && !renamed ? speakerLine(message.speaker, message.text) : message.text;
+		const post = async (text: string, blocks?: unknown[]) => {
+			const response = await fetch(`${api}/chat.postMessage`, {
+				method: "POST",
+				headers: { authorization: `Bearer ${token}`, "content-type": "application/json; charset=utf-8" },
+				body: JSON.stringify({
+					channel: target,
+					text,
+					...(blocks ? { blocks } : {}),
+					...(renamed ? { username: message.speaker } : {}),
+				}),
+			});
+			return {
+				status: response.status,
+				body: (await response.json().catch(() => ({}))) as { ok?: boolean; error?: string; ts?: string },
 			};
-			let ts: string | undefined;
-			const choices = message.choices?.slice(0, 25) ?? [];
-			const texts = (said.trim() ? splitMarkdown(said, choices.length ? SECTION_LIMIT : 3_500) : []).map(toSlackMrkdwn);
-			const carried = choices.length > 0 && texts.length > 0 && texts.at(-1)!.length <= SECTION_LIMIT;
-			const posts: [string, unknown[] | undefined][] = texts.map((text, index) => [
-				text,
-				carried && index === texts.length - 1 ? choiceBlocks(text, choices) : undefined,
-			]);
-			if (choices.length && !carried) posts.push(["Tap an answer.", choiceBlocks("Tap an answer.", choices)]);
-			for (const [text, blocks] of posts) {
-				const { status, body } = await post(text, blocks);
-				if (!body.ok)
-					return { ok: false, error: `Slack: ${body.error ?? status}`, retryable: status >= 500 || status === 429 };
-				ts ??= body.ts;
-			}
-			for (const image of message.images ?? [])
-				if (
-					!(await upload(api, token, target, { name: image.name, bytes: image.png, title: image.alt }).catch(
-						() => false,
-					))
+		};
+		let ts: string | undefined;
+		const choices = message.choices?.slice(0, 25) ?? [];
+		const texts = (said.trim() ? splitMarkdown(said, choices.length ? SECTION_LIMIT : 3_500) : []).map(toSlackMrkdwn);
+		const carried = choices.length > 0 && texts.length > 0 && texts.at(-1)!.length <= SECTION_LIMIT;
+		const posts: [string, unknown[] | undefined][] = texts.map((text, index) => [
+			text,
+			carried && index === texts.length - 1 ? choiceBlocks(text, choices) : undefined,
+		]);
+		if (choices.length && !carried) posts.push(["Tap an answer.", choiceBlocks("Tap an answer.", choices)]);
+		for (const [text, blocks] of posts) {
+			const { status, body } = await post(text, blocks);
+			if (!body.ok)
+				return { ok: false, error: `Slack: ${body.error ?? status}`, retryable: status >= 500 || status === 429 };
+			ts ??= body.ts;
+		}
+		for (const image of message.images ?? [])
+			if (
+				!(await upload(api, token, target, { name: image.name, bytes: image.png, title: image.alt }).catch(() => false))
+			)
+				await post(image.fallback);
+		let missed = 0;
+		for (const audio of message.audio ?? []) {
+			if (
+				await upload(api, token, target, { name: audio.name, bytes: audio.bytes, title: "Voice note" }).catch(
+					() => false,
 				)
-					await post(image.fallback);
-			let missed = 0;
-			for (const audio of message.audio ?? []) {
-				if (
-					await upload(api, token, target, { name: audio.name, bytes: audio.bytes, title: "Voice note" }).catch(
-						() => false,
-					)
-				)
-					continue;
-				const said = await post(audio.fallback).catch(() => undefined);
-				if (!said?.body.ok) missed++;
-			}
-			if (missed && !message.text.trim() && !message.images?.length)
-				return { ok: false, error: "the voice note did not get through", retryable: true };
-			return { ok: true, ...(ts ? { messageId: ts } : {}) };
-		},
+			)
+				continue;
+			const said = await post(audio.fallback).catch(() => undefined);
+			if (!said?.body.ok) missed++;
+		}
+		if (missed && !message.text.trim() && !message.images?.length)
+			return { ok: false, error: "the voice note did not get through", retryable: true };
+		return { ok: true, ...(ts ? { messageId: ts } : {}) };
+	};
+
+	const sender: ChannelSender = {
+		send: (link: ChannelLink, message: ChannelOutbound) => deliver(link.accountId, link.externalChat, message),
 		async react(link, messageId, emoji) {
 			const name = SLACK_EMOJI[bareEmoji(emoji)];
 			const token = await config.token(link.accountId, link.externalChat.split(":")[0]!);
@@ -131,6 +152,10 @@ export function slack(config: SlackConfig) {
 
 	return {
 		sender,
+		async notice(accountId: string, externalChat: string, text: string): Promise<void> {
+			const sent = await deliver(accountId, externalChat, { text });
+			if (!sent.ok) console.warn("slack notice", sent.error);
+		},
 		async clearChoices(choice: SlackChoice): Promise<void> {
 			const url = choice.responseUrl;
 			if (!url || !(url.startsWith("https://hooks.slack.com/") || (config.apiUrl && url.startsWith(config.apiUrl))))
@@ -156,14 +181,19 @@ export function slack(config: SlackConfig) {
 		},
 		async channelName(accountId: string, externalChat: string): Promise<string | undefined> {
 			const [team, channel] = externalChat.split(":");
-			const body = (await read(accountId, team, `conversations.info?channel=${encodeURIComponent(channel ?? "")}`)) as
-				{ channel?: { name?: string } } | undefined;
-			return channel ? body?.channel?.name : undefined;
+			if (!team || !channel) return undefined;
+			return named(`${accountId}:${team}:channel:${channel}`, async () => {
+				const body = (await read(accountId, team, `conversations.info?channel=${encodeURIComponent(channel)}`)) as
+					{ channel?: { name?: string } } | undefined;
+				return body?.channel?.name;
+			});
 		},
 		async userName(accountId: string, team: string, user: string): Promise<string | undefined> {
-			const body = (await read(accountId, team, `users.info?user=${encodeURIComponent(user)}`)) as
-				{ user?: { real_name?: string; profile?: { display_name?: string } } } | undefined;
-			return body?.user?.profile?.display_name || body?.user?.real_name || undefined;
+			return named(`${accountId}:${team}:user:${user}`, async () => {
+				const body = (await read(accountId, team, `users.info?user=${encodeURIComponent(user)}`)) as
+					{ user?: { real_name?: string; profile?: { display_name?: string } } } | undefined;
+				return body?.user?.profile?.display_name || body?.user?.real_name || undefined;
+			});
 		},
 		async installUrl(accountId: string): Promise<string> {
 			if (!config.clientId) throw new Error("Slack is not set up");

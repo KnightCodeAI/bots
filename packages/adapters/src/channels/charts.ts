@@ -1,7 +1,15 @@
 import { answerCardsAsText } from "@bots/protocol";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { chartSvg, chartText, chartTitle, drawable, extractCharts, type OutboundImage } from "@bots/core/channels";
+import {
+	chartSvg,
+	chartText,
+	chartTitle,
+	drawable,
+	escapeXml,
+	extractCharts,
+	type OutboundImage,
+} from "@bots/core/channels";
 import { initWasm, Resvg } from "@resvg/resvg-wasm";
 import type { ChartSpec } from "@bots/protocol";
 
@@ -19,10 +27,32 @@ const load = () =>
 		return Promise.all(FONTS.map(async (font) => new Uint8Array(await readFile(resolve(font)))));
 	})());
 
+const fontOptions = (fontBuffers: Uint8Array[]) => ({
+	fontBuffers,
+	defaultFontFamily: "Libre Franklin",
+	sansSerifFamily: "Libre Franklin",
+});
+
+export async function textWidth(): Promise<(text: string, fontSize: number) => number> {
+	const font = fontOptions(await load());
+	return (text, fontSize) => {
+		const probe = new Resvg(
+			`<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1" font-family="Libre Franklin"><text font-size="${fontSize}">${escapeXml(text)}</text></svg>`,
+			{ font },
+		);
+		try {
+			return probe.getBBox()?.width ?? 0;
+		} finally {
+			probe.free();
+		}
+	};
+}
+
 export async function chartPng(spec: ChartSpec): Promise<Uint8Array> {
-	const fontBuffers = await load();
-	const resvg = new Resvg(chartSvg(spec), {
-		font: { fontBuffers, defaultFontFamily: "Libre Franklin", sansSerifFamily: "Libre Franklin" },
+	const font = fontOptions(await load());
+	const measure = await textWidth();
+	const resvg = new Resvg(chartSvg(spec, measure), {
+		font,
 		fitTo: { mode: "zoom", value: 2 },
 	});
 	try {
