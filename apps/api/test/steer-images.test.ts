@@ -24,7 +24,7 @@ describe.skipIf(!testServerUrl)("pictures sent while the bot works", () => {
 	it("reach the model at the bot's next step, with the words sent beside them", async () => {
 		const { client, bot } = await accountWithBot(base, "Looker");
 		const photo = (await (await client.post("/api/files", { name: "rash.png", mime: "image/png", kind: "attachment", botId: bot.id, data: PNG })).json()) as FileRef;
-		await control("/__script", {
+		await harness.models.script({
 			forBot: { Looker: [{ tool: "set_status", args: { status: "Reading the notes" }, delayMs: 3_000 }, "That looks like a mild rash."] },
 		});
 		const socket = await uiSocket(base, await socketTicket(client));

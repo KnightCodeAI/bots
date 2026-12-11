@@ -3,6 +3,7 @@ import { testServerUrl } from "@bots/db/testing";
 import type { Approval, InboxItem, VaultItem } from "@bots/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, type Browser, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";
+import type { Reply } from "./support/fake-model-server.ts";
 
 describe.skipIf(!testServerUrl)("secret requests and credentialed calls", () => {
 	let harness: ApiHarness;
@@ -29,8 +30,8 @@ describe.skipIf(!testServerUrl)("secret requests and credentialed calls", () => 
 		await harness?.close();
 	});
 
-	const script = (bot: string, replies: unknown[]) =>
-		fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ forBot: { [bot]: replies } }) });
+	const script = (bot: string, replies: Reply[]) =>
+		harness.models.script({ forBot: { [bot]: replies } });
 	const requests = async (bot: string) =>
 		((await (await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__requests`)).json()) as { requests: { bot?: string; recent: string }[] }).requests.filter(
 			(request) => request.bot === bot,

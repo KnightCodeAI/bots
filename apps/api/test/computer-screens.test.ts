@@ -75,7 +75,7 @@ describe.skipIf(!testServerUrl)("computer screens and maintenance", () => {
 
 	const inAccount = <T>(accountId: string, work: (sql: Sql) => Promise<T>) => scopedDatabase(pool).account(accountId, work);
 	const account = async (name: string, cents: number) => {
-		await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ byBot: { [name]: "ok" } }) });
+		await harness.models.script({ byBot: { [name]: "ok" } });
 		const made = await accountWithBot(front, name);
 		if (cents > 0) await inAccount(made.accountId, (sql) => grantCredits(sql, made.accountId, cents, `grant-${crypto.randomUUID()}`));
 		return made;
@@ -373,8 +373,7 @@ describe.skipIf(!testServerUrl)("computer screens and maintenance", () => {
 		it("the owner in control keeps the computer while the tab is hidden, until the hold's time runs out", async () => {
 			const { accountId: computer } = await account("Controller", 1_000);
 			const screen = await openScreen(computer, "b1", "control");
-			screen.session.message("hidden");
-			await new Promise((resolve) => setTimeout(resolve, 100));
+			await screen.session.message("hidden");
 			expect(await holds(computer)).toBe(1);
 			for (let minute = 0; minute < 10; minute += 5) {
 				now += 5 * MINUTE;

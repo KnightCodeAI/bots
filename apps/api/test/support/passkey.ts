@@ -1,5 +1,18 @@
 import { base64url, fromBase64url } from "@bots/core/auth";
 
+const FLAG_USER_PRESENT = 0x01;
+const FLAG_USER_VERIFIED = 0x04;
+const FLAG_ATTESTED_CREDENTIAL = 0x40;
+const COSE_LABEL = { kty: 1, alg: 3, crv: -1, x: -2, y: -3 };
+const COSE_KTY_EC2 = 2;
+const COSE_ALG_ES256 = -7;
+const COSE_CRV_P256 = 1;
+
+const cborMap = (entries: number) => Uint8Array.of(0xa0 + entries);
+const cborText = (value: string) => concat(Uint8Array.of(0x60 + value.length), new TextEncoder().encode(value));
+const cborBytes = (bytes: Uint8Array) => concat(Uint8Array.of(0x58, bytes.length), bytes);
+const cborInt = (value: number) => Uint8Array.of(value >= 0 ? value : 0x20 + (-1 - value));
+
 export interface TestPasskey {
 	id: string;
 	publicKey: Uint8Array;
@@ -22,23 +35,21 @@ export async function testPasskey(): Promise<TestPasskey> {
 			const credentialId = fromBase64url(id);
 			const authData = concat(
 				rpIdHash,
-				Uint8Array.of(0x45),
+				Uint8Array.of(FLAG_USER_PRESENT | FLAG_USER_VERIFIED | FLAG_ATTESTED_CREDENTIAL),
 				Uint8Array.of(0, 0, 0, 0),
 				new Uint8Array(16),
 				Uint8Array.of(credentialId.length >>> 8, credentialId.length & 0xff),
 				credentialId,
 				publicKey,
 			);
-			const text = (value: string) => concat(Uint8Array.of(0x60 + value.length), new TextEncoder().encode(value));
 			const attestationObject = concat(
-				Uint8Array.of(0xa3),
-				text("fmt"),
-				text("none"),
-				text("attStmt"),
-				Uint8Array.of(0xa0),
-				text("authData"),
-				Uint8Array.of(0x58, authData.length),
-				authData,
+				cborMap(3),
+				cborText("fmt"),
+				cborText("none"),
+				cborText("attStmt"),
+				cborMap(0),
+				cborText("authData"),
+				cborBytes(authData),
 			);
 			return {
 				id,
@@ -52,7 +63,7 @@ export async function testPasskey(): Promise<TestPasskey> {
 			const clientData = new TextEncoder().encode(JSON.stringify({ type: "webauthn.get", challenge, origin, crossOrigin: false }));
 			const rpIdHash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(new URL(origin).hostname)));
 			counter++;
-			const authenticatorData = concat(rpIdHash, Uint8Array.of(0x05), Uint8Array.of(counter >>> 24, counter >>> 16, counter >>> 8, counter));
+			const authenticatorData = concat(rpIdHash, Uint8Array.of(FLAG_USER_PRESENT | FLAG_USER_VERIFIED), Uint8Array.of(counter >>> 24, counter >>> 16, counter >>> 8, counter));
 			const clientHash = new Uint8Array(await crypto.subtle.digest("SHA-256", clientData));
 			const signature = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, keys.privateKey, concat(authenticatorData, clientHash)));
 			return {
@@ -71,7 +82,19 @@ export async function testPasskey(): Promise<TestPasskey> {
 }
 
 function coseKey(x: Uint8Array, y: Uint8Array): Uint8Array {
-	return concat(Uint8Array.of(0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21, 0x58, 0x20), x, Uint8Array.of(0x22, 0x58, 0x20), y);
+	return concat(
+		cborMap(5),
+		cborInt(COSE_LABEL.kty),
+		cborInt(COSE_KTY_EC2),
+		cborInt(COSE_LABEL.alg),
+		cborInt(COSE_ALG_ES256),
+		cborInt(COSE_LABEL.crv),
+		cborInt(COSE_CRV_P256),
+		cborInt(COSE_LABEL.x),
+		cborBytes(x),
+		cborInt(COSE_LABEL.y),
+		cborBytes(y),
+	);
 }
 
 function derSignature(raw: Uint8Array): Uint8Array {

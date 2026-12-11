@@ -49,7 +49,7 @@ describe.skipIf(!testServerUrl)("threads", () => {
 
 	it("toggles the owner's reaction on a message in a bot's chat and in a group", async () => {
 		const { client, bot } = await accountWithBot(front, "Reactor");
-		await model("/__script", { forBot: { Reactor: ["Hello there."] } });
+		await harness.models.script({ forBot: { Reactor: ["Hello there."] } });
 		const socket = await run(client, bot.id, "hi", "r-react");
 		const reply = socket.view(bot.id)!.entries.find((entry) => entry.kind === "message" && entry.role === "assistant")!;
 		await json(await client.post(`/api/bots/${bot.id}/entries/${reply.id}/reactions`, { emoji: "👍" }));
@@ -89,7 +89,7 @@ describe.skipIf(!testServerUrl)("threads", () => {
 
 	it("starts the chat again: nothing older shows, the old question is closed, and the next answer stands alone", async () => {
 		const { client, bot } = await accountWithBot(front, "Clearer");
-		await model("/__script", {
+		await harness.models.script({
 			forBot: { Clearer: [{ tool: "ask_owner", args: { question: "Tea or coffee?", choices: ["Tea", "Coffee"] } }, "A fresh hello."] },
 		});
 		const first = await run(client, bot.id, "what should I drink", "r-1");
@@ -126,7 +126,7 @@ describe.skipIf(!testServerUrl)("threads", () => {
 
 	it("a requested secret is sealed in the vault and the bot hears that it was added, never the value", async () => {
 		const { client, accountId, bot } = await accountWithBot(front, "Asker");
-		await model("/__script", { forBot: { Asker: ["Thanks, signing in now.", "Fine, I will go without."] } });
+		await harness.models.script({ forBot: { Asker: ["Thanks, signing in now.", "Fine, I will go without."] } });
 		const asked = await card(accountId, bot.id, { type: "secret-request", name: "Shop login", origin: "https://shop.example", kind: "login", state: "open" });
 		await json(await client.post(`/api/bots/${bot.id}/entries/${asked}/secret`, { value: "hunter2-secret" }));
 		await expect.poll(async () => (await requests("Asker")).length, { timeout: 20_000 }).toBeGreaterThan(0);
@@ -144,7 +144,7 @@ describe.skipIf(!testServerUrl)("threads", () => {
 
 	it("the bot's own settings change shows as a card, and Undo on it restores the settings", async () => {
 		const { client, accountId, bot } = await accountWithBot(front, "Shifter");
-		await model("/__script", { forBot: { Shifter: [{ tool: "update_bot", args: { purpose: "Plans trips" } }, "Updated."] } });
+		await harness.models.script({ forBot: { Shifter: [{ tool: "update_bot", args: { purpose: "Plans trips" } }, "Updated."] } });
 		(await run(client, bot.id, "You plan trips now.", "r-shift")).ws.close();
 		const change = (await cardsOf(accountId, bot.id)).find((entry) => entry.card.type === "settings-change")!;
 		expect(change.card).toMatchObject({ field: "purpose", before: "none", after: "Plans trips", undone: false });

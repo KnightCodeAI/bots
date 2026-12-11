@@ -247,19 +247,30 @@ describe.skipIf(!testServerUrl)("the vault", () => {
 		const second = await harness.start();
 		const stores = [harness.processes[0]!, harness.processes.at(-1)!].map(({ composition }) => accountCredentials(scopedDatabase(composition.database.pool), kek, accountId));
 		await stores[0]!.modify("anthropic", async () => ({ type: "oauth", access: "expired-access", refresh: "refresh-1", expires: Date.now() - 60_000 }));
+		const entered = new Set<number>();
+		let release = () => {};
+		const bothEntered = new Promise<void>((resolve) => (release = resolve));
+		const entering = stores.map((store, index): typeof store => ({
+			...store,
+			modify: (...args) => {
+				entered.add(index);
+				if (entered.size === stores.length) release();
+				return store.modify(...args);
+			},
+		}));
 		const realFetch = globalThis.fetch;
 		let calls = 0;
 		globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 			const url = input instanceof Request ? input.url : String(input);
 			if (new URL(url).pathname.endsWith("/oauth/token")) {
 				calls++;
-				await new Promise((resolve) => setTimeout(resolve, 50));
+				await bothEntered;
 				return Response.json({ access_token: "fresh-access", refresh_token: "refresh-2", expires_in: 3600 });
 			}
 			return realFetch(input, init);
 		}) as typeof fetch;
 		try {
-			expect(await Promise.all([resolveAuth({}, stores[0]!, "anthropic"), resolveAuth({}, stores[1]!, "anthropic"), resolveAuth({}, stores[0]!, "anthropic")])).toEqual([true, true, true]);
+			expect(await Promise.all([resolveAuth({}, entering[0]!, "anthropic"), resolveAuth({}, entering[1]!, "anthropic"), resolveAuth({}, entering[0]!, "anthropic")])).toEqual([true, true, true]);
 		} finally {
 			globalThis.fetch = realFetch;
 		}

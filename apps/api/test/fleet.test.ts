@@ -18,6 +18,7 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, type Browser, openApiHarness, postMail, rawMail, socketTicket, uiSocket } from "./support/api-harness.ts";
 import { type PushSubscriber, pushSubscriber } from "./support/push-subscriber.ts";
+import type { FakeScript } from "./support/fake-model-server.ts";
 
 const MAIL_SECRET = "test-inbound-mail-secret";
 const VAPID = {
@@ -55,7 +56,7 @@ describe.skipIf(!testServerUrl)("fleet", () => {
 		await harness?.close();
 	});
 
-	const script = (body: unknown) => fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify(body) });
+	const script = (body: FakeScript) => harness.models.script(body);
 	const botOf = async (client: Browser, botId: string) => (await (await client.get(`/api/bots/${botId}`)).json()) as Bot;
 	const account = async (name: string, manager = false) => {
 		await script({ byBot: { [name]: "ok" } });

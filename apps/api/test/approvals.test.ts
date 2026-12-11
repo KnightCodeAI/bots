@@ -34,7 +34,7 @@ describe.skipIf(!testServerUrl)("approvals", () => {
 
 	it("shows an approval card in the chat, answers it from another process, and sends the action once", async () => {
 		const { client, bot } = await accountWithBot(front, "Mailer");
-		await harness.script([{ tool: "send_email", args: { to: "dana@example.com", subject: "Hi", body: "hello Dana" } }], undefined, true);
+		await harness.models.script({ reset: true, forBot: { Mailer: [{ tool: "send_email", args: { to: "dana@example.com", subject: "Hi", body: "hello Dana" } }] } });
 		const socket = await uiSocket(front, await socketTicket(client));
 		socket.send({ type: "subscribe", botId: bot.id });
 		await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();
@@ -70,7 +70,7 @@ describe.skipIf(!testServerUrl)("approvals", () => {
 		await client.patch(`/api/bots/${bot.id}`, { approvals: "never" });
 		await client.patch("/api/settings/approvals", { rules: "Ask before paying anyone." });
 		const rules = "Ask before paying anyone." + String.fromCharCode(10) + "Always ask before emailing outside Acme.";
-		await harness.script([{ tool: "tool_search", args: { query: "my_rules" } }, { tool: "my_rules", args: { action: "change", rules } }], undefined, true);
+		await harness.models.script({ reset: true, forBot: { Ruler: [{ tool: "tool_search", args: { query: "my_rules" } }, { tool: "my_rules", args: { action: "change", rules } }] } });
 		const socket = await uiSocket(front, await socketTicket(client));
 		socket.send({ type: "subscribe", botId: bot.id });
 		await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();
@@ -122,7 +122,7 @@ describe.skipIf(!testServerUrl)("approvals", () => {
 		const { client, bot } = await accountWithBot(front, "Rules");
 		await client.patch(`/api/bots/${bot.id}`, { approvals: "never" });
 		await client.patch("/api/settings/approvals", { block: [{ id: "rule_b", kind: "tool", value: "email.send" }] });
-		await harness.script([{ tool: "send_email", args: { to: "dana@example.com", subject: "Hi", body: "blocked" } } , "refused", { tool: "send_email", args: { to: "dana@example.com", subject: "Hi", body: "allowed" } } , "sent"], undefined, true);
+		await harness.models.script({ reset: true, forBot: { Rules: [{ tool: "send_email", args: { to: "dana@example.com", subject: "Hi", body: "blocked" } } , "refused", { tool: "send_email", args: { to: "dana@example.com", subject: "Hi", body: "allowed" } } , "sent"] } });
 		const socket = await uiSocket(front, await socketTicket(client));
 		socket.send({ type: "subscribe", botId: bot.id });
 		await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();
@@ -149,7 +149,7 @@ describe.skipIf(!testServerUrl)("approvals", () => {
 		const started = await harness.start({ idleMs: 500 });
 		const quick = started.base;
 		const { client, bot } = await accountWithBot(quick, "Later");
-		await harness.script([{ tool: "send_email", args: { to: "lee@example.com", subject: "Later", body: "later" } }], undefined, true);
+		await harness.models.script({ reset: true, forBot: { Later: [{ tool: "send_email", args: { to: "lee@example.com", subject: "Later", body: "later" } }] } });
 		const socket = await uiSocket(quick, await socketTicket(client));
 		socket.send({ type: "subscribe", botId: bot.id });
 		await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();
@@ -175,10 +175,7 @@ describe.skipIf(!testServerUrl)("approvals", () => {
 		socket.send({ type: "subscribe", botId: bot.id });
 		await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();
 		const ask = async (n: number) => {
-			await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, {
-				method: "POST",
-				body: JSON.stringify({ forBot: { WhatIf: [{ tool: "tool_search", args: { query: "my_rules" } }, check, "Checked."] } }),
-			});
+			await harness.models.script({ forBot: { WhatIf: [{ tool: "tool_search", args: { query: "my_rules" } }, check, "Checked."] } });
 			socket.send({ type: "submit", botId: bot.id, text: `Would you need my OK to email Dana? (${n})`, requestId: `r-whatif-${n}` });
 			await expect.poll(async () => (await answers()).length, { timeout: 20_000 }).toBe(n);
 			await expect.poll(() => socket.view(bot.id)?.running, { timeout: 20_000 }).toBe(false);
@@ -200,7 +197,7 @@ describe.skipIf(!testServerUrl)("approvals", () => {
 		const { client, bot } = await accountWithBot(front, "Crowded");
 		const full = Array.from({ length: 200 }, (_, i) => ({ id: `rule_full_${i}`, kind: "tool", value: `app.tool_${i}` }));
 		await client.patch("/api/settings/approvals", { allow: full });
-		await harness.script([{ tool: "send_email", args: { to: "full@example.com", subject: "F", body: "full" } }], undefined, true);
+		await harness.models.script({ reset: true, forBot: { Crowded: [{ tool: "send_email", args: { to: "full@example.com", subject: "F", body: "full" } }] } });
 		const socket = await uiSocket(front, await socketTicket(client));
 		socket.send({ type: "subscribe", botId: bot.id });
 		await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();
@@ -221,7 +218,7 @@ describe.skipIf(!testServerUrl)("approvals", () => {
 	it("denies an approval: nothing is sent, and 'always' allows the tool from then on", async () => {
 		sent.length = 0;
 		const { client, bot } = await accountWithBot(front, "Asker");
-		await harness.script([{ tool: "send_email", args: { to: "a@example.com", subject: "1", body: "first" } }, { tool: "send_email", args: { to: "b@example.com", subject: "2", body: "second" } }], undefined, true);
+		await harness.models.script({ reset: true, forBot: { Asker: [{ tool: "send_email", args: { to: "a@example.com", subject: "1", body: "first" } }, { tool: "send_email", args: { to: "b@example.com", subject: "2", body: "second" } }] } });
 		const socket = await uiSocket(front, await socketTicket(client));
 		socket.send({ type: "subscribe", botId: bot.id });
 		await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();
@@ -252,7 +249,7 @@ describe.skipIf(!testServerUrl)("approvals", () => {
 		const bare = (await harness.start({ idleMs: 30_000 })).base;
 		const { client, bot } = await accountWithBot(bare, "Unmailed");
 		await client.post("/api/account/handle", { handle: `u${crypto.randomUUID().replaceAll("-", "").slice(0, 10)}` });
-		await harness.script([{ tool: "send_email", args: { to: "c@example.com", subject: "3", body: "third" } }, "Sorry, that email could not be sent."], undefined, true);
+		await harness.models.script({ reset: true, forBot: { Unmailed: [{ tool: "send_email", args: { to: "c@example.com", subject: "3", body: "third" } }, "Sorry, that email could not be sent."] } });
 		const socket = await uiSocket(bare, await socketTicket(client));
 		socket.send({ type: "subscribe", botId: bot.id });
 		await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();

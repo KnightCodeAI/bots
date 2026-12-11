@@ -6,6 +6,7 @@ import { testServerUrl } from "@bots/db/testing";
 import type { InboxItem, PreparedWork, SourceCoverage } from "@bots/protocol";
 import { ComposioClient } from "@bots/adapters/providers/integration/composio";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Reply } from "./support/fake-model-server.ts";
 import { accountWithBot, type ApiHarness, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";
 import { COMPOSIO_TEST_KEY, startComposio } from "./support/composio-emulator.ts";
 
@@ -68,10 +69,7 @@ describe.skipIf(!testServerUrl)("nudges", () => {
 			nextCheck: null,
 			materialChange: "none",
 		};
-		await fetch(models("/__script"), {
-			method: "POST",
-			body: JSON.stringify({ reset: true, forBot: { Watcher: [{ tool: "proactive_issue", args: { input: save } }, "Prepared."] } }),
-		});
+		await harness.models.script({ reset: true, forBot: { Watcher: [{ tool: "proactive_issue", args: { input: save } }, "Prepared."] } });
 		const since = Date.now();
 		await runNudges(process().nudges, accountId, bot.id);
 		await expect.poll(async () => (await checks(bot.id)).rows.map((row) => row.status), { timeout: 30_000 }).toEqual(["succeeded"]);
@@ -129,7 +127,7 @@ describe.skipIf(!testServerUrl)("nudges", () => {
 
 	async function check(name: string, accountId: string, botId: string, save: object) {
 		const before = (await checks(botId)).rows.length;
-		await fetch(models("/__script"), { method: "POST", body: JSON.stringify({ reset: true, forBot: { [name]: [{ tool: "proactive_issue", args: { input: save } }, "Prepared."] } }) });
+		await harness.models.script({ reset: true, forBot: { [name]: [{ tool: "proactive_issue", args: { input: save } }, "Prepared."] } });
 		await runNudges(process().nudges, accountId, botId);
 		await expect.poll(async () => (await checks(botId)).rows.slice(before).map((row) => row.status), { timeout: 30_000 }).toEqual(["succeeded"]);
 	}
@@ -164,9 +162,9 @@ describe.skipIf(!testServerUrl)("nudges", () => {
 			((await (await fetch(models("/__requests"))).json()) as { requests: { bot?: string; recent: string }[] }).requests.some(
 				(request) => request.bot === "Tasker" && request.recent.includes("Your automatic preparation started this task"),
 			);
-		const checkWith = async (script: unknown[]) => {
+		const checkWith = async (script: Reply[]) => {
 			const before = (await checks(bot.id)).rows.length;
-			await fetch(models("/__script"), { method: "POST", body: JSON.stringify({ reset: true, forBot: { Tasker: script } }) });
+			await harness.models.script({ reset: true, forBot: { Tasker: script } });
 			await runNudges(process().nudges, accountId, bot.id);
 			await expect.poll(async () => (await checks(bot.id)).rows.slice(before).map((row) => row.status), { timeout: 30_000 }).toEqual(["succeeded"]);
 		};
@@ -200,9 +198,7 @@ describe.skipIf(!testServerUrl)("nudges", () => {
 		const { client, bot, accountId } = await watcher("Listener");
 		await check("Listener", accountId, bot.id, saveFor(["INBOX", "UNREAD"], "none"));
 		const [card] = await nudgeCards(accountId, bot.id);
-		await fetch(models("/__script"), {
-			method: "POST",
-			body: JSON.stringify({
+		await harness.models.script({
 				reset: true,
 				forBot: {
 					Listener: [
@@ -211,8 +207,7 @@ describe.skipIf(!testServerUrl)("nudges", () => {
 						"Marked it done.",
 					],
 				},
-			}),
-		});
+			});
 		const socket = await uiSocket(front, await socketTicket(client));
 		socket.send({ type: "subscribe", botId: bot.id });
 		await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();
