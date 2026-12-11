@@ -38,6 +38,7 @@ import {
 } from "@bots/core/computers";
 import { billingView, reserveFor, settle } from "@bots/core/billing";
 import { authenticatorCode, authenticatorKey, loginField, vaultList, vaultReveal } from "@bots/core/vault";
+import { recordingSessions } from "@bots/core/skills";
 import type { ComputerState as ClientComputerState } from "@bots/protocol";
 import { appendAccountEvent, LeaseHeldError, publish, withLease } from "@bots/db";
 import { type Database, jobKeys, type ObjectStorage, type Sql } from "@bots/ports";
@@ -432,9 +433,10 @@ export async function computerStatus(
 }
 
 export async function computerClientState(config: BotComputersConfig, computer: string): Promise<ClientComputerState> {
-	const { accountId } = parseComputerName(computer);
+	const { accountId, botId: privateBot } = parseComputerName(computer);
 	return inAccount(config, accountId, async (sql) => {
 		const state = await computerState(sql, computer);
+		const recordings = await recordingSessions(sql, accountId, privateBot);
 		const step = await computerMeta(sql, computer, "step");
 		const job = await computerMeta(sql, computer, "maintenance_job");
 		const controllers = JSON.parse((await computerMeta(sql, computer, "controllers")) ?? "{}") as Record<
@@ -469,6 +471,7 @@ export async function computerClientState(config: BotComputersConfig, computer: 
 						},
 					}
 				: {}),
+			...(recordings.length > 0 ? { recordings } : {}),
 			hoursUsed: billing.computerHours.used,
 			hoursIncluded: billing.computerHours.included,
 		};

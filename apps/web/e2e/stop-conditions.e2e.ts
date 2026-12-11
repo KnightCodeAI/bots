@@ -708,6 +708,8 @@ test("A user teaches a task by recording it, saves the drafted skill, and a rout
 	await page.goto(`/bots/${bot.id}/computer?teach=1`);
 	await page.getByRole("button", { name: "Start recording" }).click();
 	await until(async () => (await api.getComputer({})).screens.some((screen) => screen.botId === bot.id && screen.controller === "user"), "control of the screen");
+	await page.reload();
+	await expect(page.getByText(`${bot.name} is watching and learning`)).toBeVisible();
 	const { url } = await api.getScreen({ botId: bot.id, mode: "view" });
 	const screen = new WebSocket(url.replace(/^http/, "ws"));
 	screen.binaryType = "arraybuffer";
@@ -722,7 +724,6 @@ test("A user teaches a task by recording it, saves the drafted skill, and a rout
 	send([5, 1, 1, 44, 0, 80, 5, 0, 1, 44, 0, 80]);
 	for (const char of "Q3") send([4, 1, 0, 0, 0, 0, 0, char.charCodeAt(0)]);
 	send([4, 1, 0, 0, 0, 0, 0xff, 0x0d]);
-	await new Promise((resolve) => setTimeout(resolve, 500));
 	await page.getByRole("button", { name: "Stop and save recording" }).click();
 	const card = page.getByRole("group", { name: `Skill draft: ${skillName}` });
 	await expect(card).toBeVisible();

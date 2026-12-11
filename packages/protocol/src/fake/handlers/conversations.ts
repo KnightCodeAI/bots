@@ -23,6 +23,12 @@ export function conversationHandlers(ctx: FakeContext) {
 		react,
 		cardEntry,
 	} = ctx;
+	const endRecording = (botId: string) => {
+		const left = (state.computer.recordings ?? []).filter((one) => one.botId !== botId);
+		if (left.length > 0) state.computer.recordings = left;
+		else delete state.computer.recordings;
+		hub.emit({ kind: "computer", state: state.computer });
+	};
 	return {
 		getHistory: ({ botId, before, limit, routineId }) => {
 			if (!routineId) return history(`bot:${bot(botId).id}`, before, limit);
@@ -382,8 +388,16 @@ export function conversationHandlers(ctx: FakeContext) {
 			state.signIns[id] = (state.signIns[id] ?? []).filter((one) => one.site !== site);
 			return { sites: state.signIns[id] };
 		},
-		startTeaching: ({ botId }) => ({ sessionId: `${bot(botId).id}-teach-${++vars.counter}` }),
+		startTeaching: ({ botId }) => {
+			const id = bot(botId).id;
+			const sessionId = `${id}-teach-${++vars.counter}`;
+			const others = (state.computer.recordings ?? []).filter((one) => one.botId !== id);
+			state.computer.recordings = [...others, { botId: id, sessionId, startedAt: Date.now() }];
+			hub.emit({ kind: "computer", state: state.computer });
+			return { sessionId };
+		},
 		stopTeaching: ({ botId }) => {
+			endRecording(bot(botId).id);
 			const draft = {
 				name: "export-weekly-list",
 				description: "Export this week's list from the CRM to the shared folder",
@@ -396,6 +410,9 @@ export function conversationHandlers(ctx: FakeContext) {
 			hub.commit(thread, [["p", ["entries"], threadView(thread).entries.length, 0, [entry]]]);
 			return draft;
 		},
-		discardTeaching: () => ({ ok: true }),
+		discardTeaching: ({ botId }) => {
+			endRecording(bot(botId).id);
+			return { ok: true };
+		},
 	} satisfies Partial<Handlers>;
 }

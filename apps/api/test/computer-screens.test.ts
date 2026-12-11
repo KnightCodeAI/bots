@@ -4,6 +4,7 @@ import {
 	computerAlarm,
 	computerClientState,
 	computerStatus,
+	computerTopic,
 	createScreens,
 	heartbeatHold,
 	releaseHold,
@@ -100,6 +101,18 @@ describe.skipIf(!testServerUrl)("computer screens and maintenance", () => {
 		const received: Uint8Array[] = [];
 		const session = opening.attach({ send: (data) => void received.push(data), close: () => void (closed = true) });
 		return { session, received, closed: () => closed };
+	};
+	const startTeaching = async (client: Awaited<ReturnType<typeof account>>["client"], computer: string, botId: string, goal: string, session: { message(data: string): Promise<void> | void }) => {
+		const heard = new Promise<void>((resolve) => {
+			const stop = fanout.subscribe(computerTopic(computer), () => {
+				stop();
+				resolve();
+			});
+		});
+		const { sessionId } = (await (await client.post(`/api/bots/${botId}/teach`, { goal })).json()) as { sessionId: string };
+		await heard;
+		await session.message("visible");
+		return sessionId;
 	};
 
 	describe("screen URLs and the viewer", () => {
@@ -467,8 +480,8 @@ describe.skipIf(!testServerUrl)("computer screens and maintenance", () => {
 		it("records the owner's demonstration on the control screen, drafts a skill from it, and forgets it once saved", async () => {
 			const { client, accountId: computer, bot } = await account("Teacher", 1_000);
 			const screen = await openScreen(computer, bot.id, "control");
-			const started = await client.post(`/api/bots/${bot.id}/teach`, { goal: "open this week's report" });
-			const { sessionId } = (await started.json()) as { sessionId: string };
+			const sessionId = await startTeaching(client, computer, bot.id, "open this week's report", screen.session);
+			expect((await computerClientState(config, computer)).recordings).toEqual([{ botId: bot.id, sessionId, startedAt: expect.any(Number) }]);
 			const send = (bytes: number[]) => screen.session.message(new Uint8Array(bytes));
 			send([...rfb("RFB 003.008\n")]);
 			send([1]);
@@ -487,6 +500,7 @@ describe.skipIf(!testServerUrl)("computer screens and maintenance", () => {
 			await harness.script(['{"name": "Open the report", "description": "weekly", "content": "1. Click Reports"}']);
 			const stopped = await client.post(`/api/bots/${bot.id}/teach/${sessionId}/stop`, {});
 			expect(await stopped.json()).toEqual({ name: "Open the report", description: "weekly", content: "1. Click Reports" });
+			expect((await computerClientState(config, computer)).recordings).toBeUndefined();
 			const { requests } = (await (await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__requests`)).json()) as { requests: { user: string }[] };
 			const asked = requests.findLast((request) => request.user.includes("open this week's report"))!.user;
 			expect(asked).toContain("click at 20,30");
@@ -501,7 +515,7 @@ describe.skipIf(!testServerUrl)("computer screens and maintenance", () => {
 		it("a stop right after the owner's last input still drafts from every step they showed", async () => {
 			const { client, accountId: computer, bot } = await account("Quick Teacher", 1_000);
 			const screen = await openScreen(computer, bot.id, "control");
-			const { sessionId } = (await (await client.post(`/api/bots/${bot.id}/teach`, { goal: "export the list" })).json()) as { sessionId: string };
+			const sessionId = await startTeaching(client, computer, bot.id, "export the list", screen.session);
 			const send = (bytes: number[]) => screen.session.message(new Uint8Array(bytes));
 			send([...rfb("RFB 003.008\n")]);
 			send([1]);
@@ -519,13 +533,46 @@ describe.skipIf(!testServerUrl)("computer screens and maintenance", () => {
 			screen.session.closed();
 		}, 60_000);
 
+		it("a stop waits for a step another process is still writing, and refuses a step after it", async () => {
+			const { client, accountId, bot } = await account("Ordered Teacher", 0);
+			const { sessionId } = (await (await client.post(`/api/bots/${bot.id}/teach`, { goal: "open the report" })).json()) as { sessionId: string };
+			let release!: () => void;
+			const gate = new Promise<void>((resolve) => (release = resolve));
+			let entered!: () => void;
+			const holding = new Promise<void>((resolve) => (entered = resolve));
+			const writing = inAccount(accountId, async (sql) => {
+				const index = await new Teaching(sql, accountId, bot.id).recordStep(sessionId, { kind: "navigate", url: "https://example.com/report" });
+				entered();
+				await gate;
+				return index;
+			});
+			await holding;
+			await harness.script(['{"name": "Open the report", "description": "weekly", "content": "1. Open it"}']);
+			const stopping = client.post(`/api/bots/${bot.id}/teach/${sessionId}/stop`, {});
+			const waiting = async () =>
+				(
+					await harness.database.query<{ n: number }>(
+						"SELECT COUNT(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND database = (SELECT oid FROM pg_database WHERE datname = current_database())",
+					)
+				).rows[0]!.n;
+			await expect.poll(waiting, { timeout: 10_000 }).toBe(1);
+			release();
+			expect(await writing).toBe(0);
+			expect((await stopping).status).toBe(200);
+			const { requests } = (await (await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__requests`)).json()) as { requests: { user: string }[] };
+			expect(requests.findLast((request) => request.user.includes("open the report"))!.user).toContain("open https://example.com/report");
+			await expect(
+				inAccount(accountId, (sql) => new Teaching(sql, accountId, bot.id).recordStep(sessionId, { kind: "scroll", dy: 100 })),
+			).rejects.toThrow("This teaching session has stopped.");
+		}, 60_000);
+
 		it("never stores protected input, and a discarded recording is gone without a draft", async () => {
 			const { client, accountId, bot } = await account("Shower", 0);
 			const { sessionId } = (await (await client.post(`/api/bots/${bot.id}/teach`, { goal: "sign in" })).json()) as { sessionId: string };
 			const kept = await inAccount(accountId, (sql) =>
 				new Teaching(sql, accountId, bot.id).recordStep(sessionId, { kind: "protected-input", target: "Password", value: "hunter2" } as never),
 			);
-			expect(kept).toBe(false);
+			expect(kept).toBeUndefined();
 			expect((await harness.database.query("SELECT 1 FROM teach_steps WHERE session_id = $1", [sessionId])).rowCount).toBe(0);
 			expect((await client.post(`/api/bots/${bot.id}/teach/${sessionId}/discard`, {})).status).toBe(200);
 			expect((await harness.database.query("SELECT 1 FROM teach_sessions WHERE id = $1", [sessionId])).rowCount).toBe(0);

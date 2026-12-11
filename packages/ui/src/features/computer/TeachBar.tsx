@@ -1,7 +1,7 @@
 import { RecordMark, X } from "../../primitives/icons/index.ts";
 import { useState } from "react";
 import { useStore } from "../../client/store.ts";
-import { recordingTime, startRecording, stopRecording } from "./teach.ts";
+import { type Recording, recordingTime, startRecording, stopRecording } from "./teach.ts";
 import { useInterval } from "../../framework/hooks.ts";
 
 export function TeachBanner({
@@ -43,9 +43,17 @@ export function TeachBanner({
 	);
 }
 
-export function RecordingBar({ startedAt, name, onSaved }: { startedAt: number; name: string; onSaved: () => void }) {
+export function RecordingBar({
+	recording,
+	name,
+	onSaved,
+}: {
+	recording: Recording;
+	name: string;
+	onSaved: () => void;
+}) {
 	const store = useStore();
-	const time = useElapsed(startedAt);
+	const time = useElapsed(recording.startedAt);
 	return (
 		<div className="kb-teach-recording">
 			<div className="kb-teach-recording__bar">
@@ -57,7 +65,7 @@ export function RecordingBar({ startedAt, name, onSaved }: { startedAt: number; 
 					className="kb-teach-stop"
 					aria-label="Stop and save recording"
 					onClick={() => {
-						void stopRecording(store, true);
+						void stopRecording(store, recording, true);
 						onSaved();
 					}}
 				>
@@ -68,7 +76,7 @@ export function RecordingBar({ startedAt, name, onSaved }: { startedAt: number; 
 					type="button"
 					className="kb-teach-discard"
 					aria-label="Discard recording"
-					onClick={() => void stopRecording(store, false)}
+					onClick={() => void stopRecording(store, recording, false)}
 				>
 					<X size={16} strokeWidth={1.75} aria-hidden="true" />
 				</button>
