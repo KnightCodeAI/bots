@@ -1,5 +1,5 @@
 import type { ActionIntent } from "@bots/core/actions";
-import { ownerNow } from "@bots/core/bots";
+import { EARLIER_SHOWN, ownerNow } from "@bots/core/bots";
 import referenceCases from "./reference-cases.json" with { type: "json" };
 import type { Expected, ReplyCase, ReviewCase } from "./cases.ts";
 
@@ -58,7 +58,7 @@ function ownerWords(input: ReferenceCase["input"]): ReviewCase["words"] {
 		const texts = messages.map((message) => message.text);
 		return {
 			request: texts.at(-1)!,
-			earlier: texts.slice(0, -1).slice(-3),
+			earlier: texts.slice(0, -1).slice(-EARLIER_SHOWN),
 			...(input.assistantMessageBeforeLatestUserMessage ? { answered: input.assistantMessageBeforeLatestUserMessage } : {}),
 		};
 	}

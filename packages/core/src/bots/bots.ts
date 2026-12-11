@@ -418,7 +418,7 @@ const OWNER_WORDS_KEPT = 5;
 const OWNER_TEXT_MAX = 4000;
 const ANSWERED_MAX = 1000;
 export const OWNER_WORDS_WINDOW_MS = 2 * 60 * 60 * 1000;
-const EARLIER_SHOWN = 3;
+export const EARLIER_SHOWN = 3;
 
 interface OwnerWord {
 	text: string;

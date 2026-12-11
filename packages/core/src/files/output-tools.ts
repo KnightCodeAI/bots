@@ -77,8 +77,6 @@ export function imageTool(input: {
 	}) as ToolRegistration;
 }
 
-export const SHARE_FILE_MAX = 25 * 1024 * 1024;
-
 export function shareFileTool(input: {
 	read(path: string): Promise<{ name: string; bytes: Uint8Array } | { error: string }>;
 	save: SaveOutput;
