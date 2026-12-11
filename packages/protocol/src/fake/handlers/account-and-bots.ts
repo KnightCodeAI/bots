@@ -244,17 +244,6 @@ export function accountHandlers(ctx: FakeContext, handlers: Handlers) {
 				pinned: false,
 			});
 		},
-		stopCodingRun: ({ botId, runId }) => {
-			bot(botId);
-			hub.patchCards(
-				(entry) => entry.kind === "card" && entry.card.type === "coding" && entry.card.runId === runId,
-				(index) => [
-					["s", ["entries", index, "card", "state"], "stopped"],
-					["s", ["entries", index, "card", "finishedAt"], now()],
-				],
-			);
-			return { ok: true };
-		},
 		clearConversation: ({ botId }) => {
 			bot(botId);
 			hub.commit(`bot:${botId}`, [["s", ["entries"], []]]);

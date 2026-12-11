@@ -2760,57 +2760,6 @@
 	color: var(--kb-author-magenta);
 }
 
-.kb-coding__task {
-	/* Spacing below is a margin: padding inside a clamped box would show part of the next line. */
-	margin: 0 0 var(--kb-space-8);
-	padding: 0 var(--kb-space-16);
-	font-size: var(--kb-font-size-sm);
-	line-height: var(--kb-line-height-sm);
-	white-space: pre-wrap;
-	overflow-wrap: anywhere;
-	display: -webkit-box;
-	-webkit-line-clamp: 4;
-	-webkit-box-orient: vertical;
-	overflow: hidden;
-}
-.kb-coding__branch {
-	margin: 0;
-	padding: 0 var(--kb-space-16) var(--kb-space-12);
-	color: var(--kb-color-text-tertiary);
-	font-family: var(--kb-font-mono);
-	font-size: var(--kb-font-size-xs);
-	line-height: var(--kb-line-height-xs);
-	overflow-wrap: anywhere;
-}
-.kb-coding__error {
-	margin: 0;
-	padding: 0 var(--kb-space-16) var(--kb-space-12);
-	color: var(--kb-color-danger);
-	font-size: var(--kb-font-size-sm);
-	line-height: var(--kb-line-height-sm);
-	overflow-wrap: anywhere;
-}
-.kb-coding__summary {
-	padding: 0 var(--kb-space-16) var(--kb-space-12);
-}
-.kb-coding__summary > summary {
-	width: fit-content;
-	color: var(--kb-color-text-secondary);
-	font-size: var(--kb-font-size-sm);
-	cursor: pointer;
-}
-.kb-coding__summary > summary:hover {
-	color: var(--kb-color-text);
-}
-.kb-coding__summary .kb-card-body {
-	padding: var(--kb-space-8) 0 0;
-}
-.kb-coding .kb-card-actions .kb-button {
-	display: inline-flex;
-	align-items: center;
-	gap: var(--kb-space-6);
-	text-decoration: none;
-}
 .kb-helper-icon--stopped {
 	color: var(--kb-color-text-tertiary);
 }

@@ -63,28 +63,15 @@ const ABOUT: Record<string, string> = {
 	"zai-coding-cn": "Z.AI's GLM models on a coding plan, China endpoint.",
 };
 
-function codingNote(provider: ProviderConnection, signedIn: Set<string>): string | undefined {
-	if (signedIn.has(provider.provider)) return "Used by your bots and their coding runs.";
-	if (provider.status === "connected")
-		return provider.signIn
-			? "Used by your bots. For coding runs, disconnect the API key and sign in instead."
-			: "Used by your bots. API key only, so coding runs cannot use it.";
-	if (provider.signIn) return "Sign in to use it for coding runs too.";
-	return undefined;
-}
-
 export function ConnectProviders() {
 	const store = useStore();
 	const { data } = useResource("providers", (api) => api.listProviders({}));
-	const { data: coding } = useResource("coding-settings", (api) => api.getCodingSettings({}));
 	const [query, setQuery] = useState("");
 	const refresh = () => {
 		store.reload("providers");
 		store.reload("models");
-		store.reload("coding-settings");
 		store.reload("account");
 	};
-	const signedIn = coding && new Set(coding.signedIn);
 	const needle = query.trim().toLowerCase();
 	const shown = (data?.providers ?? []).filter(
 		(p) => !needle || `${p.name} ${ABOUT[p.provider] ?? ""}`.toLowerCase().includes(needle),
@@ -94,7 +81,7 @@ export function ConnectProviders() {
 		{ title: "Connected", items: shown.filter(isConnected) },
 		{
 			title: "Subscription sign-ins",
-			hint: "Sign in with an account you already have. Only sign-ins can run coding tasks.",
+			hint: "Sign in with an account you already have.",
 			items: shown.filter((p) => !isConnected(p) && p.signIn),
 		},
 		{
@@ -104,17 +91,12 @@ export function ConnectProviders() {
 		},
 	];
 	const row = (provider: ProviderConnection) => (
-		<ProviderRow
-			key={provider.provider}
-			provider={provider}
-			coding={signedIn && codingNote(provider, signedIn)}
-			onChange={refresh}
-		/>
+		<ProviderRow key={provider.provider} provider={provider} onChange={refresh} />
 	);
 	return (
 		<>
 			<SettingsSection
-				hint="Connect one or more; each provider bills you directly. Pick models for bots under General and for coding under Coding."
+				hint="Connect one or more; each provider bills you directly. Pick models for bots under General."
 				action={
 					<label className="kb-vault__search">
 						<Search size={14} aria-hidden />
@@ -147,15 +129,11 @@ export function ConnectProviders() {
 					/>
 					<SettingsRow
 						title="Shared by every bot"
-						hint="A connection belongs to your account, so all your bots use it. Disconnecting stops them all at once, coding runs included."
+						hint="A connection belongs to your account, so all your bots use it. Disconnecting stops them all at once."
 					/>
 					<SettingsRow
 						title="Sign-in or API key"
 						hint="A sign-in uses a subscription you have (such as Claude or ChatGPT) and is kept fresh for you. An API key bills per use. Some sign-ins open only in the desktop app."
-					/>
-					<SettingsRow
-						title="Coding runs"
-						hint="Coding runs on the computer use sign-ins only. Each run gets a short-lived pass for one provider; your login itself never leaves KnightCode."
 					/>
 				</SettingsCard>
 			</SettingsSection>
@@ -186,15 +164,7 @@ function ProviderTile({ provider, name }: { provider: string; name: string }) {
 	);
 }
 
-function ProviderRow({
-	provider,
-	coding,
-	onChange,
-}: {
-	provider: ProviderConnection;
-	coding: string | undefined;
-	onChange: () => void;
-}) {
+function ProviderRow({ provider, onChange }: { provider: ProviderConnection; onChange: () => void }) {
 	const store = useStore();
 	const toast = useToast();
 	const desktop = useDesktopHost();
@@ -290,7 +260,6 @@ function ProviderRow({
 					</div>
 					{about && <span className="kb-prov__about">{about}</span>}
 					{provider.note && <span className="kb-prov__note">{provider.note}</span>}
-					{connected && coding && <span className="kb-prov__note">{coding}</span>}
 					{desktopOnly && <span className="kb-prov__note">Subscription sign-in opens in the desktop app.</span>}
 				</div>
 				{actions && <div className="kb-prov__actions">{actions}</div>}
@@ -404,7 +373,7 @@ function ProviderRow({
 					onConfirm={() => store.api.disconnectProvider({ provider: provider.provider }).then(onChange)}
 					onClose={() => setConfirming(false)}
 				>
-					Every bot stops using {provider.name} at once, coding runs included. You can connect it again later.
+					Every bot stops using {provider.name} at once. You can connect it again later.
 				</Confirm>
 			)}
 		</div>

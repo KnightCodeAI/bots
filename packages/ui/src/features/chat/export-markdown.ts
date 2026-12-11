@@ -15,8 +15,6 @@ function cardText(card: Card): string {
 			return `**Question:** ${card.question}${card.choices.length ? ` (${card.choices.join(" / ")})` : ""}${card.answer ? `\n\n**Answer:** ${card.answer}` : ""}`;
 		case "approval":
 			return `**Approval (${card.approval.state}):** ${card.approval.action.title}${(card.approval.action.details ?? []).map((field) => `\n- ${field.label}: ${field.value.replace(/\n/g, " ")}`).join("")}`;
-		case "coding":
-			return `**Coding task (${card.state}):** ${card.task} in ${card.repo}${card.prUrl ? ` ([pull request](${card.prUrl}))` : ""}`;
 		case "takeover":
 			return `**Asked you to take over (${card.state}):** ${card.reason}`;
 		case "nudge":

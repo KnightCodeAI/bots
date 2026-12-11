@@ -16,7 +16,7 @@ export function pageHandlers(ctx: FakeContext) {
 		find,
 		bot,
 		localModels,
-		codingSettings,
+		githubSettings,
 		slug,
 		savePage,
 		pageVersion,
@@ -163,11 +163,7 @@ export function pageHandlers(ctx: FakeContext) {
 				{ id: "1", at: now() - 26 * 60 * 60_000, kind: "sign-in" as const, text: "Signed in on the web" },
 			].map(({ botId, ...event }) => ({ ...event, ...(botId ? { botId } : {}) })),
 		}),
-		getCodingSettings: () => codingSettings(),
-		setCodingModel: ({ model }) => {
-			vars.codingModel = model ?? undefined;
-			return codingSettings();
-		},
+		getGitHubSettings: () => githubSettings(),
 		getLocalModels: () => localModels(),
 		findLocalModels: ({ url }) => {
 			if (!url.startsWith("http://"))

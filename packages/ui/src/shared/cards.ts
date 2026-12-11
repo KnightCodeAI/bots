@@ -31,7 +31,6 @@ export interface CardActions {
 	addDraftToRoutine: (draft: SkillDraft) => void;
 	answerSecret: (entryId: string, answer: SecretAnswer | undefined) => void;
 	runSetup: (skill: string) => void;
-	stopCoding: (runId: string) => void;
 	appAction: (entryId: string, action: { name: string; arguments: Record<string, unknown> }) => Promise<void>;
 	panelUrl: (entryId: string) => Promise<{ url: string }>;
 }

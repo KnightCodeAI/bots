@@ -6,7 +6,6 @@ import { OTHERS_KEY, RUN_KEY, cardsChanged, gateContext, postFiles } from "./act
 import { ALONGSIDE } from "./alongside.ts";
 import { checkedComputerTool, computerAllowed } from "./bot-computer.ts";
 import { sendProgress } from "./channels.ts";
-import { botCodingTool } from "./coding.ts";
 import { followComputerUse } from "./computer-model.ts";
 import { accountConnectors, botApps, checkBotTool } from "./connectors.ts";
 import { fleetDeps } from "./fleet.ts";
@@ -440,16 +439,6 @@ export function hostExtensions(ctx: HostContext) {
 						]
 					: []),
 				...(settings.computerAccess ? ((await computerOf(botId, accountId))?.tools() ?? []) : []),
-				...(settings.computerAccess && config.coding
-					? [
-							botCodingTool(
-								config.coding,
-								(intent, options) => gate(gateContext(actions, accountId, botId), intent, options),
-								accountId,
-								botId,
-							),
-						]
-					: []),
 			],
 			onReply: (text) => {
 				const entry = hosted.get(botId);
