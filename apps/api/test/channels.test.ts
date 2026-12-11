@@ -47,7 +47,7 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		expect(await (await made.client.post("/api/account/handle", { handle })).json()).toEqual({ result: "ok" });
 		return { ...made, handle };
 	};
-	const answering = (bot: string, replies: (string | { tool: string; args: Record<string, unknown>; say?: string })[]) =>
+	const answering = (bot: string, replies: (string | { tool: string; args: Record<string, unknown>; say?: string; delayMs?: number })[]) =>
 		fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ forBot: { [bot]: replies } }) });
 	const userMessages = async (bot: string, raw = false) => {
 		const { requests } = (await (await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__requests`)).json()) as { requests: { bot?: string; user: string }[] };
@@ -136,6 +136,18 @@ describe.skipIf(!testServerUrl)("channels", () => {
 			expect.stringMatching(/^Reacted ❤️ to their message/),
 			expect.stringMatching(/could not show it, so reply in a few words/),
 		]);
+	}, 90_000);
+
+	it("reacts to the message it answers, not a newer one that arrived meanwhile", async () => {
+		const { bot, accountId } = await owner("Meanwhile");
+		await setLink(accountId, bot.id, "telegram", "569");
+		await answering("Meanwhile", [{ tool: "react", args: { emoji: "❤️" }, delayMs: 4000 }, "Sure."]);
+		await postTelegramUpdate(front, 569, "thanks!", 4343);
+		await new Promise((resolve) => setTimeout(resolve, 1500));
+		await postTelegramUpdate(front, 569, "one more thing", 4344);
+		await expect.poll(async () => (await telegramSent(569)).map((message) => message.text), { timeout: 30_000 }).toEqual(["Sure."]);
+		const reactions = ((await (await fetch(`${telegram.url}/test/reactions`)).json()) as { chat_id: string; message_id: number }[]).filter((one) => String(one.chat_id) === "569");
+		expect(reactions.map((one) => one.message_id)).toEqual([4343]);
 	}, 90_000);
 
 	it("answers the owner's /status, /stop and /help in a chat at once, without the bot's model", async () => {
