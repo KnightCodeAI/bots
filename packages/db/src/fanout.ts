@@ -9,7 +9,10 @@ export interface Signal {
 	detail?: string;
 }
 
-export async function publish(db: Pick<pg.Pool | pg.PoolClient, "query">, signal: Signal): Promise<void> {
+export async function publish(
+	db: { query(text: string, params: string[]): Promise<unknown> },
+	signal: Signal,
+): Promise<void> {
 	const payload = JSON.stringify(signal);
 	if (payload.length > MAX_PAYLOAD)
 		throw new Error(`fanout signal on ${signal.topic} is too large (${payload.length} bytes)`);

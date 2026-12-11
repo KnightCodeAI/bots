@@ -40,6 +40,7 @@ export {
 	routineInputAdmitted,
 	routineOutcome,
 	runGrant,
+	type RunInputSettled,
 	storeWake,
 } from "./routines.ts";
 export { type BotMemoryConfig, emptyShared, SHARED_MEMORY, type SharedMemory } from "./memory.ts";

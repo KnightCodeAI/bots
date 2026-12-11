@@ -371,7 +371,7 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 			let goingOn = false;
 			let byRoutine = false;
 			const next = (delivering.get(botId) ?? Promise.resolve())
-				.then(() => placedRunInputs(pool, database, bot.harness, accountId, botId))
+				.then(() => placedRunInputs(database, bot.harness, accountId, botId))
 				.catch((error: unknown) => console.error(`bot ${botId}: settled inputs`, error))
 				.then(() => (channels ? deliverReplies(database, channels, bot) : undefined))
 				.catch((error: unknown) => console.error(`bot ${botId}: chat replies`, error))
