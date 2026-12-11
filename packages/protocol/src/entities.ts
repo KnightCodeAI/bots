@@ -183,7 +183,6 @@ export {
 	LocalModelServerSchema,
 	LocalModelsSchema,
 	GitHubSettingsSchema,
-	OnePasswordSchema,
 	type VaultItem,
 	type UsageRow,
 	type MaintenanceAction,
@@ -201,7 +200,6 @@ export {
 	type LocalModelServer,
 	type LocalModels,
 	type GitHubSettings,
-	type OnePassword,
 } from "./entities/billing.ts";
 export {
 	ReactionSchema,

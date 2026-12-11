@@ -350,7 +350,6 @@ export function seedSettings() {
 			{ id: "v-crm", kind: "login", name: "CRM login", origin: "https://crm.example.com", createdAt: days(4) },
 			{ id: "v-npm", kind: "env", name: "NPM_TOKEN", createdAt: days(3) },
 		],
-		onePassword: { connected: false },
 		homeRouting: { enabled: false, route: "desktop", failClosed: true, allowedPrivateHosts: [] },
 		tailscale: { joined: false, hasKey: false },
 		channels: {

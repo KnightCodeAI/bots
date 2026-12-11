@@ -240,7 +240,7 @@
 		"bots(no-comments)": 19
 	},
 	"packages/protocol/src/entities/billing.ts": {
-		"bots(no-comments)": 25
+		"bots(no-comments)": 24
 	},
 	"packages/protocol/src/entities/bots.ts": {
 		"bots(no-comments)": 37

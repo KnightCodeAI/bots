@@ -1,6 +1,6 @@
 import { takeDraftFor, useShareSent } from "../../framework/share.ts";
 import { getPrefs } from "../../framework/prefs.ts";
-import { Check, FileText, History, Paperclip, RecordMark, X } from "../../primitives/icons/index.ts";
+import { Check, FileText, Paperclip, RecordMark, X } from "../../primitives/icons/index.ts";
 import { type ReactNode, useMemo, useRef, useState } from "react";
 import { Menu, MenuItem } from "../../primitives/Menu.tsx";
 import { useToast } from "../../primitives/Toast.tsx";
@@ -18,8 +18,6 @@ import {
 	pageWindow,
 } from "../../framework/hooks.ts";
 import { flushSync } from "react-dom";
-
-const SHOWS_HISTORY_BUTTON = false;
 
 export interface Suggestion {
 	id: string;
@@ -48,7 +46,6 @@ export interface ComposerProps {
 	onType?: () => void;
 	above?: ReactNode;
 	shareFor?: string;
-	history?: { open: boolean; count: number; onToggle: () => void };
 	blocked?: boolean;
 	model?: ReactNode;
 	suggestions?: readonly string[];
@@ -85,7 +82,6 @@ export function Composer({
 	onType,
 	above,
 	shareFor,
-	history,
 	blocked,
 	model,
 	suggestions,
@@ -440,23 +436,6 @@ export function Composer({
 				</div>
 				<div ref={trailing} className="kb-composer__trailing" data-glyph-swap={swapped || undefined}>
 					{model && <span className="kb-composer__model">{model}</span>}
-					{SHOWS_HISTORY_BUTTON && history && (
-						<button
-							type="button"
-							className="kb-composer-button kb-composer-button--history"
-							aria-label={history.open ? "Close your messages" : "Your messages"}
-							aria-expanded={history.open}
-							title={history.open ? "Close your messages" : "Your messages"}
-							data-ref="history-toggle"
-							disabled={history.count === 0}
-							onClick={history.onToggle}
-						>
-							<span className="kb-composer-button__swap" data-open={history.open || undefined}>
-								<History size={14} strokeWidth={2} />
-								<X size={16} strokeWidth={2} />
-							</span>
-						</button>
-					)}
 					{listening ? (
 						<>
 							<button

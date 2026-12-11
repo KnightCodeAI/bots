@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { openItems } from "../src/features/onboarding/Checklist.tsx";
 import { previewAction } from "../src/features/settings/Approvals.tsx";
-import { onePasswordRow } from "../src/features/settings/OnePassword.tsx";
 import { validTopUp } from "../src/features/settings/Billing.tsx";
 import { anchorOf } from "../src/primitives/settings-parts.tsx";
 import { deviceHint } from "../src/features/settings/Devices.tsx";
@@ -19,19 +18,6 @@ describe("settings", () => {
 		expect(previewAction({ mode: "ask", ...rules }, "email.send")).toMatch(/^Asks first/);
 		expect(previewAction({ mode: "auto", ...rules }, "email.send")).toMatch(/reviewer/);
 		expect(previewAction({ mode: "ask", ...rules }, "  ")).toBe("");
-	});
-	it("offers 1Password's Connect only when it can work, and otherwise says what to use instead", () => {
-		expect(onePasswordRow({ connected: false, available: false })).toMatchObject({
-			title: "Not available yet",
-			connect: false,
-		});
-		expect(onePasswordRow({ connected: false, available: false }).hint).toMatch(/website login/);
-		expect(onePasswordRow({ connected: false })).toMatchObject({ title: "Not connected", connect: true });
-		expect(onePasswordRow({ connected: true, account: "a@example.com" })).toMatchObject({
-			title: "Connected · a@example.com",
-			connect: false,
-		});
-		expect(onePasswordRow(undefined).connect).toBe(false);
 	});
 	it("says which signed-in device is this one, and when each other one was last used", () => {
 		const now = Date.parse("2026-12-01T12:00:00Z");

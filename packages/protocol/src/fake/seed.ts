@@ -22,7 +22,6 @@ import type {
 	Note,
 	NotificationChoices,
 	Onboarding,
-	OnePassword,
 	OpenWorkItem,
 	Page,
 	Passkey,
@@ -85,7 +84,6 @@ export interface FakeSeed {
 	setupScript: string;
 	signIns: Record<string, SignIn[]>;
 	vault: VaultItem[];
-	onePassword: OnePassword;
 	homeRouting: HomeRouting;
 	notificationChoices: NotificationChoices;
 	tailscale: Tailscale;
