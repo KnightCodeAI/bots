@@ -1,4 +1,5 @@
 import { toUtterances } from "@bots/core/voice";
+import { WebSocket } from "undici";
 import {
 	APPEND_MAX_CHARS,
 	createLiveSession,
@@ -28,10 +29,8 @@ export const LIVE_COPY = {
 
 export interface LiveSocket {
 	readonly readyState: number;
-	onopen: ((event: unknown) => void) | null;
-	onmessage: ((event: { data: unknown }) => void) | null;
-	onclose: ((event: unknown) => void) | null;
-	onerror: ((event: unknown) => void) | null;
+	addEventListener(type: "message", listener: (event: { data: unknown }) => void): void;
+	addEventListener(type: "close" | "error", listener: () => void): void;
 	send(data: string): void;
 	close(code?: number, reason?: string): void;
 }
@@ -68,8 +67,8 @@ export class LiveCallBusy extends Error {
 	}
 }
 
-const openWithKey = (url: string, key: string) =>
-	new WebSocket(url, { headers: { authorization: `Bearer ${key}` } } as unknown as string[]) as unknown as LiveSocket;
+const openWithKey = (url: string, key: string): LiveSocket =>
+	new WebSocket(url, { headers: { authorization: `Bearer ${key}` } });
 
 export class LiveCalls {
 	readonly #deps: LiveCallsDeps;
@@ -136,9 +135,9 @@ export class LiveCalls {
 		this.#calls.set(input.accountId, call);
 		const socket = (this.#deps.openSocket ?? openWithKey)(liveAttachUrl(this.#deps.apiBase, session.sessionId), key);
 		call.socket = socket;
-		socket.onmessage = (event) => this.#onSideband(call, event.data);
-		socket.onclose = () => this.#finish(call);
-		socket.onerror = () => undefined;
+		socket.addEventListener("message", (event) => this.#onSideband(call, event.data));
+		socket.addEventListener("close", () => this.#finish(call));
+		socket.addEventListener("error", () => undefined);
 		this.#every(call, () => this.#checkIdle(call), IDLE_CHECK_MS);
 		return { call: { ...call.state }, sdp: session.sdp };
 	}

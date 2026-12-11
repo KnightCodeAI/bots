@@ -84,7 +84,7 @@ below. A rule enforced by nothing that is broken again is moved up a level in th
 | Rule | Enforced by |
 | --- | --- |
 | Prettier formatting | `bun run format:check` (CI, pre-commit) |
-| Erasable TypeScript syntax only; scripts type-check too | `bun run check-types` (`tsconfig.json`, `tsconfig.scripts.json`) |
+| Erasable TypeScript syntax only; scripts and `apps/computer` type-check too | `bun run check-types` (its `tsc -p` list) |
 | Server packages keep to their layering, files under 1000 lines; no exceptions | `bun run check:boundaries` (CI) |
 | `main` pins an engine commit on public `main` | `bun run check:engine-pin` (CI) |
 | A lockfile change to external packages is reviewed | `scripts/check-lockfile-commit.ts` (pre-commit) |

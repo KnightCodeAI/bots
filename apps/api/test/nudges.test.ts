@@ -90,6 +90,12 @@ describe.skipIf(!testServerUrl)("nudges", () => {
 		for (const request of requests) expect([...request.tools].sort()).toEqual(["proactive_issue", "read_source", "start_task"]);
 		expect(requests[0]!.user).toContain("sourceReads");
 
+		const observerMeta = async () =>
+			(await harness.database.query<{ key: string; value: string }>("SELECT key, value FROM bot_meta WHERE bot_id = $1 AND key LIKE 'observer_%' ORDER BY key", [bot.id])).rows.map((row) => [row.key, JSON.parse(row.value)]);
+		expect(await observerMeta()).toEqual([
+			["observer_check", { checkId: expect.any(String), submissionId: expect.any(Number) }],
+			["observer_conversation", { id: expect.any(Number), at: expect.any(Number) }],
+		]);
 		await runNudges(process().nudges, accountId, bot.id);
 		await new Promise((resolve) => setTimeout(resolve, 1_500));
 		expect((await checks(bot.id)).rows).toHaveLength(1);

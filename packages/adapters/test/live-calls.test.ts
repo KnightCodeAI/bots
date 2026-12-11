@@ -12,21 +12,21 @@ const session = () =>
 	});
 
 function fakeSocket(): LiveSocket & { sent: string[]; say(event: Record<string, unknown>): void } {
+	const heard: ((event: { data: unknown }) => void)[] = [];
 	const socket = {
 		readyState: 1,
-		onopen: null,
-		onmessage: null,
-		onclose: null,
-		onerror: null,
 		sent: [] as string[],
+		addEventListener(type: string, listener: (event: { data: unknown }) => void) {
+			if (type === "message") heard.push(listener);
+		},
 		send(data: string) {
 			socket.sent.push(data);
 		},
 		close() {},
 		say(event: Record<string, unknown>) {
-			socket.onmessage?.({ data: JSON.stringify(event) });
+			for (const listener of heard) listener({ data: JSON.stringify(event) });
 		},
-	} as LiveSocket & { sent: string[]; say(event: Record<string, unknown>): void };
+	};
 	return socket;
 }
 

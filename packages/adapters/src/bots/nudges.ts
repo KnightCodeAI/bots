@@ -50,6 +50,7 @@ import {
 	type ConversationId,
 	type Extension,
 	GenerationTask,
+	type Id,
 	type SubmissionId,
 	type ToolRegistration,
 	ToolTask,
@@ -78,6 +79,33 @@ export const NUDGE_ENTRY = "bots.nudge";
 const OBSERVER_KEY = "observer_conversation";
 const OBSERVER_CHECK_KEY = "observer_check";
 const OBSERVER_FRESH_MS = 60 * 60_000;
+
+interface ObserverCheck {
+	checkId: string;
+	submissionId: SubmissionId;
+}
+
+interface ObserverConversation {
+	id: ConversationId;
+	at: number;
+}
+
+const storedId = <Kind extends string>(value: unknown): Id<Kind> | undefined =>
+	typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? (value as Id<Kind>) : undefined;
+
+function readObserverCheck(saved: string): ObserverCheck | undefined {
+	const { checkId, submissionId } = JSON.parse(saved) as Record<string, unknown>;
+	const id = storedId<"submission">(submissionId);
+	return typeof checkId === "string" && id !== undefined ? { checkId, submissionId: id } : undefined;
+}
+
+function readObserverConversation(saved: string): ObserverConversation | undefined {
+	const { id, at } = JSON.parse(saved) as Record<string, unknown>;
+	const conversationId = storedId<"conversation">(id);
+	return conversationId !== undefined && typeof at === "number" ? { id: conversationId, at } : undefined;
+}
+
+const observerMeta = (value: ObserverCheck | ObserverConversation) => JSON.stringify(value);
 
 export function botNudges(config: BotNudgesConfig, accountId: string, botId: string): NudgeEngine {
 	const { database, pool } = config;
@@ -316,13 +344,7 @@ async function runObserverCheck(
 			context,
 		);
 		await config.database.account(accountId, (sql) =>
-			setMeta(
-				sql,
-				accountId,
-				botId,
-				OBSERVER_CHECK_KEY,
-				JSON.stringify({ checkId, submissionId: Number(submission.id) }),
-			),
+			setMeta(sql, accountId, botId, OBSERVER_CHECK_KEY, observerMeta({ checkId, submissionId: submission.id })),
 		);
 		const settled = await submission.wait(context);
 		await finish(config, engine, accountId, botId, checkId, settled.status === "done" ? "succeeded" : "failed");
@@ -347,11 +369,12 @@ async function finish(
 export async function resumeObserverCheck(config: BotNudgesConfig, bot: RunningBot): Promise<void> {
 	const { accountId, botId } = bot;
 	const saved = await config.database.account(accountId, (sql) => meta(sql, botId, OBSERVER_CHECK_KEY));
-	if (!saved) return;
-	const { checkId, submissionId } = JSON.parse(saved) as { checkId: string; submissionId: number };
+	const stored = saved ? readObserverCheck(saved) : undefined;
+	if (!stored) return;
+	const { checkId, submissionId } = stored;
 	const engine = botNudges(config, accountId, botId);
 	if ((await engine.runningCheck())?.id !== checkId) return;
-	const submission = await bot.harness.submission(submissionId as SubmissionId, context);
+	const submission = await bot.harness.submission(submissionId, context);
 	if (!submission) return finish(config, engine, accountId, botId, checkId, "failed");
 	void submission
 		.wait(context)
@@ -368,13 +391,13 @@ async function observerConversation(
 ): Promise<Conversation> {
 	const { accountId, botId, harness } = bot;
 	const saved = await config.database.account(accountId, (sql) => meta(sql, botId, OBSERVER_KEY));
-	if (saved) {
-		const { id, at } = JSON.parse(saved) as { id: number; at: number };
-		const existing =
-			Date.now() - at < OBSERVER_FRESH_MS ? await harness.conversation(id as ConversationId, context) : undefined;
+	const stored = saved ? readObserverConversation(saved) : undefined;
+	if (stored) {
+		const { id, at } = stored;
+		const existing = Date.now() - at < OBSERVER_FRESH_MS ? await harness.conversation(id, context) : undefined;
 		if (existing) {
 			await config.database.account(accountId, (sql) =>
-				setMeta(sql, accountId, botId, OBSERVER_KEY, JSON.stringify({ id, at: Date.now() })),
+				setMeta(sql, accountId, botId, OBSERVER_KEY, observerMeta({ id, at: Date.now() })),
 			);
 			return existing;
 		}
@@ -385,7 +408,7 @@ async function observerConversation(
 		context,
 	);
 	await config.database.account(accountId, (sql) =>
-		setMeta(sql, accountId, botId, OBSERVER_KEY, JSON.stringify({ id: Number(created.id), at: Date.now() })),
+		setMeta(sql, accountId, botId, OBSERVER_KEY, observerMeta({ id: created.id, at: Date.now() })),
 	);
 	return created;
 }

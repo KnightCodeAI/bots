@@ -1,4 +1,5 @@
-import { applyImmutable, type JsonValue, type Op } from "@knightcode/chord/delta";
+import { applyImmutable, type Op } from "@knightcode/chord/delta";
+import { copyJson } from "@knightcode/chord/json";
 import type { ConversationView, Entry } from "../entities.ts";
 import {
 	type ClientFrame,
@@ -35,8 +36,6 @@ interface Thread {
 
 const OPEN = 1;
 const CLOSED = 3;
-
-const json = (value: Entry | ConversationView | string | boolean): JsonValue => value as unknown as JsonValue;
 
 export class FakeHub {
 	private readonly ctx: HubContext;
@@ -263,7 +262,9 @@ export class FakeHub {
 	}
 
 	private append(key: ThreadKey, entry: Entry): void {
-		this.commit(key, [["p", ["entries"], this.thread(key).view.entries.length, 0, [json(entry)]]]);
+		this.commit(key, [
+			["p", ["entries"], this.thread(key).view.entries.length, 0, [copyJson(entry, { omitUndefinedProperties: true })]],
+		]);
 	}
 
 	private entryId(): string {

@@ -2,14 +2,6 @@ import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 
-declare const Bun: {
-	Glob: new (pattern: string) => { scanSync(): Iterable<string> };
-	spawnSync(
-		cmd: string[],
-		options: { cwd: string; stdio: ["inherit", "inherit", "inherit"] },
-	): { exitCode: number | null };
-};
-
 const { values } = parseArgs({ options: { exclude: { type: "string", multiple: true }, engine: { type: "boolean" } } });
 const excluded = new Set(values.exclude);
 
