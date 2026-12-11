@@ -366,7 +366,7 @@ test("a bot's picker gives the model to all bots when asked, and lists providers
 	await panel(page).getByRole("radio", { name: "All bots" }).click();
 	await tab(page, "Anthropic").click();
 	await rows(page).filter({ hasText: "Claude Sonnet" }).click();
-	await expect(page.getByText("All bots use this model now")).toBeVisible();
+	await expect(page.getByText("All bots use this model now", { exact: true })).toBeVisible();
 	const models = await page.evaluate(async () => {
 		const list = (await (await fetch("/api/bots")).json()) as { bots: { archived?: boolean; model?: { modelId: string } }[] };
 		return [...new Set(list.bots.filter((bot) => !bot.archived).map((bot) => bot.model?.modelId))];

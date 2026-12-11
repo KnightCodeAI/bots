@@ -1,3 +1,4 @@
+import { passesUnderEveryone } from "./group-turns.ts";
 import { applyImmutable, type JsonValue, type Op } from "@knightcode/chord/delta";
 import type { ConversationView, Entry } from "../entities.ts";
 import {
@@ -170,7 +171,8 @@ export class FakeHub {
 		const everyone = lower.includes("@everyone");
 		const mentioned = group.memberIds.filter((id) => lower.includes(`@${(group.names[id] ?? id).toLowerCase()}`));
 		const speakers = everyone ? group.memberIds : mentioned.length > 0 ? mentioned : [group.leadId];
-		return speakers.map((botId, index) => ({ botId, pass: everyone && index % 2 === 1 }));
+		const passing = new Set(everyone ? passesUnderEveryone(group.memberIds) : []);
+		return speakers.map((botId) => ({ botId, pass: passing.has(botId) }));
 	}
 
 	private startRun(thread: Thread, turns: { botId: string; pass: boolean }[], prompt: string): void {
