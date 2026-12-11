@@ -195,7 +195,11 @@ async function fireIn(
 			shown: routineRunShown(withoutRoomNotes(input.content), input.entry.data),
 		});
 		await admitted?.();
-		await store.recordRun(routine, { ...run, ...hops(run), delivery: attempt === 0 ? delivery : undefined });
+		await store.recordRun(
+			routine,
+			{ ...run, ...hops(run), delivery: attempt === 0 ? delivery : undefined },
+			input.requestId,
+		);
 		return true;
 	}
 	if (busy) {
@@ -220,7 +224,11 @@ async function fireIn(
 		routine: { routineId: routine.id, run, ownerRequest: input.ownerRequest, outside },
 	});
 	await admitted?.();
-	await store.recordRun(routine, { ...run, ...hops(run), delivery: attempt === 0 ? delivery : undefined });
+	await store.recordRun(
+		routine,
+		{ ...run, ...hops(run), delivery: attempt === 0 ? delivery : undefined },
+		input.requestId,
+	);
 	return true;
 }
 
@@ -238,13 +246,14 @@ async function chainAfterReport(
 	sql: Sql,
 	accountId: string,
 	store: RoutineStore,
-	routineId: string,
+	ran: { routineId: string; requestId: string },
 	report: string,
 ): Promise<ChainFollowUp | undefined> {
-	const ran = await store.recordReport(routineId, report);
-	const routine = ran ? await store.get(routineId) : undefined;
-	if (!ran || !routine) return undefined;
-	const hopsSoFar = ran.chainHops ?? 0;
+	const { routineId } = ran;
+	const run = await store.recordReport(routineId, ran.requestId, report);
+	const routine = run ? await store.get(routineId) : undefined;
+	if (!run || !routine) return undefined;
+	const hopsSoFar = run.chainHops ?? 0;
 	const woken = wokenBy(routineId, hopsSoFar, await accountRoutines(sql, accountId)).map(({ id, botId }) => ({
 		id,
 		botId,
@@ -258,7 +267,7 @@ async function chainAfterReport(
 			await sql.query(
 				`INSERT INTO group_messages (account_id, group_id, seq, author, text, at)
 				 VALUES ($1, $2, (SELECT COALESCE(MAX(seq), 0) + 1 FROM group_messages WHERE group_id = $2), $3, $4, $5)`,
-				[accountId, group.id, routine.botId, groupPost(routine.name, report), ran.endedAt ?? Date.now()],
+				[accountId, group.id, routine.botId, groupPost(routine.name, report), run.endedAt ?? Date.now()],
 			);
 			postedIn = group.id;
 		}
@@ -277,8 +286,8 @@ async function chainAfterReport(
 		const from = names.rows.find((row) => row.id === routine.botId)?.name ?? "another bot";
 		await markFromOthers(sql, accountId, to, "bot");
 		await queueInput(sql, accountId, to, {
-			requestId: `routine-hand:${ran.id}`,
-			content: handPrompt({ routine: routine.name, bot: from, at: ran.endedAt ?? Date.now(), report }),
+			requestId: `routine-hand:${run.id}`,
+			content: handPrompt({ routine: routine.name, bot: from, at: run.endedAt ?? Date.now(), report }),
 			whenBusy: "followUp",
 		});
 		handedTo = to;
@@ -299,10 +308,10 @@ export async function chainedReport(
 	sql: Sql,
 	accountId: string,
 	store: RoutineStore,
-	routineId: string,
+	ran: { routineId: string; requestId: string },
 	report: string,
 ): Promise<(() => Promise<void>) | undefined> {
-	const chained = await chainAfterReport(sql, accountId, store, routineId, report);
+	const chained = await chainAfterReport(sql, accountId, store, ran, report);
 	return chained && (() => followChain(config, accountId, chained));
 }
 
@@ -610,14 +619,14 @@ export async function routineOutcome(
 			pending.requestId,
 			!failed && !stopped && !(verdict && "failed" in verdict),
 		);
-		await store.markEnded(pending.routineId, stopped, Date.now(), quiet);
+		await store.markEnded(pending.requestId, stopped, Date.now(), quiet);
 		if (!failed && !stopped && !quiet && !(verdict && "failed" in verdict) && !pending.run.test && reply?.trim())
-			chained = await chainAfterReport(sql, accountId, store, pending.routineId, reply);
-		await store.closeOpen();
-		if (!failed && verdict && "failed" in verdict) await store.markFailed(pending.routineId, verdict.failed);
+			chained = await chainAfterReport(sql, accountId, store, pending, reply);
+		await store.closeLegacy();
+		if (!failed && verdict && "failed" in verdict) await store.markFailed(pending.requestId, verdict.failed);
 		const routine = failed ? await store.get(pending.routineId) : undefined;
 		if (!routine) return void (await clear());
-		await store.markFailed(routine.id);
+		await store.markFailed(pending.requestId);
 		const { rows } = await sql.query<{ failures: number }>(
 			"SELECT failures FROM routine_retries WHERE routine_id = $1",
 			[routine.id],

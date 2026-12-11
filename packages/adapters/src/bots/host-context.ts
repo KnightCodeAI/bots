@@ -65,7 +65,7 @@ export function hostContext(pool: pg.Pool, config: BotHostConfig) {
 		pool,
 		database,
 		runner: config.runner,
-		reported: (sql, store, routineId, report) => chainedReport(routines, sql, accountId, store, routineId, report),
+		reported: (sql, store, ran, report) => chainedReport(routines, sql, accountId, store, ran, report),
 	});
 	const memoryConfig: BotMemoryConfig = { database, models: config.models, kek: config.kek };
 	const nudges: BotNudgesConfig = {

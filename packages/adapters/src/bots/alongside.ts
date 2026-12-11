@@ -28,7 +28,7 @@ export interface AlongsideConfig {
 	reported?(
 		sql: Sql,
 		store: RoutineStore,
-		routineId: string,
+		ran: { routineId: string; requestId: string },
 		report: string,
 	): Promise<(() => Promise<void>) | undefined>;
 }
@@ -217,11 +217,11 @@ async function settle(config: AlongsideConfig, bot: RunningBot, running: Running
 		);
 		if (ok && ((verdict && "quiet" in verdict) || isQuiet(text))) text = "";
 		if (ok) {
-			await store.markEnded(running.routineId, false, Date.now(), !text);
+			await store.markEnded(running.requestId, false, Date.now(), !text);
 			await sql.query("DELETE FROM routine_retries WHERE routine_id = $1", [running.routineId]);
-			if (verdict && "failed" in verdict) await store.markFailed(running.routineId, verdict.failed);
-			else if (text) followUp = await config.reported?.(sql, store, running.routineId, text);
-		} else await store.markFailed(running.routineId);
+			if (verdict && "failed" in verdict) await store.markFailed(running.requestId, verdict.failed);
+			else if (text) followUp = await config.reported?.(sql, store, running, text);
+		} else await store.markFailed(running.requestId);
 		await sql.query("DELETE FROM run_inputs WHERE request_id = $1", [running.requestId]);
 		await setMeta(sql, accountId, botId, ALONGSIDE, "");
 		const row = await hostEntry(sql, botId, runRowId(running.requestId));
