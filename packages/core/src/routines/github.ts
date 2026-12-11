@@ -1,29 +1,49 @@
 import type { Trigger } from "@bots/protocol";
 import type { Sql } from "@bots/ports";
+import { bool, compile, nullable, num, obj, opt, type Static, str } from "@knightcode/schema";
 import { hmacHex, sameSignature } from "../auth/util.ts";
 import { asOutsideText, type TriggerEvent, type TriggerMatch } from "./triggers.ts";
 
-interface Issue {
-	number?: number;
-	title?: string;
-	body?: string | null;
-	html_url?: string;
-	pull_request?: object;
-}
-interface Payload {
-	action?: string;
-	repository?: { full_name?: string };
-	sender?: { id?: number; login?: string };
-	installation?: { id?: number };
-	pull_request?: Issue & { merged?: boolean; base?: { ref?: string } };
-	issue?: Issue;
-	review?: { state?: string; body?: string | null };
-	comment?: { body?: string; performed_via_github_app?: { id?: number } | null };
-	check_suite?: { conclusion?: string | null; head_branch?: string | null };
+const open = { open: true } as const;
+const text = () => opt(nullable(str()));
+const issueFields = {
+	number: opt(num()),
+	title: opt(str()),
+	body: text(),
+	html_url: opt(str()),
+	pull_request: opt(obj({}, open)),
+};
+const PAYLOAD = obj(
+	{
+		action: opt(str()),
+		repository: opt(obj({ full_name: opt(str()) }, open)),
+		sender: opt(obj({ id: opt(num()), login: opt(str()) }, open)),
+		installation: opt(obj({ id: opt(num()) }, open)),
+		pull_request: opt(
+			obj({ ...issueFields, merged: opt(nullable(bool())), base: opt(obj({ ref: opt(str()) }, open)) }, open),
+		),
+		issue: opt(obj(issueFields, open)),
+		review: opt(obj({ state: opt(str()), body: text() }, open)),
+		comment: opt(obj({ body: text(), performed_via_github_app: opt(nullable(obj({ id: opt(num()) }, open))) }, open)),
+		check_suite: opt(obj({ conclusion: text(), head_branch: text() }, open)),
+	},
+	open,
+);
+type Payload = Static<typeof PAYLOAD>;
+const payloadCheck = compile(PAYLOAD);
+
+function parsePayload(raw: string): Payload | undefined {
+	let value: unknown;
+	try {
+		value = JSON.parse(raw);
+	} catch {
+		return undefined;
+	}
+	return payloadCheck.check(value) ? value : undefined;
 }
 
 export function eventName(event: string, payload: Payload): string | undefined {
-	const action = payload.action as string | undefined;
+	const action = payload.action;
 	switch (event) {
 		case "pull_request":
 			if (action === "opened") return "pr.opened";
@@ -58,11 +78,11 @@ export function eventName(event: string, payload: Payload): string | undefined {
 }
 
 function describe(name: string, payload: Payload): { title: string; text: string; branch?: string; user?: string } {
-	const repo = payload.repository?.full_name as string;
+	const repo = payload.repository?.full_name ?? "";
 	const pr = payload.pull_request ?? (payload.issue?.pull_request ? payload.issue : undefined);
 	const issue = payload.issue;
-	const user = payload.sender?.login as string | undefined;
-	const branch = (payload.pull_request?.base?.ref ?? payload.check_suite?.head_branch) as string | undefined;
+	const user = payload.sender?.login;
+	const branch = payload.pull_request?.base?.ref ?? payload.check_suite?.head_branch ?? undefined;
 	const number = pr?.number ?? issue?.number;
 	const title = `${name} ${number ? `#${number} ` : ""}in ${repo}`;
 	const body = [
@@ -91,7 +111,8 @@ export async function githubDelivery(
 ): Promise<GithubDelivery | undefined> {
 	if (!app.webhookSecret || !input.signature.startsWith("sha256=")) return undefined;
 	if (!sameSignature(input.signature.slice(7), await hmacHex(app.webhookSecret, input.raw))) return undefined;
-	const payload = JSON.parse(input.raw) as Payload;
+	const payload = parsePayload(input.raw);
+	if (!payload) return { kind: "none" };
 	if (input.event === "installation") {
 		const installation = String(payload.installation?.id ?? "");
 		if (!installation) return { kind: "none" };
@@ -103,7 +124,7 @@ export async function githubDelivery(
 		};
 	}
 	const name = eventName(input.event, payload);
-	const repo = payload.repository?.full_name as string | undefined;
+	const repo = payload.repository?.full_name;
 	if (!name || !repo) return { kind: "none" };
 	if (app.appId && String(payload.comment?.performed_via_github_app?.id ?? "") === app.appId) return { kind: "none" };
 	const { title, text, branch, user } = describe(name, payload);
