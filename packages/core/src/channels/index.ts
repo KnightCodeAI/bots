@@ -67,7 +67,7 @@ export {
 	channelInputText,
 	channelRequestId,
 	CHANNEL_TITLES,
-	latestChatMessage,
+	chatMessages,
 	pendingReplies,
 	voiceNotesAnswering,
 	progressLine,
