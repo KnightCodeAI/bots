@@ -72,7 +72,7 @@ import { ROUTINE_HANDLERS, type RoutineRoutes } from "./routine.ts";
 import { CONNECTOR_HANDLERS, type ConnectorRoutes } from "./connector.ts";
 import { RECIPE_HANDLERS } from "./recipe.ts";
 import { VOICE_HANDLERS } from "./voice.ts";
-import { accountModelsWithLocal, type BotNudgesConfig, type DesktopRelay, type LocalModelsConfig, preparationChanged } from "@bots/adapters";
+import { accountModelsWithLocal, botCreated, type BotNudgesConfig, type DesktopRelay, type LocalModelsConfig, preparationChanged } from "@bots/adapters";
 import { ACCOUNT_HANDLERS } from "./account.ts";
 import { THREAD_HANDLERS } from "./thread.ts";
 import type { BrowserResult } from "@bots/core/computers";
@@ -227,7 +227,7 @@ export async function newBot(deps: RouteDependencies, principal: Principal, { te
 			return botEntity(sql, principal.accountId, created.id);
 		}),
 	);
-	if (bot.preparation) await preparationChanged(deps.nudges, principal.accountId, bot.id, true);
+	await botCreated(deps.nudges, { accountId: principal.accountId, id: bot.id, preparation: bot.preparation });
 	return changed(deps, principal, bot);
 }
 

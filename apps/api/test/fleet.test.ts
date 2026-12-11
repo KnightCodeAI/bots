@@ -145,8 +145,10 @@ describe.skipIf(!testServerUrl)("fleet", () => {
 		});
 		const socket = await say(client, bot.id, "create a bot named Notes", "r-plain");
 		await expect.poll(() => socket.messages(bot.id).at(-1), { timeout: 30_000 }).toBe("assistant: Made Notes.");
-		const made = await harness.database.query("SELECT managed_by FROM bots WHERE name = 'Notes' AND managed_by = $1", [bot.id]);
+		const made = await harness.database.query<{ id: string }>("SELECT id FROM bots WHERE name = 'Notes' AND managed_by = $1", [bot.id]);
 		expect(made.rowCount).toBe(1);
+		const armed = await harness.database.query("SELECT 1 FROM graphile_worker._private_jobs WHERE key = $1", [`nudges:${made.rows[0]!.id}`]);
+		expect(armed.rowCount).toBe(1);
 		socket.ws.close();
 	}, 60_000);
 

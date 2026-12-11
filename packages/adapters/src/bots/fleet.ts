@@ -31,6 +31,7 @@ import { AgentDoc, type ToolRegistration } from "@knightcode/durable";
 import type { RunningBot } from "../runs/runner.ts";
 import { type BotInput, queueInput } from "../runs/wake.ts";
 import { type BotActionsConfig, cardsChanged, gateContext, RUN_KEY } from "./actions.ts";
+import { botCreated } from "./nudges.ts";
 import { rearmBot, routinesChanged } from "./routines.ts";
 
 const context = BACKGROUND_CONTEXT;
@@ -99,6 +100,7 @@ export function fleetDeps(config: BotActionsConfig, accountId: string, botId: st
 					botId,
 				);
 			});
+			await botCreated(config, { accountId, id: created.id, preparation: created.preparation });
 			await appendAccountEvent(pool, accountId, { kind: "bot", bot: created });
 			return { id: created.id, name: input.name };
 		},

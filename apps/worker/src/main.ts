@@ -1,5 +1,5 @@
 import { serve } from "@hono/node-server";
-import { armPreparedBots, createBotRunner, registerSignInFlows, startRecovery } from "@bots/adapters";
+import { createBotRunner, registerSignInFlows, startRecovery } from "@bots/adapters";
 import { startWorker } from "@bots/adapters/providers/jobs/graphile";
 import { loginIsBound, UNBOUND_LOGIN_WARNING } from "@bots/db";
 import { composeWorker } from "./composition.ts";
@@ -29,7 +29,6 @@ const bots = createBotRunner({
 });
 composition.useRunner(bots);
 const stopRecovery = startRecovery(composition.pool, bots);
-void armPreparedBots(composition.nudges).catch((error: unknown) => console.error("preparation sweep failed", error));
 
 const runner = await startWorker({
 	connectionString: composition.connectionString,
