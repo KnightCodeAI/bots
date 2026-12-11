@@ -11,13 +11,15 @@ they reinstall. Each scope beyond the basics exists for one feature:
 - `files:write`: chart pictures.
 - `channels:read`: a linked channel's name in Settings.
 - `reactions:read`: routines on an emoji reaction (Slack sends no `reaction_added` event without it).
+- `reactions:write`: the bot's own emoji reaction to the owner's message, in place of a reply.
 - `chat:write.customize`: in a chat shared by several bots, each answer posts under its bot's name.
 
 ## Decision
 
 Keep `SCOPES` to that list, and make every feature tolerate an install that predates its scope: charts go as text
 when the upload fails, a channel shows by id when its name cannot be read, and a shared chat's answer starts with
-the bot's name when it cannot post under it (`canRename`). We rejected forcing a reinstall when a scope is added.
+the bot's name when it cannot post under it (`canRename`); a reaction Slack refuses turns into a few words
+of reply. We rejected forcing a reinstall when a scope is added.
 
 ## Consequences
 

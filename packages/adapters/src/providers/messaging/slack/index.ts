@@ -1,6 +1,6 @@
 import { hmac, hmacVerify, randomToken } from "@bots/core/auth";
 import type { ChannelDelivery, ChannelLink, ChannelOutbound, ChannelSender, SlackChoice } from "@bots/core/channels";
-import { speakerLine, splitMarkdown, toSlackMrkdwn } from "@bots/core/channels";
+import { bareEmoji, speakerLine, splitMarkdown, toSlackMrkdwn } from "@bots/core/channels";
 
 export interface SlackConfig {
 	clientId?: string;
@@ -15,12 +15,28 @@ export interface SlackConfig {
 }
 
 const SCOPES =
-	"app_mentions:read,channels:history,channels:read,chat:write,chat:write.customize,files:write,im:history,im:write,reactions:read,users:read";
+	"app_mentions:read,channels:history,channels:read,chat:write,chat:write.customize,files:write,im:history,im:write,reactions:read,reactions:write,users:read";
 const STATE_TTL_MS = 10 * 60_000;
 
 export type SlackInstall =
 	| { outcome: "installed"; accountId: string; team: string; token: string; scope?: string; ownerUserId?: string }
 	| { outcome: "failed" | "expired" };
+
+const SLACK_EMOJI: Record<string, string> = {
+	"❤": "heart",
+	"👍": "+1",
+	"👎": "-1",
+	"😂": "joy",
+	"🤣": "rolling_on_the_floor_laughing",
+	"🎉": "tada",
+	"🙏": "pray",
+	"👀": "eyes",
+	"🔥": "fire",
+	"😢": "cry",
+	"✅": "white_check_mark",
+	"👌": "ok_hand",
+	"💯": "100",
+};
 
 export function slack(config: SlackConfig) {
 	const api = config.apiUrl ?? "https://slack.com/api";
@@ -97,6 +113,19 @@ export function slack(config: SlackConfig) {
 			if (missed && !message.text.trim() && !message.images?.length)
 				return { ok: false, error: "the voice note did not get through", retryable: true };
 			return { ok: true, ...(ts ? { messageId: ts } : {}) };
+		},
+		async react(link, messageId, emoji) {
+			const name = SLACK_EMOJI[bareEmoji(emoji)];
+			const token = await config.token(link.accountId, link.externalChat.split(":")[0]!);
+			const at = messageId.indexOf(":");
+			if (!name || !token || at < 0) return false;
+			const response = await fetch(`${api}/reactions.add`, {
+				method: "POST",
+				headers: { authorization: `Bearer ${token}`, "content-type": "application/json; charset=utf-8" },
+				body: JSON.stringify({ channel: messageId.slice(0, at), timestamp: messageId.slice(at + 1), name }),
+			}).catch(() => undefined);
+			const body = (await response?.json().catch(() => ({}))) as { ok?: boolean; error?: string } | undefined;
+			return Boolean(body?.ok || body?.error === "already_reacted");
 		},
 	};
 

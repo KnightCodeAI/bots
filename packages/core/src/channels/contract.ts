@@ -67,6 +67,7 @@ export type ChannelDelivery = { ok: true; messageId?: string } | { ok: false; er
 
 export interface ChannelSender {
 	send(link: ChannelLink, message: ChannelOutbound): Promise<ChannelDelivery>;
+	react?(link: ChannelLink, messageId: string, emoji: string): Promise<boolean>;
 }
 
 export type ChannelSenders = Record<ChannelId, ChannelSender>;

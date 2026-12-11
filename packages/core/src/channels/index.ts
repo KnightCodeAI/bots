@@ -36,7 +36,7 @@ export {
 	saveChatAddress,
 	toPlainText,
 } from "./chat-apps.ts";
-export { speakerLine, splitMarkdown, toSlackMrkdwn, toTelegramHtml, toWhatsApp } from "./format.ts";
+export { bareEmoji, speakerLine, splitMarkdown, toSlackMrkdwn, toTelegramHtml, toWhatsApp } from "./format.ts";
 export {
 	type ChannelRouting,
 	type InboundMail,
@@ -67,6 +67,7 @@ export {
 	channelInputText,
 	channelRequestId,
 	CHANNEL_TITLES,
+	chatMessages,
 	pendingReplies,
 	voiceNotesAnswering,
 	progressLine,

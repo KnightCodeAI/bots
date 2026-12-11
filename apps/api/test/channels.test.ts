@@ -122,6 +122,34 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		expect((await telegramSent(567)).filter((message) => message.text === "PASS")).toEqual([]);
 	}, 90_000);
 
+	it("reacts to a thanks in Telegram instead of replying, and replies when Telegram refuses the emoji", async () => {
+		const { bot, accountId } = await owner("Thanked");
+		await setLink(accountId, bot.id, "telegram", "568");
+		await answering("Thanked", [{ tool: "react", args: { emoji: "❤️" } }, "PASS", { tool: "react", args: { emoji: "🦊" } }, "Noted, fox."]);
+		await postTelegramUpdate(front, 568, "thanks!", 4242);
+		const reactions = async () => ((await (await fetch(`${telegram.url}/test/reactions`)).json()) as { chat_id: string; message_id: number; reaction: { emoji: string }[] }[]).filter((one) => String(one.chat_id) === "568");
+		await expect.poll(reactions, { timeout: 30_000 }).toEqual([{ chat_id: "568", message_id: 4242, reaction: [{ type: "emoji", emoji: "❤" }] }]);
+		await postTelegramUpdate(front, 568, "a fox walked past");
+		await expect.poll(async () => (await telegramSent(568)).map((message) => message.text), { timeout: 30_000 }).toEqual(["Noted, fox."]);
+		const { requests } = (await (await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__requests`)).json()) as { requests: { bot?: string; tool?: string }[] };
+		expect(requests.filter((request) => request.bot === "Thanked" && request.tool).map((request) => request.tool)).toEqual([
+			expect.stringMatching(/^Reacted ❤️ to their message/),
+			expect.stringMatching(/could not show it, so reply in a few words/),
+		]);
+	}, 90_000);
+
+	it("reacts to the message it answers, not a newer one that arrived meanwhile", async () => {
+		const { bot, accountId } = await owner("Meanwhile");
+		await setLink(accountId, bot.id, "telegram", "569");
+		await answering("Meanwhile", [{ tool: "react", args: { emoji: "❤️" }, delayMs: 4000 }, "Sure."]);
+		await postTelegramUpdate(front, 569, "thanks!", 4343);
+		await new Promise((resolve) => setTimeout(resolve, 1500));
+		await postTelegramUpdate(front, 569, "one more thing", 4344);
+		await expect.poll(async () => (await telegramSent(569)).map((message) => message.text), { timeout: 30_000 }).toEqual(["Sure."]);
+		const reactions = ((await (await fetch(`${telegram.url}/test/reactions`)).json()) as { chat_id: string; message_id: number }[]).filter((one) => String(one.chat_id) === "569");
+		expect(reactions.map((one) => one.message_id)).toEqual([4343]);
+	}, 90_000);
+
 	it("sends one answer once when a second message joins the turn already running", async () => {
 		const { bot, accountId } = await owner("Folded");
 		await setLink(accountId, bot.id, "telegram", "579");

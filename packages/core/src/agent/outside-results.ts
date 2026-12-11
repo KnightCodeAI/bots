@@ -30,6 +30,7 @@ export const TRUSTED_TOOLS: ReadonlySet<string> = new Set([
 	"open_work",
 	"organize_sidebar",
 	"past_notes",
+	"react",
 	"read_history",
 	"read_skill",
 	"replace_instructions",

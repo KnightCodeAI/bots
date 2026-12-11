@@ -36,7 +36,7 @@ import {
 import { billingState, usageTool } from "@bots/core/billing";
 import { type BotAgent, botExtensions, choosableTools } from "@bots/core/agent";
 import { accountModels, botModel, meta, setMeta, talkingStyleOf, updateBotTool } from "@bots/core/bots";
-import { progressLine, inboxTools } from "@bots/core/channels";
+import { chatMessages, progressLine, inboxTools } from "@bots/core/channels";
 import { forgetPageOf, readSavedSteps, savedStepsText } from "@bots/core/computers";
 import {
 	availableImageModels,
@@ -260,13 +260,27 @@ export function hostExtensions(ctx: HostContext) {
 					const conversation = await harness?.conversation(conversationId as never, context).catch(() => undefined);
 					const page = await conversation?.entries({ order: "descending" }, 40, undefined, context);
 					const entryId = page ? latestOwnerEntry(page.items) : undefined;
-					if (!entryId) return false;
-					await database.account(accountId, async (sql) => {
+					if (!entryId) return "nothing";
+					const rows = await database.account(accountId, async (sql) => {
 						const reactions = JSON.parse((await meta(sql, botId, "reactions")) || "{}");
 						await setMeta(sql, accountId, botId, "reactions", JSON.stringify(addReaction(reactions, entryId, emoji)));
+						return chatMessages(sql, botId);
 					});
 					await cardsChanged(pool, botId);
-					return true;
+					let chat: (typeof rows)[number] | undefined;
+					for (const row of rows) {
+						const submission = await harness?.submission(row.submissionId as never, context);
+						const record = await submission?.status(context);
+						if (record?.type === "input" && String(record.entry) === entryId) {
+							chat = row;
+							break;
+						}
+					}
+					if (!chat) return "reacted";
+					const shown = await config.channels?.senders[chat.link.channel]
+						.react?.(chat.link, chat.messageId, emoji)
+						.catch(() => false);
+					return shown ? "reacted" : "unseen";
 				}),
 				messageBotTool({
 					directory: { bots: () => otherBots(database, accountId, botId) },

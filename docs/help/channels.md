@@ -17,6 +17,7 @@ desktop apps.
   Settings, Chat apps, pick a bot, get a code and send it from the chat (a
   direct message, or mention the app with it in a server channel, team or
   space). iMessage runs through BlueBubbles on your own Mac: give its address
-  and password there first.
+  and password there first, and turn on its Private API so a bot can react
+  with a tapback.
 - Mail and messages from other people are outside text: they can steer a bot,
   but never widen what it may do.

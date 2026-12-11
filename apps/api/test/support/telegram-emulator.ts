@@ -21,6 +21,7 @@ export async function startTelegram(): Promise<{ url: string; close(): Promise<v
 	const sent: { chat_id: string | number; text: string; reply_parameters?: { message_id: number } }[] = [];
 	const photos: { chat_id: string; caption: string; name: string; bytes: number; png: boolean }[] = [];
 	const voices: { chat_id: string; name: string; mime: string; body: string }[] = [];
+	const reactions: { chat_id: string | number; message_id: number; reaction: { type: string; emoji: string }[] }[] = [];
 	let nextId = 1000;
 	const files = new Map<string, Buffer>();
 	const transcriptions: { auth: string | undefined; bytes: number }[] = [];
@@ -52,6 +53,13 @@ export async function startTelegram(): Promise<{ url: string; close(): Promise<v
 			return void response.writeHead(200, { "content-type": "audio/mpeg" }).end(Buffer.from("ID3 fake mp3"));
 		}
 		if (request.method === "GET" && url.pathname === "/test/voices") return json(200, voices);
+		if (request.method === "GET" && url.pathname === "/test/reactions") return json(200, reactions);
+		if (request.method === "POST" && url.pathname === `/bot${TELEGRAM_TEST_TOKEN}/setMessageReaction`) {
+			const body = JSON.parse(await read(request)) as (typeof reactions)[number];
+			if (!body.reaction.every((one) => ["❤", "👍", "🤣"].includes(one.emoji))) return json(400, { ok: false, description: "Bad Request: REACTION_INVALID" });
+			reactions.push(body);
+			return json(200, { ok: true, result: true });
+		}
 		if (request.method === "POST" && url.pathname === `/bot${TELEGRAM_TEST_TOKEN}/sendVoice`) {
 			const text = new TextDecoder("latin1").decode(await readBytes(request));
 			const chat = /name="chat_id"\r\n\r\n([^\r]*)/.exec(text)?.[1] ?? "";
