@@ -41,6 +41,7 @@ const parseStored = (key: string): Stored | undefined => {
 };
 
 const LIMIT = 10_000;
+const GROUP_CHAT_STYLE = 43;
 const TAPBACKS: Record<string, string> = {
 	"❤": "love",
 	"👍": "like",
@@ -247,7 +248,7 @@ export function imessage(edges: {
 				return [];
 			const chat = data.chats?.[0];
 			if (!chat) return [];
-			const group = chat.style === 43;
+			const group = chat.style === GROUP_CHAT_STYLE;
 			const service = chat.guid.split(";")[0] ?? "iMessage";
 			return [
 				{

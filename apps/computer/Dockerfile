@@ -47,6 +47,7 @@ RUN echo /usr/local/lib/libnetguard.so > /etc/ld.so.preload \
 
 COPY packages/core/src/computers/abuse.ts /packages/core/src/computers/abuse.ts
 COPY packages/core/src/computers/screen-assets.ts /packages/core/src/computers/screen-assets.ts
+COPY packages/core/src/files/limits.ts /packages/core/src/files/limits.ts
 COPY apps/computer/bridge /opt/computer/bridge
 COPY apps/computer/desktop /opt/computer/desktop
 COPY apps/computer/setup.sh /opt/computer/setup.sh

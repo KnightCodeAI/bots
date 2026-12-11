@@ -1,4 +1,5 @@
 import { mkdirSync, readFileSync, statSync } from "node:fs";
+import { SHARE_FILE_MAX } from "../../../packages/core/src/files/limits.ts";
 import { RUNUSER, run } from "./desktop.ts";
 import type { On, Send } from "./page.ts";
 
@@ -121,7 +122,6 @@ async function stop(user: string): Promise<Finished | undefined> {
 	return recording.stopping;
 }
 
-const INLINE_MAX = 25 * 1024 * 1024;
 
 export async function stopRecording(user: string): Promise<{ active: false; data?: string } & Partial<Finished>> {
 	const done = (await stop(user)) ?? finished.get(user);
@@ -130,7 +130,7 @@ export async function stopRecording(user: string): Promise<{ active: false; data
 	if (done.bytes === 0) return { active: false, note: "The recording could not be saved." };
 	let data: string | undefined;
 	try {
-		if (done.bytes <= INLINE_MAX) data = readFileSync(done.path).toString("base64");
+		if (done.bytes <= SHARE_FILE_MAX) data = readFileSync(done.path).toString("base64");
 	} catch {}
 	return { active: false, ...done, ...(data ? { data } : {}) };
 }

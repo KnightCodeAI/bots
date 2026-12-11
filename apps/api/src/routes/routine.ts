@@ -22,6 +22,7 @@ import {
 	webhookEventOf,
 	webhookSkip,
 } from "@bots/core/routines";
+import { IDLE_MS } from "@bots/core/computers";
 import type { Sql } from "@bots/ports";
 import type { Run } from "@bots/protocol";
 import type { Handlers, RouteDependencies } from "./index.ts";
@@ -68,7 +69,8 @@ async function changed(deps: RouteDependencies, principal: Principal, botId: str
 	if (appEvents) void deps.connectorRoutes.connectors(principal.accountId).syncAppTriggers();
 }
 
-const computerHoursPerDay = (everyMinutes: number) => Math.round(((24 * 60) / Math.max(everyMinutes, 60)) * (10 / 60) * 10) / 10;
+const computerHoursPerDay = (everyMinutes: number) =>
+	Math.round(((24 * 60) / Math.max(everyMinutes, 60)) * (IDLE_MS / 3_600_000) * 10) / 10;
 
 export const ROUTINE_HANDLERS: Handlers = {
 	listRoutines: async (deps, principal, { botId }) =>

@@ -7,7 +7,7 @@ import {
 	chatAddress,
 	type InboundAttachment,
 	splitMarkdown,
-	toWhatsApp,
+	toStarMarks,
 } from "@bots/core/channels";
 import type { Database } from "@bots/ports";
 import { bearerToken, cachedToken, verifyJwt } from "../../../channels/jwt.ts";
@@ -107,7 +107,7 @@ export function googleChat(config: GoogleChatConfig, database: Database) {
 			let first: string | undefined;
 			try {
 				for (const piece of message.text.trim() ? splitMarkdown(message.text, LIMIT - 96) : []) {
-					const response = await post(link.externalChat, toWhatsApp(piece).slice(0, LIMIT));
+					const response = await post(link.externalChat, toStarMarks(piece).slice(0, LIMIT));
 					if (!response.ok)
 						return {
 							ok: false,

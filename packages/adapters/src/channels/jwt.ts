@@ -1,5 +1,6 @@
 type Jwk = JsonWebKey & { kid?: string };
 
+const CLOCK_SKEW_SECONDS = 300;
 const keySets = new Map<string, { at: number; keys: Promise<Jwk[]> }>();
 
 async function keysAt(url: string, refresh = false): Promise<Jwk[]> {
@@ -56,8 +57,8 @@ export async function verifyJwt(
 		);
 		if (!signed) return undefined;
 		const now = Math.floor(Date.now() / 1000);
-		if (typeof claims.exp !== "number" || claims.exp + 300 < now) return undefined;
-		if (typeof claims.nbf === "number" && claims.nbf - 300 > now) return undefined;
+		if (typeof claims.exp !== "number" || claims.exp + CLOCK_SKEW_SECONDS < now) return undefined;
+		if (typeof claims.nbf === "number" && claims.nbf - CLOCK_SKEW_SECONDS > now) return undefined;
 		if (!check.issuers.includes(String(claims.iss))) return undefined;
 		const audiences = Array.isArray(claims.aud) ? claims.aud.map(String) : [String(claims.aud)];
 		if (!audiences.some((audience) => check.audiences.includes(audience))) return undefined;
