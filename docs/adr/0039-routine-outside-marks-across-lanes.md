@@ -1,7 +1,7 @@
 # 0039. Outside-text marks are cleared only while neither lane works
 
 - Status: accepted
-- Code: `packages/adapters/src/bots/routines.ts` (`fireIn`)
+- Code: `packages/adapters/src/bots/routines.ts` (`routineStarting`)
 
 ## Context
 

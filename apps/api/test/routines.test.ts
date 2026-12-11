@@ -115,7 +115,7 @@ describe.skipIf(!testServerUrl)("routines", () => {
 		now = Date.UTC(2026, 0, 5, 11, 0, 30);
 		await fireDue(routines, accountId, bot.id);
 		await expect.poll(async () => (await harness.database.query("SELECT 1 FROM bot_meta WHERE bot_id = $1 AND key = 'routine_handover_at' AND value <> ''", [bot.id])).rowCount, { timeout: 10_000 }).toBe(1);
-		await expect.poll(async () => JSON.parse((await harness.database.query<{ value: string }>("SELECT value FROM bot_meta WHERE bot_id = $1 AND key = 'routine_input'", [bot.id])).rows[0]?.value ?? "{}").submission, { timeout: 10_000 }).toBeDefined();
+		await expect.poll(async () => (await harness.database.query("SELECT 1 FROM bot_inputs WHERE bot_id = $1 AND id LIKE 'routine:%'", [bot.id])).rowCount, { timeout: 10_000 }).toBe(1);
 		now += 5 * 60_000;
 		await fireDue(routines, accountId, bot.id);
 		await expect
@@ -129,6 +129,44 @@ describe.skipIf(!testServerUrl)("routines", () => {
 		expect(routineAt).toBeGreaterThan(0);
 		expect(said.some((line) => line.startsWith('user: Routine "'))).toBe(false);
 		expect(said.indexOf("assistant: Finished the long job.")).toBeGreaterThan(routineAt);
+		socket.ws.close();
+	}, 90_000);
+
+	it("gives a routine that waited behind a long turn its own turn, apart from the owner's message queued after it", async () => {
+		let now = Date.UTC(2026, 0, 5, 10, 58);
+		setRoutineClock(() => now);
+		const { client, bot, accountId } = await owner("Apart");
+		const routine = await create(client, bot.id, { name: "Mail sweep", prompt: "Sweep the inbox.", triggers: [{ kind: "schedule", cron: "0 11 * * *", timeZone: "UTC" }], grant: reviewGrant, whenBusy: "wait" });
+		await answering("Apart", [
+			{ tool: "set_status", args: { status: "Starting the long job" } },
+			{ tool: "set_status", args: { status: "Still on the long job" }, delayMs: 6_000 },
+			"Finished the long job.",
+		]);
+		await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, {
+			method: "POST",
+			body: JSON.stringify({ forText: { 'Routine "Mail sweep" is running now': "Inbox swept: nothing new.", "What is two plus two?": "It is 4." } }),
+		});
+		const socket = await uiSocket(front, await socketTicket(client));
+		socket.send({ type: "subscribe", botId: bot.id });
+		await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();
+		socket.send({ type: "submit", botId: bot.id, text: "Do the long job", requestId: `r-${crypto.randomUUID()}` });
+		await expect.poll(() => socket.view(bot.id)?.running, { timeout: 10_000 }).toBe(true);
+		now = Date.UTC(2026, 0, 5, 11, 0, 30);
+		await fireDue(routines, accountId, bot.id);
+		await expect.poll(async () => (await harness.database.query("SELECT 1 FROM bot_inputs WHERE bot_id = $1", [bot.id])).rowCount, { timeout: 10_000 }).toBe(0);
+		socket.send({ type: "submit", botId: bot.id, text: "What is two plus two?", later: true, requestId: `r-${crypto.randomUUID()}` });
+		await expect.poll(() => socket.view(bot.id)?.entries.some((entry) => entry.kind === "message" && entry.role === "assistant" && entry.text === "Finished the long job."), { timeout: 30_000 }).toBe(true);
+		await expect.poll(() => socket.view(bot.id)?.running, { timeout: 30_000 }).toBe(false);
+		await expect.poll(async () => (await runsOf(client, routine.id))[0]?.endedAt, { timeout: 10_000 }).toBeDefined();
+		expect(socket.view(bot.id)?.entries.find((entry) => entry.kind === "routine-run" && entry.name === "Mail sweep")).toMatchObject({ messages: [{ text: "Inbox swept: nothing new." }] });
+		const ran = await harness.database.query<{ report: string | null }>("SELECT report FROM routine_runs WHERE routine_id = $1", [routine.id]);
+		expect(ran.rows.map((row) => row.report)).toEqual(["Inbox swept: nothing new."]);
+		await expect.poll(() => socket.view(bot.id)?.entries.some((entry) => entry.kind === "message" && entry.role === "assistant" && entry.text === "It is 4."), { timeout: 20_000 }).toBe(true);
+		const asked = ((await (await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__requests`)).json()) as { requests: { bot?: string; user: string; recent: string }[] }).requests.filter((request) => request.bot === "Apart");
+		const sweep = asked.filter((request) => request.user.startsWith('Routine "Mail sweep" is running now'));
+		expect(sweep).toHaveLength(1);
+		expect(sweep[0]!.recent).not.toContain("What is two plus two?");
+		expect(asked.filter((request) => request.user.includes("What is two plus two?"))).toHaveLength(1);
 		socket.ws.close();
 	}, 90_000);
 

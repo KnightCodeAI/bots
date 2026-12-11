@@ -1,9 +1,11 @@
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import type { Grant } from "@bots/protocol";
-import { type AgentChange, InboxDoc, type InputEntry, type UserInput } from "@knightcode/durable";
+import { type AgentChange, ConversationBusy, type InputEntry, LiveDoc, type UserInput } from "@knightcode/durable";
 import { type Fanout, inAccount, publish, topics } from "@bots/db";
 import { isPaused } from "@bots/core/bots";
 import { addHostEntry, type RoutineRunShown } from "@bots/core/threads";
+import type { OutsideSource } from "@bots/core/approvals";
+import type { RoutineRunSpec } from "@bots/core/routines";
 import type { Sql } from "@bots/ports";
 import type pg from "pg";
 import type { BotRunner, RunningBot } from "./runner.ts";
@@ -15,11 +17,13 @@ export type BotInput =
 			kind?: "input";
 			requestId: string;
 			content: UserInput;
-			whenBusy?: "steer" | "followUp";
+			whenBusy?: "steer" | "followUp" | "idle";
 			afterCard?: boolean;
 			grant?: Grant;
 			recall?: string;
 			entry?: InputEntry;
+			routine?: RoutineStart;
+			handover?: string;
 	  }
 	| { kind: "stop"; requestId: string }
 	| { kind: "configure"; requestId: string; change: Pick<AgentChange, "model" | "thinkingLevel"> }
@@ -27,7 +31,6 @@ export type BotInput =
 	| { kind: "retry"; requestId: string }
 	| { kind: "note"; requestId: string; entryKind: string; text: string }
 	| { kind: "observe"; requestId: string; prompt: string }
-	| { kind: "handover"; requestId: string; submission: string; note: string }
 	| {
 			kind: "alongside";
 			requestId: string;
@@ -37,6 +40,8 @@ export type BotInput =
 			grant?: Grant;
 			shown?: RoutineRunShown;
 	  };
+
+export type RoutineStart = { routineId: string; run: RoutineRunSpec; ownerRequest: string; outside: OutsideSource[] };
 
 export const RECALL_TEXT_MAX = 2000;
 
@@ -68,6 +73,7 @@ export async function wakeBot(pool: pg.Pool, runner: BotRunner, accountId: strin
 }
 
 export interface InputHooks {
+	waits?(bot: RunningBot, input: Extract<BotInput, { content: unknown }>): Promise<boolean>;
 	beforeSubmit?(bot: RunningBot, input: Extract<BotInput, { content: unknown }>): Promise<void>;
 	onAdmitted?(bot: RunningBot, input: BotInput, submissionId: string): Promise<void>;
 	observe?(bot: RunningBot, input: Extract<BotInput, { kind: "observe" }>): Promise<void>;
@@ -87,7 +93,6 @@ export async function takeInputs(pool: pg.Pool, bot: RunningBot, hooks?: InputHo
 	for (const row of rows) {
 		const input = JSON.parse(row.input) as BotInput;
 		if (paused && input.kind !== "stop" && input.kind !== "configure" && input.kind !== "clear") continue;
-		taken++;
 		if (input.kind === "stop") await root.abort(context);
 		else if (input.kind === "configure") await root.configure(input.change, context);
 		else if (input.kind === "clear") await root.reset(undefined, context);
@@ -103,42 +108,54 @@ export async function takeInputs(pool: pg.Pool, bot: RunningBot, hooks?: InputHo
 			);
 		else if (input.kind === "observe") await hooks?.observe?.(bot, input);
 		else if (input.kind === "alongside") await hooks?.alongside?.(bot, input);
-		else if (input.kind === "handover") {
-			const steered = await root.commit(async (tx) => {
-				const item = (await tx.doc(InboxDoc, root.id)).items.find(
-					(candidate) => String(candidate.id) === input.submission && candidate.mode === "followUp",
-				);
-				if (item) (item as { mode: string }).mode = "steer";
-				return item !== undefined;
-			}, context);
-			if (steered) {
-				await inAccount(pool, bot.accountId, (db) =>
-					addHostEntry(db as Sql, bot.accountId, bot.botId, {
-						kind: "event",
-						id: `event-${input.requestId}`,
-						text: input.note,
-						createdAt: Date.now(),
-					}),
-				);
-				await publish(pool, { topic: topics.botCards(bot.botId) });
-			}
-		} else {
-			await hooks?.beforeSubmit?.(bot, input);
-			const submission = await root.submit(
-				{
-					type: "input",
-					content: input.content,
-					requestId: input.requestId,
-					whenBusy: input.whenBusy ?? "steer",
-					...(input.entry ? { entry: input.entry } : {}),
-				},
-				context,
-			);
-			await hooks?.onAdmitted?.(bot, input, String(submission.id));
-		}
+		else if (!(await submitInput(pool, bot, input, hooks))) continue;
+		taken++;
 		await inAccount(pool, bot.accountId, (db) => db.query("DELETE FROM bot_inputs WHERE id = $1", [row.id]));
 	}
 	return taken;
+}
+
+async function submitInput(
+	pool: pg.Pool,
+	bot: RunningBot,
+	input: Extract<BotInput, { content: unknown }>,
+	hooks?: InputHooks,
+): Promise<boolean> {
+	if (await hooks?.waits?.(bot, input)) return false;
+	const root = await bot.harness.root(context);
+	const busy = (await bot.harness.snapshot(LiveDoc, root.id, context))?.run !== undefined;
+	if (busy && input.whenBusy === "idle") return false;
+	await hooks?.beforeSubmit?.(bot, input);
+	const submission = await root
+		.submit(
+			{
+				type: "input",
+				content: input.content,
+				requestId: input.requestId,
+				whenBusy: input.whenBusy === "idle" ? "reject" : (input.whenBusy ?? "steer"),
+				...(input.entry ? { entry: input.entry } : {}),
+			},
+			context,
+		)
+		.catch((error: unknown) => {
+			if (error instanceof ConversationBusy) return undefined;
+			throw error;
+		});
+	if (!submission) return false;
+	await hooks?.onAdmitted?.(bot, input, String(submission.id));
+	const handover = input.handover;
+	if (busy && handover) {
+		await inAccount(pool, bot.accountId, (db) =>
+			addHostEntry(db as Sql, bot.accountId, bot.botId, {
+				kind: "event",
+				id: `event-handover:${input.requestId}`,
+				text: handover,
+				createdAt: Date.now(),
+			}),
+		);
+		await publish(pool, { topic: topics.botCards(bot.botId) });
+	}
+	return true;
 }
 
 export function inputHooks(pool: pg.Pool, fanout: Pick<Fanout, "subscribe">, hooks?: InputHooks) {

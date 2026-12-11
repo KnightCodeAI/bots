@@ -75,6 +75,7 @@ The `/delete-comment` skill moves decision comments here.
 - [0056. The worker's main owns SIGTERM and SIGINT, not graphile-worker](0056-worker-drains-before-runner-stops.md)
 - [0057. Each write adapter's retry kind follows what a second send would do](0057-write-adapter-delivery-kinds.md)
 - [0230. iMessage through Photon uses its REST API, not the gRPC SDK, and stays beside BlueBubbles](0230-photon-imessage-rest.md)
+- [0231. A routine run in the chat starts only when the bot is idle and has its wake to itself](0231-chat-lane-routine-runs-alone.md)
 
 ### api
 
