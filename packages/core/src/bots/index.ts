@@ -18,6 +18,7 @@ export {
 	noteActivity,
 	noteBotSaid,
 	noteOwnerRequest,
+	noteRoutineRequest,
 	ownedBot,
 	isArchived,
 	isPaused,

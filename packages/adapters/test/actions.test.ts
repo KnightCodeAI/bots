@@ -15,7 +15,7 @@ import {
 	noteChecker,
 	type ReviewContext,
 } from "@bots/core/approvals";
-import { noteBotSaid, noteOwnerRequest, ownerWords } from "@bots/core/bots";
+import { noteBotSaid, noteOwnerRequest, noteRoutineRequest, ownerWords } from "@bots/core/bots";
 import type { Grant, Rule } from "@bots/protocol";
 import type { Database, Sql } from "@bots/ports";
 import { scopedDatabase } from "@bots/db";
@@ -323,9 +323,10 @@ describe.skipIf(!testServerUrl)("actions and approvals", () => {
 		expect((await noteChecker(reviewing("ask"))(note, true)).pending).toBe(true);
 		expect((await noteChecker(context(undefined))(note, true)).pending).toBe(true);
 		await withSql((sql) =>
-			sql.query("DELETE FROM bot_meta WHERE bot_id = $1 AND key IN ('owner_words', 'owner_request', 'bot_said')", [
-				BOT,
-			]),
+			sql.query(
+				"DELETE FROM bot_meta WHERE bot_id = $1 AND key IN ('owner_words', 'owner_request', 'owner_request_source', 'bot_said')",
+				[BOT],
+			),
 		);
 	});
 
@@ -351,16 +352,18 @@ describe.skipIf(!testServerUrl)("actions and approvals", () => {
 		for (const text of ["one", "two", "three"]) await withSql((sql) => noteOwnerRequest(sql, ACCOUNT, bot, text));
 		expect((await withSql((sql) => ownerWords(sql, bot))).earlier).toEqual(["send that one too", "one", "two"]);
 		expect((await withSql((sql) => ownerWords(sql, bot, now + 3 * 60 * 60 * 1000))).earlier).toEqual([]);
-		await withSql((sql) =>
-			sql.query("UPDATE bot_meta SET value = $1 WHERE bot_id = $2 AND key = 'owner_request'", [
-				'Routine "Digest": summarise my inbox',
-				bot,
-			]),
-		);
+		await withSql((sql) => noteRoutineRequest(sql, ACCOUNT, bot, 'Routine "Digest": summarise my inbox'));
 		expect(await withSql((sql) => ownerWords(sql, bot))).toEqual({
 			request: 'Routine "Digest": summarise my inbox',
 			earlier: [],
 		});
+		await withSql((sql) => noteOwnerRequest(sql, ACCOUNT, bot, "summarise my inbox"));
+		await withSql((sql) => noteRoutineRequest(sql, ACCOUNT, bot, "summarise my inbox"));
+		expect(await withSql((sql) => ownerWords(sql, bot))).toEqual({ request: "summarise my inbox", earlier: [] });
+		await withSql((sql) => noteOwnerRequest(sql, ACCOUNT, bot, "thanks"));
+		expect((await withSql((sql) => ownerWords(sql, bot))).earlier).toEqual(["two", "three", "summarise my inbox"]);
+		await withSql((sql) => sql.query("DELETE FROM bot_meta WHERE bot_id = $1 AND key = 'owner_request_source'", [bot]));
+		expect(await withSql((sql) => ownerWords(sql, bot))).toEqual({ request: "thanks", earlier: [] });
 	});
 
 	it("keeps the outside mark through a helper and a bot message", async () => {
