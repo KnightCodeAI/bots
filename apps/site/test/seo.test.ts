@@ -90,6 +90,12 @@ describe("page metadata", () => {
     expect([...used].filter((id) => !INTEGRATIONS.some((app) => app.id === id))).toEqual([]);
   });
 
+  test("every page with a URL parameter allows a blocking navigation, since its whole body and share image come from that parameter", () => {
+    for (const file of routeFiles(appDir).filter((file) => file.includes("["))) {
+      expect(readFileSync(file, "utf8"), `${relative(appDir, file)} must export const instant = false`).toMatch(/^export const instant = false;$/m);
+    }
+  });
+
   test("every indexed page has its own share image", () => {
     for (const file of routeFiles(appDir)) {
       const path = routePath(file);

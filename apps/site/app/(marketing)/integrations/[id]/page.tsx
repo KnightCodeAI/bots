@@ -14,6 +14,7 @@ import { pageMetadata } from "@/seo/metadata";
 type Params = { params: Promise<{ id: string }> };
 
 export const generateStaticParams = integrationParams;
+export const instant = false;
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const app = findIntegration((await params).id);

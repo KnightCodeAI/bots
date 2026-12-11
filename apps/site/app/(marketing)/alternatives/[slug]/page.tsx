@@ -8,6 +8,7 @@ import { pageMetadata } from "@/seo/metadata";
 type Params = { params: Promise<{ slug: string }> };
 
 export const generateStaticParams = compareParams;
+export const instant = false;
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const competitor = findCompetitor((await params).slug);
