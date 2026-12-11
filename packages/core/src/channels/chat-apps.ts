@@ -25,7 +25,8 @@ export const CHAT_APP_HOW: Record<ChatAppId, string> = {
 	teams:
 		"Send it to the KnightCode Bots app in Microsoft Teams, or mention the app with it in a team channel or group chat.",
 	googlechat: "Send it to the KnightCode Bots app in Google Chat, or mention the app with it in a space.",
-	imessage: "Send it by iMessage to the Apple ID your Mac's BlueBubbles server is signed in with.",
+	imessage:
+		"Send it by iMessage to your line: the number Photon gave you, or the Apple ID your Mac's BlueBubbles server is signed in with.",
 };
 
 export type ChatAppRouting = Pick<ChannelRouting, "database" | "toBot" | "judge"> & {
