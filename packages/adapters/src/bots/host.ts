@@ -17,7 +17,14 @@ import { type PushKeys, notifyOwner } from "./inbox.ts";
 import { learnFromRun, recallBeforeInput } from "./memory.ts";
 import { botRequestAdmitted, chainHop, returnResults } from "./messages.ts";
 import { type BotNudgesConfig, resumeObserverCheck, startObserverCheck } from "./nudges.ts";
-import { rearmBot, routineInputAdmitted, routineOutcome, storeWake } from "./routines.ts";
+import {
+	rearmBot,
+	routineInputAdmitted,
+	routineOutcome,
+	routineStarting,
+	routineWaits,
+	storeWake,
+} from "./routines.ts";
 import { reviewSkills } from "./skill-review.ts";
 import { isOutside, noteChecker } from "@bots/core/approvals";
 import { planCovered, recordUsage, usageByModel } from "@bots/core/billing";
@@ -38,7 +45,7 @@ import { stepLines } from "@bots/core/skills";
 import { LiveView, type ViewExtras, addHostEntry } from "@bots/core/threads";
 import { accountCredentials, scrub, vaultDelete } from "@bots/core/vault";
 import type { WebAccess } from "@bots/core/web";
-import { type Fanout, appendAccountEvent, appendFrame, latestFrameVersion, topics } from "@bots/db";
+import { type Fanout, appendAccountEvent, appendFrame, latestFrameVersion, publish, topics } from "@bots/db";
 import type { ObjectStorage } from "@bots/ports";
 import { type ServerFrame, encodeFrame, previewLine } from "@bots/protocol";
 import { type Wake, createRegistry } from "@knightcode/durable";
@@ -110,7 +117,9 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 			return (choices.get(botId) ?? []).map((tool) => ({ ...tool, enabled: !off.has(tool.name) }));
 		},
 		inputHooks: {
+			waits: (bot, input) => routineWaits(database, bot, input),
 			beforeSubmit: async (bot, input) => {
+				await routineStarting(database, bot, input);
 				await noteCurrentTime(database, bot, input.requestId, async (note) => {
 					const root = await bot.harness.root(context);
 					await root.submit(
@@ -411,7 +420,14 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 				)
 				.catch((error: unknown) => console.error(`bot ${botId}: after run`, error))
 				.then(async () => void (await reviewSkills({ ...memoryConfig, pool }, accountId, botId, steps)))
-				.catch((error: unknown) => console.error(`bot ${botId}: skill review`, error));
+				.catch((error: unknown) => console.error(`bot ${botId}: skill review`, error))
+				.then(async () => {
+					const waiting = await database.account(accountId, (sql) =>
+						sql.query("SELECT 1 FROM bot_inputs WHERE bot_id = $1 LIMIT 1", [botId]),
+					);
+					if (waiting.rows.length > 0) await publish(pool, { topic: topics.botWork(botId) });
+				})
+				.catch((error: unknown) => console.error(`bot ${botId}: waiting input`, error));
 
 			delivering.set(botId, next);
 			await next;

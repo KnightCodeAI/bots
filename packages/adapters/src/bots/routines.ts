@@ -1,6 +1,6 @@
 import { isIP } from "node:net";
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
-import { clearOutside } from "@bots/core/approvals";
+import { clearOutside, type OutsideSource } from "@bots/core/approvals";
 import { isPublicHost } from "@bots/core/web";
 import { accountAllows, reachedCap } from "@bots/core/billing";
 import { noteCap } from "./caps.ts";
@@ -182,7 +182,6 @@ async function fireIn(
 	const reads = readFrom.length ? chainReadBlock(await latestReports(sql, accountId, readFrom)) : "";
 	const input = await routineInput(routine, run, attempt, reads);
 	const busy = (await meta(sql, botId, "status")) === "working";
-	if (!(await laneBusy(sql, botId))) await clearOutside(sql, botId, [RUN_KEY, OTHERS_KEY, COMPUTER_ALLOWED_KEY]);
 	if (busy && routine.whenBusy !== "wait" && !(await alongsideRunning(sql, botId))) {
 		if (run.event) await markFromOthers(sql, accountId, botId, outsideSourceOf(run.event));
 		if (run.watched) await markFromOthers(sql, accountId, botId, "web");
@@ -203,17 +202,11 @@ async function fireIn(
 		await setMeta(sql, accountId, botId, HANDOVER_AT, String(routineNow() + HANDOVER_MS));
 		await setMeta(sql, accountId, botId, HANDOVER, JSON.stringify({ requestId: input.requestId, name: routine.name }));
 	}
-	if (run.event) await markFromOthers(sql, accountId, botId, outsideSourceOf(run.event));
-	if (run.watched) await markFromOthers(sql, accountId, botId, "web");
-	if (reads.trim()) await markFromOthers(sql, accountId, botId, "bot");
-	await setMeta(sql, accountId, botId, "owner_request", input.ownerRequest);
-	await setMeta(
-		sql,
-		accountId,
-		botId,
-		"routine_input",
-		JSON.stringify({ requestId: input.requestId, routineId: routine.id, run } satisfies PendingRoutine),
-	);
+	const outside: OutsideSource[] = [
+		...(run.event ? [outsideSourceOf(run.event)] : []),
+		...(run.watched ? (["web"] as const) : []),
+		...(reads.trim() ? (["bot"] as const) : []),
+	];
 	await queueInput(sql, accountId, botId, {
 		requestId: input.requestId,
 		content: input.content,
@@ -222,8 +215,9 @@ async function fireIn(
 			.join("\n\n")
 			.slice(0, RECALL_TEXT_MAX),
 		entry: input.entry,
-		whenBusy: "followUp",
+		whenBusy: "idle",
 		grant: routine.tellOnly ? ({ ...routine.grant, tellOnly: true } as Grant) : routine.grant,
+		routine: { routineId: routine.id, run, ownerRequest: input.ownerRequest, outside },
 	});
 	await admitted?.();
 	await store.recordRun(routine, { ...run, ...hops(run), delivery: attempt === 0 ? delivery : undefined });
@@ -432,18 +426,20 @@ export async function fireDue(config: BotRoutinesConfig, accountId: string, botI
 				requestId: string;
 				name: string;
 			} | null;
-			const pending = JSON.parse((await meta(sql, botId, "routine_input")) || "null") as PendingRoutine | null;
 			await setMeta(sql, accountId, botId, HANDOVER_AT, "");
 			await setMeta(sql, accountId, botId, HANDOVER, "");
-			if (waiting && pending?.requestId === waiting.requestId && pending.submission) {
-				await queueInput(sql, accountId, botId, {
-					kind: "handover",
-					requestId: `handover:${waiting.requestId}`,
-					submission: pending.submission,
-					note: `Routine "${waiting.name}" waited ${HANDOVER_MS / 60_000} minutes behind the work under way, so it was handed to it.`,
-				});
-				count++;
-			}
+			const handed = waiting
+				? await sql.query(
+						`UPDATE bot_inputs SET input = (input::jsonb || jsonb_build_object('whenBusy', 'steer', 'handover', $2::text))::text
+						 WHERE id = $1 AND bot_id = $3 AND input::jsonb->>'whenBusy' = 'idle'`,
+						[
+							waiting.requestId,
+							`Routine "${waiting.name}" waited ${HANDOVER_MS / 60_000} minutes behind the work under way, so it was handed to it.`,
+							botId,
+						],
+					)
+				: undefined;
+			if (handed?.rowCount) count++;
 		}
 		const { rows: due } = await sql.query<{ id: string }>(
 			"SELECT id FROM routines WHERE bot_id = $1 AND active AND next_at IS NOT NULL AND next_at <= $2 ORDER BY next_at FOR UPDATE SKIP LOCKED",
@@ -504,15 +500,43 @@ export async function routineInputAdmitted(
 				Date.now(),
 			],
 		);
-		const pending = JSON.parse((await meta(sql, bot.botId, "routine_input")) || "null") as PendingRoutine | null;
-		if (pending?.requestId === input.requestId)
+		if (input.routine)
 			await setMeta(
 				sql,
 				bot.accountId,
 				bot.botId,
 				"routine_input",
-				JSON.stringify({ ...pending, submission: submissionId }),
+				JSON.stringify({
+					requestId: input.requestId,
+					routineId: input.routine.routineId,
+					run: input.routine.run,
+					submission: submissionId,
+				} satisfies PendingRoutine),
 			);
+	});
+}
+
+export async function routineWaits(
+	database: Database,
+	bot: RunningBot,
+	input: Extract<BotInput, { content: unknown }>,
+): Promise<boolean> {
+	if (!input.routine && input.whenBusy !== "followUp") return false;
+	return Boolean(await database.account(bot.accountId, (sql) => meta(sql, bot.botId, "routine_input")));
+}
+
+export async function routineStarting(
+	database: Database,
+	bot: RunningBot,
+	input: Extract<BotInput, { content: unknown }>,
+): Promise<void> {
+	const start = input.routine;
+	if (!start) return;
+	const { accountId, botId } = bot;
+	await database.account(accountId, async (sql) => {
+		if (!(await laneBusy(sql, botId))) await clearOutside(sql, botId, [RUN_KEY, OTHERS_KEY, COMPUTER_ALLOWED_KEY]);
+		for (const source of start.outside) await markFromOthers(sql, accountId, botId, source);
+		await setMeta(sql, accountId, botId, "owner_request", start.ownerRequest);
 	});
 }
 
