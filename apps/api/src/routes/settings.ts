@@ -88,11 +88,6 @@ export const SETTINGS_HANDLERS: Handlers = {
 		await deps.database.account(principal.accountId, (sql) => writeDoc(sql, principal.accountId, TAILSCALE, state));
 		return state;
 	},
-	getOnePassword: async () => ({ connected: false, available: false }),
-	connectOnePassword: async () => {
-		throw new HttpError(503, "unavailable", "1Password sign-in is not available yet");
-	},
-	disconnectOnePassword: async () => ({ ok: true }),
 };
 
 async function told<T>(work: Promise<T>): Promise<T> {

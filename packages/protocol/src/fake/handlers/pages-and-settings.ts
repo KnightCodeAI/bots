@@ -222,15 +222,6 @@ export function pageHandlers(ctx: FakeContext) {
 			state.vault = state.vault.filter((v) => v.id !== id);
 			return { ok: true };
 		},
-		getOnePassword: () => state.onePassword,
-		connectOnePassword: () => {
-			state.onePassword = { connected: true, account: "raghav@example.com" };
-			return { url: "/__fake/1password" };
-		},
-		disconnectOnePassword: () => {
-			state.onePassword = { connected: false };
-			return { ok: true };
-		},
 		getHomeRouting: () => state.homeRouting,
 		getNotificationChoices: () => state.notificationChoices,
 		updateNotificationChoices: (patch) => Object.assign(state.notificationChoices, defined(patch)),

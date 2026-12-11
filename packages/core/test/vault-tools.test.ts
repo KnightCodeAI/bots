@@ -1,7 +1,6 @@
 import type { VaultItem } from "@bots/protocol";
 import { afterEach, expect, it } from "vitest";
 import { loginField, loginFields } from "../src/vault/items.ts";
-import { FakeOnePassword, onePasswordFor } from "../src/vault/onepassword.ts";
 import { encodings, SCRUBBED, scrub, vaultTools } from "../src/vault/tools.ts";
 
 const realFetch = globalThis.fetch;
@@ -92,23 +91,6 @@ it("scrubs Basic credentials and their parts", () => {
 		"hunter2-long",
 	]);
 	expect(scrubbed).not.toMatch(/hunter2-long|YWRhOmh1bnRlcjItbG9uZw/);
-});
-
-it("lets 1Password fill only after the owner approves on their device, and the agent route stays off until it is built", async () => {
-	const onePassword = new FakeOnePassword({ "https://shop.example": "approved" }, ["acct-1"]);
-	expect(
-		await onePassword.requestFill({ accountId: "acct-1", origin: "https://shop.example", field: "password" }),
-	).toBe("approved");
-	expect(
-		await onePassword.requestFill({ accountId: "acct-1", origin: "https://bank.example", field: "password" }),
-	).toBe("pending");
-	expect(
-		await onePassword.requestFill({ accountId: "acct-2", origin: "https://shop.example", field: "password" }),
-	).toBe("unavailable");
-	expect(() => onePasswordFor({ ONEPASSWORD_AGENT_SIGNIN: "on" })).toThrow(/not built yet/);
-	expect(await onePasswordFor({}).requestFill({ accountId: "a", origin: "o", field: "password", botName: "b" })).toBe(
-		"unavailable",
-	);
 });
 
 it("reads any named field of a login, and both older forms", () => {

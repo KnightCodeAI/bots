@@ -8,7 +8,6 @@ import {
 	LocalModelsSchema,
 	ModelRefSchema,
 	NotificationChoicesSchema,
-	OnePasswordSchema,
 	PageActionSchema,
 	PageBlockSchema,
 	PageSchema,
@@ -22,7 +21,7 @@ import {
 	TaskSchema,
 	VaultItemSchema,
 } from "../entities.ts";
-import { Id, None, Obj, Ok, Opt, Url, route } from "./define.ts";
+import { Id, None, Obj, Ok, Opt, route } from "./define.ts";
 import { Type } from "typebox";
 
 export const PAGE_ROUTES = [
@@ -304,9 +303,6 @@ export const PAGE_ROUTES = [
 		VaultItemSchema,
 	),
 	route("deleteVault", "DELETE", "/api/vault/:id", Obj({ id: Id }), Ok),
-	route("getOnePassword", "GET", "/api/settings/1password", None, OnePasswordSchema),
-	route("connectOnePassword", "POST", "/api/settings/1password", None, Url),
-	route("disconnectOnePassword", "DELETE", "/api/settings/1password", None, Ok),
 	route("getHomeRouting", "GET", "/api/settings/home-routing", None, HomeRoutingSchema),
 	route("getNotificationChoices", "GET", "/api/settings/notifications", None, NotificationChoicesSchema),
 	route(

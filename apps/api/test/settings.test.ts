@@ -194,7 +194,7 @@ describe.skipIf(!testServerUrl)("settings", () => {
 		expect(await json(await client.get("/api/settings/notifications"))).toMatchObject({ routines: false, previews: true });
 	}, 60_000);
 
-	it("stores home routing, Tailscale and 1Password's state", async () => {
+	it("stores home routing and Tailscale, and serves no 1Password route", async () => {
 		const { client } = await accountWithBot(front, "Router");
 		expect(await json<HomeRouting>(await client.get("/api/settings/home-routing"))).toEqual({ enabled: false, route: "desktop", failClosed: true, allowedPrivateHosts: [] });
 		expect(await json<HomeRouting>(await client.patch("/api/settings/home-routing", { enabled: true, allowedPrivateHosts: ["192.168.1.5:8080"] }))).toMatchObject({
@@ -205,8 +205,7 @@ describe.skipIf(!testServerUrl)("settings", () => {
 		expect(await json<Tailscale>(await client.post("/api/settings/tailscale", { authKey: "tskey-auth-test", exitNode: "home" }))).toEqual({ joined: true, hasKey: true, exitNode: "home" });
 		expect(await json<Tailscale>(await client.get("/api/settings/tailscale"))).toEqual({ joined: true, hasKey: true, exitNode: "home" });
 		expect(await json<Tailscale>(await client.delete("/api/settings/tailscale"))).toEqual({ joined: false, hasKey: false });
-		expect(await json(await client.get("/api/settings/1password"))).toEqual({ connected: false, available: false });
-		expect((await client.post("/api/settings/1password", { token: "x" })).status).toBe(503);
+		expect((await client.get("/api/settings/1password")).status).toBe(404);
 	}, 60_000);
 
 	it("stores a bot's name trimmed and refuses one that is only spaces, on create and on rename", async () => {
