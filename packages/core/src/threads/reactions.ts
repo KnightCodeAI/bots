@@ -11,6 +11,10 @@ export function toggleReaction(reactions: Reactions, entryId: string, emoji: str
 
 export function addReaction(reactions: Reactions, entryId: string, emoji: string): Reactions {
 	const list = reactions[entryId] ?? [];
-	if (list.some((reaction) => reaction.emoji === emoji)) return reactions;
-	return { ...reactions, [entryId]: [...list, { emoji, count: 1, mine: false }] };
+	const existing = list.find((reaction) => reaction.emoji === emoji);
+	if (existing && existing.count > (existing.mine ? 1 : 0)) return reactions;
+	const added = existing
+		? list.map((reaction) => (reaction === existing ? { ...reaction, count: reaction.count + 1 } : reaction))
+		: [...list, { emoji, count: 1, mine: false }];
+	return { ...reactions, [entryId]: added };
 }

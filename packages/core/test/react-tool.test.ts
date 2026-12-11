@@ -1,6 +1,6 @@
 import { type EntryRecord, UserEntry } from "@knightcode/durable";
 import { describe, expect, it } from "vitest";
-import { addReaction } from "../src/threads/reactions.ts";
+import { addReaction, toggleReaction } from "../src/threads/reactions.ts";
 import { latestOwnerEntry, oneEmoji } from "../src/threads/react-tool.ts";
 
 const user = (id: string, text: string) =>
@@ -29,5 +29,12 @@ describe("a bot's reaction", () => {
 			{ emoji: "❤️", count: 1, mine: false },
 		]);
 		expect(addReaction(once, "7", "❤️")).toBe(once);
+	});
+
+	it("counts beside the owner's same emoji and outlives the owner taking theirs back", () => {
+		const both = addReaction({ "7": [{ emoji: "👍", count: 1, mine: true }] }, "7", "👍");
+		expect(both["7"]).toEqual([{ emoji: "👍", count: 2, mine: true }]);
+		expect(addReaction(both, "7", "👍")).toBe(both);
+		expect(toggleReaction(both, "7", "👍")["7"]).toEqual([{ emoji: "👍", count: 1, mine: false }]);
 	});
 });
