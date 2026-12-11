@@ -371,7 +371,9 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 					telegramNotice: async (chatId, text) => {
 						await channels.telegram?.notice(chatId, text);
 					},
-					slack: channels.senders.slack,
+					slackNotice: async (accountId, externalChat, text) => {
+						await channels.slack.notice(accountId, externalChat, text);
+					},
 					slackChannelName: (accountId, externalChat) => channels.slack.channelName(accountId, externalChat),
 					mailRoutines: (botId, mail) => dispatchEvent(routines, mailEvent(mail, botId)),
 					files: { database, storage: composition.storage, kek: composition.kek },

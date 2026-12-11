@@ -13,7 +13,7 @@ import {
 	recordCorrespondent,
 	recordMailRoute,
 } from "./mail.ts";
-import type { ChannelLink, ChannelSender, InboundMessage, StoredLink } from "./contract.ts";
+import type { ChannelLink, InboundMessage, StoredLink } from "./contract.ts";
 import { consumeLinkCode, linkFor, slackInstaller } from "./linking.ts";
 import { namedBot, pickBot, routeCandidates, type RouteJudge, routeChat } from "./router.ts";
 import { setChannelTitle } from "./settings.ts";
@@ -22,7 +22,7 @@ export interface ChannelRouting {
 	database: Database;
 	toBot(link: ChannelLink, inbound: InboundMessage, options: { outside: boolean }): Promise<void>;
 	telegramNotice(chatId: string, text: string): Promise<void>;
-	slack: ChannelSender;
+	slackNotice(accountId: string, externalChat: string, text: string): Promise<void>;
 	slackChannelName(accountId: string, externalChat: string): Promise<string | undefined>;
 	mailRoutines?(botId: string, mail: InboundMail): Promise<number>;
 	files?: FileStore;
@@ -118,7 +118,7 @@ export async function slackChannelPost(routing: ChannelRouting, message: Inbound
 				await markOnboarding(sql, linked.accountId, "chat-app");
 				if (name) await setChannelTitle(sql, linked.accountId, `slack:${message.externalChat}`, name);
 			});
-			await routing.slack.send({ ...linked, botId: "" }, { text: linkedText(linked, "channel") });
+			await routing.slackNotice(linked.accountId, message.externalChat, linkedText(linked, "channel"));
 			return;
 		}
 	}
