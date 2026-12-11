@@ -29,7 +29,6 @@ import { type BotChannelsConfig, emailWriteAdapter, tellWaitingChats } from "./c
 import { commentAsApp, type GithubAppConfig } from "../providers/source-control/github/index.ts";
 import { connectorAdapter } from "./connectors.ts";
 import { FLEET_ACTIONS, fleetAdapter } from "./fleet.ts";
-import { type BotPaymentsConfig, purchaseAdapter, verifySpend } from "./payments.ts";
 import { COMPUTER_ALLOWED_KEY, computerUseAdapter } from "./bot-computer.ts";
 import { runGrant } from "./routines.ts";
 import { ALLOW_SITE_ACTION, vaultAllowSiteAdapter, vaultCallAdapter } from "./vault.ts";
@@ -58,7 +57,6 @@ export interface BotActionsConfig {
 	jobs: Pick<JobAdder, "add" | "remove">;
 	tellBot?(accountId: string, botId: string, note: string, requestId: string): Promise<void>;
 	push?: PushKeys;
-	payments?: BotPaymentsConfig;
 	devVaultOrigins?: readonly string[];
 }
 
@@ -86,8 +84,6 @@ export function adapterFor(
 	if (tool === RULES_ACTION) return rulesAdapter(config, accountId);
 	if (tool === "vault.call") return vaultCallAdapter(config, accountId, botId);
 	if (tool === ALLOW_SITE_ACTION) return vaultAllowSiteAdapter(config, accountId, botId);
-	if (tool === "payments.purchase" && config.payments)
-		return purchaseAdapter(config.payments, config, accountId, botId);
 	if ((FLEET_ACTIONS as readonly string[]).includes(tool)) return fleetAdapter(config, accountId, botId, tool);
 	const reason = NOT_SET_UP[tool];
 	if (reason) return { id: tool, kind: "neither", send: async () => ({ ok: false, error: reason, retryable: false }) };
@@ -181,12 +177,6 @@ export function gateContext(config: BotActionsConfig, accountId: string, botId: 
 			);
 		},
 		adapterFor: (tool) => adapterFor(config, accountId, botId, tool),
-		...(config.payments
-			? {
-					verifySpend: (digest: string, assertion: unknown) =>
-						verifySpend(database, config.payments!.appOrigin, accountId, digest, assertion),
-				}
-			: {}),
 		queueDelivery: (actionId) =>
 			config.jobs.add(
 				"action-delivery",

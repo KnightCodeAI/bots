@@ -3,7 +3,6 @@ import {
 	type BotActionsConfig,
 	type BotHost,
 	type BotComputersConfig,
-	type BotPaymentsConfig,
 	computerProviders,
 	computerSettingsFrom,
 	type BotRunner,
@@ -21,9 +20,6 @@ import {
 	wakeRun,
 } from "@bots/adapters";
 import { type JobAdder, openJobAdder } from "@bots/adapters/providers/jobs/graphile";
-import { plaidFrom } from "@bots/adapters/providers/finance/plaid";
-import { stripeSettingsFrom } from "@bots/adapters/providers/payment-wallet/stripe";
-import type { FinanceConfig } from "@bots/core/payments";
 import { modelsConfigFrom } from "@bots/core/bots";
 import { type AccountConnectors, type ConnectorsConfig, REVOKE_RETRY_MS } from "@bots/core/connectors";
 import { jobKeys } from "@bots/ports";
@@ -44,7 +40,6 @@ export interface WorkerComposition {
 	useRunner(bots: BotRunner): void;
 	inputs: ReturnType<typeof inputHooks>;
 	routines: BotRoutinesConfig;
-	finance?: FinanceConfig;
 	computers: BotComputersConfig;
 	nudges: BotNudgesConfig;
 	close(): Promise<void>;
@@ -84,7 +79,6 @@ export async function composeWorker(env: Readonly<Record<string, string | undefi
 	const events = eventSettingsFrom(env);
 	const push = pushKeysFrom(env);
 	const connectors: ConnectorsConfig = { ...connectorConfig, database: scoped, storage };
-	const bank = plaidFrom(env);
 	const computerSettings = computerSettingsFrom(env);
 	const desktop = createDesktopRelay(database.pool, fanout);
 	const computers: BotComputersConfig = {
@@ -97,8 +91,7 @@ export async function composeWorker(env: Readonly<Record<string, string | undefi
 		home: { pool: database.pool, database: scoped, kek, models: modelsConfigFrom(env), relay: desktop },
 		...(computerSettings.idleMs ? { idleMs: computerSettings.idleMs } : {}),
 	};
-	const payments: BotPaymentsConfig = { stripe: stripeSettingsFrom(env), ...(bank ? { bank } : {}), appOrigin };
-	const host = createBotHost(database.pool, { desktop, models: modelsConfigFrom(env), storage, kek, fanout, jobs, tellBot, connectors: connectorConfig, channels: botChannels, runner: () => runner.current!, ...(events.githubApp ? { githubApp: events.githubApp } : {}), ...(push ? { push } : {}), payments, computers, ...(env.EXA_API_KEY?.trim() ? { searchKey: env.EXA_API_KEY.trim() } : {}), ...(env.TRANSCRIBE_API_URL?.trim() ? { transcribeUrl: env.TRANSCRIBE_API_URL.trim() } : {}) });
+	const host = createBotHost(database.pool, { desktop, models: modelsConfigFrom(env), storage, kek, fanout, jobs, tellBot, connectors: connectorConfig, channels: botChannels, runner: () => runner.current!, ...(events.githubApp ? { githubApp: events.githubApp } : {}), ...(push ? { push } : {}), computers, ...(env.EXA_API_KEY?.trim() ? { searchKey: env.EXA_API_KEY.trim() } : {}), ...(env.TRANSCRIBE_API_URL?.trim() ? { transcribeUrl: env.TRANSCRIBE_API_URL.trim() } : {}) });
 	return {
 		host,
 		connectionString: urls.url,
@@ -107,10 +100,9 @@ export async function composeWorker(env: Readonly<Record<string, string | undefi
 		pool: database.pool,
 		fanout,
 		jobs,
-		actions: { pool: database.pool, database: scoped, models: modelsConfigFrom(env), kek, jobs, tellBot, connectors, channels: botChannels, harnessOf: (botId) => runner.current?.held(botId)?.harness, ...(events.githubApp ? { githubApp: events.githubApp } : {}), ...(push ? { push } : {}), payments },
+		actions: { pool: database.pool, database: scoped, models: modelsConfigFrom(env), kek, jobs, tellBot, connectors, channels: botChannels, harnessOf: (botId) => runner.current?.held(botId)?.harness, ...(events.githubApp ? { githubApp: events.githubApp } : {}), ...(push ? { push } : {}) },
 		routines: { pool: database.pool, database: scoped, runner: () => runner.current!, jobs, ...(push ? { push } : {}) },
 		connectors: (accountId) => accountConnectors(connectors, kek, accountId),
-		...(bank ? { finance: { database: scoped, kek, bank } } : {}),
 		computers,
 		nudges: { pool: database.pool, database: scoped, models: modelsConfigFrom(env), kek, jobs, runner: () => runner.current!, connectors, ...(push ? { push } : {}) },
 		useRunner: (bots) => void (runner.current = bots),

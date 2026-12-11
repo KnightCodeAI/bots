@@ -319,7 +319,7 @@ async function snapshot(send: Send, user: string, request: { offset?: number; se
 		const host = hostOf(frame.url);
 		if (!host || frame.url === "about:blank") continue;
 		if (PAYMENT_HOSTS.test(host)) {
-			frameParts.push(`Frame from ${host}: a payment form; put a card in with fill_card, never by typing.`);
+			frameParts.push(`Frame from ${host}: a payment form; the owner enters card details, so ask them to take over.`);
 			continue;
 		}
 		let inner: string[] | undefined;

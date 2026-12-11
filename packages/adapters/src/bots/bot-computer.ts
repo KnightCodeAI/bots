@@ -49,7 +49,6 @@ import {
 	type BotComputersConfig,
 	computerBrowser,
 	computerDesktop,
-	computerFillCard,
 	computerFillLogin,
 	heartbeatHold,
 	openComputerTransport,
@@ -70,7 +69,6 @@ export interface BotComputer {
 	newRun(): void;
 	finishRecording(): Promise<void>;
 	pointAt(x: number, y: number): Promise<BrowserResult>;
-	fillCard(ref: string, value: string, label: string): Promise<BrowserResult>;
 	readFile(path: string): Promise<{ name: string; bytes: Uint8Array } | { error: string }>;
 }
 
@@ -260,10 +258,6 @@ export async function botComputer(
 		release,
 		env,
 		readFile,
-		fillCard: async (ref, value, label) => {
-			await hold();
-			return computerFillCard(computers, await name(), botId, { ref, value, label });
-		},
 		tools: () => {
 			const bash = createBashTool({
 				prepare: async (execution) =>

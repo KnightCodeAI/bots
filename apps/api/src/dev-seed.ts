@@ -6,7 +6,6 @@ import { botModel, createBot, setMeta, SettingsStore } from "@bots/core/bots";
 import { curatedEntries } from "@bots/core/connectors";
 import { Inbox } from "@bots/core/inbox";
 import { NotesStore, OpenWork } from "@bots/core/memory";
-import { setLimit } from "@bots/core/payments";
 import { indexRoutine, RoutineStore } from "@bots/core/routines";
 import { SkillLibrary } from "@bots/core/skills";
 import { addHostEntry, withAttachments } from "@bots/core/threads";
@@ -240,8 +239,6 @@ export async function importSeed(config: DevSeedConfig, accountId: string, seed:
 		await applyBilling(sql, accountId, [
 			{ type: "plan", status: seed.billing.plan === "trial" ? "trialing" : seed.billing.plan, at: Date.now() },
 		]);
-		for (const limit of seed.payments.limits)
-			await setLimit(sql, accountId, limit.botId, { perPurchase: limit.perPurchase * 100, perMonth: limit.perMonth * 100 });
 	});
 	return { bots: seed.bots.length };
 }

@@ -351,20 +351,6 @@ export function seedSettings() {
 			{ id: "v-npm", kind: "env", name: "NPM_TOKEN", createdAt: days(3) },
 		],
 		onePassword: { connected: false },
-		payments: { available: true, linked: false, limits: [{ botId: "inbox", perPurchase: 50, perMonth: 200 }] },
-		finance: {
-			available: true,
-			accounts: [
-				{
-					id: "acc-checking",
-					name: "Everyday Checking",
-					type: "bank",
-					mask: "4821",
-					balance: 4210.55,
-					currency: "USD",
-				},
-			],
-		},
 		homeRouting: { enabled: false, route: "desktop", failClosed: true, allowedPrivateHosts: [] },
 		tailscale: { joined: false, hasKey: false },
 		channels: {

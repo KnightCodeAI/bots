@@ -167,7 +167,7 @@ export async function startStack(options: {
 				...(telegram ? { telegram: { token: TELEGRAM_TOKEN, webhookSecret: TELEGRAM_SECRET, apiUrl: telegram.url } } : {}),
 			},
 			events: {},
-			payments: { stripe: {} },
+			stripe: {},
 			computers: computerSettings,
 			...(computers ? { computerProvider: computers } : {}),
 			...(sites.hosts.length ? { web: siteWebAccess(sites, publicOnlyFetch()) } : {}),

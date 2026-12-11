@@ -27,7 +27,7 @@ import { parseTeamFile } from "@bots/protocol";
 
 import { sharedTeam } from "../team-links.ts";
 import { readDoc, recordSecurityEvent, updateDoc, writeDoc } from "@bots/core/account";
-import { emptyShared, SHARED_MEMORY, type SharedMemory, verifySpend } from "@bots/adapters";
+import { emptyShared, SHARED_MEMORY, type SharedMemory, verifyPasskey } from "@bots/adapters";
 
 const EXPORT_CHALLENGE = "export_challenge";
 const EXPORT_CHALLENGE_MS = 5 * 60_000;
@@ -198,7 +198,7 @@ export const RECIPE_HANDLERS: Handlers = {
 				pending.challenge !== "" &&
 				pending.expiresAt > Date.now() &&
 				passkey !== undefined &&
-				(await verifySpend(deps.database, deps.appOrigin, accountId, pending.challenge, passkey));
+				(await verifyPasskey(deps.database, deps.appOrigin, accountId, pending.challenge, passkey));
 			if (!confirmed)
 				throw new HttpError(403, "passkey_required", "Confirm the export with your passkey, then try again.");
 		}

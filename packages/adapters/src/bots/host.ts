@@ -17,7 +17,6 @@ import { type PushKeys, notifyOwner } from "./inbox.ts";
 import { learnFromRun, recallBeforeInput } from "./memory.ts";
 import { botRequestAdmitted, chainHop, returnResults } from "./messages.ts";
 import { type BotNudgesConfig, resumeObserverCheck, startObserverCheck } from "./nudges.ts";
-import type { BotPaymentsConfig } from "./payments.ts";
 import { rearmBot, routineInputAdmitted, routineOutcome, storeWake } from "./routines.ts";
 import { reviewSkills } from "./skill-review.ts";
 import { isOutside, noteChecker } from "@bots/core/approvals";
@@ -68,7 +67,6 @@ export interface BotHostConfig {
 	runner(): BotRunner;
 	githubApp?: BotActionsConfig["githubApp"];
 	push?: PushKeys;
-	payments?: BotPaymentsConfig;
 	desktop?: DesktopRelay;
 	computers?: BotComputersConfig;
 	devVaultOrigins?: readonly string[];

@@ -310,26 +310,6 @@ const READS_ONLY: ReadonlySet<BrowserRequest["action"]> = new Set([
 	"screenshot",
 ]);
 
-export async function computerFillCard(
-	config: BotComputersConfig,
-	computer: string,
-	botId: string,
-	input: { ref: string; value: string; label: string },
-): Promise<BrowserResult> {
-	const provider = config.provider(computer);
-	if (!(await holds(config, computer, botId))) return { error: "The computer is not running for this bot." };
-	if (!provider.browser) return { error: "This computer has no browser." };
-	const busy = await screenBusy(config, computer, botId);
-	if (busy) return { error: busy };
-	const result = await provider.browser(computer, await botUserFor(botId), {
-		action: "fill",
-		ref: input.ref,
-		secret: input.value,
-	});
-	if (result.error) return result;
-	return { ...(result.url ? { url: result.url } : {}), snapshot: `Filled the ${input.label}.` };
-}
-
 export async function computerFillLogin(
 	config: BotComputersConfig,
 	computer: string,

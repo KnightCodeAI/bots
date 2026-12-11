@@ -10,9 +10,6 @@ import { createHealthApp } from "../src/health.ts";
 import { CRONTAB, jobHandlers } from "../src/jobs.ts";
 import { pluginParts } from "@bots/core/connectors";
 import { parseCrontab } from "graphile-worker";
-import { grantCredits, unitCost } from "@bots/core/billing";
-import { type BankData, linkBank } from "@bots/core/payments";
-import { importKek } from "@bots/core/vault";
 
 describe.skipIf(!testServerUrl)("jobs", () => {
 	let database: TestDatabase;
@@ -111,42 +108,6 @@ describe.skipIf(!testServerUrl)("jobs", () => {
 			await runner.stop();
 			await adder.close();
 			await pool.end();
-		}
-	}, 60_000);
-
-	it("renews a due bank link through the bank-renewal job: an unpaid month is marked, the owner told, and the job armed again", async () => {
-		const owner = new pg.Client({ connectionString: database.ownerUrl });
-		await owner.connect();
-		await owner.query("INSERT INTO accounts (id, workspace_id, created_at) VALUES ('acct-bank', 'acct-bank', 0)");
-		const pool = new pg.Pool({ connectionString: database.runtimeUrl, max: 4 });
-		const adder = await openJobAdder(database.runtimeUrl);
-		const removed: string[] = [];
-		const bank: BankData = {
-			linkToken: async () => "link-token",
-			exchange: async () => ({ accessToken: "access-1", itemId: "item-1" }),
-			removeItem: async (token) => void removed.push(token),
-			accounts: async () => [{ id: "acc-1", name: "Checking", mask: "0042", type: "depository", balance: 10, currency: "USD" }],
-		};
-		const finance = { database: scopedDatabase(pool), kek: await importKek(btoa(String.fromCharCode(...new Uint8Array(32).fill(7)))), bank };
-		const actions = { pool, database: scopedDatabase(pool), models: {}, kek: finance.kek, jobs: adder };
-		const seen: string[] = [];
-		const runner = await startWorker({ connectionString: database.runtimeUrl, handlers: jobHandlers({ ran: (name) => seen.push(name) }, { wake: async () => ({ where: "elsewhere" }) }, actions, undefined, undefined, finance) });
-		try {
-			await finance.database.account("acct-bank", (sql) => grantCredits(sql, "acct-bank", unitCost("bank"), "seed-bank"));
-			expect(await linkBank(finance, "acct-bank", "public-1")).not.toBe("insufficient");
-			await owner.query("UPDATE bank_links SET renews_at = $1", [Date.now() - 1]);
-			await adder.add("bank-renewal", { accountId: "acct-bank" }, { jobKey: "bank-renewal:acct-bank" });
-			await expect.poll(() => seen.includes("bank-renewal"), { timeout: 15_000 }).toBe(true);
-			const link = (await owner.query<{ unpaid_since: string | null }>("SELECT unpaid_since FROM bank_links WHERE item_id = 'item-1'")).rows[0];
-			expect(link?.unpaid_since).not.toBeNull();
-			expect((await owner.query("SELECT title FROM inbox_items WHERE account_id = 'acct-bank'")).rows).toEqual([{ title: "A bank link's monthly fee could not be paid" }]);
-			expect(removed).toEqual([]);
-			expect((await owner.query("SELECT 1 FROM graphile_worker._private_jobs WHERE key = 'bank-renewal:acct-bank'")).rowCount).toBe(1);
-		} finally {
-			await runner.stop();
-			await adder.close();
-			await pool.end();
-			await owner.end();
 		}
 	}, 60_000);
 

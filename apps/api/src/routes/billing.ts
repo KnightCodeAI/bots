@@ -1,6 +1,5 @@
 import type { Principal } from "@bots/core/auth";
 import {
-	accountAllows,
 	billingState,
 	billingView,
 	markCancelAtPeriodEnd,
@@ -9,30 +8,16 @@ import {
 	setSpendingLimit,
 	usageRows,
 } from "@bots/core/billing";
-import {
-	type FinanceConfig,
-	financeView,
-	linkBank,
-	paymentsView,
-	setSpendLimits,
-	setWallet,
-	unlinkBank,
-} from "@bots/core/payments";
-import { armBankRenewal, type BotPaymentsConfig, budgetChanged } from "@bots/adapters";
+import { budgetChanged } from "@bots/adapters";
 import { computerName } from "@bots/core/computers";
 import type { JobAdder } from "@bots/adapters/providers/jobs/graphile";
-import {
-	paymentsProviderFor,
-	stripeBillingFor,
-	TopUpTooSmall,
-} from "@bots/adapters/providers/payment-wallet/stripe";
+import { type StripeSettings, stripeBillingFor, TopUpTooSmall } from "@bots/adapters/providers/payment-wallet/stripe";
 import type { Sql } from "@bots/ports";
 import type { Handlers, RouteDependencies } from "./index.ts";
 import { HttpError } from "./index.ts";
 
 export interface BillingRoutes {
-	payments: BotPaymentsConfig;
-	finance?: FinanceConfig;
+	stripe: StripeSettings;
 	appOrigin: string;
 	jobs: Pick<JobAdder, "add" | "remove">;
 }
@@ -41,14 +26,9 @@ const inAccount = <T>(deps: RouteDependencies, principal: Principal, work: (sql:
 	deps.database.account(principal.accountId, work);
 
 const stripeFor = (deps: RouteDependencies) => {
-	const stripe = stripeBillingFor(deps.billingRoutes.payments.stripe);
+	const stripe = stripeBillingFor(deps.billingRoutes.stripe);
 	if (!stripe) throw new HttpError(503, "billing_unavailable", "billing is not set up");
 	return stripe;
-};
-
-const financeFor = (deps: RouteDependencies) => {
-	if (!deps.billingRoutes.finance) throw new HttpError(503, "finance_unavailable", "bank data is not set up");
-	return deps.billingRoutes.finance;
 };
 
 const billingOf = (deps: RouteDependencies, principal: Principal) =>
@@ -101,48 +81,4 @@ export const BILLING_HANDLERS: Handlers = {
 	},
 	listUsage: async (deps, principal, { from, to }) => ({ rows: await inAccount(deps, principal, (sql) => usageRows(sql, from, to)) }),
 	usageCaps: async (deps, principal) => ({ caps: await inAccount(deps, principal, (sql) => capStates(sql, principal.accountId)) }),
-
-	getPayments: async (deps, principal) =>
-		inAccount(deps, principal, (sql) =>
-			paymentsView(sql, principal.accountId, deps.billingRoutes.payments.stripe.paymentsCountries),
-		),
-	linkWallet: async (deps, principal) => {
-		const provider = paymentsProviderFor(deps.billingRoutes.payments.stripe);
-		if (!provider) throw new HttpError(503, "payments_unavailable", "payments are not set up");
-		const wallet = await provider.linkWallet({
-			accountId: principal.accountId,
-			returnUrl: `${deps.billingRoutes.appOrigin}/settings/payments`,
-		});
-		await inAccount(deps, principal, (sql) => setWallet(sql, principal.accountId, wallet.customerId));
-		return { url: wallet.url };
-	},
-	setSpendLimits: async (deps, principal, { limits }) =>
-		inAccount(deps, principal, async (sql) => {
-			await setSpendLimits(sql, principal.accountId, limits);
-			return paymentsView(sql, principal.accountId, deps.billingRoutes.payments.stripe.paymentsCountries);
-		}),
-
-	getFinance: async (deps, principal) => financeView(deps.billingRoutes.finance, principal.accountId),
-	linkBank: async (deps, principal) => {
-		const finance = financeFor(deps);
-		const state = await inAccount(deps, principal, async (sql) => ({
-			allowed: await accountAllows(sql, principal.accountId, "bank"),
-			country: (await billingState(sql, principal.accountId)).country,
-		}));
-		if (!state.allowed) throw new HttpError(402, "plan", "bank links are not available on this plan");
-		return { linkToken: await finance.bank.linkToken(principal.accountId, state.country ?? "US") };
-	},
-	completeBankLink: async (deps, principal, { publicToken }) => {
-		const finance = financeFor(deps);
-		const linked = await linkBank(finance, principal.accountId, publicToken);
-		if (linked === "insufficient") throw new HttpError(402, "insufficient", "not enough credit for the month's bank-link fee");
-		await armBankRenewal(finance, deps.billingRoutes.jobs, principal.accountId);
-		return financeView(finance, principal.accountId);
-	},
-	unlinkBank: async (deps, principal, { id }) => {
-		const finance = financeFor(deps);
-		await unlinkBank(finance, principal.accountId, id);
-		await armBankRenewal(finance, deps.billingRoutes.jobs, principal.accountId);
-		return { ok: true as const };
-	},
 };
