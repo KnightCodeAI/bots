@@ -1,5 +1,5 @@
 import { type ApiClient, ApiError } from "@bots/protocol";
-import { Button, currentHref, Input, viewParam } from "@bots/ui";
+import { Button, currentHref, Input, passkeyCredentialJson, passkeyRequestOptions, viewParam } from "@bots/ui";
 import { type FormEvent, useState } from "react";
 import "./signin.css";
 
@@ -63,11 +63,9 @@ export function SignIn() {
 			return setError("This browser cannot use passkeys. Continue with GitHub, Google or email instead.");
 		void submit("passkey", async () => {
 			const options: unknown = await (await post("/auth/passkey/options", {})).json();
-			const parse = (globalThis.PublicKeyCredential as { parseRequestOptionsFromJSON?: (json: unknown) => PublicKeyCredentialRequestOptions } | undefined)?.parseRequestOptionsFromJSON;
-			const publicKey = parse ? parse(options) : (options as PublicKeyCredentialRequestOptions);
-			let credential: (Credential & { toJSON?: () => unknown }) | null;
+			let credential: PublicKeyCredential | null;
 			try {
-				credential = (await navigator.credentials.get({ publicKey })) as (Credential & { toJSON?: () => unknown }) | null;
+				credential = (await navigator.credentials.get({ publicKey: passkeyRequestOptions(options) })) as PublicKeyCredential | null;
 			} catch (failure) {
 				return setError(
 					failure instanceof DOMException && failure.name === "NotAllowedError"
@@ -76,7 +74,7 @@ export function SignIn() {
 				);
 			}
 			if (!credential) return setError("Passkey sign-in was cancelled.");
-			const response = await post("/auth/passkey", credential.toJSON?.() ?? credential);
+			const response = await post("/auth/passkey", passkeyCredentialJson(credential));
 			if (!response.ok)
 				return setError(response.status >= 500 ? UNAVAILABLE : "That passkey does not belong to an account here.");
 			location.assign(next());

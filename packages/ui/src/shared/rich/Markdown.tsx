@@ -9,6 +9,7 @@ import { lexMath, type MathToken, mayHoldMath } from "./math.ts";
 import { MathTex } from "./MathTex.tsx";
 import { Mermaid } from "./Mermaid.tsx";
 import { useMoment } from "../../framework/hooks.ts";
+import { unescapeMarked } from "./unescape.ts";
 
 export interface MarkdownProps {
 	text: string;
@@ -214,7 +215,7 @@ function inline(tokens: Token[] | undefined): ReactNode[] {
 			case "del":
 				return <del key={key}>{inline((token as Tokens.Del).tokens)}</del>;
 			case "codespan":
-				return <code key={key}>{decode((token as Tokens.Codespan).text)}</code>;
+				return <code key={key}>{unescapeMarked((token as Tokens.Codespan).text)}</code>;
 			case "br":
 				return <br key={key} />;
 			case "link": {
@@ -237,7 +238,7 @@ function inline(tokens: Token[] | undefined): ReactNode[] {
 			}
 			case "text": {
 				const text = token as Tokens.Text;
-				return text.tokens ? <span key={key}>{inline(text.tokens)}</span> : decode(text.text);
+				return text.tokens ? <span key={key}>{inline(text.tokens)}</span> : unescapeMarked(text.text);
 			}
 			case "escape":
 				return (token as Tokens.Escape).text;
@@ -285,7 +286,3 @@ export function safeHref(href: string): boolean {
 }
 
 // marked escapes these in text tokens; React escapes again, so undo marked's pass.
-const ENTITIES: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
-function decode(text: string): string {
-	return text.replace(/&(amp|lt|gt|quot|#39);/g, (entity) => ENTITIES[entity] ?? entity);
-}

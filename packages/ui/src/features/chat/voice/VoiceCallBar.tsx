@@ -6,7 +6,8 @@ import { Mic, MicOff, PhoneCall } from "../../../primitives/icons/index.ts";
 import { useStore } from "../../../client/store.ts";
 import { answerAfter, type CallPhase, CallSession, type CallState, TURN_END_MS } from "./call.ts";
 import { liveWords } from "./live-words.ts";
-import { clipToBase64, record, type Recording } from "./recorder.ts";
+import { bytesToBase64 } from "../../../client/upload.ts";
+import { record, type Recording } from "./recorder.ts";
 import { heardIn, listeningLanguage, voiceSource } from "../../../framework/voice-prefs.ts";
 import { turnQuietMs } from "./turns.ts";
 import { sayAloud } from "./say.ts";
@@ -112,7 +113,7 @@ export function VoiceCallBar({ bot, onSend, onEnd }: { bot: Bot; onSend: (words:
 					(
 						await withinTime(
 							store.api.transcribeVoice({
-								audio: clipToBase64(clip),
+								audio: bytesToBase64(clip),
 								mime: "audio/wav",
 								...heardIn(bot.id),
 							}),
