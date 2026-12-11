@@ -8,6 +8,7 @@ const bar = {
 	labels: ["Jan", "Feb"],
 	series: [{ name: "Units", values: [3, 5] }],
 };
+const measured = (text: string, size: number) => text.length * size * 0.55;
 const block = (spec: unknown) => `\`\`\`chart\n${JSON.stringify(spec)}\n\`\`\``;
 
 it("reads a chart block, and leaves anything else alone", () => {
@@ -42,27 +43,45 @@ it("draws only text the fonts hold, and never lets a label become markup", () =>
 	expect(drawable({ ...bar, title: "Ventas – año €/₹", labels: ["Январь", "Février"] })).toBe(true);
 	expect(drawable({ ...bar, labels: ["जनवरी", "Feb"] })).toBe(false);
 	expect(drawable({ ...bar, title: "売上" })).toBe(false);
-	const svg = chartSvg({ ...bar, title: '<script>alert("x")</script>', labels: ["a&b", "c'd"] });
+	const svg = chartSvg({ ...bar, title: '<script>alert("x")</script>', labels: ["a&b", "c'd"] }, measured);
 	expect(svg).not.toContain("<script");
 	expect(svg).toContain("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;");
 	expect(svg).toContain("a&amp;b");
 	for (const kind of ["bar", "line", "area", "pie"] as const) {
-		const drawn = chartSvg({
-			kind,
-			labels: ["A", "B", "C"],
-			series: [
-				{ name: "One", values: [1, 2, 3] },
-				{ name: "Two", values: [3, 0, 1] },
-			],
-		});
+		const drawn = chartSvg(
+			{
+				kind,
+				labels: ["A", "B", "C"],
+				series: [
+					{ name: "One", values: [1, 2, 3] },
+					{ name: "Two", values: [3, 0, 1] },
+				],
+			},
+			measured,
+		);
 		expect(drawn).toMatch(/^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" width="560" height="\d+"/);
 		expect(drawn).not.toMatch(/NaN|undefined|Infinity/);
 		expect(drawn).toContain(kind === "pie" ? "A: 1" : ">One<");
 	}
-	expect(chartSvg({ kind: "pie", labels: ["All"], series: [{ name: "x", values: [7] }] })).toContain("<circle");
-	expect(chartSvg({ kind: "line", labels: ["Only"], series: [{ name: "x", values: [0] }] })).not.toMatch(
+	expect(chartSvg({ kind: "pie", labels: ["All"], series: [{ name: "x", values: [7] }] }, measured)).toContain(
+		"<circle",
+	);
+	expect(chartSvg({ kind: "line", labels: ["Only"], series: [{ name: "x", values: [0] }] }, measured)).not.toMatch(
 		/NaN|Infinity/,
 	);
+});
+
+it("wraps the legend on the labels' measured widths", () => {
+	const legend = (names: string[], measure: (text: string, size: number) => number) =>
+		chartSvg({ kind: "line", labels: ["A"], series: names.map((name) => ({ name, values: [1] })) }, measure);
+	const rows = (svg: string) =>
+		new Set([...svg.matchAll(/<rect x="[\d.]+" y="(\d+)" width="10"/g)].map((m) => m[1])).size;
+	const names = ["One", "Two", "Three", "Four"];
+	expect(rows(legend(names, () => 40))).toBe(1);
+	expect(rows(legend(names, () => 400))).toBe(4);
+	const asked: [string, number][] = [];
+	legend(names, (text, size) => (asked.push([text, size]), 10));
+	expect(asked).toEqual(names.map((name) => [name, 12]));
 });
 
 it("tells the bot the chart block's shape, and that shape is one the app draws", () => {

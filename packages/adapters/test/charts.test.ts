@@ -1,6 +1,6 @@
 import { createServer, type Server } from "node:http";
 import { afterEach, expect, it } from "vitest";
-import { chartPng, replyWithCharts } from "../src/channels/charts.ts";
+import { chartPng, replyWithCharts, textWidth } from "../src/channels/charts.ts";
 import { slack } from "../src/providers/messaging/slack/index.ts";
 
 const bar = {
@@ -24,6 +24,13 @@ it("draws the chart to a PNG, with its words drawn in the bundled font", async (
 	expect(other.length).toBeGreaterThan(2_000);
 	expect(Buffer.from(other).equals(Buffer.from(png))).toBe(false);
 	expect(Buffer.from(await chartPng(bar)).equals(Buffer.from(png))).toBe(true);
+});
+
+it("measures a label in the bundled font, wide letters wider than narrow ones", async () => {
+	const width = await textWidth();
+	expect(width("WWWWWWWWWW", 12)).toBeGreaterThan(110);
+	expect(width("iiiiiiiiii", 12)).toBeLessThan(35);
+	expect(width("Jan & Feb <x>", 12)).toBeGreaterThan(width("Jan", 12));
 });
 
 it("turns a reply's charts into pictures, and into text when they cannot be drawn", async () => {

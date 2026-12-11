@@ -93,7 +93,7 @@ export function drawable(spec: ChartSpec): boolean {
 	return true;
 }
 
-const escape = (text: string) =>
+export const escapeXml = (text: string) =>
 	text.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[char]!);
 const short = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 const round = (value: number) => Math.round(value * 10) / 10;
@@ -107,29 +107,32 @@ function niceMax(value: number): number {
 const W = 560;
 const PLOT = { left: 56, right: 20, height: 200 };
 const LEGEND_ROW = 20;
+const LEGEND_SIZE = 12;
 
-function legend(names: string[], top: number): { svg: string; height: number } {
+export type MeasureText = (text: string, fontSize: number) => number;
+
+function legend(names: string[], top: number, measure: MeasureText): { svg: string; height: number } {
 	if (names.length === 0) return { svg: "", height: 0 };
 	let x = PLOT.left;
 	let row = 0;
 	const parts: string[] = [];
 	for (const [index, name] of names.entries()) {
 		const label = short(name, 28);
-		const width = 18 + label.length * 6.6 + 14;
+		const width = 18 + measure(label, LEGEND_SIZE) + 14;
 		if (x + width > W - PLOT.right && x > PLOT.left) {
 			x = PLOT.left;
 			row++;
 		}
 		const y = top + row * LEGEND_ROW;
 		parts.push(
-			`<rect x="${round(x)}" y="${y}" width="10" height="10" rx="2" fill="${COLORS[index % COLORS.length]}"/><text x="${round(x + 16)}" y="${y + 9}" font-size="12" fill="#444">${escape(label)}</text>`,
+			`<rect x="${round(x)}" y="${y}" width="10" height="10" rx="2" fill="${COLORS[index % COLORS.length]}"/><text x="${round(x + 16)}" y="${y + 9}" font-size="${LEGEND_SIZE}" fill="#444">${escapeXml(label)}</text>`,
 		);
 		x += width;
 	}
 	return { svg: parts.join(""), height: (row + 1) * LEGEND_ROW + 6 };
 }
 
-export function chartSvg(spec: ChartSpec): string {
+export function chartSvg(spec: ChartSpec, measure: MeasureText): string {
 	const titleHeight = spec.title ? 34 : 12;
 	const plotTop = titleHeight;
 	const plotBottom = plotTop + PLOT.height;
@@ -165,14 +168,14 @@ export function chartSvg(spec: ChartSpec): string {
 				`<line x1="${PLOT.left}" x2="${W - PLOT.right}" y1="${round(y(tick))}" y2="${round(y(tick))}" stroke="#e7e7e7" stroke-width="1"/>`,
 			);
 			body.push(
-				`<text x="${PLOT.left - 8}" y="${round(y(tick) + 4)}" font-size="11" fill="#6b6b6b" text-anchor="end">${escape(number(tick))}</text>`,
+				`<text x="${PLOT.left - 8}" y="${round(y(tick) + 4)}" font-size="11" fill="#6b6b6b" text-anchor="end">${escapeXml(number(tick))}</text>`,
 			);
 		}
 		const every = Math.max(1, Math.ceil((spec.labels.length * 58) / plotWidth));
 		for (const [index, label] of spec.labels.entries())
 			if (index % every === 0)
 				body.push(
-					`<text x="${round(PLOT.left + step * index + step / 2)}" y="${plotBottom + 18}" font-size="11" fill="#6b6b6b" text-anchor="middle">${escape(short(label, every > 1 ? 12 : Math.max(6, Math.floor(step / 6.2))))}</text>`,
+					`<text x="${round(PLOT.left + step * index + step / 2)}" y="${plotBottom + 18}" font-size="11" fill="#6b6b6b" text-anchor="middle">${escapeXml(short(label, every > 1 ? 12 : Math.max(6, Math.floor(step / 6.2))))}</text>`,
 				);
 		for (const [s, series] of spec.series.entries()) {
 			const color = COLORS[s % COLORS.length];
@@ -200,10 +203,10 @@ export function chartSvg(spec: ChartSpec): string {
 		keys = spec.series.length > 1 ? spec.series.map((series) => series.name) : [];
 	}
 
-	const key = legend(keys, plotBottom + 32);
+	const key = legend(keys, plotBottom + 32, measure);
 	const height = plotBottom + 30 + key.height;
 	const title = spec.title
-		? `<text x="${PLOT.left}" y="22" font-size="14" font-weight="600" fill="#1c1c1c">${escape(short(spec.title, 64))}</text>`
+		? `<text x="${PLOT.left}" y="22" font-size="14" font-weight="600" fill="#1c1c1c">${escapeXml(short(spec.title, 64))}</text>`
 		: "";
 	return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${height}" viewBox="0 0 ${W} ${height}" font-family="${FONT}"><rect width="${W}" height="${height}" fill="#ffffff"/>${title}${body.join("")}${key.svg}</svg>`;
 }
