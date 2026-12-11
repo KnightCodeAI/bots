@@ -104,8 +104,9 @@ describe.skipIf(!testServerUrl)("the vault", () => {
 			await vaultPut(sql, kek, accountId, { kind: "env", name: "T_SHORT", value: "abc" });
 			await vaultPut(sql, kek, accountId, { kind: "api", name: "Billing", origin: "https://api.example.com", injection: "bearer", value: "sk_billing_456" });
 			await vaultPut(sql, kek, accountId, { kind: "login", name: "Shop", origin: "https://shop.example.com", value: JSON.stringify({ username: "dana@example.com", password: "hunter2-long" }) });
+			await vaultPut(sql, kek, accountId, { kind: "login", name: "Forum", origin: "https://forum.example.com", value: "dana-forum:pass:word99" });
 			const before = (await sql.query<{ n: string }>("SELECT count(*) AS n FROM vault_reveals")).rows[0]!.n;
-			expect((await vaultMaskValues(sql, kek, accountId)).sort()).toEqual(["env-token-123", "hunter2-long", "sk_billing_456"]);
+			expect((await vaultMaskValues(sql, kek, accountId)).sort()).toEqual(["env-token-123", "hunter2-long", "pass:word99", "sk_billing_456"]);
 			expect((await sql.query<{ n: string }>("SELECT count(*) AS n FROM vault_reveals")).rows[0]!.n).toBe(before);
 		});
 	});
