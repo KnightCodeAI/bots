@@ -101,9 +101,14 @@ export function Footer() {
           {LETTERS.map(({ letter, bot, top }) => (
             <span key={letter} className="relative">
               {letter}
+              {letter === "o" && (
+                <span className="hand absolute -top-[0.22em] left-1/2 -translate-x-1/2 -rotate-6 text-[0.3em] leading-none font-semibold tracking-normal text-ink-soft">
+                  hey
+                </span>
+              )}
               {bot && (
-                <span className="absolute left-1/2" style={{ top: `${top}em`, transform: "translate(-50%, -96%)" }}>
-                  <span className="block transition-[translate] duration-300 ease-[cubic-bezier(0.3,0.7,0.4,1)] hover:-translate-y-3 motion-reduce:transition-none">
+                <span className="pointer-events-none absolute left-1/2" style={{ top: `${top}em`, transform: "translate(-50%, -96%)" }}>
+                  <span className="block transition-[translate] [&>*]:pointer-events-auto duration-300 ease-[cubic-bezier(0.3,0.7,0.4,1)] hover:-translate-y-3 motion-reduce:transition-none">
                     <Face bot={bot} size={face} state={bot === BOTS.gofer ? "happy" : "idle"} />
                   </span>
                 </span>
