@@ -636,7 +636,26 @@ describe.skipIf(!testServerUrl)("computers", () => {
 			],
 			"Use your computer to open news.example and click the first story",
 		);
-		await expect.poll(() => said(socket, bot.id).at(-1), { timeout: 30_000 }).toBe("Done in one go.");
+		const began = Date.now();
+		await expect
+			.poll(() => said(socket, bot.id).at(-1), { timeout: 30_000 })
+			.toBe("Done in one go.")
+			.catch(async (error: unknown) => {
+				const asked = ((await modelRequests()) as { bot?: string; user: string; tool?: string; start: number; end?: number }[]).filter((request) => request.bot === "Runner");
+				const rows = async (query: string) => (await harness.database.query(query, [bot.id])).rows;
+				const where = {
+					requests: asked.map((request) => ({ startMs: request.start - began, endMs: request.end === undefined ? null : request.end - began, user: request.user.slice(0, 80), tool: request.tool?.slice(0, 160) })),
+					entries: (socket.view(bot.id)?.entries ?? []).map((entry) => ({ kind: entry.kind, ...("text" in entry ? { text: String(entry.text).slice(0, 120) } : {}) })),
+					running: socket.view(bot.id)?.running,
+					browser: fakeOf(accountId).browserRequests.map((request) => request.action),
+					computer: fakeOf(accountId).calls,
+					open: runner().running().includes(bot.id),
+					meta: await rows("SELECT key, value FROM bot_meta WHERE bot_id = $1"),
+					inputs: await rows("SELECT id FROM bot_inputs WHERE bot_id = $1"),
+					frames: (await rows("SELECT version, kind FROM bot_frames WHERE bot_id = $1 ORDER BY version")).map((row) => `${row.kind} ${row.version}`),
+				};
+				throw new Error(`${error instanceof Error ? error.message : String(error)}\nWhere the run was after ${Date.now() - began} ms:\n${JSON.stringify(where, null, 1)}`);
+			});
 		expect(fakeOf(accountId).browserRequests.map((request) => request.action)).toEqual(expect.arrayContaining(["navigate", "tabs", "act"]));
 		const ran = (await modelRequests()).map((request) => (request as { tool?: string }).tool ?? "").find((tool) => tool.includes("Ran 3 page calls"));
 		expect(ran).toContain("found the news tab");
