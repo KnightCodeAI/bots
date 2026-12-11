@@ -7,8 +7,8 @@ const connection = new Connection({
 	transport: () => {
 		const socket = new WebSocket(`${base.replace(/^http/, "ws")}/env?user=${user}`, {
 			headers: { "x-bridge-token": token },
-		} as unknown as string[]);
-		return webSocketTransport(socket as unknown as Parameters<typeof webSocketTransport>[0]);
+		});
+		return webSocketTransport(socket);
 	},
 });
 const timer = setTimeout(() => {
