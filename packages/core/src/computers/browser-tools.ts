@@ -483,21 +483,6 @@ export function computerTools(computer: ComputerAccess) {
 	];
 }
 
-export function loginField(value: string, field: string): string | undefined {
-	try {
-		const parsed = JSON.parse(value) as unknown;
-		if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-			const fields = parsed as Record<string, unknown>;
-			const name = Object.keys(fields).find((key) => key.toLowerCase() === field.toLowerCase());
-			const found = name === undefined ? undefined : fields[name];
-			return typeof found === "string" ? found : undefined;
-		}
-	} catch {}
-	const colon = value.indexOf(":");
-	if (field === "password") return colon >= 0 ? value.slice(colon + 1) : value;
-	return field === "username" && colon >= 0 ? value.slice(0, colon) : undefined;
-}
-
 export type SavedLogin = {
 	id: string;
 	name: string;
