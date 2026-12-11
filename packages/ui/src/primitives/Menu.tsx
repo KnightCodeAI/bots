@@ -1,8 +1,10 @@
 import { ChevronRight } from "./icons/index.ts";
 import { DropdownMenu } from "radix-ui";
-import type { ReactElement, ReactNode } from "react";
+import { createContext, type ReactElement, type ReactNode, type RefObject, useContext, useRef } from "react";
 import { cx } from "./cx.ts";
 import { useLayer } from "../framework/layer.tsx";
+
+const OpensView = createContext<RefObject<(() => void) | undefined> | null>(null);
 
 export interface MenuProps {
 	trigger: ReactElement;
@@ -28,6 +30,7 @@ export function Menu({
 	onCloseAutoFocus,
 }: MenuProps) {
 	const layer = useLayer();
+	const chosenRef = useRef<() => void>(undefined);
 	return (
 		<DropdownMenu.Root open={open} onOpenChange={onOpenChange}>
 			<DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
@@ -39,9 +42,17 @@ export function Menu({
 					side={side}
 					sideOffset={4}
 					collisionPadding={8}
-					onCloseAutoFocus={onCloseAutoFocus}
+					onCloseAutoFocus={(event) => {
+						const chosen = chosenRef.current;
+						if (chosen) {
+							chosenRef.current = undefined;
+							event.preventDefault();
+							chosen();
+						}
+						onCloseAutoFocus?.(event);
+					}}
 				>
-					{children}
+					<OpensView.Provider value={chosenRef}>{children}</OpensView.Provider>
 				</DropdownMenu.Content>
 			</DropdownMenu.Portal>
 		</DropdownMenu.Root>
@@ -55,13 +66,18 @@ export interface MenuItemProps {
 	onSelect?: () => void;
 	disabled?: boolean;
 	danger?: boolean;
+	opensView?: boolean;
 }
 
-export function MenuItem({ children, icon, hint, onSelect, disabled, danger }: MenuItemProps) {
+export function MenuItem({ children, icon, hint, onSelect, disabled, danger, opensView }: MenuItemProps) {
+	const chosenRef = useContext(OpensView);
 	return (
 		<DropdownMenu.Item
 			className={cx("kb-menu__item", danger && "kb-menu__item--danger")}
-			onSelect={onSelect}
+			onSelect={() => {
+				if (opensView && chosenRef && onSelect) chosenRef.current = onSelect;
+				else onSelect?.();
+			}}
 			disabled={disabled}
 		>
 			{icon && <span className="kb-menu__item-icon">{icon}</span>}
