@@ -16,8 +16,8 @@ export function currentTimeText(now: Date, timeZone?: string, previousInputAt?: 
 		anchor,
 		previousInputAt && previousNote(now, previousInputAt, local ? timeZone : undefined),
 		local
-			? `Use the owner's time zone for times you mention unless they ask otherwise, judge what is past, upcoming, or overdue from it, write absolute dates rather than relative ones, and pass ${timeZone} as timeZone when you schedule.`
-			: "Use it to judge what is past, upcoming, or overdue, and write absolute dates rather than relative ones.",
+			? `Use the owner's time zone for times you mention unless they ask otherwise, judge what is past, upcoming, or overdue from it, write dates with the weekday the way people text them (Mon 14 Dec, 11am) rather than relative ones or ISO dates, and pass ${timeZone} as timeZone when you schedule.`
+			: "Their time zone is not set: when their calendar or another app shows one, give times in that zone, never in UTC. Use the date to judge what is past, upcoming, or overdue, and write dates with the weekday the way people text them (Mon 14 Dec, 11am) rather than relative ones or ISO dates.",
 		"Never infer today's date from your training data or from timestamps quoted in the conversation. Something due today is not late until its time has passed; when two sources give a different state for the same thing, the newer one holds.",
 	]
 		.filter(Boolean)
