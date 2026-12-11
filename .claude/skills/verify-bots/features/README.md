@@ -31,7 +31,6 @@ An H1 and one paragraph on the user-visible behaviour, then four H2s in order: `
 - [Routines](routines.md): give a bot a task that runs on a schedule.
 - [Create a bot](create-bot.md): a new bot from scratch.
 - [Activity](activity.md): every bot's runs and the account's security events.
-- [Board](board.md): tickets in columns, handed to bots.
 - [Computer](computer.md): watch a bot's computer and take control of it.
 - [Connectors](connectors.md): connect an app with a usage note and permissions.
 - [Groups](groups.md): a chat with several bots.
@@ -51,7 +50,6 @@ Every folder under `packages/ui/src/features` has a line here linking the featur
 - `bot`: [create-bot.md](create-bot.md)
 - `routines`: [routines.md](routines.md)
 - `activity`: [activity.md](activity.md)
-- `board`: [board.md](board.md)
 - `computer`: [computer.md](computer.md)
 - `connectors`: [connectors.md](connectors.md)
 - `groups`: [groups.md](groups.md)

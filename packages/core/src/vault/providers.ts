@@ -129,8 +129,12 @@ export async function fillDefaultModel(
 		.getAvailable()
 		.catch(() => []);
 	for (const provider of candidates) {
-		const modelId = defaultModelPerProvider[provider as keyof typeof defaultModelPerProvider];
-		if (!modelId || !available.some((model) => model.provider === provider && model.id === modelId)) continue;
+		const preferred = defaultModelPerProvider[provider as keyof typeof defaultModelPerProvider];
+		if (!preferred || !available.some((model) => model.provider === provider && model.id === preferred)) continue;
+		const modelId =
+			(await access.credentials.read(provider))?.type === "oauth"
+				? await usableOnPlan(access, provider, preferred)
+				: preferred;
 		await access.database.account(access.accountId, (sql) =>
 			new AccountState(sql, access.accountId).updateProfile({ defaultModel: { provider, modelId } }),
 		);
@@ -153,4 +157,44 @@ async function connected(access: ProviderAccess, provider: string, text: string)
 		await markOnboarding(sql, access.accountId, "providers");
 	});
 	await fillDefaultModel(access, [provider]);
+}
+
+const PLAN_PROBES = 4;
+const NOT_ON_PLAN = /not supported|not available|does not have access|no access|model_not_found|unsupported model/i;
+
+export async function pickOnPlan(
+	ids: readonly string[],
+	refusal: (id: string) => Promise<string | undefined>,
+): Promise<string | undefined> {
+	for (const id of ids.slice(0, PLAN_PROBES)) {
+		const error = await refusal(id);
+		if (error === undefined) return id;
+		if (!NOT_ON_PLAN.test(error)) return ids[0];
+	}
+	return ids[0];
+}
+
+async function usableOnPlan(access: ProviderAccess, provider: string, preferred: string): Promise<string> {
+	const models = accountModels(access.models, access.credentials);
+	const others = models
+		.getModels(provider)
+		.filter((model) => model.input.includes("text") && model.id !== preferred)
+		.map((model) => model.id)
+		.toReversed();
+	const picked = await pickOnPlan([preferred, ...others], async (id) => {
+		const model = models.getModel(provider, id);
+		if (!model) return "model_not_found";
+		const reply = await models
+			.completeSimple(
+				model,
+				{ messages: [{ role: "user", content: "Reply with: ok", timestamp: Date.now() }] },
+				{ maxTokens: 16, signal: AbortSignal.timeout(20_000) },
+			)
+			.catch((error: unknown) => ({
+				stopReason: "error" as const,
+				errorMessage: error instanceof Error ? error.message : String(error),
+			}));
+		return reply.stopReason === "error" ? (reply.errorMessage ?? "error") : undefined;
+	});
+	return picked ?? preferred;
 }

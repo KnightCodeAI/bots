@@ -77,16 +77,16 @@ it("reads every loaded screen again after a reconnect, except what never changes
 	} as unknown as ThreadSocket;
 	const store = new BotsStore({} as ApiClient, socket);
 	const loads: string[] = [];
-	for (const key of ["board", "routines:all", "usage", "link:https://example.com", "file:f1"])
+	for (const key of ["pages", "routines:all", "usage", "link:https://example.com", "file:f1"])
 		store.read(key, async () => void loads.push(key));
 	loads.length = 0;
 	ready(false);
 	expect(loads).toEqual([]);
 	ready(true);
-	expect(loads.sort()).toEqual(["board", "routines:all", "usage"]);
+	expect(loads.sort()).toEqual(["pages", "routines:all", "usage"]);
 });
 
-it("reloads the board, and every view of routines, when the server says they changed", () => {
+it("reloads every view of routines when the server says they changed", () => {
 	let emit: (event: ServerEvent) => void = () => {};
 	const socket = {
 		onEvent: (listener: (event: ServerEvent) => void) => ((emit = listener), () => {}),
@@ -94,7 +94,6 @@ it("reloads the board, and every view of routines, when the server says they cha
 	const store = new BotsStore({} as ApiClient, socket);
 	const loads: string[] = [];
 	for (const key of [
-		"board",
 		"routines:b1",
 		"routines:all",
 		"routine:rt1",
@@ -103,9 +102,6 @@ it("reloads the board, and every view of routines, when the server says they cha
 		"notes:b1",
 	])
 		store.read(key, async () => void loads.push(key));
-	loads.length = 0;
-	emit({ kind: "board" } as ServerEvent);
-	expect(loads).toEqual(["board"]);
 	loads.length = 0;
 	emit({ kind: "routines", botId: "b1" } as ServerEvent);
 	expect(loads.sort()).toEqual([

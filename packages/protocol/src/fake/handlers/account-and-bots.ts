@@ -1,6 +1,6 @@
 import type { RouteResponse } from "../../api.ts";
 import { AVATAR_COLORS, AVATAR_SHAPES } from "../../avatars.ts";
-import { type Bot, type Group, PINS_MAX, type Ticket, checkName } from "../../entities.ts";
+import { type Bot, type Group, PINS_MAX, checkName } from "../../entities.ts";
 import type { Recipe } from "../../recipe.ts";
 import { TEAM_FORMAT, TEAM_VERSION } from "../../team.ts";
 import type { FakeContext } from "../context.ts";
@@ -390,48 +390,6 @@ export function accountHandlers(ctx: FakeContext, handlers: Handlers) {
 					: [],
 			);
 			return { bots: [...made.values()], groups, unmatchedPlugins: unmatched };
-		},
-		getBoard: () => ({ tickets: (state.board ??= []), dispatch: (state.boardDispatch ??= []) }),
-		setBoardDispatch: ({ botIds }) => {
-			state.boardDispatch = botIds;
-			hub.emit({ kind: "board" });
-			return { ok: true };
-		},
-		createTicket: ({ title, description, assigneeBotId }) => {
-			const ticket: Ticket = {
-				id: newId("tk"),
-				ref: `T-${(state.board ??= []).length + 1}`,
-				title,
-				description: description ?? "",
-				status: "todo",
-				...(assigneeBotId ? { assigneeBotId } : {}),
-				createdBy: { kind: "owner" },
-				comments: [],
-				createdAt: now(),
-				updatedAt: now(),
-			};
-			(state.board ??= []).push(ticket);
-			hub.emit({ kind: "board" });
-			return ticket;
-		},
-		updateTicket: ({ id, assigneeBotId, ...patch }) => {
-			const ticket = find((state.board ??= []), id, "ticket");
-			Object.assign(ticket, defined(patch), { updatedAt: now() });
-			if (assigneeBotId === null) delete ticket.assigneeBotId;
-			else if (assigneeBotId !== undefined) ticket.assigneeBotId = assigneeBotId;
-			hub.emit({ kind: "board" });
-			return ticket;
-		},
-		commentTicket: ({ id, text }) => {
-			const ticket = find((state.board ??= []), id, "ticket");
-			ticket.comments.push({ author: { kind: "owner" }, text, at: now() });
-			hub.emit({ kind: "board" });
-			return ticket;
-		},
-		deleteTicket: ({ id }) => {
-			state.board = (state.board ?? []).filter((ticket) => ticket.id !== id);
-			hub.emit({ kind: "board" });
-			return { ok: true };
 		},
 		replayApprovalRule: () => ({ checked: 0, total: 0, changed: [] }),
 		importRecipe: (request) => {

@@ -30,9 +30,9 @@ describe.skipIf(!testServerUrl)("channels", () => {
 			mail: { send: async (message: OutgoingMail) => void mail.push(message) },
 			inboundMailSecret: MAIL_SECRET,
 		};
-		const meetings = { transcribeUrl: telegram.url };
-		front = (await harness.start({ idleMs: 30_000, channels, meetings })).base;
-		other = (await harness.start({ idleMs: 30_000, channels, meetings })).base;
+		const transcribeUrl = telegram.url;
+		front = (await harness.start({ idleMs: 30_000, channels, transcribeUrl })).base;
+		other = (await harness.start({ idleMs: 30_000, channels, transcribeUrl })).base;
 	}, 180_000);
 
 	afterAll(async () => {
@@ -145,9 +145,21 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		await postTelegramUpdate(front, 569, "thanks!", 4343);
 		await new Promise((resolve) => setTimeout(resolve, 1500));
 		await postTelegramUpdate(front, 569, "one more thing", 4344);
-		await expect.poll(async () => (await telegramSent(569)).map((message) => message.text), { timeout: 30_000 }).toContain("Sure.");
+		await expect.poll(async () => (await telegramSent(569)).map((message) => message.text), { timeout: 30_000 }).toEqual(["Sure."]);
 		const reactions = ((await (await fetch(`${telegram.url}/test/reactions`)).json()) as { chat_id: string; message_id: number }[]).filter((one) => String(one.chat_id) === "569");
 		expect(reactions.map((one) => one.message_id)).toEqual([4343]);
+	}, 90_000);
+
+	it("sends one answer once when a second message joins the turn already running", async () => {
+		const { bot, accountId } = await owner("Folded");
+		await setLink(accountId, bot.id, "telegram", "579");
+		await answering("Folded", [{ tool: "web_search", args: { query: "flights to Lisbon" }, delayMs: 4000 }, "Sure."]);
+		await postTelegramUpdate(front, 579, "look up flights to Lisbon", 5343);
+		await new Promise((resolve) => setTimeout(resolve, 1500));
+		await postTelegramUpdate(front, 579, "for Friday", 5344);
+		await expect.poll(async () => (await telegramSent(579)).map((message) => message.text), { timeout: 30_000 }).toEqual(["Sure."]);
+		await new Promise((resolve) => setTimeout(resolve, 5000));
+		expect((await telegramSent(579)).map((message) => [message.text, message.reply_parameters?.message_id])).toEqual([["Sure.", 5343]]);
 	}, 90_000);
 
 	it("answers the owner's /status, /stop and /help in a chat at once, without the bot's model", async () => {

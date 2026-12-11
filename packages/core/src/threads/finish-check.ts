@@ -6,8 +6,6 @@ export type FinishVerdict = { verdict: "done" } | { verdict: "owner" } | { verdi
 
 const MISSING_MAX = 240;
 
-export const FINISH_EVENT_START = "Not finished yet: ";
-
 export function finishCheckNote(text: string): string {
 	return `<finish-check>${text.replaceAll("</finish-check>", "")}</finish-check>`;
 }
@@ -79,10 +77,6 @@ export function continueNote(missing: string): string {
 	return finishCheckNote(
 		`A check of your last answer against the owner's request found work left: ${missing} Carry on and finish the owner's request now, doing only what they asked. If you cannot, say why in one or two lines. The check may have seen less than you did: when your answer already did all of it, keep what you said and reply only "${KEPT_REPLY}"`,
 	);
-}
-
-export function finishEventText(missing: string): string {
-	return `${FINISH_EVENT_START}${missing.replace(/[.!]?$/, ".")} Kept going.`;
 }
 
 export function worthChecking(request: string): boolean {
