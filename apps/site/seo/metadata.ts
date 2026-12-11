@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { SITE } from "@/lib/site";
 import type { PageSeo } from "@/seo/pages";
 
-export const fullTitle = (page: PageSeo) => (page.path === "/" ? page.title : `${page.title} · ${SITE.name}`);
+export const fullTitle = (page: PageSeo) => (page.title.includes(SITE.name) ? page.title : `${page.title} · ${SITE.name}`);
 
 export function pageMetadata(page: PageSeo): Metadata {
   const title = fullTitle(page);

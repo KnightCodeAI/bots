@@ -52,6 +52,14 @@ describe("page metadata", () => {
     expect(routes.map(routePath).sort()).toEqual(pages.map((page) => page.path).sort());
   });
 
+  test("every indexed page has its own share image", () => {
+    for (const file of routeFiles(appDir)) {
+      const path = routePath(file);
+      if (path === "/" || pages.find((page) => page.path === path)?.indexed === false) continue;
+      expect(existsSync(join(dirname(file), "opengraph-image.tsx")), `${path} needs an opengraph-image.tsx`).toBe(true);
+    }
+  });
+
   test("pages left out of search are marked noindex", () => {
     for (const page of pages) {
       const robotsMeta = pageMetadata(page).robots;
