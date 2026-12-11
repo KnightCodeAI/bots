@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Face } from "@/components/brand/bots";
 import { BOTS, type SiteBot } from "@/components/brand/crew";
-import { Icon, type IconName } from "@/components/brand/icons";
+import { Art, type ArtName } from "@/components/brand/illustrations";
 import { APP_URL } from "@/lib/site";
 
 export const TONES = {
@@ -33,29 +33,27 @@ export function Section({ id, title, lede, className = "", children }: { id?: st
 export function ToneCard({
   tone,
   bot,
-  icon,
+  art,
   title,
   className = "",
   children,
 }: {
   tone: Tone;
   bot?: SiteBot;
-  icon?: IconName;
+  art?: ArtName;
   title: string;
   className?: string;
   children: ReactNode;
 }) {
   return (
     <article
-      className={`flex flex-col rounded-[32px] p-7 sm:p-8 ${tone === "white" ? "shadow-[0_0_0_1px_rgb(27_27_24/0.06)]" : ""} ${className}`}
+      className={`group flex flex-col rounded-[32px] p-7 sm:p-8 ${tone === "white" ? "shadow-[0_0_0_1px_rgb(27_27_24/0.06)]" : ""} ${className}`}
       style={{ background: TONES[tone] }}
     >
       {bot ? (
         <Face bot={bot} size={56} state="idle" className="mb-6 self-start" />
-      ) : icon ? (
-        <span className="mb-6 grid size-12 place-items-center rounded-2xl bg-white/80 text-ink shadow-[0_0_0_1px_rgb(27_27_24/0.05)]">
-          <Icon name={icon} className="size-6" />
-        </span>
+      ) : art ? (
+        <Art name={art} className="mb-5 -ml-2 h-28 w-auto self-start transition-[rotate] duration-300 group-hover:-rotate-3 motion-reduce:transition-none" />
       ) : null}
       <h3 className="display text-[clamp(1.35rem,2.1vw,1.7rem)] leading-[1.08] text-balance text-ink">{title}</h3>
       <div className="mt-2.5 text-[15px] leading-relaxed text-pretty text-ink/70">{children}</div>

@@ -53,14 +53,4 @@ export const faqPage = (questions: readonly (readonly [string, string])[]): Node
   })),
 });
 
-export const breadcrumbs = (trail: readonly { name: string; path: string }[]): Node => ({
-  "@type": "BreadcrumbList",
-  itemListElement: trail.map((crumb, index) => ({
-    "@type": "ListItem",
-    position: index + 1,
-    name: crumb.name,
-    item: `${SITE.url}${crumb.path === "/" ? "" : crumb.path}`,
-  })),
-});
-
 export const graph = (...nodes: Node[]) => ({ "@context": "https://schema.org", "@graph": nodes });

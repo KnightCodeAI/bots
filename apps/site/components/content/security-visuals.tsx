@@ -1,6 +1,7 @@
 import { Face } from "@/components/brand/bots";
 import { BOTS } from "@/components/brand/crew";
-import { Icon, type IconName } from "@/components/brand/icons";
+import { Icon } from "@/components/brand/icons";
+import { Art, type ArtName } from "@/components/brand/illustrations";
 
 const card = "rounded-[24px] bg-white shadow-[0_0_0_1px_rgb(27_27_24/0.06),0_24px_48px_-24px_rgb(27_27_24/0.35)]";
 
@@ -69,12 +70,10 @@ export function PaymentMock() {
   );
 }
 
-function Layer({ icon, title, body, tone }: { icon: IconName; title: string; body: string; tone: string }) {
+function Layer({ art, title, body, tone }: { art: ArtName; title: string; body: string; tone: string }) {
   return (
-    <li className="flex flex-1 flex-col items-center rounded-[24px] p-5 text-center" style={{ background: tone }}>
-      <span className="grid size-12 place-items-center rounded-2xl bg-white/80 text-ink">
-        <Icon name={icon} className="size-6" />
-      </span>
+    <li className="flex flex-1 flex-col items-center rounded-[28px] p-6 text-center" style={{ background: tone }}>
+      <Art name={art} className="h-24 w-auto" />
       <p className="mt-3 font-semibold text-ink">{title}</p>
       <p className="mt-1 text-sm leading-relaxed text-ink/65">{body}</p>
     </li>
@@ -84,15 +83,15 @@ function Layer({ icon, title, body, tone }: { icon: IconName; title: string; bod
 export function VaultDiagram() {
   return (
     <ol aria-label="How the vault is encrypted" className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
-      <Layer icon="key" tone="#fff1b8" title="Master key" body="Kept in the server's settings, never in the database." />
+      <Layer art="key" tone="#fff1b8" title="Master key" body="Kept in the server's settings, never in the database." />
       <li aria-hidden="true" className="display text-center text-3xl text-ink-mute sm:rotate-0">
         <span className="inline-block rotate-90 sm:rotate-0">&rarr;</span>
       </li>
-      <Layer icon="lock" tone="#e4dbff" title="Your account's key" body="One per account, stored only in encrypted form." />
+      <Layer art="padlock" tone="#e4dbff" title="Your account's key" body="One per account, stored only in encrypted form." />
       <li aria-hidden="true" className="display text-center text-3xl text-ink-mute">
         <span className="inline-block rotate-90 sm:rotate-0">&rarr;</span>
       </li>
-      <Layer icon="shield" tone="#c8f0d8" title="Your logins and cards" body="Encrypted with AES-256-GCM, filled in only where they belong." />
+      <Layer art="card" tone="#c8f0d8" title="Your logins and cards" body="Encrypted with AES-256-GCM, filled in only where they belong." />
     </ol>
   );
 }

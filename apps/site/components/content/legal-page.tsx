@@ -34,7 +34,7 @@ export function LegalPage({
   sections: readonly LegalSection[];
 }) {
   return (
-    <ContentPage page={page} heading={heading} lede={lede} updated={LEGAL_UPDATED}>
+    <ContentPage heading={heading} lede={lede} updated={LEGAL_UPDATED}>
       <nav aria-label="Legal pages" className="-mt-2 mb-12">
         <ul className="inline-flex gap-1 rounded-full bg-white p-1 shadow-[0_0_0_1px_rgb(27_27_24/0.06)]">
           {TABS.map(([label, href]) => (

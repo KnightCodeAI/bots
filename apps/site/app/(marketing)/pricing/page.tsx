@@ -54,12 +54,12 @@ const CHATS: { name: ChatLogo; className: string; tilt: number }[] = [
 ];
 
 const INCLUDED = [
-  { icon: "monitor", tone: "sky", title: `${PLAN.includedHours} hours on its own computer`, body: "A cloud computer where your gofer browses, signs in and fills in forms, every month." },
-  { icon: "folder", tone: "butter", title: `${PLAN.storageGb} GB for files`, body: "Room for downloads, attachments, recordings and everything your gofer makes for you." },
-  { icon: "repeat", tone: "mint", title: "Routines on a schedule", body: "Morning briefings, weekly chases and watchers that run when something happens." },
-  { icon: "brain", tone: "lilac", title: "Memory that sticks", body: "Your gofer keeps notes on what you tell it and recalls them when they matter." },
-  { icon: "chat", tone: "pink", title: "Every chat app", body: "iMessage, WhatsApp, Telegram, Slack, email and more. Same gofer, same memory." },
-  { icon: "shield", tone: "peach", title: "Approvals and a vault", body: "It asks before it acts, and your passwords never reach the AI." },
+  { art: "computer", tone: "sky", title: `${PLAN.includedHours} hours on its own computer`, body: "A cloud computer where your gofer browses, signs in and fills in forms, every month." },
+  { art: "files", tone: "butter", title: `${PLAN.storageGb} GB for files`, body: "Room for downloads, attachments, recordings and everything your gofer makes for you." },
+  { art: "routines", tone: "mint", title: "Routines on a schedule", body: "Morning briefings, weekly chases and watchers that run when something happens." },
+  { art: "memory", tone: "lilac", title: "Memory that sticks", body: "Your gofer keeps notes on what you tell it and recalls them when they matter." },
+  { art: "chats", tone: "pink", title: "Every chat app", body: "iMessage, WhatsApp, Telegram, Slack, email and more. Same gofer, same memory." },
+  { art: "padlock", tone: "peach", title: "Approvals and a vault", body: "It asks before it acts, and your passwords never reach the AI." },
 ] as const;
 
 function Plus() {
@@ -73,7 +73,6 @@ function Plus() {
 export default function PricingPage() {
   return (
     <ContentPage
-      page={PAGES.pricing}
       centered
       heading={`One plan. $${PLAN.price} a month.`}
       lede={`Everything HeyGofer does, for one price. No tiers, no seats. Try it free for ${PLAN.trialDays} days with ${PLAN.trialHours} hours of computer time.`}
@@ -125,7 +124,7 @@ export default function PricingPage() {
       <Section id="included" title="Everything is included." lede="No add-ons to unlock. Every account gets the whole product.">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {INCLUDED.map((item) => (
-            <ToneCard key={item.title} tone={item.tone} icon={item.icon} title={item.title}>
+            <ToneCard key={item.title} tone={item.tone} art={item.art} title={item.title}>
               {item.body}
             </ToneCard>
           ))}

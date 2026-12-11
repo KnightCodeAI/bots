@@ -27,7 +27,6 @@ function EmailButton({ subject }: { subject: string }) {
 export default function ContactPage() {
   return (
     <ContentPage
-      page={PAGES.contact}
       heading="Get in touch."
       lede="Every message is read by a person: the one who builds HeyGofer. Pick the topic closest to yours so it lands in the right place."
     >

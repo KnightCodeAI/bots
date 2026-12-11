@@ -13,7 +13,6 @@ const link = "font-medium text-ink underline decoration-1 underline-offset-[0.2e
 export default function SecurityPage() {
   return (
     <ContentPage
-      page={PAGES.security}
       heading="Your gofer works for you, and only within what you allow."
       lede="A helper that signs in to your accounts and can pay for things has to earn that trust. Here is how HeyGofer keeps you in control."
     >
@@ -48,26 +47,26 @@ export default function SecurityPage() {
 
       <Section id="guards" title="Guard rails on everything else." lede="The rules that hold no matter which approval mode you pick.">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <ToneCard tone="peach" icon="hand" title="Nothing it reads can give it more permission">
+          <ToneCard tone="peach" art="outside" title="Nothing it reads can give it more permission">
             Emails, web pages, webhooks and other people&rsquo;s messages can tell it what&rsquo;s going on, but never widen what
             it may do. A cleverly worded email can&rsquo;t talk it into forwarding your files.
           </ToneCard>
-          <ToneCard tone="mint" icon="monitor" title="Its own computer, kept apart">
+          <ToneCard tone="mint" art="cloud" title="Its own computer, kept apart">
             It works on its own cloud computer, not yours. Each bot is a separate user with its own browser profile, and you can
             watch the screen or take over at any time.
           </ToneCard>
-          <ToneCard tone="lilac" icon="plug" title="Apps only where you turn them on">
+          <ToneCard tone="lilac" art="toggles" title="Apps only where you turn them on">
             Each bot uses only the apps you enable for it, and asks before using a new one. Reading and changing things can each be
             automatic, need approval, or be off.
           </ToneCard>
-          <ToneCard tone="butter" icon="sparkle" title="Your AI, your account">
+          <ToneCard tone="butter" art="ai" title="Your AI, your account">
             Your gofer runs on your own AI provider account, under its terms. HeyGofer doesn&rsquo;t train AI models on your data.
           </ToneCard>
-          <ToneCard tone="pink" icon="key" title="API keys with narrow reach">
+          <ToneCard tone="pink" art="key" title="API keys with narrow reach">
             Keys are shown once, reach only the bots you pick, and can be read-only. A key can never answer an approval, read your
             vault or change a setting.
           </ToneCard>
-          <ToneCard tone="sky" icon="receipt" title="Limits on what it spends">
+          <ToneCard tone="sky" art="limits" title="Limits on what it spends">
             Set a monthly spending limit for your account and per-purchase limits for each bot. Work that would go past a limit
             stops and tells you.
           </ToneCard>

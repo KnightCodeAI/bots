@@ -15,7 +15,6 @@ const TILTS = [-8, 6, -4, 9, -6, 5, -10];
 export default function AboutPage() {
   return (
     <ContentPage
-      page={PAGES.about}
       heading="A helper for the errands that eat your day."
       lede="HeyGofer gives you an AI helper with its own computer. You text it what you need, and it gets on with it."
     >
@@ -47,21 +46,21 @@ export default function AboutPage() {
 
       <Section id="values" title="What we care about.">
         <div className="grid gap-4 lg:grid-cols-3">
-          <ToneCard tone="sky" icon="shield" title="You stay in charge">
+          <ToneCard tone="sky" art="toggles" title="You stay in charge">
             Your gofer asks before it acts, in the way you choose, and nothing it reads can give it more permission. The{" "}
             <a href="/security" className={link}>
               security page
             </a>{" "}
             explains how.
           </ToneCard>
-          <ToneCard tone="mint" icon="receipt" title="Fair, simple pricing">
+          <ToneCard tone="mint" art="price" title="Fair, simple pricing">
             One plan, and you bring your own AI provider account, so you pay the provider&rsquo;s price with nothing added. See{" "}
             <a href="/pricing" className={link}>
               pricing
             </a>
             .
           </ToneCard>
-          <ToneCard tone="lilac" icon="lock" title="Your data stays yours">
+          <ToneCard tone="lilac" art="padlock" title="Your data stays yours">
             You can export it at any time, and we don&rsquo;t train AI models on it. See the{" "}
             <a href="/privacy" className={link}>
               privacy policy
