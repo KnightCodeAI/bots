@@ -66,7 +66,7 @@ describe.skipIf(!testServerUrl)("routines", () => {
 		const { client, bot, accountId } = await accountWithBot(front, "Coster");
 		const routine = await create(client, bot.id, { name: "Prices", prompt: "Check prices.", triggers: [], grant: noGrant });
 		const runAt = async (id: string, fired: number, ended: number) =>
-			harness.database.query("INSERT INTO routine_runs (id, account_id, bot_id, routine_id, fired_at, title, started_by, late_ms, ended_at) VALUES ($1, $2, $3, $4, $5, 'Ran on its schedule', 'routine', 0, $6)", [id, accountId, bot.id, routine.id, fired, ended]);
+			harness.database.query("INSERT INTO routine_runs (id, account_id, bot_id, routine_id, fired_at, title, started_by, late_ms, ended_at, request_id) VALUES ($1, $2, $3, $4, $5, 'Ran on its schedule', 'routine', 0, $6, $1)", [id, accountId, bot.id, routine.id, fired, ended]);
 		const usageAt = async (at: number, cost: number) =>
 			harness.database.query("INSERT INTO usage (account_id, bot_id, routine_id, model, input, output, cost, at) VALUES ($1, $2, $3, 'fake/m', 10, 10, $4, $5)", [accountId, bot.id, routine.id, cost, at]);
 		const hour = 3_600_000;
@@ -101,7 +101,7 @@ describe.skipIf(!testServerUrl)("routines", () => {
 		let now = Date.UTC(2026, 0, 5, 10, 58);
 		setRoutineClock(() => now);
 		const { client, bot, accountId } = await owner("Busy");
-		await create(client, bot.id, { name: "Inbox sweep", prompt: "Sweep the inbox.", triggers: [{ kind: "schedule", cron: "0 11 * * *", timeZone: "UTC" }], grant: reviewGrant, whenBusy: "wait" });
+		const routine = await create(client, bot.id, { name: "Inbox sweep", prompt: "Sweep the inbox.", triggers: [{ kind: "schedule", cron: "0 11 * * *", timeZone: "UTC" }], grant: reviewGrant, whenBusy: "wait" });
 		await answering("Busy", [
 			{ tool: "set_status", args: { status: "Starting the long job" } },
 			{ tool: "set_status", args: { status: "Still on the long job" }, delayMs: 8_000 },
@@ -129,8 +129,31 @@ describe.skipIf(!testServerUrl)("routines", () => {
 		expect(routineAt).toBeGreaterThan(0);
 		expect(said.some((line) => line.startsWith('user: Routine "'))).toBe(false);
 		expect(said.indexOf("assistant: Finished the long job.")).toBeGreaterThan(routineAt);
+		const [handed] = (await harness.database.query<{ request_id: string | null; legacy: boolean; ended_at: string | null }>("SELECT request_id, legacy, ended_at FROM routine_runs WHERE routine_id = $1", [routine.id])).rows;
+		expect(handed).toMatchObject({ request_id: expect.stringMatching(/^routine:/), legacy: false });
+		await expect.poll(async () => (await harness.database.query("SELECT 1 FROM routine_runs WHERE routine_id = $1 AND ended_at IS NOT NULL", [routine.id])).rowCount, { timeout: 10_000 }).toBe(1);
 		socket.ws.close();
 	}, 90_000);
+
+	it("ends a run when its own input ends; the idle sweep ends only rows from before runs knew their input", async () => {
+		const { client, bot, accountId } = await owner("Ledger");
+		const routine = await create(client, bot.id, { name: "Ledger", prompt: "Tally.", triggers: [{ kind: "schedule", cron: "0 11 * * *", timeZone: "UTC" }], grant: reviewGrant });
+		const old = (at: number) =>
+			harness.database.query("INSERT INTO routine_runs (id, account_id, bot_id, routine_id, fired_at, title, started_by, late_ms, legacy) VALUES ($1, $2, $3, $4, $5, 'Ran', 'routine', 0, true)", [`run_${crypto.randomUUID()}`, accountId, bot.id, routine.id, at]);
+		await old(Date.now() - 60_000);
+		const stranded = `run_${crypto.randomUUID()}`;
+		await harness.database.query("INSERT INTO routine_runs (id, account_id, bot_id, routine_id, fired_at, title, started_by, late_ms, request_id) VALUES ($1, $2, $3, $4, $5, 'Ran', 'routine', 0, 'routine:never-admitted')", [stranded, accountId, bot.id, routine.id, Date.now() - 60_000]);
+		await expect(
+			harness.database.query("INSERT INTO routine_runs (id, account_id, bot_id, routine_id, fired_at, title, started_by, late_ms) VALUES ($1, $2, $3, $4, $5, 'Ran', 'routine', 0)", [`run_${crypto.randomUUID()}`, accountId, bot.id, routine.id, Date.now()]),
+		).rejects.toThrow(/routine_runs_request_or_legacy/);
+		await answering("Ledger", ["Tallied."]);
+		await client.post(`/api/routines/${routine.id}/test`, {});
+		const rows = async () => (await harness.database.query<{ id: string; legacy: boolean; ended: boolean }>("SELECT id, legacy, ended_at IS NOT NULL AS ended FROM routine_runs WHERE routine_id = $1", [routine.id])).rows;
+		await expect.poll(async () => (await rows()).filter((row) => !row.legacy && row.id !== stranded && row.ended).length, { timeout: 30_000 }).toBe(1);
+		const after = await rows();
+		expect(after.filter((row) => row.legacy).every((row) => row.ended)).toBe(true);
+		expect(after.find((row) => row.id === stranded)?.ended).toBe(false);
+	}, 60_000);
 
 	it("gives a routine that waited behind a long turn its own turn, apart from the owner's message queued after it", async () => {
 		let now = Date.UTC(2026, 0, 5, 10, 58);
@@ -681,7 +704,7 @@ describe.skipIf(!testServerUrl)("routines", () => {
 		expect(list).toContain("(no runs yet)");
 		const runRow = (at: number, extra: string) =>
 			harness.database.query(
-				`INSERT INTO routine_runs (id, account_id, bot_id, routine_id, fired_at, title, started_by, late_ms, ended_at${extra ? `, ${extra.split("=")[0]}` : ""}) VALUES ($1, $2, $3, $4, $5, 'Digest', 'routine', 0, $5${extra ? `, ${extra.split("=")[1]}` : ""})`,
+				`INSERT INTO routine_runs (id, account_id, bot_id, routine_id, fired_at, title, started_by, late_ms, ended_at, request_id${extra ? `, ${extra.split("=")[0]}` : ""}) VALUES ($1, $2, $3, $4, $5, 'Digest', 'routine', 0, $5, $1${extra ? `, ${extra.split("=")[1]}` : ""})`,
 				[`run-${crypto.randomUUID()}`, accountId, bot.id, owners.id, at],
 			);
 		await runRow(1_000, "");

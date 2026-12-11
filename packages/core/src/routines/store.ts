@@ -305,10 +305,11 @@ export class RoutineStore {
 	async recordRun(
 		routine: Routine,
 		run: Omit<RoutineRun, "id" | "routineId"> & { delivery?: string | undefined },
+		requestId: string,
 	): Promise<RoutineRun> {
 		const id = `run_${crypto.randomUUID()}`;
 		await this.#sql.query(
-			"INSERT INTO routine_runs (id, account_id, bot_id, routine_id, fired_at, title, started_by, late_ms, delivery, chain_hops) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+			"INSERT INTO routine_runs (id, account_id, bot_id, routine_id, fired_at, title, started_by, late_ms, delivery, chain_hops, request_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
 			[
 				id,
 				this.#accountId,
@@ -320,6 +321,7 @@ export class RoutineStore {
 				run.lateMs,
 				run.delivery ?? null,
 				run.chainHops ?? 0,
+				requestId,
 			],
 		);
 		const next = nextRunBefore(routine.triggers, routineNow(), routine.endsAt);
@@ -346,17 +348,17 @@ export class RoutineStore {
 		return rows.length > 0;
 	}
 
-	async markFailed(routineId: string, reason?: string): Promise<void> {
+	async markFailed(requestId: string, reason?: string): Promise<void> {
 		await this.#sql.query(
-			"UPDATE routine_runs SET failed = true, fail_reason = COALESCE($2, fail_reason) WHERE id = (SELECT id FROM routine_runs WHERE routine_id = $1 ORDER BY fired_at DESC LIMIT 1)",
-			[routineId, reason ?? null],
+			"UPDATE routine_runs SET failed = true, fail_reason = COALESCE($2, fail_reason) WHERE request_id = $1 AND bot_id = $3",
+			[requestId, reason ?? null, this.#botId],
 		);
 	}
 
-	async markEnded(routineId: string, stopped: boolean, at = Date.now(), quiet = false): Promise<void> {
+	async markEnded(requestId: string, stopped: boolean, at = Date.now(), quiet = false): Promise<void> {
 		await this.#sql.query(
-			"UPDATE routine_runs SET ended_at = $1, stopped = $2, quiet = $4 WHERE id = (SELECT id FROM routine_runs WHERE routine_id = $3 AND ended_at IS NULL ORDER BY fired_at DESC LIMIT 1)",
-			[at, stopped, routineId, quiet],
+			"UPDATE routine_runs SET ended_at = $1, stopped = $2, quiet = $4 WHERE request_id = $3 AND bot_id = $5 AND ended_at IS NULL",
+			[at, stopped, requestId, quiet, this.#botId],
 		);
 	}
 
@@ -384,10 +386,10 @@ export class RoutineStore {
 		]);
 	}
 
-	async recordReport(routineId: string, report: string): Promise<RoutineRun | undefined> {
+	async recordReport(routineId: string, requestId: string, report: string): Promise<RoutineRun | undefined> {
 		const { rows } = await this.#sql.query<{ id: string }>(
-			"UPDATE routine_runs SET report = $1 WHERE id = (SELECT id FROM routine_runs WHERE routine_id = $2 AND bot_id = $3 AND ended_at IS NOT NULL ORDER BY fired_at DESC LIMIT 1) RETURNING id",
-			[report.slice(0, 20_000), routineId, this.#botId],
+			"UPDATE routine_runs SET report = $1 WHERE request_id = $2 AND bot_id = $3 AND ended_at IS NOT NULL RETURNING id",
+			[report.slice(0, 20_000), requestId, this.#botId],
 		);
 		return rows[0] ? (await this.runs(routineId)).find((run) => run.id === rows[0]!.id) : undefined;
 	}
@@ -425,9 +427,9 @@ export class RoutineStore {
 		return `last runs: ${runs.map(word).join(", ")}${said ? `; last report ${new Date(said.firedAt).toISOString()}` : "; no report among them"}${cost}`;
 	}
 
-	async closeOpen(at = Date.now()): Promise<void> {
+	async closeLegacy(at = Date.now()): Promise<void> {
 		await this.#sql.query(
-			"UPDATE routine_runs SET ended_at = $1 WHERE bot_id = $2 AND ended_at IS NULL AND fired_at <= $1",
+			"UPDATE routine_runs SET ended_at = $1 WHERE bot_id = $2 AND legacy AND ended_at IS NULL AND fired_at <= $1",
 			[at, this.#botId],
 		);
 	}

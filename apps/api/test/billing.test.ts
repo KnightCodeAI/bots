@@ -167,9 +167,9 @@ describe.skipIf(!testServerUrl)("billing", () => {
 		const earlier = Date.UTC(2026, 3, 28, 12);
 		await harness.database.query("INSERT INTO routines (id, account_id, bot_id, name, prompt, triggers, grant_json, active, created_at, updated_at) VALUES ('rt_news', $1, $2, 'Hourly news', 'News', '[]', '{}', true, 0, 0)", [account, bot.id]);
 		for (const [at, quiet, failed] of [[now - 3_600_000, true, false], [now - 7_200_000, true, false], [now - 10_800_000, false, false], [now - 14_400_000, false, true]] as const)
-			await harness.database.query("INSERT INTO routine_runs (id, account_id, bot_id, routine_id, fired_at, title, started_by, late_ms, quiet, failed, ended_at) VALUES ($1, $2, $3, 'rt_news', $4, 'Ran', 'routine', 0, $5, $6, $4)", [crypto.randomUUID(), account, bot.id, at, quiet, failed]);
-		await harness.database.query("INSERT INTO routine_runs (id, account_id, bot_id, routine_id, fired_at, title, started_by, late_ms, stopped, ended_at) VALUES ($1, $2, $3, 'rt_news', $4, 'Ran', 'routine', 0, true, $4)", [crypto.randomUUID(), account, bot.id, now - 18_000_000]);
-		await harness.database.query("INSERT INTO routine_runs (id, account_id, bot_id, routine_id, fired_at, title, started_by, late_ms) VALUES ($1, $2, $3, 'rt_news', $4, 'Ran', 'routine', 0)", [crypto.randomUUID(), account, bot.id, now - 60_000]);
+			await harness.database.query("INSERT INTO routine_runs (id, account_id, bot_id, routine_id, fired_at, title, started_by, late_ms, quiet, failed, ended_at, request_id) VALUES ($1, $2, $3, 'rt_news', $4, 'Ran', 'routine', 0, $5, $6, $4, $1)", [crypto.randomUUID(), account, bot.id, at, quiet, failed]);
+		await harness.database.query("INSERT INTO routine_runs (id, account_id, bot_id, routine_id, fired_at, title, started_by, late_ms, stopped, ended_at, request_id) VALUES ($1, $2, $3, 'rt_news', $4, 'Ran', 'routine', 0, true, $4, $1)", [crypto.randomUUID(), account, bot.id, now - 18_000_000]);
+		await harness.database.query("INSERT INTO routine_runs (id, account_id, bot_id, routine_id, fired_at, title, started_by, late_ms, request_id) VALUES ($1, $2, $3, 'rt_news', $4, 'Ran', 'routine', 0, $1)", [crypto.randomUUID(), account, bot.id, now - 60_000]);
 		await inAccount(account, async (sql) => {
 			await recordUsage(sql, account, [{ botId: bot.id, routineId: "rt_news", model: "fake/big", input: 90_000, output: 10_000, cost: 3.2 }], now - 3_600_000);
 			await recordUsage(sql, account, [{ botId: bot.id, model: "fake/small", input: 2_000, output: 500, cost: 0.4 }], now - 60_000);
