@@ -43,12 +43,21 @@ not start: `stop`, then record again.
 
 A PR that changes the screens (`packages/ui/src`, `apps/web/src`, the desktop renderer) fails CI until its `## Video`
 section links an uploaded recording (`scripts/checks/pr-description.ts`). A path on your machine does not count: the
-reviewer cannot open it. Upload the video, and any screenshot the Verification section cites:
+reviewer cannot open it.
+
+Upload the video so it plays in the PR. GitHub draws a player only for its own attachments
+(`https://github.com/user-attachments/assets/<id>`); a release download link is a file the reviewer has to download.
+In a browser signed in to GitHub, open the PR (or any PR of the repository), click "Paste, drop, or click to add
+files" under the comment box and give it the file (an `.mp4` encodes smallest:
+`ffmpeg -i journey.webm -vf format=yuv420p -c:v libx264 -crf 26 -movflags +faststart journey.mp4`). GitHub writes the
+attachment URL into the box. Copy it, clear the box without posting, and put the URL alone on a line under
+`## Video`.
+
+Without such a browser, and for screenshots the Verification section cites, upload with the script:
 
 ```sh
 node .agents/skills/record-evidence/scripts/upload.ts .verify/evidence/pr/journey.webm .verify/evidence/pr/done.png
 ```
 
 It puts each file on the repository's `evidence` pre-release, named after the branch, and prints a Markdown link per
-file. Paste the video link under `## Video` and the image links under `## Verification`. A person can instead drag
-the file into the section on GitHub, which also plays it in place.
+file. An image link shows in place; a video link is only a download.
