@@ -1,7 +1,6 @@
 import { desktopExec } from "../desktop/desktop.ts";
 import { transcribeFile } from "../meetings/index.ts";
 import { publicOnlyFetch } from "../network/public-fetch.ts";
-import { wakeRun } from "../runs/wake.ts";
 import { NoVoiceKey } from "../voice/index.ts";
 import { OTHERS_KEY, RUN_KEY, cardsChanged, gateContext, postFiles } from "./actions.ts";
 import { ALONGSIDE } from "./alongside.ts";
@@ -36,9 +35,8 @@ import {
 	siteChecker,
 } from "@bots/core/approvals";
 import { billingState, usageTool } from "@bots/core/billing";
-import { boardTool, ticketPrompt } from "@bots/core/board";
 import { type BotAgent, botExtensions, choosableTools } from "@bots/core/agent";
-import { SettingsStore, accountModels, botModel, meta, setMeta, talkingStyleOf, updateBotTool } from "@bots/core/bots";
+import { accountModels, botModel, meta, setMeta, talkingStyleOf, updateBotTool } from "@bots/core/bots";
 import { progressLine, inboxTools } from "@bots/core/channels";
 import { forgetPageOf, readSavedSteps, savedStepsText } from "@bots/core/computers";
 import {
@@ -323,28 +321,6 @@ export function hostExtensions(ctx: HostContext) {
 						),
 					readOutside: () =>
 						database.account(accountId, (sql) => markOutside(sql, accountId, botId, RUN_KEY, "channel")),
-				}),
-				boardTool({
-					database,
-					accountId,
-					botId,
-					bots: () =>
-						database.account(
-							accountId,
-							async (sql) => (await sql.query<{ id: string; name: string }>("SELECT id, name FROM bots")).rows,
-						),
-					changed: () => appendAccountEvent(pool, accountId, { kind: "board" }).catch(() => undefined),
-					assigned: async (ticket, to) => {
-						const name = await database.account(
-							accountId,
-							async (sql) => (await new SettingsStore(sql, accountId, botId).read()).name,
-						);
-						await wakeRun(pool, config.runner(), accountId, to, {
-							requestId: `ticket:${ticket.id}:${ticket.updatedAt}`,
-							content: ticketPrompt(ticket, name),
-							whenBusy: "followUp",
-						});
-					},
 				}),
 				usageTool({ database, accountId }),
 				myRoutinesTool({

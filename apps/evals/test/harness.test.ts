@@ -158,5 +158,12 @@ describe("selection and models", () => {
 		expect(parseModel("local/gpt-oss:20b", {})).toEqual({ provider: "local", modelId: "gpt-oss:20b", devUrl: LOCAL_MODEL_URL });
 		expect(parseModel("local/qwen", { BOTS_EVALS_LOCAL_URL: "http://127.0.0.1:1234/v1" }).devUrl).toBe("http://127.0.0.1:1234/v1");
 		expect(() => parseModel("openrouter/x", {})).toThrow(/OPENROUTER_API_KEY is not set/);
+		expect(parseModel("openrouter/openai/gpt-6.1-terra@openai/flex", { OPENROUTER_API_KEY: "k" })).toEqual({
+			provider: "openrouter",
+			modelId: "openai/gpt-6.1-terra",
+			apiKey: "k",
+			endpoint: "openai/flex",
+		});
+		expect(() => parseModel("openai/gpt-6.1-terra@flex", { OPENAI_API_KEY: "k" })).toThrow(/Only an OpenRouter model/);
 	});
 });

@@ -13,7 +13,6 @@ import {
 	Gauge,
 	Inbox,
 	LayoutGridPlus,
-	ListTodo,
 	LogOut,
 	MoreHorizontal,
 	Pause,
@@ -219,9 +218,6 @@ export function Sidebar({ route, onSearch, header }: SidebarProps) {
 							</MenuItem>
 							<MenuItem icon={<Sparkles size={14} />} onSelect={() => navigate({ name: "skills" })}>
 								Skills
-							</MenuItem>
-							<MenuItem icon={<ListTodo size={14} />} onSelect={() => navigate({ name: "board" })}>
-								Board
 							</MenuItem>
 							<MenuSeparator />
 							<MenuItem icon={<Archive size={14} />} onSelect={() => setShowArchived(true)}>
