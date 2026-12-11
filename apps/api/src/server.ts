@@ -77,9 +77,8 @@ export interface ApiServerOptions {
 export async function startApi(composition: ApiComposition, options: ApiServerOptions = {}): Promise<ApiServer> {
 	const pool = composition.database.pool;
 	const database = scopedDatabase(pool);
-	let runnerRef: BotRunner | undefined;
 	const tellBot = (accountId: string, botId: string, note: string, requestId: string) =>
-		wakeRun(pool, runnerRef!, accountId, botId, { requestId, content: note, whenBusy: "followUp", afterCard: true });
+		wakeRun(pool, runner, accountId, botId, { requestId, content: note, whenBusy: "followUp", afterCard: true });
 	const channels = openChannels(composition.channels, { database, kek: composition.kek, sessionSecret: composition.sessionSecret, appOrigin: composition.appOrigin });
 	const judge: RouteJudge = (accountId, model, system, user) =>
 		modelHelper(accountModels(composition.models, accountCredentials(database, composition.kek, accountId)), model)(system, user);
@@ -87,7 +86,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		database,
 		judge,
 		toBot: (link, inbound, options) =>
-			channelToBot(pool, database, runnerRef!, link, inbound, options, {
+			channelToBot(pool, database, runner, link, inbound, options, {
 				senders: channels.senders,
 				appOrigin: composition.appOrigin,
 				approvals: (link, decision) => answerFromChat(link.accountId, link.botId, decision),
@@ -103,8 +102,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		voiceNotes: { database, storage: composition.storage, kek: composition.kek },
 	};
 	const push = composition.push ? { push: composition.push } : {};
-	const routines: BotRoutinesConfig = { pool, database, runner: () => runnerRef!, jobs: composition.jobs, ...push };
-	let nudges: BotNudgesConfig;
+	const routines: BotRoutinesConfig = { pool, database, runner: () => runner, jobs: composition.jobs, ...push };
 	const { sandboxOrigin, panelAncestors, ...connectorEdges } = composition.connectors;
 	const connectorConfig = {
 		...connectorEdges,
@@ -139,7 +137,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		origin: composition.appOrigin,
 		fanout: composition.fanout,
 	});
-	nudges = { pool, database, models: composition.models, kek: composition.kek, jobs: composition.jobs, runner: () => runnerRef!, connectors, ...push, ...(options.observations ? { observations: options.observations } : {}) };
+	const nudges: BotNudgesConfig = { pool, database, models: composition.models, kek: composition.kek, jobs: composition.jobs, runner: () => runner, connectors, ...push, ...(options.observations ? { observations: options.observations } : {}) };
 	const actions: BotActionsConfig = {
 		pool,
 		database,
@@ -149,7 +147,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		tellBot,
 		connectors,
 		channels: botChannels,
-		harnessOf: (botId) => runnerRef?.held(botId)?.harness,
+		harnessOf: (botId) => runner.held(botId)?.harness,
 		...(composition.events.githubApp ? { githubApp: composition.events.githubApp } : {}),
 		...(composition.adapters ? { adapters: composition.adapters } : {}),
 		...push,
@@ -187,7 +185,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		tellBot,
 		connectors: connectorConfig,
 		channels: botChannels,
-		runner: () => runnerRef!,
+		runner: () => runner,
 		...(composition.transcribeUrl ? { transcribeUrl: composition.transcribeUrl } : {}),
 		...(composition.events.githubApp ? { githubApp: composition.events.githubApp } : {}),
 		...(composition.adapters ? { adapters: composition.adapters } : {}),
@@ -218,7 +216,6 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		...(options.idleMs !== undefined ? { idleMs: options.idleMs } : {}),
 		...(options.leaseTtlMs !== undefined ? { leaseTtlMs: options.leaseTtlMs } : {}),
 	});
-	runnerRef = runner;
 	const groupsConfig = { pool, database, models: composition.models, kek: composition.kek };
 	const work: BotWork = {
 		pool,

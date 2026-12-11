@@ -2,7 +2,7 @@ import { AccountState, type Sidebar, writeDoc } from "@bots/core/account";
 import { recordAction } from "@bots/core/actions";
 import { APPROVAL_TTL_MS, createApproval } from "@bots/core/approvals";
 import { applyBilling, grantCredits, setCountry } from "@bots/core/billing";
-import { botModel, createBot, setMeta, SettingsStore } from "@bots/core/bots";
+import { botModel, seedBot, setMeta, SettingsStore } from "@bots/core/bots";
 import { curatedEntries } from "@bots/core/connectors";
 import { Inbox } from "@bots/core/inbox";
 import { NotesStore, OpenWork } from "@bots/core/memory";
@@ -38,7 +38,7 @@ export async function importSeed(config: DevSeedConfig, accountId: string, seed:
 
 	for (const bot of seed.bots) {
 		await database.account(accountId, async (sql) => {
-			await createBot(sql, accountId, { ...bot, name: bot.name, model: bot.model }, undefined, bot.id);
+			await seedBot(sql, accountId, bot.id, { ...bot, name: bot.name, model: bot.model });
 			await setMeta(sql, accountId, bot.id, "created_at", String(bot.createdAt));
 			const thread = seed.threads[`bot:${bot.id}`];
 			const approvals = new Map<string, Approval>(

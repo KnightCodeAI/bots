@@ -7,10 +7,6 @@ const composition = await composeApi(process.env);
 const api = await startApi(composition);
 console.info(`bots-api listening on :${api.port}`);
 
-await composition.jobs
-	.add("no-op", { note: `bots-api started at ${new Date().toISOString()}` }, { jobKey: "no-op:bots-api-start" })
-	.catch((error: unknown) => console.error("could not add the start-up job", error));
-
 let stopping = false;
 async function shutdown(signal: string): Promise<void> {
 	if (stopping) return;

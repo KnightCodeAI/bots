@@ -9,6 +9,7 @@ export {
 	botModel,
 	checkManaged,
 	createBot,
+	seedBot,
 	instructionVersions,
 	listBots,
 	managedBotIds,

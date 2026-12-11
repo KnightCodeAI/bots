@@ -143,7 +143,6 @@ export function createApp(dependencies: AppDependencies): Hono {
 	);
 	if (routes) app.use("*", async (c, next) => (isSandboxRequest(new URL(c.req.url), routes.connectorRoutes.sandboxOrigin) ? servePanel(c, routes) : next()));
 	app.get("/healthz", (c) => c.json({ ok: true }));
-	app.get("/health", (c) => c.json({ ok: true }));
 	app.get("/readyz", async (c) => {
 		const ready = await readiness(dependencies);
 		return c.json(ready, ready.ok ? 200 : 503);

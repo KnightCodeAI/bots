@@ -101,8 +101,8 @@ export async function markOnboarding(sql: Sql, accountId: string, id: (typeof ON
 	);
 }
 
-export async function touch(sql: Sql, accountId: string, now = Date.now()): Promise<number> {
-	const previous = await readDoc<number>(sql, accountId, "last_activity", () => now);
+export async function touch(sql: Sql, accountId: string, now = Date.now()): Promise<number | undefined> {
+	const previous = await readDoc<number | undefined>(sql, accountId, "last_activity", () => undefined);
 	await writeDoc(sql, accountId, "last_activity", now);
 	return previous;
 }
