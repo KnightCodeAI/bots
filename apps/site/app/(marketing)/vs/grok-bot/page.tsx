@@ -12,8 +12,11 @@ import { faqPage, graph } from "@/seo/structured-data";
 export const metadata = pageMetadata(PAGES.vsGrokBot);
 
 const XAI_BOT = "https://x.ai/bot";
-const XAI_LAUNCH = "https://x.ai/news/introducing-grok-bot";
 const XAI_PRICING = "https://x.ai/pricing";
+const XAI_FAQ = "https://docs.x.ai/grok-bot/faq";
+const XAI_SECURITY = "https://docs.x.ai/grok-bot/security";
+const XAI_COMPUTER = "https://docs.x.ai/grok-bot/computer-and-apps";
+const GROK_BUILD = "https://github.com/xai-org/grok-build";
 
 const QUESTIONS = [
   [
@@ -21,20 +24,20 @@ const QUESTIONS = [
     "No. xAI's pricing page lists Grok Bot in the Premium ($30 a month), Super ($100) and Ultra ($200) plans. The Free and $8 Plus plans don't include it.",
   ],
   [
-    "Can I message Grok Bot from WhatsApp or iMessage?",
-    "xAI's pages describe Slack, Microsoft Teams and xAI's own desktop and iOS apps. We found no mention of WhatsApp, Telegram or iMessage there.",
+    "Is HeyGofer free?",
+    `The code is open source, so running it on your own server costs only the server and your AI provider. The hosted version is $${PLAN.price} a month after a ${PLAN.trialDays}-day free trial.`,
+  ],
+  [
+    "Can I move from Grok Bot to HeyGofer?",
+    "Partly. Ask your Grok Bot what it remembers about you, and paste the answer into Import in your gofer's Library. A skill kept as a folder with a SKILL.md file can be uploaded or added from GitHub. Routines, chat history and sign-ins stay in Grok Bot.",
   ],
   [
     "Does HeyGofer work in Slack and Microsoft Teams?",
     "Yes. You can link a gofer to Slack, Microsoft Teams, Google Chat, Discord, WhatsApp, Telegram or iMessage, and email it.",
   ],
   [
-    "Which one uses my own AI account?",
-    "HeyGofer. It runs on the AI provider account you connect, and the provider bills you at its own price. Grok Bot's usage comes with your xAI plan.",
-  ],
-  [
     "Can either of them buy things for me?",
-    "Grok Bot lists spending among the actions you can require a yes for. HeyGofer holds the step that places an order on any checkout page until you confirm that purchase, in every approval mode.",
+    "Grok Bot can pay at checkout with a card saved in its Vault or a wallet such as Shop Pay, according to xAI's docs. HeyGofer doesn't keep payment cards today. On any checkout page, the step that places the order waits for your confirmation.",
   ],
 ] as const;
 
@@ -43,45 +46,31 @@ const link = "font-medium text-ink underline decoration-1 underline-offset-[0.2e
 export default function GrokBotComparison() {
   return (
     <ContentPage
-      heading="Grok Bot vs HeyGofer: price, apps and control"
-      lede="Two ways to hand work to an AI helper with its own computer. One is built for teams at work, the other for one person and the chat apps they already use."
+      heading="Grok Bot vs HeyGofer: the open source alternative"
+      lede="Both give AI helpers their own computer, memory, skills, routines and approvals. HeyGofer is open source, runs on the AI model you choose, and you can host it yourself."
       updated={RETRIEVED}
     >
       <JsonLd data={graph(faqPage(QUESTIONS))} />
       <Verdict>
         <p>
-          Grok Bot is the stronger pick for a team that works in Slack or Microsoft Teams and wants a bot in its meetings, with AI
-          usage included in plans from $30 a month.
+          HeyGofer does the same core job as Grok Bot: named AI helpers with a cloud computer that sign in to sites, keep notes, run
+          on a schedule and ask before they act. On top of that, its code is open source, you can host it on your own server, you
+          pick the AI model, and you can text it from iMessage, WhatsApp or Telegram. The hosted version is ${PLAN.price} a month.
         </p>
         <p>
-          HeyGofer is the stronger pick for one person who wants to text a helper from iMessage, WhatsApp or Telegram, for $
-          {PLAN.price} a month on their own AI provider account.
+          Grok Bot is ahead on meetings, paying at checkout, phone apps and rolling out to a company. It starts at $30 a month, and
+          xAI chooses the model.
         </p>
         <p>
-          <strong>Choose Grok Bot</strong> for team work inside Slack or Teams. <strong>Choose HeyGofer</strong> for personal errands
-          from the chat app you already use.
+          <strong>Choose HeyGofer</strong> if you want the code, your own model or your own server. <strong>Choose Grok Bot</strong>{" "}
+          if you need a meeting bot or a company-wide rollout.
         </p>
       </Verdict>
       <Disclosure>
-        We make HeyGofer, so weigh this page with that in mind. The Grok Bot facts come from xAI&apos;s public pages as we read them
-        on 11 December 2026, linked where we use them. We haven&apos;t tested Grok Bot hands-on. If something here is out of date,
-        email <a href={`mailto:${SITE.supportEmail}`} className={link}>{SITE.supportEmail}</a> and we&apos;ll fix it.
+        We make HeyGofer, so weigh this page with that in mind. The Grok Bot facts come from xAI&apos;s own pages and docs as we read
+        them on 11 December 2026, linked where we use them. We haven&apos;t tested Grok Bot hands-on. If something here is out of
+        date, email <a href={`mailto:${SITE.supportEmail}`} className={link}>{SITE.supportEmail}</a> and we&apos;ll fix it.
       </Disclosure>
-
-      <Section id="overview" title="What each one is.">
-        <div className="prose">
-          <p>
-            xAI launched Grok Bot in beta on 11 August 2026 as &quot;AI teammates you can give real work to&quot; (
-            <Cite href={XAI_LAUNCH}>xAI launch post</Cite>). Its bots have a cloud computer, sign in to the tools a team uses, and
-            work in Slack and Microsoft Teams (<Cite href={XAI_BOT}>Grok Bot page</Cite>).
-          </p>
-          <p>
-            HeyGofer gives one person AI helpers, called gofers, with their own cloud computer. You text a gofer from the chat app
-            you already use, and it signs in to sites, does the errand, and asks before it acts in the ways you choose.
-          </p>
-          <p>Both keep working with your laptop closed. The difference is who they are built around: a team at work, or you.</p>
-        </div>
-      </Section>
 
       <Section id="table" title="Side by side.">
         <CompareTable
@@ -89,148 +78,182 @@ export default function GrokBotComparison() {
           leftName="Grok Bot"
           rightName="HeyGofer"
           rows={[
-            { label: "Best for", left: "Teams that work in Slack or Microsoft Teams", right: "One person running errands from their phone" },
+            { label: "Source code", left: "Not published", right: "Open source", winner: "right" },
             {
-              label: "Price",
-              left: "Included in Premium ($30), Super ($100) and Ultra ($200) a month",
-              right: `$${PLAN.price} a month, plus your AI provider's own charges`,
+              label: "Host it yourself",
+              left: "No. It runs only on xAI's computers, in the US",
+              right: "Yes, with Docker on your own server, or use our hosted version",
+              winner: "right",
             },
             {
-              label: "AI usage",
-              left: "Included, with limits that grow by plan",
-              right: "Billed by the AI provider you connect, at its price",
+              label: "AI model",
+              left: "Chosen by Grok Bot for each task, with no model picker",
+              right: "Any of more than 35 providers, a Claude or ChatGPT subscription, or a model on your own computer",
+              winner: "right",
             },
             {
               label: "Where you talk to it",
-              left: "Slack, Microsoft Teams, and xAI's desktop and iOS apps",
-              right: "Web app, email, iMessage, WhatsApp, Telegram, Slack, Discord, Microsoft Teams and Google Chat",
+              left: "Its desktop and phone apps, X Chat, X, Slack and Microsoft Teams",
+              right: "Web and desktop apps, email, iMessage, WhatsApp, Telegram, Slack, Discord, Microsoft Teams and Google Chat",
               winner: "right",
             },
             {
-              label: "Computer",
-              left: "One cloud computer per person, used by all your bots",
-              right: `One cloud computer per account, each bot a separate user, ${PLAN.includedHours} hours a month included`,
-            },
-            { label: "Meetings", left: "Joins Google Meet, Zoom and Teams calls", right: "No meeting bot", winner: "left" },
-            {
-              label: "AI models",
-              left: "Grok models, as listed on xAI's plans",
-              right: "Any provider you connect, such as OpenAI, Anthropic, Google or OpenRouter",
+              label: "Price",
+              left: "Included in Premium ($30), Super ($100) and Ultra ($200) a month",
+              right: `Free to self-host, or $${PLAN.price} a month hosted, plus your AI provider`,
               winner: "right",
             },
+            { label: "Cloud computer", left: "Yes, shared by your bots", right: "Yes, shared by your gofers", winner: "tie" },
             {
-              label: "Approvals",
-              left: "You choose which actions need a yes, such as sending, spending, deleting and publishing",
-              right: "Three approval modes, a checkout hold in every mode, and outside text can never widen what it may do",
+              label: "Your own computer",
+              left: "Runs commands on your desktop if you allow it",
+              right: "Runs commands on your PC if you allow it, and on Windows can use the screen",
+              winner: "tie",
             },
             { label: "Teach by showing", left: "Yes", right: "Yes", winner: "tie" },
-            { label: "Ready-made helpers", left: "A library of bots by job", right: `${JOBS.length} ready-made gofers`, winner: "tie" },
-            { label: "For a company", left: "Team and enterprise plans", right: "Personal accounts only", winner: "left" },
+            { label: "Ready-made helpers", left: "A marketplace of prebuilt bots", right: `${JOBS.length} ready-made gofers`, winner: "tie" },
+            { label: "Meetings", left: "Joins Google Meet, Zoom and Teams calls", right: "No meeting bot", winner: "left" },
+            { label: "Paying at checkout", left: "Saved cards and wallets", right: "No saved cards; you confirm each order", winner: "left" },
+            { label: "Phone apps", left: "iOS and Android", right: "None; you text it from your chat apps", winner: "left" },
+            { label: "For a company", left: "Team and enterprise plans with admin controls", right: "Personal accounts", winner: "left" },
           ]}
         />
       </Section>
 
-      <Category id="chat" title="Where can you talk to it?" winner="HeyGofer for personal use, Grok Bot for workplaces">
+      <Category id="open-source" title="Is Grok Bot open source?" winner="No. HeyGofer is.">
         <p>
-          HeyGofer reaches you in more places. You can text a gofer from iMessage, WhatsApp, Telegram, Slack, Discord, Microsoft Teams
-          or Google Chat, email it, or use the web app, and every place shows the same conversation. iMessage works through Photon, so
-          you don&apos;t need a Mac.
+          xAI doesn&apos;t publish Grok Bot&apos;s source, and its docs say it runs only on computers xAI hosts (
+          <Cite href={XAI_SECURITY}>Grok Bot security</Cite>). xAI has released other code: Grok Build, its coding agent, is on GitHub
+          (<Cite href={GROK_BUILD}>Grok Build source</Cite>), but that is a separate product.
         </p>
         <p>
-          Grok Bot is built for the places a team already works. xAI says bots &quot;work right in Slack and Teams, like any teammate&quot;, and you
-          can message them from xAI&apos;s desktop and iOS apps (<Cite href={XAI_BOT}>Grok Bot page</Cite>,{" "}
-          <Cite href={XAI_LAUNCH}>launch post</Cite>). We found no mention of WhatsApp, Telegram or iMessage.
-        </p>
-        <p>
-          If your work happens in Slack or Teams, you can use either one there. The difference is in personal chats on your phone.
+          HeyGofer&apos;s code is open source. You can read exactly how approvals, the vault and the computer work, change them, and
+          run your own copy.
         </p>
       </Category>
 
-      <Category id="price" title="What does it cost?" winner={`HeyGofer costs less to start`}>
+      <Category id="self-host" title="Can you host it yourself?" winner="Only HeyGofer">
         <p>
-          For one person, Grok Bot starts at $30 a month on xAI&apos;s Premium plan, which also includes Grok chat, Grok Build and perks on
-          X (<Cite href={XAI_PRICING}>xAI pricing</Cite>). Super ($100) and Ultra ($200) raise the usage limits to 15 and 50
-          times the Plus plan.
+          Asked whether Grok Bot can run on-premises or on your own image, xAI&apos;s answer is &quot;No&quot;. Its bots and their
+          computers run in the United States (<Cite href={XAI_SECURITY}>Grok Bot security</Cite>).
         </p>
         <p>
-          HeyGofer is ${PLAN.price} a month with {PLAN.includedHours} hours of computer time and a {PLAN.trialDays}-day free trial.
-          Your AI provider bills you for model use on top, at its own price. Computer time past the included hours comes from credits,
-          from ${PLAN.creditsFrom}.
+          HeyGofer installs on your own server with one script. It sets up the app, the database and file storage with Docker Compose,
+          and your gofers&apos; computers can run in Docker on the same machine. Your gofers, their notes and their files stay on
+          hardware you control. What leaves is what you send to your AI provider, and a model on your own computer keeps that on your
+          machine too.
         </p>
         <p>
-          Grok Bot is simpler to budget because the AI usage is part of the plan. HeyGofer is cheaper if you already pay for an AI
-          provider, or use your gofer lightly.
-        </p>
-      </Category>
-
-      <Category id="computer" title="What does it work on?" winner="A tie">
-        <p>
-          Both give your helpers a cloud computer that keeps going when your laptop is off, and both let you show a helper a task once
-          so it can repeat it.
-        </p>
-        <p>
-          On Grok Bot, &quot;everyone gets their own cloud computer, and only their Bots can use it&quot; (
-          <Cite href={XAI_BOT}>Grok Bot page</Cite>). On HeyGofer, each account has one computer, and each gofer on it is a separate
-          user with its own browser profile. You can watch the screen or take control at any time.
+          If you would rather not run a server, the hosted version is ${PLAN.price} a month with {PLAN.includedHours} hours of
+          computer time.
         </p>
       </Category>
 
-      <Category id="control" title="How much control do you keep?" winner="HeyGofer spells out more of its rules">
+      <Category id="models" title="Can you pick the AI model?" winner="HeyGofer">
         <p>
-          Grok Bot lets you choose which actions need a yes, such as sending, spending, deleting and publishing, and xAI says
-          passwords, 2FA codes and payment details stay private because bots work inside sessions you sign in to (
-          <Cite href={XAI_BOT}>Grok Bot page</Cite>).
+          Grok Bot has no model picker. It chooses a model for each task, from xAI or another provider, and doesn&apos;t show which
+          one it used (<Cite href={XAI_FAQ}>Grok Bot FAQ</Cite>).
         </p>
         <p>
-          HeyGofer publishes the specific rules. You pick one of three approval modes. In every mode, text from emails, web pages or
-          other people can never widen what a gofer may do, and the click that places an order waits for your confirmation. Saved
-          logins are filled in only on their own site and never shown to the AI. The <a href="/security" className={link}>security page</a>{" "}
+          HeyGofer runs on the AI you connect: an API key from any of more than 35 providers, including OpenAI, Anthropic, Google, xAI
+          and OpenRouter; a Claude, ChatGPT or GitHub Copilot subscription you already pay for; or a model on your own computer with
+          Ollama, LM Studio, llama.cpp or vLLM, through the desktop app. Each gofer can use a different model, and you can set a separate one for work on the
+          computer screen.
+        </p>
+      </Category>
+
+      <Category id="chat" title="Where can you talk to it?" winner="HeyGofer for chat apps, Grok Bot for phone apps">
+        <p>
+          You can text a gofer from iMessage, WhatsApp, Telegram, Slack, Discord, Microsoft Teams or Google Chat, email it, or use the
+          web or desktop app, and every place shows the same conversation. iMessage works through Photon, so you don&apos;t need a
+          Mac.
+        </p>
+        <p>
+          Grok Bot has desktop apps for macOS, Windows and Linux, phone apps for iOS and Android, X Chat, tagging @bot on X, and Team
+          Bots in Slack (<Cite href={XAI_FAQ}>Grok Bot FAQ</Cite>). WhatsApp, Telegram and iMessage aren&apos;t on that list.
+        </p>
+      </Category>
+
+      <Category id="price" title="What does it cost?" winner="HeyGofer">
+        <p>
+          Grok Bot comes with xAI&apos;s Premium plan at $30 a month and the Super ($100) and Ultra ($200) plans (
+          <Cite href={XAI_PRICING}>xAI pricing</Cite>). Its usage comes from the same weekly pool as Grok Build and the Grok apps, and
+          prepaid credit covers more (<Cite href={XAI_FAQ}>Grok Bot FAQ</Cite>).
+        </p>
+        <p>
+          HeyGofer is free to run on your own server. Hosted, it is ${PLAN.price} a month with {PLAN.includedHours} hours of computer
+          time and a {PLAN.trialDays}-day free trial, and more computer time comes from credits, from ${PLAN.creditsFrom}. In both
+          cases your AI provider bills you for model use at its own price, or nothing for a model on your own computer.
+        </p>
+      </Category>
+
+      <Category id="computer" title="What can it do on a computer?" winner="A tie">
+        <p>
+          Both give your helpers a cloud computer that keeps working when your laptop is off. In both, you can watch the screen, take
+          over for a step only you can do, and show a helper a task once so it can save it as a skill. Both can also run commands on
+          your own computer if you allow it, and send the cloud computer&apos;s web traffic through your own connection (
+          <Cite href={XAI_FAQ}>Grok Bot FAQ</Cite>).
+        </p>
+        <p>
+          On HeyGofer, each gofer is a separate user on the computer with its own browser profile, and on Windows the desktop app can
+          also let a gofer see your screen and click and type on it.
+        </p>
+      </Category>
+
+      <Category id="control" title="How much control do you keep?" winner="Close, and you can read HeyGofer's rules in its code">
+        <p>
+          Both ask before risky actions, both can have a second AI model review actions before they run, and both fill in saved logins
+          without the AI seeing the password (<Cite href={XAI_SECURITY}>Grok Bot security</Cite>). Grok Bot also works with 1Password
+          and, on enterprise plans, can send each model request to your own security server.
+        </p>
+        <p>
+          HeyGofer&apos;s rules are specific. Text from emails, web pages or other people can never widen what a gofer may do. A
+          routine has a written list of what it may do alone, with limits such as &quot;at most 20 a day&quot;. An approval covers one
+          exact action, once. Because the code is open, you can check each of these yourself. The{" "}
+          <a href="/security" className={link}>
+            security page
+          </a>{" "}
           has the details.
         </p>
       </Category>
 
-      <Category id="models" title="Which AI does it run on?" winner="HeyGofer if you want to choose, Grok Bot if you would rather not">
-        <p>
-          HeyGofer runs on the AI provider account you connect, such as OpenAI, Anthropic, Google or OpenRouter, so you pick the model
-          and see the bill.
-        </p>
-        <p>
-          Grok Bot comes with xAI&apos;s models and usage inside the plan (<Cite href={XAI_PRICING}>xAI pricing</Cite>), so there is no
-          account to connect.
-        </p>
-      </Category>
-
-      <Category id="teams" title="Meetings and teams" winner="Grok Bot">
-        <p>
-          Grok Bot can join a Google Meet, Zoom or Teams call, listen in and follow up afterwards, and xAI sells it to teams and
-          enterprises (<Cite href={XAI_BOT}>Grok Bot page</Cite>).
-        </p>
-        <p>HeyGofer has no meeting bot today, and accounts belong to one person.</p>
+      <Category id="grok-bot-only" title="What does Grok Bot do that HeyGofer doesn't?" winner="Grok Bot">
+        <ul>
+          <li>
+            It joins Google Meet, Zoom and Teams calls, listens, and follows up afterwards (<Cite href={XAI_BOT}>Grok Bot page</Cite>).
+          </li>
+          <li>
+            It can pay at checkout with a card saved in its Vault or a wallet such as Link or Shop Pay (
+            <Cite href={XAI_COMPUTER}>Grok Bot computer and apps</Cite>).
+          </li>
+          <li>It has iOS and Android apps and live voice chat.</li>
+          <li>It has Team Bots, admin controls and US-only data residency for companies.</li>
+        </ul>
+        <p>HeyGofer has none of these today. If one of them is the reason you need a helper, Grok Bot is the better choice.</p>
       </Category>
 
       <Section id="who" title="Who should choose which.">
         <div className="prose">
           <ul>
             <li>
-              <strong>A team that works in Slack or Microsoft Teams</strong> should choose Grok Bot. It works in your channels, joins
-              your calls and has team plans.
+              If you want the code, or your data on your own server, <strong>choose HeyGofer</strong> and host it yourself.
             </li>
             <li>
-              <strong>Someone who wants a helper on iMessage, WhatsApp or Telegram</strong> should choose HeyGofer. It works in the
-              personal chats you already use.
+              If you want to pick the model, or use a subscription you already pay for, <strong>choose HeyGofer</strong>.
             </li>
             <li>
-              <strong>Someone who already pays for an AI provider</strong> should choose HeyGofer, which runs on that account for{" "}
-              {`$${PLAN.price}`} a month.
+              If you want to text your helper from iMessage, WhatsApp or Telegram, <strong>choose HeyGofer</strong>.
             </li>
             <li>
-              <strong>Someone who already has a SuperGrok or Premium plan</strong> should try Grok Bot first, since it is already in
-              the plan.
+              If your company works in Slack or Teams and needs a meeting bot and admin controls, <strong>choose Grok Bot</strong>.
+            </li>
+            <li>
+              If you already have The X Subscription at Premium or above, <strong>try Grok Bot first</strong>, since it is in your plan.
             </li>
           </ul>
           <p>
-            If you would rather run everything on your own computer, see our list of <a href="/alternatives/grok-bot">Grok Bot alternatives</a>,
-            which includes open-source options.
+            For other options, including open source ones you run on your own computer, see our list of{" "}
+            <a href="/alternatives/grok-bot">Grok Bot alternatives</a>.
           </p>
         </div>
       </Section>
@@ -244,17 +267,19 @@ export default function GrokBotComparison() {
           leftName="Winner"
           rightName="Why"
           rows={[
-            { label: "Where you talk to it", left: "HeyGofer", right: "Nine places, including personal chat apps" },
-            { label: "Price", left: "HeyGofer", right: `$${PLAN.price} a month to start` },
-            { label: "Computer", left: "Tie", right: "Both have a cloud computer and teach-by-showing" },
-            { label: "Control", left: "HeyGofer", right: "Specific rules, published" },
-            { label: "Meetings and teams", left: "Grok Bot", right: "Meeting bot and team plans" },
-            { label: "Overall", left: "It depends on you", right: "Grok Bot for teams at work, HeyGofer for one person" },
+            { label: "Open source", left: "HeyGofer", right: "Grok Bot's code isn't published" },
+            { label: "Host it yourself", left: "HeyGofer", right: "Grok Bot runs only on xAI's computers" },
+            { label: "AI model", left: "HeyGofer", right: "Any provider, a subscription or a local model" },
+            { label: "Chat apps", left: "HeyGofer", right: "iMessage, WhatsApp and Telegram too" },
+            { label: "Price", left: "HeyGofer", right: `Free to self-host, $${PLAN.price} a month hosted` },
+            { label: "Computer", left: "Tie", right: "Both have a cloud computer, takeover and teach-by-showing" },
+            { label: "Meetings, payments, phone apps", left: "Grok Bot", right: "HeyGofer has none of these yet" },
+            { label: "Overall", left: "HeyGofer", right: "Unless you need a meeting bot or a company rollout" },
           ]}
         />
       </Section>
 
-      <CallToAction title={`Try HeyGofer free for ${PLAN.trialDays} days.`} body="Text your gofer an errand from the chat app you already use." />
+      <CallToAction title={`Try HeyGofer free for ${PLAN.trialDays} days.`} body="Or host it yourself. Either way, text your gofer an errand from the chat app you already use." />
     </ContentPage>
   );
 }

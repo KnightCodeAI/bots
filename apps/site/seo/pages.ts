@@ -51,16 +51,16 @@ export const PAGES = {
   vsGrokBot: {
     path: "/vs/grok-bot",
     name: "Grok Bot vs HeyGofer",
-    title: "Grok Bot vs HeyGofer: price, apps and control (2026)",
+    title: "Grok Bot vs HeyGofer: the open source alternative",
     description:
-      "Grok Bot vs HeyGofer compared from public sources: price, where you can message each one, the cloud computer, approvals, AI models and meetings.",
+      "Grok Bot vs HeyGofer from public sources: open source code, self-hosting, any AI model, iMessage and WhatsApp, price, and what Grok Bot does better.",
   },
   altGrokBot: {
     path: "/alternatives/grok-bot",
     name: "Grok Bot alternatives",
-    title: "Grok Bot alternatives: 5 options compared",
+    title: "Open source Grok Bot alternatives: 5 compared",
     description:
-      "Five Grok Bot alternatives compared: HeyGofer, Rakazo, Dusk Bot, MausBot and OpenBot, with prices, where each runs and who each suits.",
+      "Five Grok Bot alternatives compared: HeyGofer, Rakazo, Dusk Bot, MausBot and OpenBot. Which are open source, which you can self-host, and prices.",
   },
   about: {
     path: "/about",

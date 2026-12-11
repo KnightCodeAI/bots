@@ -13,9 +13,11 @@ export const metadata = pageMetadata(PAGES.altGrokBot);
 
 const SOURCES = {
   xaiPricing: "https://x.ai/pricing",
-  xaiBot: "https://x.ai/bot",
+  xaiFaq: "https://docs.x.ai/grok-bot/faq",
+  xaiSecurity: "https://docs.x.ai/grok-bot/security",
   rakazo: "https://rakazo.com",
   rakazoPricing: "https://rakazo.com/pricing",
+  rakazoGrok: "https://rakazo.com/grok-bot-alternative/",
   dusk: "https://dusk.bot",
   duskPricing: "https://dusk.bot/pricing",
   maus: "https://mausbot.com",
@@ -26,26 +28,49 @@ const SOURCES = {
 
 type Option = { id: string; name: string; runs: string; price: string; code: string; bestFor: string; body: ReactNode };
 
+const link = "font-medium text-ink underline decoration-1 underline-offset-[0.2em] hover:decoration-2";
+
 const OPTIONS: Option[] = [
   {
     id: "heygofer",
     name: "HeyGofer",
-    runs: "A cloud computer we host",
-    price: `$${PLAN.price} a month, plus your AI provider`,
-    code: "Closed source",
-    bestFor: "Texting a helper from personal chat apps",
+    runs: "Your own server, or our hosted cloud computer",
+    price: `Free to self-host, or $${PLAN.price} a month hosted`,
+    code: "Open source",
+    bestFor: "Texting a helper from your chat apps, on any AI model",
     body: (
       <>
         <p>
-          HeyGofer is our product. Each account gets a cloud computer where its gofers browse, sign in and fill in forms, and you
-          text them from iMessage, WhatsApp, Telegram, Slack, Discord, Microsoft Teams, Google Chat, email or the web app.
+          HeyGofer is our product, and the one we think fits most people. It does what Grok Bot does at its core: named helpers, called
+          gofers, with a cloud computer where they browse, sign in and fill in forms, plus memory, skills, routines, teach-by-showing
+          and approvals.
         </p>
+        <p>Where it differs from the other options on this page:</p>
+        <ul>
+          <li>
+            <strong>Personal chat apps on the hosted version.</strong> You can text a gofer from iMessage, WhatsApp, Telegram, Slack,
+            Discord, Microsoft Teams or Google Chat, or email it, without running a server. Rakazo&apos;s hosted plan offers Slack and
+            Microsoft Teams, and its WhatsApp, Telegram and iMessage need a server you host (
+            <Cite href={SOURCES.rakazoGrok}>Rakazo&apos;s Grok Bot page</Cite>).
+          </li>
+          <li>
+            <strong>The lowest hosted price here.</strong> ${PLAN.price} a month with {PLAN.includedHours} hours of computer time and a{" "}
+            {PLAN.trialDays}-day free trial.
+          </li>
+          <li>
+            <strong>Any AI model.</strong> More than 35 providers, a Claude, ChatGPT or GitHub Copilot subscription, or a model on your
+            own computer.
+          </li>
+          <li>
+            <strong>Open source and self-hostable.</strong> One script installs it on your server with Docker, computers included.
+          </li>
+        </ul>
         <p>
-          It costs ${PLAN.price} a month with {PLAN.includedHours} hours of computer time and a {PLAN.trialDays}-day free trial, and
-          it runs on the AI provider account you connect, which bills you separately. It has no meeting bot and no team plans yet.
-        </p>
-        <p>
-          <a href="/vs/grok-bot">Read the full Grok Bot vs HeyGofer comparison</a>.
+          It has no meeting bot, no phone app and no team plans yet.{" "}
+          <a href="/vs/grok-bot" className={link}>
+            Read the full Grok Bot vs HeyGofer comparison
+          </a>
+          .
         </p>
       </>
     ),
@@ -56,16 +81,18 @@ const OPTIONS: Option[] = [
     runs: "Your own server or computer, or hosted",
     price: "Free to self-host, or $15 a month hosted",
     code: "Open source, Apache-2.0",
-    bestFor: "Owning the code and running it yourself",
+    bestFor: "Self-hosting with many sandbox choices",
     body: (
       <>
         <p>
           Rakazo calls itself &quot;the open source Grok Bot alternative you actually own&quot; (<Cite href={SOURCES.rakazo}>rakazo.com</Cite>
-          ). It is Apache-2.0 licensed, so you can run it on your own computer or server for free.
+          ). It is Apache-2.0 licensed, and its pricing page lists 14 places its bots&apos; computers can run, including Docker and your
+          own computer (<Cite href={SOURCES.rakazoPricing}>Rakazo pricing</Cite>).
         </p>
         <p>
-          The hosted plan is $15 a month, or $12 a month billed yearly, with a 7-day free trial, and it works with Claude, ChatGPT or
-          any API key (<Cite href={SOURCES.rakazoPricing}>Rakazo pricing</Cite>). Larger plans go up to $199 a month.
+          The hosted plan is $15 a month, or $12 a month billed yearly, with a 7-day free trial, and works with Claude, ChatGPT or any
+          API key. Larger plans go up to $199 a month. On the hosted plan, you chat with your bots in Slack and Microsoft Teams;
+          WhatsApp, Telegram and iMessage need a self-hosted server (<Cite href={SOURCES.rakazoGrok}>Rakazo&apos;s Grok Bot page</Cite>).
         </p>
       </>
     ),
@@ -135,20 +162,24 @@ const OPTIONS: Option[] = [
 
 const QUESTIONS = [
   [
-    "Is there a free Grok Bot alternative?",
-    "Yes. Rakazo, Dusk Bot, MausBot and OpenBot all have a free option on your own computer, though each has limits: work use may need a license, and bots usually stop when your computer sleeps.",
+    "Is there an open source Grok Bot?",
+    "Not from xAI: it doesn't publish Grok Bot's source. HeyGofer, Rakazo and MausBot are open source alternatives with the same shape: AI helpers with a computer, memory, routines and approvals. Dusk Bot and OpenBot publish their source but need a license for work use.",
   ],
   [
-    "Which Grok Bot alternatives are open source?",
-    "Rakazo and MausBot publish their code under the Apache 2.0 license, according to their own sites. HeyGofer is closed source.",
+    "Can I self-host something like Grok Bot?",
+    "Not Grok Bot itself: xAI's docs say it runs only on xAI's computers. HeyGofer and Rakazo install on your own server with Docker, and Dusk Bot, MausBot and OpenBot run as apps on your own computer.",
   ],
   [
-    "Which one can I text from WhatsApp or iMessage?",
-    "HeyGofer works from iMessage, WhatsApp, Telegram and more. We didn't check every alternative's chat app support, so look at each product's docs.",
+    "Which Grok Bot alternative works in WhatsApp, Telegram or iMessage?",
+    "HeyGofer's hosted version works in all three, with no server to run. Rakazo supports them when you host it yourself. We didn't check every alternative's chat app support, so look at each product's docs.",
   ],
   [
-    "Why look for a Grok Bot alternative at all?",
-    "Grok Bot starts at $30 a month on xAI's Premium plan and is built around Slack and Microsoft Teams. If you want a lower price, your own AI provider, your own hardware or personal chat apps, an alternative may fit better.",
+    "What is the cheapest Grok Bot alternative?",
+    `All five have a free way to run them. Among hosted plans, HeyGofer is $${PLAN.price} a month, Rakazo and MausBot start at $15, Dusk Bot at $20 and OpenBot at €30. Grok Bot starts at $30.`,
+  ],
+  [
+    "Which one lets me pick the AI model?",
+    "All five can run on an AI account you bring. Grok Bot is the one that doesn't: xAI picks the model for each task, and there is no model picker.",
   ],
 ] as const;
 
@@ -158,41 +189,55 @@ const cell = "px-4 py-3.5 align-top text-[15px] leading-snug text-ink-soft";
 export default function GrokBotAlternatives() {
   return (
     <ContentPage
-      heading="Grok Bot alternatives: five AI helpers with their own computer"
-      lede="Grok Bot gives teams AI helpers that work on a cloud computer. These five do similar work, at different prices, on different machines."
+      heading="Grok Bot alternatives: open source, self-hosted and hosted"
+      lede="Grok Bot gives AI helpers a cloud computer, but its code isn't published, it runs only on xAI's computers, and xAI picks the model. These five alternatives change one or more of those."
       updated={RETRIEVED}
     >
       <JsonLd data={graph(faqPage(QUESTIONS))} />
       <Verdict>
         <p>
-          For a hosted helper you text from your personal chat apps, choose <strong>HeyGofer</strong>, at ${PLAN.price} a month on
-          your own AI provider.
+          For most people, we recommend <strong>HeyGofer</strong>: open source, free to host yourself or ${PLAN.price} a month hosted,
+          on any AI model, and you can text it from iMessage, WhatsApp or Telegram without running a server.
         </p>
         <p>
-          For open-source code you can host yourself, choose <strong>Rakazo</strong> or <strong>MausBot</strong>. For a free app on your
-          own computer, look at <strong>Dusk Bot</strong> or <strong>OpenBot</strong>.
+          <strong>Rakazo</strong> is the other open source option to host yourself. For a free app on your own computer, look at{" "}
+          <strong>Dusk Bot</strong>, <strong>MausBot</strong> or <strong>OpenBot</strong>.
         </p>
       </Verdict>
       <Disclosure>
         We make HeyGofer, so weigh this list with that in mind. Facts about the other products come from their public websites as we
         read them on 11 December 2026, linked where we use them, and we haven&apos;t tested them hands-on. Prices exclude tax. If
         something is out of date, email{" "}
-        <a href={`mailto:${SITE.supportEmail}`} className="font-medium text-ink underline decoration-1 underline-offset-[0.2em]">
+        <a href={`mailto:${SITE.supportEmail}`} className={link}>
           {SITE.supportEmail}
         </a>{" "}
         and we&apos;ll fix it.
       </Disclosure>
 
-      <Section id="why" title="Why people look elsewhere.">
+      <Section id="why" title="Why people look for a Grok Bot alternative.">
         <div className="prose">
+          <p>According to xAI&apos;s own docs and pricing:</p>
+          <ul>
+            <li>
+              Its source isn&apos;t published, and it runs only on xAI&apos;s computers, in the United States (
+              <Cite href={SOURCES.xaiSecurity}>Grok Bot security</Cite>).
+            </li>
+            <li>
+              You can&apos;t choose the model. Grok Bot picks one for each task and doesn&apos;t show which (
+              <Cite href={SOURCES.xaiFaq}>Grok Bot FAQ</Cite>).
+            </li>
+            <li>
+              You talk to it in its own apps, X, Slack and Microsoft Teams, not WhatsApp, Telegram or iMessage (
+              <Cite href={SOURCES.xaiFaq}>Grok Bot FAQ</Cite>).
+            </li>
+            <li>
+              It comes with xAI&apos;s Premium ($30), Super ($100) and Ultra ($200) monthly plans, not the Free or Plus plans (
+              <Cite href={SOURCES.xaiPricing}>xAI pricing</Cite>).
+            </li>
+          </ul>
           <p>
-            Grok Bot is included in xAI&apos;s Premium ($30), Super ($100) and Ultra ($200) monthly plans, not in the Free or Plus
-            plans (<Cite href={SOURCES.xaiPricing}>xAI pricing</Cite>). Its bots work in Slack and Microsoft Teams and on a cloud
-            computer xAI runs (<Cite href={SOURCES.xaiBot}>Grok Bot page</Cite>).
-          </p>
-          <p>
-            That suits a team at work. It is a weaker fit if you want to pay less, use your own AI provider, run the bots on your own
-            hardware, or text them from personal chat apps.
+            That suits a company already on X&apos;s plans. It is a weaker fit if you want the code, your own server, your own model,
+            a lower price, or your personal chat apps.
           </p>
         </div>
       </Section>
@@ -253,16 +298,16 @@ export default function GrokBotAlternatives() {
         <div className="prose">
           <ul>
             <li>
-              <strong>You want it hosted and simple, and you text from your phone.</strong> HeyGofer.
+              If you want open source code, hosted for you or on your own server, and your personal chat apps, <strong>choose HeyGofer</strong>.
             </li>
             <li>
-              <strong>You want to own and host the code.</strong> Rakazo or MausBot, both Apache 2.0.
+              If you will host it yourself and want the widest choice of sandbox providers, <strong>look at Rakazo</strong>.
             </li>
             <li>
-              <strong>You want a free app and your computer stays on.</strong> Dusk Bot, MausBot or OpenBot.
+              If you want a free app and your computer stays on, <strong>look at Dusk Bot, MausBot or OpenBot</strong>.
             </li>
             <li>
-              <strong>You work in Slack or Microsoft Teams with a team and want a meeting bot.</strong> Grok Bot itself may be the
+              If your company works in Slack or Microsoft Teams and needs a meeting bot, <strong>Grok Bot itself</strong> may be the
               right fit.
             </li>
           </ul>
@@ -271,7 +316,7 @@ export default function GrokBotAlternatives() {
 
       <FaqSection id="questions" title="Questions, answered." lede="What people ask when they look for something other than Grok Bot." items={QUESTIONS} />
 
-      <CallToAction title={`Try HeyGofer free for ${PLAN.trialDays} days.`} body="A hosted helper with its own computer, on the AI provider you already use." />
+      <CallToAction title={`Try HeyGofer free for ${PLAN.trialDays} days.`} body="Or host it yourself. Open source, on the AI provider you already use." />
     </ContentPage>
   );
 }
