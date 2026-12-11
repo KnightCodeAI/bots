@@ -31,6 +31,7 @@ export function Footer() {
       links: [
         ["Features", "/#capabilities"],
         ["Jobs", "/jobs"],
+        ["Integrations", "/integrations"],
         ["Pricing", "/pricing"],
         ["Security", "/security"],
         ["Try the demo", "/demo"],

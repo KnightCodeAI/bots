@@ -9,6 +9,7 @@ import { APP_URL } from "@/lib/site";
 const LINKS = [
   ["Features", "/#capabilities"],
   ["Jobs", "/jobs"],
+  ["Integrations", "/integrations"],
   ["Pricing", "/pricing"],
   ["Security", "/security"],
 ] as const;
@@ -42,10 +43,10 @@ export function Header() {
           <Wordmark mark={34} className="text-[1.7rem]" />
         </a>
 
-        <nav aria-label="Main" className="hidden md:block">
+        <nav aria-label="Main" className="hidden lg:block">
           <ul className="flex items-center gap-1 rounded-full bg-white/70 p-1 shadow-[0_0_0_1px_rgb(27_27_24/0.06)]">
             {LINKS.map(([label, href]) => {
-              const current = path === href;
+              const current = path === href || (!href.includes("#") && path.startsWith(`${href}/`));
               return (
                 <li key={href}>
                   <a
@@ -80,7 +81,7 @@ export function Header() {
             type="button"
             popoverTarget="site-menu"
             aria-label="Menu"
-            className={`grid size-11 place-items-center rounded-full text-ink hover:bg-paper-deep md:hidden ${focusRing}`}
+            className={`grid size-11 place-items-center rounded-full text-ink hover:bg-paper-deep lg:hidden ${focusRing}`}
           >
             <Icon name="menu" className="size-6" />
           </button>

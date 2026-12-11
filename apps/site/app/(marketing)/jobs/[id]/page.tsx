@@ -115,9 +115,14 @@ export default async function JobPage({ params }: Params) {
                 </h2>
                 <ul className="mt-4 flex flex-wrap gap-2">
                   {job.connectors.map((id) => (
-                    <li key={id} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-white py-1.5 pr-4 pl-2.5 text-[15px] font-medium text-ink">
-                      <ConnectorLogo id={id} className="size-5" />
-                      {appLabel(id)}
+                    <li key={id}>
+                      <a
+                        href={`/integrations/${id}`}
+                        className={`inline-flex min-h-11 items-center gap-2 rounded-full bg-white py-1.5 pr-4 pl-2.5 text-[15px] font-medium text-ink transition-[rotate] duration-200 hover:-rotate-2 ${focusRing}`}
+                      >
+                        <ConnectorLogo id={id} className="size-5" />
+                        {appLabel(id)}
+                      </a>
                     </li>
                   ))}
                 </ul>

@@ -1,3 +1,4 @@
+import { INTEGRATIONS, integrationSeo } from "@/content/integrations";
 import { JOBS, jobSeo } from "@/content/jobs";
 
 export type PageSeo = {
@@ -41,6 +42,12 @@ export const PAGES = {
     title: "Ready-made AI assistants for every job",
     description: `${JOBS.length} ready-made gofers for engineering, sales, support, hiring and more, each with its instructions, apps and routines set up.`,
   },
+  integrations: {
+    path: "/integrations",
+    name: "Integrations",
+    title: "Integrations: the apps your gofer works with",
+    description: `Gmail, Slack, GitHub, Notion, HubSpot and ${INTEGRATIONS.length - 5} more apps your gofer can use, plus any MCP server or API you add yourself.`,
+  },
   about: {
     path: "/about",
     name: "About",
@@ -81,6 +88,6 @@ export const PAGES = {
   },
 } as const satisfies Record<string, PageSeo>;
 
-export const allPages = (): PageSeo[] => [...Object.values<PageSeo>(PAGES), ...JOBS.map(jobSeo)];
+export const allPages = (): PageSeo[] => [...Object.values<PageSeo>(PAGES), ...JOBS.map(jobSeo), ...INTEGRATIONS.map(integrationSeo)];
 
 export const indexedPages = (): PageSeo[] => allPages().filter((page) => page.indexed !== false);

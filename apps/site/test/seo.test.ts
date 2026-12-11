@@ -5,6 +5,7 @@ import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
 import { SITE } from "@/lib/site";
 import { fullTitle, pageMetadata } from "@/seo/metadata";
+import { INTEGRATIONS, integrationParams } from "@/content/integrations";
 import { JOBS, jobParams } from "@/content/jobs";
 import { allPages, indexedPages, type PageSeo, PAGES } from "@/seo/pages";
 
@@ -60,6 +61,19 @@ describe("page metadata", () => {
     expect(jobParams().map((params) => params.id)).toEqual(JOBS.map((job) => job.id));
     expect(new Set(JOBS.map((job) => job.id)).size).toBe(JOBS.length);
     expect(pages.filter((page) => page.path.startsWith("/jobs/"))).toHaveLength(JOBS.length);
+  });
+
+  test("every integration has its own page, and its route builds exactly those pages", () => {
+    const source = readFileSync(join(appDir, "(marketing)", "integrations", "[id]", "page.tsx"), "utf8");
+    expect(source).toMatch(/export const generateStaticParams = integrationParams;/);
+    expect(integrationParams().map((params) => params.id)).toEqual(INTEGRATIONS.map((app) => app.id));
+    expect(new Set(INTEGRATIONS.map((app) => app.id)).size).toBe(INTEGRATIONS.length);
+    expect(pages.filter((page) => page.path.startsWith("/integrations/"))).toHaveLength(INTEGRATIONS.length);
+  });
+
+  test("every app a ready-made gofer uses has an integration page", () => {
+    const used = new Set(JOBS.flatMap((job) => job.connectors));
+    expect([...used].filter((id) => !INTEGRATIONS.some((app) => app.id === id))).toEqual([]);
   });
 
   test("every indexed page has its own share image", () => {
