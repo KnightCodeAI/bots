@@ -3,6 +3,7 @@ import type { AddressInfo } from "node:net";
 import { testServerUrl } from "@bots/db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, type Browser, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";
+import type { Reply } from "./support/fake-model-server.ts";
 
 const read = (request: IncomingMessage) =>
 	new Promise<string>((resolve) => {
@@ -45,7 +46,7 @@ describe.skipIf(!testServerUrl)("recordings", () => {
 	});
 
 	const models = (path: string) => `${harness.models.url.replace(/\/v1$/, "")}${path}`;
-	const answering = (bot: string, replies: unknown[]) => fetch(models("/__script"), { method: "POST", body: JSON.stringify({ forBot: { [bot]: replies } }) });
+	const answering = (bot: string, replies: Reply[]) => harness.models.script({ forBot: { [bot]: replies } });
 	const toolResults = async (bot: string) =>
 		((await (await fetch(models("/__requests"))).json()) as { requests: { bot?: string; tool?: string }[] }).requests.filter((r) => r.bot === bot).map((r) => r.tool ?? "");
 	const say = async (client: Browser, botId: string, text: string) => {

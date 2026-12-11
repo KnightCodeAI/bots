@@ -8,6 +8,7 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";
 import { COMPOSIO_TEST_KEY, startComposio } from "./support/composio-emulator.ts";
+import type { FakeScript } from "./support/fake-model-server.ts";
 
 const grant = { actions: [], targets: [], limits: {} };
 
@@ -30,7 +31,7 @@ describe.skipIf(!testServerUrl)("pages", () => {
 		await harness?.close();
 	});
 
-	const script = (body: unknown) => fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify(body) });
+	const script = (body: FakeScript) => harness.models.script(body);
 	const owner = async (name: string) => {
 		await script({ byBot: { [name]: "ok" } });
 		return accountWithBot(front, name);

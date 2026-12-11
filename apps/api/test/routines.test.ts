@@ -48,14 +48,14 @@ describe.skipIf(!testServerUrl)("routines", () => {
 	});
 
 	const owner = async (name: string, base = front) => {
-		await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ byBot: { [name]: "ok" } }) });
+		await harness.models.script({ byBot: { [name]: "ok" } });
 		const made = await accountWithBot(base, name);
 		const handle = `h${crypto.randomUUID().replaceAll("-", "").slice(0, 10)}`;
 		await made.client.post("/api/account/handle", { handle });
 		return { ...made, handle, address: `${handle}+${name.toLowerCase()}@bots.knightcode.dev` };
 	};
 	const answering = (bot: string, replies: (string | { tool: string; args: Record<string, unknown>; delayMs?: number })[]) =>
-		fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ forBot: { [bot]: replies } }) });
+		harness.models.script({ forBot: { [bot]: replies } });
 	const create = async (client: Browser, botId: string, fields: Omit<Routine, "id" | "botId" | "active" | "updatedAt"> & { active?: boolean }) =>
 		(await (await client.post("/api/routines", { botId, active: true, ...fields })).json()) as Routine;
 	const runsOf = async (client: Browser, routineId: string) => ((await (await client.post("/api/runs", { routineId })).json()) as { runs: Run[] }).runs;
@@ -165,10 +165,7 @@ describe.skipIf(!testServerUrl)("routines", () => {
 			{ tool: "set_status", args: { status: "Still on the long job" }, delayMs: 6_000 },
 			"Finished the long job.",
 		]);
-		await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, {
-			method: "POST",
-			body: JSON.stringify({ forText: { 'Routine "Mail sweep" is running now': "Inbox swept: nothing new.", "What is two plus two?": "It is 4." } }),
-		});
+		await harness.models.script({ forText: { 'Routine "Mail sweep" is running now': "Inbox swept: nothing new.", "What is two plus two?": "It is 4." } });
 		const socket = await uiSocket(front, await socketTicket(client));
 		socket.send({ type: "subscribe", botId: bot.id });
 		await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();
@@ -203,7 +200,7 @@ describe.skipIf(!testServerUrl)("routines", () => {
 			{ tool: "set_status", args: { status: "Still on the long job" }, delayMs: 8_000 },
 			"Finished the long job.",
 		]);
-		await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ forText: { 'Routine "Price check" is running now': "The flight is now $412, down from $455." } }) });
+		await harness.models.script({ forText: { 'Routine "Price check" is running now': "The flight is now $412, down from $455." } });
 		const socket = await uiSocket(front, await socketTicket(client));
 		socket.send({ type: "subscribe", botId: bot.id });
 		await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();
@@ -240,7 +237,7 @@ describe.skipIf(!testServerUrl)("routines", () => {
 			{ tool: "set_status", args: { status: "Still on the long job" }, delayMs: 6_000 },
 			"Finished the long job.",
 		]);
-		await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ forText: { 'Routine "Stock check" is running now': "PASS" } }) });
+		await harness.models.script({ forText: { 'Routine "Stock check" is running now': "PASS" } });
 		const socket = await uiSocket(front, await socketTicket(client));
 		socket.send({ type: "subscribe", botId: bot.id });
 		await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();

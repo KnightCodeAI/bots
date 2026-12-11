@@ -42,7 +42,7 @@ export interface ScreenClient {
 }
 
 export interface ScreenSession {
-	message(data: string | Uint8Array): void;
+	message(data: string | Uint8Array): Promise<void> | void;
 	closed(): void;
 }
 
@@ -194,6 +194,7 @@ function attachScreen(
 	let reports = Promise.resolve();
 	const report = (work: () => Promise<void> | void) => {
 		reports = reports.then(work).catch((error: unknown) => console.error("computer screen hold", error));
+		return reports;
 	};
 	const close = () => {
 		if (closed) return;
@@ -259,11 +260,10 @@ function attachScreen(
 			if (closed) return;
 			// Text frames are the page's visibility reports (noVNC sends only binary ones), never input for the computer.
 			if (typeof data === "string") {
-				if (data === "visible" || data === "hidden") {
-					report(() => seen(data === "visible"));
-					if (data === "visible") checkIn();
-				}
-				return;
+				if (data !== "visible" && data !== "hidden") return;
+				const reported = report(() => seen(data === "visible"));
+				if (data === "visible") checkIn();
+				return reported;
 			}
 			const allowed = filter ? filter.feed(data, controlled) : data;
 			if (allowed === undefined) return close();

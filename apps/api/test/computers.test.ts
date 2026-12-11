@@ -34,6 +34,7 @@ import type { Transport } from "@knightcode/env";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, type Browser, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";
+import type { Reply } from "./support/fake-model-server.ts";
 
 const MINUTE = 60_000;
 
@@ -83,7 +84,7 @@ describe.skipIf(!testServerUrl)("computers", () => {
 
 	const inAccount = <T>(accountId: string, work: (sql: Sql) => Promise<T>) => scopedDatabase(pool).account(accountId, work);
 	const account = async (name: string, cents: number) => {
-		await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ byBot: { [name]: "ok" } }) });
+		await harness.models.script({ byBot: { [name]: "ok" } });
 		const made = await accountWithBot(front, name);
 		if (cents > 0) await inAccount(made.accountId, (sql) => grantCredits(sql, made.accountId, cents, `grant-${crypto.randomUUID()}`));
 		return made;
@@ -289,7 +290,7 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		expect(fakeOf(computer).running).toBe(false);
 		expect(await computerStatus(config, computer)).toMatchObject({ state: "stopped", stoppedReason: "spending_limit" });
 		expect(await acquireComputer(config, computer, "b1", "run")).toEqual({ refused: "spending_limit" });
-		await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ forBot: { Limited: ["still here"] } }) });
+		await harness.models.script({ forBot: { Limited: ["still here"] } });
 		const socket = await uiSocket(front, await socketTicket(client));
 		socket.send({ type: "subscribe", botId: bot.id });
 		await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();
@@ -410,14 +411,14 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		expect(await computerStatus(config, computer)).toMatchObject({ state: "stopped", stoppedReason: "uptime" });
 	}, 60_000);
 
-	const script = (name: string, replies: unknown[]) =>
-		fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ forBot: { [name]: replies } }) });
+	const script = (name: string, replies: Reply[]) =>
+		harness.models.script({ forBot: { [name]: replies } });
 	const pending = async (client: Browser, botId: string) =>
 		((await (await client.post("/api/approvals", { botId })).json()) as { approvals: Approval[] }).approvals.filter((approval) => approval.state === "pending");
 	const answer = async (client: Browser, approvalId: string, decision: "allow" | "always" | "deny") =>
 		((await (await client.post(`/api/approvals/${approvalId}`, { decision })).json()) as { result: string }).result;
 	const fills = (computer: string) => fakeOf(computer).browserRequests.filter((request) => request.action === "fill");
-	const asking = async (name: string, replies: unknown[], text: string, fromOthers = false) => {
+	const asking = async (name: string, replies: Reply[], text: string, fromOthers = false) => {
 		const made = await account(name, 1_000);
 		await made.client.patch(`/api/bots/${made.bot.id}`, { computerAccess: true, approvals: "never" });
 		await script(name, replies);

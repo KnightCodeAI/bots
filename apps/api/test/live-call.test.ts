@@ -79,7 +79,7 @@ describe.skipIf(!testServerUrl)("live calls", () => {
 		const side = sidebands[0]!;
 		expect(side.auth).toBe("Bearer sk-live-test");
 		const say = (event: Record<string, unknown>) => side.socket.send(JSON.stringify(event));
-		await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ forBot: { Caller: ["You have **two** meetings today."] } }) });
+		await harness.models.script({ forBot: { Caller: ["You have **two** meetings today."] } });
 		say({ type: "session.started" });
 		say({ type: "session.input_transcript.delta", delta: "What's on " });
 		say({ type: "session.input_transcript.delta", delta: "my plate today?" });

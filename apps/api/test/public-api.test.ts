@@ -22,7 +22,7 @@ describe.skipIf(!testServerUrl)("public api", () => {
 	});
 
 	const answering = (bot: string, replies: (string | { tool: string; args: Record<string, unknown> })[]) =>
-		fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ forBot: { [bot]: replies } }) });
+		harness.models.script({ forBot: { [bot]: replies } });
 	const userMessages = async (bot: string) => {
 		const { requests } = (await (await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__requests`)).json()) as { requests: { bot?: string; user: string }[] };
 		return requests.filter((request) => request.bot === bot).map((request) => request.user);

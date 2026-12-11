@@ -95,10 +95,7 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		{ after = "ok", others = [], waits = false }: { after?: string; others?: string[]; waits?: boolean } = {},
 	) {
 		const name = ((await (await client.get(`/api/bots/${botId}`)).json()) as { name: string }).name;
-		await fetch(models("/__script"), {
-			method: "POST",
-			body: JSON.stringify({ reset: true, forBot: { [name]: [{ tool: "tool_search", args: { query: tool } }, { tool, args }, after] }, replies: others }),
-		});
+		await harness.models.script({ reset: true, forBot: { [name]: [{ tool: "tool_search", args: { query: tool } }, { tool, args }, after] }, replies: others });
 		const socket = await uiSocket(front, await socketTicket(client));
 		socket.send({ type: "subscribe", botId });
 		await expect.poll(() => socket.view(botId), { timeout: 10_000 }).toBeDefined();
@@ -136,7 +133,7 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		const memory = async (client: Browser) => ((await (await client.get("/api/memory")).json()) as { notes: { name: string; description: string; body: string }[] }).notes;
 		const style = "Brief and warm; greets by first name and signs off with Cheers.";
 		const connect = async ({ client, accountId }: { client: Browser; accountId: string }) => {
-			await fetch(models("/__script"), { method: "POST", body: JSON.stringify({ reset: true, forText: { [`Friday (${accountId})`]: JSON.stringify({ style }) } }) });
+			await harness.models.script({ reset: true, forText: { [`Friday (${accountId})`]: JSON.stringify({ style }) } });
 			const started = (await (await client.post("/api/connections/gmail", { skills: false })).json()) as { authorizeUrl: string };
 			await allow(started.authorizeUrl);
 			expect((await entryOf(client, "gmail"))?.connection?.status).toBe("connected");
@@ -566,9 +563,7 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		const pass = '{"decision":"pass","reason":"It is the email the owner confirmed."}';
 		const sendTo = (to: string) => ({ recipient_email: to, subject: "Thanks", body: "Thank you for the workshop." });
 		async function readThenSend(text: string, to: string) {
-			await fetch(models("/__script"), {
-				method: "POST",
-				body: JSON.stringify({
+			await harness.models.script({
 					reset: true,
 					forBot: {
 						Sender: [
@@ -579,8 +574,7 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 						],
 					},
 					replies: [pass, pass, pass, pass],
-				}),
-			});
+				});
 			const socket = await uiSocket(front, await socketTicket(client));
 			socket.send({ type: "subscribe", botId: bot.id });
 			await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();
@@ -593,10 +587,7 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 			((await (await fetch(`${composio.url}/__executed`, { headers: { "x-api-key": COMPOSIO_TEST_KEY } })).json()) as {
 				executed: { tool: string }[];
 			}).executed.filter((call) => call.tool === "GMAIL_SEND_EMAIL").length;
-		await fetch(models("/__script"), {
-			method: "POST",
-			body: JSON.stringify({ reset: true, forBot: { Sender: ["Here is the draft to Nina: thank you for the workshop. Shall I send it?"] } }),
-		});
+		await harness.models.script({ reset: true, forBot: { Sender: ["Here is the draft to Nina: thank you for the workshop. Shall I send it?"] } });
 		await turnText(client, bot.id, "Draft a thank-you to nina@example.com for the workshop.");
 		const before = await sent();
 		await readThenSend("Looks good, send it.", "nina@example.com");

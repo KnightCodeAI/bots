@@ -41,14 +41,14 @@ describe.skipIf(!testServerUrl)("channels", () => {
 	});
 
 	const owner = async (name: string) => {
-		await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ byBot: { [name]: "ok" } }) });
+		await harness.models.script({ byBot: { [name]: "ok" } });
 		const made = await accountWithBot(front, name);
 		const handle = `h${crypto.randomUUID().replaceAll("-", "").slice(0, 10)}`;
 		expect(await (await made.client.post("/api/account/handle", { handle })).json()).toEqual({ result: "ok" });
 		return { ...made, handle };
 	};
 	const answering = (bot: string, replies: (string | { tool: string; args: Record<string, unknown>; say?: string; delayMs?: number })[]) =>
-		fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ forBot: { [bot]: replies } }) });
+		harness.models.script({ forBot: { [bot]: replies } });
 	const userMessages = async (bot: string, raw = false) => {
 		const { requests } = (await (await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__requests`)).json()) as { requests: { bot?: string; user: string }[] };
 		return requests.filter((request) => request.bot === bot).map((request) => (raw ? request.user : withoutRoomNotes(request.user)));
@@ -601,10 +601,10 @@ describe.skipIf(!testServerUrl)("channels", () => {
 	}, 60_000);
 
 	const routed = async () => ((await (await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__routes`)).json()) as { routes: { system: string; user: string; answer: string }[] }).routes;
-	const scriptRoute = (text: string, bot: string) => fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ routeFor: { [text]: bot } }) });
+	const scriptRoute = (text: string, bot: string) => harness.models.script({ routeFor: { [text]: bot } });
 	const twoBots = async (first: string, second: string) => {
 		const made = await owner(first);
-		await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ byBot: { [first]: `${first} here`, [second]: `${second} here` } }) });
+		await harness.models.script({ byBot: { [first]: `${first} here`, [second]: `${second} here` } });
 		const next = (await (await made.client.post("/api/bots", { name: second })).json()) as { id: string; name: string };
 		return { ...made, second: next };
 	};
