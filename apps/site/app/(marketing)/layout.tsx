@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Bricolage_Grotesque, Caveat, Libre_Franklin } from "next/font/google";
 import { Footer } from "@/components/site/footer";
 import { Header } from "@/components/site/header";
+import { SITE } from "@/lib/site";
 import "../globals.css";
 
 const display = Bricolage_Grotesque({
@@ -22,10 +23,9 @@ const hand = Caveat({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://heygofer.app"),
-  title: { default: "Gofer", template: "%s · Gofer" },
-  openGraph: { type: "website", siteName: "Gofer" },
-  twitter: { card: "summary_large_image" },
+  metadataBase: new URL(SITE.url),
+  applicationName: SITE.name,
+  title: SITE.name,
 };
 
 export const viewport: Viewport = {

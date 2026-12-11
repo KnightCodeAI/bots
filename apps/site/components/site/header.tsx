@@ -1,12 +1,11 @@
-import { GoferMark } from "@/components/brand/bots";
+import { Wordmark } from "@/components/brand/wordmark";
 import { APP_URL } from "@/lib/site";
 
 export function Header() {
   return (
     <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-8 sm:py-6">
-      <a href="/" className="flex min-h-11 items-center gap-1.5 rounded-lg focus-visible:outline-[3px] focus-visible:outline-ink">
-        <GoferMark size={34} />
-        <span className="display text-[1.7rem] leading-none">gofer</span>
+      <a href="/" aria-label="HeyGofer home" className="flex min-h-11 items-center gap-1.5 rounded-lg focus-visible:outline-[3px] focus-visible:outline-ink">
+        <Wordmark mark={34} className="text-[1.7rem]" />
       </a>
       <nav aria-label="Account" className="flex items-center gap-1 sm:gap-3">
         <a

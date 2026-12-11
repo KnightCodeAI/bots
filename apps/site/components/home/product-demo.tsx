@@ -53,7 +53,7 @@ export function ProductDemo() {
         >
           {!wide && (
             <>
-              <Image src={poster} alt="The Gofer desktop app after booking a table" sizes="90vw" className="block h-full w-full object-cover object-left-top" />
+              <Image src={poster} alt="The HeyGofer desktop app after booking a table" sizes="90vw" className="block h-full w-full object-cover object-left-top" />
               <button
                 type="button"
                 onClick={() => {
@@ -69,7 +69,7 @@ export function ProductDemo() {
           {wide && scale > 0 && (
             <iframe
               src="/demo"
-              title="The Gofer desktop app, running with sample data"
+              title="The HeyGofer desktop app, running with sample data"
               loading="lazy"
               width={APP_WIDTH}
               height={APP_HEIGHT}
@@ -85,7 +85,7 @@ export function ProductDemo() {
       <dialog
         ref={dialog}
         onClose={() => setOpen(false)}
-        aria-label="Gofer app demo"
+        aria-label="HeyGofer app demo"
         className="m-0 h-dvh max-h-none w-screen max-w-none bg-[#fcfcfc] p-0 backdrop:bg-ink/60"
       >
         <div className="flex h-full flex-col">
@@ -99,7 +99,7 @@ export function ProductDemo() {
               Close
             </button>
           </div>
-          {open && <iframe src="/demo" title="The Gofer app, running with sample data" className="block w-full flex-1 border-0" />}
+          {open && <iframe src="/demo" title="The HeyGofer app, running with sample data" className="block w-full flex-1 border-0" />}
         </div>
       </dialog>
     </figure>

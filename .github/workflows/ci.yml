@@ -110,6 +110,10 @@ jobs:
         working-directory: packages/ui
         run: bun run typecheck
 
+      - name: Check the site's types
+        working-directory: apps/site
+        run: bun run typecheck
+
       - name: Build the server bundles
         run: node infra/build.ts
 

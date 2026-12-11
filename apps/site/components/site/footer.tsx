@@ -1,7 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { BOTS, Face, GoferMark, type SiteBot } from "@/components/brand/bots";
+import { BOTS, Face, type SiteBot } from "@/components/brand/bots";
+import { Wordmark } from "@/components/brand/wordmark";
 import { APP_URL } from "@/lib/site";
 
 const LETTERS: { letter: string; bot?: SiteBot; top: number }[] = [
@@ -26,7 +27,7 @@ export function Footer() {
   const face = Math.round(type * 0.21);
   const columns = [
     {
-      title: "Gofer",
+      title: "HeyGofer",
       links: [
         ["Features", "#capabilities"],
         ["Jobs", "#jobs"],
@@ -49,9 +50,8 @@ export function Footer() {
       <div className="mx-auto max-w-6xl">
         <div className="grid grid-cols-2 gap-x-6 gap-y-8 border-t border-ink/10 pt-10 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:gap-16">
           <div className="col-span-2 max-w-xs sm:col-span-1">
-            <a href="#top" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg text-ink focus-visible:outline-[3px] focus-visible:outline-ink">
-              <GoferMark size={30} />
-              <span className="display text-2xl leading-none">gofer</span>
+            <a href="#top" aria-label="HeyGofer, back to top" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg text-ink focus-visible:outline-[3px] focus-visible:outline-ink">
+              <Wordmark mark={30} className="text-2xl" />
             </a>
             <p className="mt-3 text-[15px] leading-relaxed text-ink-soft">
               A helper with its own computer. Text it what you need, and get on with your day.

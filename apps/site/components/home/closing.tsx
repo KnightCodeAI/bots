@@ -18,7 +18,7 @@ export function Closing() {
           Hand off your next errand.
         </h2>
         <p className="mx-auto mt-4 max-w-md text-[17px] leading-relaxed text-paper/70">
-          Text Gofer what you need. It works on its own computer and messages you when it&rsquo;s done.
+          Text your gofer what you need. It works on its own computer and messages you when it&rsquo;s done.
         </p>
         <a
           href={APP_URL}

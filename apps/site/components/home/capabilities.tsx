@@ -71,7 +71,7 @@ export function Capabilities() {
 
         <div className="mt-12 grid gap-4 lg:grid-cols-3">
           <Tile
-            title="Close the laptop. Gofer keeps going."
+            title="Close the laptop. Your gofer keeps going."
             body="It works on its own computer in the cloud, so errands finish while you sleep."
             tone="#050505"
             dark

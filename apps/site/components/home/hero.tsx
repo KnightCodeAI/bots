@@ -381,7 +381,7 @@ export function Hero() {
         </div>
 
         <p className="relative mx-auto mt-6 max-w-[37rem] text-lg leading-[1.65] text-pretty text-ink-soft">
-          <strong className="font-semibold text-ink">Gofer</strong> is a helper with its own computer in the cloud. Text it
+          <strong className="font-semibold text-ink">HeyGofer</strong> gives you a helper with its own computer in the cloud. Text it
           from{" "}
           {APPS.map((a, i) => (
             <Fragment key={a.label}>
