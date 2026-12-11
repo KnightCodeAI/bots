@@ -45,7 +45,7 @@ import { accountBotIds, accountModels, BotError, SettingsStore } from "@bots/cor
 import { accountCredentials, signedInToProvider } from "@bots/core/vault";
 import { type AccountConnectors, type ConnectorsConfig, REVOKE_RETRY_MS } from "@bots/core/connectors";
 import { jobKeys } from "@bots/ports";
-import { framesSince, scopedDatabase } from "@bots/db";
+import { framesSince, publish, scopedDatabase, topics } from "@bots/db";
 import { createApp } from "./app.ts";
 import { answerOpenQuestions, holdDiscordGateway } from "@bots/adapters";
 import { type ChatAppRouting, type RouteJudge } from "@bots/core/channels";
@@ -373,6 +373,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 					},
 					slackChannelName: (accountId, externalChat) => channels.slack.channelName(accountId, externalChat),
 					mailRoutines: (botId, mail) => dispatchEvent(routines, mailEvent(mail, botId)),
+					mailArrived: (botId) => publish(pool, { topic: topics.botMail(botId) }),
 					files: { database, storage: composition.storage, kek: composition.kek },
 				},
 				...(channels.telegram ? { telegram: channels.telegram } : {}),

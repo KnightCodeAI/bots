@@ -10,10 +10,9 @@ import type pg from "pg";
 import type { BotRunner, RunningBot } from "../runs/runner.ts";
 import { type BotInput, queueInput, wakeBot } from "../runs/wake.ts";
 import { cardsChanged } from "./actions.ts";
+import { ALONGSIDE } from "./lane.ts";
 
 const context = BACKGROUND_CONTEXT;
-
-export const ALONGSIDE = "alongside_routine";
 
 const RECENT = 8;
 
@@ -31,14 +30,6 @@ export interface AlongsideConfig {
 		ran: { routineId: string; requestId: string },
 		report: string,
 	): Promise<(() => Promise<void>) | undefined>;
-}
-
-export async function laneBusy(sql: Sql, botId: string): Promise<boolean> {
-	return (await meta(sql, botId, "status")) === "working" || Boolean(await meta(sql, botId, ALONGSIDE));
-}
-
-export async function alongsideRunning(sql: Sql, botId: string): Promise<boolean> {
-	return Boolean(await meta(sql, botId, ALONGSIDE));
 }
 
 export async function queueAlongside(

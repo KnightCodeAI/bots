@@ -3,7 +3,7 @@ import { publicOnlyFetch } from "../network/public-fetch.ts";
 import { transcribeFile } from "../voice/transcribe.ts";
 import { NoVoiceKey } from "../voice/index.ts";
 import { OTHERS_KEY, RUN_KEY, cardsChanged, gateContext, postFiles } from "./actions.ts";
-import { ALONGSIDE } from "./alongside.ts";
+import { ALONGSIDE } from "./lane.ts";
 import { checkedComputerTool, computerAllowed } from "./bot-computer.ts";
 import { sendProgress } from "./channels.ts";
 import { followComputerUse } from "./computer-model.ts";
@@ -53,7 +53,7 @@ import { myRoutinesTool } from "@bots/core/routines";
 import { prepareSkill, skillTools } from "@bots/core/skills";
 import { addCard, addReaction, isKept, isQuiet, latestOwnerEntry, patchCard, reactTool } from "@bots/core/threads";
 import { accountCredentials } from "@bots/core/vault";
-import { appendAccountEvent } from "@bots/db";
+import { appendAccountEvent, topics } from "@bots/db";
 import type { ToolRegistration } from "@knightcode/durable";
 
 export function hostExtensions(ctx: HostContext) {
@@ -217,7 +217,13 @@ export function hostExtensions(ctx: HostContext) {
 					: []),
 				...memory.tools,
 				...(config.channels?.mailDomain
-					? (inboxTools({ database, accountId, botId, mailDomain: config.channels.mailDomain }) as ToolRegistration[])
+					? (inboxTools({
+							database,
+							accountId,
+							botId,
+							mailDomain: config.channels.mailDomain,
+							mailArrivals: (listener) => config.fanout.subscribe(topics.botMail(botId), listener),
+						}) as ToolRegistration[])
 					: []),
 				...skills.tools,
 				reactTool(async (conversationId, emoji) => {

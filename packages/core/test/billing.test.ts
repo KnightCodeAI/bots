@@ -12,6 +12,10 @@ const event = (type: string, object: Record<string, unknown>, created?: number):
 	data: { object: { id: "obj", ...object } as never },
 });
 
+const noCharge = async (): Promise<never> => {
+	throw new Error("the event carries the charge");
+};
+
 it("a $5 top-up with a $0.45 fee credits (5 - 0.45) / 1.1 dollars of cost, keyed by its payment", async () => {
 	expect(creditsForPayment(500, 45)).toBe(Math.floor(455 / 1.1));
 	const completed = event("checkout.session.completed", {
@@ -20,16 +24,27 @@ it("a $5 top-up with a $0.45 fee credits (5 - 0.45) / 1.1 dollars of cost, keyed
 		amount_total: 500,
 		payment_intent: "pi_5",
 	});
-	expect(await billingChanges(completed, { fee: async (intent) => (intent === "pi_5" ? 45 : 0) })).toEqual({
+	expect(
+		await billingChanges(completed, { fee: async (intent) => (intent === "pi_5" ? 45 : 0), charge: noCharge }),
+	).toEqual({
 		accountId: "acct-topup",
 		changes: [{ type: "grant", cents: 413, key: "topup:pi_5", receipt: { amount: 500, fee: 45 } }],
 	});
+	const looked: string[] = [];
 	const refund = await billingChanges(
 		event("charge.refunded", { id: "ch_5", amount_refunded: 500, metadata: { account: "acct-topup" } }),
-		{ fee: async () => 0 },
+		{
+			fee: async (intent) => (intent === "pi_5" ? 45 : 0),
+			charge: async (id) => (looked.push(id), { amount: 500, paymentIntent: "pi_5" }),
+		},
 	);
-	expect(refund!.changes).toEqual([{ type: "refund", chargeId: "ch_5", refundedTotal: 500 }]);
-	expect(await billingChanges(event("invoice.paid", { amount_paid: 1000 }), { fee: async () => 0 })).toBeUndefined();
+	expect(looked).toEqual(["ch_5"]);
+	expect(refund!.changes).toEqual([
+		{ type: "refund", chargeId: "ch_5", refundedTotal: 500, amount: 500, credited: 413 },
+	]);
+	expect(
+		await billingChanges(event("invoice.paid", { amount_paid: 1000 }), { fee: async () => 0, charge: noCharge }),
+	).toBeUndefined();
 });
 
 it("takes the account's country from the billing address Stripe reports at any checkout", async () => {
@@ -37,7 +52,7 @@ it("takes the account's country from the billing address Stripe reports at any c
 		metadata: { account: "acct-country" },
 		customer_details: { address: { country: "DE" } },
 	});
-	expect(await billingChanges(plan, { fee: async () => 0 })).toEqual({
+	expect(await billingChanges(plan, { fee: async () => 0, charge: noCharge })).toEqual({
 		accountId: "acct-country",
 		changes: [{ type: "country", country: "DE" }],
 	});
@@ -48,13 +63,14 @@ it("takes the account's country from the billing address Stripe reports at any c
 		amount_total: 500,
 		payment_intent: "pi_c",
 	});
-	expect((await billingChanges(topUp, { fee: async () => 45 }))!.changes).toEqual([
+	expect((await billingChanges(topUp, { fee: async () => 45, charge: noCharge }))!.changes).toEqual([
 		{ type: "country", country: "FR" },
 		{ type: "grant", cents: 413, key: "topup:pi_c", receipt: { amount: 500, fee: 45 } },
 	]);
 	expect(
 		await billingChanges(event("checkout.session.completed", { metadata: { account: "acct-country" } }), {
 			fee: async () => 0,
+			charge: noCharge,
 		}),
 	).toBeUndefined();
 	expect(
@@ -65,6 +81,7 @@ it("takes the account's country from the billing address Stripe reports at any c
 			}),
 			{
 				fee: async () => 0,
+				charge: noCharge,
 			},
 		),
 	).toBeUndefined();
@@ -84,7 +101,7 @@ it("reads a subscription's trial, renewal and ending, and gives the trial its co
 			},
 			1,
 		),
-		{ fee: async () => 0 },
+		{ fee: async () => 0, charge: noCharge },
 	);
 	expect(created!.changes).toEqual([
 		{
@@ -102,7 +119,7 @@ it("reads a subscription's trial, renewal and ending, and gives the trial its co
 			{ id: "in_1", amount_paid: 1000, parent: { subscription_details: { metadata: { account: "a" } } } },
 			2,
 		),
-		{ fee: async () => 0 },
+		{ fee: async () => 0, charge: noCharge },
 	);
 	expect(paid!.changes).toEqual([
 		{ type: "plan", status: "active", at: 2000 },
@@ -111,6 +128,7 @@ it("reads a subscription's trial, renewal and ending, and gives the trial its co
 	expect(
 		await billingChanges(event("invoice.paid", { id: "in_0", amount_paid: 0, metadata: { account: "a" } }), {
 			fee: async () => 0,
+			charge: noCharge,
 		}),
 	).toBeUndefined();
 });

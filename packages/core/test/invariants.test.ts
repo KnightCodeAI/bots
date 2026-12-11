@@ -240,7 +240,10 @@ describe("refunds", () => {
 		for (let i = 0; i < 200; i++) {
 			const amount = r.int(500, 100_000);
 			const fee = r.int(0, Math.floor(amount / 10));
-			const fees = { fee: async (intent: string) => (intent === "pi_1" ? fee : 0) };
+			const fees = {
+				fee: async (intent: string) => (intent === "pi_1" ? fee : 0),
+				charge: () => Promise.reject(new Error("the event carries the charge")),
+			};
 			const checkout = await billingChanges(
 				event("checkout.session.completed", {
 					metadata: { account: "a", kind: "topup" },

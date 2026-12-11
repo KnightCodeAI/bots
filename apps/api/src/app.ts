@@ -447,6 +447,7 @@ function mountHooks(app: Hono, routes: Routes): void {
 		const billing = stripeBillingFor(stripe);
 		const result = await billingChanges(JSON.parse(body) as StripeEvent, {
 			fee: (intent) => (billing ? billing.fee(intent) : Promise.reject(new Error("billing is not set up"))),
+			charge: (id) => (billing ? billing.charge(id) : Promise.reject(new Error("billing is not set up"))),
 		});
 		if (result && !(await routes.database.system("stripe: deleted?", (sql) => isDeleted(sql, result.accountId))))
 			await routes.database.account(result.accountId, (sql) => applyBilling(sql, result.accountId, result.changes));
