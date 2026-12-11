@@ -71,7 +71,6 @@ import { SKILL_HANDLERS } from "./skill.ts";
 import { ROUTINE_HANDLERS, type RoutineRoutes } from "./routine.ts";
 import { CONNECTOR_HANDLERS, type ConnectorRoutes } from "./connector.ts";
 import { RECIPE_HANDLERS } from "./recipe.ts";
-import { BOARD_HANDLERS } from "./board.ts";
 import { VOICE_HANDLERS } from "./voice.ts";
 import { accountModelsWithLocal, type BotNudgesConfig, type DesktopRelay, type LocalModelsConfig, preparationChanged } from "@bots/adapters";
 import { ACCOUNT_HANDLERS } from "./account.ts";
@@ -517,7 +516,6 @@ export const HANDLERS: Handlers = {
 	...CODING_HANDLERS,
 	...COMPUTER_HANDLERS,
 	...RECIPE_HANDLERS,
-	...BOARD_HANDLERS,
 	...VOICE_HANDLERS,
 	...ACCOUNT_HANDLERS,
 	...THREAD_HANDLERS,

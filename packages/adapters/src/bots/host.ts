@@ -2,7 +2,7 @@ import { accountModelsWithLocal } from "../desktop/local-models.ts";
 import type { DesktopRelay } from "../desktop/relay.ts";
 import type { BotMeetingsConfig } from "../meetings/index.ts";
 import type { BotHarnessOptions, BotRunner, RunningBot } from "../runs/runner.ts";
-import { type InputHooks, wakeRun } from "../runs/wake.ts";
+import type { InputHooks } from "../runs/wake.ts";
 import type { BotsVoice } from "../voice/index.ts";
 import { type BotActionsConfig, RUN_KEY, cardsChanged, gateContext, viewExtras } from "./actions.ts";
 import { resumeAlongside, startAlongside } from "./alongside.ts";
@@ -24,7 +24,6 @@ import { rearmBot, routineInputAdmitted, routineOutcome, storeWake } from "./rou
 import { reviewSkills } from "./skill-review.ts";
 import { isOutside, noteChecker } from "@bots/core/approvals";
 import { planCovered, recordUsage, usageByModel } from "@bots/core/billing";
-import { dispatchReady, ticketPrompt } from "@bots/core/board";
 import {
 	type ModelsConfig,
 	botModel,
@@ -417,21 +416,8 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 				)
 				.catch((error: unknown) => console.error(`bot ${botId}: after run`, error))
 				.then(async () => void (await reviewSkills({ ...memoryConfig, pool }, accountId, botId, steps)))
-				.catch((error: unknown) => console.error(`bot ${botId}: skill review`, error))
-				.then(async () => {
-					if (goingOn) return;
-					const handed = await database.account(accountId, (sql) =>
-						dispatchReady(sql, accountId, { justFinished: botId }),
-					);
-					if (handed.length > 0) await appendAccountEvent(pool, accountId, { kind: "board" }).catch(() => undefined);
-					for (const { ticket, botId: to } of handed)
-						await wakeRun(pool, config.runner(), accountId, to, {
-							requestId: `ticket:${ticket.id}:${ticket.updatedAt}`,
-							content: ticketPrompt(ticket, "The board"),
-							whenBusy: "followUp",
-						});
-				})
-				.catch((error: unknown) => console.error(`bot ${botId}: board`, error));
+				.catch((error: unknown) => console.error(`bot ${botId}: skill review`, error));
+
 			delivering.set(botId, next);
 			await next;
 			if (delivering.get(botId) === next) delivering.delete(botId);
