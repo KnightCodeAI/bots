@@ -20,9 +20,12 @@ export function syncAccountAppTriggers(
 			let ok: boolean;
 			do {
 				entry.again = false;
-				ok = await reconcileAppTriggers(config, accountId, connections).catch(
-					(error: unknown) => (console.error("app triggers", error), false),
-				);
+				ok = await config.database
+					.system("app triggers: reconcile", async (sql) => {
+						await sql.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`app-triggers:${accountId}`]);
+						return reconcileAppTriggers(config, accountId, connections);
+					})
+					.catch((error: unknown) => (console.error("app triggers", error), false));
 			} while (entry.again);
 			if (!ok) await config.retryAppTriggers?.(accountId);
 			return ok;

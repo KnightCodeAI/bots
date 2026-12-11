@@ -133,6 +133,20 @@ describe.skipIf(!testServerUrl)("public api", () => {
 		expect((await v1(front, limited.key, `/v1/bots/${stranger.bot.id}/messages`)).status).toBe(404);
 	}, 60_000);
 
+	it("limits a key to 120 requests a minute across every API process", async () => {
+		const { client } = await accountWithBot(front, "Busy");
+		const busy = await makeKey(client, { name: "Busy script", scope: "read" });
+		const calm = await makeKey(client, { name: "Calm script", scope: "read" });
+		const statuses = await Promise.all(Array.from({ length: 120 }, (_, i) => v1(i % 2 ? front : other, busy.key, "/v1/bots").then((response) => response.status)));
+		expect(statuses.filter((status) => status === 200)).toHaveLength(120);
+		const limited = await v1(front, busy.key, "/v1/bots");
+		expect(limited.status).toBe(429);
+		expect(Number(limited.headers.get("retry-after"))).toBeGreaterThan(0);
+		expect(Number(limited.headers.get("retry-after"))).toBeLessThanOrEqual(60);
+		expect((await v1(other, busy.key, "/v1/bots")).status).toBe(429);
+		expect((await v1(other, calm.key, "/v1/bots")).status).toBe(200);
+	}, 60_000);
+
 	it("serves the same as an MCP server: initialize, tools/list, send_work", async () => {
 		const { client } = await accountWithBot(front, "Agented");
 		await answering("Agented", ["Done from MCP."]);

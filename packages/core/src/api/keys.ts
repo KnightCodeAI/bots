@@ -150,4 +150,29 @@ export async function keyPrincipal(db: Database, key: string, now = Date.now()):
 	};
 }
 
+export const API_REQUESTS_PER_MINUTE = 120;
+const WINDOW_MS = 60_000;
+
+export async function countKeyRequest(
+	db: Database,
+	keyId: string,
+	now = Date.now(),
+): Promise<{ allowed: boolean; retryAfterS: number }> {
+	const { rows } = await db.system("api key: count", (sql) =>
+		sql.query<{ window_started_at: string; window_requests: number }>(
+			`UPDATE api_keys SET
+				window_started_at = CASE WHEN window_started_at IS NULL OR window_started_at <= $2::bigint - ${WINDOW_MS} THEN $2::bigint ELSE window_started_at END,
+				window_requests = CASE WHEN window_started_at IS NULL OR window_started_at <= $2::bigint - ${WINDOW_MS} THEN 1 ELSE window_requests + 1 END
+			WHERE id = $1 RETURNING window_started_at, window_requests`,
+			[keyId, now],
+		),
+	);
+	const row = rows[0];
+	if (!row) return { allowed: false, retryAfterS: WINDOW_MS / 1000 };
+	return {
+		allowed: row.window_requests <= API_REQUESTS_PER_MINUTE,
+		retryAfterS: Math.max(1, Math.ceil((Number(row.window_started_at) + WINDOW_MS - now) / 1000)),
+	};
+}
+
 export const keyReaches = (principal: KeyPrincipal, botId: string) => !principal.bots || principal.bots.includes(botId);

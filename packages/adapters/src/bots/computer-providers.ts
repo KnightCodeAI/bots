@@ -8,25 +8,33 @@ import { DockerComputerProvider } from "../providers/computer/docker/index.ts";
 import { type E2BHandle, E2BComputerProvider } from "../providers/computer/e2b/index.ts";
 import { FakeComputerProvider } from "../testing/fake-computer.ts";
 
-function sharedFake(fake: FakeComputerProvider, file: string): FakeComputerProvider {
-	const load = () => {
-		if (existsSync(file)) fake.loadState(readFileSync(file, "utf8"));
-	};
-	const save = () => {
-		mkdirSync(dirname(file), { recursive: true });
-		writeFileSync(file, fake.saveState());
-	};
+function sharedFake(fake: FakeComputerProvider, file: string, database: Database): ComputerProvider {
+	const guarded = <T>(run: () => Promise<T>): Promise<T> =>
+		database.system("fake computer: state", async (sql) => {
+			await sql.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`fake-computer:${file}`]);
+			if (existsSync(file)) fake.loadState(readFileSync(file, "utf8"));
+			try {
+				return await run();
+			} finally {
+				mkdirSync(dirname(file), { recursive: true });
+				writeFileSync(file, fake.saveState());
+			}
+		});
 	return new Proxy(fake, {
 		get(target, property) {
 			const value = Reflect.get(target, property, target) as unknown;
 			if (typeof value !== "function" || property === "saveState" || property === "loadState") return value;
-			return (...args: unknown[]) => {
-				load();
-				const result = (value as (...args: unknown[]) => unknown).apply(target, args);
-				if (result instanceof Promise) return result.finally(save);
-				save();
-				return result;
-			};
+			if (property === "exportWorkspace")
+				return (id: string) =>
+					(async function* () {
+						yield* await guarded(async () => {
+							const parts: Uint8Array[] = [];
+							for await (const part of target.exportWorkspace(id)) parts.push(part);
+							return parts;
+						});
+					})();
+			return (...args: unknown[]) =>
+				guarded(async () => (value as (...args: unknown[]) => unknown).apply(target, args));
 		},
 	});
 }
@@ -77,7 +85,7 @@ export function computerProviders(
 			const fake = fakes.get(computer) ?? new FakeComputerProvider();
 			fakes.set(computer, fake);
 			return settings.fakeStateDir
-				? sharedFake(fake, join(settings.fakeStateDir, `${encodeURIComponent(computer)}.json`))
+				? sharedFake(fake, join(settings.fakeStateDir, `${encodeURIComponent(computer)}.json`), database)
 				: fake;
 		}
 		const { accountId } = parseComputerName(computer);
