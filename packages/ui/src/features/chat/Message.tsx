@@ -5,7 +5,7 @@ import { navigate } from "../../framework/routes.ts";
 import { BotMessageRow } from "./BotMessageRow.tsx";
 import { type CardActions, CardView } from "./cards/CardView.tsx";
 import { FileList } from "../../shared/files/FilePreview.tsx";
-import { type BotMessageEntry, type Place } from "./layout.ts";
+import { type BotMessageEntry, bubblePlaces, type Place } from "./layout.ts";
 import { formatTime } from "../../framework/time.ts";
 import { firstLink, LinkPreview } from "./LinkPreview.tsx";
 import { type MessageActionHandlers, MessageActions, Reactions } from "./MessageActions.tsx";
@@ -46,11 +46,11 @@ const BUBBLE_PLACE: Record<Place, string> = {
 	last: " kb-bubble--last",
 };
 
-function PieceView({ piece }: { piece: ReplyPiece }) {
+function PieceView({ piece, place = "single" }: { piece: ReplyPiece; place?: Place }) {
 	if ("card" in piece) return <AnswerCard card={piece.card} />;
 	if ("table" in piece) return <Markdown className="kb-prose kb-reply-table" text={piece.table} />;
 	return (
-		<div className="kb-bubble">
+		<div className={`kb-bubble${BUBBLE_PLACE[place]}`}>
 			<Markdown className="kb-prose" text={piece.text} />
 		</div>
 	);
@@ -89,6 +89,7 @@ export function Message({
 			const bare = !("text" in first) && !entry.quote;
 			const prose = "text" in first ? first.text : "";
 			const below = bare || "text" in first ? pieces.slice(1) : pieces;
+			const places = bubblePlaces(place, [!bare, ...below.map((piece) => "text" in piece)]);
 			const big =
 				!entry.streaming && !entry.quote && !entry.attachments?.length && pieces.length === 1 && emojiOnly(prose);
 			const words = pieces.map((piece) => ("text" in piece ? piece.text : "")).join("\n");
@@ -142,7 +143,7 @@ export function Message({
 							</span>
 						)}
 						<div
-							className={`kb-bubble${BUBBLE_PLACE[place]}${bare ? " kb-bubble--bare" : ""}${big ? " kb-bubble--emoji" : ""}`}
+							className={`kb-bubble${BUBBLE_PLACE[bare ? place : places[0]!]}${bare ? " kb-bubble--bare" : ""}${big ? " kb-bubble--emoji" : ""}`}
 							data-ref="message"
 							data-bot-color={isUser ? bots.get(botId ?? "")?.avatar.color : undefined}
 							data-streaming={entry.streaming ? "" : undefined}
@@ -164,7 +165,7 @@ export function Message({
 					{below.length > 0 && (
 						<div className="kb-entry__pieces">
 							{below.map((piece, index) => (
-								<PieceView key={index} piece={piece} />
+								<PieceView key={index} piece={piece} place={places[index + 1]} />
 							))}
 						</div>
 					)}

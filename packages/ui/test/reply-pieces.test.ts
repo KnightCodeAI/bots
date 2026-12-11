@@ -14,6 +14,13 @@ describe("a reply's pieces", () => {
 		]);
 	});
 
+	it("shows each short paragraph of a plain reply as its own bubble", () => {
+		expect(splitReply("Brightline.\n\nSame scope, $900 less, and they can start Monday.")).toEqual([
+			{ text: "Brightline." },
+			{ text: "Same scope, $900 less, and they can start Monday." },
+		]);
+	});
+
 	it("takes each table out of the prose, in order", () => {
 		expect(splitReply(`Two plans fit:\n\n${TABLE}\n\nTeam is the better deal.`)).toEqual([
 			{ text: "Two plans fit:" },
@@ -66,4 +73,12 @@ describe("a table", () => {
 		expect(html).toContain('aria-label="Copy as Markdown"');
 		expect(html).toContain('aria-label="Copy as CSV"');
 	});
+});
+
+it("draws each bubble of a reply in its own box", () => {
+	expect(splitReply("Done\n---\nMoved it to 4pm\n\n| a | b |\n|---|---|\n| 1 | 2 |")).toEqual([
+		{ text: "Done" },
+		{ text: "Moved it to 4pm" },
+		{ table: "| a | b |\n|---|---|\n| 1 | 2 |" },
+	]);
 });

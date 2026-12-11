@@ -2,13 +2,11 @@ import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import { isOutside } from "@bots/core/approvals";
 import { meta, SettingsStore, setMeta } from "@bots/core/bots";
 import {
-	addHostEntry,
 	continueNote,
 	FINISH_CHECK_MAX,
 	FINISH_CHECK_SYSTEM,
 	endsWithQuestion,
 	finishCheckInput,
-	finishEventText,
 	isKept,
 	isQuiet,
 	messageSource,
@@ -21,7 +19,7 @@ import { AssistantEntry, UserEntry } from "@knightcode/durable";
 import type pg from "pg";
 import type { BotRunner, RunningBot } from "../runs/runner.ts";
 import { wakeRun } from "../runs/wake.ts";
-import { cardsChanged, OTHERS_KEY } from "./actions.ts";
+import { OTHERS_KEY } from "./actions.ts";
 import { type BotMemoryConfig, helperOf } from "./memory.ts";
 
 const context = BACKGROUND_CONTEXT;
@@ -113,18 +111,10 @@ export async function checkFinished(config: FinishCheckConfig, bot: RunningBot, 
 		),
 	);
 	if (verdict?.verdict !== "continue") return false;
-	const now = Date.now();
 	await database.account(accountId, async (sql) => {
 		const steps = [...new Set([...earlier, ...run.steps])].slice(-200);
 		await setMeta(sql, accountId, botId, COUNT_KEY, JSON.stringify({ entry: request.id, count: count + 1, steps }));
-		await addHostEntry(sql, accountId, botId, {
-			kind: "event",
-			id: `event-finish-${crypto.randomUUID()}`,
-			text: finishEventText(verdict.missing),
-			createdAt: now,
-		});
 	});
-	await cardsChanged(config.pool, botId);
 	await wakeRun(config.pool, config.runner(), accountId, botId, {
 		requestId: `finish:${botId}:${request.id}:${count + 1}`,
 		content: continueNote(verdict.missing),
