@@ -9,11 +9,11 @@ export const FAQ = [
   ],
   [
     "Can it spend my money?",
-    "Only if you link a wallet (in the US). Each bot has a limit per purchase and per month, every purchase is approved with your passkey, and it pays with a single-use card made for that purchase.",
+    "Not without you. On any checkout page, the step that places the order waits until you confirm that purchase, whatever approval mode you use.",
   ],
   [
     "Does the AI see my passwords?",
-    "No. Saved logins and cards are filled in for it, only on the site they belong to, and are never shown to the model.",
+    "No. Saved logins are filled in for it, only on the site they belong to, and are never shown to the model.",
   ],
   [
     "What happens when I close my laptop?",
@@ -29,6 +29,6 @@ export const FAQ = [
   ],
   [
     "Where can I message it?",
-    "In the web and desktop apps, by email, and from Slack, Telegram, WhatsApp, Discord, Microsoft Teams or Google Chat. iMessage works through BlueBubbles on your own Mac.",
+    "In the web and desktop apps, by email, and from Slack, Telegram, WhatsApp, Discord, Microsoft Teams or Google Chat. iMessage works through Photon with no Mac needed, or through BlueBubbles on your own Mac.",
   ],
 ] as const;

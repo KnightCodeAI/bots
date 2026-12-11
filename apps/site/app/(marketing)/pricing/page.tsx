@@ -27,7 +27,7 @@ const QUESTIONS = [
   ],
   [
     "What uses credits?",
-    `Computer time past the ${PLAN.includedHours} included hours, heavy use of some connected apps, and linked bank accounts. Credits are bought in top-ups from $${PLAN.creditsFrom}.`,
+    `Computer time past the ${PLAN.includedHours} included hours, and heavy use of some connected apps. Credits are bought in top-ups from $${PLAN.creditsFrom}.`,
   ],
   [
     "Can I cancel any time?",

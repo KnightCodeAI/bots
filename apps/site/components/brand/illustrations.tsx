@@ -157,17 +157,16 @@ const ART = {
       </text>
     </g>
   ),
-  card: (
-    <>
-      <g transform="rotate(-6 80 62)">
-        <rect x="26" y="28" width="108" height="68" rx="11" fill="#7b5cff" {...line} />
-        <rect x="27.5" y="42" width="105" height="13" fill={INK} />
-        {[0, 1, 2, 3].map((i) => (
-          <circle key={i} cx={46 + i * 13} cy="76" r="4.5" fill="#fff" />
-        ))}
-        <rect x="102" y="70" width="20" height="12" rx="3" fill="#ffcf2e" />
-      </g>
-    </>
+  login: (
+    <g transform="rotate(-5 80 60)">
+      <rect x="32" y="16" width="96" height="88" rx="12" fill="#fff" {...line} />
+      <circle cx="80" cy="36" r="9" fill="#7b5cff" {...line} strokeWidth={2.5} />
+      <rect x="46" y="54" width="68" height="14" rx="7" fill="#efefea" />
+      {[0, 1, 2, 3, 4].map((i) => (
+        <circle key={i} cx={56 + i * 10} cy="61" r="3" fill={INK} />
+      ))}
+      <rect x="46" y="76" width="68" height="16" rx="8" fill="#19c18a" />
+    </g>
   ),
 } satisfies Record<string, ReactNode>;
 

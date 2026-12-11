@@ -34,7 +34,7 @@ export const PAGES = {
     name: "Security",
     title: "Security: how your gofer stays in your control",
     description:
-      "How HeyGofer asks before it acts, keeps your passwords away from the AI, encrypts your vault and pays only with single-use cards you approve.",
+      "How HeyGofer asks before it acts, keeps your passwords away from the AI, encrypts your vault and never buys anything without your confirmation.",
   },
   jobs: {
     path: "/jobs",

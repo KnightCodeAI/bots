@@ -40,7 +40,7 @@ const SECTIONS: LegalSection[] = [
             recordings and transcripts you send or ask a bot to make.
           </li>
           <li>
-            <strong>Connections:</strong> the sign-in tokens for apps you connect, and the logins, cards and keys you save in
+            <strong>Connections:</strong> the sign-in tokens for apps you connect, and the logins and keys you save in
             your vault. Vault contents are encrypted with a separate key for each account.
           </li>
           <li>
@@ -109,13 +109,6 @@ const SECTIONS: LegalSection[] = [
           </li>
           <li>
             <strong>Exa:</strong> web search, when a bot looks something up.
-          </li>
-          <li>
-            <strong>Recall.ai:</strong> joining video calls as a note-taker, only when you ask a bot to.
-          </li>
-          <li>
-            <strong>Stripe and Plaid:</strong> the wallet and single-use cards for purchases, and linked bank accounts, only in
-            the US and only if you set them up.
           </li>
           <li>
             <strong>Google and GitHub:</strong> signing in, if you choose to sign in with them.

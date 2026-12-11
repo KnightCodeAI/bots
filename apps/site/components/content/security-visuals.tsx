@@ -43,28 +43,28 @@ export function ApprovalMock() {
 export function PaymentMock() {
   return (
     <div aria-hidden="true" className="relative mx-auto w-full max-w-sm">
-      <div className={`${card} relative z-10 rotate-[1.5deg] p-5`}>
+      <div className="relative ml-auto w-[86%] rotate-[3deg] rounded-[20px] bg-white/95 p-5 opacity-90 shadow-[0_24px_48px_-20px_rgb(0_0_0/0.6)]">
+        <p className="text-xs font-semibold tracking-wide text-ink-mute uppercase">Checkout</p>
+        <p className="mt-2 text-[15px] text-ink-soft">2 tickets, Saturday 7:30 pm</p>
+        <span className="mt-4 flex min-h-11 items-center justify-center gap-2 rounded-full bg-paper-deep text-[15px] font-semibold text-ink-mute">
+          <Icon name="key" className="size-4" />
+          Place order, on hold
+        </span>
+      </div>
+      <div className={`${card} relative z-10 -mt-8 w-[92%] -rotate-[1.5deg] p-5`}>
         <div className="flex items-center justify-between text-sm font-semibold text-ink-soft">
           <span className="flex items-center gap-2">
             <Icon name="card" className="size-4" />
-            Approve purchase
+            Confirm purchase
           </span>
           <Face bot={BOTS.gofer} size={32} state="idle" />
         </div>
         <p className="display mt-3 text-4xl text-ink tabular-nums">$42.80</p>
         <p className="mt-1 text-[15px] text-ink-soft">Two tickets, Saturday 7:30 pm, at the Grand Cinema</p>
-        <span className="mt-5 flex min-h-12 items-center justify-center gap-2 rounded-full bg-ink text-[15px] font-semibold text-paper">
-          <Icon name="key" className="size-4" />
-          Approve with passkey
-        </span>
-      </div>
-      <div className="relative -mt-6 ml-auto w-[82%] -rotate-3 rounded-[20px] bg-[linear-gradient(135deg,#7b5cff,#3d8bff)] p-5 text-white shadow-[0_24px_48px_-20px_rgb(61_43_160/0.6)]">
-        <div className="flex items-center justify-between text-xs font-semibold tracking-wide text-white/80 uppercase">
-          <span>Single-use card</span>
-          <span>$42.80 max</span>
+        <div className="mt-5 flex gap-2">
+          <span className="flex min-h-11 flex-1 items-center justify-center rounded-full bg-ink text-[15px] font-semibold text-paper">Confirm</span>
+          <span className="flex min-h-11 items-center justify-center rounded-full px-4 text-[15px] font-semibold text-ink-soft">Not now</span>
         </div>
-        <p className="mt-6 font-mono text-lg tracking-[0.18em]">•••• •••• •••• 4821</p>
-        <p className="mt-1 text-xs text-white/70">Works once, for this purchase only</p>
       </div>
     </div>
   );
@@ -91,7 +91,7 @@ export function VaultDiagram() {
       <li aria-hidden="true" className="display text-center text-3xl text-ink-mute">
         <span className="inline-block rotate-90 sm:rotate-0">&rarr;</span>
       </li>
-      <Layer art="card" tone="#c8f0d8" title="Your logins and cards" body="Encrypted with AES-256-GCM, filled in only where they belong." />
+      <Layer art="login" tone="#c8f0d8" title="Your logins and keys" body="Encrypted with AES-256-GCM, filled in only where they belong." />
     </ol>
   );
 }

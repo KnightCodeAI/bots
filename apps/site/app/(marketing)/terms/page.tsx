@@ -46,7 +46,7 @@ const SECTIONS: LegalSection[] = [
       <>
         <p>
           HeyGofer gives you AI helpers (&ldquo;bots&rdquo;) that act on your behalf: they browse the web, use apps you connect,
-          send messages and, if you set it up, make purchases. You decide what they may do through your approval settings,
+          send messages and, when you confirm, buy things on websites. You decide what they may do through your approval settings,
           routines, connected apps and spending limits.
         </p>
         <ul>

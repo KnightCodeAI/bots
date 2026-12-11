@@ -67,13 +67,13 @@ export default function SecurityPage() {
             vault or change a setting.
           </ToneCard>
           <ToneCard tone="sky" art="limits" title="Limits on what it spends">
-            Set a monthly spending limit for your account and per-purchase limits for each bot. Work that would go past a limit
-            stops and tells you.
+            Set a monthly spending limit for computer time and app use. Work that would go past it stops and tells you, and
+            chat keeps working.
           </ToneCard>
         </div>
       </Section>
 
-      <Section id="vault" title="Your passwords never reach the AI." lede="Saved logins and cards live in your vault. When your gofer signs in somewhere, the login is filled in for it, only on the site it belongs to, and the model never sees it.">
+      <Section id="vault" title="Your passwords never reach the AI." lede="Saved logins live in your vault. When your gofer signs in somewhere, the login is filled in for it, only on the site it belongs to, and the model never sees it.">
         <VaultDiagram />
         <p className="mt-6 max-w-2xl text-[15px] leading-relaxed text-ink-soft">
           When you show your gofer how to do a task, anything you type into a password field is never recorded.
@@ -83,15 +83,15 @@ export default function SecurityPage() {
       <Section id="payments">
         <div className="grid items-center gap-12 rounded-[40px] bg-ink px-6 py-12 sm:px-12 lg:grid-cols-2 lg:py-16">
           <div>
-            <h2 className="display text-[clamp(2rem,4.2vw,3.1rem)] leading-[1.02] text-balance text-paper">Payments you approve with your passkey.</h2>
+            <h2 className="display text-[clamp(2rem,4.2vw,3.1rem)] leading-[1.02] text-balance text-paper">Nothing gets bought without you.</h2>
             <p className="mt-4 max-w-md text-[17px] leading-relaxed text-paper/70">
-              In the US, you can link a wallet so your gofer can buy things for you. Every purchase asks you first and is approved
-              with your passkey for that exact merchant, item and amount.
+              Most shops keep a saved card, so one click on &ldquo;Place order&rdquo; buys. Your gofer&rsquo;s browser holds that
+              click until you confirm the purchase, at every approval level.
             </p>
             <ul className="mt-6 space-y-3 text-[16px] text-paper/75">
-              <li>Each bot gets its own limit per purchase and per month.</li>
-              <li>It pays with a single-use card made for that purchase alone.</li>
-              <li>Card numbers never appear in chat, logs or screenshots.</li>
+              <li>A confirmation covers that purchase for ten minutes.</li>
+              <li>It applies even when you let your gofer act without asking.</li>
+              <li>A click it can&rsquo;t identify on a checkout page counts as the last step, so it waits too.</li>
             </ul>
           </div>
           <PaymentMock />
