@@ -1,28 +1,35 @@
-import { ContentPage, Prose } from "@/components/content/content-page";
-import { LEGAL_UPDATED } from "@/content/legal";
+import { LegalPage, type LegalSection } from "@/components/content/legal-page";
 import { SITE } from "@/lib/site";
 import { pageMetadata } from "@/seo/metadata";
 import { PAGES } from "@/seo/pages";
 
 export const metadata = pageMetadata(PAGES.privacy);
 
-export default function PrivacyPage() {
-  const email = <a href={`mailto:${SITE.supportEmail}`}>{SITE.supportEmail}</a>;
-  return (
-    <ContentPage
-      page={PAGES.privacy}
-      heading="Privacy policy"
-      lede="What HeyGofer collects, why, who processes it on our behalf, and how you can see, export or delete it."
-      updated={LEGAL_UPDATED}
-    >
-      <Prose>
-        <h2>Who we are</h2>
+const email = <a href={`mailto:${SITE.supportEmail}`}>{SITE.supportEmail}</a>;
+
+const SUMMARY = [
+  "We collect what’s needed to run your gofer: your account, what you and your bots create, and the apps you connect.",
+  "Your conversations go to the AI provider you connect, under its terms.",
+  "We don’t sell your data, use it for advertising, or train AI models on it.",
+  "Your vault is encrypted, and you can export or delete your data at any time.",
+];
+
+const SECTIONS: LegalSection[] = [
+  {
+    title: "Who we are",
+    body: (
+      <>
         <p>
           HeyGofer (&ldquo;we&rdquo;, &ldquo;us&rdquo;) is run by an independent developer based in India. This policy covers
           heygofer.app, the HeyGofer apps and the service they connect to. Questions about it go to {email}.
         </p>
-
-        <h2>What we collect</h2>
+      </>
+    ),
+  },
+  {
+    title: "What we collect",
+    body: (
+      <>
         <ul>
           <li>
             <strong>Your account:</strong> your name and email address, and which Google or GitHub account you sign in with,
@@ -50,8 +57,13 @@ export default function PrivacyPage() {
           </li>
         </ul>
         <p>This website itself sets no cookies and runs no analytics or advertising trackers.</p>
-
-        <h2>How we use it</h2>
+      </>
+    ),
+  },
+  {
+    title: "How we use it",
+    body: (
+      <>
         <ul>
           <li>To run the service: let your bots do the work you ask for, remember what you told them, and reach you.</li>
           <li>To bill you, apply your spending limits and prevent abuse.</li>
@@ -61,16 +73,26 @@ export default function PrivacyPage() {
         <p>
           We don&rsquo;t sell your data, we don&rsquo;t use it for advertising, and we don&rsquo;t train AI models on it.
         </p>
-
-        <h2>Your AI provider and the apps you connect</h2>
+      </>
+    ),
+  },
+  {
+    title: "Your AI provider and the apps you connect",
+    body: (
+      <>
         <p>
           Your bots run on AI provider accounts that you connect yourself, such as OpenAI, Anthropic or Google. To do their work,
           your conversations and the content your bots handle are sent to the provider you chose, and that provider&rsquo;s own
           terms and privacy policy apply. The same goes for the speech services you connect for voice, and for the apps and chat
           apps you connect (for example Gmail, Slack or Telegram): your bots read and change things there only as you allow.
         </p>
-
-        <h2>Services that process data for us</h2>
+      </>
+    ),
+  },
+  {
+    title: "Services that process data for us",
+    body: (
+      <>
         <p>We use these providers to run HeyGofer. Each one gets only what it needs for its part of the service:</p>
         <ul>
           <li>
@@ -106,16 +128,26 @@ export default function PrivacyPage() {
           These providers may store data outside your country, including in the United States. Where the law requires it, we
           rely on appropriate safeguards for those transfers.
         </p>
-
-        <h2>How long we keep it</h2>
+      </>
+    ),
+  },
+  {
+    title: "How long we keep it",
+    body: (
+      <>
         <p>
           We keep your data while your account is open, so your bots can keep their history and memory. If your plan ends, you
           can still sign in, read your history and export it. When you delete your account, we delete your data from the
           service, except where we must keep some records for longer, such as billing records required by tax law. Drafts that
           your bots prepared and you closed are deleted after 30 days.
         </p>
-
-        <h2>Your rights</h2>
+      </>
+    ),
+  },
+  {
+    title: "Your rights",
+    body: (
+      <>
         <p>
           Depending on where you live, including under India&rsquo;s Digital Personal Data Protection Act and the EU and UK
           GDPR, you can ask to see, correct, export or delete your personal data, withdraw consent, or object to how we use it.
@@ -123,23 +155,50 @@ export default function PrivacyPage() {
           account and we&rsquo;ll respond within the time the law allows. You can also complain to your local data protection
           authority.
         </p>
-
-        <h2>Security</h2>
+      </>
+    ),
+  },
+  {
+    title: "Security",
+    body: (
+      <>
         <p>
           We protect your data with encryption, access limits and the controls described on our <a href="/security">security
           page</a>. No service can promise perfect security, but we will tell you without undue delay if a breach affects your
           data.
         </p>
-
-        <h2>Children</h2>
+      </>
+    ),
+  },
+  {
+    title: "Children",
+    body: (
+      <>
         <p>HeyGofer is not meant for anyone under 18, and we don&rsquo;t knowingly collect data from children.</p>
-
-        <h2>Changes to this policy</h2>
+      </>
+    ),
+  },
+  {
+    title: "Changes to this policy",
+    body: (
+      <>
         <p>
           If we change this policy, we&rsquo;ll update the date at the top. If the change is significant, we&rsquo;ll also tell
           you by email or in the app before it takes effect.
         </p>
-      </Prose>
-    </ContentPage>
+      </>
+    ),
+  },
+];
+
+export default function PrivacyPage() {
+  return (
+    <LegalPage
+      page={PAGES.privacy}
+      heading="Privacy policy"
+      lede="What HeyGofer collects, why, who processes it on our behalf, and how you can see, export or delete it."
+      summary={SUMMARY}
+      sections={SECTIONS}
+    />
   );
 }

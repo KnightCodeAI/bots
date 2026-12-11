@@ -191,6 +191,10 @@ body::before {
   color: var(--color-ink);
 }
 
+.prose section > * + * {
+  margin-top: 1.1em;
+}
+
 .prose h2 + *,
 .prose h3 + * {
   margin-top: 0.6em;
@@ -237,4 +241,22 @@ body::before {
   border-radius: 4px;
   outline: 3px solid var(--color-ink);
   outline-offset: 2px;
+}
+
+html {
+  scroll-padding-top: 5.5rem;
+}
+
+.menu-sheet {
+  inset: 4.5rem 1rem auto auto;
+  margin: 0;
+}
+
+.menu-sheet::backdrop {
+  background: rgb(27 27 24 / 0.18);
+}
+
+.dot-grid {
+  background-image: radial-gradient(rgb(27 27 24 / 0.13) 1px, transparent 1.4px);
+  background-size: 22px 22px;
 }

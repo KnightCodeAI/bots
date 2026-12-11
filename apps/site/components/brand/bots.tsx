@@ -1,20 +1,10 @@
 "use client";
 
 import { type AvatarState, BotAvatarView } from "@bots/ui/avatar";
-import type { AvatarColorName, AvatarShape } from "@bots/protocol";
+import { BOTS, type SiteBot } from "@/components/brand/crew";
 import { avatarColors, userBubbleColors } from "@bots/ui/tokens";
 
-export type SiteBot = { name: string; role?: string; shape: AvatarShape; color: AvatarColorName; manager?: boolean };
-
-export const BOTS = {
-  gofer: { name: "Gofer", role: "Chief of Staff", shape: "shield", color: "green", manager: true },
-  inbox: { name: "Inbox", role: "Triages email and drafts replies", shape: "cloud", color: "orange" },
-  reviewer: { name: "Reviewer", role: "Reviews pull requests", shape: "hex", color: "blue" },
-  researcher: { name: "Researcher", role: "Finds sources and compares options", shape: "gem", color: "violet" },
-  designer: { name: "Designer", role: "Makes banners, decks and videos", shape: "star", color: "yellow" },
-  social: { name: "Social", role: "Plans and schedules posts", shape: "flower", color: "magenta" },
-  analyst: { name: "Analyst", role: "Tracks your metrics", shape: "pebble", color: "cyan" },
-} satisfies Record<string, SiteBot>;
+export { BOTS, type SiteBot };
 
 export const inkOf = (bot: SiteBot) => avatarColors.light[bot.color];
 export const bubbleOf = (bot: SiteBot) => {

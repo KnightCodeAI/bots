@@ -11,12 +11,14 @@ export function ContentPage({
   heading,
   lede,
   updated,
+  centered,
   children,
 }: {
   page: PageSeo;
   heading: string;
   lede?: ReactNode;
   updated?: string;
+  centered?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -31,7 +33,7 @@ export function ContentPage({
       />
       <article className="mx-auto max-w-6xl">
         <nav aria-label="Breadcrumb">
-          <ol className="flex items-center gap-2 text-sm text-ink-mute">
+          <ol className={`flex items-center gap-2 text-sm text-ink-mute ${centered ? "justify-center" : ""}`}>
             <li>
               <a href="/" className="rounded hover:text-ink focus-visible:outline-[3px] focus-visible:outline-ink">
                 Home
@@ -43,10 +45,10 @@ export function ContentPage({
             </li>
           </ol>
         </nav>
-        <h1 className="display mt-6 max-w-4xl text-[clamp(2.4rem,6vw,4.25rem)] leading-[1.02] text-balance text-ink">{heading}</h1>
-        {lede && <p className="mt-5 max-w-2xl text-lg leading-relaxed text-pretty text-ink-soft">{lede}</p>}
+        <h1 className={`display mt-6 max-w-4xl text-[clamp(2.4rem,6vw,4.25rem)] leading-[1.02] text-balance text-ink ${centered ? "mx-auto text-center" : ""}`}>{heading}</h1>
+        {lede && <p className={`mt-5 max-w-2xl text-lg leading-relaxed text-pretty text-ink-soft ${centered ? "mx-auto text-center" : ""}`}>{lede}</p>}
         {updated && (
-          <p className="mt-4 text-sm text-ink-mute">
+          <p className={`mt-4 text-sm text-ink-mute ${centered ? "text-center" : ""}`}>
             Last updated <time dateTime={updated}>{formatDate(updated)}</time>
           </p>
         )}

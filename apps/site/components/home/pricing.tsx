@@ -34,32 +34,7 @@ export function Pricing() {
 export function PlanCards({ className }: { className?: string }) {
   return (
     <div className={`grid gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] ${className ?? ""}`}>
-      <article className="rounded-[32px] bg-white p-7 shadow-[0_0_0_1px_rgb(27_27_24/0.06),0_32px_64px_-32px_rgb(27_27_24/0.35)] sm:p-10">
-        <div className="text-ink">
-          <Wordmark mark={30} className="text-xl" />
-        </div>
-        <p className="mt-8 flex items-baseline gap-2 text-ink">
-          <span className="display text-[clamp(4.5rem,11vw,7rem)] leading-[0.85] tabular-nums">${PLAN.price}</span>
-          <span className="text-lg text-ink-soft">a month</span>
-        </p>
-        <dl className="mt-9 grid gap-x-8 sm:grid-cols-2">
-          {INCLUDED.map(([lead, rest]) => (
-            <div key={lead} className="border-t border-ink/10 py-4">
-              <dt className="text-[17px] font-semibold text-ink">{lead}</dt>
-              <dd className="text-[15px] text-ink-soft">{rest}</dd>
-            </div>
-          ))}
-        </dl>
-        <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
-          <a
-            href={APP_URL}
-            className="sticker-edge inline-flex min-h-12 items-center rounded-full bg-marker px-7 text-[17px] font-semibold whitespace-nowrap text-ink transition-[rotate,scale] duration-200 hover:-rotate-2 active:scale-[0.98] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink"
-          >
-            Get your gofer
-          </a>
-          <span className="text-sm text-ink-mute">{PLAN.trialDays}-day free trial with {PLAN.trialHours} computer hours</span>
-        </div>
-      </article>
+      <PlanCard />
 
       <div className="grid gap-4">
         <article className="flex flex-col rounded-[32px] bg-[#e4dbff] p-7 sm:p-9">
@@ -80,5 +55,36 @@ export function PlanCards({ className }: { className?: string }) {
         </article>
       </div>
     </div>
+  );
+}
+
+export function PlanCard({ className }: { className?: string }) {
+  return (
+    <article className={`rounded-[32px] bg-white p-7 shadow-[0_0_0_1px_rgb(27_27_24/0.06),0_32px_64px_-32px_rgb(27_27_24/0.35)] sm:p-10 ${className ?? ""}`}>
+      <div className="text-ink">
+        <Wordmark mark={30} className="text-xl" />
+      </div>
+      <p className="mt-8 flex items-baseline gap-2 text-ink">
+        <span className="display text-[clamp(4.5rem,11vw,7rem)] leading-[0.85] tabular-nums">${PLAN.price}</span>
+        <span className="text-lg text-ink-soft">a month</span>
+      </p>
+      <dl className="mt-9 grid gap-x-8 sm:grid-cols-2">
+        {INCLUDED.map(([lead, rest]) => (
+          <div key={lead} className="border-t border-ink/10 py-4">
+            <dt className="text-[17px] font-semibold text-ink">{lead}</dt>
+            <dd className="text-[15px] text-ink-soft">{rest}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
+        <a
+          href={APP_URL}
+          className="sticker-edge inline-flex min-h-12 items-center rounded-full bg-marker px-7 text-[17px] font-semibold whitespace-nowrap text-ink transition-[rotate,scale] duration-200 hover:-rotate-2 active:scale-[0.98] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink"
+        >
+          Get your gofer
+        </a>
+        <span className="text-sm text-ink-mute">{PLAN.trialDays}-day free trial with {PLAN.trialHours} computer hours</span>
+      </div>
+    </article>
   );
 }

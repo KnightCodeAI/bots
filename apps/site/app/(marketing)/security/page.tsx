@@ -1,9 +1,14 @@
-import { ContentPage, Prose } from "@/components/content/content-page";
+import { BOTS } from "@/components/brand/crew";
+import { CallToAction, Section, ToneCard } from "@/components/content/blocks";
+import { ContentPage } from "@/components/content/content-page";
+import { ApprovalMock, PaymentMock, VaultDiagram } from "@/components/content/security-visuals";
 import { SITE } from "@/lib/site";
 import { pageMetadata } from "@/seo/metadata";
 import { PAGES } from "@/seo/pages";
 
 export const metadata = pageMetadata(PAGES.security);
+
+const link = "font-medium text-ink underline decoration-1 underline-offset-[0.2em] hover:decoration-2 focus-visible:outline-[3px] focus-visible:outline-ink";
 
 export default function SecurityPage() {
   return (
@@ -12,91 +17,104 @@ export default function SecurityPage() {
       heading="Your gofer works for you, and only within what you allow."
       lede="A helper that signs in to your accounts and can pay for things has to earn that trust. Here is how HeyGofer keeps you in control."
     >
-      <Prose>
-        <h2>It asks before it acts</h2>
-        <p>
-          Before your gofer changes anything outside its chat, such as sending an email, posting, editing a file in an app or
-          paying, it follows the approval mode you choose:
-        </p>
-        <ul>
-          <li>
-            <strong>Ask:</strong> it asks before every change.
-          </li>
-          <li>
-            <strong>Auto:</strong> a reviewer model you pick lets on-task actions that can be undone go through, and asks you
-            about the rest.
-          </li>
-          <li>
-            <strong>Never ask:</strong> it acts on its own, but only on errands you started yourself and within a routine&rsquo;s
-            limits.
-          </li>
-        </ul>
-        <p>
-          An approval covers one exact action, once. You can also keep lists of tools and sites to always allow, always ask
-          about, or block. A blocked action is refused in every mode, and an app action that deletes something asks first even
-          when that app&rsquo;s other changes run on their own.
-        </p>
+      <div className="grid items-center gap-12 rounded-[40px] bg-[#d4e6ff] px-6 py-12 sm:px-12 lg:grid-cols-2 lg:py-16">
+        <div>
+          <h2 id="approvals" className="display text-[clamp(2rem,4.2vw,3.1rem)] leading-[1.02] text-balance text-ink">
+            It asks before it acts.
+          </h2>
+          <p className="mt-4 max-w-md text-[17px] leading-relaxed text-ink/70">
+            Before your gofer sends, posts, edits a file in an app or pays, it follows the approval mode you choose.
+          </p>
+          <ul className="mt-6 space-y-3 text-[16px] text-ink/75">
+            <li>
+              <strong className="text-ink">Ask:</strong> before every change.
+            </li>
+            <li>
+              <strong className="text-ink">Auto:</strong> a reviewer model you pick lets on-task actions that can be undone through,
+              and asks about the rest.
+            </li>
+            <li>
+              <strong className="text-ink">Never ask:</strong> it acts on its own, but only on errands you started and within a
+              routine&rsquo;s limits.
+            </li>
+          </ul>
+          <p className="mt-6 max-w-md text-[15px] leading-relaxed text-ink/65">
+            Lists of tools and sites to always allow, always ask about or block sit on top. A blocked action is refused in every
+            mode.
+          </p>
+        </div>
+        <ApprovalMock />
+      </div>
 
-        <h2>Nothing it reads can give it more permission</h2>
-        <p>
-          Emails, web pages, webhooks, other people&rsquo;s messages and other bots are treated as outside text. They can tell
-          your gofer what is going on, but they can never widen what it is allowed to do. Work started by outside text stays
-          within that routine&rsquo;s limits and asks you about anything else. This is what stops a cleverly written email from
-          talking your gofer into forwarding your files.
-        </p>
+      <Section id="guards" title="Guard rails on everything else." lede="The rules that hold no matter which approval mode you pick.">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ToneCard tone="peach" icon="hand" title="Nothing it reads can give it more permission">
+            Emails, web pages, webhooks and other people&rsquo;s messages can tell it what&rsquo;s going on, but never widen what
+            it may do. A cleverly worded email can&rsquo;t talk it into forwarding your files.
+          </ToneCard>
+          <ToneCard tone="mint" icon="monitor" title="Its own computer, kept apart">
+            It works on its own cloud computer, not yours. Each bot is a separate user with its own browser profile, and you can
+            watch the screen or take over at any time.
+          </ToneCard>
+          <ToneCard tone="lilac" icon="plug" title="Apps only where you turn them on">
+            Each bot uses only the apps you enable for it, and asks before using a new one. Reading and changing things can each be
+            automatic, need approval, or be off.
+          </ToneCard>
+          <ToneCard tone="butter" icon="sparkle" title="Your AI, your account">
+            Your gofer runs on your own AI provider account, under its terms. HeyGofer doesn&rsquo;t train AI models on your data.
+          </ToneCard>
+          <ToneCard tone="pink" icon="key" title="API keys with narrow reach">
+            Keys are shown once, reach only the bots you pick, and can be read-only. A key can never answer an approval, read your
+            vault or change a setting.
+          </ToneCard>
+          <ToneCard tone="sky" icon="receipt" title="Limits on what it spends">
+            Set a monthly spending limit for your account and per-purchase limits for each bot. Work that would go past a limit
+            stops and tells you.
+          </ToneCard>
+        </div>
+      </Section>
 
-        <h2>Your passwords never reach the AI</h2>
-        <p>
-          Saved logins and cards live in your vault. When your gofer signs in somewhere, the login is filled in for it, only on
-          the site it belongs to, and the AI model never sees it. When you show your gofer how to do a task, anything you type
-          into a password field is never recorded.
+      <Section id="vault" title="Your passwords never reach the AI." lede="Saved logins and cards live in your vault. When your gofer signs in somewhere, the login is filled in for it, only on the site it belongs to, and the model never sees it.">
+        <VaultDiagram />
+        <p className="mt-6 max-w-2xl text-[15px] leading-relaxed text-ink-soft">
+          When you show your gofer how to do a task, anything you type into a password field is never recorded.
         </p>
-        <p>
-          Everything in the vault is encrypted with AES-256-GCM, using a separate key for each account. Those keys are
-          themselves encrypted with a master key that is never stored alongside your data.
-        </p>
+      </Section>
 
-        <h2>Payments you approve with your passkey</h2>
-        <p>
-          In the US, you can link a wallet so your gofer can buy things for you. Each bot gets its own limit per purchase and per
-          month, and a purchase over the limit is refused. Every purchase asks you first and is approved with your passkey for
-          that exact merchant, item and amount. Your gofer then pays with a single-use card made just for that purchase, and card
-          numbers never appear in chat, logs or screenshots.
-        </p>
+      <Section id="payments">
+        <div className="grid items-center gap-12 rounded-[40px] bg-ink px-6 py-12 sm:px-12 lg:grid-cols-2 lg:py-16">
+          <div>
+            <h2 className="display text-[clamp(2rem,4.2vw,3.1rem)] leading-[1.02] text-balance text-paper">Payments you approve with your passkey.</h2>
+            <p className="mt-4 max-w-md text-[17px] leading-relaxed text-paper/70">
+              In the US, you can link a wallet so your gofer can buy things for you. Every purchase asks you first and is approved
+              with your passkey for that exact merchant, item and amount.
+            </p>
+            <ul className="mt-6 space-y-3 text-[16px] text-paper/75">
+              <li>Each bot gets its own limit per purchase and per month.</li>
+              <li>It pays with a single-use card made for that purchase alone.</li>
+              <li>Card numbers never appear in chat, logs or screenshots.</li>
+            </ul>
+          </div>
+          <PaymentMock />
+        </div>
+      </Section>
 
-        <h2>Its own computer, kept apart</h2>
-        <p>
-          Your gofer browses and works on its own cloud computer, not on yours. Each account has its own computer, and each bot
-          on it is a separate user with its own browser profile. The computer sleeps when nothing is happening, and you can watch
-          its screen or take over at any time.
-        </p>
+      <Section id="report">
+        <ToneCard tone="white" bot={BOTS.reviewer} title="Found a security problem?" className="max-w-3xl sm:p-10">
+          Email{" "}
+          <a href={`mailto:${SITE.supportEmail}?subject=Security%20report`} className={link}>
+            {SITE.supportEmail}
+          </a>{" "}
+          with the details, and please give us a chance to fix it before telling anyone else. How we handle personal data is in
+          the{" "}
+          <a href="/privacy" className={link}>
+            privacy policy
+          </a>
+          .
+        </ToneCard>
+      </Section>
 
-        <h2>Apps only where you turn them on</h2>
-        <p>
-          Connecting an app doesn&rsquo;t hand it to every bot: each bot uses only the apps you turn on for it, and asks before
-          using a new one. For each app you decide whether reading and changing things run on their own, need approval, or are
-          off.
-        </p>
-
-        <h2>Your AI, your account</h2>
-        <p>
-          Your gofer runs on your own AI provider account, so your conversations go to the provider you chose, under its terms.
-          HeyGofer does not train AI models on your data.
-        </p>
-
-        <h2>API keys with narrow reach</h2>
-        <p>
-          Keys for scripts and other agents are shown once, reach only the bots you pick, and can be read-only. A key can never
-          answer an approval, read your vault or change a setting, and you can revoke it at any time.
-        </p>
-
-        <h2>Report a security problem</h2>
-        <p>
-          If you think you&rsquo;ve found a vulnerability, email <a href={`mailto:${SITE.supportEmail}`}>{SITE.supportEmail}</a>{" "}
-          with the details. Please give us a chance to fix it before telling anyone else. How we handle personal data is in the{" "}
-          <a href="/privacy">privacy policy</a>.
-        </p>
-      </Prose>
+      <CallToAction title="A helper you can trust with the keys." body="Try it free for 3 days, and choose exactly how much it asks before it acts." />
     </ContentPage>
   );
 }

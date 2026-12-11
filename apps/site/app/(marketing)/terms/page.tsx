@@ -1,5 +1,4 @@
-import { ContentPage, Prose } from "@/components/content/content-page";
-import { LEGAL_UPDATED } from "@/content/legal";
+import { LegalPage, type LegalSection } from "@/components/content/legal-page";
 import { PLAN } from "@/content/pricing";
 import { SITE } from "@/lib/site";
 import { pageMetadata } from "@/seo/metadata";
@@ -7,30 +6,44 @@ import { PAGES } from "@/seo/pages";
 
 export const metadata = pageMetadata(PAGES.terms);
 
-export default function TermsPage() {
-  const email = <a href={`mailto:${SITE.supportEmail}`}>{SITE.supportEmail}</a>;
-  return (
-    <ContentPage
-      page={PAGES.terms}
-      heading="Terms of service"
-      lede="The agreement between you and HeyGofer when you use the service. Please read it: by creating an account, you accept it."
-      updated={LEGAL_UPDATED}
-    >
-      <Prose>
-        <h2>1. Who we are</h2>
+const email = <a href={`mailto:${SITE.supportEmail}`}>{SITE.supportEmail}</a>;
+
+const SUMMARY = [
+  "You must be 18 or older, and you’re responsible for what your bots do within the permissions you set.",
+  "You own your content. We use it only to run the service for you.",
+  `The plan is $${PLAN.price} a month after a ${PLAN.trialDays}-day free trial, and you can cancel any time.`,
+  "Don’t use HeyGofer for anything illegal, abusive or harmful.",
+  "These terms are governed by the laws of India.",
+];
+
+const SECTIONS: LegalSection[] = [
+  {
+    title: "1. Who we are",
+    body: (
+      <>
         <p>
           HeyGofer (&ldquo;we&rdquo;, &ldquo;us&rdquo;) is run by an independent developer based in India. These terms cover
           heygofer.app, the HeyGofer apps and the service behind them (&ldquo;the service&rdquo;). You can reach us at {email}.
         </p>
-
-        <h2>2. Your account</h2>
+      </>
+    ),
+  },
+  {
+    title: "2. Your account",
+    body: (
+      <>
         <ul>
           <li>You must be at least 18 years old and able to enter into a binding contract.</li>
           <li>Give accurate sign-up details, keep your sign-in secure, and tell us if you think someone else has used it.</li>
           <li>You are responsible for everything done through your account, including by your bots and your API keys.</li>
         </ul>
-
-        <h2>3. What your gofer does for you</h2>
+      </>
+    ),
+  },
+  {
+    title: "3. What your gofer does for you",
+    body: (
+      <>
         <p>
           HeyGofer gives you AI helpers (&ldquo;bots&rdquo;) that act on your behalf: they browse the web, use apps you connect,
           send messages and, if you set it up, make purchases. You decide what they may do through your approval settings,
@@ -51,14 +64,24 @@ export default function TermsPage() {
             services&rsquo; own terms apply to you, and you are responsible for following them.
           </li>
         </ul>
-
-        <h2>4. Your AI provider account</h2>
+      </>
+    ),
+  },
+  {
+    title: "4. Your AI provider account",
+    body: (
+      <>
         <p>
           Your bots run on AI provider accounts that you connect. The provider bills you directly for model use, and we are not
           responsible for its charges, availability or terms.
         </p>
-
-        <h2>5. Acceptable use</h2>
+      </>
+    ),
+  },
+  {
+    title: "5. Acceptable use",
+    body: (
+      <>
         <p>Don&rsquo;t use HeyGofer, or let your bots be used, to:</p>
         <ul>
           <li>break the law or anyone&rsquo;s rights, including privacy and intellectual property rights;</li>
@@ -72,15 +95,25 @@ export default function TermsPage() {
           We may suspend or close accounts that break these rules, and we&rsquo;ll tell you why unless the law or safety
           prevents it.
         </p>
-
-        <h2>6. Your content</h2>
+      </>
+    ),
+  },
+  {
+    title: "6. Your content",
+    body: (
+      <>
         <p>
           You own what you put into HeyGofer and what your bots make for you. You give us permission to store, process and
           transmit it only as needed to run the service for you. We don&rsquo;t train AI models on it. How we handle personal
           data is in the <a href="/privacy">privacy policy</a>.
         </p>
-
-        <h2>7. Plans, credits and payment</h2>
+      </>
+    ),
+  },
+  {
+    title: "7. Plans, credits and payment",
+    body: (
+      <>
         <ul>
           <li>
             The plan costs ${PLAN.price} a month, after a {PLAN.trialDays}-day free trial. It renews every month until you
@@ -103,29 +136,49 @@ export default function TermsPage() {
             these terms.
           </li>
         </ul>
-
-        <h2>8. Changes to the service</h2>
+      </>
+    ),
+  },
+  {
+    title: "8. Changes to the service",
+    body: (
+      <>
         <p>
           HeyGofer is a young product and will change. We may add, change or remove features. If we remove something you rely
           on in a way that matters, we&rsquo;ll try to give you notice. We aim to keep the service available but don&rsquo;t
           promise it will always be uninterrupted or free of errors.
         </p>
-
-        <h2>9. Ending your account</h2>
+      </>
+    ),
+  },
+  {
+    title: "9. Ending your account",
+    body: (
+      <>
         <p>
           You can stop using HeyGofer and delete your account at any time. We may suspend or end your access if you break these
           terms, if your payment fails, or if we stop offering the service; where we can, we&rsquo;ll give you notice and a
           chance to export your data first.
         </p>
-
-        <h2>10. Disclaimers</h2>
+      </>
+    ),
+  },
+  {
+    title: "10. Disclaimers",
+    body: (
+      <>
         <p>
           The service is provided &ldquo;as is&rdquo; and &ldquo;as available&rdquo;. To the extent the law allows, we make no
           promises beyond those in these terms, including about the accuracy of what your bots produce or the results of actions
           they take.
         </p>
-
-        <h2>11. Limit of liability</h2>
+      </>
+    ),
+  },
+  {
+    title: "11. Limit of liability",
+    body: (
+      <>
         <p>
           To the extent the law allows, we aren&rsquo;t liable for indirect or consequential losses, such as lost profits, lost
           data or lost opportunities, or for losses caused by your bots acting within permissions you set or approved. Our total
@@ -133,20 +186,42 @@ export default function TermsPage() {
           terms limits liability that can&rsquo;t be limited by law, and nothing takes away rights you have as a consumer where
           you live.
         </p>
-
-        <h2>12. Changes to these terms</h2>
+      </>
+    ),
+  },
+  {
+    title: "12. Changes to these terms",
+    body: (
+      <>
         <p>
           We may update these terms. If a change is significant, we&rsquo;ll tell you by email or in the app before it takes
           effect. If you keep using HeyGofer after that, the new terms apply; if you don&rsquo;t agree, you can cancel and delete
           your account.
         </p>
-
-        <h2>13. Law and disputes</h2>
+      </>
+    ),
+  },
+  {
+    title: "13. Law and disputes",
+    body: (
+      <>
         <p>
           These terms are governed by the laws of India. If you have a problem, please email us first at {email}; most things
           can be sorted out that way.
         </p>
-      </Prose>
-    </ContentPage>
+      </>
+    ),
+  },
+];
+
+export default function TermsPage() {
+  return (
+    <LegalPage
+      page={PAGES.terms}
+      heading="Terms of service"
+      lede="The agreement between you and HeyGofer when you use the service. Please read it: by creating an account, you accept it."
+      summary={SUMMARY}
+      sections={SECTIONS}
+    />
   );
 }
