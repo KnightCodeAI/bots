@@ -7,7 +7,7 @@ const syncing = new Map<string, { again: boolean; done: Promise<boolean> }>();
 export function syncAccountAppTriggers(
 	config: ConnectorsConfig,
 	accountId: string,
-	connections: () => Promise<Record<string, Connection>>,
+	connections: (sql: Sql) => Promise<Record<string, Connection>>,
 ): Promise<boolean> {
 	const running = syncing.get(accountId);
 	if (running) {
@@ -20,12 +20,9 @@ export function syncAccountAppTriggers(
 			let ok: boolean;
 			do {
 				entry.again = false;
-				ok = await config.database
-					.system("app triggers: reconcile", async (sql) => {
-						await sql.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`app-triggers:${accountId}`]);
-						return reconcileAppTriggers(config, accountId, connections);
-					})
-					.catch((error: unknown) => (console.error("app triggers", error), false));
+				ok = await reconcileAppTriggers(config, accountId, connections).catch(
+					(error: unknown) => (console.error("app triggers", error), false),
+				);
 			} while (entry.again);
 			if (!ok) await config.retryAppTriggers?.(accountId);
 			return ok;
@@ -40,29 +37,37 @@ export function syncAccountAppTriggers(
 async function reconcileAppTriggers(
 	config: ConnectorsConfig,
 	accountId: string,
-	connections: () => Promise<Record<string, Connection>>,
+	connections: (sql: Sql) => Promise<Record<string, Connection>>,
 ): Promise<boolean> {
 	const provider = config.integration;
 	if (!provider || (await config.database.system("app triggers: deleted?", (sql) => isDeleted(sql, accountId))))
 		return true;
-	const prefix = `${accountId}:`;
-	const { wanted, held } = await config.database.account(accountId, async (sql) => {
-		const { rows } = await sql.query<{ route_key: string }>(
-			"SELECT DISTINCT route_key FROM routine_triggers WHERE kind = 'composio'",
-		);
-		return {
-			wanted: new Set(
-				rows.flatMap((row) =>
-					row.route_key.startsWith(prefix) && row.route_key.slice(prefix.length).includes(":")
-						? [row.route_key.slice(prefix.length)]
-						: [],
-				),
-			),
-			held: await latestIntegrationAccounts(sql),
-		};
+	return config.database.account(accountId, async (sql) => {
+		await sql.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`app-triggers:${accountId}`]);
+		return reconcileLocked(sql, provider, accountId, connections);
 	});
+}
+
+async function reconcileLocked(
+	sql: Sql,
+	provider: NonNullable<ConnectorsConfig["integration"]>,
+	accountId: string,
+	connections: (sql: Sql) => Promise<Record<string, Connection>>,
+): Promise<boolean> {
+	const prefix = `${accountId}:`;
+	const { rows } = await sql.query<{ route_key: string }>(
+		"SELECT DISTINCT route_key FROM routine_triggers WHERE kind = 'composio'",
+	);
+	const wanted = new Set(
+		rows.flatMap((row) =>
+			row.route_key.startsWith(prefix) && row.route_key.slice(prefix.length).includes(":")
+				? [row.route_key.slice(prefix.length)]
+				: [],
+		),
+	);
+	const held = await latestIntegrationAccounts(sql);
 	if (wanted.size === 0 && held.length === 0) return true;
-	const connected = await connections();
+	const connected = await connections(sql);
 	const accounts = held.filter((row) => connected[row.app_id]?.status === "connected");
 	const appOf = new Map(accounts.map((row) => [row.connected_account_id, row.app_id.toLowerCase()]));
 	let ok = true;

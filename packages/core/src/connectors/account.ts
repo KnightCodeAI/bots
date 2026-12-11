@@ -812,7 +812,9 @@ export class AccountConnectors {
 	}
 
 	syncAppTriggers(): Promise<boolean> {
-		return syncAccountAppTriggers(this.#config, this.#accountId, () => this.connections());
+		return syncAccountAppTriggers(this.#config, this.#accountId, (sql) =>
+			readDoc(sql, this.#accountId, CONNECTIONS, () => ({}) as Record<string, Connection>),
+		);
 	}
 
 	async appSignInExpired(appId: string, connectedAccountId: string): Promise<boolean> {

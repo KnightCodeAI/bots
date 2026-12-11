@@ -1,7 +1,7 @@
 import type { ConnectorsConfig } from "@bots/core/connectors";
 import { scopedDatabase } from "@bots/db";
 import { createTestDatabase, type TestDatabase, testServerUrl } from "@bots/db/testing";
-import type { Database, IntegrationProvider, IntegrationTriggerInstance, Sql } from "@bots/ports";
+import type { Database, IntegrationProvider, IntegrationTriggerInstance, Sql, SqlValue } from "@bots/ports";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -51,20 +51,21 @@ describe.skipIf(!testServerUrl)("app trigger reconciles across processes", () =>
 				return instances.delete(id);
 			},
 		} as unknown as IntegrationProvider;
-		const accountSql: Sql = {
-			async query<T extends object>(text: string) {
+		const accountSql = (real: Sql): Sql => ({
+			async query<T extends object>(text: string, params?: readonly SqlValue[]) {
+				if (text.includes("pg_advisory")) return real.query<T>(text, params);
 				if (text.includes("routine_triggers"))
 					return { rows: wanted.map((route_key) => ({ route_key })) as T[], rowCount: wanted.length };
 				return { rows: [{ connected_account_id: "ca_1", app_id: "gmail" }] as T[], rowCount: 1 };
 			},
-		};
+		});
 		const processConfig = (): ConnectorsConfig => {
 			const pool = new pg.Pool({ connectionString: database.runtimeUrl, max: 4 });
 			pools.push(pool);
 			const real = scopedDatabase(pool);
 			const db: Database = {
 				system: (label, work) => real.system(label, work),
-				account: (_id, work) => work(accountSql),
+				account: (_id, work) => real.system("account", (sql) => work(accountSql(sql))),
 			};
 			return { database: db, integration: provider } as unknown as ConnectorsConfig;
 		};
