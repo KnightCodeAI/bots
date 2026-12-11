@@ -13,8 +13,8 @@ import { emulatorBindings, stopEmulators } from "./support/emulators.ts";
 import { FAKE_MODELS, startFakeModelServer } from "./support/fake-model-server.ts";
 
 export const WEB_ORIGIN = "http://localhost:5190";
-export const WORKER_PORT = Number(process.env.E2E_WORKER_PORT ?? 8799);
-export const WORKER_URL = `http://127.0.0.1:${WORKER_PORT}`;
+export const API_PORT = Number(process.env.E2E_API_PORT ?? 8799);
+export const API_URL = `http://127.0.0.1:${API_PORT}`;
 
 const app = fileURLToPath(new URL("..", import.meta.url));
 const repo = fileURLToPath(new URL("../../..", import.meta.url));
@@ -41,7 +41,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
 						private_key: appKey,
 						permissions: { pull_requests: "write", issues: "write", contents: "read" },
 						events: ["pull_request", "issue_comment"],
-						webhook_url: `${WORKER_URL}/hooks/github`,
+						webhook_url: `${API_URL}/hooks/github`,
 						webhook_secret: githubWebhookSecret,
 						installations: [{ installation_id: 7701, account: "ada-test", repository_selection: "all" }],
 					},
@@ -106,8 +106,8 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
 		...bindings,
 		DATABASE_URL: database.runtimeUrl,
 		DATABASE_MIGRATION_URL: database.ownerUrl,
-		PORT: String(WORKER_PORT),
-		WORKER_HEALTH_PORT: String(WORKER_PORT - 1),
+		PORT: String(API_PORT),
+		WORKER_HEALTH_PORT: String(API_PORT - 1),
 		EMULATE_GITHUB_URL: github.url,
 		APP_ORIGIN: WEB_ORIGIN,
 		SESSION_SECRET: "e2e-session-secret",
@@ -156,7 +156,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
 		children[role] = child;
 		child.stdout?.on("data", keep);
 		child.stderr?.on("data", keep);
-		if (role === "api") writeFileSync(`${state}/worker.pid`, String(child.pid ?? ""));
+		if (role === "api") writeFileSync(`${state}/api.pid`, String(child.pid ?? ""));
 		child.on("exit", () => {
 			if (stopping) return;
 			appendFileSync(logFile, `\n[e2e] bots-${role} exited; starting it again\n`);
@@ -167,7 +167,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
 	start("worker");
 	const deadline = Date.now() + 120_000;
 	for (;;) {
-		const ready = await fetch(`${WORKER_URL}/api/account`).then(
+		const ready = await fetch(`${API_URL}/api/account`).then(
 			(response) => response.status === 401,
 			() => false,
 		);
@@ -180,8 +180,8 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
 	process.env.E2E_SLACK_URL = slack.url;
 	process.env.E2E_GITHUB_WEBHOOK_SECRET = githubWebhookSecret;
 	process.env.E2E_SLACK_SIGNING_SECRET = slackSigningSecret;
-	process.env.E2E_WORKER_PID_FILE = `${state}/worker.pid`;
-	process.env.E2E_WORKER_URL = WORKER_URL;
+	process.env.E2E_API_PID_FILE = `${state}/api.pid`;
+	process.env.E2E_API_URL = API_URL;
 	process.env.E2E_TELEGRAM_URL = bindings.TELEGRAM_API_URL;
 	process.env.E2E_COMPOSIO_URL = bindings.COMPOSIO_BASE_URL;
 	process.env.E2E_COMPOSIO_KEY = bindings.COMPOSIO_API_KEY;

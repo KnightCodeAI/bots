@@ -70,11 +70,20 @@ describe("thread socket", () => {
 });
 
 describe("transcript pinning", () => {
-	it("follows new entries only when the reader was at the bottom of what was there before", () => {
-		expect(stayPinned(1000, 600, 400)).toBe(true);
-		expect(stayPinned(1000, 570, 400)).toBe(true);
-		expect(stayPinned(1000, 0, 400)).toBe(false);
-		expect(stayPinned(300, 0, 400)).toBe(true);
+	it("keeps following, or not, while the reader has not scrolled", () => {
+		expect(stayPinned({ pinned: true, top: 600, height: 1000 }, 600, 400)).toBe(true);
+		expect(stayPinned({ pinned: false, top: 200, height: 1000 }, 200, 400)).toBe(false);
+	});
+
+	it("stops following once the reader scrolled up, even before the scroll event arrives", () => {
+		expect(stayPinned({ pinned: true, top: 600, height: 1000 }, 0, 400)).toBe(false);
+		expect(stayPinned({ pinned: true, top: 0, height: 300 }, 0, 400)).toBe(true);
+		expect(stayPinned({ pinned: true, top: 260, height: 400 }, 0, 400)).toBe(false);
+	});
+
+	it("follows again when the reader scrolled down to the bottom of what was there before", () => {
+		expect(stayPinned({ pinned: false, top: 0, height: 1000 }, 570, 400)).toBe(true);
+		expect(stayPinned({ pinned: false, top: 0, height: 1000 }, 300, 400)).toBe(false);
 	});
 });
 

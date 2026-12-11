@@ -10,6 +10,7 @@ import { type FakeSeed, defaultSeed } from "./seed.ts";
 import type { FakeClock } from "./stream.ts";
 import { FakeHttpError, type Handlers } from "./support.ts";
 
+export { passesUnderEveryone } from "./group-turns.ts";
 export { defaultSeed, type FakeSeed, seedFrom } from "./seed.ts";
 export { FAKE_EPOCH, type FakeClock, manualClock, realtimeClock, WORD_MS } from "./stream.ts";
 

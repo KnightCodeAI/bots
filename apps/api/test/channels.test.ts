@@ -9,7 +9,7 @@ import { testServerUrl } from "@bots/db/testing";
 import type { Approval, Bot, Channels } from "@bots/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, type Browser, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";
-import { startTelegram, TELEGRAM_TEST_SECRET, TELEGRAM_TEST_TOKEN } from "./support/telegram-emulator.ts";
+import { PHOTO_REFUSING_CHAT, startTelegram, TELEGRAM_TEST_SECRET, TELEGRAM_TEST_TOKEN } from "./support/telegram-emulator.ts";
 
 const SLACK_SECRET = "test-slack-signing-secret";
 const MAIL_SECRET = "test-inbound-mail-secret";
@@ -468,9 +468,9 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		expect(photo!.bytes).toBeGreaterThan(2_000);
 		const second = (await (await client.post("/api/bots", { name: "Charter Two" })).json()) as Bot;
 		await answering("Charter Two", [chart]);
-		await setLink(accountId, second.id, "telegram", "9999");
-		await postTelegramUpdate(other, 9999, "chart please");
-		await expect.poll(async () => (await telegramSent(9999)).map((message) => message.text), { timeout: 30_000 }).toEqual(["Sales\nJan: 3\nFeb: 5"]);
+		await setLink(accountId, second.id, "telegram", String(PHOTO_REFUSING_CHAT));
+		await postTelegramUpdate(other, PHOTO_REFUSING_CHAT, "chart please");
+		await expect.poll(async () => (await telegramSent(PHOTO_REFUSING_CHAT)).map((message) => message.text), { timeout: 30_000 }).toEqual(["Sales\nJan: 3\nFeb: 5"]);
 	}, 60_000);
 
 	it("refuses a Telegram update without the webhook's secret", async () => {

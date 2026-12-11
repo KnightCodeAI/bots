@@ -74,7 +74,7 @@ export function sendMailToBot(request: APIRequestContext, mail: { from: string; 
 	const body = JSON.stringify({ from: mail.from, to: mail.to, raw });
 	const timestamp = String(Math.floor(Date.now() / 1000));
 	const signature = createHmac("sha256", process.env.E2E_INBOUND_MAIL_SECRET!).update(`${timestamp}.${body}`).digest("hex");
-	return request.post(`${process.env.E2E_WORKER_URL}/hooks/email`, {
+	return request.post(`${process.env.E2E_API_URL}/hooks/email`, {
 		headers: { "content-type": "application/json", "x-mail-timestamp": timestamp, "x-mail-signature": signature },
 		data: body,
 	});
@@ -118,11 +118,19 @@ export async function telegramSent(request: APIRequestContext, chatId: number): 
 	return all.filter((message) => String(message.chat_id) === String(chatId)).map((message) => message.text);
 }
 
-export function killWorker(): void {
-	const pid = readFileSync(process.env.E2E_WORKER_PID_FILE!, "utf8").trim();
+export async function killApi(): Promise<void> {
+	const pidFile = process.env.E2E_API_PID_FILE!;
+	const pid = readFileSync(pidFile, "utf8").trim();
 	if (!pid) throw new Error("no bots-api pid");
 	if (process.platform === "win32") spawnSync("taskkill", ["/T", "/F", "/PID", pid]);
 	else process.kill(-Number(pid), "SIGKILL");
+	await until(
+		async () =>
+			readFileSync(pidFile, "utf8").trim() !== pid &&
+			(await fetch(`${process.env.E2E_API_URL}/api/account`)).status === 401,
+		"bots-api to start again",
+		120_000,
+	);
 }
 
 export async function modelSaw(request: APIRequestContext, text: string): Promise<number> {
