@@ -1,10 +1,12 @@
 import type { Context, Hono } from "hono";
 import type { ApiTask, Bot } from "@bots/protocol";
 import {
+	API_REQUESTS_PER_MINUTE,
 	API_TASK_TEXT_MAX,
 	API_TASKS_PER_HOUR,
 	apiTasksLastHour,
 	bearerKey,
+	countKeyRequest,
 	createApiTask,
 	type KeyPrincipal,
 	keyPrincipal,
@@ -26,7 +28,6 @@ export interface PublicApiDependencies {
 	appOrigin: string;
 }
 
-const REQUESTS_PER_MINUTE = 120;
 const WAIT_MAX_S = 120;
 const MCP_WAIT_MAX_S = 50;
 
@@ -56,16 +57,13 @@ const publicTask = (task: ApiTask, appOrigin: string) => ({
 });
 
 export function mountPublicApi(app: Hono, deps: PublicApiDependencies): void {
-	const recent = new Map<string, number[]>();
 	const authorize = async (c: Context): Promise<KeyPrincipal> => {
 		const key = bearerKey(c.req.header("authorization"));
 		const principal = key ? await keyPrincipal(deps.database, key) : undefined;
 		if (!principal) throw new ApiProblem(401, "unauthorized", "Send a live API key as `Authorization: Bearer kcb_…` (Settings, API keys).");
-		const now = Date.now();
-		const window = (recent.get(principal.keyId) ?? []).filter((at) => now - at < 60_000);
-		if (window.length >= REQUESTS_PER_MINUTE) throw new ApiProblem(429, "rate_limited", `At most ${REQUESTS_PER_MINUTE} requests a minute per key.`, 60);
-		window.push(now);
-		recent.set(principal.keyId, window);
+		const counted = await countKeyRequest(deps.database, principal.keyId);
+		if (!counted.allowed)
+			throw new ApiProblem(429, "rate_limited", `At most ${API_REQUESTS_PER_MINUTE} requests a minute per key.`, counted.retryAfterS);
 		return principal;
 	};
 	const handle =

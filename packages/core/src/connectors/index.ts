@@ -1,4 +1,5 @@
 export { AccountConnectors, type Connection, type ConnectorsConfig, REVOKE_RETRY_MS } from "./account.ts";
+export { syncAccountAppTriggers } from "./app-triggers.ts";
 export type { HelperPreset } from "./plugin-parts.ts";
 export { type AppToolContext, appTools, executeAppTool } from "./app-tools.ts";
 export { readKeptResult, readResultTool, RESULT_KEEP_MS, RESULT_SHOWN, shownResult } from "./long-results.ts";
