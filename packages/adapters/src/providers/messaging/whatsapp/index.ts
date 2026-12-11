@@ -52,6 +52,30 @@ export function whatsapp(config: WhatsAppConfig) {
 			headers: { authorization: `Bearer ${config.accessToken}`, "content-type": "application/json" },
 			body: JSON.stringify({ messaging_product: "whatsapp", recipient_type: "individual", to, ...body }),
 		});
+	const upload = async (file: { name: string; mime: string; bytes: Uint8Array }): Promise<string | undefined> => {
+		const form = new FormData();
+		form.set("messaging_product", "whatsapp");
+		form.set("type", file.mime);
+		form.set("file", new Blob([file.bytes as BlobPart], { type: file.mime }), file.name);
+		const uploaded = await fetch(`${graph}/${config.phoneNumberId}/media`, {
+			method: "POST",
+			headers: { authorization: `Bearer ${config.accessToken}` },
+			body: form,
+		}).catch(() => undefined);
+		return uploaded?.ok ? ((await uploaded.json().catch(() => ({}))) as { id?: string }).id : undefined;
+	};
+	const sendMedia = async (
+		to: string,
+		file: { name: string; mime: string; bytes: Uint8Array },
+		body: (id: string) => Record<string, unknown>,
+		fallback: string,
+	): Promise<boolean> => {
+		const id = await upload(file);
+		const sent = id ? await send(to, body(id)).catch(() => undefined) : undefined;
+		if (sent?.ok) return true;
+		const said = await send(to, { type: "text", text: { body: fallback.slice(0, LIMIT) } }).catch(() => undefined);
+		return Boolean(said?.ok);
+	};
 
 	const sender: ChannelSender = {
 		async send(link: ChannelLink, message: ChannelOutbound): Promise<ChannelDelivery> {
@@ -91,31 +115,16 @@ export function whatsapp(config: WhatsAppConfig) {
 				first ??= ((await response.json()) as { messages?: { id?: string }[] }).messages?.[0]?.id;
 			}
 			for (const image of message.images ?? [])
-				await send(link.externalChat, { type: "text", text: { body: image.fallback.slice(0, LIMIT) } }).catch(
-					() => undefined,
+				await sendMedia(
+					link.externalChat,
+					{ name: image.name, mime: "image/png", bytes: image.png },
+					(id) => ({ type: "image", image: { id, caption: image.alt.slice(0, BODY_LIMIT) } }),
+					image.fallback,
 				);
 			let missed = 0;
-			for (const audio of message.audio ?? []) {
-				const form = new FormData();
-				form.set("messaging_product", "whatsapp");
-				form.set("type", audio.mime);
-				form.set("file", new Blob([audio.bytes as BlobPart], { type: audio.mime }), audio.name);
-				const uploaded = await fetch(`${graph}/${config.phoneNumberId}/media`, {
-					method: "POST",
-					headers: { authorization: `Bearer ${config.accessToken}` },
-					body: form,
-				}).catch(() => undefined);
-				const id = uploaded?.ok ? ((await uploaded.json()) as { id?: string }).id : undefined;
-				const sent = id
-					? await send(link.externalChat, { type: "audio", audio: { id } }).catch(() => undefined)
-					: undefined;
-				if (sent?.ok) continue;
-				const said = await send(link.externalChat, {
-					type: "text",
-					text: { body: audio.fallback.slice(0, LIMIT) },
-				}).catch(() => undefined);
-				if (!said?.ok) missed++;
-			}
+			for (const audio of message.audio ?? [])
+				if (!(await sendMedia(link.externalChat, audio, (id) => ({ type: "audio", audio: { id } }), audio.fallback)))
+					missed++;
 			if (missed && !message.text.trim() && !message.images?.length)
 				return { ok: false, error: "the voice note did not get through", retryable: true };
 			return { ok: true, ...(first ? { messageId: first } : {}) };
