@@ -3,8 +3,6 @@ import { inAccount, topics } from "@bots/db";
 import type pg from "pg";
 import { DesktopGone, type DesktopRelay } from "./relay.ts";
 
-const FIRST_ANSWER_MS = 5 * 60_000;
-
 export async function desktopOnline(pool: pg.Pool, accountId: string): Promise<boolean> {
 	const held = await inAccount(pool, accountId, (db) =>
 		db.query("SELECT 1 FROM leases WHERE key = $1 AND expires_at > clock_timestamp()", [topics.desktop(accountId)]),
@@ -40,7 +38,7 @@ export async function desktopFetch(
 		.ask(
 			accountId,
 			{ kind: "tunnel", target: `${url.hostname}:${url.port || 80}`, request },
-			{ timeoutMs: 60 * 60_000, silenceMs: FIRST_ANSWER_MS },
+			{ timeoutMs: 60 * 60_000 },
 		)
 		[Symbol.asyncIterator]();
 	let controller!: ReadableStreamDefaultController<Uint8Array>;

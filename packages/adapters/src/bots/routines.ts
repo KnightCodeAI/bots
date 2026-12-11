@@ -556,6 +556,23 @@ export async function runGrant(
 	accountId: string,
 	botId: string,
 ): Promise<{ grant: Grant; since: number; tellOnly?: boolean } | undefined> {
+	const placed = await placedRunInputs(database, harness, accountId, botId);
+	if (placed.length === 0 || placed.some((row) => row.grant_json === null)) return undefined;
+	const { tellOnly, ...grant } = placed[0]!.grant_json! as Grant & { tellOnly?: boolean };
+	return { grant, since: Number(placed[0]!.at), ...(tellOnly ? { tellOnly: true } : {}) };
+}
+
+export interface RunInputSettled {
+	entry?: string;
+	answer?: string;
+}
+
+export async function placedRunInputs(
+	database: Database,
+	harness: Harness,
+	accountId: string,
+	botId: string,
+): Promise<{ request_id: string; submission_id: string | null; grant_json: Grant | null; at: string }[]> {
 	const { rows } = await database.account(accountId, (sql) =>
 		sql.query<{ request_id: string; submission_id: string | null; grant_json: Grant | null; at: string }>(
 			"SELECT request_id, submission_id, grant_json, at FROM run_inputs WHERE bot_id = $1 ORDER BY at",
@@ -566,16 +583,20 @@ export async function runGrant(
 	for (const row of rows) {
 		if (!row.submission_id) continue;
 		const submission = await harness.submission(row.submission_id as never, context);
-		const status = submission ? (await submission.status(context)).status : "done";
-		if (status === "done" || status === "unanswered")
-			await database.account(accountId, (sql) =>
-				sql.query("DELETE FROM run_inputs WHERE request_id = $1", [row.request_id]),
-			);
-		else if (status === "placed") placed.push(row);
+		const record = submission ? await submission.status(context) : undefined;
+		const status = record?.status ?? "done";
+		if (status === "done" || status === "unanswered") {
+			const settled: RunInputSettled = {
+				...(record && "entry" in record && record.entry !== undefined ? { entry: String(record.entry) } : {}),
+				...(record?.status === "done" ? { answer: String(record.answer) } : {}),
+			};
+			await database.account(accountId, async (sql) => {
+				await sql.query("DELETE FROM run_inputs WHERE request_id = $1", [row.request_id]);
+				await publish(sql, { topic: topics.runInput(row.request_id), detail: JSON.stringify(settled) });
+			});
+		} else if (status === "placed") placed.push(row);
 	}
-	if (placed.length === 0 || placed.some((row) => row.grant_json === null)) return undefined;
-	const { tellOnly, ...grant } = placed[0]!.grant_json! as Grant & { tellOnly?: boolean };
-	return { grant, since: Number(placed[0]!.at), ...(tellOnly ? { tellOnly: true } : {}) };
+	return placed;
 }
 
 export async function routineOutcome(
