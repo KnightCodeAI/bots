@@ -25,6 +25,7 @@ export interface ChannelRouting {
 	slackNotice(accountId: string, externalChat: string, text: string): Promise<void>;
 	slackChannelName(accountId: string, externalChat: string): Promise<string | undefined>;
 	mailRoutines?(botId: string, mail: InboundMail): Promise<number>;
+	mailArrived?(botId: string): Promise<void>;
 	files?: FileStore;
 	judge?: RouteJudge;
 }
@@ -143,7 +144,7 @@ export interface InboundMail {
 const addressOf = (value: string) => (/<([^>]+)>/.exec(value)?.[1] ?? value).trim().toLowerCase();
 
 export async function receiveMail(
-	routing: Pick<ChannelRouting, "database" | "toBot" | "mailRoutines" | "files" | "judge">,
+	routing: Pick<ChannelRouting, "database" | "toBot" | "mailRoutines" | "mailArrived" | "files" | "judge">,
 	mail: InboundMail,
 ): Promise<boolean> {
 	const { database } = routing;
@@ -215,6 +216,7 @@ ${text}`
 			started,
 		}),
 	);
+	await routing.mailArrived?.(bot.botId);
 	if (!started || byRoutine) return true;
 	await routing.toBot(
 		{

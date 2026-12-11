@@ -19,7 +19,7 @@ export async function verifyStripeSignature(
 
 export type BillingChange =
 	| { type: "grant"; cents: number; key: string; receipt?: { amount: number; fee: number } }
-	| { type: "refund"; chargeId: string; refundedTotal: number; amount?: number; credited?: number }
+	| { type: "refund"; chargeId: string; refundedTotal: number; amount: number; credited: number }
 	| { type: "plan"; status: PlanStatus; at: number; dates?: PlanDates }
 	| { type: "customer"; id: string }
 	| { type: "country"; country: string };
@@ -47,7 +47,10 @@ const planStatus = (status: unknown): PlanStatus =>
 
 export async function billingChanges(
 	event: StripeEvent,
-	deps: { fee(paymentIntentId: string): Promise<number> },
+	deps: {
+		fee(paymentIntentId: string): Promise<number>;
+		charge(chargeId: string): Promise<{ amount: number; paymentIntent?: string }>;
+	},
 ): Promise<{ accountId: string; changes: BillingChange[] } | undefined> {
 	const object = event.data.object;
 	const accountId = accountOf(object);
@@ -104,9 +107,19 @@ export async function billingChanges(
 		case "invoice.payment_failed":
 			return { accountId, changes: [{ type: "plan", status: "lapsed", at }] };
 		case "charge.refunded": {
-			const amount = Number(object.amount);
-			const intent = typeof object.payment_intent === "string" ? object.payment_intent : undefined;
-			const credited = amount > 0 ? creditsForPayment(amount, intent ? await deps.fee(intent) : 0) : undefined;
+			const given = Number(object.amount);
+			const charge =
+				given > 0
+					? {
+							amount: given,
+							paymentIntent: typeof object.payment_intent === "string" ? object.payment_intent : undefined,
+						}
+					: await deps.charge(object.id);
+			if (!(charge.amount > 0)) return undefined;
+			const credited = creditsForPayment(
+				charge.amount,
+				charge.paymentIntent ? await deps.fee(charge.paymentIntent) : 0,
+			);
 			return {
 				accountId,
 				changes: [
@@ -114,7 +127,8 @@ export async function billingChanges(
 						type: "refund",
 						chargeId: object.id,
 						refundedTotal: Number(object.amount_refunded) || 0,
-						...(credited !== undefined ? { amount, credited } : {}),
+						amount: charge.amount,
+						credited,
 					},
 				],
 			};

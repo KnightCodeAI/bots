@@ -119,10 +119,7 @@ export async function applyBilling(sql: Sql, accountId: string, changes: readonl
 			);
 			if (change.refundedTotal <= applied) continue;
 			const { amount, credited } = change;
-			const takenBack = (total: number) =>
-				amount && credited !== undefined
-					? Math.floor((credited * Math.min(total, amount)) / amount)
-					: Math.floor(total / 1.1);
+			const takenBack = (total: number) => Math.floor((credited * Math.min(total, amount)) / amount);
 			const cents = takenBack(change.refundedTotal) - takenBack(applied);
 			if (cents > 0) await revokeCredits(sql, accountId, cents, `refund:${change.chargeId}:${change.refundedTotal}`);
 		}

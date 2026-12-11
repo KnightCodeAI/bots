@@ -12,6 +12,7 @@ import { accountWithBot, type ApiHarness, openApiHarness, socketTicket, uiSocket
 
 const SECRET = "test-stripe-webhook-secret";
 const STRIPE_KEY = "sk_test_knightcode_bots";
+const noCharge = () => Promise.reject(new Error("the event carries the charge"));
 
 describe.skipIf(!testServerUrl)("billing", () => {
 	let harness: ApiHarness;
@@ -54,7 +55,7 @@ describe.skipIf(!testServerUrl)("billing", () => {
 		return fetch(`${front}/hooks/stripe`, { method: "POST", headers: { "stripe-signature": `t=${t},v1=${await hmacHex(secret, `${t}.${raw}`)}`, "content-type": "application/json" }, body: raw });
 	};
 	const apply = async (accountId: string, stripeEvent: StripeEvent) =>
-		inAccount(accountId, async (sql) => applyBilling(sql, accountId, (await billingChanges(stripeEvent, { fee: async () => 0 }))!.changes));
+		inAccount(accountId, async (sql) => applyBilling(sql, accountId, (await billingChanges(stripeEvent, { fee: async () => 0, charge: noCharge }))!.changes));
 	const credits = async (accountId: string) => (await inAccount(accountId, (sql) => balance(sql, accountId))).credits;
 
 	it("a replayed invoice.paid credits once, and a forged signature changes nothing", async () => {
@@ -71,7 +72,7 @@ describe.skipIf(!testServerUrl)("billing", () => {
 	it("a $5 top-up with a $0.45 fee credits once with one receipt, a refund comes off once, and a $4 top-up is refused", async () => {
 		const { client, accountId: account } = await accountWithBot(front, "Topper");
 		const completed = event("checkout.session.completed", { metadata: { account, kind: "topup" }, payment_status: "paid", amount_total: 500, payment_intent: "pi_5" });
-		const changes = await billingChanges(completed, { fee: async (intent) => (intent === "pi_5" ? 45 : 0) });
+		const changes = await billingChanges(completed, { fee: async (intent) => (intent === "pi_5" ? 45 : 0), charge: noCharge });
 		await inAccount(account, (sql) => applyBilling(sql, account, changes!.changes));
 		await inAccount(account, (sql) => applyBilling(sql, account, changes!.changes));
 		expect(await credits(account)).toBe(413);
@@ -80,7 +81,7 @@ describe.skipIf(!testServerUrl)("billing", () => {
 		expect(billing.credits).toBe(4.13);
 		const refund = async (total: number) => {
 			const refunded = event("charge.refunded", { id: "ch_5", amount: 500, amount_refunded: total, payment_intent: "pi_5", metadata: { account } });
-			const refundChanges = await billingChanges(refunded, { fee: async (intent) => (intent === "pi_5" ? 45 : 0) });
+			const refundChanges = await billingChanges(refunded, { fee: async (intent) => (intent === "pi_5" ? 45 : 0), charge: noCharge });
 			await inAccount(account, (sql) => applyBilling(sql, account, refundChanges!.changes));
 		};
 		await refund(250);
@@ -191,11 +192,11 @@ describe.skipIf(!testServerUrl)("billing", () => {
 	it("cumulative refunds come off once each, and an old event never overrides a newer plan state", async () => {
 		const { accountId: account } = await accountWithBot(front, "Reviewer");
 		await inAccount(account, (sql) => applyBilling(sql, account, [{ type: "grant", cents: 1_000, key: "seed-r12" }]));
-		const refunded = (total: number) => event("charge.refunded", { id: "ch_r", amount_refunded: total, metadata: { account } });
+		const refunded = (total: number) => event("charge.refunded", { id: "ch_r", amount: 1_100, amount_refunded: total, metadata: { account } });
 		await apply(account, refunded(100));
 		await apply(account, refunded(200));
 		await apply(account, refunded(200));
-		expect(await credits(account)).toBe(1_000 - Math.floor(200 / 1.1));
+		expect(await credits(account)).toBe(1_000 - Math.floor((1_000 * 200) / 1_100));
 		const at = (seconds: number, type: string, object: Record<string, unknown>) => event(type, { ...object, metadata: { account } }, seconds);
 		await apply(account, at(100, "invoice.paid", { id: "in_old", amount_paid: 1000 }));
 		await apply(account, at(200, "customer.subscription.deleted", { id: "sub_1" }));

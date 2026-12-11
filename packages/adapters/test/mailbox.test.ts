@@ -7,7 +7,7 @@ import {
 	type ChannelOutbound,
 	type ChannelSenders,
 } from "@bots/core/channels";
-import { scopedDatabase } from "@bots/db";
+import { type Fanout, openFanout, publish, scopedDatabase, topics } from "@bots/db";
 import { createTestDatabase, type TestDatabase, testServerUrl } from "@bots/db/testing";
 import type { Database } from "@bots/ports";
 import { emailWriteAdapter } from "../src/bots/channels.ts";
@@ -27,6 +27,7 @@ describe.skipIf(!testServerUrl)("mailbox", () => {
 	let database: TestDatabase;
 	let pool: pg.Pool;
 	let db: Database;
+	let fanout: Fanout;
 	const woken: string[] = [];
 	let routinesTake = 0;
 	const routing = () => ({
@@ -35,13 +36,19 @@ describe.skipIf(!testServerUrl)("mailbox", () => {
 			woken.push(inbound.text.trim());
 		},
 		mailRoutines: async () => routinesTake,
+		mailArrived: (botId: string) => publish(pool, { topic: topics.botMail(botId) }),
 	});
-	const tools = (botId: string, sleep?: (ms: number) => Promise<unknown>) =>
+	const tools = (botId: string) =>
 		Object.fromEntries(
-			inboxTools({ database: db, accountId: ACCOUNT, botId }, sleep as never).map((tool) => [tool.name, tool]),
+			inboxTools({
+				database: db,
+				accountId: ACCOUNT,
+				botId,
+				mailArrivals: (listener) => fanout.subscribe(topics.botMail(botId), listener),
+			}).map((tool) => [tool.name, tool]),
 		);
-	const call = async (botId: string, name: string, args: Record<string, unknown>, sleep?: () => Promise<unknown>) => {
-		const result = (await tools(botId, sleep)[name]!.execute(args as never, {} as never, undefined as never)) as {
+	const call = async (botId: string, name: string, args: Record<string, unknown>) => {
+		const result = (await tools(botId)[name]!.execute(args as never, {} as never, undefined as never)) as {
 			output: { text: string }[];
 			isError?: boolean;
 		};
@@ -65,9 +72,11 @@ describe.skipIf(!testServerUrl)("mailbox", () => {
 		await owner.end();
 		pool = new pg.Pool({ connectionString: database.runtimeUrl, max: 4 });
 		db = scopedDatabase(pool);
+		fanout = await openFanout({ connectionString: database.runtimeUrl });
 	}, 120_000);
 
 	afterAll(async () => {
+		await fanout?.close();
 		await pool?.end();
 		await database?.drop();
 	});
@@ -142,21 +151,23 @@ describe.skipIf(!testServerUrl)("mailbox", () => {
 		expect(before.mails.map((mail: { subject: string }) => mail.subject)).toEqual(["Win"]);
 	});
 
-	it("waits for a mail to arrive, such as a sign-up code", async () => {
+	it("waits for a mail to arrive, such as a sign-up code, and wakes when it lands", async () => {
 		const since = Date.now();
-		let polls = 0;
-		const sleep = async () => {
-			if (++polls === 2)
-				await receiveMail(routing(), {
-					from: "noreply@site.com",
-					to: "box+mb@bots.example",
-					raw: raw("noreply@site.com", "Your code", "123456"),
-				});
-			await new Promise((resolve) => setTimeout(resolve, 5));
-		};
-		const result = JSON.parse((await call("mb", "read_email", { since, waitSeconds: 30, query: "code" }, sleep)).text);
+		const waiting = call("mb", "read_email", { since, waitSeconds: 30, query: "code" });
+		await receiveMail(routing(), {
+			from: "friend@site.com",
+			to: "box+mb@bots.example",
+			raw: raw("friend@site.com", "Lunch?", "Thursday works"),
+		});
+		await receiveMail(routing(), {
+			from: "noreply@site.com",
+			to: "box+mb@bots.example",
+			raw: raw("noreply@site.com", "Your code", "123456"),
+		});
+		const landed = Date.now();
+		const result = JSON.parse((await waiting).text);
 		expect(result.mails.map((mail: { text: string }) => mail.text.trim())).toEqual(["123456"]);
-		expect(polls).toBeGreaterThanOrEqual(2);
+		expect(Date.now() - landed).toBeLessThan(1_000);
 	});
 
 	it("deletes the bot's own mail only", async () => {

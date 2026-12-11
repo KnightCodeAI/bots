@@ -111,6 +111,7 @@ export const topics = {
 	botCards: (botId: string) => `bot-cards:${botId}`,
 	botTools: (botId: string) => `bot-tools:${botId}`,
 	botWork: (botId: string) => `bot-work:${botId}`,
+	botMail: (botId: string) => `bot-mail:${botId}`,
 	group: (groupId: string) => `group:${groupId}`,
 	desktop: (accountId: string) => `desktop:${accountId}`,
 	accountModels: (accountId: string) => `account-models:${accountId}`,
