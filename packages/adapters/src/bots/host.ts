@@ -1,6 +1,5 @@
 import { accountModelsWithLocal } from "../desktop/local-models.ts";
 import type { DesktopRelay } from "../desktop/relay.ts";
-import type { BotMeetingsConfig } from "../meetings/index.ts";
 import type { BotHarnessOptions, BotRunner, RunningBot } from "../runs/runner.ts";
 import type { InputHooks } from "../runs/wake.ts";
 import type { BotsVoice } from "../voice/index.ts";
@@ -75,9 +74,9 @@ export interface BotHostConfig {
 	computers?: BotComputersConfig;
 	devVaultOrigins?: readonly string[];
 	coding?: CodingStartConfig;
+	transcribeUrl?: string;
 	searchKey?: string;
 	web?: Pick<WebAccess, "transport" | "resolve" | "fetch">;
-	meetings?: BotMeetingsConfig;
 	voice?: BotsVoice;
 }
 

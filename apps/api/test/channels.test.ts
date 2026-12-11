@@ -30,9 +30,9 @@ describe.skipIf(!testServerUrl)("channels", () => {
 			mail: { send: async (message: OutgoingMail) => void mail.push(message) },
 			inboundMailSecret: MAIL_SECRET,
 		};
-		const meetings = { transcribeUrl: telegram.url };
-		front = (await harness.start({ idleMs: 30_000, channels, meetings })).base;
-		other = (await harness.start({ idleMs: 30_000, channels, meetings })).base;
+		const transcribeUrl = telegram.url;
+		front = (await harness.start({ idleMs: 30_000, channels, transcribeUrl })).base;
+		other = (await harness.start({ idleMs: 30_000, channels, transcribeUrl })).base;
 	}, 180_000);
 
 	afterAll(async () => {

@@ -17,8 +17,6 @@ import {
 	type ChannelSettings,
 	channelSettingsFrom,
 	type BotHostConfig,
-	type BotMeetingsConfig,
-	meetingSettingsFrom,
 	type ComputerSettings,
 	computerSettingsFrom,
 	type ConnectorSettings,
@@ -62,7 +60,7 @@ export interface ApiComposition {
 	webRoot?: string;
 	searchKey?: string;
 	web?: BotHostConfig["web"];
-	meetings?: BotMeetingsConfig;
+	transcribeUrl?: string;
 	close(): Promise<void>;
 }
 
@@ -91,7 +89,7 @@ export async function composeApi(env: Readonly<Record<string, string | undefined
 		oauth: oauthConfig(env),
 		connectors: connectorSettingsFrom(env, appOrigin),
 		channels: channelSettingsFrom(env),
-		meetings: meetingSettingsFrom(env),
+		...(env.TRANSCRIBE_API_URL?.trim() ? { transcribeUrl: env.TRANSCRIBE_API_URL.trim() } : {}),
 		events: eventSettingsFrom(env),
 		...(pushKeysFrom(env) ? { push: pushKeysFrom(env)! } : {}),
 		computers: computerSettingsFrom(env),
