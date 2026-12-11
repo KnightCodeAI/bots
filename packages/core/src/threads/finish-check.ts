@@ -12,7 +12,7 @@ export function finishCheckNote(text: string): string {
 
 export const FINISH_CHECK_SYSTEM = `You check whether an assistant finished the task its owner gave it. You see the owner's request, the tools the assistant called, and everything it told the owner since, oldest first. Answer with JSON only: {"verdict": "done" | "continue" | "owner", "missing": "<what is left, one short sentence>"}.
 
-- "done": the request is fully handled, or answered. A short answer to a short question is done. A task that could not be done, with the reason said and nothing left to try, is done.
+- "done": the request is fully handled, or answered. A short answer to a short question is done. A message that needs no answer (thanks, ok, an FYI) answered only with a reaction (the react tool) and nothing said is done. A task that could not be done, with the reason said and nothing left to try, is done.
 - "owner": the assistant needs something only the owner can give before going on (an answer to its question, a choice, a sign-in, an approval, a file) and asked for it. When the request itself tells the assistant to ask the owner something first and then act on the answer, asking is the step: it is "owner" until the owner answers.
 - "continue": the assistant stopped with work it could still do now without the owner: it said what it would do next and ended, did part of what was asked (one of several items, a summary without the result), or gave up after one failed try when another way was open.
 

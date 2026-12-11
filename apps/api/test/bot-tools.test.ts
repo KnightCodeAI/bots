@@ -35,7 +35,7 @@ describe.skipIf(!testServerUrl)("bot tools", () => {
 		(socket.view(botId)?.entries ?? []).flatMap((entry) => (entry.kind === "message" && entry.role === "assistant" ? [entry] : []));
 
 	it("keeps the tools sent with every request within budget, with the computer's tools by default and without them once it is off", async () => {
-		const TOOL_BUDGET_BYTES = 9.5 * 1024;
+		const TOOL_BUDGET_BYTES = 10 * 1024;
 		const { client, bot } = await accountWithBot(front, "Budgeter");
 		await model("/__script", { forBot: { Budgeter: ["One.", "Two."] } });
 		(await run(client, bot.id, "hello", "r-budget-1")).ws.close();
@@ -51,6 +51,17 @@ describe.skipIf(!testServerUrl)("bot tools", () => {
 		expect(second.tools).not.toContain("browser_navigate");
 		expect(second.toolBytes).toBeLessThan(first.toolBytes);
 	}, 90_000);
+
+	it("reacts to a thanks with a heart and sends nothing", async () => {
+		const { client, bot } = await accountWithBot(front, "Hearter");
+		await model("/__script", { forBot: { Hearter: [{ tool: "react", args: { emoji: "❤️" } }, "PASS"] } });
+		const socket = await run(client, bot.id, "thanks!", "r-heart");
+		const entries = socket.view(bot.id)?.entries ?? [];
+		const mine = entries.find((entry) => entry.kind === "message" && entry.role === "user");
+		expect(mine?.kind === "message" ? mine.reactions : undefined).toEqual([{ emoji: "❤️", count: 1, mine: false }]);
+		expect(replies(socket, bot.id)).toEqual([]);
+		socket.ws.close();
+	}, 60_000);
 
 	it("lists the tools behind a reply, and none on a reply that used none", async () => {
 		const { client, bot } = await accountWithBot(front, "Shower");
