@@ -93,7 +93,6 @@ describe("routes the screens need", () => {
 		"reactInGroup",
 		"getExchange",
 		"appAction",
-		"completeBankLink",
 		"beginEnrollment",
 		"completeEnrollment",
 		"beginSignIn",

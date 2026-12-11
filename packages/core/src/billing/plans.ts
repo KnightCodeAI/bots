@@ -17,11 +17,11 @@ export const creditsForPayment = (paidCents: number, feeCents: number) =>
 export const computerHoursCredits = (hours: number) => hours * 12 * unitCost("computer");
 
 export type PlanStatus = "none" | "trialing" | "active" | "lapsed";
-export type Feature = "sign_in" | "history" | "export" | "chat" | "routines" | "computer" | "bank" | "composio_overage";
+export type Feature = "sign_in" | "history" | "export" | "chat" | "routines" | "computer" | "composio_overage";
 
 export function planAllows(status: PlanStatus, feature: Feature): boolean {
 	if (feature === "sign_in" || feature === "history" || feature === "export") return true;
 	if (status === "lapsed") return feature === "chat";
-	if (status === "trialing") return feature !== "bank" && feature !== "composio_overage";
+	if (status === "trialing") return feature !== "composio_overage";
 	return true;
 }

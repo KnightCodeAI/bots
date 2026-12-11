@@ -120,7 +120,6 @@ export const SCREENS: Record<string, ScreenRoute> = {
 	"settings-account": { path: "/settings/account", referenceMask: true, scope: SETTINGS_LAYER, textSized: ["settings-control", "kit-button", "settings-copy"] },
 	"settings-approvals": { path: "/settings/approvals", referenceMask: true, scope: SETTINGS_LAYER, textSized: ["add-rule"] },
 	"settings-vault": { path: "/settings/vault", referenceMask: true, scope: SETTINGS_LAYER, textSized: ["type-tabs", "type-tab", "type-tab-active"] },
-	"settings-payments": { path: "/settings/payments", referenceMask: true, scope: SETTINGS_LAYER },
 	"settings-channels": { path: "/settings/channels", referenceMask: true, scope: SETTINGS_LAYER },
 	"settings-billing": { path: "/settings/billing", referenceMask: true, scope: SETTINGS_LAYER },
 	onboarding: { path: "/bots/finley?pane=closed&onboarding=1", referenceMask: true },

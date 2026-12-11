@@ -29,8 +29,7 @@ meaning in `infra/compose/.env.example`. The hosted service also sets:
 | `TEAMS_APP_ID`, `TEAMS_APP_PASSWORD` (`TEAMS_TENANT_ID` for a single-tenant app) | The Azure Bot for Microsoft Teams; its messaging endpoint is `/hooks/teams` |
 | `GOOGLE_CHAT_AUDIENCE`, `GOOGLE_CHAT_SERVICE_ACCOUNT` (`GOOGLE_CHAT_PROJECT_NUMBER` for an app built as a Workspace add-on) | The Google Chat app: its project number (or, for an add-on, its endpoint address), and its service account's key file (JSON); its endpoint is `/hooks/googlechat` |
 | `COMPOSIO_API_KEY`, `COMPOSIO_WEBHOOK_SECRET` | Composio, the long-tail connector source |
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PLAN_PRICE`, `STRIPE_TOPUP_PRODUCT` | Billing and agent payments |
-| `PLAID_CLIENT_ID`, `PLAID_SECRET` | Bank data |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PLAN_PRICE`, `STRIPE_TOPUP_PRODUCT` | Billing |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Web Push |
 | `E2B_API_KEY` | The users' computers |
 | `EXA_API_KEY` | Optional: web search works without it, with lower limits |
@@ -93,9 +92,7 @@ These need a person, an account owner's decision or a contract, and are not done
   scopes), the Slack app and the Telegram bot, and set their settings.
 - Open the Composio account and confirm its current pricing and the v3 API shapes the Composio provider uses,
   including how a toolkit's auth config is chosen.
-- Get Stripe's agent payments access (shared payment tokens and single-use cards); until then purchases are refused,
-  never faked.
-- Open the Plaid production account; create the Stripe plan price and top-up product.
+- Create the Stripe plan price and top-up product.
 - Accept the providers' terms and enter any payment details; automation never does.
 
 ## Staging

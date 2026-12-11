@@ -350,10 +350,10 @@ export const HANDLERS: Handlers = {
 		});
 		return { approvals };
 	},
-	answerApproval: async (deps, principal, { id, decision, passkey }) => {
+	answerApproval: async (deps, principal, { id, decision }) => {
 		const approval = await inAccount(deps, principal, (sql) => getApproval(sql, id));
 		if (!approval) throw notFound(`approval ${id}`);
-		const answered = await answerClientApproval(deps.gateContext(principal, approval.botId), id, decision, passkey);
+		const answered = await answerClientApproval(deps.gateContext(principal, approval.botId), id, decision);
 		if (answered.result === "full") return answered;
 		if (decision === "deny" && approval.action.tool === "computer.use")
 			await deps.tellBot(principal.accountId, approval.botId, COMPUTER_DENIED_NOTE, `computer-denied:${id}`);

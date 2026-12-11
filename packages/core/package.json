@@ -29,7 +29,6 @@
 		"./node/*": "./src/node/*.ts",
 		"./package.json": "./package.json",
 		"./pages": "./src/pages/index.ts",
-		"./payments": "./src/payments/index.ts",
 		"./routines": "./src/routines/index.ts",
 		"./skills": "./src/skills/index.ts",
 		"./threads": "./src/threads/index.ts",

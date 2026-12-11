@@ -11,7 +11,6 @@ import {
 	ShieldCheck,
 	Sparkles,
 	Terminal,
-	Wallet,
 } from "../primitives/icons/index.ts";
 import { type ReactNode, useState } from "react";
 import { Activity } from "../features/activity/Activity.tsx";
@@ -29,7 +28,6 @@ import { AddGitHubApp, GitHub } from "../features/settings/GitHub.tsx";
 import { ConnectProviders } from "../features/settings/ConnectProviders.tsx";
 import { LocalModels } from "../features/settings/LocalModels.tsx";
 import { HomeRouting } from "../features/settings/HomeRouting.tsx";
-import { Payments } from "../features/settings/Payments.tsx";
 import { Preparation } from "../features/settings/Preparation.tsx";
 import { Tailscale } from "../features/settings/Tailscale.tsx";
 import { ThisComputer } from "../features/settings/ThisComputer.tsx";
@@ -67,7 +65,6 @@ export const SETTINGS_NAV: {
 			</>
 		),
 	},
-	{ id: "payments", label: "Payments", icon: <Wallet size={15} />, page: () => <Payments /> },
 	{
 		id: "channels",
 		label: "Chat apps",

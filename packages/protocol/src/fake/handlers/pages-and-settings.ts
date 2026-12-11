@@ -231,29 +231,6 @@ export function pageHandlers(ctx: FakeContext) {
 			state.onePassword = { connected: false };
 			return { ok: true };
 		},
-		getPayments: () => state.payments,
-		linkWallet: () => {
-			state.payments.linked = true;
-			return { url: "/__fake/link-wallet" };
-		},
-		setSpendLimits: ({ limits }) => Object.assign(state.payments, { limits }),
-		getFinance: () => state.finance,
-		linkBank: () => ({ linkToken: newId("link") }),
-		completeBankLink: () => {
-			state.finance.accounts.push({
-				id: newId("acc"),
-				name: "Savings",
-				type: "bank",
-				mask: "0042",
-				balance: 1800,
-				currency: "USD",
-			});
-			return state.finance;
-		},
-		unlinkBank: ({ id }) => {
-			state.finance.accounts = state.finance.accounts.filter((a) => a.id !== id);
-			return { ok: true };
-		},
 		getHomeRouting: () => state.homeRouting,
 		getNotificationChoices: () => state.notificationChoices,
 		updateNotificationChoices: (patch) => Object.assign(state.notificationChoices, defined(patch)),

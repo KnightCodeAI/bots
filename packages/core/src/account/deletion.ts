@@ -3,7 +3,7 @@ import type { Database, IntegrationProvider, Sql } from "@bots/ports";
 export interface DeletionReport {
 	bots: number;
 	r2Objects: number;
-	revoked: { composio: number; plaid: number; stripe: number };
+	revoked: { composio: number; stripe: number };
 }
 
 const ACCOUNT_TABLES = [
@@ -146,5 +146,5 @@ export async function deleteAccountRows(sql: Sql, accountId: string): Promise<De
 	for (const table of ACCOUNT_TABLES) await sql.query(`DELETE FROM ${table} WHERE account_id = $1`, [accountId]);
 	for (const { email } of emails) await sql.query("DELETE FROM email_codes WHERE email = $1", [email]);
 	await sql.query("DELETE FROM accounts WHERE id = $1", [accountId]);
-	return { bots: bots.length, r2Objects: 0, revoked: { composio: 0, plaid: 0, stripe: 0 } };
+	return { bots: bots.length, r2Objects: 0, revoked: { composio: 0, stripe: 0 } };
 }

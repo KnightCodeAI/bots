@@ -117,34 +117,6 @@ export const BillingSchema = Type.Object({
 
 export type Billing = Static<typeof BillingSchema>;
 
-export const SpendLimitSchema = Type.Object({ botId: Id, perPurchase: Type.Number(), perMonth: Type.Number() });
-
-export type SpendLimit = Static<typeof SpendLimitSchema>;
-
-export const PaymentsSchema = Type.Object({
-	available: Type.Boolean(),
-	linked: Type.Boolean(),
-	limits: Type.Array(SpendLimitSchema),
-});
-
-export type Payments = Static<typeof PaymentsSchema>;
-
-export const FinanceSchema = Type.Object({
-	available: Type.Boolean(),
-	accounts: Type.Array(
-		Type.Object({
-			id: Id,
-			name: Type.String(),
-			type: Lit(["bank", "card", "loan", "brokerage"] as const),
-			mask: Type.String(),
-			balance: Type.Number(),
-			currency: Type.String(),
-		}),
-	),
-});
-
-export type Finance = Static<typeof FinanceSchema>;
-
 export const HomeRoutingSchema = Type.Object({
 	enabled: Type.Boolean(),
 	route: Lit(["desktop", "tailscale"] as const),

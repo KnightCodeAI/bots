@@ -1,7 +1,5 @@
 import { applyBilling, balance, billingChanges, billingView, computerHoursCredits, PLAN, plan, recordUsage, reserveFor, type StripeEvent, usageReport, usageSummary, usageTool } from "@bots/core/billing";
 import { hmacHex } from "@bots/core/auth";
-import { linkBank } from "@bots/core/payments";
-import { PlaidClient } from "@bots/adapters/providers/finance/plaid";
 import { StripeBilling, TopUpTooSmall } from "@bots/adapters/providers/payment-wallet/stripe";
 import { scopedDatabase } from "@bots/db";
 import { testServerUrl } from "@bots/db/testing";
@@ -11,7 +9,6 @@ import { createEmulator, type Emulator } from "emulate";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";
-import { PLAID_TEST, startPlaid } from "./support/plaid-emulator.ts";
 
 const SECRET = "test-stripe-webhook-secret";
 const STRIPE_KEY = "sk_test_knightcode_bots";
@@ -21,27 +18,22 @@ describe.skipIf(!testServerUrl)("billing", () => {
 	let front = "";
 	let pool: pg.Pool;
 	let stripe: Emulator;
-	let plaid: Awaited<ReturnType<typeof startPlaid>>;
-	let kek: CryptoKey;
 	let topUpProduct = "";
 
 	beforeAll(async () => {
 		harness = await openApiHarness();
 		stripe = await createEmulator({ service: "stripe", port: 0, seed: { stripe: {} } } as never);
-		plaid = await startPlaid();
 		topUpProduct = ((await (await stripeCall("/v1/products", { name: "KnightCode Bots credits" })).json()) as { id: string }).id;
 		const started = await harness.start({
 			idleMs: 30_000,
-			payments: { stripe: { secretKey: STRIPE_KEY, apiUrl: stripe.url, webhookSecret: SECRET, topUpProduct }, bank: new PlaidClient({ ...PLAID_TEST, apiUrl: plaid.url }) },
+			stripe: { secretKey: STRIPE_KEY, apiUrl: stripe.url, webhookSecret: SECRET, topUpProduct },
 		});
 		front = started.base;
-		kek = started.composition.kek;
 		pool = new pg.Pool({ connectionString: harness.database.runtimeUrl, max: 4 });
 	}, 180_000);
 
 	afterAll(async () => {
 		await pool?.end();
-		await plaid?.close();
 		await stripe?.close();
 		await harness?.close();
 	});
@@ -103,17 +95,14 @@ describe.skipIf(!testServerUrl)("billing", () => {
 		expect((await client.post("/api/billing/top-up", { amount: 4 })).status).toBe(400);
 	}, 60_000);
 
-	it("bank links and Composio overage are unavailable during the trial", async () => {
+	it("Composio overage is unavailable during the trial", async () => {
 		const { accountId: account } = await accountWithBot(front, "Trialist");
 		const trial = event("customer.subscription.created", { id: "sub_t", status: "trialing", metadata: { account } });
 		await apply(account, trial);
 		await apply(account, trial);
 		expect(await inAccount(account, (sql) => plan(sql, account))).toBe("trialing");
 		expect(await credits(account)).toBe(computerHoursCredits(PLAN.trialComputerHours));
-		expect(await inAccount(account, (sql) => reserveFor(sql, account, "bank", 1))).toBe("insufficient");
 		expect(await inAccount(account, (sql) => reserveFor(sql, account, "composio", 1))).toBe("insufficient");
-		const finance = { database: scopedDatabase(pool), kek, bank: new PlaidClient({ ...PLAID_TEST, apiUrl: plaid.url }) };
-		expect(await linkBank(finance, account, "public-trial")).toBe("insufficient");
 		expect(await inAccount(account, (sql) => reserveFor(sql, account, "computer", 1))).toMatchObject({ kind: "computer" });
 	}, 60_000);
 

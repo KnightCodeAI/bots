@@ -88,7 +88,6 @@ export {
 	computerBrowser,
 	computerClientState,
 	computerDesktop,
-	computerFillCard,
 	computerFillLogin,
 	computerSignOut,
 	computerStatus,
@@ -118,14 +117,8 @@ export {
 } from "./computer-screens.ts";
 export { type ComputerSettings, computerProviders, computerSettingsFrom } from "./computer-providers.ts";
 export { type BotComputer, botComputer, COMPUTER_ALLOWED_KEY, computerAllowed } from "./bot-computer.ts";
-export {
-	armBankRenewal,
-	type BotPaymentsConfig,
-	purchaseAdapter,
-	purchaseCredential,
-	revokeBilling,
-	verifySpend,
-} from "./payments.ts";
+export { revokeBilling } from "./billing.ts";
+export { verifyPasskey } from "./passkey-check.ts";
 export {
 	type BotMessagesConfig,
 	chainHop,

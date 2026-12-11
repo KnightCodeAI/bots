@@ -14,7 +14,6 @@ import type {
 	ConversationView,
 	Entry,
 	FileRef,
-	Finance,
 	Group,
 	HomeRouting,
 	InboxItem,
@@ -27,7 +26,6 @@ import type {
 	OpenWorkItem,
 	Page,
 	Passkey,
-	Payments,
 	PreparationSettings,
 	PreparedWork,
 	ProviderConnection,
@@ -88,8 +86,6 @@ export interface FakeSeed {
 	signIns: Record<string, SignIn[]>;
 	vault: VaultItem[];
 	onePassword: OnePassword;
-	payments: Payments;
-	finance: Finance;
 	homeRouting: HomeRouting;
 	notificationChoices: NotificationChoices;
 	tailscale: Tailscale;

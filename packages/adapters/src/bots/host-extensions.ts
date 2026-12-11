@@ -17,7 +17,6 @@ import { myComputerTool } from "./my-computer.ts";
 import { myScreenTools } from "./my-screen.ts";
 import { botPreparedTools, observerExtension } from "./nudges.ts";
 import { ownerCards } from "./owner-cards.ts";
-import { purchaseCredential } from "./payments.ts";
 import { rearmBot, routinesChanged, runGrant } from "./routines.ts";
 import { updateOwnSettings } from "./self-settings.ts";
 import { botVaultTools } from "./vault.ts";
@@ -33,7 +32,7 @@ import {
 	rulesTool,
 	siteChecker,
 } from "@bots/core/approvals";
-import { billingState, usageTool } from "@bots/core/billing";
+import { usageTool } from "@bots/core/billing";
 import { type BotAgent, botExtensions, choosableTools } from "@bots/core/agent";
 import { accountModels, botModel, meta, setMeta, talkingStyleOf, updateBotTool } from "@bots/core/bots";
 import { chatMessages, progressLine, inboxTools } from "@bots/core/channels";
@@ -50,15 +49,6 @@ import {
 } from "@bots/core/files";
 import { fleetTools, messageBotTool, startHelperTool, teamText } from "@bots/core/groups";
 import { pageTools } from "@bots/core/pages";
-import {
-	bankAccounts,
-	bankAccountsTool,
-	buyTool,
-	checkLimits,
-	fillCardTool,
-	financeAvailable,
-	paymentsAvailable,
-} from "@bots/core/payments";
 import { myRoutinesTool } from "@bots/core/routines";
 import { prepareSkill, skillTools } from "@bots/core/skills";
 import { addCard, addReaction, isKept, isQuiet, latestOwnerEntry, patchCard, reactTool } from "@bots/core/threads";
@@ -127,31 +117,6 @@ export function hostExtensions(ctx: HostContext) {
 		});
 		const cloudModels = accountModels(config.models, accountCredentials(database, config.kek, accountId));
 		const images = await availableImageModels(cloudModels);
-		const country = await database.account(accountId, async (sql) => (await billingState(sql, accountId)).country);
-		const payments = config.payments;
-		const bank = payments?.bank;
-		const money: ToolRegistration[] = [];
-		if (payments && paymentsAvailable(payments.stripe.paymentsCountries, country)) {
-			money.push(
-				buyTool({
-					spendCheck: (amount) => database.account(accountId, (sql) => checkLimits(sql, botId, amount)),
-					gate: (intent, options) => gate(gateContext(actions, accountId, botId), intent, options),
-				}),
-			);
-			if (settings.computerAccess && config.computers)
-				money.push(
-					fillCardTool({
-						credential: (approvalId) => purchaseCredential(payments, database, accountId, botId, approvalId),
-						fill: async (ref, value, label) => {
-							const computer = await computerOf(botId, accountId);
-							if (!computer) return { error: "This bot has no computer." };
-							return computer.fillCard(ref, value, label);
-						},
-					}),
-				);
-		}
-		if (bank && financeAvailable(country))
-			money.push(bankAccountsTool(() => bankAccounts({ database, kek: config.kek, bank }, accountId)));
 		let ownTools: readonly ToolRegistration[] = [];
 		const helper = {
 			...startHelperTool({
@@ -389,7 +354,6 @@ export function hostExtensions(ctx: HostContext) {
 				...ownerCards(actions, settings.computerAccess ? config.computers : undefined, accountId, botId),
 				...botVaultTools(actions, accountId, botId),
 				...(fleetTools(fleetDeps(actions, accountId, botId)) as ToolRegistration[]),
-				...money,
 				transcribeTool({
 					transcribe: (fileId) =>
 						transcribeFile(
