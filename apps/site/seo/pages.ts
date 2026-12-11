@@ -48,6 +48,20 @@ export const PAGES = {
     title: "Integrations: the apps your gofer works with",
     description: `Gmail, Slack, GitHub, Notion, HubSpot and ${INTEGRATIONS.length - 5} more apps your gofer can use, plus any MCP server or API you add yourself.`,
   },
+  vsGrokBot: {
+    path: "/vs/grok-bot",
+    name: "Grok Bot vs HeyGofer",
+    title: "Grok Bot vs HeyGofer: price, apps and control (2026)",
+    description:
+      "Grok Bot vs HeyGofer compared from public sources: price, where you can message each one, the cloud computer, approvals, AI models and meetings.",
+  },
+  altGrokBot: {
+    path: "/alternatives/grok-bot",
+    name: "Grok Bot alternatives",
+    title: "Grok Bot alternatives: 5 options compared",
+    description:
+      "Five Grok Bot alternatives compared: HeyGofer, Rakazo, Dusk Bot, MausBot and OpenBot, with prices, where each runs and who each suits.",
+  },
   about: {
     path: "/about",
     name: "About",
