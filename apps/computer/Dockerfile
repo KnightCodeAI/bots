@@ -42,6 +42,7 @@ RUN export RUSTUP_HOME=/tmp/rustup CARGO_HOME=/tmp/cargo CARGO_BUILD_JOBS=4 \
 	&& install -m 755 target/release/knightcode-env /usr/local/bin/knightcode-env \
 	&& gcc -shared -fPIC -O2 -Wall -o /usr/local/lib/libnetguard.so /src/netguard.c -ldl -lpthread \
 	&& rm -rf /tmp/rustup /tmp/cargo /src
+RUN apt-get update && apt-get install -y --no-install-recommends tini && rm -rf /var/lib/apt/lists/*
 RUN echo /usr/local/lib/libnetguard.so > /etc/ld.so.preload \
 	&& groupadd botshare && mkdir -p /home/shared /var/lib/kb && chgrp botshare /home/shared && chmod 2775 /home/shared
 
@@ -59,4 +60,5 @@ RUN sed -i 's/\r$//' /opt/computer/setup.sh /opt/computer/desktop/session.sh /op
 USER root
 WORKDIR /
 EXPOSE 8080
+ENTRYPOINT ["/usr/bin/tini", "-s", "--"]
 CMD ["bun", "/opt/computer/bridge/server.ts"]
