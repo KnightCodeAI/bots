@@ -21,6 +21,16 @@ export const CHAT_AUDIENCE = "123456789012";
 export const ADDON_AUDIENCE = "https://bots.test/hooks/googlechat";
 export const DISCORD_BOT_ID = "900000000000000001";
 export const BLUEBUBBLES_PASSWORD = "bb-test-password";
+export const PHOTON_KEY = "pho_sk_test";
+const PHOTON_SECRET = `whsec_${Buffer.from("photon-test-signing-key").toString("base64")}`;
+
+export async function photonSigned(body: string): Promise<Record<string, string>> {
+	const id = `msg_${crypto.randomUUID()}`;
+	const timestamp = String(Math.floor(Date.now() / 1000));
+	const key = await crypto.subtle.importKey("raw", Buffer.from("photon-test-signing-key"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+	const signature = Buffer.from(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${id}.${timestamp}.${body}`))).toString("base64");
+	return { "content-type": "application/json", "webhook-id": id, "webhook-timestamp": timestamp, "webhook-signature": `v1,${signature}` };
+}
 
 export async function startChatApps() {
 	const keys = (await crypto.subtle.generateKey(
@@ -91,6 +101,17 @@ export async function startChatApps() {
 			sent.push({ app: "googlechat", to: chat[1]!, text: message.text ?? "", body: message });
 			return json(response, 200, { name: `${chat[1]}/messages/m${sent.length}` });
 		}
+		const photonPath = /^\/photon\/v1\/projects\/([^/]+)\/(webhooks\/destinations|messages)$/.exec(path);
+		if (photonPath) {
+			if (request.headers.authorization !== `Bearer ${PHOTON_KEY}`) return json(response, 401, { title: "Unauthorized" });
+			if (photonPath[2] === "webhooks/destinations") {
+				webhooks.push((parsed() as { url: string }).url);
+				return json(response, 201, { id: "pho_whd_1", signingSecret: PHOTON_SECRET });
+			}
+			const message = parsed() as { spaceId: string; content: { text?: string; reaction?: string } };
+			sent.push({ app: "imessage", to: message.spaceId, text: message.content.text ?? message.content.reaction ?? "", body: message });
+			return json(response, 202, { id: `pho_msg_${sent.length}`, status: "accepted" });
+		}
 		if (path.startsWith("/bb/api/v1/")) {
 			if (url.searchParams.get("password") !== BLUEBUBBLES_PASSWORD) return json(response, 401, { message: "Unauthorized" });
 			if (path === "/bb/api/v1/ping") return json(response, 200, { status: 200, message: "pong" });
@@ -148,6 +169,7 @@ export async function startChatApps() {
 		webhooks,
 		sign,
 		settings: {
+			photonApiUrl: `${origin}/photon/v1`,
 			discord: { token: "discord-test-token", apiUrl: `${origin}/discord`, gatewayUrl: `ws://127.0.0.1:${(server.address() as AddressInfo).port}` },
 			whatsapp: { accessToken: "wa-token", phoneNumberId: "15550001", appSecret: "wa-secret", verifyToken: "wa-verify", apiUrl: `${origin}/graph` },
 			teams: { appId: BOT_APP_ID, appPassword: "teams-password", openIdUrl: `${origin}/openid`, tokenUrl: `${origin}/token` },

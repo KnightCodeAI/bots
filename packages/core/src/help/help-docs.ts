@@ -73,9 +73,11 @@ desktop apps.
 - Discord, WhatsApp, Microsoft Teams and Google Chat link the same way: in
   Settings, Chat apps, pick a bot, get a code and send it from the chat (a
   direct message, or mention the app with it in a server channel, team or
-  space). iMessage runs through BlueBubbles on your own Mac: give its address
-  and password there first, and turn on its Private API so a bot can react
-  with a tapback.
+  space). iMessage runs through Photon, no Mac needed: make a free project at
+  app.beta.photon.codes, add your phone number under iMessage, give its project
+  ID and API key there first, then text the number Photon gives you. With a Mac
+  of your own, use BlueBubbles instead: give its address and password, and turn
+  on its Private API so a bot can react with a tapback.
 - In your direct chat with a bot, reply yes or no to answer the approval it is
   waiting on; /status, /stop,
   /pause, /resume, /usage and /memory answer at once. Rooms never answer cards.

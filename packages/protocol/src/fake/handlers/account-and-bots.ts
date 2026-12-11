@@ -79,8 +79,10 @@ export function accountHandlers(ctx: FakeContext, handlers: Handlers) {
 			return { ok: true };
 		},
 		createChatAppCode: () => ({ code: "K7Q2M9PX", expiresAt: now() + 600_000 }),
-		connectIMessage: ({ url }) => {
-			state.channels.imessage = { url };
+		connectIMessage: (input) => {
+			state.channels.imessage = input.photonProjectId
+				? { via: "photon", url: input.photonProjectId }
+				: { via: "bluebubbles", url: input.url ?? "" };
 			return { webhookUrl: `https://bots.example/hooks/imessage/acct/secret` };
 		},
 		disconnectIMessage: () => {

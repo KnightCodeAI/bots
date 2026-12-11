@@ -74,6 +74,7 @@ The `/delete-comment` skill moves decision comments here.
 - [0055. Vault writes are guarded against outside text and never repeated blindly](0055-vault-guards-against-outside-text.md)
 - [0056. The worker's main owns SIGTERM and SIGINT, not graphile-worker](0056-worker-drains-before-runner-stops.md)
 - [0057. Each write adapter's retry kind follows what a second send would do](0057-write-adapter-delivery-kinds.md)
+- [0230. iMessage through Photon uses its REST API, not the gRPC SDK, and stays beside BlueBubbles](0230-photon-imessage-rest.md)
 
 ### api
 

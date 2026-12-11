@@ -4,7 +4,7 @@ import { testServerUrl } from "@bots/db/testing";
 import type { Channels } from "@bots/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, type Browser, openApiHarness } from "./support/api-harness.ts";
-import { ADDON_AUDIENCE, BLUEBUBBLES_PASSWORD, BOT_APP_ID, CHAT_AUDIENCE, DISCORD_BOT_ID, startChatApps } from "./support/chat-apps-emulator.ts";
+import { ADDON_AUDIENCE, BLUEBUBBLES_PASSWORD, BOT_APP_ID, CHAT_AUDIENCE, DISCORD_BOT_ID, PHOTON_KEY, photonSigned, startChatApps } from "./support/chat-apps-emulator.ts";
 
 describe.skipIf(!testServerUrl)("chat apps", () => {
 	let harness: ApiHarness;
@@ -246,7 +246,7 @@ describe.skipIf(!testServerUrl)("chat apps", () => {
 		const connected = (await (await client.put("/api/channels/imessage", { url: `${apps.url}/bb`, password: BLUEBUBBLES_PASSWORD })).json()) as { webhookUrl: string };
 		expect(connected.webhookUrl).toMatch(new RegExp(`/hooks/imessage/${accountId}/[A-Za-z0-9_-]{30,}$`));
 		expect(apps.webhooks).toContain(connected.webhookUrl);
-		expect(((await (await client.get("/api/channels")).json()) as Channels).imessage).toEqual({ url: `${apps.url}/bb` });
+		expect(((await (await client.get("/api/channels")).json()) as Channels).imessage).toEqual({ via: "bluebubbles", url: `${apps.url}/bb` });
 		const hook = connected.webhookUrl.replace(/^https?:\/\/[^/]+/, front);
 		const message = (text: string, guid: string) => ({
 			type: "new-message",
@@ -271,5 +271,37 @@ describe.skipIf(!testServerUrl)("chat apps", () => {
 		const after = (await (await client.get("/api/channels")).json()) as Channels;
 		expect(after.imessage).toBeUndefined();
 		expect(after.links.filter((link) => link.channel === "imessage")).toEqual([]);
+	}, 60_000);
+
+	it("iMessage through Photon: connects a project, takes only signed events, replies and reacts on the owner's line", async () => {
+		const { client, accountId } = await accountWithBot(front, "Photo");
+		await answering("Photo", ["Picked up the milk.", { tool: "react", args: { emoji: "❤️" } }, "PASS"]);
+		expect((await client.put("/api/channels/imessage", { photonProjectId: "pho_prj_test", photonApiKey: "pho_sk_wrong" })).status).toBe(400);
+		const connected = (await (await client.put("/api/channels/imessage", { photonProjectId: "pho_prj_test", photonApiKey: PHOTON_KEY })).json()) as { webhookUrl: string };
+		expect(connected.webhookUrl).toMatch(new RegExp(`/hooks/imessage/${accountId}/[A-Za-z0-9_-]{30,}$`));
+		expect(apps.webhooks).toContain(connected.webhookUrl);
+		expect(((await (await client.get("/api/channels")).json()) as Channels).imessage).toEqual({ via: "photon", url: "pho_prj_test" });
+		const hook = connected.webhookUrl.replace(/^https?:\/\/[^/]+/, front);
+		const event = (text: string, id: string) =>
+			JSON.stringify({
+				type: "message.received",
+				data: { object: { id, space: { id: "pho_spc_1", kind: "direct" }, sentBy: { id: "pho_usr_me", handle: "+15557654321", kind: "human" }, receivedBy: { id: "pho_usr_line", kind: "agent" }, content: { type: "text", format: "plain", text } } },
+			});
+		const post = async (body: string, signed = true) => fetch(hook, { method: "POST", headers: signed ? await photonSigned(body) : { "content-type": "application/json" }, body });
+		expect((await post(event("hi", "pho_msg_x"), false)).status).toBe(401);
+		await post(event(await code(client, "imessage"), "pho_msg_1"));
+		await expect.poll(() => sentTo("imessage", "pho_spc_1"), { timeout: 15_000 }).toContainEqual(expect.stringMatching(/^Linked\. Your messages here now reach your bots/));
+		expect(apps.sent.find((one) => one.to === "pho_spc_1")!.body).toMatchObject({ senderId: "pho_usr_line", content: { type: "text", format: "plain" } });
+		await post(event("Did you get the milk?", "pho_msg_2"));
+		await expect.poll(() => sentTo("imessage", "pho_spc_1"), { timeout: 20_000 }).toContain("Picked up the milk.");
+		await post(event("thanks!", "pho_msg_3"));
+		await expect.poll(() => apps.sent.find((one) => one.to === "pho_spc_1" && one.text === "❤️")?.body, { timeout: 20_000 }).toEqual({
+			spaceId: "pho_spc_1",
+			senderId: "pho_usr_line",
+			content: { type: "reaction", reaction: "❤️", kind: "emoji" },
+			parentMessageId: "pho_msg_3",
+		});
+		expect(sentTo("imessage", "pho_spc_1")).not.toContain("PASS");
+		expect((await client.delete("/api/channels/imessage")).status).toBe(200);
 	}, 60_000);
 });

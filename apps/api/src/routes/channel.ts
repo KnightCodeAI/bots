@@ -20,9 +20,12 @@ export interface ChannelRoutes {
 	slackInstallUrl?(accountId: string): Promise<string>;
 	chatApps: readonly ChatAppId[];
 	imessage: {
-		connect(accountId: string, input: { url: string; password: string }): Promise<{ webhookUrl: string }>;
+		connect(
+			accountId: string,
+			input: { url: string; password: string } | { photonProjectId: string; photonApiKey: string },
+		): Promise<{ webhookUrl: string }>;
 		disconnect(accountId: string): Promise<void>;
-		status(accountId: string): Promise<{ url: string } | undefined>;
+		status(accountId: string): Promise<{ via: "photon" | "bluebubbles"; url: string } | undefined>;
 	};
 }
 
@@ -51,10 +54,13 @@ export const CHANNEL_HANDLERS: Handlers = {
 			throw new HttpError(503, "unavailable", app === "imessage" ? "Connect your iMessage server first." : `${CHAT_APPS[app]} is not set up here.`);
 		return inAccount(deps, principal, async (sql) => linkCode(sql, principal.accountId, app));
 	},
-	connectIMessage: async (deps, principal, { url, password }) => {
+	connectIMessage: async (deps, principal, { photonProjectId, photonApiKey, url, password }) => {
+		const input = photonProjectId && photonApiKey ? { photonProjectId, photonApiKey } : url && password ? { url, password } : undefined;
+		if (!input) throw new HttpError(400, "imessage", "Give a Photon project ID and key, or a BlueBubbles address and password.");
 		try {
-			const connected = await deps.channelRoutes.imessage.connect(principal.accountId, { url, password });
-			await inAccount(deps, principal, (sql) => recordSecurityEvent(sql, principal.accountId, { kind: "app", text: `Connected your iMessage server at ${new URL(url).host}` }));
+			const connected = await deps.channelRoutes.imessage.connect(principal.accountId, input);
+			const where = "photonProjectId" in input ? `iMessage through Photon project ${input.photonProjectId}` : `your iMessage server at ${new URL(url!).host}`;
+			await inAccount(deps, principal, (sql) => recordSecurityEvent(sql, principal.accountId, { kind: "app", text: `Connected ${where}` }));
 			return connected;
 		} catch (error) {
 			throw new HttpError(400, "imessage", (error instanceof Error ? error.message : String(error)).slice(0, 300));
@@ -64,7 +70,7 @@ export const CHANNEL_HANDLERS: Handlers = {
 		await deps.channelRoutes.imessage.disconnect(principal.accountId);
 		await inAccount(deps, principal, async (sql) => {
 			await sql.query("DELETE FROM channel_links WHERE channel = 'imessage' AND account_id = $1", [principal.accountId]);
-			await recordSecurityEvent(sql, principal.accountId, { kind: "app", text: "Disconnected your iMessage server" });
+			await recordSecurityEvent(sql, principal.accountId, { kind: "app", text: "Disconnected iMessage" });
 		});
 		return { ok: true };
 	},

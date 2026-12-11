@@ -29,14 +29,16 @@ export const CHANNEL_ROUTES = [
 		Obj({ app: ChatAppIdSchema }),
 		Obj({ code: Type.String(), expiresAt: Type.Number() }),
 	),
-	/** The owner's iMessage server (BlueBubbles on their Mac): checked, kept, and its webhook registered. */
+	/** The owner's iMessage line, a Photon project or BlueBubbles on their Mac: checked, kept, and its webhook registered. */
 	route(
 		"connectIMessage",
 		"PUT",
 		"/api/channels/imessage",
 		Obj({
-			url: Type.String({ minLength: 1, maxLength: 500 }),
-			password: Type.String({ minLength: 1, maxLength: 500 }),
+			photonProjectId: Opt(Type.String({ minLength: 1, maxLength: 200 })),
+			photonApiKey: Opt(Type.String({ minLength: 1, maxLength: 500 })),
+			url: Opt(Type.String({ minLength: 1, maxLength: 500 })),
+			password: Opt(Type.String({ minLength: 1, maxLength: 500 })),
 		}),
 		Obj({ webhookUrl: Type.String() }),
 	),

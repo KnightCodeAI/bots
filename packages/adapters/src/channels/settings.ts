@@ -32,6 +32,7 @@ export interface ChannelSettings {
 	whatsapp?: WhatsAppConfig;
 	teams?: TeamsConfig;
 	googleChat?: GoogleChatConfig;
+	photonApiUrl?: string;
 }
 
 export function channelSettingsFrom(env: Readonly<Record<string, string | undefined>>): ChannelSettings {
@@ -56,7 +57,7 @@ export function channelSettingsFrom(env: Readonly<Record<string, string | undefi
 					}),
 				}
 			: {}),
-		...defined({ inboundMailSecret: value("INBOUND_MAIL_SECRET") }),
+		...defined({ inboundMailSecret: value("INBOUND_MAIL_SECRET"), photonApiUrl: value("PHOTON_API_URL") }),
 		...(telegramToken && telegramSecret
 			? {
 					telegram: {
@@ -181,6 +182,7 @@ export function openChannels(
 	const im = imessage({
 		credentials: (accountId) => accountCredentials(edges.database, edges.kek, accountId),
 		appOrigin: edges.appOrigin,
+		...(settings.photonApiUrl ? { photonApi: settings.photonApiUrl } : {}),
 	});
 	const apps = { discord: dc, whatsapp: wa, teams: ms, googlechat: gc, imessage: im } as const;
 	const said = (channel: ChannelId, sender: ChannelSender) => speaking(edges.database, channel, sender);
