@@ -68,18 +68,29 @@ function CodeRow({ app }: { app: ChatAppId }) {
 	);
 }
 
+const IMESSAGE_HINT = {
+	photon:
+		"iMessage runs through Photon, no Mac needed. Make a free project at app.beta.photon.codes, add your phone number under iMessage, and give its project ID and API key here. Then text the number Photon gives you.",
+	bluebubbles:
+		"iMessage runs through BlueBubbles on your own Mac, signed in to Messages with an Apple ID for your bots. Give its address and password; messages to that Apple ID then reach your bots.",
+};
+
 function IMessage({ data, how }: { data: Channels; how: string }) {
 	const store = useStore();
+	const [via, setVia] = useState<"photon" | "bluebubbles">("photon");
 	const [url, setUrl] = useState("");
 	const [password, setPassword] = useState("");
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string>();
 	const connected = data.imessage;
+	const photon = via === "photon";
 	const connect = async () => {
 		setBusy(true);
 		setError(undefined);
 		try {
-			await store.api.connectIMessage({ url: url.trim(), password });
+			await store.api.connectIMessage(
+				photon ? { photonProjectId: url.trim(), photonApiKey: password.trim() } : { url: url.trim(), password },
+			);
 			setPassword("");
 			store.reload("channels");
 		} catch (cause) {
@@ -91,17 +102,13 @@ function IMessage({ data, how }: { data: Channels; how: string }) {
 	return (
 		<SettingsSection
 			title="iMessage"
-			hint={
-				connected
-					? `Get a code. ${how} It works for 10 minutes.`
-					: "iMessage runs through BlueBubbles on your own Mac, signed in to Messages with an Apple ID for your bots. Give its address and password; messages to that Apple ID then reach your bots."
-			}
+			hint={connected ? `Get a code. ${how} It works for 10 minutes.` : IMESSAGE_HINT[via]}
 		>
 			<SettingsCard>
 				{connected ? (
 					<>
 						<SettingsRow
-							title="Your server"
+							title={connected.via === "photon" ? "Photon project" : "Your server"}
 							hint={connected.url}
 							control={
 								<Button
@@ -124,16 +131,16 @@ function IMessage({ data, how }: { data: Channels; how: string }) {
 						}}
 					>
 						<Input
-							aria-label="BlueBubbles server address"
-							placeholder="https://your-mac.example.com"
-							inputMode="url"
+							aria-label={photon ? "Photon project ID" : "BlueBubbles server address"}
+							placeholder={photon ? "pho_prj_…" : "https://your-mac.example.com"}
+							inputMode={photon ? "text" : "url"}
 							value={url}
 							onChange={(e) => setUrl(e.target.value)}
 						/>
 						<Input
-							aria-label="BlueBubbles server password"
+							aria-label={photon ? "Photon API key" : "BlueBubbles server password"}
 							type="password"
-							placeholder="Server password"
+							placeholder={photon ? "pho_sk_…" : "Server password"}
 							value={password}
 							onChange={(e) => setPassword(e.target.value)}
 						/>
@@ -141,6 +148,18 @@ function IMessage({ data, how }: { data: Channels; how: string }) {
 							<Button type="submit" variant="subtle" size="sm" disabled={busy || !url.trim() || !password}>
 								{busy ? "Connecting…" : "Connect"}
 							</Button>
+							<button
+								type="button"
+								className="kb-link-button"
+								onClick={() => {
+									setVia(photon ? "bluebubbles" : "photon");
+									setUrl("");
+									setPassword("");
+									setError(undefined);
+								}}
+							>
+								{photon ? "Use BlueBubbles on my Mac" : "Use Photon"}
+							</button>
 							{error && (
 								<span className="kb-settings__hint" role="alert">
 									{error}

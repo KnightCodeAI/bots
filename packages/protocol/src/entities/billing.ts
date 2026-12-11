@@ -82,8 +82,8 @@ export const ChannelsSchema = Type.Object({
 	slackInstalled: Type.Boolean(),
 	/** The chat apps set up on this site: each one's name and where its link code is sent. */
 	chatApps: Opt(Type.Array(Type.Object({ id: ChatAppIdSchema, name: Type.String(), how: Type.String() }))),
-	/** The owner's own iMessage server (BlueBubbles on their Mac), when connected. */
-	imessage: Opt(Type.Object({ url: Type.String() })),
+	/** The owner's iMessage line when connected: a Photon project (its id in `url`) or BlueBubbles on their Mac. */
+	imessage: Opt(Type.Object({ via: Lit(["photon", "bluebubbles"] as const), url: Type.String() })),
 	/** The account's one mail address (its handle at the mail domain), when it has a handle. Every bot sends from it. */
 	address: Opt(Type.String()),
 });

@@ -11,12 +11,15 @@ import {
 	toPlainText,
 } from "@bots/core/channels";
 import type { CredentialStore } from "@knightcode/ai";
+import { PHOTON_CHAT, photon, photonInbound, type PhotonProject, photonSigned } from "./photon.ts";
 
 export interface IMessageServer {
 	url: string;
 	password: string;
 	hookHash: string;
 }
+
+type Stored = IMessageServer | { photon: PhotonProject; hookHash: string };
 
 const LIMIT = 10_000;
 const TAPBACKS: Record<string, string> = {
@@ -54,14 +57,33 @@ export function imessage(edges: {
 	credentials(accountId: string): CredentialStore;
 	appOrigin: string;
 	fetch?: typeof fetch;
+	photonApi?: string;
 }) {
 	const call = edges.fetch ?? fetch;
-	const serverOf = async (accountId: string): Promise<IMessageServer | undefined> => {
+	const photonApi = photon(call, edges.photonApi);
+	const storedOf = async (accountId: string): Promise<Stored | undefined> => {
 		const stored = (await edges.credentials(accountId).read(KEY)) as { key?: string } | undefined;
-		return stored?.key ? (JSON.parse(stored.key) as IMessageServer) : undefined;
+		return stored?.key ? (JSON.parse(stored.key) as Stored) : undefined;
 	};
+	const serverOf = async (accountId: string) => {
+		const stored = await storedOf(accountId);
+		return stored && "url" in stored ? stored : undefined;
+	};
+	const projectOf = async (accountId: string) => {
+		const stored = await storedOf(accountId);
+		if (!stored || !("photon" in stored)) throw new Error("iMessage through Photon is not set up");
+		return stored.photon;
+	};
+	const keep = (accountId: string, stored: Stored) =>
+		edges.credentials(accountId).modify(KEY, async () => ({ type: "api_key", key: JSON.stringify(stored) }));
 
 	const sendText = async (accountId: string, chatGuid: string, text: string) => {
+		if (chatGuid.startsWith(PHOTON_CHAT))
+			return photonApi.send(await projectOf(accountId), chatGuid.slice(PHOTON_CHAT.length), {
+				type: "text",
+				format: "plain",
+				text,
+			});
 		const server = await serverOf(accountId);
 		if (!server) throw new Error("iMessage is not set up");
 		return call(endpoint(server, "message/text"), {
@@ -73,6 +95,20 @@ export function imessage(edges: {
 	const guidOf = (externalChat: string) => externalChat.slice(externalChat.indexOf("/") + 1);
 
 	const react = async (link: ChannelLink, messageId: string, emoji: string) => {
+		const chat = guidOf(link.externalChat);
+		if (chat.startsWith(PHOTON_CHAT)) {
+			const response = await projectOf(link.accountId)
+				.then((project) =>
+					photonApi.send(
+						project,
+						chat.slice(PHOTON_CHAT.length),
+						{ type: "reaction", reaction: emoji, kind: "emoji" },
+						messageId,
+					),
+				)
+				.catch(() => undefined);
+			return Boolean(response?.ok);
+		}
 		const reaction = TAPBACKS[bareEmoji(emoji)];
 		const server = await serverOf(link.accountId);
 		if (!reaction || !server) return false;
@@ -119,7 +155,18 @@ export function imessage(edges: {
 			const accountId = externalChat.slice(0, externalChat.indexOf("/"));
 			await sendText(accountId, guidOf(externalChat), text);
 		},
-		async connect(accountId: string, input: { url: string; password: string }): Promise<{ webhookUrl: string }> {
+		async connect(
+			accountId: string,
+			input: { url: string; password: string } | { photonProjectId: string; photonApiKey: string },
+		): Promise<{ webhookUrl: string }> {
+			if ("photonProjectId" in input) {
+				const secret = randomToken(24);
+				const webhookUrl = `${edges.appOrigin}/hooks/imessage/${accountId}/${secret}`;
+				const project = { projectId: input.photonProjectId.trim(), apiKey: input.photonApiKey.trim() };
+				const signingSecret = await photonApi.addWebhook(project, webhookUrl);
+				await keep(accountId, { photon: { ...project, signingSecret }, hookHash: await sha256(secret) });
+				return { webhookUrl };
+			}
 			const url = new URL(input.url.trim());
 			if (url.protocol !== "https:" && url.protocol !== "http:")
 				throw new Error("Give the server's address, such as https://your-mac.example.com.");
@@ -138,18 +185,29 @@ export function imessage(edges: {
 			}).catch(() => undefined);
 			if (!registered?.ok)
 				throw new Error("The server would not take the webhook. Add it in BlueBubbles' settings by hand.");
-			const kept: IMessageServer = { ...server, hookHash: await sha256(secret) };
-			await edges.credentials(accountId).modify(KEY, async () => ({ type: "api_key", key: JSON.stringify(kept) }));
+			await keep(accountId, { ...server, hookHash: await sha256(secret) });
 			return { webhookUrl };
 		},
 		disconnect: (accountId: string) => edges.credentials(accountId).delete(KEY),
 		status: async (accountId: string) => {
-			const server = await serverOf(accountId);
-			return server ? { url: server.url } : undefined;
+			const stored = await storedOf(accountId);
+			if (!stored) return undefined;
+			return "url" in stored
+				? { via: "bluebubbles" as const, url: stored.url }
+				: { via: "photon" as const, url: stored.photon.projectId };
 		},
 		async verify(accountId: string, secret: string, request: Request): Promise<ChatAppMessage[] | undefined> {
-			const server = await serverOf(accountId).catch(() => undefined);
-			if (!server || server.hookHash !== (await sha256(secret))) return undefined;
+			const stored = await storedOf(accountId).catch(() => undefined);
+			if (!stored || stored.hookHash !== (await sha256(secret))) return undefined;
+			if ("photon" in stored) {
+				const body = await request.text();
+				if (!(await photonSigned(stored.photon.signingSecret, request.headers, body))) return undefined;
+				const inbound = photonInbound(accountId, body);
+				if (inbound.agentId && inbound.agentId !== stored.photon.agentId)
+					await keep(accountId, { ...stored, photon: { ...stored.photon, agentId: inbound.agentId } });
+				return inbound.messages;
+			}
+			const server = stored;
 			const event = (await request.json().catch(() => ({}))) as BlueBubblesEvent;
 			const data = event.data;
 			const files = (data?.attachments ?? []).map((attachment): InboundAttachment => ({
