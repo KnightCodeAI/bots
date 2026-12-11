@@ -85,6 +85,7 @@ import { migrationsAtHead } from "@bots/db";
 import type pg from "pg";
 import { mountPublicApi } from "./public-api.ts";
 import { sharedTeam } from "./team-links.ts";
+import { claimInstallations } from "./routes/github.ts";
 import { type Handler, HANDLERS, HttpError, type RouteDependencies } from "./routes/index.ts";
 
 export interface AppDependencies {
@@ -252,6 +253,7 @@ function mountAuth(app: Hono, routes: Routes): void {
 						const name = signedInWith === "github" ? "GitHub" : "Google";
 						return routes.signedIn(accountId, linked ? `Linked ${name} sign-in to your account` : `Signed in on the web with ${name}`);
 					},
+					(accountId, signedInWith, subject) => (signedInWith === "github" ? claimInstallations(routes.database, routes.githubRoutes.app, accountId, subject) : Promise.resolve()),
 				),
 			);
 		});

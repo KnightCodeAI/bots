@@ -4,7 +4,7 @@ import { clearOutside, type OutsideSource } from "@bots/core/approvals";
 import { isPublicHost } from "@bots/core/web";
 import { accountAllows, reachedCap } from "@bots/core/billing";
 import { noteCap } from "./caps.ts";
-import { isArchived, isPaused, meta, setMeta } from "@bots/core/bots";
+import { isArchived, isPaused, meta, noteRoutineRequest, setMeta } from "@bots/core/bots";
 import {
 	accountRoutines,
 	chainReadBlock,
@@ -536,7 +536,7 @@ export async function routineStarting(
 	await database.account(accountId, async (sql) => {
 		if (!(await laneBusy(sql, botId))) await clearOutside(sql, botId, [RUN_KEY, OTHERS_KEY, COMPUTER_ALLOWED_KEY]);
 		for (const source of start.outside) await markFromOthers(sql, accountId, botId, source);
-		await setMeta(sql, accountId, botId, "owner_request", start.ownerRequest);
+		await noteRoutineRequest(sql, accountId, botId, start.ownerRequest);
 	});
 }
 

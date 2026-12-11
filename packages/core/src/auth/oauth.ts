@@ -123,6 +123,7 @@ export async function completeOAuth(
 	config: OAuthConfig,
 	callback: OAuthCallback,
 	signedIn?: (accountId: string, provider: OAuthProvider, linked: boolean) => Promise<void>,
+	identified?: (accountId: string, provider: OAuthProvider, subject: string) => Promise<void>,
 ): Promise<Redirect> {
 	const provider = callback.provider as OAuthProvider;
 	if (provider !== "github" && provider !== "google") return failed("provider");
@@ -189,18 +190,21 @@ export async function completeOAuth(
 			linkIdentity(sql, linking, { provider, subject: identity.subject, email: identity.email }),
 		);
 		if (result === "elsewhere") return linkFailed(stored.next, provider, "elsewhere");
-		if (result === "linked")
+		if (result === "linked") {
 			await signedIn?.(linking, provider, true).catch((error: unknown) => console.error("security log", error));
+			await identified?.(linking, provider, identity.subject);
+		}
 		return { location: stored.next, cookies: [cookie(STATE_COOKIE, "", { path: "/auth", maxAgeSeconds: 0 })] };
 	}
 
-	let account: AccountRef;
+	let account: AccountRef & { linked: boolean };
 	try {
 		account = await db.system("sign in", (sql) => accountForIdentity(sql, { provider, ...identity }, config.signups));
 	} catch (error) {
 		if (error instanceof SignupsClosed) return failed("signups_closed");
 		throw error;
 	}
+	if (account.linked) await identified?.(account.accountId, provider, identity.subject);
 	const session = await issueSession(db, account.accountId, "web", callback.userAgent);
 	await signedIn?.(account.accountId, provider, false).catch((error: unknown) => console.error("security log", error));
 	const handle = await db.account(account.accountId, (sql) => handleOf(sql, account.accountId));

@@ -41,7 +41,6 @@ import {
 } from "@bots/core/nudges";
 import { addCard, patchCard, preparedTaskNote } from "@bots/core/threads";
 import { accountCredentials } from "@bots/core/vault";
-import { asSystem } from "@bots/db";
 import { type Database, jobKeys } from "@bots/ports";
 import type { PreparedWork } from "@bots/protocol";
 import type { AssistantMessage } from "@knightcode/ai";
@@ -400,19 +399,12 @@ export async function armNudges(
 	await config.jobs.add("nudges", { botId, accountId }, { jobKey: jobKeys.nudges(botId), runAt: at });
 }
 
-export async function armPreparedBots(config: Pick<BotNudgesConfig, "pool" | "jobs">): Promise<number> {
-	const { rows } = await asSystem(config.pool, "preparation sweep", (db) =>
-		db.query<{ bot_id: string; account_id: string }>(
-			"SELECT bot_id, account_id FROM bot_settings WHERE COALESCE(value ->> 'preparation', 'true') <> 'false'",
-		),
-	);
-	for (const row of rows)
-		await config.jobs.add(
-			"nudges",
-			{ botId: row.bot_id, accountId: row.account_id },
-			{ jobKey: jobKeys.nudges(row.bot_id), keepRunAt: true },
-		);
-	return rows.length;
+export async function botCreated(
+	config: Pick<BotNudgesConfig, "jobs">,
+	bot: { accountId: string; id: string; preparation: boolean },
+): Promise<void> {
+	if (bot.preparation)
+		await config.jobs.add("nudges", { botId: bot.id, accountId: bot.accountId }, { jobKey: jobKeys.nudges(bot.id) });
 }
 
 export async function runNudges(config: BotNudgesConfig, accountId: string, botId: string): Promise<void> {

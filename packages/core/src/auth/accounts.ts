@@ -47,13 +47,13 @@ export async function accountForIdentity(
 	sql: Sql,
 	identity: { provider: string; subject: string; email?: string; emailVerified: boolean; name?: string },
 	signups: Signups = { open: true },
-): Promise<AccountRef & { created: boolean }> {
+): Promise<AccountRef & { created: boolean; linked: boolean }> {
 	const { rows: known } = await sql.query<{ account_id: string }>(
 		"SELECT account_id FROM identities WHERE provider = $1 AND subject = $2",
 		[identity.provider, identity.subject],
 	);
 	const existing = known[0] ? await accountById(sql, known[0].account_id) : undefined;
-	if (existing) return { ...existing, created: false };
+	if (existing) return { ...existing, created: false, linked: false };
 	const email = identity.email?.toLowerCase();
 	const byEmail =
 		email && identity.emailVerified
@@ -67,7 +67,7 @@ export async function accountForIdentity(
 		"INSERT INTO identities (provider, subject, account_id, email, created_at) VALUES ($1, $2, $3, $4, $5)",
 		[identity.provider, identity.subject, account.accountId, email ?? null, Date.now()],
 	);
-	return { ...account, created: !byEmail };
+	return { ...account, created: !byEmail, linked: true };
 }
 
 export async function linkIdentity(

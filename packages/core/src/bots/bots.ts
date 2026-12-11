@@ -441,6 +441,7 @@ export async function noteOwnerRequest(
 ): Promise<void> {
 	const request = text.slice(0, OWNER_TEXT_MAX);
 	await setMeta(sql, accountId, botId, "owner_request", request);
+	await setMeta(sql, accountId, botId, "owner_request_source", "owner");
 	const said = answered ?? (await meta(sql, botId, "bot_said"));
 	if (said) await setMeta(sql, accountId, botId, "bot_said", "");
 	const words = [
@@ -450,15 +451,22 @@ export async function noteOwnerRequest(
 	await setMeta(sql, accountId, botId, "owner_words", JSON.stringify(words));
 }
 
+export async function noteRoutineRequest(sql: Sql, accountId: string, botId: string, text: string): Promise<void> {
+	await setMeta(sql, accountId, botId, "owner_request", text.slice(0, OWNER_TEXT_MAX));
+	await setMeta(sql, accountId, botId, "owner_request_source", "routine");
+}
+
 export async function noteBotSaid(sql: Sql, accountId: string, botId: string, text: string): Promise<void> {
 	await setMeta(sql, accountId, botId, "bot_said", text.slice(0, ANSWERED_MAX));
 }
 
 export async function ownerWords(sql: Sql, botId: string, now = Date.now()): Promise<OwnerWords> {
 	const request = await meta(sql, botId, "owner_request");
+	if (!request) return { earlier: [] };
+	if ((await meta(sql, botId, "owner_request_source")) !== "owner") return { request, earlier: [] };
 	const words = ownerWordList(await meta(sql, botId, "owner_words"));
 	const latest = words.at(-1);
-	if (!request || latest?.text !== request) return { ...(request ? { request } : {}), earlier: [] };
+	if (!latest) return { request, earlier: [] };
 	const earlier = words
 		.slice(0, -1)
 		.filter((word) => now - word.at <= OWNER_WORDS_WINDOW_MS)
