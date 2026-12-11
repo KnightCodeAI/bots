@@ -169,7 +169,7 @@ export function gateContext(config: BotActionsConfig, accountId: string, botId: 
 		outside: () => database.account(accountId, (sql) => isOutside(sql, botId, RUN_KEY)),
 		runGrant: async () => {
 			const harness = config.harnessOf?.(botId);
-			return harness ? runGrant(database, harness, accountId, botId) : undefined;
+			return harness ? runGrant(config.pool, database, harness, accountId, botId) : undefined;
 		},
 		reviewer: async () => {
 			const model = await database.account(accountId, (sql) => botModel(sql, botId));

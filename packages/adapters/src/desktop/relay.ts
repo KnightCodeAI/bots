@@ -10,13 +10,10 @@ export type ReplyChunk = { seq: number; data: string } | { seq: number; end: tru
 
 /** NOTIFY carries at most 8000 bytes; chunks stay below it with room for the envelope. */
 export const CHUNK_BYTES = 6_000;
+export const LEASE_CHECK_MS = 1_000;
 
 export interface DesktopRelay {
-	ask(
-		accountId: string,
-		request: DesktopRequest,
-		options?: { timeoutMs?: number; silenceMs?: number },
-	): AsyncIterable<string>;
+	ask(accountId: string, request: DesktopRequest, options?: { timeoutMs?: number }): AsyncIterable<string>;
 	hold(accountId: string, lease: HeldLease, answer: (request: DesktopRequest) => AsyncIterable<string>): () => void;
 }
 
@@ -50,21 +47,20 @@ export function createDesktopRelay(pool: pg.Pool, fanout: Fanout): DesktopRelay 
 					await publish(db, { topic: topics.desktop(accountId), detail: id });
 				});
 				const deadline = Date.now() + (options.timeoutMs ?? 5 * 60_000);
-				const silenceMs = Math.min(options.silenceMs ?? 15_000, 1_000);
 				let next = 0;
-				let lastHeard = Date.now();
+				let lastChecked = Date.now();
 				while (true) {
 					queue.sort((a, b) => a.seq - b.seq);
 					while (queue[0]?.seq === next) {
 						const chunk = queue.shift()!;
 						next++;
-						lastHeard = Date.now();
+						lastChecked = Date.now();
 						if ("error" in chunk) throw new DesktopGone(chunk.error);
 						if ("end" in chunk) return;
 						yield chunk.data;
 					}
 					if (Date.now() > deadline) throw new DesktopGone("Your computer did not answer in time.");
-					if (Date.now() - lastHeard > silenceMs) {
+					if (Date.now() - lastChecked > LEASE_CHECK_MS) {
 						const alive = await inAccount(pool, accountId, (db) =>
 							db.query("SELECT 1 FROM leases WHERE key = $1 AND expires_at > clock_timestamp()", [
 								topics.desktop(accountId),
@@ -79,7 +75,7 @@ export function createDesktopRelay(pool: pg.Pool, fanout: Fanout): DesktopRelay 
 							);
 							throw new DesktopGone("Your computer stopped answering. The request was not sent again.");
 						}
-						lastHeard = Date.now();
+						lastChecked = Date.now();
 					}
 					await new Promise<void>((resolve) => {
 						wake = resolve;

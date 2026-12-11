@@ -116,5 +116,6 @@ export const topics = {
 	desktop: (accountId: string) => `desktop:${accountId}`,
 	accountModels: (accountId: string) => `account-models:${accountId}`,
 	desktopReply: (requestId: string) => `desktop-reply:${requestId}`,
+	runInput: (requestId: string) => `run-input:${requestId}`,
 	signIn: (accountId: string, provider: string) => `sign-in:${accountId}:${provider}`,
 };

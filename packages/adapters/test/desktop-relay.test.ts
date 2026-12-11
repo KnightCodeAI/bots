@@ -100,11 +100,7 @@ describe.skipIf(!testServerUrl)("desktop relay", () => {
 			.toBe(1);
 
 		const asking = collect(
-			runner.relay.ask(
-				ACCOUNT,
-				{ kind: "exec", botId: "b1", session: "s1", command: "rm -rf build" },
-				{ silenceMs: 500 },
-			),
+			runner.relay.ask(ACCOUNT, { kind: "exec", botId: "b1", session: "s1", command: "rm -rf build" }),
 		);
 		await midRequest;
 		await open[open.length - 2]!.fanout.close();

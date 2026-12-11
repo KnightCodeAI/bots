@@ -51,6 +51,7 @@ import { answerOpenQuestions, holdDiscordGateway } from "@bots/adapters";
 import { type ChatAppRouting, type RouteJudge } from "@bots/core/channels";
 import { modelHelper } from "@bots/core/memory";
 import { botFrame, botModelChanged, type BotWork, channelFiles } from "./bot-frames.ts";
+import { askDuringCall } from "./live-ask.ts";
 import type { ApiComposition } from "./composition.ts";
 import { stopAccountBots } from "./stop-bots.ts";
 import { SocketHub } from "./sockets/hub.ts";
@@ -241,26 +242,17 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 			);
 			return { bot: { name: settings.name, purpose: settings.purpose }, history };
 		},
-		ask: async (accountId, botId, text) => {
-			const before = Date.now();
-			const taken = await botFrame(work, { accountId }, botId, { type: "submit", botId, text, requestId: `live-${crypto.randomUUID()}` });
-			if (!taken) throw new Error("The bot did not take it: it is paused, or a usage cap is reached.");
-			let ran = false;
-			for (const deadline = before + 10 * 60_000; Date.now() < deadline; ) {
-				await new Promise((resolve) => setTimeout(resolve, 750));
-				const view = viewOfFrames(await framesSince(pool, accountId, botId, undefined));
-				const mine = view.entries.findLastIndex((entry) => entry.kind === "message" && entry.role === "user" && entry.text.trim() === text.trim());
-				if (mine < 0) continue;
-				if (view.running) {
-					ran = true;
-					continue;
-				}
-				const said = view.entries.slice(mine + 1).flatMap((entry) => (entry.kind === "message" && entry.role === "assistant" && entry.text.trim() ? [entry.text] : []));
-				if (said.length) return said.join("\n\n");
-				if (ran || Date.now() - before > 15_000) return undefined;
-			}
-			return undefined;
-		},
+		ask: (accountId, botId, text) =>
+			askDuringCall(
+				{
+					pool,
+					fanout: composition.fanout,
+					submit: (account, bot, words, requestId) => botFrame(work, { accountId: account }, bot, { type: "submit", botId: bot, text: words, requestId }),
+				},
+				accountId,
+				botId,
+				text,
+			),
 	});
 
 	const app = createApp({

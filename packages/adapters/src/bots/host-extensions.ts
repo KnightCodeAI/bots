@@ -272,7 +272,7 @@ export function hostExtensions(ctx: HostContext) {
 					if (await outside()) return false;
 					if ((await chainHop(database, accountId, botId)) > 0) return false;
 					const harness = config.runner().held(botId)?.harness;
-					return !harness || !(await runGrant(database, harness, accountId, botId));
+					return !harness || !(await runGrant(pool, database, harness, accountId, botId));
 				}),
 				...pageTools({
 					database,

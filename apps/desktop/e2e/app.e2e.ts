@@ -28,6 +28,11 @@ test("shows the Bots app from app://desktop on the in-memory backend", async () 
 	await expect(page).toHaveTitle("KnightCode Bots");
 	expect(page.url().startsWith("app://desktop/")).toBe(true);
 	await expect(page.getByText("Reviewer", { exact: true }).first()).toBeVisible({ timeout: 20_000 });
+	await expect
+		.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((window) => window.isVisible())), { timeout: 20_000 })
+		.toBe(true);
+	const shot = await page.screenshot({ path: join(appDir, "test-results", "fake-backend.png") });
+	expect(shot.byteLength).toBeGreaterThan(10_000);
 });
 
 test("offers the browser sign-in when signed out, and its sandbox reaches only the host methods", async () => {
