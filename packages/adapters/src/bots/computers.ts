@@ -45,6 +45,7 @@ import { type Database, jobKeys, type ObjectStorage, type Sql } from "@bots/port
 import { Connection, RemoteExecutionEnv, type Transport } from "@knightcode/env";
 import type pg from "pg";
 import type { JobAdder } from "../providers/jobs/graphile/index.ts";
+import { loginSite } from "../providers/public-suffix/tldts/index.ts";
 import { homeFetch, type LocalModelsConfig } from "../desktop/local-models.ts";
 
 export interface BotComputersConfig {
@@ -298,7 +299,7 @@ async function withSignInNote(
 			return [];
 		},
 	);
-	return { ...rest, signInNote: signInNote(signIn, result.url, items) };
+	return { ...rest, signInNote: signInNote(loginSite, signIn, result.url, items) };
 }
 
 const READS_ONLY: ReadonlySet<BrowserRequest["action"]> = new Set([
@@ -328,7 +329,7 @@ export async function computerFillLogin(
 	const busy = await screenBusy(config, computer, botId);
 	if (busy) return { error: busy };
 	const page = await provider.browser(computer, botUser, { action: "location" });
-	if (!page.url || !originMatches(page.url, item.origin, item.alsoOrigins ?? [])) {
+	if (!page.url || !originMatches(loginSite, page.url, item.origin, item.alsoOrigins ?? [])) {
 		const here = (() => {
 			try {
 				return new URL(page.url ?? "").origin;
