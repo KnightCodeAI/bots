@@ -11,7 +11,8 @@ import {
 	toPlainText,
 } from "@bots/core/channels";
 import type { CredentialStore } from "@knightcode/ai";
-import { PHOTON_CHAT, photon, photonInbound, type PhotonProject, photonSigned } from "./photon.ts";
+import { compile, obj, opt, str, type Static, union } from "@knightcode/schema";
+import { PHOTON_CHAT, photon, photonInbound, photonSigned } from "./photon.ts";
 
 export interface IMessageServer {
 	url: string;
@@ -19,7 +20,25 @@ export interface IMessageServer {
 	hookHash: string;
 }
 
-type Stored = IMessageServer | { photon: PhotonProject; hookHash: string };
+const STORED = union([
+	obj({ url: str(), password: str(), hookHash: str() }),
+	obj({
+		photon: obj({ projectId: str(), apiKey: str(), signingSecret: str(), agentId: opt(str()) }),
+		hookHash: str(),
+	}),
+]);
+type Stored = Static<typeof STORED>;
+const storedCheck = compile(STORED);
+
+const parseStored = (key: string): Stored | undefined => {
+	let value: unknown;
+	try {
+		value = JSON.parse(key);
+	} catch {
+		return undefined;
+	}
+	return storedCheck.check(value) ? value : undefined;
+};
 
 const LIMIT = 10_000;
 const TAPBACKS: Record<string, string> = {
@@ -62,8 +81,8 @@ export function imessage(edges: {
 	const call = edges.fetch ?? fetch;
 	const photonApi = photon(call, edges.photonApi);
 	const storedOf = async (accountId: string): Promise<Stored | undefined> => {
-		const stored = (await edges.credentials(accountId).read(KEY)) as { key?: string } | undefined;
-		return stored?.key ? (JSON.parse(stored.key) as Stored) : undefined;
+		const stored = await edges.credentials(accountId).read(KEY);
+		return stored?.type === "api_key" && stored.key ? parseStored(stored.key) : undefined;
 	};
 	const serverOf = async (accountId: string) => {
 		const stored = await storedOf(accountId);
