@@ -120,6 +120,13 @@ export function whatsapp(config: WhatsAppConfig) {
 				return { ok: false, error: "the voice note did not get through", retryable: true };
 			return { ok: true, ...(first ? { messageId: first } : {}) };
 		},
+		async react(link, messageId, emoji) {
+			const response = await send(link.externalChat, {
+				type: "reaction",
+				reaction: { message_id: messageId, emoji },
+			}).catch(() => undefined);
+			return Boolean(response?.ok);
+		},
 	};
 
 	const mediaFile = (type: string, media: Media & { filename?: string; voice?: boolean }): InboundAttachment => {

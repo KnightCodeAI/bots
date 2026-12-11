@@ -1,6 +1,7 @@
 import { randomToken, sha256 } from "@bots/core/auth";
 import {
 	type ChannelDelivery,
+	bareEmoji,
 	type ChannelLink,
 	type ChannelOutbound,
 	type ChannelSender,
@@ -18,6 +19,16 @@ export interface IMessageServer {
 }
 
 const LIMIT = 10_000;
+const TAPBACKS: Record<string, string> = {
+	"❤": "love",
+	"👍": "like",
+	"👎": "dislike",
+	"😂": "laugh",
+	"🤣": "laugh",
+	"‼": "emphasize",
+	"❗": "emphasize",
+	"❓": "question",
+};
 const KEY = "imessage";
 
 type BlueBubblesEvent = {
@@ -61,7 +72,20 @@ export function imessage(edges: {
 	};
 	const guidOf = (externalChat: string) => externalChat.slice(externalChat.indexOf("/") + 1);
 
+	const react = async (link: ChannelLink, messageId: string, emoji: string) => {
+		const reaction = TAPBACKS[bareEmoji(emoji)];
+		const server = await serverOf(link.accountId);
+		if (!reaction || !server) return false;
+		const response = await call(endpoint(server, "message/react"), {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ chatGuid: guidOf(link.externalChat), selectedMessageGuid: messageId, reaction }),
+		}).catch(() => undefined);
+		return Boolean(response?.ok);
+	};
+
 	const sender: ChannelSender = {
+		react,
 		async send(link: ChannelLink, message: ChannelOutbound): Promise<ChannelDelivery> {
 			try {
 				for (const piece of message.text.trim() ? splitMarkdown(message.text, LIMIT) : []) {

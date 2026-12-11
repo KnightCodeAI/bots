@@ -163,6 +163,20 @@ export async function voiceNotesAnswering(
 	return rows.flatMap((row) => (row.entry.attachments ?? []).filter((file) => file.mime.startsWith("audio/")));
 }
 
+export async function latestChatMessage(
+	sql: Sql,
+	botId: string,
+): Promise<{ link: ChannelLink; messageId: string } | undefined> {
+	const { rows } = await sql.query<{ link: ChannelLink; reply_to: string }>(
+		"SELECT link, reply_to FROM channel_replies WHERE bot_id = $1 AND reply_to IS NOT NULL ORDER BY created_at DESC LIMIT 1",
+		[botId],
+	);
+	const row = rows[0];
+	return row && row.link.channel !== "email" && row.link.channel !== "api"
+		? { link: row.link, messageId: row.reply_to }
+		: undefined;
+}
+
 export async function waitingChats(sql: Sql, botId: string): Promise<ChannelLink[]> {
 	const { rows } = await sql.query<{ link: ChannelLink }>(
 		"SELECT link FROM channel_replies WHERE bot_id = $1 ORDER BY created_at",

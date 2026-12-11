@@ -2,6 +2,8 @@ import { bubbles } from "@bots/protocol";
 
 const FENCE = /^```/;
 
+export const bareEmoji = (emoji: string) => emoji.replace(/\uFE0F|\p{Emoji_Modifier}/gu, "");
+
 export function splitMarkdown(text: string, limit: number): string[] {
 	return bubbles(text).flatMap((bubble) => chunk(bubble, limit));
 }

@@ -39,7 +39,7 @@ import { billingState, usageTool } from "@bots/core/billing";
 import { boardTool, ticketPrompt } from "@bots/core/board";
 import { type BotAgent, botExtensions, choosableTools } from "@bots/core/agent";
 import { SettingsStore, accountModels, botModel, meta, setMeta, talkingStyleOf, updateBotTool } from "@bots/core/bots";
-import { progressLine, inboxTools } from "@bots/core/channels";
+import { progressLine, inboxTools, latestChatMessage } from "@bots/core/channels";
 import { forgetPageOf, readSavedSteps, savedStepsText } from "@bots/core/computers";
 import {
 	availableImageModels,
@@ -263,13 +263,18 @@ export function hostExtensions(ctx: HostContext) {
 					const conversation = await harness?.conversation(conversationId as never, context).catch(() => undefined);
 					const page = await conversation?.entries({ order: "descending" }, 40, undefined, context);
 					const entryId = page ? latestOwnerEntry(page.items) : undefined;
-					if (!entryId) return false;
-					await database.account(accountId, async (sql) => {
+					if (!entryId) return "nothing";
+					const chat = await database.account(accountId, async (sql) => {
 						const reactions = JSON.parse((await meta(sql, botId, "reactions")) || "{}");
 						await setMeta(sql, accountId, botId, "reactions", JSON.stringify(addReaction(reactions, entryId, emoji)));
+						return latestChatMessage(sql, botId);
 					});
 					await cardsChanged(pool, botId);
-					return true;
+					if (!chat) return "reacted";
+					const shown = await config.channels?.senders[chat.link.channel]
+						.react?.(chat.link, chat.messageId, emoji)
+						.catch(() => false);
+					return shown ? "reacted" : "unseen";
 				}),
 				messageBotTool({
 					directory: { bots: () => otherBots(database, accountId, botId) },

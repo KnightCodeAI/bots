@@ -216,6 +216,7 @@ export function openChannels(
 
 function speaking(database: Database, channel: ChannelId, sender: ChannelSender): ChannelSender {
 	return {
+		...(sender.react ? { react: sender.react } : {}),
 		async send(link, message) {
 			if (!link.routed || !link.botId) return sender.send(link, message);
 			const name = await database

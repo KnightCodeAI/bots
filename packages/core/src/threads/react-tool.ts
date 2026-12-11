@@ -31,7 +31,9 @@ export function latestOwnerEntry(newestFirst: readonly EntryRecord[]): string | 
 	return entry ? String(entry.id) : undefined;
 }
 
-export function reactTool(react: (conversationId: string, emoji: string) => Promise<boolean>): ToolRegistration {
+export function reactTool(
+	react: (conversationId: string, emoji: string) => Promise<"reacted" | "nothing" | "unseen">,
+): ToolRegistration {
 	return defineTool({
 		name: "react",
 		description:
@@ -39,8 +41,12 @@ export function reactTool(react: (conversationId: string, emoji: string) => Prom
 		parameters: obj({ emoji: str() }),
 		execute: async ({ emoji }, api) => {
 			if (!oneEmoji(emoji)) return say("Give exactly one emoji.", true);
-			if (!(await react(String(api.conversationId), emoji.trim())))
-				return say("There is no message from the owner here to react to.", true);
+			const done = await react(String(api.conversationId), emoji.trim());
+			if (done === "nothing") return say("There is no message from the owner here to react to.", true);
+			if (done === "unseen")
+				return say(
+					`Reacted ${emoji.trim()} in the app, but their chat app could not show it, so reply in a few words instead of PASS.`,
+				);
 			return say(`Reacted ${emoji.trim()} to their message.`);
 		},
 	}) as ToolRegistration;

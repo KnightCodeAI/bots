@@ -1,6 +1,7 @@
 import { safeEqual } from "@bots/core/auth";
 import {
 	type ChannelDelivery,
+	bareEmoji,
 	type ChannelLink,
 	type ChannelOutbound,
 	type ChannelSender,
@@ -184,6 +185,19 @@ export function telegram(config: TelegramConfig) {
 			if (missed && !message.text.trim() && !message.images?.length)
 				return { ok: false, error: "the voice note did not get through", retryable: true };
 			return { ok: true, ...(first ? { messageId: first } : {}) };
+		},
+		async react(link, messageId, emoji) {
+			const bare = bareEmoji(emoji);
+			const response = await fetch(api("setMessageReaction"), {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({
+					chat_id: link.externalChat,
+					message_id: Number(messageId),
+					reaction: [{ type: "emoji", emoji: bare === "😂" ? "🤣" : bare }],
+				}),
+			}).catch(() => undefined);
+			return Boolean(response?.ok);
 		},
 	};
 

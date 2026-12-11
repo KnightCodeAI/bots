@@ -80,7 +80,8 @@ listening room's talk. A group that added the bot while privacy was on must remo
 The Slack app subscribes to the bot events `app_mention`, `message.channels`, `message.im` and `reaction_added`:
 channel posts are how a linked channel reaches its bot. A workspace installed before the `channels:read` scope was
 added lists its linked channels by id until it is reinstalled; one installed before `reactions:read` never sees an
-emoji reaction (routines on a reaction do not fire) until it is reinstalled.
+emoji reaction (routines on a reaction do not fire) until it is reinstalled, and one installed before
+`reactions:write` gets a few words of reply where the bot would have reacted.
 
 ## Human tasks
 
