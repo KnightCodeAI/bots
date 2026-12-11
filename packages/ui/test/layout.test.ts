@@ -1,7 +1,7 @@
 import type { Entry } from "@bots/protocol";
 import { describe, expect, it } from "vitest";
 import { summarize, summaryLabel } from "../src/features/chat/BotMessageRow.tsx";
-import { layoutEntries, STAMP_GAP_MS } from "../src/features/chat/layout.ts";
+import { bubblePlaces, layoutEntries, STAMP_GAP_MS } from "../src/features/chat/layout.ts";
 import { formatAge, formatDay, formatStamp, formatTime, libraryGroup } from "../src/framework/time.ts";
 
 const at = (iso: string) => Date.parse(iso);
@@ -149,5 +149,16 @@ describe("stamps", () => {
 		expect(summaryLabel(summarize(run(bm("1", "x", "from"))))).toBe("Message from");
 		expect(summarize(run(bm("1", "x"), bm("2", "y")))).toEqual({ kind: "fanout", peers: ["x", "y"] });
 		expect(summaryLabel(summarize(run(bm("1", "x"), bm("2", "x", "from"))))).toBe("2 messages with");
+	});
+});
+
+describe("the bubbles of one reply", () => {
+	it("join where they touch, broken by a card or table, and keep joining the messages around them", () => {
+		expect(bubblePlaces("single", [true])).toEqual(["single"]);
+		expect(bubblePlaces("single", [true, true, true])).toEqual(["first", "middle", "last"]);
+		expect(bubblePlaces("single", [true, false, true])).toEqual(["single", "single", "single"]);
+		expect(bubblePlaces("middle", [true, true])).toEqual(["middle", "middle"]);
+		expect(bubblePlaces("first", [true, true])).toEqual(["first", "middle"]);
+		expect(bubblePlaces("last", [false, true])).toEqual(["single", "single"]);
 	});
 });

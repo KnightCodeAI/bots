@@ -48,7 +48,7 @@ import { type AccountConnectors, type ConnectorsConfig, REVOKE_RETRY_MS } from "
 import { jobKeys } from "@bots/ports";
 import { framesSince, scopedDatabase } from "@bots/db";
 import { createApp } from "./app.ts";
-import { answerOpenQuestions, holdDiscordGateway, meetingStatus } from "@bots/adapters";
+import { answerOpenQuestions, holdDiscordGateway } from "@bots/adapters";
 import { type ChatAppRouting, type RouteJudge } from "@bots/core/channels";
 import { modelHelper } from "@bots/core/memory";
 import { botFrame, botModelChanged, type BotWork, channelFiles } from "./bot-frames.ts";
@@ -93,7 +93,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 				appOrigin: composition.appOrigin,
 				approvals: (link, decision) => answerFromChat(link.accountId, link.botId, decision),
 				questions: (link, text) => answerOpenQuestions(work.cards, link.accountId, link.botId, text),
-				files: channelFiles(work, composition.meetings?.transcribeUrl),
+				files: channelFiles(work, composition.transcribeUrl),
 			}),
 		notice: (channel, externalChat, text) => channels.chatNotice(channel, externalChat, text),
 	};
@@ -158,7 +158,6 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		...push,
 		payments,
 		devVaultOrigins: composition.devVaultOrigins,
-		...(composition.meetings ? { meetings: composition.meetings } : {}),
 	};
 	const answerFromChat = async (accountId: string, botId: string, decision: "allow" | "deny"): Promise<string | undefined> => {
 		const pending = await database.account(accountId, (sql) => botApprovals(sql, botId, "pending"));
@@ -178,7 +177,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 	};
 	const speech = voice({
 		credentials: (accountId) => accountCredentials(database, composition.kek, accountId),
-		...(composition.meetings?.transcribeUrl ? { apiUrl: composition.meetings.transcribeUrl } : {}),
+		...(composition.transcribeUrl ? { apiUrl: composition.transcribeUrl } : {}),
 	});
 	const host = createBotHost(pool, {
 		desktop,
@@ -193,7 +192,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		connectors: connectorConfig,
 		channels: botChannels,
 		runner: () => runnerRef!,
-		...(composition.meetings ? { meetings: composition.meetings } : {}),
+		...(composition.transcribeUrl ? { transcribeUrl: composition.transcribeUrl } : {}),
 		...(composition.events.githubApp ? { githubApp: composition.events.githubApp } : {}),
 		...(composition.adapters ? { adapters: composition.adapters } : {}),
 		...push,
@@ -236,7 +235,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		computers,
 	};
 	const liveCalls = new LiveCalls({
-		apiBase: composition.meetings?.transcribeUrl ?? "https://api.openai.com/v1",
+		apiBase: composition.transcribeUrl ?? "https://api.openai.com/v1",
 		key: (accountId) => speech.liveKey(accountId),
 		bot: async (accountId, botId) => {
 			const settings = await database.account(accountId, async (sql) => {
@@ -372,7 +371,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 							appOrigin: composition.appOrigin,
 							approvals: (link, decision) => answerFromChat(link.accountId, link.botId, decision),
 				questions: (link, text) => answerOpenQuestions(work.cards, link.accountId, link.botId, text),
-							files: channelFiles(work, composition.meetings?.transcribeUrl),
+							files: channelFiles(work, composition.transcribeUrl),
 						}),
 					telegramNotice: async (chatId, text) => {
 						await channels.telegram?.notice(chatId, text);
@@ -387,24 +386,6 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 				slackClearChoices: (choice) => channels.slack.clearChoices(choice),
 				...(composition.channels.slack.signingSecret ? { slackSigningSecret: composition.channels.slack.signingSecret } : {}),
 				...(channels.inboundMailSecret ? { inboundMailSecret: channels.inboundMailSecret } : {}),
-				...(composition.meetings?.provider
-					? {
-							meetings: {
-								verify: composition.meetings.provider.verify,
-								status: (event) =>
-									meetingStatus(
-										{
-											database,
-											files: { database, storage: composition.storage, kek: composition.kek },
-											provider: composition.meetings!.provider!,
-											wake: (accountId, botId, note, requestId) =>
-												wakeRun(pool, runnerRef!, accountId, botId, { requestId, content: note, whenBusy: "followUp" }),
-										},
-										event,
-									),
-							},
-						}
-					: {}),
 				chatApps: {
 					routing: chatRouting,
 					...(channels.whatsapp ? { whatsapp: channels.whatsapp } : {}),

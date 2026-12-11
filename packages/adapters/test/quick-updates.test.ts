@@ -9,7 +9,7 @@ function watch(entries: Entry[]) {
 	let clock = 0;
 	const view = { entries, running: true, activity: "Looking things up" } as unknown as ConversationView;
 	const write = vi.fn(async () => "GENERAL");
-	const post = vi.fn(async () => undefined);
+	const post = vi.fn(async (_id: string, _text: string, _at: number) => undefined);
 	const stop = watchQuickUpdates({
 		name: "Ada",
 		view: () => view,
@@ -25,10 +25,10 @@ function watch(entries: Entry[]) {
 describe("quick updates", () => {
 	afterEach(() => vi.useRealTimers());
 
-	it("acks the owner's new message", async () => {
+	it("acks the owner's new message, dated right after it so it never sorts below the answer", async () => {
 		const run = watch([message("u1", "user", "Compare the three gym plans")]);
 		run.advance(7_000);
-		await vi.waitFor(() => expect(run.post).toHaveBeenCalledWith(expect.stringMatching(/^beat-/), "One sec"));
+		await vi.waitFor(() => expect(run.post).toHaveBeenCalledWith(expect.stringMatching(/^beat-/), "One sec", 1));
 		run.stop();
 	});
 

@@ -246,7 +246,7 @@
 		"bots(no-comments)": 25
 	},
 	"packages/protocol/src/entities/bots.ts": {
-		"bots(no-comments)": 44
+		"bots(no-comments)": 37
 	},
 	"packages/protocol/src/entities/connectors.ts": {
 		"bots(no-comments)": 39
@@ -264,7 +264,7 @@
 		"bots(no-comments)": 1
 	},
 	"packages/protocol/src/routes/account-and-bots.ts": {
-		"bots(no-comments)": 27
+		"bots(no-comments)": 25
 	},
 	"packages/protocol/src/routes/channels-and-billing.ts": {
 		"bots(no-comments)": 5

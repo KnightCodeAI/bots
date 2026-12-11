@@ -15,7 +15,8 @@ describe("when a quick update goes out", () => {
 	it("acks once work is under way, then says what is coming past 15 seconds, then milestones", () => {
 		expect(dueBeat({ ...base, elapsedMs: 3_000, working: true })).toBeUndefined();
 		expect(dueBeat({ ...base, elapsedMs: 4_000, working: true })).toBe("ack");
-		expect(dueBeat({ ...base, elapsedMs: 6_000 })).toBe("ack");
+		expect(dueBeat({ ...base, elapsedMs: 9_000 })).toBeUndefined();
+		expect(dueBeat({ ...base, elapsedMs: 10_000 })).toBe("ack");
 		expect(dueBeat({ ...base, elapsedMs: 16_000, working: true, sent: ["ack"] })).toBe("plan");
 		expect(dueBeat({ ...base, elapsedMs: 16_000, working: true, sent: ["ack"], ackSaidGoal: true })).toBeUndefined();
 		expect(dueBeat({ ...base, elapsedMs: 90_000, quietMs: 61_000, working: true, sent: ["ack", "plan"] })).toBe(

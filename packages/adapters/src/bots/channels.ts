@@ -260,6 +260,7 @@ export async function deliverReplies(database: Database, config: BotChannelsConf
 	if (pending.length === 0) return;
 	const root = await harness.root(context);
 	let again = false;
+	const delivered = new Set<string>();
 	for (const row of pending) {
 		const submission = await harness.submission(row.submissionId as never, context);
 		const record = submission ? await submission.status(context) : undefined;
@@ -283,6 +284,12 @@ export async function deliverReplies(database: Database, config: BotChannelsConf
 			continue;
 		}
 		await database.account(accountId, (sql) => replyDone(sql, botId, row.requestId));
+		const once =
+			answer && row.link.channel !== "api"
+				? `${row.link.channel}:${row.link.externalChat}:${String(answer.id)}`
+				: undefined;
+		if (once && delivered.has(once)) continue;
+		if (once) delivered.add(once);
 		if (!answer || ((!text || isQuiet(text)) && audio.length === 0)) {
 			if (row.link.channel === "api")
 				await config.senders.api
