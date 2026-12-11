@@ -86,9 +86,7 @@ async function dispatch(args: string[], io: BotsCommandIo): Promise<number> {
 			const { bots } = await call<{ bots: unknown[] }>(io, { url, key }, "GET", "/v1/bots");
 			mkdirSync(dirname(io.file), { recursive: true });
 			writeFileSync(io.file, JSON.stringify({ url, key }, null, 2), { mode: 0o600 });
-			try {
-				chmodSync(io.file, 0o600);
-			} catch {}
+			if (process.platform !== "win32") chmodSync(io.file, 0o600);
 			io.out(`Signed in to ${url}. This key reaches ${bots.length} ${bots.length === 1 ? "bot" : "bots"}.`);
 			return 0;
 		}

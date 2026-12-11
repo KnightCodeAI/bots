@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -45,6 +45,7 @@ describe("knightcode-bots", () => {
 		expect(await runBotsCommand(["login", "kcb_secret", "--url", "https://staging.example/"], t.io)).toBe(0);
 		expect(t.out.at(-1)).toBe("Signed in to https://staging.example. This key reaches 1 bot.");
 		expect(JSON.parse(readFileSync(t.io.file, "utf8"))).toEqual({ url: "https://staging.example", key: "kcb_secret" });
+		if (process.platform !== "win32") expect(statSync(t.io.file).mode & 0o777).toBe(0o600);
 		expect(await runBotsCommand(["list"], t.io)).toBe(0);
 		expect(t.out.at(-1)).toBe("Smoke  idle  Tests");
 		expect(t.requests.at(-1)).toMatchObject({ url: "https://staging.example/v1/bots", auth: "Bearer kcb_secret" });
