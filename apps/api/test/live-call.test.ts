@@ -39,7 +39,7 @@ describe.skipIf(!testServerUrl)("live calls", () => {
 	beforeAll(async () => {
 		await new Promise<void>((resolve) => live.listen(0, "127.0.0.1", resolve));
 		harness = await openApiHarness();
-		front = (await harness.start({ idleMs: 30_000, meetings: { transcribeUrl: `http://127.0.0.1:${(live.address() as AddressInfo).port}` } })).base;
+		front = (await harness.start({ idleMs: 30_000, transcribeUrl: `http://127.0.0.1:${(live.address() as AddressInfo).port}` })).base;
 	}, 180_000);
 
 	afterAll(async () => {

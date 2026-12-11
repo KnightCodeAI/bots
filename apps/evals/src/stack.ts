@@ -42,16 +42,19 @@ const KEYS: Record<string, string> = {
 
 export const LOCAL_MODEL_URL = "http://127.0.0.1:11434/v1";
 
-export function parseModel(value: string, env: Record<string, string | undefined> = process.env): Model {
+export function parseModel(spec: string, env: Record<string, string | undefined> = process.env): Model {
+	const [value = "", endpoint] = spec.split("@");
 	const slash = value.indexOf("/");
 	if (slash <= 0) throw new Error(`Name a model as provider/model, not "${value}".`);
 	const provider = value.slice(0, slash);
+	if (endpoint !== undefined && provider !== "openrouter")
+		throw new Error(`Only an OpenRouter model takes an @endpoint, not "${spec}".`);
 	if (provider === "local")
 		return { provider, modelId: value.slice(slash + 1), devUrl: env.BOTS_EVALS_LOCAL_URL?.trim() || LOCAL_MODEL_URL };
 	const variable = KEYS[provider] ?? `${provider.toUpperCase().replaceAll("-", "_")}_API_KEY`;
 	const apiKey = env[variable]?.trim();
 	if (!apiKey) throw new Error(`${variable} is not set for ${provider}.`);
-	return { provider, modelId: value.slice(slash + 1), apiKey };
+	return { provider, modelId: value.slice(slash + 1), apiKey, ...(endpoint ? { endpoint } : {}) };
 }
 
 export interface Model {
@@ -59,6 +62,7 @@ export interface Model {
 	modelId: string;
 	apiKey?: string;
 	devUrl?: string;
+	endpoint?: string;
 }
 
 export interface Client {
@@ -95,6 +99,7 @@ export async function startStack(options: {
 	hermetic?: boolean;
 }): Promise<Stack> {
 	const { model, world } = options;
+	if (model.endpoint) throw new Error("The bot's model runs as the product runs it; only --judge and --persona take an @endpoint.");
 	const remote = world.apps?.remote ?? [];
 	const servers = [...remote, ...(world.customServers ?? [])];
 	const database: TestDatabase = await createTestDatabase();

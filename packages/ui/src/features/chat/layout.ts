@@ -65,3 +65,14 @@ const sameRoutine = (a: RoutineRunEntry, b: RoutineRunEntry) =>
 function sameSpeaker(a: Entry, b: Entry): boolean {
 	return a.kind === "message" && b.kind === "message" && a.role === b.role && a.botId === b.botId;
 }
+
+export function bubblePlaces(place: Place, bubbles: readonly boolean[]): Place[] {
+	const joinedAbove = place === "middle" || place === "last";
+	const joinedBelow = place === "first" || place === "middle";
+	return bubbles.map((bubble, index) => {
+		if (!bubble) return "single";
+		const above = index === 0 ? joinedAbove : bubbles[index - 1]!;
+		const below = index === bubbles.length - 1 ? joinedBelow : bubbles[index + 1]!;
+		return above ? (below ? "middle" : "last") : below ? "first" : "single";
+	});
+}

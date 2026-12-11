@@ -1,7 +1,7 @@
 export type BeatKind = "ack" | "plan" | "milestone";
 
 export const ACK_AFTER_MS = 4_000;
-export const ACK_SILENT_MS = 6_000;
+export const ACK_SILENT_MS = 10_000;
 export const PLAN_AFTER_MS = 15_000;
 export const MILESTONE_QUIET_MS = 60_000;
 export const MAX_MILESTONES = 5;
@@ -96,9 +96,9 @@ export function beatPrompt(
 			"",
 			"Write the acknowledgement they see first.",
 			"- A small ask (one quick lookup or question): reply exactly GENERAL and the app picks a short ack.",
-			'- A bigger ask (several steps, or one that sets up, changes, sends or schedules something): one line under 14 words saying what you will do, starting with "I\'ll" or a verb, no full stop at the end ("I\'ll go through the logs and find what broke", "Setting a reminder for 7"). Name the goal, never their message said back, never the steps, never a promise of a result or a time.',
+			`- A bigger ask (several steps): one line under 14 words naming what you will look at or check, starting with "I'll" or a verb, no full stop at the end ("I'll go through the logs", "Checking your calendar for Friday"). Never an outcome or an action in the world (joining, sending, buying, booking, fixing, opening, scheduling): ${input.name} may not be able to, and says so itself. Never their message said back, never the steps, never a time.`,
 			'- Never "On it", never a stock phrase like "I\'d be happy to help".',
-			"- Reply exactly SKIP if the message is a greeting, thanks, small talk or the owner venting.",
+			"- Reply exactly SKIP if the message is a greeting, thanks, small talk, the owner venting, or an FYI or update that needs no answer.",
 			RULES(input.name),
 		].join("\n");
 	if (kind === "plan")

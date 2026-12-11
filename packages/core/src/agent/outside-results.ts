@@ -44,7 +44,6 @@ export const TRUSTED_TOOLS: ReadonlySet<string> = new Set([
 	"share_file",
 	"show_screen",
 	"site_note",
-	"start_coding_task",
 	"suggest_work",
 	"update_bot",
 	"write",

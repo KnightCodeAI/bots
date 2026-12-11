@@ -1,7 +1,7 @@
 import {
 	ApprovalSchema,
 	ApprovalSettingsSchema,
-	CodingSettingsSchema,
+	GitHubSettingsSchema,
 	GroupSchema,
 	HomeRoutingSchema,
 	InboxItemSchema,
@@ -291,14 +291,7 @@ export const PAGE_ROUTES = [
 		LocalModelsSchema,
 	),
 	route("removeLocalServer", "DELETE", "/api/settings/local-models/:id", Obj({ id: Id }), LocalModelsSchema),
-	route("getCodingSettings", "GET", "/api/settings/coding", None, CodingSettingsSchema),
-	route(
-		"setCodingModel",
-		"PUT",
-		"/api/settings/coding/model",
-		Obj({ model: Type.Union([ModelRefSchema, Type.Null()]) }),
-		CodingSettingsSchema,
-	),
+	route("getGitHubSettings", "GET", "/api/settings/github", None, GitHubSettingsSchema),
 	route("listVault", "GET", "/api/vault", None, Obj({ items: Type.Array(VaultItemSchema) })),
 	route(
 		"putVault",

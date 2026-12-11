@@ -4,7 +4,6 @@ export {
 	botMessageInput,
 	cardAnswerNote,
 	preparedTaskNote,
-	codingResultNote,
 	COMPUTER_ALLOWED_NOTE,
 	COMPUTER_DENIED_NOTE,
 	type Delivery,
@@ -29,16 +28,15 @@ export {
 	withReplyContext,
 	type ReplyContext,
 } from "./reply-context.ts";
-export { type Reactions, toggleReaction } from "./reactions.ts";
+export { addReaction, type Reactions, toggleReaction } from "./reactions.ts";
+export { latestOwnerEntry, reactTool } from "./react-tool.ts";
 export { decodeEntities } from "./entities.ts";
 export {
 	continueNote,
 	FINISH_CHECK_MAX,
 	endsWithQuestion,
 	FINISH_CHECK_SYSTEM,
-	FINISH_EVENT_START,
 	finishCheckInput,
-	finishEventText,
 	type FinishVerdict,
 	parseFinishVerdict,
 	worthChecking,

@@ -6,7 +6,6 @@ import {
 	computerProviders,
 	computerSettingsFrom,
 	type BotRunner,
-	type CodingStartConfig,
 	type BotNudgesConfig,
 	type BotRoutinesConfig,
 	channelSettingsFrom,
@@ -19,7 +18,6 @@ import {
 	openChannels,
 	pushKeysFrom,
 	wakeRun,
-	meetingSettingsFrom,
 } from "@bots/adapters";
 import { type JobAdder, openJobAdder } from "@bots/adapters/providers/jobs/graphile";
 import { modelsConfigFrom } from "@bots/core/bots";
@@ -93,11 +91,7 @@ export async function composeWorker(env: Readonly<Record<string, string | undefi
 		home: { pool: database.pool, database: scoped, kek, models: modelsConfigFrom(env), relay: desktop },
 		...(computerSettings.idleMs ? { idleMs: computerSettings.idleMs } : {}),
 	};
-	const sessionSecret = env.SESSION_SECRET?.trim();
-	const coding: CodingStartConfig | undefined = sessionSecret
-		? { pool: database.pool, database: scoped, kek, runner: () => runner.current!, ...(events.githubApp ? { githubApp: events.githubApp } : {}), computers, sessionSecret, appOrigin, mailDomain: channelSettings.mailDomain }
-		: undefined;
-	const host = createBotHost(database.pool, { desktop, models: modelsConfigFrom(env), storage, kek, fanout, jobs, tellBot, connectors: connectorConfig, channels: botChannels, runner: () => runner.current!, ...(events.githubApp ? { githubApp: events.githubApp } : {}), ...(push ? { push } : {}), computers, ...(coding ? { coding } : {}), ...(env.EXA_API_KEY?.trim() ? { searchKey: env.EXA_API_KEY.trim() } : {}), meetings: meetingSettingsFrom(env) });
+	const host = createBotHost(database.pool, { desktop, models: modelsConfigFrom(env), storage, kek, fanout, jobs, tellBot, connectors: connectorConfig, channels: botChannels, runner: () => runner.current!, ...(events.githubApp ? { githubApp: events.githubApp } : {}), ...(push ? { push } : {}), computers, ...(env.EXA_API_KEY?.trim() ? { searchKey: env.EXA_API_KEY.trim() } : {}), ...(env.TRANSCRIBE_API_URL?.trim() ? { transcribeUrl: env.TRANSCRIBE_API_URL.trim() } : {}) });
 	return {
 		host,
 		connectionString: urls.url,
@@ -106,7 +100,7 @@ export async function composeWorker(env: Readonly<Record<string, string | undefi
 		pool: database.pool,
 		fanout,
 		jobs,
-		actions: { pool: database.pool, database: scoped, models: modelsConfigFrom(env), kek, jobs, tellBot, connectors, channels: botChannels, harnessOf: (botId) => runner.current?.held(botId)?.harness, ...(events.githubApp ? { githubApp: events.githubApp } : {}), ...(push ? { push } : {}), ...(coding ? { coding } : {}), meetings: meetingSettingsFrom(env) },
+		actions: { pool: database.pool, database: scoped, models: modelsConfigFrom(env), kek, jobs, tellBot, connectors, channels: botChannels, harnessOf: (botId) => runner.current?.held(botId)?.harness, ...(events.githubApp ? { githubApp: events.githubApp } : {}), ...(push ? { push } : {}) },
 		routines: { pool: database.pool, database: scoped, runner: () => runner.current!, jobs, ...(push ? { push } : {}) },
 		connectors: (accountId) => accountConnectors(connectors, kek, accountId),
 		computers,

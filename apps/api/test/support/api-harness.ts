@@ -48,7 +48,7 @@ export interface ApiHarness {
 		stripe?: ApiComposition["stripe"];
 		computerProvider?: ApiComposition["computerProvider"];
 		signups?: Signups;
-		meetings?: ApiComposition["meetings"];
+		transcribeUrl?: string;
 	}): Promise<{ api: ApiServer; composition: ApiComposition; base: string }>;
 	script(replies: Reply[], url?: string, reset?: boolean): Promise<Response>;
 	close(): Promise<void>;
@@ -116,7 +116,7 @@ export async function openApiHarness(): Promise<ApiHarness> {
 				connectors: { ...connectorSettingsFrom({ SANDBOX_ORIGIN: "http://sandbox.test" }, origin), ...options.connectors },
 				channels: { mailDomain: "bots.knightcode.dev", slack: {}, ...options.channels },
 				events: options.events ?? {},
-				...(options.meetings ? { meetings: options.meetings } : {}),
+				...(options.transcribeUrl ? { transcribeUrl: options.transcribeUrl } : {}),
 				...(options.push ? { push: options.push } : {}),
 				stripe: options.stripe ?? {},
 				computers: { provider: "e2b", e2b: { template: "knightcode-computer" } },

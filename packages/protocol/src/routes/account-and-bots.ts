@@ -21,8 +21,6 @@ import {
 	SignInStateSchema,
 	SignedInDeviceSchema,
 	TemplateSchema,
-	TicketSchema,
-	TicketStatusSchema,
 } from "../entities.ts";
 import { RecipeSchema } from "../recipe.ts";
 import { TeamFileSchema } from "../team.ts";
@@ -182,8 +180,6 @@ export const ACCOUNT_ROUTES = [
 	route("getBot", "GET", "/api/bots/:botId", Obj({ botId: Id }), BotSchema),
 	route("updateBot", "PATCH", "/api/bots/:botId", Obj({ botId: Id, ...BotFields }), BotSchema),
 	route("duplicateBot", "POST", "/api/bots/:botId/duplicate", Obj({ botId: Id }), BotSchema),
-	/** Stops a coding task the bot started on its computer; nothing is pushed. */
-	route("stopCodingRun", "POST", "/api/bots/:botId/coding/:runId/stop", Obj({ botId: Id, runId: Id }), Ok),
 	/** A fresh start: the chat empties and the bot's context begins again. Notes, skills, files and settings stay. */
 	route("clearConversation", "POST", "/api/bots/:botId/clear", Obj({ botId: Id }), Ok),
 	/** The messages pinned in the bot's chat, newest pin first. */
@@ -312,52 +308,6 @@ export const ACCOUNT_ROUTES = [
 		Obj({ team: TeamFileSchema, bots: Selection, model: Opt(ModelRefSchema) }),
 		Obj({ bots: Type.Array(BotSchema), groups: Type.Array(GroupSchema), unmatchedPlugins: Type.Array(Type.String()) }),
 	),
-	route(
-		"getBoard",
-		"GET",
-		"/api/board",
-		None,
-		/** `dispatch`: the bots ready tickets with nobody on them are handed to, each when it is free. */
-		Obj({ tickets: Type.Array(TicketSchema), dispatch: Opt(Type.Array(Id)) }),
-	),
-	route("setBoardDispatch", "PUT", "/api/board/dispatch", Obj({ botIds: Type.Array(Id, { maxItems: 50 }) }), Ok),
-	route(
-		"createTicket",
-		"POST",
-		"/api/board/tickets",
-		Obj({
-			title: Type.String({ minLength: 1, maxLength: 200 }),
-			description: Opt(Type.String({ maxLength: 10_000 })),
-			assigneeBotId: Opt(Id),
-			priority: Opt(Type.Union([Type.Literal("high"), Type.Literal("normal"), Type.Literal("low")])),
-			waitsOn: Opt(Type.Array(Type.String(), { maxItems: 20 })),
-		}),
-		TicketSchema,
-	),
-	/** `assigneeBotId: null` takes it off its bot. */
-	route(
-		"updateTicket",
-		"PATCH",
-		"/api/board/tickets/:id",
-		Obj({
-			id: Id,
-			title: Opt(Type.String({ minLength: 1, maxLength: 200 })),
-			description: Opt(Type.String({ maxLength: 10_000 })),
-			status: Opt(TicketStatusSchema),
-			assigneeBotId: Opt(Type.Union([Id, Type.Null()])),
-			priority: Opt(Type.Union([Type.Literal("high"), Type.Literal("normal"), Type.Literal("low")])),
-			waitsOn: Opt(Type.Array(Type.String(), { maxItems: 20 })),
-		}),
-		TicketSchema,
-	),
-	route(
-		"commentTicket",
-		"POST",
-		"/api/board/tickets/:id/comments",
-		Obj({ id: Id, text: Type.String({ minLength: 1, maxLength: 4_000 }) }),
-		TicketSchema,
-	),
-	route("deleteTicket", "DELETE", "/api/board/tickets/:id", Obj({ id: Id }), Ok),
 	route("listManagedBots", "GET", "/api/bots/:botId/managed", Obj({ botId: Id }), Obj({ bots: Type.Array(BotSchema) })),
 	route(
 		"setManagedBots",

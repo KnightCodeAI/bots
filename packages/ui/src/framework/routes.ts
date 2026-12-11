@@ -14,7 +14,7 @@ export type SettingsSection =
 	| "billing"
 	| "usage"
 	| "computer"
-	| "coding"
+	| "github"
 	| "api"
 	| "voice";
 
@@ -26,7 +26,6 @@ export type Route =
 	| { name: "connectors"; appId?: string }
 	| { name: "skills" }
 	| { name: "routines" }
-	| { name: "board" }
 	| { name: "settings"; section: SettingsSection }
 	| { name: "inbox" }
 	| { name: "activity" }
@@ -45,7 +44,7 @@ const SECTIONS = new Set<string>([
 	"billing",
 	"usage",
 	"computer",
-	"coding",
+	"github",
 	"api",
 	"voice",
 ]);
@@ -76,7 +75,6 @@ export function parseRoute(pathname: string, search = ""): Route {
 	if (first === "connectors") return { name: "connectors", appId: second };
 	if (first === "skills") return { name: "skills" };
 	if (first === "routines" && !second) return { name: "routines" };
-	if (first === "board" && !second) return { name: "board" };
 	if (first === "settings")
 		return { name: "settings", section: second && SECTIONS.has(second) ? (second as SettingsSection) : "account" };
 	if (first === "inbox") return { name: "inbox" };
@@ -105,8 +103,6 @@ export function formatRoute(route: Route): string {
 			return route.appId ? `/connectors/${enc(route.appId)}` : "/connectors";
 		case "routines":
 			return "/routines";
-		case "board":
-			return "/board";
 		case "skills":
 			return "/skills";
 		case "settings":

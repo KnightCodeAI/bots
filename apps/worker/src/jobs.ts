@@ -2,7 +2,6 @@ import {
 	type BotActionsConfig,
 	type BotRoutinesConfig,
 	type BotRunner,
-	checkCoding,
 	checkStuck,
 	type BotComputersConfig,
 	type BotNudgesConfig,
@@ -49,7 +48,6 @@ export function jobHandlers(
 		"bot-alarm": async ({ botId, accountId }) => {
 			if (routines) await fireDue(routines, accountId, botId);
 			if (actions) await checkStuck(actions, accountId, botId).catch((error: unknown) => console.error(`bot ${botId}: stuck check`, error));
-			if (actions?.coding) await checkCoding(actions.coding, accountId, botId).catch((error: unknown) => console.error(`bot ${botId}: coding check`, error));
 			await runner.wake(botId, accountId, async (bot) => bot.harness.resume());
 			if (routines) await rearmBot(routines, accountId, botId);
 			record.ran("bot-alarm");

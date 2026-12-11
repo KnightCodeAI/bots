@@ -6,15 +6,13 @@ export type FinishVerdict = { verdict: "done" } | { verdict: "owner" } | { verdi
 
 const MISSING_MAX = 240;
 
-export const FINISH_EVENT_START = "Not finished yet: ";
-
 export function finishCheckNote(text: string): string {
 	return `<finish-check>${text.replaceAll("</finish-check>", "")}</finish-check>`;
 }
 
 export const FINISH_CHECK_SYSTEM = `You check whether an assistant finished the task its owner gave it. You see the owner's request, the tools the assistant called, and everything it told the owner since, oldest first. Answer with JSON only: {"verdict": "done" | "continue" | "owner", "missing": "<what is left, one short sentence>"}.
 
-- "done": the request is fully handled, or answered. A short answer to a short question is done. A task that could not be done, with the reason said and nothing left to try, is done.
+- "done": the request is fully handled, or answered. A short answer to a short question is done. A message that needs no answer (thanks, ok, an FYI) answered only with a reaction (the react tool) and nothing said is done. A task that could not be done, with the reason said and nothing left to try, is done.
 - "owner": the assistant needs something only the owner can give before going on (an answer to its question, a choice, a sign-in, an approval, a file) and asked for it. When the request itself tells the assistant to ask the owner something first and then act on the answer, asking is the step: it is "owner" until the owner answers.
 - "continue": the assistant stopped with work it could still do now without the owner: it said what it would do next and ended, did part of what was asked (one of several items, a summary without the result), or gave up after one failed try when another way was open.
 
@@ -79,10 +77,6 @@ export function continueNote(missing: string): string {
 	return finishCheckNote(
 		`A check of your last answer against the owner's request found work left: ${missing} Carry on and finish the owner's request now, doing only what they asked. If you cannot, say why in one or two lines. The check may have seen less than you did: when your answer already did all of it, keep what you said and reply only "${KEPT_REPLY}"`,
 	);
-}
-
-export function finishEventText(missing: string): string {
-	return `${FINISH_EVENT_START}${missing.replace(/[.!]?$/, ".")} Kept going.`;
 }
 
 export function worthChecking(request: string): boolean {

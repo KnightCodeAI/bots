@@ -40,7 +40,6 @@ import {
 	wokenBy,
 } from "@bots/core/routines";
 import { Inbox } from "@bots/core/inbox";
-import { liveCodingRuns, RUN_LIMIT_MS } from "@bots/core/runs";
 import { addHostEntry, routineRunShown, withoutRoomNotes } from "@bots/core/threads";
 import type { Grant, Routine, RoutineWatch } from "@bots/protocol";
 import type { Database, Sql } from "@bots/ports";
@@ -680,10 +679,7 @@ export async function rearmBot(
 		const routine = await routineDeadline(sql, botId);
 		return {
 			wake: JSON.parse((await meta(sql, botId, "wake")) || '{"active":false}') as Wake,
-			deadlines: [
-				...(routine === undefined ? [] : [routine]),
-				...(await liveCodingRuns(sql, botId)).map((run) => run.startedAt + RUN_LIMIT_MS + 1),
-			],
+			deadlines: routine === undefined ? [] : [routine],
 		};
 	});
 	await armBotAlarm(config.jobs, { botId, accountId }, wake, deadlines);

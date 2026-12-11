@@ -18,28 +18,6 @@ export const CardSchema = Type.Union([
 		answer: Opt(Type.String()),
 	}),
 	Type.Object({ type: Type.Literal("approval"), approval: ApprovalSchema }),
-	/**
-	 * A coding task KnightCode runs on the bot's computer: it clones the repository, makes the change, and the bot opens
-	 * a pull request under its own name. `opened` carries the pull request.
-	 */
-	Type.Object({
-		type: Type.Literal("coding"),
-		runId: Id,
-		repo: Type.String(),
-		task: Type.String(),
-		state: Lit(["starting", "running", "opened", "no_changes", "failed", "stopped"] as const),
-		branch: Opt(Type.String()),
-		base: Opt(Type.String()),
-		prUrl: Opt(Type.String()),
-		prNumber: Opt(Type.Number()),
-		/** What became of the opened pull request on GitHub, once it is no longer open. */
-		prState: Opt(Lit(["merged", "closed"] as const)),
-		/** KnightCode's own closing summary. */
-		summary: Opt(Type.String()),
-		error: Opt(Type.String()),
-		startedAt: Time,
-		finishedAt: Opt(Time),
-	}),
 	Type.Object({
 		type: Type.Literal("takeover"),
 		reason: Type.String(),

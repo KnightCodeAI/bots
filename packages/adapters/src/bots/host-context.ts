@@ -45,8 +45,6 @@ export function hostContext(pool: pg.Pool, config: BotHostConfig) {
 		...(config.githubApp ? { githubApp: config.githubApp } : {}),
 		...(config.push ? { push: config.push } : {}),
 		...(config.devVaultOrigins ? { devVaultOrigins: config.devVaultOrigins } : {}),
-		...(config.coding ? { coding: config.coding } : {}),
-		...(config.meetings ? { meetings: config.meetings } : {}),
 	};
 	const routines: BotRoutinesConfig = {
 		pool,
@@ -146,9 +144,9 @@ export function hostContext(pool: pg.Pool, config: BotHostConfig) {
 			...(setup.purpose ? { purpose: setup.purpose } : {}),
 			view,
 			write: (prompt) => helper(prompt, "Write the message."),
-			post: async (id, text) => {
+			post: async (id, text, createdAt) => {
 				await database.account(accountId, (sql) =>
-					addHostEntry(sql, accountId, botId, { kind: "message", id, role: "assistant", text, createdAt: Date.now() }),
+					addHostEntry(sql, accountId, botId, { kind: "message", id, role: "assistant", text, createdAt }),
 				);
 				await cardsChanged(pool, botId);
 			},

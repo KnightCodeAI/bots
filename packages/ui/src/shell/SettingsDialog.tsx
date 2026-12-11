@@ -24,7 +24,7 @@ import { ApiKeys } from "../features/settings/ApiKeys.tsx";
 import { Channels } from "../features/settings/Channels.tsx";
 import { BackupModels } from "../features/settings/BackupModels.tsx";
 import { ComputerModel } from "../features/settings/ComputerModel.tsx";
-import { AddGitHubApp, Coding } from "../features/settings/Coding.tsx";
+import { AddGitHubApp, GitHub } from "../features/settings/GitHub.tsx";
 import { ConnectProviders } from "../features/settings/ConnectProviders.tsx";
 import { LocalModels } from "../features/settings/LocalModels.tsx";
 import { HomeRouting } from "../features/settings/HomeRouting.tsx";
@@ -75,10 +75,10 @@ export const SETTINGS_NAV: {
 	{ id: "voice", label: "Voice", icon: <Mic size={15} />, page: () => <VoiceSettings /> },
 	{ id: "providers", label: "AI providers", icon: <Sparkles size={15} />, page: () => <ProviderSettings /> },
 	{
-		id: "coding",
-		label: "Coding",
+		id: "github",
+		label: "GitHub",
 		icon: <GitPullRequest size={15} />,
-		page: () => <Coding />,
+		page: () => <GitHub />,
 		action: () => <AddGitHubApp />,
 	},
 	{ id: "api", label: "API & agents", icon: <Terminal size={15} />, page: () => <ApiKeys /> },

@@ -71,6 +71,9 @@ const help = `Bots capability evals (bun run evals <command>)
     --judge <provider/name>    judge model (default ${defaultJudge} with ANTHROPIC_API_KEY, kept fixed so runs
                                stay comparable)
     --persona <provider/name>  the simulated owner's voice (default the judge)
+                               An OpenRouter judge or persona may name an endpoint to try first, such as
+                               openrouter/openai/gpt-6.1-terra@openai/flex (half price, slower; reports
+                               still show the catalog price)
     --tier pr|full|release|live  default full: all controlled cases except the release suite; pr is the small suite
                                without cases still calibrating; release adds the release suite; live adds the
                                open-web cases on top of everything
