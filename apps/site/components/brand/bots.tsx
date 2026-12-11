@@ -1,16 +1,11 @@
 "use client";
 
 import { type AvatarState, BotAvatarView } from "@bots/ui/avatar";
-import { BOTS, type SiteBot } from "@/components/brand/crew";
-import { avatarColors, userBubbleColors } from "@bots/ui/tokens";
+import { avatarColors } from "@bots/ui/tokens";
+import { BOTS, bubbleOf, inkOf, type SiteBot } from "@/components/brand/crew";
 
-export { BOTS, type SiteBot };
+export { BOTS, bubbleOf, inkOf, type SiteBot };
 
-export const inkOf = (bot: SiteBot) => avatarColors.light[bot.color];
-export const bubbleOf = (bot: SiteBot) => {
-  const bubbles: Record<string, string> = userBubbleColors.light;
-  return bubbles[bot.color] ?? bubbles.default;
-};
 
 export function Face({
   bot,

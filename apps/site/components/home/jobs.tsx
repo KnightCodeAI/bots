@@ -1,73 +1,9 @@
 "use client";
 
-import { TEMPLATE_AREAS, TEMPLATES } from "@bots/protocol/templates";
 import { useEffect, useRef, useState } from "react";
-import { Face, bubbleOf, inkOf, type SiteBot } from "@/components/brand/bots";
-import { CONNECTOR_LOGOS, CONNECTOR_MARKS } from "@/components/brand/connector-logos";
-import { AppLogo } from "@/components/brand/chat-app-logos";
-
-type Area = (typeof TEMPLATE_AREAS)[number];
-
-const AREA_LABEL: Partial<Record<Area, string>> = {
-  "Customer support": "Support",
-  "Operations and finance": "Finance",
-  "Recruiting and people": "Hiring",
-};
-
-const APP_LABEL: Record<string, string> = {
-  github: "GitHub",
-  slack: "Slack",
-  linear: "Linear",
-  sentry: "Sentry",
-  bigquery: "BigQuery",
-  notion: "Notion",
-  buffer: "Buffer",
-  "search-console": "Search Console",
-  semrush: "Semrush",
-  mailchimp: "Mailchimp",
-  zendesk: "Zendesk",
-  intercom: "Intercom",
-  hubspot: "HubSpot",
-  gmail: "Gmail",
-  "google-calendar": "Google Calendar",
-  airtable: "Airtable",
-  "google-drive": "Google Drive",
-  quickbooks: "QuickBooks",
-  stripe: "Stripe",
-  workday: "Workday",
-  bamboohr: "BambooHR",
-  salesforce: "Salesforce",
-  outlook: "Outlook",
-};
-
-const AREAS: Area[] = ["Productivity", ...TEMPLATE_AREAS.filter((a) => a !== "Productivity")];
-
-const asked = (line: string) => line.replace(/[:\s]+$/, "");
-
-const addressed = (text: string) => text.replace(/\bthe user's\b/gi, "your").replace(/\bthe user\b/gi, "you");
-
-const botOf = (template: (typeof TEMPLATES)[number]): SiteBot => ({
-  name: template.name,
-  shape: template.avatar.shape,
-  color: template.avatar.color,
-});
-
-function ConnectorLogo({ id }: { id: string }) {
-  if (id === "slack") return <AppLogo name="slack" className="size-4" />;
-  const logo = CONNECTOR_LOGOS[id];
-  if (logo)
-    return (
-      <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4" fill={logo.color}>
-        <path d={logo.path} />
-      </svg>
-    );
-  const mark = CONNECTOR_MARKS[id];
-  return (
-    <span aria-hidden="true" className="grid size-4 place-items-center rounded-[4px] text-[10px] font-bold text-white" style={{ background: mark?.color ?? "#85857c" }}>
-      {mark?.letter ?? id[0]?.toUpperCase()}
-    </span>
-  );
-}
+import { Face, bubbleOf, inkOf } from "@/components/brand/bots";
+import { ConnectorLogo } from "@/components/brand/connector-logo";
+import { addressed, appLabel, AREAS, areaLabel, asked, botOf, type Area, jobPath, JOBS as TEMPLATES } from "@/content/jobs";
 
 export function Jobs() {
   const [area, setArea] = useState<Area>("Productivity");
@@ -97,7 +33,10 @@ export function Jobs() {
           A gofer for every job.
         </h2>
         <p className="mt-4 max-w-xl text-[17px] leading-relaxed text-ink-soft">
-          Start from one of {TEMPLATES.length} ready-made gofers, each with its own instructions, schedule and apps. Or describe your own.
+          Start from one of {TEMPLATES.length} ready-made gofers, each with its own instructions, schedule and apps. Or describe your own.{" "}
+          <a href="/jobs" className="font-medium text-ink underline decoration-1 underline-offset-[0.2em] hover:decoration-2 focus-visible:outline-[3px] focus-visible:outline-ink">
+            See them all
+          </a>
         </p>
 
         <div className="relative mt-10">
@@ -119,7 +58,7 @@ export function Jobs() {
                   a === area ? "bg-ink text-paper" : "bg-white text-ink-soft shadow-[0_0_0_1px_rgb(27_27_24/0.08)] hover:text-ink"
                 }`}
               >
-                {AREA_LABEL[a] ?? a}
+                {areaLabel(a)}
               </button>
             ))}
           </div>
@@ -145,7 +84,7 @@ export function Jobs() {
         </div>
 
         <div className="mt-6 grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-          <ul aria-label={`${AREA_LABEL[area] ?? area} gofers`} className="flex min-w-0 flex-col gap-1 rounded-[32px] bg-white p-3 shadow-[0_0_0_1px_rgb(27_27_24/0.06)]">
+          <ul aria-label={`${areaLabel(area)} gofers`} className="flex min-w-0 flex-col gap-1 rounded-[32px] bg-white p-3 shadow-[0_0_0_1px_rgb(27_27_24/0.06)]">
             {inArea.map((t) => {
               const on = t.id === picked?.id;
               return (
@@ -180,6 +119,12 @@ export function Jobs() {
                 <div className="min-w-0 pt-1">
                   <h3 className="display text-[clamp(1.6rem,3vw,2.2rem)] leading-[1.05] text-ink">{picked.name}</h3>
                   <p className="mt-1.5 text-[16px] leading-snug text-ink/75">{picked.description}</p>
+                  <a
+                    href={jobPath(picked)}
+                    className="mt-2 inline-flex min-h-9 items-center text-[15px] font-semibold text-ink underline decoration-1 underline-offset-[0.2em] hover:decoration-2 focus-visible:outline-[3px] focus-visible:outline-ink"
+                  >
+                    More about {picked.name}
+                  </a>
                 </div>
               </div>
 
@@ -221,7 +166,7 @@ export function Jobs() {
                         {picked.connectors.map((c) => (
                           <span key={c} className="inline-flex items-center gap-1.5 rounded-full bg-white py-1 pr-3 pl-2 text-[13px] font-medium text-ink shadow-[0_0_0_1px_rgb(27_27_24/0.06)]">
                             <ConnectorLogo id={c} />
-                            {APP_LABEL[c] ?? c}
+                            {appLabel(c)}
                           </span>
                         ))}
                       </dd>

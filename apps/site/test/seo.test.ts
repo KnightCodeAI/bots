@@ -5,10 +5,12 @@ import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
 import { SITE } from "@/lib/site";
 import { fullTitle, pageMetadata } from "@/seo/metadata";
-import { indexedPages, type PageSeo, PAGES } from "@/seo/pages";
+import { JOBS, jobParams } from "@/content/jobs";
+import { allPages, indexedPages, type PageSeo, PAGES } from "@/seo/pages";
 
 const appDir = join(import.meta.dirname, "..", "app");
-const pages = Object.values<PageSeo>(PAGES);
+const pages = allPages();
+const staticPages = Object.values<PageSeo>(PAGES);
 
 const routeFiles = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
@@ -42,14 +44,22 @@ describe("page metadata", () => {
     for (const file of routes) {
       const path = routePath(file);
       expect(
-        pages.map((page) => page.path),
+        staticPages.map((page) => page.path),
         `${path} has no entry in seo/pages.ts`,
       ).toContain(path);
       const layout = join(dirname(file), "layout.tsx");
       const source = readFileSync(file, "utf8") + (existsSync(layout) ? readFileSync(layout, "utf8") : "");
       expect(source, `${relative(appDir, file)} must export metadata from pageMetadata(PAGES...)`).toMatch(/pageMetadata\(PAGES\./);
     }
-    expect(routes.map(routePath).sort()).toEqual(pages.map((page) => page.path).sort());
+    expect(routes.map(routePath).sort()).toEqual(staticPages.map((page) => page.path).sort());
+  });
+
+  test("every ready-made gofer has its own page, and its route builds exactly those pages", () => {
+    const source = readFileSync(join(appDir, "(marketing)", "jobs", "[id]", "page.tsx"), "utf8");
+    expect(source).toMatch(/export const generateStaticParams = jobParams;/);
+    expect(jobParams().map((params) => params.id)).toEqual(JOBS.map((job) => job.id));
+    expect(new Set(JOBS.map((job) => job.id)).size).toBe(JOBS.length);
+    expect(pages.filter((page) => page.path.startsWith("/jobs/"))).toHaveLength(JOBS.length);
   });
 
   test("every indexed page has its own share image", () => {

@@ -8,7 +8,7 @@ import { APP_URL } from "@/lib/site";
 
 const LINKS = [
   ["Features", "/#capabilities"],
-  ["Jobs", "/#jobs"],
+  ["Jobs", "/jobs"],
   ["Pricing", "/pricing"],
   ["Security", "/security"],
 ] as const;

@@ -30,7 +30,7 @@ export function Footer() {
       title: "Product",
       links: [
         ["Features", "/#capabilities"],
-        ["Jobs", "/#jobs"],
+        ["Jobs", "/jobs"],
         ["Pricing", "/pricing"],
         ["Security", "/security"],
         ["Try the demo", "/demo"],

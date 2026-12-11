@@ -1,3 +1,5 @@
+import { JOBS, jobSeo } from "@/content/jobs";
+
 export type PageSeo = {
   path: "/" | `/${string}`;
   name: string;
@@ -32,6 +34,12 @@ export const PAGES = {
     title: "Security: how your gofer stays in your control",
     description:
       "How HeyGofer asks before it acts, keeps your passwords away from the AI, encrypts your vault and pays only with single-use cards you approve.",
+  },
+  jobs: {
+    path: "/jobs",
+    name: "Gofers",
+    title: "Ready-made AI assistants for every job",
+    description: `${JOBS.length} ready-made gofers for engineering, sales, support, hiring and more, each with its instructions, apps and routines set up.`,
   },
   about: {
     path: "/about",
@@ -73,4 +81,6 @@ export const PAGES = {
   },
 } as const satisfies Record<string, PageSeo>;
 
-export const indexedPages = (): PageSeo[] => Object.values<PageSeo>(PAGES).filter((page) => page.indexed !== false);
+export const allPages = (): PageSeo[] => [...Object.values<PageSeo>(PAGES), ...JOBS.map(jobSeo)];
+
+export const indexedPages = (): PageSeo[] => allPages().filter((page) => page.indexed !== false);
