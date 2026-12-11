@@ -34,7 +34,6 @@ import { COMPUTER_ALLOWED_KEY, computerUseAdapter } from "./bot-computer.ts";
 import { runGrant } from "./routines.ts";
 import { ALLOW_SITE_ACTION, vaultAllowSiteAdapter, vaultCallAdapter } from "./vault.ts";
 import { codingRunAdapter, type CodingStartConfig } from "./coding.ts";
-import { type BotMeetingsConfig, meetingJoinAdapter } from "../meetings/index.ts";
 import { addInboxItem, notifyOwner, type PushKeys } from "./inbox.ts";
 
 export const RUN_KEY = "current-run";
@@ -63,7 +62,6 @@ export interface BotActionsConfig {
 	payments?: BotPaymentsConfig;
 	devVaultOrigins?: readonly string[];
 	coding?: CodingStartConfig;
-	meetings?: BotMeetingsConfig;
 }
 
 export const DELIVERY_BACKUP_MS = 2 * 60_000;
@@ -72,7 +70,6 @@ const NOT_SET_UP: Record<string, string> = {
 	"email.send": "email sending is not set up",
 	"github.comment": "The GitHub App is not set up.",
 	"coding.run": "Coding runs are not set up.",
-	"meeting.join": "Joining calls is not set up here.",
 };
 
 export function adapterFor(
@@ -93,8 +90,6 @@ export function adapterFor(
 	if (tool === "vault.call") return vaultCallAdapter(config, accountId, botId);
 	if (tool === ALLOW_SITE_ACTION) return vaultAllowSiteAdapter(config, accountId, botId);
 	if (tool === "coding.run" && config.coding) return codingRunAdapter(config.coding, accountId, botId);
-	if (tool === "meeting.join" && config.meetings?.provider)
-		return meetingJoinAdapter(config.meetings.provider, config.database, accountId, botId);
 	if (tool === "payments.purchase" && config.payments)
 		return purchaseAdapter(config.payments, config, accountId, botId);
 	if ((FLEET_ACTIONS as readonly string[]).includes(tool)) return fleetAdapter(config, accountId, botId, tool);

@@ -25,7 +25,6 @@ import { PageView } from "./features/pages/PageView.tsx";
 import { SettingsDialog } from "./shell/SettingsDialog.tsx";
 import { SkillsLibrary } from "./features/skills/Library.tsx";
 import { RoutineCalendar } from "./features/routines/RoutineCalendar.tsx";
-import { BoardPage } from "./features/board/BoardPage.tsx";
 import { Button } from "./primitives/Button.tsx";
 import { ToastProvider } from "./primitives/Toast.tsx";
 import { useAppBadge, useInputModality, useScrollHover, useThemeOnPage } from "./framework/document.ts";
@@ -180,7 +179,6 @@ function Shell({ sidebarHeader }: { sidebarHeader?: ReactNode }) {
 			{route.name === "connectors" && <Catalog appId={route.appId} onClose={backToChat} />}
 			{route.name === "skills" && <SkillsLibrary onClose={backToChat} />}
 			{route.name === "routines" && <RoutineCalendar onClose={backToChat} />}
-			{route.name === "board" && <BoardPage onClose={backToChat} />}
 			{(route.name === "settings" || route.name === "activity") && (
 				<SettingsDialog view={route.name === "activity" ? "activity" : route.section} onClose={backToChat} />
 			)}
@@ -278,7 +276,6 @@ function isOverlay(route: Route): boolean {
 		route.name === "connectors" ||
 		route.name === "skills" ||
 		route.name === "routines" ||
-		route.name === "board" ||
 		route.name === "settings" ||
 		route.name === "activity"
 	);

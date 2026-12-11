@@ -15,8 +15,11 @@ export async function createLlm(model: Model, delays: readonly number[] = [0, 30
 	const credentials = new InMemoryCredentialStore();
 	if (model.apiKey) await credentials.modify(model.provider, async () => ({ type: "api_key", key: model.apiKey! }));
 	const models = accountModels(model.devUrl ? { devModel: { url: model.devUrl, ids: [model.modelId] } } : {}, credentials);
-	const resolved = models.getModel(model.devUrl ? "fake" : model.provider, model.modelId);
-	if (!resolved) throw new Error(`${model.provider}/${model.modelId} is not in the catalog.`);
+	const found = models.getModel(model.devUrl ? "fake" : model.provider, model.modelId);
+	if (!found) throw new Error(`${model.provider}/${model.modelId} is not in the catalog.`);
+	const resolved = model.endpoint
+		? { ...found, compat: { ...found.compat, openRouterRouting: { order: [model.endpoint], allow_fallbacks: true } } }
+		: found;
 	let tokens = 0;
 	let cost = 0;
 	let costKnown = false;

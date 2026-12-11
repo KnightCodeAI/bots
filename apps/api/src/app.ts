@@ -122,10 +122,6 @@ export interface AppDependencies {
 			slackClearChoices?: (choice: SlackChoice) => Promise<void>;
 			inboundMailSecret?: string;
 			completeSlackInstall(query: { state?: string; code?: string }): Promise<string>;
-			meetings?: {
-				verify(input: { id: string; timestamp: string; signature: string; raw: string }): Promise<{ providerId: string; status?: "joining" | "waiting" | "in_call" | "ended" | "done" | "failed"; reason?: string; transcriptReady?: boolean } | undefined>;
-				status(event: { providerId: string; status?: "joining" | "waiting" | "in_call" | "ended" | "done" | "failed"; reason?: string; transcriptReady?: boolean }): Promise<void>;
-			};
 			chatApps: {
 				routing: ChatAppRouting;
 				whatsapp?: { challenge(query: URLSearchParams): string | undefined; verify(request: Request): Promise<ChatAppMessage[] | undefined> };
@@ -484,20 +480,6 @@ function mountHooks(app: Hono, routes: Routes): void {
 		if (messages === undefined) return c.json({ error: "unauthorized" }, 401);
 		await chatAppMessages(chatApps.routing, messages, account);
 		return c.json({});
-	});
-	app.post("/hooks/meetings", async (c) => {
-		const meetings = channels.meetings;
-		const event = meetings
-			? await meetings.verify({
-					id: c.req.header("webhook-id") ?? c.req.header("svix-id") ?? "",
-					timestamp: c.req.header("webhook-timestamp") ?? c.req.header("svix-timestamp") ?? "",
-					signature: c.req.header("webhook-signature") ?? c.req.header("svix-signature") ?? "",
-					raw: await c.req.text(),
-				})
-			: undefined;
-		if (!event) return c.json({ error: "unauthorized" }, 401);
-		if (event.providerId) await meetings!.status(event);
-		return c.json({ ok: true });
 	});
 	app.post("/hooks/email", async (c) => {
 		const mail = await verifyInboundMail(c.req.raw, channels.inboundMailSecret);
