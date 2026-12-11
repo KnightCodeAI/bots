@@ -85,7 +85,7 @@ describe("a bot's reaction in a chat app", () => {
 			privateApi ? { body: { status: 200 } } : { status: 500, body: { error: "Private API is not enabled" } },
 		);
 		const credentials = {
-			read: async () => ({ key: JSON.stringify({ url: origin, password: "pw", hookHash: "h" }) }),
+			read: async () => ({ type: "api_key", key: JSON.stringify({ url: origin, password: "pw", hookHash: "h" }) }),
 		} as unknown as CredentialStore;
 		const app = imessage({ credentials: () => credentials, appOrigin: "https://bots.example" });
 		expect(await app.sender.react!(link("imessage", "acct/iMessage;-;+15550001111"), "msg-guid", "😂")).toBe(true);
@@ -97,5 +97,17 @@ describe("a bot's reaction in a chat app", () => {
 		privateApi = false;
 		expect(await app.sender.react!(link("imessage", "acct/iMessage;-;+15550001111"), "msg-guid", "❤️")).toBe(false);
 		expect(calls.map((call) => call.body.reaction)).toEqual(["laugh", "love"]);
+	});
+
+	it("iMessage: a stored server of the wrong shape reads as not connected", async () => {
+		for (const key of [
+			"not json",
+			JSON.stringify({ url: "https://mac.example" }),
+			JSON.stringify({ photon: {}, hookHash: "h" }),
+		]) {
+			const credentials = { read: async () => ({ type: "api_key", key }) } as unknown as CredentialStore;
+			const app = imessage({ credentials: () => credentials, appOrigin: "https://bots.example" });
+			expect(await app.status("acct")).toBeUndefined();
+		}
 	});
 });

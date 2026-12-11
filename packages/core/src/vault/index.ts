@@ -4,7 +4,9 @@ export { type AccountCredentials, accountCredentials, disconnectProvider } from 
 export { beginEnrollment, spendEnrollment } from "./enrollment.ts";
 export { createDataKey, open, openBytes, seal, sealBytes, unwrapDataKey } from "./envelope.ts";
 export {
+	loginField,
 	loginFields,
+	loginValues,
 	type RevealPurpose,
 	validateVaultInput,
 	vaultDelete,

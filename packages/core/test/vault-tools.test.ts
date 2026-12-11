@@ -1,6 +1,6 @@
 import type { VaultItem } from "@bots/protocol";
 import { afterEach, expect, it } from "vitest";
-import { loginField } from "../src/computers/browser-tools.ts";
+import { loginField, loginFields } from "../src/vault/items.ts";
 import { FakeOnePassword, onePasswordFor } from "../src/vault/onepassword.ts";
 import { encodings, SCRUBBED, scrub, vaultTools } from "../src/vault/tools.ts";
 
@@ -121,4 +121,19 @@ it("reads any named field of a login, and both older forms", () => {
 	]).toEqual(["M-42", "+1 555 0100", "hunter2", undefined]);
 	expect([loginField("ada:hun:ter2", "username"), loginField("ada:hun:ter2", "password")]).toEqual(["ada", "hun:ter2"]);
 	expect([loginField("hunter2", "password"), loginField("hunter2", "username")]).toEqual(["hunter2", undefined]);
+});
+
+it("fills every field it lists for a login, in each form, and lists only fields it can fill", () => {
+	for (const value of [
+		JSON.stringify({ email: "ada@example.com", password: "hunter2", pin: "1234", notes: 7 }),
+		"ada:hun:ter2",
+		"hunter2",
+		"[1,2]",
+	]) {
+		const fields = loginFields(value);
+		expect(fields.length).toBeGreaterThan(0);
+		for (const field of fields) expect(typeof loginField(value, field)).toBe("string");
+	}
+	expect(loginFields(JSON.stringify({ email: "a", notes: 7 }))).toEqual(["email"]);
+	expect(loginFields("[1,2]")).toEqual(["password"]);
 });

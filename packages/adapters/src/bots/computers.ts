@@ -17,7 +17,6 @@ import {
 	holdsComputer,
 	holdsOf,
 	IDLE_MS,
-	loginField,
 	MAX_AWAKE_MS,
 	nextDue,
 	originMatches,
@@ -38,7 +37,7 @@ import {
 	openWorkspace,
 } from "@bots/core/computers";
 import { billingView, reserveFor, settle } from "@bots/core/billing";
-import { authenticatorCode, authenticatorKey, vaultList, vaultReveal } from "@bots/core/vault";
+import { authenticatorCode, authenticatorKey, loginField, vaultList, vaultReveal } from "@bots/core/vault";
 import type { ComputerState as ClientComputerState } from "@bots/protocol";
 import { appendAccountEvent, LeaseHeldError, publish, withLease } from "@bots/db";
 import { type Database, jobKeys, type ObjectStorage, type Sql } from "@bots/ports";

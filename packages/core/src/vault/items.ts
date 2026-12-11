@@ -20,15 +20,28 @@ const BLOCKED_ENV =
 
 const VAULT_KIND: Record<VaultItem["kind"], string> = { api: "API credential", login: "login", env: "variable" };
 
-export function loginFields(value: string): string[] {
+export function loginValues(value: string): Record<string, string> {
 	try {
 		const parsed = JSON.parse(value) as unknown;
 		if (parsed && typeof parsed === "object" && !Array.isArray(parsed))
-			return Object.entries(parsed as Record<string, unknown>)
-				.filter(([, field]) => typeof field === "string")
-				.map(([name]) => name);
+			return Object.fromEntries(
+				Object.entries(parsed as Record<string, unknown>).filter(
+					(entry): entry is [string, string] => typeof entry[1] === "string",
+				),
+			);
 	} catch {}
-	return value.includes(":") ? ["username", "password"] : ["password"];
+	const colon = value.indexOf(":");
+	return colon >= 0 ? { username: value.slice(0, colon), password: value.slice(colon + 1) } : { password: value };
+}
+
+export function loginFields(value: string): string[] {
+	return Object.keys(loginValues(value));
+}
+
+export function loginField(value: string, field: string): string | undefined {
+	const fields = loginValues(value);
+	const name = Object.keys(fields).find((key) => key.toLowerCase() === field.toLowerCase());
+	return name === undefined ? undefined : fields[name];
 }
 
 export function validateVaultInput(input: VaultInput): void {
@@ -187,13 +200,7 @@ export async function vaultMaskValues(sql: Sql, kek: CryptoKey, accountId: strin
 		const value = decoder.decode(await open(key, row.sealed, aad(row.id)));
 		if (row.kind !== "login") values.add(value);
 		else
-			try {
-				const parsed = JSON.parse(value) as Record<string, unknown>;
-				for (const [name, field] of Object.entries(parsed))
-					if (typeof field === "string" && !NAMING_FIELD.test(name)) values.add(field);
-			} catch {
-				values.add(value.includes(":") ? value.slice(value.indexOf(":") + 1) : value);
-			}
+			for (const [name, field] of Object.entries(loginValues(value))) if (!NAMING_FIELD.test(name)) values.add(field);
 	}
 	return [...values].filter((value) => value.length >= MASK_MIN);
 }
