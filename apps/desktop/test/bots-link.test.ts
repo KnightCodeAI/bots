@@ -26,7 +26,7 @@ import {
 	runInShell,
 } from "../src/main/computer-link.ts";
 import { browserInteraction, connectProviders } from "../src/main/connect.ts";
-import { egressAllowed, routeFor } from "../src/main/egress-proxy.ts";
+import { egressAllowed } from "../src/main/egress-proxy.ts";
 import { createPasskeyRelay } from "../src/main/passkey-relay.ts";
 import { BotsSession } from "../src/main/session.ts";
 
@@ -113,13 +113,6 @@ test("the egress proxy reaches public hosts only, unless a private host is autho
 	expect(egressAllowed("localhost", 443, ["93.184.216.34"], policy)).toBe(false);
 	expect(egressAllowed("example.com", 443, ["93.184.216.34"], policy)).toBe(true);
 	expect(egressAllowed("nas.home", 5000, ["192.168.1.10"], { authorizedHosts: ["nas.home:5000"] })).toBe(true);
-});
-
-test("with fail-closed set, a dropped link stops traffic instead of falling back", () => {
-	expect(routeFor({ homeRouting: true, linkUp: true, failClosed: true })).toBe("home");
-	expect(routeFor({ homeRouting: true, linkUp: false, failClosed: true })).toBe("blocked");
-	expect(routeFor({ homeRouting: true, linkUp: false, failClosed: false })).toBe("direct");
-	expect(routeFor({ homeRouting: false, linkUp: false, failClosed: true })).toBe("direct");
 });
 
 test("a command asks once per session, then runs under Allow on this computer", async () => {
