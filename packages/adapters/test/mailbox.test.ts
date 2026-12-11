@@ -170,6 +170,15 @@ describe.skipIf(!testServerUrl)("mailbox", () => {
 		expect(Date.now() - landed).toBeLessThan(1_000);
 	});
 
+	it("still starts the bot when the arrival signal fails", async () => {
+		const before = woken.length;
+		await receiveMail(
+			{ ...routing(), mailArrived: () => Promise.reject(new Error("fanout down")) },
+			{ from: OWNER, to: "box+mb@bots.example", raw: raw(OWNER, "Ping", "are you there") },
+		);
+		expect(woken.slice(before)).toEqual(["are you there"]);
+	});
+
 	it("deletes the bot's own mail only", async () => {
 		const own = JSON.parse((await call("mb", "read_email", { query: "win" })).text).mails[0].id as string;
 		const others = JSON.parse((await call("other", "read_email", {})).text).mails[0].id as string;

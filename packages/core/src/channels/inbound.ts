@@ -216,7 +216,9 @@ ${text}`
 			started,
 		}),
 	);
-	await routing.mailArrived?.(bot.botId);
+	await routing
+		.mailArrived?.(bot.botId)
+		.catch((error: unknown) => console.error("mail arrived: a waiting read_email answers at its deadline", error));
 	if (!started || byRoutine) return true;
 	await routing.toBot(
 		{
