@@ -49,8 +49,10 @@ export function Footer() {
     {
       title: "Compare",
       links: [
+        ["All comparisons", "/compare"],
         ["Grok Bot vs HeyGofer", "/vs/grok-bot"],
         ["Grok Bot alternatives", "/alternatives/grok-bot"],
+        ["Rakazo vs HeyGofer", "/vs/rakazo"],
       ],
     },
     {

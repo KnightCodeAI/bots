@@ -5,6 +5,9 @@ import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
 import { SITE } from "@/lib/site";
 import { fullTitle, pageMetadata } from "@/seo/metadata";
+import { COMPARISONS } from "@/content/compare/content";
+import { LISTINGS } from "@/content/compare/listings";
+import { compareParams, COMPETITORS } from "@/content/compare/registry";
 import { INTEGRATIONS, integrationParams } from "@/content/integrations";
 import { JOBS, jobParams } from "@/content/jobs";
 import { allPages, indexedPages, type PageSeo, PAGES } from "@/seo/pages";
@@ -69,6 +72,17 @@ describe("page metadata", () => {
     expect(integrationParams().map((params) => params.id)).toEqual(INTEGRATIONS.map((app) => app.id));
     expect(new Set(INTEGRATIONS.map((app) => app.id)).size).toBe(INTEGRATIONS.length);
     expect(pages.filter((page) => page.path.startsWith("/integrations/"))).toHaveLength(INTEGRATIONS.length);
+  });
+
+  test("every competitor has a comparison page and an alternatives page, and the routes build exactly those", () => {
+    for (const route of ["vs", "alternatives"]) {
+      const source = readFileSync(join(appDir, "(marketing)", route, "[slug]", "page.tsx"), "utf8");
+      expect(source).toMatch(/export const generateStaticParams = compareParams;/);
+      expect(pages.filter((page) => page.path.startsWith(`/${route}/`))).toHaveLength(COMPETITORS.length);
+    }
+    expect(compareParams().map((params) => params.slug)).toEqual(COMPETITORS.map((competitor) => competitor.slug));
+    expect(Object.keys(COMPARISONS).sort()).toEqual(COMPETITORS.map((competitor) => competitor.slug).sort());
+    expect(Object.keys(LISTINGS).sort()).toEqual(COMPETITORS.map((competitor) => competitor.slug).sort());
   });
 
   test("every app a ready-made gofer uses has an integration page", () => {

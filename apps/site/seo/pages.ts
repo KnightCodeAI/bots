@@ -1,3 +1,4 @@
+import { altSeo, COMPETITORS, vsSeo } from "@/content/compare/registry";
 import { INTEGRATIONS, integrationSeo } from "@/content/integrations";
 import { JOBS, jobSeo } from "@/content/jobs";
 
@@ -48,19 +49,12 @@ export const PAGES = {
     title: "Integrations: the apps your gofer works with",
     description: `Gmail, Slack, GitHub, Notion, HubSpot and ${INTEGRATIONS.length - 5} more apps your gofer can use, plus any MCP server or API you add yourself.`,
   },
-  vsGrokBot: {
-    path: "/vs/grok-bot",
-    name: "Grok Bot vs HeyGofer",
-    title: "Grok Bot vs HeyGofer: the open source alternative",
+  compare: {
+    path: "/compare",
+    name: "Comparisons",
+    title: "HeyGofer compared with other AI helpers",
     description:
-      "Grok Bot vs HeyGofer from public sources: open source code, self-hosting, any AI model, iMessage and WhatsApp, price, and what Grok Bot does better.",
-  },
-  altGrokBot: {
-    path: "/alternatives/grok-bot",
-    name: "Grok Bot alternatives",
-    title: "Open source Grok Bot alternatives: 5 compared",
-    description:
-      "Five Grok Bot alternatives compared: HeyGofer, Rakazo, Dusk Bot, MausBot and OpenBot. Which are open source, which you can self-host, and prices.",
+      "HeyGofer compared with Grok Bot, Rakazo, Dusk Bot, MausBot and both OpenBots, from public sources, with where each one is the better choice.",
   },
   about: {
     path: "/about",
@@ -102,6 +96,12 @@ export const PAGES = {
   },
 } as const satisfies Record<string, PageSeo>;
 
-export const allPages = (): PageSeo[] => [...Object.values<PageSeo>(PAGES), ...JOBS.map(jobSeo), ...INTEGRATIONS.map(integrationSeo)];
+export const allPages = (): PageSeo[] => [
+  ...Object.values<PageSeo>(PAGES),
+  ...JOBS.map(jobSeo),
+  ...INTEGRATIONS.map(integrationSeo),
+  ...COMPETITORS.map(vsSeo),
+  ...COMPETITORS.map(altSeo),
+];
 
 export const indexedPages = (): PageSeo[] => allPages().filter((page) => page.indexed !== false);

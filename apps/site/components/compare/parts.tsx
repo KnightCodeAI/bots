@@ -76,14 +76,43 @@ export function CompareTable({
   );
 }
 
-export function Category({ id, title, winner, children }: { id: string; title: string; winner: string; children: ReactNode }) {
+export function Category({
+  id,
+  title,
+  winner,
+  verdict,
+  children,
+}: {
+  id: string;
+  title: string;
+  winner: string;
+  verdict?: string;
+  children: ReactNode;
+}) {
   return (
     <section aria-labelledby={id} className="mt-16 max-w-3xl">
       <h2 id={id} className="display text-[clamp(1.6rem,3.2vw,2.3rem)] leading-[1.08] text-balance text-ink">
         {title}
       </h2>
       <p className="mt-3 inline-flex rounded-full bg-ink px-3 py-1 text-sm font-semibold text-paper">{winner}</p>
-      <div className="prose mt-4">{children}</div>
+      <div className="prose mt-4">
+        {children}
+        {verdict ? (
+          <p>
+            <strong>{verdict}</strong>
+          </p>
+        ) : null}
+      </div>
     </section>
+  );
+}
+
+export const linkClass = "font-medium text-ink underline decoration-1 underline-offset-[0.2em] hover:decoration-2";
+
+export function SectionHeading({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <h2 id={id} className="display text-[clamp(1.6rem,3.2vw,2.3rem)] leading-[1.08] text-balance text-ink">
+      {children}
+    </h2>
   );
 }
