@@ -37,7 +37,7 @@ export default defineConfig({
 	webServer: {
 		command: `bunx vite --port ${PORT} --strictPort`,
 		url: `http://localhost:${PORT}`,
-		env: REAL ? { BOTS_API_URL: `http://127.0.0.1:${process.env.E2E_WORKER_PORT ?? 8799}`, BOTS_REFERENCE_DIR: REFERENCE_DIR } : { VITE_FAKE: "1", BOTS_REFERENCE_DIR: REFERENCE_DIR },
+		env: REAL ? { BOTS_API_URL: `http://127.0.0.1:${process.env.E2E_API_PORT ?? 8799}`, BOTS_REFERENCE_DIR: REFERENCE_DIR } : { VITE_FAKE: "1", BOTS_REFERENCE_DIR: REFERENCE_DIR },
 		reuseExistingServer: !process.env.CI && !REAL,
 		timeout: 60_000,
 	},

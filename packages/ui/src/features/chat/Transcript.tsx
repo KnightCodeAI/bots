@@ -22,9 +22,19 @@ export interface TranscriptProps {
 	intro?: ReactNode;
 }
 
-export function stayPinned(previousScrollHeight: number, scrollTop: number, clientHeight: number): boolean {
-	return previousScrollHeight - scrollTop - clientHeight < 40;
+export interface ScrollSeen {
+	pinned: boolean;
+	top: number;
+	height: number;
 }
+
+export function stayPinned(seen: ScrollSeen, scrollTop: number, clientHeight: number): boolean {
+	if (scrollTop === seen.top) return seen.pinned;
+	if (scrollTop < seen.top) return false;
+	return seen.height - scrollTop - clientHeight < 40;
+}
+
+const atBottom = (el: HTMLElement) => el.scrollHeight - el.scrollTop - el.clientHeight < 40;
 
 export function Transcript({
 	view,
@@ -40,8 +50,7 @@ export function Transcript({
 }: TranscriptProps) {
 	const ownScroller = useRef<HTMLDivElement>(null);
 	const scroller = scrollerRef ?? ownScroller;
-	const pinned = useRef(true);
-	const previousHeight = useRef(0);
+	const seen = useRef<ScrollSeen>({ pinned: true, top: 0, height: 0 });
 	const focused = useRef<string | null | undefined>(undefined);
 	const rows = useMemo(() => layoutEntries(view?.entries ?? []), [view?.entries]);
 	const texts = useMemo(
@@ -68,17 +77,15 @@ export function Transcript({
 				const target = el.querySelector(`[data-entry="${CSS.escape(focus)}"]`);
 				if (target) {
 					focused.current = focus;
-					pinned.current = false;
 					target.setAttribute("data-highlighted", "");
 					target.scrollIntoView({ block: "center" });
-					previousHeight.current = el.scrollHeight;
+					seen.current = { pinned: false, top: el.scrollTop, height: el.scrollHeight };
 					return;
 				}
 			}
-			if (previousHeight.current > 0)
-				pinned.current = stayPinned(previousHeight.current, el.scrollTop, el.clientHeight);
-			if (pinned.current) el.scrollTop = el.scrollHeight;
-			previousHeight.current = el.scrollHeight;
+			const pinned = stayPinned(seen.current, el.scrollTop, el.clientHeight);
+			if (pinned) el.scrollTop = el.scrollHeight;
+			seen.current = { pinned, top: el.scrollTop, height: el.scrollHeight };
 		},
 		[view],
 	);
@@ -91,8 +98,8 @@ export function Transcript({
 			data-ref="transcript"
 			onScroll={(event) => {
 				const el = event.currentTarget;
-				pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
-				onAtBottom?.(pinned.current);
+				seen.current = { pinned: atBottom(el), top: el.scrollTop, height: el.scrollHeight };
+				onAtBottom?.(seen.current.pinned);
 			}}
 		>
 			<div className="kb-transcript__inner">

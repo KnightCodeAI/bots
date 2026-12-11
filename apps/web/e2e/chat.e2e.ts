@@ -21,7 +21,7 @@ test("approval card answers once and stays answerable while chatting", async ({ 
 	await page.getByRole("textbox", { name: "Message" }).press("Enter");
 	await expect(page.locator('[data-card="approval"]').first()).toHaveScreenshot("approval-card.png");
 	await page.getByRole("button", { name: "Allow", exact: true }).click();
-	await expect(page.getByTestId("approval-state")).toHaveText(/^Allowed/);
+	await expect(page.getByTestId("approval-state")).toHaveText("Allowed, sending");
 });
 test("takeover card asks for the user's hand on the screen", async ({ page }) => {
 	await page.goto("/bots/social?pane=closed");

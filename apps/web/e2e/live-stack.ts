@@ -6,7 +6,7 @@ const stop = await globalSetup();
 console.log(
 	JSON.stringify(
 		{
-			api: process.env.E2E_WORKER_URL,
+			api: process.env.E2E_API_URL,
 			models: process.env.BOTS_FAKE_MODEL_URL,
 			composio: process.env.E2E_COMPOSIO_URL,
 			mcp: process.env.E2E_MCP_URL,

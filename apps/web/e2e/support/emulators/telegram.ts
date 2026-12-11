@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage } from "node:http";
 
 export const TELEGRAM_TEST_TOKEN = "123456:test-token";
 export const TELEGRAM_TEST_SECRET = "telegram-webhook-secret";
+export const PHOTO_REFUSING_CHAT = 9999;
 
 const readBytes = (request: IncomingMessage) =>
 	new Promise<Buffer>((resolve) => {
@@ -36,7 +37,7 @@ export async function startTelegram(): Promise<{ url: string; close(): Promise<v
 			const start = head ? head.index + head[0].length : -1;
 			const end = start < 0 ? -1 : text.indexOf(`\r\n--${boundary}`, start);
 			const photo = start < 0 || end < 0 ? Buffer.alloc(0) : body.subarray(start, end);
-			if (field("chat_id") === "9999") return json(400, { ok: false, description: "Bad Request: PHOTO_INVALID_DIMENSIONS" });
+			if (field("chat_id") === String(PHOTO_REFUSING_CHAT)) return json(400, { ok: false, description: "Bad Request: PHOTO_INVALID_DIMENSIONS" });
 			photos.push({ chat_id: field("chat_id"), caption: field("caption"), name: head?.[1] ?? "", bytes: photo.length, png: photo[0] === 0x89 && photo[1] === 0x50 && photo[2] === 0x4e && photo[3] === 0x47 });
 			return json(200, { ok: true, result: { message_id: nextId++, chat: { id: field("chat_id") } } });
 		}
