@@ -1,7 +1,7 @@
 import type { ThreadTarget } from "../../client/socket.ts";
 import { confirmSpend } from "../../client/spend.ts";
 import { BOTS, INBOX, useBots, useResource, useStore, useSocketErrors } from "../../client/store.ts";
-import { uploadPicked } from "../../client/upload.ts";
+import { bytesToBase64, uploadPicked } from "../../client/upload.ts";
 import { getPrefs, usePref } from "../../framework/prefs.ts";
 import { navigate, setViewParam, useViewParam } from "../../framework/routes.ts";
 import { heardIn, useVoicePrefs } from "../../framework/voice-prefs.ts";
@@ -32,7 +32,6 @@ import type { ChatActions } from "./Message.tsx";
 import { usePinAction, usePins } from "./PinnedMenu.tsx";
 import { Transcript } from "./Transcript.tsx";
 import { LiveCallBar } from "./voice/LiveCallBar.tsx";
-import { clipToBase64 } from "./voice/recorder.ts";
 import { sayAloud } from "./voice/say.ts";
 import { VoiceCallBar } from "./voice/VoiceCallBar.tsx";
 import { type Bot, type ConversationView, previewLine } from "@bots/protocol";
@@ -77,7 +76,7 @@ export function Thread({
 		() => async (clip: Uint8Array) =>
 			(
 				await store.api.transcribeVoice({
-					audio: clipToBase64(clip),
+					audio: bytesToBase64(clip),
 					mime: "audio/wav",
 					...heardIn(botId),
 				})

@@ -1,3 +1,4 @@
+import { passkeyCreationOptions, passkeyCredentialJson } from "../../client/passkey.ts";
 import { confirmWithPasskey } from "../../client/spend.ts";
 import { KeyRound, Trash2 } from "../../primitives/icons/index.ts";
 import { CopyButton } from "../../primitives/CopyButton.tsx";
@@ -104,15 +105,11 @@ export function Account() {
 	};
 	const addPasskey = async () => {
 		const { options } = await store.api.beginPasskey({});
-		const parse = (
-			globalThis.PublicKeyCredential as
-				{ parseCreationOptionsFromJSON?: (json: unknown) => PublicKeyCredentialCreationOptions } | undefined
-		)?.parseCreationOptionsFromJSON;
-		const publicKey = parse ? parse(options) : (options as PublicKeyCredentialCreationOptions);
-		const credential = (await navigator.credentials?.create({ publicKey }).catch(() => null)) as
-			(Credential & { toJSON?: () => unknown }) | null;
+		const credential = (await navigator.credentials
+			?.create({ publicKey: passkeyCreationOptions(options) })
+			.catch(() => null)) as PublicKeyCredential | null;
 		if (!credential) return toast({ text: "Passkey not added", tone: "warning" });
-		await store.api.addPasskey({ name: "This device", response: credential.toJSON?.() ?? credential });
+		await store.api.addPasskey({ name: "This device", response: passkeyCredentialJson(credential) });
 		store.reload("sign-in");
 	};
 	return (

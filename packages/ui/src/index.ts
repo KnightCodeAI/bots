@@ -57,4 +57,5 @@ export {
 	useRoute,
 	viewParam,
 } from "./framework/routes.ts";
+export { passkeyCreationOptions, passkeyCredentialJson, passkeyRequestOptions } from "./client/passkey.ts";
 export { type BotsClient, useBot, useBots, useConversation, useResource, useStore } from "./client/store.ts";

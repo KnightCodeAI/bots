@@ -31,12 +31,11 @@ export interface MessageProps {
 	bots: ReadonlyMap<string, Bot>;
 	botId?: string;
 	botName?: string;
-	actions: ChatActions;
+	actions?: ChatActions;
 	replyText?: string;
 	updatedBelow?: boolean;
 	run?: BotMessageEntry[];
 	runs?: RoutineRunEntry[];
-	readOnly?: boolean;
 }
 
 const BUBBLE_PLACE: Record<Place, string> = {
@@ -67,7 +66,6 @@ export function Message({
 	updatedBelow,
 	run,
 	runs,
-	readOnly,
 }: MessageProps) {
 	const time = (
 		<time
@@ -97,7 +95,7 @@ export function Message({
 			const author = !isUser && entry.botId ? bots.get(entry.botId) : undefined;
 			const opens = place === "first" || place === "single";
 			const closes = place === "last" || place === "single";
-			const answered = isUser || entry.streaming ? undefined : actions.runAnswered?.(entry.id);
+			const answered = isUser || entry.streaming ? undefined : actions?.runAnswered?.(entry.id);
 			return (
 				<div
 					className={`kb-entry kb-entry--message${isUser ? " kb-entry--user" : ""}${opens ? " kb-entry--opens" : ""}${author ? " kb-entry--authored" : ""}`}
@@ -120,7 +118,7 @@ export function Message({
 							<span className="kb-reply-quote__label">{previewLine(replyText, 300)}</span>
 						</button>
 					)}
-					{author && opens && !readOnly && (
+					{author && opens && actions && (
 						<button
 							type="button"
 							className="kb-author"
@@ -151,7 +149,7 @@ export function Message({
 							<span className="kb-visually-hidden">{isUser ? "You" : (speakerName ?? botName ?? "Bot")}</span>
 							{entry.quote && <blockquote className="kb-bubble__quote">{entry.quote}</blockquote>}
 							{bare ? <PieceView piece={first} /> : <Markdown className="kb-prose" text={prose} breaks={isUser} />}
-							{!readOnly && <Reactions entry={entry} onReact={(emoji) => actions.react(entry.id, emoji)} />}
+							{actions && <Reactions entry={entry} onReact={(emoji) => actions.react(entry.id, emoji)} />}
 							{entry.streaming && (
 								<span data-testid="streaming" className="kb-typing" aria-label="Replying">
 									<span />
@@ -160,7 +158,7 @@ export function Message({
 								</span>
 							)}
 						</div>
-						{!entry.streaming && !readOnly && <MessageActions entry={entry} speaker={speaker} handlers={actions} />}
+						{!entry.streaming && actions && <MessageActions entry={entry} speaker={speaker} handlers={actions} />}
 					</div>
 					{below.length > 0 && (
 						<div className="kb-entry__pieces">
@@ -174,7 +172,7 @@ export function Message({
 					)}
 					{entry.tools && bots.get(entry.botId ?? botId ?? "")?.showTools && <ToolActivity tools={entry.tools} />}
 					{link && <LinkPreview url={link} />}
-					{answered && actions.openRoutine && (
+					{answered && actions?.openRoutine && (
 						<RunConversationLink
 							run={answered}
 							botId={botId}
@@ -189,7 +187,7 @@ export function Message({
 		case "card":
 			return (
 				<div className="kb-entry kb-entry--card" data-ref="row" data-entry={entry.id} data-card={entry.card.type}>
-					<CardView entry={entry} actions={actions} updatedBelow={updatedBelow} />
+					{actions && <CardView entry={entry} actions={actions} updatedBelow={updatedBelow} />}
 					{time}
 				</div>
 			);
@@ -206,8 +204,8 @@ export function Message({
 					<RoutineRunRow
 						runs={runs ?? [entry]}
 						botId={botId}
-						{...(actions.openRoutine ? { onOpen: actions.openRoutine } : {})}
-						replies={actions.routineReplies?.(entry.id) ?? 0}
+						{...(actions?.openRoutine ? { onOpen: actions.openRoutine } : {})}
+						replies={actions?.routineReplies?.(entry.id) ?? 0}
 					/>
 					{time}
 				</div>
@@ -235,8 +233,8 @@ export function Message({
 						<span className="kb-event__label" data-ref="system-event-label">
 							{entry.text}
 						</span>
-						{entry.retry && actions.retry && (
-							<Button size="sm" variant="secondary" onClick={() => actions.retry?.(entry.id)}>
+						{entry.retry && actions?.retry && (
+							<Button size="sm" variant="secondary" onClick={() => actions?.retry?.(entry.id)}>
 								Try again
 							</Button>
 						)}

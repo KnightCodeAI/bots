@@ -1,3 +1,4 @@
+import { passkeyCredentialJson } from "./passkey.ts";
 import type { Approval } from "@bots/protocol";
 
 export type ApprovalDecision = "allow" | "always" | "deny";
@@ -37,8 +38,8 @@ export async function confirmWithPasskey(
 				userVerification: "required",
 				timeout: 60_000,
 			},
-		})) as { toJSON?: () => unknown } | null;
-		return credential?.toJSON?.() ?? undefined;
+		})) as PublicKeyCredential | null;
+		return credential ? passkeyCredentialJson(credential) : undefined;
 	} catch {
 		return undefined;
 	}

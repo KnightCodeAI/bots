@@ -1,24 +1,6 @@
-type Extendable = Event & { waitUntil(promise: Promise<unknown>): void };
-type PushEvent = Extendable & { data: { json(): unknown } | null };
-type ClickEvent = Extendable & { notification: Notification };
-type WindowClient = { url: string; focus(): Promise<unknown>; navigate(url: string): Promise<unknown> };
-type Scope = {
-	registration: ServiceWorkerRegistration;
-	location: Location;
-	skipWaiting(): Promise<void>;
-	clients: {
-		claim(): Promise<void>;
-		matchAll(options: { type: "window"; includeUncontrolled: boolean }): Promise<WindowClient[]>;
-		openWindow(url: string): Promise<unknown>;
-	};
-	addEventListener(type: "install" | "activate", listener: (event: Extendable) => void): void;
-	addEventListener(type: "push", listener: (event: PushEvent) => void): void;
-	addEventListener(type: "notificationclick", listener: (event: ClickEvent) => void): void;
-};
-
 type Payload = { title?: string; body?: string; path?: string; tag?: string };
 
-const sw = self as unknown as Scope;
+const sw = self as unknown as ServiceWorkerGlobalScope;
 
 function target(path: unknown): string {
 	try {
@@ -66,4 +48,3 @@ sw.addEventListener("notificationclick", (event) => {
 	);
 });
 
-export {};
