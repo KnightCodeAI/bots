@@ -141,8 +141,6 @@ export function activityOf(call: ToolCall): string {
 			return "Moving files over";
 		case "generate_image":
 			return "Sketching something up";
-		case "start_coding_task":
-			return "Writing some code";
 		case "ask_owner":
 		case "request_secret":
 		case "request_takeover":

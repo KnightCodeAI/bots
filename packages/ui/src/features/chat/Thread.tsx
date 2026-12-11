@@ -202,7 +202,6 @@ export function Thread({
 		discardSkillDraft: (entryId) => botId && void store.api.discardSkillDraft({ botId, entryId }),
 		answerSecret: (entryId, answer) => botId && void store.api.answerSecretRequest({ botId, entryId, ...answer }),
 		runSetup: (skill) => store.socket.submit(target, `/${skill}`),
-		stopCoding: (runId) => botId && void store.api.stopCodingRun({ botId, runId }),
 		testSkillDraft: (draft) => store.socket.submit(target, `Run these steps once, as a test:\n\n${draft.content}`),
 		addDraftToRoutine: (draft) =>
 			botId && navigate(`/bots/${encodeURIComponent(botId)}/routines/new?skill=${encodeURIComponent(draft.name)}`),

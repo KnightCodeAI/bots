@@ -180,8 +180,6 @@ export const ACCOUNT_ROUTES = [
 	route("getBot", "GET", "/api/bots/:botId", Obj({ botId: Id }), BotSchema),
 	route("updateBot", "PATCH", "/api/bots/:botId", Obj({ botId: Id, ...BotFields }), BotSchema),
 	route("duplicateBot", "POST", "/api/bots/:botId/duplicate", Obj({ botId: Id }), BotSchema),
-	/** Stops a coding task the bot started on its computer; nothing is pushed. */
-	route("stopCodingRun", "POST", "/api/bots/:botId/coding/:runId/stop", Obj({ botId: Id, runId: Id }), Ok),
 	/** A fresh start: the chat empties and the bot's context begins again. Notes, skills, files and settings stay. */
 	route("clearConversation", "POST", "/api/bots/:botId/clear", Obj({ botId: Id }), Ok),
 	/** The messages pinned in the bot's chat, newest pin first. */

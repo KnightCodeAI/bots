@@ -206,15 +206,6 @@ test("settings pickers keep their own choices: none, the reviewer, and the filte
 	await trigger(page, "Backup reviewer").click();
 	await panel(page).getByRole("option", { name: "None" }).click();
 	await expect(trigger(page, "Backup reviewer")).toHaveText("None");
-
-	await go(page, "/settings/coding");
-	await trigger(page, "Model for coding runs").click();
-	await expect(panel(page).getByRole("tab")).toHaveText(["Favorites", "Anthropic", "Connect a provider"]);
-	await rows(page).filter({ hasText: "Claude Sonnet" }).click();
-	await expect(trigger(page, "Model for coding runs")).toHaveText("Claude Sonnet");
-	await trigger(page, "Model for coding runs").click();
-	await panel(page).getByRole("option", { name: "Each bot's own model" }).click();
-	await expect(trigger(page, "Model for coding runs")).toHaveText("Each bot's own model");
 });
 
 test("backup models offer only the models not already in the list", async ({ page }) => {

@@ -5,7 +5,6 @@ import {
 	type BotActionsConfig,
 	type BotComputersConfig,
 	type BotPaymentsConfig,
-	type CodingStartConfig,
 	botComputer,
 	computerProviders,
 	createDesktopRelay,
@@ -142,17 +141,6 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		origin: composition.appOrigin,
 		fanout: composition.fanout,
 	});
-	const coding: CodingStartConfig = {
-		pool,
-		database,
-		kek: composition.kek,
-		runner: () => runnerRef!,
-		...(composition.events.githubApp ? { githubApp: composition.events.githubApp } : {}),
-		computers,
-		sessionSecret: composition.sessionSecret,
-		appOrigin: composition.appOrigin,
-		mailDomain: composition.channels.mailDomain,
-	};
 	const finance = composition.payments.bank ? { database, kek: composition.kek, bank: composition.payments.bank } : undefined;
 	nudges = { pool, database, models: composition.models, kek: composition.kek, jobs: composition.jobs, runner: () => runnerRef!, connectors, ...push, ...(options.observations ? { observations: options.observations } : {}) };
 	const actions: BotActionsConfig = {
@@ -170,7 +158,6 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		...push,
 		payments,
 		devVaultOrigins: composition.devVaultOrigins,
-		coding,
 	};
 	const answerFromChat = async (accountId: string, botId: string, decision: "allow" | "deny"): Promise<string | undefined> => {
 		const pending = await database.account(accountId, (sql) => botApprovals(sql, botId, "pending"));
@@ -212,7 +199,6 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		payments,
 		computers,
 		devVaultOrigins: composition.devVaultOrigins,
-		coding,
 		...(composition.searchKey ? { searchKey: composition.searchKey } : {}),
 		...(composition.web ? { web: composition.web } : {}),
 	});
@@ -346,7 +332,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 				}
 			},
 			desktop,
-			codingRoutes: { config: coding },
+			githubRoutes: composition.events.githubApp ? { app: composition.events.githubApp } : {},
 			billingRoutes: { payments, ...(finance ? { finance } : {}), appOrigin: composition.appOrigin, jobs: composition.jobs },
 			routines: {
 				dispatch: (event, perAccount) => dispatchEvent(routines, event, perAccount),

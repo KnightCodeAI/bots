@@ -1,7 +1,6 @@
 import type { Trigger } from "@bots/protocol";
 import type { Sql } from "@bots/ports";
 import { hmacHex, sameSignature } from "../auth/util.ts";
-import { markedBot } from "../runs/coding-runs.ts";
 import { asOutsideText, type TriggerEvent, type TriggerMatch } from "./triggers.ts";
 
 interface Issue {
@@ -83,11 +82,7 @@ function describe(name: string, payload: Payload): { title: string; text: string
 
 export type GithubDelivery =
 	| { kind: "installation"; action: string; installation: string; senderId?: string }
-	| {
-			kind: "event";
-			event: TriggerEvent;
-			codingPull?: { botId: string; installation: string; repo: string; number: number; merged: boolean };
-	  }
+	| { kind: "event"; event: TriggerEvent }
 	| { kind: "none" };
 
 export async function githubDelivery(
@@ -112,22 +107,8 @@ export async function githubDelivery(
 	if (!name || !repo) return { kind: "none" };
 	if (app.appId && String(payload.comment?.performed_via_github_app?.id ?? "") === app.appId) return { kind: "none" };
 	const { title, text, branch, user } = describe(name, payload);
-	const botId =
-		name === "pr.merged" || name === "pr.closed" ? markedBot(String(payload.pull_request?.body ?? "")) : undefined;
-	const number = Number(payload.pull_request?.number);
 	return {
 		kind: "event",
-		...(botId && Number.isInteger(number)
-			? {
-					codingPull: {
-						botId,
-						installation: String(payload.installation?.id ?? ""),
-						repo,
-						number,
-						merged: name === "pr.merged",
-					},
-				}
-			: {}),
 		event: {
 			kind: "github",
 			routeKey: repo.toLowerCase(),

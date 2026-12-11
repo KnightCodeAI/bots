@@ -1,7 +1,6 @@
 /// <reference types="vite/client" />
 import { McpAppFrame } from "../McpAppFrame.tsx";
 import { ApprovalCard } from "./ApprovalCard.tsx";
-import { CodingCard } from "./CodingCard.tsx";
 import { ConnectAppCard } from "./ConnectAppCard.tsx";
 import { HelperCard } from "./HelperCard.tsx";
 import { QuestionCard } from "./QuestionCard.tsx";
@@ -53,8 +52,6 @@ export function CardView({
 					onAnswer={(answer) => actions.answer(entry.id, answer)}
 				/>
 			);
-		case "coding":
-			return <CodingCard card={card} onStop={() => actions.stopCoding(card.runId)} />;
 		case "nudge":
 			return <NudgeCard card={card} actions={actions.prepared} />;
 		case "helper":

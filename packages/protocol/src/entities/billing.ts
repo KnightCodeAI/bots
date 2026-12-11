@@ -215,12 +215,8 @@ export const LocalModelsSchema = Type.Object({
 
 export type LocalModels = Static<typeof LocalModelsSchema>;
 
-/** Coding runs: the model they use, and the GitHub App's installations on this account. */
-export const CodingSettingsSchema = Type.Object({
-	/** The model coding runs use; unset, each bot's own model. */
-	model: Opt(ModelRefSchema),
-	/** Providers this account signed in to (subscriptions): the ones a coding run can use. */
-	signedIn: Type.Array(Type.String()),
+/** The GitHub App's installations on this account. */
+export const GitHubSettingsSchema = Type.Object({
 	/** Where to install the GitHub App; absent when this server has no app. */
 	installUrl: Opt(Type.String()),
 	/** Whether this account signed in with GitHub, which is how an installation finds its account. */
@@ -237,7 +233,7 @@ export const CodingSettingsSchema = Type.Object({
 	),
 });
 
-export type CodingSettings = Static<typeof CodingSettingsSchema>;
+export type GitHubSettings = Static<typeof GitHubSettingsSchema>;
 
 export const OnePasswordSchema = Type.Object({
 	connected: Type.Boolean(),

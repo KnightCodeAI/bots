@@ -46,9 +46,6 @@ export function cardAnswerNote(text: string): string {
 export function preparedTaskNote(text: string): string {
 	return `<prepared-task>${text.replaceAll("</prepared-task>", "")}</prepared-task>`;
 }
-export function codingResultNote(text: string): string {
-	return `<coding-result>${text.replaceAll("</coding-result>", "")}</coding-result>`;
-}
 const LISTEN_NOTE_START = "(You are listening in this chat.";
 export const LISTEN_NOTE = `${LISTEN_NOTE_START} Silence is the default: answer only when you are directly needed, as when someone asks you something or names you, or when the owner's rules for this chat say to. Otherwise reply with exactly PASS and nothing is sent.)`;
 export const ROOM_RULES_NOTE = "(The owner's rules for this chat: ";

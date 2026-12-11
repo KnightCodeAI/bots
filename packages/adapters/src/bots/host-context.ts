@@ -46,7 +46,6 @@ export function hostContext(pool: pg.Pool, config: BotHostConfig) {
 		...(config.push ? { push: config.push } : {}),
 		...(config.payments ? { payments: config.payments } : {}),
 		...(config.devVaultOrigins ? { devVaultOrigins: config.devVaultOrigins } : {}),
-		...(config.coding ? { coding: config.coding } : {}),
 	};
 	const routines: BotRoutinesConfig = {
 		pool,

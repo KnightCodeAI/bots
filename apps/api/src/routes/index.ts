@@ -62,7 +62,7 @@ import { CHANNEL_HANDLERS, type ChannelRoutes } from "./channel.ts";
 import { GROUP_HANDLERS } from "./group.ts";
 import { INBOX_HANDLERS } from "./inbox.ts";
 import { BILLING_HANDLERS, type BillingRoutes } from "./billing.ts";
-import { CODING_HANDLERS, type CodingRoutes } from "./coding.ts";
+import { GITHUB_HANDLERS, type GitHubRoutes } from "./github.ts";
 import { COMPUTER_HANDLERS, type ComputerRoutes } from "./computer.ts";
 import { MEMORY_HANDLERS } from "./memory.ts";
 import { NUDGE_HANDLERS } from "./nudge.ts";
@@ -117,7 +117,7 @@ export interface RouteDependencies {
 	channelRoutes: ChannelRoutes;
 	routineRoutes: RoutineRoutes;
 	billingRoutes: BillingRoutes;
-	codingRoutes: CodingRoutes;
+	githubRoutes: GitHubRoutes;
 	computerRoutes: ComputerRoutes;
 	desktop?: DesktopRelay;
 	nudges: BotNudgesConfig;
@@ -513,7 +513,7 @@ export const HANDLERS: Handlers = {
 	...INBOX_HANDLERS,
 	...GROUP_HANDLERS,
 	...BILLING_HANDLERS,
-	...CODING_HANDLERS,
+	...GITHUB_HANDLERS,
 	...COMPUTER_HANDLERS,
 	...RECIPE_HANDLERS,
 	...VOICE_HANDLERS,
