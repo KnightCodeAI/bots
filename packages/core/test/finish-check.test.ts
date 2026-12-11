@@ -4,7 +4,6 @@ import {
 	continueNote,
 	endsWithQuestion,
 	finishCheckInput,
-	finishEventText,
 	messageSource,
 	parseFinishVerdict,
 	worthChecking,
@@ -46,11 +45,9 @@ describe("the finish check", () => {
 		expect(finishCheckInput({ request: "hi there", steps: [], answer: "Hello" })).toContain("(none)");
 	});
 
-	it("tells the bot in a hidden note and the chat in a line", () => {
+	it("tells the bot in a hidden note", () => {
 		expect(continueNote("Two pages left.")).toMatch(/^<finish-check>A check .*Two pages left\. Carry on/);
 		expect(messageSource(continueNote("x"))).toBe("note");
-		expect(finishEventText("Two pages left")).toBe("Not finished yet: Two pages left. Kept going.");
-		expect(finishEventText("Two pages left.")).toBe("Not finished yet: Two pages left. Kept going.");
 	});
 
 	it("checks only the owner's own requests, and not a greeting", () => {
