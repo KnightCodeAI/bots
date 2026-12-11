@@ -26,7 +26,7 @@ export {
 	SkillLibrary,
 	sameSkillName,
 } from "./library.ts";
-export { draftFromDemonstration, type TeachEvent, Teaching } from "./teach.ts";
+export { draftFromDemonstration, recordingSessions, type TeachEvent, Teaching } from "./teach.ts";
 export { type AbilitiesContext, skillTools } from "./tools.ts";
 export {
 	parseReview,

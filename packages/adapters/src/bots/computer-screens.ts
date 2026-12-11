@@ -27,7 +27,8 @@ import {
 	heartbeatHold,
 	releaseHold,
 } from "./computers.ts";
-import { noteTeachingWork, recordTeaching } from "./teaching.ts";
+import type { TeachEvent } from "@bots/core/skills";
+import { captureTeachingSteps, recordTeachingSteps, teachingSessionOf } from "./teaching.ts";
 
 export interface ScreensConfig {
 	computers: BotComputersConfig;
@@ -190,7 +191,29 @@ function attachScreen(
 	let closed = false;
 	const recorder = new InputRecorder();
 	let typed = "";
-	let teaching = Promise.resolve();
+	let teachingSession: string | undefined;
+	let checked = false;
+	const early: { events: TeachEvent[]; typing: string }[] = [];
+	const shown: { sessionId: string; events: TeachEvent[]; typing: string }[] = [];
+	let writing = false;
+	let captures = Promise.resolve();
+	const writeShown = () => {
+		const sessionId = shown[0]?.sessionId;
+		if (writing || !sessionId) return;
+		writing = true;
+		const take = () => (shown[0]?.sessionId === sessionId ? shown.shift() : undefined);
+		const recorded = recordTeachingSteps(computers, computer, grant.botId, sessionId, take);
+		captures = captures
+			.then(() => recorded.catch((): number[] => []))
+			.then((indices) => captureTeachingSteps(computers, computer, grant.botId, sessionId, indices))
+			.catch((error: unknown) => console.error("teaching capture", error));
+		void recorded
+			.catch((error: unknown) => console.error("teaching step", error))
+			.finally(() => {
+				writing = false;
+				writeShown();
+			});
+	};
 	let reports = Promise.resolve();
 	const report = (work: () => Promise<void> | void) => {
 		reports = reports.then(work).catch((error: unknown) => console.error("computer screen hold", error));
@@ -218,6 +241,13 @@ function attachScreen(
 			(await computers.database.account(accountId, (sql) => computerMeta(sql, computer, "controllers"))) ?? "{}",
 		) as Record<string, string>;
 		controlled = controllers[grant.botId] === "user";
+		teachingSession = await teachingSessionOf(computers, computer, grant.botId);
+		if (checked) return;
+		checked = true;
+		const sessionId = teachingSession;
+		if (sessionId) shown.push(...early.map((batch) => ({ sessionId, ...batch })));
+		early.length = 0;
+		writeShown();
 	};
 	const seen = async (shown: boolean) => {
 		if (closed) return;
@@ -270,11 +300,13 @@ function attachScreen(
 			if (allowed.length === 0) return;
 			const events = recorder.feed(allowed);
 			if (events.length > 0 || recorder.typing !== typed) {
-				const typing = (typed = recorder.typing);
-				teaching = teaching
-					.then(() => recordTeaching(computers, computer, grant.botId, events, typing))
-					.catch((error: unknown) => console.error("teaching step", error));
-				noteTeachingWork(grant.botId, teaching);
+				const batch = { events, typing: (typed = recorder.typing) };
+				const sessionId = teachingSession;
+				if (!checked) early.push(batch);
+				else if (sessionId) {
+					shown.push({ sessionId, ...batch });
+					writeShown();
+				}
 			}
 			vnc.send(allowed);
 		},

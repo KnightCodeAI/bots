@@ -51,6 +51,7 @@ export const ComputerStateSchema = Type.Object({
 	generation: Opt(Type.Number()),
 	screens: Type.Array(Type.Object({ botId: Id, controller: Lit(["bot", "user", "none"] as const) })),
 	job: Opt(Type.Object({ action: MaintenanceActionSchema, step: Opt(Type.String()) })),
+	recordings: Opt(Type.Array(Type.Object({ botId: Id, sessionId: Type.String(), startedAt: Time }))),
 	hoursUsed: Type.Number(),
 	hoursIncluded: Type.Number(),
 });

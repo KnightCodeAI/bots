@@ -87,6 +87,8 @@ export {
 	computerAlarm,
 	computerBrowser,
 	computerClientState,
+	computerTopic,
+	screensRecheck,
 	computerDesktop,
 	computerFillLogin,
 	computerSignOut,

@@ -27,7 +27,7 @@ import { ProtectedInput } from "./ProtectedInput.tsx";
 import { SavedStepsDock } from "./SavedStepsDock.tsx";
 import { type ScreenFailure, type ScreenState, ScreenViewer, useScreenLoad } from "./ScreenViewer.tsx";
 import { RecordingBar, TeachBanner, useElapsed } from "./TeachBar.tsx";
-import { setControl, stopRecording, useRecording } from "./teach.ts";
+import { type Recording, recordingOf, setControl, stopRecording } from "./teach.ts";
 import { TerminalDock } from "./TerminalDock.tsx";
 import { usePromise, useFollowBox, useLayoutMeasure, useEventListener, pageWindow } from "../../framework/hooks.ts";
 import { delay } from "../../framework/time.ts";
@@ -94,8 +94,7 @@ export function ComputerPane({ bot }: { bot: Bot }) {
 	const handoff = useViewParam("handoff");
 	const armed = useViewParam("teach") !== null;
 	const full = useViewParam("full") !== null || askControl || armed;
-	const recording = useRecording();
-	const recordingHere = recording?.botId === bot.id ? recording : undefined;
+	const recordingHere = recordingOf(computer, bot.id);
 	const [dock, setDock] = useState<Dock>();
 	const [woken, setWoken] = useState(false);
 	const controlling = computer?.screens.some((s) => s.botId === bot.id && s.controller === "user") ?? false;
@@ -434,7 +433,7 @@ function StageLines({ stage, onRetry }: { stage: Exclude<Stage, { kind: "live" }
 	);
 }
 
-function PreviewRecording({ recording }: { recording: { startedAt: number } }) {
+function PreviewRecording({ recording }: { recording: Recording }) {
 	const store = useStore();
 	const time = useElapsed(recording.startedAt);
 	return (
@@ -446,7 +445,7 @@ function PreviewRecording({ recording }: { recording: { startedAt: number } }) {
 					type="button"
 					className="kb-computer-full__take"
 					aria-label="Stop and save recording"
-					onClick={() => void stopRecording(store, true)}
+					onClick={() => void stopRecording(store, recording, true)}
 				>
 					Stop &amp; save
 				</button>
@@ -490,7 +489,7 @@ function FullView({
 	stepLabel: string | undefined;
 	reason: string | undefined;
 	armed: boolean;
-	recording: { startedAt: number } | undefined;
+	recording: Recording | undefined;
 	onSlot: (element: HTMLDivElement | null) => void;
 	onRetry: () => void;
 	onTake: () => void;
@@ -574,7 +573,7 @@ function FullView({
 				{teaching === "armed" ? (
 					<TeachBanner botId={bot.id} name={bot.name} onStarted={onTeachDone} onDismiss={onTeachDone} />
 				) : (
-					teaching && <RecordingBar startedAt={teaching.startedAt} name={bot.name} onSaved={onClose} />
+					teaching && <RecordingBar recording={teaching} name={bot.name} onSaved={onClose} />
 				)}
 				<div className="kb-computer-full__stage" onClick={self(onClose)}>
 					<div
