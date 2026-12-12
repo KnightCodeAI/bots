@@ -73,7 +73,7 @@ type Row = {
 	when_busy: string | null;
 	ended: string | null;
 	last_check: NonNullable<Routine["lastCheck"]> | null;
-	color: RoutineColor | null;
+	color: RoutineColor;
 	chain: RoutineChain | null;
 	watch: RoutineWatch | null;
 };
@@ -86,7 +86,7 @@ const toRoutine = (row: Row): Routine => ({
 	triggers: row.triggers,
 	grant: row.grant_json,
 	active: row.active,
-	...(row.color ? { color: row.color } : {}),
+	color: row.color,
 	...(row.model ? { model: row.model } : {}),
 	...(row.next_at ? { nextRunAt: Number(row.next_at) } : {}),
 	...(row.last_run_at ? { lastRunAt: Number(row.last_run_at) } : {}),
@@ -190,10 +190,10 @@ export class RoutineStore {
 			input.color ??
 			freeRoutineColor(
 				(
-					await this.#sql.query<{ color: string | null }>("SELECT color FROM routines WHERE account_id = $1", [
+					await this.#sql.query<{ color: string }>("SELECT color FROM routines WHERE account_id = $1", [
 						this.#accountId,
 					])
-				).rows.map((row) => row.color ?? undefined),
+				).rows.map((row) => row.color),
 			);
 		await this.#sql.query(
 			"INSERT INTO routines (id, account_id, bot_id, name, prompt, triggers, grant_json, active, model, next_at, created_at, updated_at, made_by_bot, ends_at, until_text, tell_only, when_busy, color, chain, watch) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11, $12, $13, $14, $15, $16, $17, $18, $19)",
@@ -254,7 +254,7 @@ export class RoutineStore {
 				next.tellOnly === true,
 				ended,
 				next.whenBusy === "wait" ? "wait" : null,
-				next.color ?? null,
+				next.color,
 				"chain" in patch
 					? patch.chain
 						? JSON.stringify(patch.chain)

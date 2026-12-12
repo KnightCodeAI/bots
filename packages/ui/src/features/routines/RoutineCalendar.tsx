@@ -166,8 +166,7 @@ export function RoutineCalendar({ onClose }: { onClose: () => void }) {
 		api.listRuns({ from: start, to: end }),
 	);
 	const routines = new Map((list?.routines ?? []).map((routine) => [routine.id, routine] as const));
-	const order = (list?.routines ?? []).map((routine) => routine.id);
-	const colorOf = (id: string) => routineColor(routines.get(id), order);
+	const colorOf = (id: string) => routineColor(routines.get(id));
 	const botOf = (id: string) => bots?.bots.find((bot) => bot.id === id);
 	const slots: Slot[] = [
 		...(history?.runs ?? [])

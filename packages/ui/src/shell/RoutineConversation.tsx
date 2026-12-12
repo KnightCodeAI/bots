@@ -17,12 +17,8 @@ import { usePromise } from "../framework/hooks.ts";
 
 function useConversationRoutine(botId: string, routineId: string) {
 	const { data } = useResource(`routines:${botId}`, (api) => api.listRoutines({ botId }));
-	const { data: all } = useResource("routines:all", (api) => api.listRoutines({}));
 	const routine = data?.routines.find((candidate) => candidate.id === routineId);
-	const color = routineColor(
-		routine,
-		(all?.routines ?? []).map((candidate) => candidate.id),
-	);
+	const color = routineColor(routine);
 	return { routine, color, loaded: data !== undefined };
 }
 
