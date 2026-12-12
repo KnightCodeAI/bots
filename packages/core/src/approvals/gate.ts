@@ -1,6 +1,6 @@
 import type { Models } from "@knightcode/ai";
-import type { Approval, ApprovalWhy, Grant, ModelRef } from "@bots/protocol";
-import type { Database } from "@bots/ports";
+import type { Approval, ApprovalSettings, ApprovalWhy, Grant, ModelRef } from "@bots/protocol";
+import type { Database, Sql } from "@bots/ports";
 import {
 	type ActionIntent,
 	type ActionState,
@@ -17,7 +17,7 @@ import { ownerNow } from "../bots/current-time.ts";
 import { readAccount } from "../account/account.ts";
 import { NOTE_REVIEW_INSTRUCTIONS, noteReviewInput, quoteFound } from "./note-review.ts";
 import type { NoteCheck } from "../memory/tools.ts";
-import { SettingsStore } from "../bots/settings.ts";
+import { type BotSettings, SettingsStore } from "../bots/settings.ts";
 import { APPROVAL_TTL_MS } from "../inbox/inbox.ts";
 import {
 	type ConsumeResult,
@@ -50,7 +50,27 @@ export interface GateContext {
 	settled?(actionId: string): Promise<void>;
 }
 
-const POLICY_VERSION = 1;
+export async function policyVersion(
+	settings: Pick<BotSettings, "approvals" | "computerAccess" | "disabledTools">,
+	rules: ApprovalSettings,
+): Promise<number> {
+	const policy = JSON.stringify({
+		approvals: settings.approvals,
+		computerAccess: settings.computerAccess,
+		disabledTools: [...(settings.disabledTools ?? [])].sort(),
+		mode: rules.mode,
+		allow: rules.allow,
+		ask: rules.ask ?? [],
+		block: rules.block,
+		rules: rules.rules?.trim() ?? "",
+	});
+	const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(policy)));
+	return new DataView(digest.buffer).getUint32(0) >>> 1;
+}
+
+export async function currentPolicyVersion(sql: Sql, accountId: string, botId: string): Promise<number> {
+	return policyVersion(await new SettingsStore(sql, accountId, botId).read(), await approvalSettings(sql, accountId));
+}
 
 export type AlwaysAsk = boolean | "app";
 
@@ -60,13 +80,14 @@ export async function gate(
 	options: { alwaysAsk?: AlwaysAsk; reason?: string; read?: boolean } = {},
 ): Promise<GateResult> {
 	const { database, accountId, botId } = context;
-	const { rules, mode, bot, words, timeZone } = await database.account(accountId, async (sql) => {
+	const { rules, mode, bot, words, timeZone, version } = await database.account(accountId, async (sql) => {
 		const settings = await new SettingsStore(sql, accountId, botId).read();
 		const rules = await approvalSettings(sql, accountId);
 		const mode = settings.approvals === "default" ? rules.mode : settings.approvals;
 		return {
 			rules,
 			mode,
+			version: await policyVersion(settings, rules),
 			bot: { name: settings.name, ...(settings.purpose ? { purpose: settings.purpose } : {}) },
 			words: mode === "auto" ? await ownerWords(sql, botId) : { earlier: [] },
 			timeZone: mode === "auto" ? (await readAccount(sql, accountId)).timeZone : undefined,
@@ -131,7 +152,7 @@ export async function gate(
 						? { kind: "app", ...(options.reason ? { reason: options.reason } : {}) }
 						: { kind: "always" };
 		const approval = await database.account(accountId, async (sql) => {
-			const waiting = await pendingApprovalFor(sql, botId, intent);
+			const waiting = await pendingApprovalFor(sql, botId, intent, version);
 			if (waiting) return (await getApproval(sql, waiting))!;
 			const record = await recordAction(sql, accountId, botId, intent);
 			return createApproval(sql, {
@@ -139,7 +160,7 @@ export async function gate(
 				botId,
 				actionId: record.id,
 				action: intent,
-				policyVersion: POLICY_VERSION,
+				policyVersion: version,
 				ttlMs: APPROVAL_TTL_MS,
 				why,
 			});
@@ -286,7 +307,12 @@ export async function answerApproval(
 	if (found.record.intent.spend) return "revoked";
 	const digest = await digestOf(found.record.intent);
 	const result = await database.account(accountId, async (sql) => {
-		const consumed = await consumeApproval(sql, approvalId, digest, POLICY_VERSION);
+		const consumed = await consumeApproval(
+			sql,
+			approvalId,
+			digest,
+			await currentPolicyVersion(sql, accountId, context.botId),
+		);
 		if (consumed === "ok") await markApproved(sql, found.record.id);
 		return consumed;
 	});
