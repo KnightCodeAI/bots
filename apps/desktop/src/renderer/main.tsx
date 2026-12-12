@@ -6,7 +6,10 @@ import { createRoot } from "react-dom/client";
 import { host, signInToBots, useBotsState } from "./backend.ts";
 
 const desktop: DesktopHost = {
-	connectProvider: async (provider) => void (await host().call("bots/connectProvider", { provider })),
+	connectProvider: async (provider, ask) => {
+		let step = await host().call("bots/connectProvider", { provider });
+		while (step.question) step = await host().call("bots/answerProvider", { provider, value: await ask(step.question) });
+	},
 	computerAccess: {
 		enabled: async () => (await host().call("bots/computer", {})).enabled,
 		set: async (enabled) => (await host().call("bots/setComputer", { enabled })).enabled,

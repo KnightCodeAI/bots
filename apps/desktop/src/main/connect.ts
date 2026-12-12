@@ -1,5 +1,6 @@
 import type { AuthInteraction, Credential, CredentialStore } from "@knightcode/ai";
 import { InMemoryCredentialStore } from "@knightcode/ai/auth/credential-store";
+import type { SignInQuestion } from "../shared/host-protocol.ts";
 
 export type ProviderKind = "oauth" | "api_key";
 
@@ -17,6 +18,7 @@ export type ConnectResult = { provider: string; status: "connected" | "failed"; 
 export function browserInteraction(input: {
 	open(url: string): void;
 	showCode(code: string): void;
+	ask(question: SignInQuestion): Promise<string>;
 	signal?: AbortSignal;
 }): AuthInteraction {
 	const signal = input.signal ?? AbortSignal.timeout(SIGN_IN_TIMEOUT_MS);
@@ -31,12 +33,15 @@ export function browserInteraction(input: {
 		},
 		prompt(prompt) {
 			if (prompt.type === "select") return Promise.resolve(prompt.options[0]?.id ?? "");
-			if (prompt.type === "text") return Promise.resolve("");
 			if (prompt.type === "secret") return Promise.reject(new Error(`"${prompt.message}" cannot be answered here`));
-			return new Promise((_, reject) => {
+			return new Promise((resolve, reject) => {
 				for (const source of [prompt.signal, signal]) {
 					source?.addEventListener("abort", () => reject(source.reason), { once: true });
 				}
+				if (prompt.type === "text")
+					input
+						.ask({ message: prompt.message, ...(prompt.placeholder ? { placeholder: prompt.placeholder } : {}) })
+						.then(resolve, reject);
 			});
 		},
 	};

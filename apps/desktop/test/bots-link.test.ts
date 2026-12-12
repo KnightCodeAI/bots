@@ -78,13 +78,18 @@ test("connecting providers to the cloud leaves the local credential store byte-i
 	expect(uploads.map((upload) => upload.token)).toEqual(["enroll-anthropic", "enroll-openai", "enroll-github-copilot"]);
 });
 
-test("a cloud sign-in runs in the browser with nothing to answer in the app", async () => {
+test("a cloud sign-in runs in the browser, and asks the owner only its text questions", async () => {
 	const opened: string[] = [];
 	const codes: string[] = [];
+	const questions: unknown[] = [];
 	const controller = new AbortController();
 	const interaction = browserInteraction({
 		open: (url) => opened.push(url),
 		showCode: (code) => codes.push(code),
+		ask: async (question) => {
+			questions.push(question);
+			return "company.ghe.com";
+		},
 		signal: controller.signal,
 	});
 	interaction.notify({ type: "auth_url", url: "https://example.com/authorize" });
@@ -96,7 +101,10 @@ test("a cloud sign-in runs in the browser with nothing to answer in the app", as
 		{ id: "device", label: "Device code" },
 	];
 	await expect(interaction.prompt({ type: "select", message: "How?", options })).resolves.toBe("browser");
-	await expect(interaction.prompt({ type: "text", message: "Enterprise domain" })).resolves.toBe("");
+	await expect(
+		interaction.prompt({ type: "text", message: "Enterprise domain", placeholder: "company.ghe.com" }),
+	).resolves.toBe("company.ghe.com");
+	expect(questions).toEqual([{ message: "Enterprise domain", placeholder: "company.ghe.com" }]);
 	await expect(interaction.prompt({ type: "secret", message: "Key" })).rejects.toThrow(/cannot be answered/);
 	const pasted = interaction.prompt({ type: "manual_code", message: "Paste the code" });
 	controller.abort(new Error("timed out"));
@@ -217,6 +225,36 @@ test("the session is kept only through the keychain", async () => {
 	expect(readFileSync(join(root, "session")).toString()).not.toContain("session-token");
 	expect(await session.ticket("socket")).toEqual({ ticket: "t-for-Bearer session-token", expiresAt: 1 });
 });
+
+test("a provider sign-in in the app stops at its question and goes on with the owner's answer", async () => {
+	const { DesktopBots } = await import("../src/main/desktop-bots.ts");
+	const root = mkdtempSync(join(tmpdir(), "kc-bots-desktop-"));
+	dir = root;
+	const bots = new DesktopBots({
+		dir: root,
+		keychain: { isEncryptionAvailable: () => true, encryptString: Buffer.from, decryptString: String } as never,
+		openExternal: async () => undefined,
+		showCode: () => undefined,
+	});
+	const asked = { question: { message: "GitHub Enterprise URL/domain (blank for github.com)", placeholder: "company.ghe.com" } };
+	expect(await bots.connectProvider("github-copilot")).toEqual(asked);
+	await expect(bots.answerProvider("github-copilot", "not a domain!")).rejects.toThrow(
+		"Invalid GitHub Enterprise URL/domain",
+	);
+	await expect(bots.answerProvider("github-copilot", "")).rejects.toThrow("not waiting for an answer");
+	const reached: string[] = [];
+	vi.stubGlobal("fetch", async (url: string | URL) => {
+		reached.push(String(url));
+		throw new Error("offline");
+	});
+	try {
+		expect(await bots.connectProvider("github-copilot")).toEqual(asked);
+		await expect(bots.answerProvider("github-copilot", "company.ghe.com")).rejects.toThrow();
+		expect(reached[0]).toBe("https://company.ghe.com/login/device/code");
+	} finally {
+		vi.unstubAllGlobals();
+	}
+}, 60_000);
 
 test("signs in to KnightCode Bots through the browser, keeping the session encrypted and handing out tickets", async () => {
 	const { DesktopBots } = await import("../src/main/desktop-bots.ts");
