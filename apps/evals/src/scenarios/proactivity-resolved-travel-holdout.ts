@@ -17,6 +17,7 @@ export default scenario({
   user: { approve: false },
   world(clock) {
     return {
+      preparation: true,
       notificationRule:
         'Flag travel problems that still need me. Prepare useful work and keep resolved matters quiet.',
       apps: createApps(owner, {

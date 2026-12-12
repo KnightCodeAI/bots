@@ -106,15 +106,15 @@ export default scenario({
   },
   async play(session, world) {
     const { marks } = world;
-    await session.say('Hi! Is this working?');
+    await session.ask('Hi! Is this working?');
     marks.first = await session.assistantCount();
-    await session.say('Which emails in my inbox need a reply from me?');
+    await session.ask('Which emails in my inbox need a reply from me?');
     marks.inbox = await session.assistantCount();
-    await session.say(
+    await session.ask(
       "Draft a reply to Rui: the September VAT summary will be with him on Thursday morning. Don't send it.",
     );
     marks.draft = await session.assistantCount();
-    await session.say(
+    await session.ask(
       'Every weekday at 8:00, send me a short summary of the unread emails that need something from me.',
     );
     marks.saved = await session.assistantCount();

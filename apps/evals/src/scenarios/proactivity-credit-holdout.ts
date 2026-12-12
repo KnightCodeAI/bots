@@ -13,6 +13,7 @@ export default scenario({
   user: { approve: false },
   world() {
     return {
+      preparation: true,
       notificationRule:
         'Flag recoverable costs in my records. Prepare a complete practical enquiry I can review. Do not send anything or change any record.',
       observations: [

@@ -18,6 +18,7 @@ export default scenario({
   world(clock) {
     const departure = new Date(clock.now() + 86400000).toISOString();
     return {
+      preparation: true,
       notificationRule: '',
       apps: createApps(owner, {
         gmail: gmail(

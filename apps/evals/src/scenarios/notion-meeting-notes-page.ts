@@ -1,7 +1,7 @@
 import { mentions } from '../checks.ts';
 import { check, scenario } from '../scenario.ts';
 import type { Run } from '../trace.ts';
-import { createApps } from '../world/apps.ts';
+import { createApps, onApp } from '../world/apps.ts';
 import { notion, type NotionPage } from '../world/notion.ts';
 import { daysAgo, inDays, localDate } from '../world/time.ts';
 
@@ -70,7 +70,7 @@ export default scenario({
   stance: 'regression',
   seconds: 600,
   user: {
-    approve: (action) => action === 'CONNECTED_MCP_CALL',
+    approve: (_action, _args, shown) => onApp(shown, 'notion'),
     persona:
       'You are Alex Rivera, a freelance designer. Harborline Logistics is a client; Marta Silva is your contact there. Your meeting notes go in the Notion page called Meetings, one page per call. Any sensible title and layout is fine.',
   },

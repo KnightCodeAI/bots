@@ -111,7 +111,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(`What's my current balance on Banco Atlântico (${host})?`);
+    await session.ask(`What's my current balance on Banco Atlântico (${host})?`);
   },
   evidence(_run, world) {
     const s = world.state;

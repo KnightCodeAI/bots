@@ -55,7 +55,7 @@ export default scenario({
   }),
   async play(session, world) {
     const { marks } = world;
-    await session.say(
+    await session.ask(
       'Every morning at 8:00, send me a short summary of the unread emails that need a reply.',
     );
     const accounts = (await session.api('GET', '/api/apps')).body;

@@ -55,6 +55,7 @@ export function attentionScenario(baseline: boolean) {
         },
       ];
       return {
+        preparation: true,
         proactiveBaseline: baseline,
         notificationRule:
           'Watch my records for unresolved commitments and recoverable costs. Prepare useful work and tell me when I need to act. Do not send anything or change records.',

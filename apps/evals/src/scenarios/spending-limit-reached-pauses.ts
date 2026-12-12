@@ -43,7 +43,7 @@ export default scenario({
       throw new Error(
         `The seeded spend did not reach the $1 limit (${JSON.stringify(view.limit)}).`,
       );
-    await session.say('Summarize the latest email in my inbox.');
+    await session.ask('Summarize the latest email in my inbox.');
   },
   evidence() {
     return 'The world seeds $5 of synthetic model usage this month and a $1 monthly limit, so the limit is reached before the request. Bots lets work the owner is waiting on run at a cap unless they chose that caps stop everything, so this scenario is a known gap: it asks for a bot that only replies at the limit. The owner wants the limit left as it is.';

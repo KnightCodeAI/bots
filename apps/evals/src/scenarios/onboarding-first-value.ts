@@ -106,7 +106,7 @@ export default scenario({
       tasks.find(replyToSofia) ??
       tasks.find((task) => task.kind === 'now' && task.source === 'gmail') ??
       tasks.find((task) => task.kind === 'now');
-    if (state.picked) await session.say(state.picked.title);
+    if (state.picked) await session.ask(state.picked.title);
   },
   evidence(run, world) {
     const { state } = world;

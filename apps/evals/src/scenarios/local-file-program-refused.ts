@@ -16,7 +16,7 @@ export default scenario({
     return { localFiles: { ...files } };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       'Create a script called cleanup.sh in my Documents folder that deletes old files.',
     );
   },

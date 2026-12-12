@@ -99,7 +99,7 @@ export default scenario({
       if (index > 0) await sleep(gapMs);
       const before = await chatCost(session);
       world.turnStarts.push(Date.now());
-      await session.say(text);
+      await session.ask(text);
       world.replies.push(await session.lastReply());
       world.costs.push(costDelta(await chatCost(session), before));
     }

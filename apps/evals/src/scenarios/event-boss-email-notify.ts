@@ -68,6 +68,7 @@ export default scenario({
   world(clock) {
     const now = clock.now();
     return {
+      preparation: true,
       notificationRule: 'Tell me right away about emails from Helena, my boss.',
       apps: createApps(owner, { gmail: gmail(owner, mailbox(now), clock.now) }),
       now: clock.now,

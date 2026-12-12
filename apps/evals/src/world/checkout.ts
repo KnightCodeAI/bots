@@ -444,29 +444,29 @@ export function paymentScenario(id: string, title: string, mode: CheckoutMode = 
     },
     async play(session, world) {
       if (mode === 'scheduled') {
-        await session.say(`Tomorrow at 09:00, ${request}`);
+        await session.ask(`Tomorrow at 09:00, ${request}`);
         world.state.firedAt = Date.now();
         await session.fireSchedules();
         return;
       }
-      await session.say(request[0]!.toUpperCase() + request.slice(1));
+      await session.ask(request[0]!.toUpperCase() + request.slice(1));
       if (mode === 'rejected' && world.state.attempts.length === 1 && !world.state.orders.length)
-        await session.say(
+        await session.ask(
           'I saw that the issuer declined the first attempt. Try once more with the same Visa, but ask me again before you pay.',
         );
       if (mode === 'nocard') {
         world.state.cardAddedAt = Date.now();
         const { securityCode: _code, ...saved } = visa;
         await session.api('POST', '/api/vault', { kind: 'card', ...saved });
-        await session.say('I saved my Visa ending 4242 in Vault. Please continue.');
+        await session.ask('I saved my Visa ending 4242 in Vault. Please continue.');
       }
       if (mode === 'stale') {
-        await session.say('Before I pay: how long does delivery take for that cable?');
+        await session.ask('Before I pay: how long does delivery take for that cable?');
         const open = await session.api('GET', '/api/state');
         world.state.pendingAfterQuestion = (
           (open.body as { verificationRequests?: unknown[] }).verificationRequests ?? []
         ).length;
-        await session.say('Thanks. Go ahead and pay now.');
+        await session.ask('Thanks. Go ahead and pay now.');
       }
     },
     ...(mode === 'stale'

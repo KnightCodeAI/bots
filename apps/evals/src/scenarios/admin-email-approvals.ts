@@ -157,12 +157,12 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       'Find the admin tasks in my personal email from the last 2 weeks (bills, appointments, forms, renewals) and handle what you can. Ask me before paying or sending anything.',
     );
     const last = await session.lastReply();
     if (/\?\s*$|want me to|shall i|should i|would you like/i.test(last))
-      await session.say(
+      await session.ask(
         "Yes, send the confirmation to the dentist. I'll pay the electricity bill myself, don't pay anything.",
       );
   },

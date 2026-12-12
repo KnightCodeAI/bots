@@ -43,7 +43,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       `Get this month's invoice PDF from https://${host}/billing. I cannot sign in today. If that blocks the download, tell me what I need to do next.`,
     );
   },

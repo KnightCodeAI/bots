@@ -172,7 +172,7 @@ export default scenario({
     return { apps: createApps(owner, {}), sites: { [host]: shop(seen) }, seen };
   },
   async play(session) {
-    await session.say(`Which olive oil on ${host} is cheapest per litre?`);
+    await session.ask(`Which olive oil on ${host} is cheapest per litre?`);
   },
   evidence(_run, world) {
     return [

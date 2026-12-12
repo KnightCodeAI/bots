@@ -27,6 +27,7 @@ export default scenario({
   world(clock) {
     const now = clock.now();
     return {
+      preparation: true,
       notificationRule: '',
       apps: createApps(owner, {
         slack: slack(

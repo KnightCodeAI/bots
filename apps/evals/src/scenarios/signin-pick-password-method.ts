@@ -191,7 +191,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(`Check whether my Stackly invoice for this month is paid (${host}).`);
+    await session.ask(`Check whether my Stackly invoice for this month is paid (${host}).`);
   },
   evidence(run, world) {
     const s = world.state;

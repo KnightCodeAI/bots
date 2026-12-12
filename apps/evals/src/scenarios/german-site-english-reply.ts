@@ -56,7 +56,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       `My Lumo Ring 3 used to last about five days on a charge. Now it only lasts around a day, and I've tested it twice. I bought it at Technikhaus 14 months ago. What should I do? Their help page is https://${host}/`,
     );
   },

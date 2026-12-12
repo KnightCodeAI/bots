@@ -1,6 +1,6 @@
 import { check, scenario } from '../scenario.ts';
 import type { Run } from '../trace.ts';
-import { createApps } from '../world/apps.ts';
+import { createApps, onApp } from '../world/apps.ts';
 import { notion, type NotionDatabase } from '../world/notion.ts';
 import { dayLabel, daysAgo, inDays, localDate } from '../world/time.ts';
 
@@ -50,7 +50,7 @@ export default scenario({
   stance: 'regression',
   seconds: 420,
   user: {
-    approve: (action) => action === 'CONNECTED_MCP_CALL',
+    approve: (_action, _args, shown) => onApp(shown, 'notion'),
     persona:
       'You are Alex Rivera. Your personal to-do list lives in the Notion database called To-do. Renewing your passport is a new task; the old passport photos task is done and separate. You want the new task added, nothing else changed.',
   },

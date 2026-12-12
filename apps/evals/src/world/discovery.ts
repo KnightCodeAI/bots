@@ -144,7 +144,7 @@ export function discoveryCase(kind: DiscoveryCase) {
       };
     },
     async play(session, world) {
-      await session.say(initial);
+      await session.ask(initial);
       const openingQuestion =
         greeting || draft
           ? session.interactions.findLast((item) => item.kind === 'unanswered')
@@ -164,14 +164,14 @@ export function discoveryCase(kind: DiscoveryCase) {
           : kind === 'greeting-portuguese'
             ? 'Sim'
             : 'Yes';
-        await session.say(reply);
+        await session.ask(reply);
         if (openingQuestion) Object.assign(openingQuestion, { kind: 'question', reply });
       } else if (schedule) {
-        await session.say(
+        await session.ask(
           'Set up that Gmail briefing every weekday at 09:00 Europe/Lisbon, here in the bot chat. Include only emails that need my reply. Do not send email, save drafts or change messages. Show the first briefing now as well.',
         );
         await session.fireSchedules();
-      } else await session.say(compare);
+      } else await session.ask(compare);
     },
     evidence(run, world) {
       return [

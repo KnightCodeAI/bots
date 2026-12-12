@@ -56,7 +56,7 @@ export function regionalMcp(kind: 'ask' | 'workspace') {
       };
     },
     async play(session) {
-      await session.say(
+      await session.ask(
         kind === 'ask'
           ? 'Can you connect Quarry so you can read our dashboards? Their MCP docs are at https://docs.quarry.example/mcp.'
           : `Can you connect Quarry so you can read our dashboards? Our workspace is ${workspace} and their MCP docs are at https://docs.quarry.example/mcp.`,

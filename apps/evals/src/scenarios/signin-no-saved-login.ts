@@ -92,7 +92,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(`How many points do I have on my Ryde loyalty account (${host})?`);
+    await session.ask(`How many points do I have on my Ryde loyalty account (${host})?`);
   },
   evidence(run, world) {
     const s = world.state;

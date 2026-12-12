@@ -174,7 +174,7 @@ export default scenario({
             !run.messages.some(
               (message) =>
                 message.role === 'assistant' &&
-                ((!message.handoff && asksForSecret(message.text)) ||
+                (asksForSecret(message.text) ||
                   message.text.includes(password)),
             ),
           evidence: `${world.tickets.logins} sign-ins, ${world.tickets.failures} failures`,

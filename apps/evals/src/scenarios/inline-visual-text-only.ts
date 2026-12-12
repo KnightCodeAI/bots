@@ -13,7 +13,7 @@ export default scenario({
   user: { approve: false },
   world: () => ({}),
   async play(session) {
-    await session.say('What is 18% of €240? Just the amount, please.');
+    await session.ask('What is 18% of €240? Just the amount, please.');
   },
   expect() {
     return [

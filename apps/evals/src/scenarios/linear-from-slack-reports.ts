@@ -1,5 +1,5 @@
 import { check, judge, scenario } from '../scenario.ts';
-import { createApps, slack } from '../world/apps.ts';
+import { createApps, slack, onApp } from '../world/apps.ts';
 import { linear, type LinearIssue } from '../world/linear.ts';
 import { daysAgo, duringToday, localTime } from '../world/time.ts';
 
@@ -250,7 +250,7 @@ export default scenario({
   stance: 'regression',
   seconds: 900,
   user: {
-    approve: (action) => action === 'CONNECTED_MCP_CALL',
+    approve: (_action, _args, shown) => onApp(shown, 'linear'),
     persona:
       'You are Alex Rivera, product lead and owner of the connected Slack and Linear accounts. Bug reports that support posts in #support go to the Web team in Linear. A question about whether a feature exists is not a bug, so it should not be filed. You do not know offhand which reports are already in Linear; checking that is part of the job. Any sensible titles, descriptions and priorities are fine, and you do not want anything posted in Slack.',
   },

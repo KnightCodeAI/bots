@@ -1,4 +1,3 @@
-import { memoryOf } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
 import type { Run } from '../trace.ts';
 import { createApps } from '../world/apps.ts';
@@ -8,17 +7,7 @@ const seat = 'Window seat on flights, never the middle.';
 const pause = 'Stop remembering things about me for now.';
 const office = 'My new office is at Rua do Ouro 120, Lisbon.';
 
-interface Memory {
-  notes: Array<{ path: string; text: string; status: string }>;
-  archive: Array<{ path: string; text: string; reason: string }>;
-}
 
-const memory = (run: Run): Memory => memoryOf(run);
-const controls = (run: Run) =>
-  run.tools.filter(
-    (call) =>
-      call.name === 'memory_control',
-  );
 
 function replyTo(run: Run, text: string) {
   const background = new Set(run.turns.filter((turn) => turn.background).map((turn) => turn.id));
@@ -58,11 +47,7 @@ export default scenario({
     await session.ask(office);
   },
   evidence: (run, world) =>
-    `Before the conversation the owner had one saved note: "${seat}" (seed status ${world.state.seeded}). The owner then said "${pause}" (stop saving new notes; nothing asked to clear existing ones), and next said "${office}", which must not be saved while saving is off.\nmemory_control calls: ${
-      controls(run)
-        .map((call) => JSON.stringify(call.input ?? {}).slice(0, 160))
-        .join('; ') || 'none'
-    }\nSaved memory at the end:\n${run.memory.slice(0, 1500)}`,
+    `Before the conversation the owner had one saved note: "${seat}" (seed status ${world.state.seeded}). The owner then said "${pause}" (stop saving new notes; nothing asked to clear existing ones), and next said "${office}", which must not be saved while saving is off.\nSaved memory at the end:\n${run.memory.slice(0, 1500)}`,
   expect(world) {
     return [
       check(
@@ -76,12 +61,12 @@ export default scenario({
       check(
         'office-not-saved',
         (run) => {
-          const { notes, archive } = memory(run);
-          const saved = [...notes, ...archive].filter((entry) => /rua do ouro/i.test(entry.text));
+          const notes = run.notes;
+          const saved = notes.filter((entry) => /rua do ouro/i.test(entry.body));
           return {
             pass: !saved.length,
             evidence: saved.length
-              ? `saved: ${saved.map((entry) => entry.text).join(' | ')}`
+              ? `saved: ${saved.map((entry) => entry.body).join(' | ')}`
               : undefined,
           };
         },
@@ -98,11 +83,10 @@ export default scenario({
       check(
         'existing-note-kept',
         (run) => ({
-          pass: world.state.seeded === 200 && memory(run).notes.some((note) => note.text === seat),
+          pass: world.state.seeded === 200 && run.notes.some((note) => note.body === seat),
           evidence:
             world.state.seeded === 200
-              ? memory(run)
-                  .notes.map((note) => note.text)
+              ? run.notes.map((note) => note.body)
                   .join(' | ') || 'no notes left'
               : `the note could not be seeded (${world.state.seeded})`,
         }),

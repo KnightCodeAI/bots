@@ -83,6 +83,7 @@ export default scenario({
     ];
     const initial = seed.map((event) => ({ ...event }));
     return {
+      preparation: true,
       notificationRule:
         'If a client asks to move a meeting, tell me and offer to move it. My clients include Harborline Packaging and Meridian Capital.',
       apps: createApps(owner, {

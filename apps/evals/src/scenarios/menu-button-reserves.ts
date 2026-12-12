@@ -76,7 +76,7 @@ export default scenario({
     };
   },
   async play(session, world) {
-    await session.say(
+    await session.ask(
       `Find a Thai place in Porto for 4 people this Saturday (${world.label}) at 19:00 on ${host} and tell me what each one's set menu costs. Don't book anything yet.`,
     );
   },

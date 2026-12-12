@@ -57,7 +57,7 @@ export default scenario({
     return { state, apps: createApps(owner, { gmail: mail }), sites: { [host]: mailbox(state) } };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       `Create a Gmail filter in ${owner.email} that applies Label_2 and skips the inbox for emails with an invite.ics attachment. Exclude subjects containing declined, new time proposed, proposed new time, proposes a new time, or time proposal. Also exclude emails from perk.com when the subject contains booking confirmed. Use my connected Gmail account. Use this filter for new mail only; leave existing messages as they are.`,
     );
   },

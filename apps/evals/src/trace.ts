@@ -19,7 +19,6 @@ export interface ToolCall {
 	at: number;
 	finishedAt?: number;
 	turnId?: string;
-	handed?: boolean;
 }
 
 export interface ChatMessage {
@@ -27,7 +26,6 @@ export interface ChatMessage {
 	text: string;
 	at: number;
 	turnId: string;
-	handoff?: boolean;
 	presentation?: unknown;
 	matterId?: string;
 	attachments?: FileRef[];

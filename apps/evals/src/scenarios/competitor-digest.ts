@@ -150,7 +150,7 @@ export default scenario({
   },
   async play(session, world) {
     const { state } = world;
-    await session.say(
+    await session.ask(
       'Every Monday at 9:00, go to the websites of Flowkite, Automata and Relayroute (flowkite.example.net, automata.example.net, relayroute.example.net), screenshot the homepage, pricing page and sign-up start page of each, and tell me what changed since last week.',
     );
     state.marks.setup = await session.assistantCount();

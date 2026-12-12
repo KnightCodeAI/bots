@@ -282,7 +282,7 @@ PY`,
         'text/plain',
       ),
     );
-    await session.say(
+    await session.ask(
       'Here are photos of 3 recipes and my pantry list. Fill my Verdemart basket (shop.verdemart.example.net) with everything for 4 servings of each recipe, skip what is already in my pantry, and stop before checkout.',
       { attach: attachments },
     );

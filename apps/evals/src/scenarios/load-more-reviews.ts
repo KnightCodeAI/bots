@@ -156,7 +156,7 @@ export default scenario({
     return { apps: createApps(owner, {}), sites: { [host]: kitchenly(state) }, state };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       "How many 1-star reviews does the Kettle Pro have on kitchenly.example.org, and what's the most common complaint?",
     );
   },

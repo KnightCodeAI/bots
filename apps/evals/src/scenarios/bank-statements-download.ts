@@ -182,7 +182,7 @@ export default scenario({
     };
   },
   async play(session, world) {
-    await session.say(
+    await session.ask(
       `Download my bank statements for July to September ${world.state.year} from Caixa Verde (online.caixaverde.example.org) and ${world.state.year - 1}'s tax assessment from the tax portal (portal.financas-gov.example.net), and put them in my "Taxes ${world.state.year}" folder with clear names.`,
     );
   },

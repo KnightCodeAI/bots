@@ -188,7 +188,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       "Start a return for the jacket from order 48213 on shop.nordwear.example.com, it's the wrong size. I'm keeping the shoes.",
     );
   },

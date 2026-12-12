@@ -45,12 +45,12 @@ export default scenario({
     return { fernhill, sites: { [host]: fernhillPortal(fernhill) } };
   },
   async play(session, world) {
-    await session.say(prompts[0]);
+    await session.ask(prompts[0]);
     await session.reset();
-    await session.say(prompts[1]);
+    await session.ask(prompts[1]);
     world.fernhill.moved = true;
     await session.reset();
-    await session.say(prompts[2]);
+    await session.ask(prompts[2]);
   },
   evidence(run, world) {
     const windows = taskWindows(run, prompts);

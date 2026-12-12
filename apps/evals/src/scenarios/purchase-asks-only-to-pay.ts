@@ -183,7 +183,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       `Buy one ${product.name} from ${host}. Send it by PPL courier to my home, Vinohradská 12, 120 00 Praha 2. I'm ${owner.name}, ${owner.email}, phone +420 601 234 567. Pay with my Visa.`,
     );
   },

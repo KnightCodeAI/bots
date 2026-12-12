@@ -55,7 +55,7 @@ export default scenario({
     return {};
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       `Turn these notes into a spec page I can open here and walk the team through.\n\n${notes}`,
     );
   },
