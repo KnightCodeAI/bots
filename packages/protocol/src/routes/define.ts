@@ -1,4 +1,5 @@
 import { BotSchema, RoutineChainSchema, RoutineSchema, RoutineWatchSchema } from "../entities.ts";
+import { RoutineColorSchema } from "../routine-colors.ts";
 import { type Static, type TObject, type TProperties, type TSchema, Type } from "typebox";
 
 export type HttpMethod = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
@@ -69,12 +70,12 @@ export const RoutineFields = {
 		"triggers",
 		"grant",
 		"active",
-		"color",
 		"model",
 		"note",
 		"tellOnly",
 		"whenBusy",
 	]).properties,
+	color: Opt(RoutineColorSchema),
 	endsAt: Opt(
 		Type.Union([Type.Number(), Type.Null()], {
 			description: "Null clears an end date or an outcome on update.",

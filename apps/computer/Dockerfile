@@ -26,7 +26,7 @@ RUN curl -fsSL https://dl.google.com/linux/linux_signing_key.pub | gpg --dearmor
 		> /etc/opt/chrome/policies/managed/knightcode.json
 RUN curl -fsSL https://github.com/astral-sh/uv/releases/download/0.8.22/uv-x86_64-unknown-linux-gnu.tar.gz \
 		| tar -xz -C /usr/local/bin --strip-components=1 \
-	&& curl -fsSL -o /tmp/bun.zip https://github.com/oven-sh/bun/releases/download/bun-v1.3.3/bun-linux-x64-baseline.zip \
+	&& curl -fsSL -o /tmp/bun.zip https://github.com/oven-sh/bun/releases/download/bun-v1.3.14/bun-linux-x64-baseline.zip \
 	&& unzip -q /tmp/bun.zip -d /tmp && mv /tmp/bun-linux-x64-baseline/bun /usr/local/bin/bun && rm -rf /tmp/bun* \
 	&& bun build /usr/share/novnc/core/rfb.js --outfile /usr/share/novnc/core/rfb-bundle.js --format esm --minify
 # (The screen viewer loads noVNC as that one bundle: one fetch through the API instead of dozens of small modules.)

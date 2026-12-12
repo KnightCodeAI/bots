@@ -131,11 +131,9 @@ export const RoutineSchema = Type.Object({
 	triggers: Type.Array(TriggerSchema),
 	grant: GrantSchema,
 	active: Type.Boolean(),
-	color: Opt(
-		Type.With(RoutineColorSchema, {
-			description: "Its colour on the calendar; a new routine takes the account's least-used one (freeRoutineColor).",
-		}),
-	),
+	color: Type.With(RoutineColorSchema, {
+		description: "Its colour on the calendar; a new routine takes the account's least-used one (freeRoutineColor).",
+	}),
 	model: Opt(ModelRefSchema),
 	note: Opt(
 		Type.String({

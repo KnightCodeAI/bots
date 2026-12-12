@@ -93,7 +93,7 @@ it("scrubs Basic credentials and their parts", () => {
 	expect(scrubbed).not.toMatch(/hunter2-long|YWRhOmh1bnRlcjItbG9uZw/);
 });
 
-it("reads any named field of a login, and both older forms", () => {
+it("reads any named field of a login, and nothing from a value that is not a JSON object", () => {
 	const login = JSON.stringify({ "Member ID": "M-42", phone: "+1 555 0100", password: "hunter2" });
 	expect([
 		loginField(login, "member id"),
@@ -101,21 +101,16 @@ it("reads any named field of a login, and both older forms", () => {
 		loginField(login, "password"),
 		loginField(login, "username"),
 	]).toEqual(["M-42", "+1 555 0100", "hunter2", undefined]);
-	expect([loginField("ada:hun:ter2", "username"), loginField("ada:hun:ter2", "password")]).toEqual(["ada", "hun:ter2"]);
-	expect([loginField("hunter2", "password"), loginField("hunter2", "username")]).toEqual(["hunter2", undefined]);
+	expect([loginField("ada:hun:ter2", "username"), loginField("ada:hun:ter2", "password")]).toEqual([
+		undefined,
+		undefined,
+	]);
+	expect(loginField("hunter2", "password")).toBeUndefined();
 });
 
-it("fills every field it lists for a login, in each form, and lists only fields it can fill", () => {
-	for (const value of [
-		JSON.stringify({ email: "ada@example.com", password: "hunter2", pin: "1234", notes: 7 }),
-		"ada:hun:ter2",
-		"hunter2",
-		"[1,2]",
-	]) {
-		const fields = loginFields(value);
-		expect(fields.length).toBeGreaterThan(0);
-		for (const field of fields) expect(typeof loginField(value, field)).toBe("string");
-	}
-	expect(loginFields(JSON.stringify({ email: "a", notes: 7 }))).toEqual(["email"]);
-	expect(loginFields("[1,2]")).toEqual(["password"]);
+it("fills every field it lists for a login, and lists only fields it can fill", () => {
+	const value = JSON.stringify({ email: "ada@example.com", password: "hunter2", pin: "1234", notes: 7 });
+	expect(loginFields(value)).toEqual(["email", "password", "pin"]);
+	for (const field of loginFields(value)) expect(typeof loginField(value, field)).toBe("string");
+	for (const other of ["ada:hun:ter2", "hunter2", "[1,2]", "null"]) expect(loginFields(other)).toEqual([]);
 });

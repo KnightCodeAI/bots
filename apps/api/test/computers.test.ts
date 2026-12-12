@@ -542,7 +542,7 @@ describe.skipIf(!testServerUrl)("computers", () => {
 	it("fills a saved login on another site only after the owner allows that site on a card, in any mode", async () => {
 		const made = await account("Sso", 1_000);
 		const login = await inAccount(made.accountId, (sql) =>
-			vaultPut(sql, config.kek, made.accountId, { kind: "login", name: "Shop", origin: "https://shop.example", value: "pw-sso" }),
+			vaultPut(sql, config.kek, made.accountId, { kind: "login", name: "Shop", origin: "https://shop.example", value: JSON.stringify({ password: "pw-sso" }) }),
 		);
 		await made.client.patch(`/api/bots/${made.bot.id}`, { computerAccess: true, approvals: "never" });
 		await script("Sso", [
@@ -574,7 +574,7 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		const { client, accountId, bot, socket } = await (async () => {
 			const made = await account("Asker", 1_000);
 			login.id = (
-				await inAccount(made.accountId, (sql) => vaultPut(sql, config.kek, made.accountId, { kind: "login", name: "News", origin: "https://news.example", value: "pw-ask" }))
+				await inAccount(made.accountId, (sql) => vaultPut(sql, config.kek, made.accountId, { kind: "login", name: "News", origin: "https://news.example", value: JSON.stringify({ password: "pw-ask" }) }))
 			).id;
 			await made.client.patch(`/api/bots/${made.bot.id}`, { computerAccess: true, approvals: "never" });
 			await script("Asker", [

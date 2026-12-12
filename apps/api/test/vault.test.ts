@@ -78,6 +78,7 @@ describe.skipIf(!testServerUrl)("the vault", () => {
 			expect(JSON.stringify(await vaultList(sql))).not.toContain("M-42");
 			const many = Object.fromEntries(Array.from({ length: 9 }, (_, index) => [`f${index}`, "x"]));
 			await expect(vaultPut(sql, kek, accountId, { kind: "login", name: "Too many", origin: "https://a.example", value: JSON.stringify(many) })).rejects.toThrow(/1 to 8 fields/);
+			await expect(vaultPut(sql, kek, accountId, { kind: "login", name: "Old", origin: "https://a.example", value: "ada:hunter2" })).rejects.toThrow(/JSON object of 1 to 8 fields/);
 			await expect(vaultPut(sql, kek, accountId, { kind: "api", name: "Big", origin: "https://a.example", value: "x".repeat(16_001) })).rejects.toThrow(/too long/);
 			for (const name of ["PATH", "LD_PRELOAD", "NODE_OPTIONS", "ssh_auth_sock", "2FAST", "has space"])
 				await expect(vaultPut(sql, kek, accountId, { kind: "env", name, value: "x" })).rejects.toThrow();
@@ -85,7 +86,7 @@ describe.skipIf(!testServerUrl)("the vault", () => {
 		});
 		const login = JSON.stringify({ "Member ID": "M-42", phone: "+1 555 0100", password: "hunter2" });
 		expect(loginFields(login)).toEqual(["Member ID", "phone", "password"]);
-		expect([loginFields("ada:hun:ter2"), loginFields("hunter2")]).toEqual([["username", "password"], ["password"]]);
+		expect([loginFields("ada:hun:ter2"), loginFields("hunter2")]).toEqual([[], []]);
 	});
 
 	it("hands the bot's shell its command variables, and nothing of the other kinds", async () => {
@@ -104,7 +105,7 @@ describe.skipIf(!testServerUrl)("the vault", () => {
 			await vaultPut(sql, kek, accountId, { kind: "env", name: "T_SHORT", value: "abc" });
 			await vaultPut(sql, kek, accountId, { kind: "api", name: "Billing", origin: "https://api.example.com", injection: "bearer", value: "sk_billing_456" });
 			await vaultPut(sql, kek, accountId, { kind: "login", name: "Shop", origin: "https://shop.example.com", value: JSON.stringify({ username: "dana@example.com", password: "hunter2-long" }) });
-			await vaultPut(sql, kek, accountId, { kind: "login", name: "Forum", origin: "https://forum.example.com", value: "dana-forum:pass:word99" });
+			await vaultPut(sql, kek, accountId, { kind: "login", name: "Forum", origin: "https://forum.example.com", value: JSON.stringify({ username: "dana-forum", password: "pass:word99" }) });
 			const before = (await sql.query<{ n: string }>("SELECT count(*) AS n FROM vault_reveals")).rows[0]!.n;
 			expect((await vaultMaskValues(sql, kek, accountId)).sort()).toEqual(["env-token-123", "hunter2-long", "pass:word99", "sk_billing_456"]);
 			expect((await sql.query<{ n: string }>("SELECT count(*) AS n FROM vault_reveals")).rows[0]!.n).toBe(before);

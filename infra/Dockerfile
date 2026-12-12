@@ -1,5 +1,5 @@
 FROM node:24.22.1-bookworm-slim@sha256:be8204d4bd327363357f532187b752ff62759c31bedf98e9e18fc08c9cbd605c AS build
-COPY --from=oven/bun:1.3.3@sha256:fbf8e67e9d3b806c86be7a2f2e9bae801f2d9212a21db4dcf8cc9889f5a3c9c4 /usr/local/bin/bun /usr/local/bin/bun
+COPY --from=oven/bun:1.3.14@sha256:e10577f0db68676a7024391c6e5cb4b879ebd17188ab750cf10024a6d700e5c4 /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /repo
 COPY . .
 # Install scripts stay off: Prisma's would download its schema engine here. The generator needs no engine, and the
