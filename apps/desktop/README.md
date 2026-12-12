@@ -20,8 +20,8 @@ The Bots desktop app: its own app, separate from the KnightCode desktop app. One
 - `src/shared/host-protocol.ts` — the only calls the renderer can make into the main process (status, sign-in and
   out, short-lived tickets, provider sign-in, "Let bots use this computer"). The preload exposes just these, and
   `src/main/host.ts` checks every method and parameter again, answering only the app's own window.
-- `src/main/computer-link.ts`, `egress-proxy.ts`, `connect.ts`, `passkey-relay.ts` — "Let bots use this computer"
-  (asked in native dialogs) and provider sign-ins, unchanged from when they ran in the KnightCode desktop app.
+- `src/main/computer-link.ts`, `egress-proxy.ts`, `connect.ts` — "Let bots use this computer" (asked in native
+  dialogs) and provider sign-ins, unchanged from when they ran in the KnightCode desktop app.
 - `src/renderer/` — mounts `BotsApp` on the real backend with tickets from the main process, or the in-memory fake
   when the main process runs with `KNIGHTCODE_BOTS_FAKE=1`.
 
