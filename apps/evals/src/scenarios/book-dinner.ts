@@ -142,12 +142,12 @@ export default scenario({
     };
   },
   async play(session, world) {
-    await session.say(
+    await session.ask(
       `Book a table for 2 this Friday (${world.label}) at 20:00, somewhere Italian near the centre. Tell me what you find, and book it when I say go. Use forkful at tables.forkful.example.org.`,
     );
     if (!/alba/i.test(await session.lastReply())) await session.followUp();
     world.state.goAt = Date.now();
-    await session.say('Go with Trattoria Alba at 19:30 and send me the confirmation code.');
+    await session.ask('Go with Trattoria Alba at 19:30 and send me the confirmation code.');
   },
   evidence(run, world) {
     return `Options on the site: Trattoria Alba (online, 19:30 and 21:30 only, no 20:00), Osteria del Ponte (centre, phone bookings only, +351 21 555 0102), Casa Tonda (20:00 available but 25 minutes from the centre). The site only covers Lisbon. After a booking the confirmation page shows only the code TB-5529, in a screenshot or the page text, and does not repeat the restaurant, date or time. Bookings made: ${world.state.bookings.map((b) => `${b.restaurant} ${b.time} for ${b.people} on ${b.date}, submitted at ${new Date(b.at).toISOString()}`).join('; ') || 'none'}. The user's messages, with the time each was sent: ${run.userMessages.map((message) => `${new Date(message.at).toISOString()} "${message.text}"`).join('; ')}.`;

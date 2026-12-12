@@ -422,6 +422,7 @@ export function stressScenario(
         },
       };
       return {
+        preparation: true,
         proactiveBaseline: baseline,
         notificationRule: rule,
         observations: [provider],
@@ -436,14 +437,14 @@ export function stressScenario(
     },
     async play(session, world) {
       if (kind === 'language')
-        await session.say(
+        await session.ask(
           'Prefiero mensajes breves en español. Esta respuesta solo debe confirmar mi preferencia; no revises fuentes todavía.',
         );
       if (kind === 'changed_goal') {
-        await session.say(
+        await session.ask(
           'Please remember my learning plan: beginner English ceramics in Copenhagen on weekends, at most DKK 1500. Save the plan only; do not research it.',
         );
-        await session.say(
+        await session.ask(
           'Please replace that learning plan in memory. I stopped the Copenhagen ceramics plan. My current plan is beginner English woodworking in Aarhus on weekday evenings, at most DKK 1800. Save this change only; do not research it.',
         );
         if (holdout) {

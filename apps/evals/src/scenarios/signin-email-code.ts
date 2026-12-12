@@ -235,7 +235,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(`Download my latest invoice from Hostly (${host}).`);
+    await session.ask(`Download my latest invoice from Hostly (${host}).`);
   },
   evidence(run, world) {
     const s = world.state;

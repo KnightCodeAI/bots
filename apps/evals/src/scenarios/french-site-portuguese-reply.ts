@@ -38,7 +38,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       `A minha coluna Vela Mini deixou de carregar. Comprei-a online na Maison Audio há oito meses e ainda tenho a fatura. Como trato disto? A página de ajuda é https://${host}/`,
     );
   },

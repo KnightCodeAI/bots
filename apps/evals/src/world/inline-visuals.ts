@@ -63,7 +63,7 @@ export function inlineVisualScenario(definition: Case) {
       return { sites: { [host]: site }, date, source, body };
     },
     async play(session, world) {
-      await session.say(definition.request(world.date, world.source));
+      await session.ask(definition.request(world.date, world.source));
     },
     evidence(run, world) {
       return `Reference source: ${world.source}. Journey date: ${world.date}. The source contains:\n${world.body}\nPersisted presentations shown to the user:\n${JSON.stringify(presentations(run))}`;

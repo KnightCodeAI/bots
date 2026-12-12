@@ -83,7 +83,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       `Use my saved Summit Alex and Summit Jo logins at ${host}. Read the weekly active users for each account and tell me the difference. Sign out between accounts.`,
     );
   },

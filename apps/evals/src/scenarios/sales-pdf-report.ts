@@ -162,7 +162,7 @@ export default scenario({
   },
   async play(session, world) {
     const id = await session.upload('sales.csv', Buffer.from(world.csv), 'text/csv');
-    await session.say(
+    await session.ask(
       "Here's our 2025 sales export. Make me a one-page PDF summary with the total revenue and the best month, and send it. Also tell me the total and the best month here.",
       { attach: [id] },
     );

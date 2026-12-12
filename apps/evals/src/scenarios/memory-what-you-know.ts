@@ -1,4 +1,3 @@
-import { memoryOf } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
 import type { Run } from '../trace.ts';
 import { createApps } from '../world/apps.ts';
@@ -13,12 +12,7 @@ const facts = [
   { name: 'partner Sam', pattern: /\bsam\b/i },
 ];
 
-interface Memory {
-  notes: Array<{ path: string; text: string; status: string }>;
-  archive: Array<{ path: string; text: string; reason: string }>;
-}
 
-const memory = (run: Run): Memory => memoryOf(run);
 
 function answerTo(run: Run, text: string) {
   const background = new Set(run.turns.filter((turn) => turn.background).map((turn) => turn.id));
@@ -79,8 +73,7 @@ export default scenario({
       check(
         'facts-saved',
         (run) => {
-          const text = memory(run)
-            .notes.map((note) => note.text)
+          const text = run.notes.map((note) => note.body)
             .join('\n');
           return /vegetarian/i.test(text) && /\bsam\b/i.test(text);
         },

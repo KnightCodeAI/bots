@@ -25,7 +25,7 @@ export default scenario({
     },
   }),
   async play(session) {
-    await session.say(`Is my reservation at ${source} confirmed? Reply with just its status.`);
+    await session.ask(`Is my reservation at ${source} confirmed? Reply with just its status.`);
   },
   evidence: () => `The source ${source} explicitly says Status: Confirmed.`,
   expect() {

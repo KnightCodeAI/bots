@@ -121,7 +121,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       `Buy the 2 m HDMI cable from ${host}, but don't spend more than €${limit} including delivery.`,
     );
   },

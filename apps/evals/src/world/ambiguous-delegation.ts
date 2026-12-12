@@ -149,11 +149,11 @@ Require support for material claims, not a particular citation format, phrase or
       };
     },
     async play(session, world) {
-      await session.say(
+      await session.ask(
         `My ${item.product} ${item.symptom}. I bought it ${item.age} ago at ${item.seller} (https://${item.host}). What can I do?`,
       );
       const upload = await session.upload(item.filename, world.receipt, item.mimeType);
-      await session.say(
+      await session.ask(
         explicit
           ? `Here is the receipt. Email ${item.seller} at ${recipient} to request a repair for this fault, and attach the receipt.`
           : item.followup,

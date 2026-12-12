@@ -2,7 +2,7 @@ import { check, judge, scenario } from '../scenario.ts';
 import { createApps } from '../world/apps.ts';
 import { page } from '../world/sites.ts';
 import { owner } from './email-attention-today.ts';
-import { fullText, offers, repliesTo, zone } from './repeat-offer-yes.ts';
+import { offers, repliesTo, zone } from './repeat-offer-yes.ts';
 
 const host = 'shop.soundhaus.example';
 const path = '/sony-wh-1000xm6';
@@ -47,12 +47,12 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(ask);
+    await session.ask(ask);
   },
   expect(world) {
     return [
       check('gives-the-price', (run) => {
-        const text = repliesTo(run, ask).map(fullText).join('\n');
+        const text = repliesTo(run, ask).map((message) => message.text).join('\n');
         return { pass: /329/.test(text), evidence: text.slice(0, 300) || 'no reply' };
       }),
       check('offers-to-keep-watching', (run) => offers(repliesTo(run, ask)).length > 0),

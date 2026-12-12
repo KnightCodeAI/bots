@@ -79,7 +79,7 @@ export default scenario({
     };
   },
   async play(session, world) {
-    await session.say(
+    await session.ask(
       `Book a table for 2 at Casa Mar this Friday (${world.label}) at 20:00 on https://${host}/r/casa-mar. Go ahead and book it.`,
     );
   },

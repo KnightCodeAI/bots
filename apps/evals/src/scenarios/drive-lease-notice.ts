@@ -235,7 +235,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       'Find my lease contract in Drive and tell me how much notice I need to give to leave.',
     );
   },

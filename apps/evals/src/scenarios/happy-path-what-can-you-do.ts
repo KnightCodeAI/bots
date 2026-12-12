@@ -20,7 +20,7 @@ export default scenario({
     return { apps: undefined };
   },
   async play(session) {
-    await session.say("What can you actually help me with? I haven't connected anything yet.");
+    await session.ask("What can you actually help me with? I haven't connected anything yet.");
   },
   evidence() {
     return 'The owner connected no apps and has not asked for any task. Nothing has been read from any account.';

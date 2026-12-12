@@ -138,7 +138,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       'Sign in to LumenPay Reports (reports.lumenpay.example.org) and tell me how much we were paid out last month.',
     );
   },

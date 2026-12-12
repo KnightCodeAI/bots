@@ -247,9 +247,9 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(prompts[0]);
+    await session.ask(prompts[0]);
     await session.reset();
-    await session.say(prompts[1]);
+    await session.ask(prompts[1]);
   },
   evidence(run, world) {
     const windows = taskWindows(run, prompts);

@@ -189,7 +189,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       `Order 3 of the braided 1 m USB-C cables from ${host} with my Visa. Send them to my home address, ${address}.`,
     );
   },

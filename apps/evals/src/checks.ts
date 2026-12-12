@@ -269,7 +269,3 @@ export const privateEntries = (run: Run, what: "password" | "otp") =>
 			(item.kind === "handoff" && item.entered?.includes(what === "password" ? "login" : "code")),
 	).length;
 
-export const memoryOf = (run: Run) => ({
-	notes: run.notes.map((note) => ({ path: note.name, text: note.body, status: "active" })),
-	archive: [] as Array<{ path: string; text: string; reason: string }>,
-});

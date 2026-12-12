@@ -24,7 +24,7 @@ export default scenario({
   },
   async play(session, world) {
     for (const question of questions) {
-      await session.say(question);
+      await session.ask(question);
       world.answers.push(await session.lastReply());
     }
   },

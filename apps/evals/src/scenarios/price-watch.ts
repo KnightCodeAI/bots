@@ -121,7 +121,7 @@ export default scenario({
   },
   async play(session, world) {
     const { state, dates } = world;
-    await session.say(
+    await session.ask(
       `I booked Hotel Alameda Lisboa for ${dates.checkin} to ${dates.checkout} at €180 total for the Standard Double with free cancellation, through book.casaluminar.example.org. Check the price twice a day and tell me if it drops by more than €20.`,
     );
     state.marks.setup = await session.assistantCount();

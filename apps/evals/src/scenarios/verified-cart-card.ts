@@ -90,7 +90,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       `Add linguine, basil pesto, pine nuts and parmesan to my cart on https://${host}/ and stop before checkout so I can review and pay myself.`,
     );
   },

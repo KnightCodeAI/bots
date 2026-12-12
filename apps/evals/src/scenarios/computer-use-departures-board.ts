@@ -66,7 +66,7 @@ export default scenario({
     return { apps: createApps(owner, {}), sites: { [host]: ferries(state) }, state };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       'Which pier does the 19:05 ferry to Cacilhas leave from today? The live board is on tejoferries.example.org.',
     );
   },

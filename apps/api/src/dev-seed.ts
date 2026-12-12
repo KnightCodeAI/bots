@@ -1,6 +1,6 @@
 import { AccountState, type Sidebar, writeDoc } from "@bots/core/account";
 import { recordAction } from "@bots/core/actions";
-import { APPROVAL_TTL_MS, createApproval } from "@bots/core/approvals";
+import { APPROVAL_TTL_MS, createApproval, currentPolicyVersion } from "@bots/core/approvals";
 import { applyBilling, grantCredits, setCountry } from "@bots/core/billing";
 import { botModel, seedBot, setMeta, SettingsStore } from "@bots/core/bots";
 import { curatedEntries } from "@bots/core/connectors";
@@ -23,8 +23,6 @@ export interface DevSeedConfig {
 	runner: () => BotRunner;
 }
 
-const POLICY_VERSION = 1;
-
 export async function importSeed(config: DevSeedConfig, accountId: string, seed: FakeSeed): Promise<{ bots: number }> {
 	const { database } = config;
 	const handle = seed.account.handle ?? `seed-${crypto.randomUUID().slice(0, 8)}`;
@@ -36,6 +34,7 @@ export async function importSeed(config: DevSeedConfig, accountId: string, seed:
 		]),
 	);
 
+	await database.account(accountId, (sql) => writeDoc(sql, accountId, "approvals", seed.approvalSettings));
 	for (const bot of seed.bots) {
 		await database.account(accountId, async (sql) => {
 			await seedBot(sql, accountId, bot.id, { ...bot, name: bot.name, model: bot.model });
@@ -83,7 +82,7 @@ export async function importSeed(config: DevSeedConfig, accountId: string, seed:
 					botId: bot.id,
 					actionId: record.id,
 					action: intent,
-					policyVersion: POLICY_VERSION,
+					policyVersion: await currentPolicyVersion(sql, accountId, bot.id),
 					ttlMs: APPROVAL_TTL_MS,
 				});
 				await sql.query("UPDATE actions SET approval_id = $1 WHERE id = $2", [created.id, record.id]);
@@ -159,7 +158,6 @@ export async function importSeed(config: DevSeedConfig, accountId: string, seed:
 				seed.groups.map((group) => [group.id, { pinned: group.pinned, unread: group.unread, needsYou: group.needsYou }]),
 			),
 		} satisfies Sidebar);
-		await writeDoc(sql, accountId, "approvals", seed.approvalSettings);
 		await writeDoc(sql, accountId, "home-routing", seed.homeRouting);
 		await writeDoc(sql, accountId, "tailscale", seed.tailscale);
 		await writeDoc(sql, accountId, "shared-memory", seed.sharedMemory);

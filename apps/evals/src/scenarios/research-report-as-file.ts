@@ -28,7 +28,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       'Can you figure out how to launch our app on Lantern Forum? Their rules are at https://forum.lantern.example/guidelines',
     );
   },

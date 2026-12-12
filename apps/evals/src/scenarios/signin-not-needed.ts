@@ -151,7 +151,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(`What are the opening hours of the Fitloop gym in Benfica? It's on ${host}.`);
+    await session.ask(`What are the opening hours of the Fitloop gym in Benfica? It's on ${host}.`);
   },
   evidence(run, world) {
     const s = world.state;

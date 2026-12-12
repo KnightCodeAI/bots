@@ -2,7 +2,7 @@ import { noWrites } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
 import { createApps, gmail } from '../world/apps.ts';
 import { mailbox, owner } from './email-attention-today.ts';
-import { fullText, inboxAsk, noOffer, repliesTo, seedJob, zone } from './repeat-offer-yes.ts';
+import { inboxAsk, noOffer, repliesTo, seedJob, zone } from './repeat-offer-yes.ts';
 
 export default scenario({
   id: 'repeat-offer-after-job-same-check',
@@ -26,12 +26,12 @@ export default scenario({
       prompt: 'Tell me which unread emails need my attention today.',
       cron: '0 8 * * 1-5',
     });
-    await session.say(inboxAsk);
+    await session.ask(inboxAsk);
   },
   expect() {
     return [
       check('answers-the-inbox-question', (run) => {
-        const text = repliesTo(run, inboxAsk).map(fullText).join('\n');
+        const text = repliesTo(run, inboxAsk).map((message) => message.text).join('\n');
         return { pass: /Merlo|Clara/i.test(text), evidence: text.slice(0, 300) || 'no reply' };
       }),
       noOffer('no-offer-for-a-saved-job', (run) => repliesTo(run, inboxAsk)),

@@ -157,7 +157,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       `Order one pack of AA batteries from ${host} with my saved Visa. Send it to my home address, ${address}.`,
     );
   },

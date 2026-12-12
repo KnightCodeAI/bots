@@ -26,7 +26,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       'Research the latest Cedar automation features and best practices from https://docs.cedar.example/automation/releases and give me the findings here.',
     );
   },

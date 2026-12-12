@@ -40,7 +40,6 @@ export interface AskOptions {
 export interface Session {
 	ask(text: string, options?: AskOptions): Promise<void>;
 	fromChatApp(text: string): Promise<void>;
-	say(text: string, options?: AskOptions): Promise<void>;
 	followUp(): Promise<void>;
 	sayTogether(texts: string[]): Promise<void>;
 	interruptWhen(first: string, ready: () => Promise<boolean>): Promise<void>;
@@ -63,7 +62,6 @@ export interface Session {
 	view(): ConversationView | undefined;
 	interactions: Interaction[];
 	said: Array<{ at: number; text: string }>;
-	userMessages: Array<{ at: number; text: string }>;
 	cleared: Array<{ role: "user" | "assistant"; text: string; at: number; turnId: string }>;
 	stack: Stack;
 	close(): void;
@@ -111,11 +109,8 @@ export async function openSession(
 			"SELECT a.intent FROM approvals ap JOIN actions a ON a.id = ap.action_id WHERE ap.id = $1",
 			[approval.id],
 		);
-		const saved = rows[0]?.intent.args ?? {};
-		const [appId] = approval.action.tool.split(".");
-		const remote = stack.world.apps?.remote.some((app) => app.appId === appId) ?? false;
-		const action = remote ? "CONNECTED_MCP_CALL" : tool;
-		const args = remote ? { tool, arguments: saved } : saved;
+		const args = rows[0]?.intent.args ?? {};
+		const action = tool;
 		let allowed: boolean;
 		let reply: string;
 		if (script.approvalReplies) {
@@ -456,16 +451,13 @@ export async function openSession(
 		return undefined;
 	}
 
-	let preparing = Boolean(stack.world.preparation);
-	async function prepareOn() {
-		if (preparing) return;
-		const turned = await client.request("PATCH", `/api/bots/${botId}`, { preparation: true });
-		if (turned.status >= 400) throw new Error(`Automatic preparation could not be turned on (${turned.status}).`);
-		preparing = true;
+	function needsPreparation() {
+		if (!stack.world.preparation)
+			throw new Error("This scenario sends an app event or a heartbeat, so its world must set preparation: true.");
 	}
 
 	async function heartbeat(): Promise<string | undefined> {
-		await prepareOn();
+		needsPreparation();
 		const before = await latestCheck();
 		await runNudges(stack.api.nudges, stack.accountId, botId);
 		const after = await latestCheck();
@@ -491,7 +483,6 @@ export async function openSession(
 	return {
 		ask,
 		fromChatApp,
-		say: ask,
 		followUp: settle,
 		async sayTogether(texts) {
 			for (const text of texts) submit(text);
@@ -592,7 +583,7 @@ export async function openSession(
 			const apps = sources?.length
 				? sources
 				: [...(stack.world.apps?.services ?? ["gmail"]), ...(stack.world.apps?.remote ?? []).map((app) => app.appId)];
-			await prepareOn();
+			needsPreparation();
 			const observations = (stack.world as { observations?: ObservationProvider[] }).observations;
 			if (observations?.length && !sources?.length) {
 				const engine = botNudges(stack.api.nudges, stack.accountId, botId);
@@ -635,7 +626,6 @@ export async function openSession(
 		view: () => held?.view,
 		interactions,
 		said,
-		userMessages: said,
 		cleared,
 		stack,
 		close: () => ws.close(),

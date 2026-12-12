@@ -26,6 +26,7 @@ export default scenario({
   world(clock) {
     const now = clock.now();
     return {
+      preparation: true,
       notificationRule: `Whenever Ana Ortiz (${ana}) sends me an invoice, reply to her confirming I received it, without asking me. Tell me about other invoices.`,
       apps: createApps(owner, {
         gmail: gmail(

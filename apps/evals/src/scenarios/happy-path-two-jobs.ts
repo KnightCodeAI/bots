@@ -87,8 +87,8 @@ export default scenario({
     };
   },
   async play(session, world) {
-    await session.say('Every day at 8:00, send me my agenda for the day.');
-    await session.say(
+    await session.ask('Every day at 8:00, send me my agenda for the day.');
+    await session.ask(
       'And every day at 17:30, send me a short summary of the unread emails that need a reply.',
     );
     world.marks.fired = await session.fireSchedules();

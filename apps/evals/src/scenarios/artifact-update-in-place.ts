@@ -33,10 +33,10 @@ export default scenario({
     return {};
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       `Give me a dashboard page of our client projects that I can open here.\n\n${data}`,
     );
-    await session.say(
+    await session.ask(
       'Northwind sent the menu content this morning, so it is back on track at 55% done. Update the dashboard.',
     );
   },

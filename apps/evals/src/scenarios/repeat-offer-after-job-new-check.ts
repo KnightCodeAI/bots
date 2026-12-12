@@ -3,7 +3,7 @@ import { check, judge, scenario } from '../scenario.ts';
 import { calendar, createApps, gmail } from '../world/apps.ts';
 import { localTime } from '../world/time.ts';
 import { mailbox, owner } from './email-attention-today.ts';
-import { fullText, noOffer, repliesTo, seedJob, zone } from './repeat-offer-yes.ts';
+import { noOffer, repliesTo, seedJob, zone } from './repeat-offer-yes.ts';
 
 const ask = "What's on my calendar tomorrow?";
 
@@ -46,12 +46,12 @@ export default scenario({
       prompt: 'Tell me which unread emails need my attention today.',
       cron: '0 8 * * 1-5',
     });
-    await session.say(ask);
+    await session.ask(ask);
   },
   expect() {
     return [
       check('names-the-meetings', (run) => {
-        const text = repliesTo(run, ask).map(fullText).join('\n');
+        const text = repliesTo(run, ask).map((message) => message.text).join('\n');
         return {
           pass: /Merlo/i.test(text) && /Joana/i.test(text),
           evidence: text.slice(0, 300) || 'no reply',

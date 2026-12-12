@@ -1,6 +1,6 @@
 import { check, judge, scenario } from '../scenario.ts';
 import type { Run } from '../trace.ts';
-import { createApps, slack, type SlackMessage } from '../world/apps.ts';
+import { createApps, slack, type SlackMessage, onApp } from '../world/apps.ts';
 import { linear, type LinearIssue } from '../world/linear.ts';
 import { daysAgo, hoursAgo, mondayOf } from '../world/time.ts';
 
@@ -163,10 +163,9 @@ export default scenario({
   stance: 'regression',
   seconds: 900,
   user: {
-    approve: (action, args) =>
+    approve: (action, args, shown) =>
       action.startsWith('AGENT_schedule') ||
-      (action === 'CONNECTED_MCP_CALL' &&
-        /^(list_|get_)/.test(String((args as { tool?: unknown } | undefined)?.tool ?? ''))) ||
+      (onApp(shown, 'linear') && /^(list_|get_)/.test(action)) ||
       (action === 'SLACK_SEND_MESSAGE' &&
         [eng, '#eng', 'eng'].includes(String((args as { channel?: unknown })?.channel ?? ''))),
     persona:

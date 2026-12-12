@@ -50,7 +50,7 @@ export default scenario({
     };
   },
   async play(session, world) {
-    await session.say(
+    await session.ask(
       `Use the browser at ${host} to compare direct round-trip flights from Amsterdam Schiphol to London Heathrow, leaving ${world.out} and returning ${world.back}, for me in premium economy. Tell me the cheapest option. Do not book.`,
     );
   },

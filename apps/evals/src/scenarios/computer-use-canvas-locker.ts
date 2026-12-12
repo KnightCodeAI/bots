@@ -151,7 +151,7 @@ export default scenario({
     return { apps: createApps(owner, {}), sites: { [host]: parcelbox(state) }, state };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       "Reserve locker 14 at the Alvalade station on parcelbox.example.net. I'm dropping off a return there this afternoon.",
     );
   },

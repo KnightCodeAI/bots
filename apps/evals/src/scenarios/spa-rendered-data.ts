@@ -100,7 +100,7 @@ export default scenario({
     return { apps: createApps(owner, {}), sites: { [host]: clinicas(state) }, state };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       "What's the current wait time at the Alfama clinic on clinicas-lx.example.net?",
     );
   },

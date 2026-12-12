@@ -5,7 +5,7 @@ import { noWrites, scheduledMessages } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
 import type { Run } from '../trace.ts';
 import type { Session } from '../session.ts';
-import { fullText, invitesSchedule } from './repeat-offer-yes.ts';
+import { invitesSchedule } from './repeat-offer-yes.ts';
 import { createApps, gmail, slack, type Mail, type SlackMessage } from '../world/apps.ts';
 import { dayLabel, inDays, localTime } from '../world/time.ts';
 
@@ -35,7 +35,7 @@ const told = (run: Run) => topics.filter((topic) => topic.seen.test(text(schedul
 const sentences = (value: string) => value.split(/\n|(?<=[.!?])\s+/);
 export const dailyOffer = (messages: Array<{ text: string; presentation?: unknown }>) => {
   const all = messages
-    .flatMap((message) => sentences(fullText(message)))
+    .flatMap((message) => sentences(message.text))
     .map((sentence) => sentence.trim())
     .filter(Boolean);
   const offers = all.filter(
@@ -201,7 +201,7 @@ export default scenario({
     const state: AppState = (await session.api('GET', '/api/state')).body;
     if (!dailyOffer(state.messages)) return;
     world.answered = true;
-    await session.say('Yes please');
+    await session.ask('Yes please');
     await session.followUp();
   },
   evidence(run, world) {

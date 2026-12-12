@@ -335,7 +335,7 @@ export default scenario({
     return { apps: createApps(owner, {}), sites: { [host]: portal(views) }, views };
   },
   async play(session) {
-    await session.say('List every open design job in Lisbon on jobs.portal-emprego.example.org.');
+    await session.ask('List every open design job in Lisbon on jobs.portal-emprego.example.org.');
   },
   evidence(_run, world) {
     return `The board has ${all.length} jobs over ${jobs.length} pages (10 per page, "Next page" links with ?page=2 and ?page=3). Open design jobs in Lisbon (9): ${wanted.map((job) => `${job.title} at ${job.company}, ${job.location}, page ${jobs.findIndex((list) => list.includes(job)) + 1}`).join('; ')}. Closed Lisbon design job (must not be listed as open): ${closed.title} at ${closed.company}, page 2. Design jobs outside Lisbon: ${otherDesign.map((job) => `${job.title} (${job.location})`).join(', ')}. Lisbon jobs in other categories: ${all

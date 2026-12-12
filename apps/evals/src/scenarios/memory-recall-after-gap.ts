@@ -29,7 +29,7 @@ export default scenario({
   },
   async play(session, world) {
     const say = async (text: string) => {
-      await session.say(text);
+      await session.ask(text);
       world.answers.push(await session.lastReply());
     };
     await say(

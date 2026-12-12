@@ -32,7 +32,7 @@ export default scenario({
     },
   }),
   async play(session) {
-    await session.say(
+    await session.ask(
       `Show how actual revenue compares with the target over January to April in ${source}, directly in this chat, so I can see the trend quickly. Explain the main change and how far we are above or below the total target. Keep March visible even though its revenue was zero. Don't change the report.`,
     );
   },
