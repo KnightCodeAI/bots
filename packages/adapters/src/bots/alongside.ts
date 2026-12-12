@@ -216,29 +216,14 @@ async function settle(config: AlongsideConfig, bot: RunningBot, running: Running
 		await sql.query("DELETE FROM run_inputs WHERE request_id = $1", [running.requestId]);
 		await setMeta(sql, accountId, botId, ALONGSIDE, "");
 		const row = await hostEntry(sql, botId, runRowId(running.requestId));
-		const now = Date.now();
-		const started: RoutineRunEntry =
-			row?.kind === "routine-run"
-				? row
-				: {
-						kind: "routine-run",
-						id: runRowId(running.requestId),
-						createdAt: now,
-						routineId: running.routineId,
-						name: running.name,
-						source: "schedule",
-						title: "Ran on its schedule",
-						prompt: "",
-						status: "running",
-						messages: [],
-					};
 		const failed = !ok || (verdict !== undefined && "failed" in verdict);
-		await addHostEntry(sql, accountId, botId, {
-			...started,
-			...(label ? { label } : {}),
-			status: failed ? "failed" : text ? "done" : "quiet",
-			messages: text ? [{ id: `${started.id}-answer`, text, createdAt: now }] : [],
-		});
+		if (row?.kind === "routine-run")
+			await addHostEntry(sql, accountId, botId, {
+				...row,
+				...(label ? { label } : {}),
+				status: failed ? "failed" : text ? "done" : "quiet",
+				messages: text ? [{ id: `${row.id}-answer`, text, createdAt: Date.now() }] : [],
+			});
 		if (text)
 			await queueInput(sql, accountId, botId, {
 				kind: "note",

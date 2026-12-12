@@ -258,7 +258,7 @@ async function insertBot(
 	await setMeta(sql, accountId, botId, "created_at", String(Date.now()));
 	const store = new SettingsStore(sql, accountId, botId);
 	const given_ = fromClient({ ...fields, model });
-	await store.write({
+	await store.create({
 		...(await store.read()),
 		...given_,
 		appIds: [...new Set([...(given_.appIds ?? []), ...(await connectedApps(sql, accountId))])],
@@ -360,12 +360,7 @@ export async function instructionVersions(
 		settings.updatedBy ? { kind: "bot", botId: settings.updatedBy } : { kind: "user" };
 	const versions: { version: number; text: string; createdAt: number; author: Author }[] = [];
 	for (const entry of await new SettingsStore(sql, accountId, botId).history()) {
-		const last = versions.at(-1);
-		if (last?.version === entry.settings.instructionsVersion) {
-			if (last.text !== entry.settings.instructions) last.author = authorOf(entry.settings);
-			last.text = entry.settings.instructions;
-			continue;
-		}
+		if (versions.at(-1)?.version === entry.settings.instructionsVersion) continue;
 		versions.push({
 			version: entry.settings.instructionsVersion,
 			text: entry.settings.instructions,
