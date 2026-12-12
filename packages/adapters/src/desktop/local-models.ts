@@ -24,7 +24,8 @@ export interface LocalModelsConfig {
 	relay?: DesktopRelay;
 }
 
-const hostPort = (url: URL) => `${url.hostname.toLowerCase()}:${url.port || "80"}`;
+const hostPort = (url: URL) =>
+	`${url.hostname.toLowerCase()}:${url.port || (url.protocol === "https:" ? "443" : "80")}`;
 
 function localServerUrl(raw: string): string {
 	let url: URL;
@@ -269,7 +270,8 @@ export async function homeFetch(
 	const target = new URL(url);
 	if ((await localHosts(config, accountId)).includes(hostPort(target)))
 		return { ok: false, error: "That address is your local model server. Bots reach it only as a model." };
-	if (target.protocol !== "http:") return { ok: false, error: "Only http:// pages load through the home route here." };
+	if (target.protocol !== "http:" && target.protocol !== "https:")
+		return { ok: false, error: "Only http:// and https:// pages load through the home route." };
 	const offline = () =>
 		routing.failClosed
 			? { ok: false as const, error: "Home routing is on and the desktop app is offline, so traffic is stopped." }
@@ -283,7 +285,7 @@ export async function homeFetch(
 		});
 		return { ok: true, status: response.status, body: await response.text() };
 	} catch (error) {
-		if (error instanceof DesktopGone) return offline();
+		if (error instanceof DesktopGone && !(await desktopOnline(config.pool, accountId))) return offline();
 		return {
 			ok: false,
 			error: `The home route could not reach ${target.host} (${error instanceof Error ? error.message : String(error)}).`,

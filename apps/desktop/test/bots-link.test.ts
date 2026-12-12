@@ -372,3 +372,49 @@ test("home routing: the link makes a connection only to an allowed destination a
 		server.close();
 	}
 });
+
+test("home routing: an https tunnel speaks TLS to the site with its name, never the request in the clear", async () => {
+	const received: Buffer[] = [];
+	const server = createServer((connection) =>
+		connection.on("data", (chunk) => {
+			received.push(chunk);
+			connection.end("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nplain");
+		}),
+	);
+	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+	const { port } = server.address() as AddressInfo;
+	const sent: { kind: string; id?: string; reason?: string }[] = [];
+	const listeners: ((event: { data: unknown }) => void)[] = [];
+	const link = await connectComputerLink({
+		origin: "https://bots.example",
+		accountId: "a1",
+		ticket: async () => "tk",
+		policy: new LocalComputerPolicy(),
+		ask: async () => "deny",
+		run: async () => ({ output: "", exitCode: 0 }),
+		socket: () => ({
+			send: (data) => void sent.push(JSON.parse(data)),
+			close: () => {},
+			addEventListener: (type: string, listener: (event: { data: unknown }) => void) =>
+				void (type === "message" && listeners.push(listener)),
+		}),
+		egress: { policy: async () => ({ authorizedHosts: [`two-addresses.test:${port}`] }) },
+	});
+	const frame = (value: unknown) => {
+		for (const listener of listeners) listener({ data: JSON.stringify(value) });
+	};
+	try {
+		frame({ kind: "proxy-open", id: "s1", host: "two-addresses.test", port, tls: true });
+		frame({ kind: "proxy-data", id: "s1", data: Buffer.from("GET /secret HTTP/1.1\r\n\r\n").toString("base64") });
+		await expect.poll(() => sent.find((entry) => entry.id === "s1")?.kind, { timeout: 5_000 }).toBe("proxy-close");
+		const hello = Buffer.concat(received);
+		expect(hello[0]).toBe(0x16);
+		expect(hello.includes("two-addresses.test")).toBe(true);
+		expect(hello.includes("/secret")).toBe(false);
+		expect(sent.find((entry) => entry.id === "s1")?.reason).not.toBe("end");
+		expect(sent.filter((entry) => entry.id === "s1" && entry.kind === "proxy-data")).toEqual([]);
+	} finally {
+		link.close();
+		server.close();
+	}
+});

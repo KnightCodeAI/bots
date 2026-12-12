@@ -6,6 +6,7 @@ import {
 	createDesktopRelay,
 	DesktopGone,
 	type DesktopRequest,
+	desktopFetch,
 	desktopLink,
 	desktopOnline,
 } from "../src/desktop/index.ts";
@@ -150,6 +151,41 @@ describe.skipIf(!testServerUrl)("desktop relay", () => {
 		).rejects.toThrow(DesktopGone);
 		expect(Date.now() - started).toBeLessThan(5_000);
 		expect(sent.filter((text) => text.includes("proxy-open"))).toEqual([]);
+	}, 30_000);
+
+	it("opens an https page as a TLS tunnel to port 443 through the linked desktop", async () => {
+		const holder = await process();
+		const runner = await process();
+		const opened: { host: string; port: number; tls?: boolean }[] = [];
+		const link = desktopLink(
+			{
+				pool: holder.pool,
+				relay: holder.relay,
+				verifyTicket: async () => ({ accountId: "acct-https" }),
+				sessionLive: async () => true,
+			},
+			"acct-https",
+			{
+				send: (text) => {
+					const frame = JSON.parse(text) as { kind: string; id: string; host: string; port: number; tls?: boolean };
+					if (frame.kind !== "proxy-open") return;
+					opened.push({ host: frame.host, port: frame.port, tls: frame.tls });
+					const reply = "HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\nsecure";
+					void link.message(JSON.stringify({ kind: "proxy-data", id: frame.id, data: btoa(reply) }));
+					void link.message(JSON.stringify({ kind: "proxy-close", id: frame.id, reason: "end" }));
+				},
+				close: () => undefined,
+			},
+		);
+		await link.message(JSON.stringify({ kind: "auth", ticket: "t" }));
+		await expect.poll(() => desktopOnline(runner.pool, "acct-https"), { timeout: 10_000 }).toBe(true);
+		const response = await desktopFetch(runner.relay, "acct-https", new URL("https://example.com/page"), {
+			method: "GET",
+			headers: {},
+		});
+		expect(await response.text()).toBe("secure");
+		expect(opened).toEqual([{ host: "example.com", port: 443, tls: true }]);
+		link.closed();
 	}, 30_000);
 
 	it("says the computer is not reachable when no desktop is linked", async () => {

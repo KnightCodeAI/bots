@@ -8,7 +8,7 @@ export type DesktopFrame =
 	| { kind: "auth"; ticket: string }
 	| { kind: "exec"; id: string; botId: string; session: string; command: string }
 	| { kind: "exec-result"; id: string; output?: string; exitCode?: number; refused?: boolean; error?: string }
-	| { kind: "proxy-open"; id: string; host: string; port: number }
+	| { kind: "proxy-open"; id: string; host: string; port: number; tls?: boolean }
 	| { kind: "proxy-data"; id: string; data: string }
 	| { kind: "proxy-close"; id: string; reason?: string };
 

@@ -107,7 +107,15 @@ export function desktopLink(
 				wake?.();
 			},
 		});
-		socket.send(JSON.stringify({ kind: "proxy-open", id, host, port } satisfies DesktopFrame));
+		socket.send(
+			JSON.stringify({
+				kind: "proxy-open",
+				id,
+				host,
+				port,
+				...(request.tls ? { tls: true } : {}),
+			} satisfies DesktopFrame),
+		);
 		socket.send(JSON.stringify({ kind: "proxy-data", id, data: request.request } satisfies DesktopFrame));
 		try {
 			while (true) {
