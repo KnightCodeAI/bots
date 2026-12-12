@@ -6,7 +6,7 @@ import type { AttemptResult, Blame, CheckResult, ModelEffort } from './results.t
 import { fingerprint, scenarios } from './scenarios/index.ts';
 import { openSession, type Session } from './session.ts';
 import { loadEnvironment, parseModel, type Stack, startStack } from './stack.ts';
-import { collect } from './trace.ts';
+import { collect, type Run } from './trace.ts';
 import { dayLabel, localDate } from './world/time.ts';
 
 export interface AttemptSpec {
@@ -27,6 +27,9 @@ function blame(message: string): Blame {
   if (/time limit|ran out of time|no progress/i.test(message)) return 'agent';
   return infra.test(message) ? 'infra' : 'harness';
 }
+
+export const providerFault = (run: Pick<Run, 'turns' | 'providerFailures'>): string | undefined =>
+  run.turns.find((turn) => turn.error && infra.test(turn.error))?.error ?? run.providerFailures.find((text) => infra.test(text));
 
 let terminate: (() => Promise<void>) | undefined;
 
@@ -126,9 +129,6 @@ export async function runAttempt(spec: AttemptSpec): Promise<AttemptResult> {
     const { checks, graderFault, judgeFault } = graded;
     const lastTurn = trace.turns.filter((turn) => !turn.background).at(-1);
     const modelFault = lastTurn && lastTurn.status !== 'succeeded' ? trace.modelErrors.at(-1) : undefined;
-    const providerFault = trace.turns.find((turn) => turn.error && infra.test(turn.error));
-    const silentFault =
-      trace.tools.length === 0 && !trace.final && infra.test(trace.transcript()) ? 'The model provider failed.' : undefined;
     const refusal = [modelFault, failure].find(
       (message) => message && !message.startsWith(simulatorFailure) && providerRefusal.test(message),
     );
@@ -137,9 +137,7 @@ export async function runAttempt(spec: AttemptSpec): Promise<AttemptResult> {
       judgeFault ??
       (modelFault && modelFault !== refusal
         ? `The model provider failed: ${modelFault}`
-        : providerFault
-          ? providerFault.error!
-          : silentFault);
+        : providerFault(trace));
     const hardFailure = failure && failure !== refusal && blame(failure) !== 'agent' ? failure : undefined;
     const incomplete = fault ?? hardFailure;
     return {
