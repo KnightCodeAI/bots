@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { DELEGATION_SETTLE_MS, LiveCallBusy, LiveCalls, type LiveSocket } from "../src/voice/live-calls.ts";
+import { DELEGATION_FALLBACK_MS, LiveCallBusy, LiveCalls, type LiveSocket } from "../src/voice/live-calls.ts";
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -75,6 +75,88 @@ it("hands the bot only the words of the turn being delegated, not an earlier one
 	socket.say({ type: "session.output_transcript.delta", delta: "Great, thanks!" });
 	socket.say({ type: "session.input_transcript.delta", delta: "add milk to my list" });
 	socket.say({ type: "session.delegation.created", delegation: { id: "del_1", target: "client" } });
-	await vi.advanceTimersByTimeAsync(DELEGATION_SETTLE_MS + 10);
+	await vi.advanceTimersByTimeAsync(DELEGATION_FALLBACK_MS + 10);
 	expect(asked).toEqual(["add milk to my list"]);
+});
+
+async function recordedCall() {
+	vi.useFakeTimers();
+	const asked: string[] = [];
+	const socket = fakeSocket();
+	const calls = new LiveCalls({
+		key: async () => "sk-test",
+		bot: async () => ({ bot: { name: "Ada", purpose: "" }, history: [] }),
+		ask: async (_account, _bot, text) => {
+			asked.push(text);
+			return "Done.";
+		},
+		apiBase: "https://voice.example/v1",
+		fetchImpl: async () => session(),
+		openSocket: () => socket,
+	});
+	await calls.start({ accountId: "acct", botId: "bot", sdp: "v=0 offer" });
+	let n = 0;
+	const replay = (events: Record<string, unknown>[]) => {
+		for (const event of events) socket.say({ event_id: `event_${++n}`, ...event });
+	};
+	replay([{ type: "session.started" }]);
+	return { asked, replay };
+}
+
+const words = (delta: string, start_ms: number, end_ms: number) => ({
+	type: "session.input_transcript.delta",
+	delta,
+	start_ms,
+	end_ms,
+});
+const delegation = (id: string, offset_ms: number) => ({
+	type: "session.delegation.created",
+	offset_ms,
+	delegation: { id, type: "delegation", target: "client" },
+});
+
+it("delegates as soon as the transcript passes the delegation, and keeps later words for the next turn", async () => {
+	const { asked, replay } = await recordedCall();
+	replay([
+		words("Add milk", 1000, 1400),
+		words(" to my list.", 1400, 1900),
+		delegation("item_1", 2100),
+		words(" Oh, and eggs.", 2300, 2800),
+	]);
+	expect(asked).toEqual(["Add milk to my list."]);
+	replay([delegation("item_2", 3000)]);
+	await vi.advanceTimersByTimeAsync(DELEGATION_FALLBACK_MS + 10);
+	expect(asked).toEqual(["Add milk to my list.", "Oh, and eggs."]);
+});
+
+it("waits for the turn's last words when they arrive after the delegation", async () => {
+	const { asked, replay } = await recordedCall();
+	replay([words("What's on", 1000, 1300), delegation("item_1", 2100), words(" my plate today?", 1300, 1900)]);
+	expect(asked).toEqual([]);
+	replay([words(" Thanks.", 2400, 2700)]);
+	expect(asked).toEqual(["What's on my plate today?"]);
+});
+
+it("delegates at once when the transcript is already past the delegation", async () => {
+	const { asked, replay } = await recordedCall();
+	replay([words("Call mum", 1000, 1500), words(" tonight", 1500, 2300), delegation("item_1", 2000)]);
+	expect(asked).toEqual(["Call mum tonight"]);
+});
+
+it("falls back to a timeout when nothing past the delegation arrives", async () => {
+	const { asked, replay } = await recordedCall();
+	replay([words("Add milk", 1000, 1400), delegation("item_1", 2100)]);
+	await vi.advanceTimersByTimeAsync(DELEGATION_FALLBACK_MS - 10);
+	expect(asked).toEqual([]);
+	await vi.advanceTimersByTimeAsync(20);
+	expect(asked).toEqual(["Add milk"]);
+});
+
+it("hands a waiting delegation its words when the next delegation arrives first", async () => {
+	const { asked, replay } = await recordedCall();
+	replay([words("Add milk.", 1000, 1400), delegation("item_1", 1600)]);
+	replay([words(" Hang on,", 1400, 1500), delegation("item_2", 1800)]);
+	expect(asked).toEqual(["Add milk. Hang on,"]);
+	await vi.advanceTimersByTimeAsync(DELEGATION_FALLBACK_MS + 10);
+	expect(asked).toEqual(["Add milk. Hang on,"]);
 });

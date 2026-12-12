@@ -76,6 +76,7 @@ The `/delete-comment` skill moves decision comments here.
 - [0057. Each write adapter's retry kind follows what a second send would do](0057-write-adapter-delivery-kinds.md)
 - [0230. iMessage through Photon uses its REST API, not the gRPC SDK, and stays beside BlueBubbles](0230-photon-imessage-rest.md)
 - [0231. A routine run in the chat starts only when the bot is idle and has its wake to itself](0231-chat-lane-routine-runs-alone.md)
+- [0232. A live call's delegation takes the words before its point on the session timeline](0232-live-call-delegation-words-by-timeline.md)
 
 ### api
 

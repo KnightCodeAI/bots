@@ -81,16 +81,18 @@ describe.skipIf(!testServerUrl)("live calls", () => {
 		const say = (event: Record<string, unknown>) => side.socket.send(JSON.stringify(event));
 		await harness.models.script({ forBot: { Caller: ["You have **two** meetings today."] } });
 		say({ type: "session.started" });
-		say({ type: "session.input_transcript.delta", delta: "What's on " });
-		say({ type: "session.input_transcript.delta", delta: "my plate today?" });
-		say({ type: "session.delegation.created", delegation: { id: "d1", target: "client" } });
+		say({ type: "session.input_transcript.delta", delta: "What's on ", start_ms: 1000, end_ms: 1400 });
+		say({ type: "session.delegation.created", offset_ms: 2100, delegation: { id: "d1", type: "delegation", target: "client" } });
+		say({ type: "session.input_transcript.delta", delta: "my plate today?", start_ms: 1400, end_ms: 1900 });
+		say({ type: "session.input_transcript.delta", delta: " Thanks.", start_ms: 2300, end_ms: 2600 });
 		await expect.poll(() => side.got.map((event) => event.type), { timeout: 30_000 }).toContain("session.commentary.append");
 		expect(side.got[0]).toMatchObject({ type: "session.thinking.append", delegation_id: "d1" });
 		expect(side.got.find((event) => event.type === "session.commentary.append")).toMatchObject({ delegation_id: "d1", content: "You have two meetings today." });
 		const asked = ((await (await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__requests`)).json()) as { requests: { bot?: string; user: string }[] }).requests;
 		expect(asked.some((request) => request.bot === "Caller" && request.user.includes("What's on my plate today?"))).toBe(true);
+		expect(asked.some((request) => request.user.includes("Thanks."))).toBe(false);
 
-		say({ type: "session.input_transcript.delta", delta: "Okay, bye, hang up." });
+		say({ type: "session.input_transcript.delta", delta: " Okay, bye, hang up." });
 		say({ type: "session.delegation.created", delegation: { id: "d2", target: "client" } });
 		await expect.poll(() => side.got.find((event) => event.type === "session.instructions.append" && event.delegation_id === "d2"), { timeout: 10_000 }).toMatchObject({ content: expect.stringMatching(/goodbye/) });
 		await expect.poll(() => side.got.some((event) => event.type === "session.close"), { timeout: 10_000 }).toBe(true);
