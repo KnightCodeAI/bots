@@ -225,58 +225,37 @@
 		"bots(no-comments)": 1
 	},
 	"packages/protocol/src/answer-card.ts": {
-		"bots(no-comments)": 19
+		"bots(no-comments)": 13
 	},
 	"packages/protocol/src/api.ts": {
 		"bots(no-comments)": 4
 	},
 	"packages/protocol/src/avatars.ts": {
-		"bots(no-comments)": 4
+		"bots(no-comments)": 2
 	},
 	"packages/protocol/src/entities/account.ts": {
-		"bots(no-comments)": 38
-	},
-	"packages/protocol/src/entities/approvals.ts": {
-		"bots(no-comments)": 19
-	},
-	"packages/protocol/src/entities/billing.ts": {
-		"bots(no-comments)": 24
+		"bots(no-comments)": 5
 	},
 	"packages/protocol/src/entities/bots.ts": {
-		"bots(no-comments)": 37
-	},
-	"packages/protocol/src/entities/connectors.ts": {
-		"bots(no-comments)": 39
+		"bots(no-comments)": 3
 	},
 	"packages/protocol/src/entities/conversations.ts": {
-		"bots(no-comments)": 39
+		"bots(no-comments)": 3
 	},
 	"packages/protocol/src/entities/routines.ts": {
-		"bots(no-comments)": 22
-	},
-	"packages/protocol/src/entities/shared.ts": {
-		"bots(no-comments)": 5
+		"bots(no-comments)": 1
 	},
 	"packages/protocol/src/page-frame.ts": {
 		"bots(no-comments)": 1
 	},
-	"packages/protocol/src/routes/account-and-bots.ts": {
-		"bots(no-comments)": 25
-	},
 	"packages/protocol/src/routes/channels-and-billing.ts": {
-		"bots(no-comments)": 5
-	},
-	"packages/protocol/src/routes/connectors-and-routines.ts": {
-		"bots(no-comments)": 21
+		"bots(no-comments)": 1
 	},
 	"packages/protocol/src/routes/conversations.ts": {
-		"bots(no-comments)": 15
+		"bots(no-comments)": 1
 	},
 	"packages/protocol/src/routes/define.ts": {
-		"bots(no-comments)": 5
-	},
-	"packages/protocol/src/routes/pages-and-settings.ts": {
-		"bots(no-comments)": 15
+		"bots(no-comments)": 1
 	},
 	"packages/ui/src/app.tsx": {
 		"bots(no-comments)": 2

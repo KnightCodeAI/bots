@@ -2,20 +2,29 @@ import { PlanStateSchema } from "./account.ts";
 import { Id, Lit, ModelRefSchema, Opt, Time } from "./shared.ts";
 import { type Static, Type } from "typebox";
 
-/** Vault metadata. The value is write-only and appears in no response. */
-export const VaultItemSchema = Type.Object({
-	id: Id,
-	kind: Lit(["api", "login", "env"] as const),
-	name: Type.String({ minLength: 1 }),
-	origin: Opt(Type.String()),
-	injection: Opt(Lit(["bearer", "header", "basic"] as const)),
-	header: Opt(Type.String()),
-	/** A login's field names (never their values), so a bot knows what it can fill: "username", "password", "member id". */
-	fields: Opt(Type.Array(Type.String())),
-	/** Other sites a login may fill on (a single sign-on page), each allowed by the owner. */
-	alsoOrigins: Opt(Type.Array(Type.String())),
-	createdAt: Time,
-});
+export const VaultItemSchema = Type.Object(
+	{
+		id: Id,
+		kind: Lit(["api", "login", "env"] as const),
+		name: Type.String({ minLength: 1 }),
+		origin: Opt(Type.String()),
+		injection: Opt(Lit(["bearer", "header", "basic"] as const)),
+		header: Opt(Type.String()),
+		fields: Opt(
+			Type.Array(Type.String(), {
+				description:
+					'A login\'s field names (never their values), so a bot knows what it can fill: "username", "password", "member id".',
+			}),
+		),
+		alsoOrigins: Opt(
+			Type.Array(Type.String(), {
+				description: "Other sites a login may fill on (a single sign-on page), each allowed by the owner.",
+			}),
+		),
+		createdAt: Time,
+	},
+	{ description: "Vault metadata. The value is write-only and appears in no response." },
+);
 
 export type VaultItem = Static<typeof VaultItemSchema>;
 
@@ -26,8 +35,9 @@ export const UsageRowSchema = Type.Object({
 	runs: Type.Number(),
 	inputTokens: Type.Number(),
 	outputTokens: Type.Number(),
-	/** The provider's cost as reported; the user pays the provider, not KnightCode. */
-	costUsd: Type.Number(),
+	costUsd: Type.Number({
+		description: "The provider's cost as reported; the user pays the provider, not KnightCode.",
+	}),
 	day: Type.String(),
 });
 
@@ -58,20 +68,24 @@ export const ComputerStateSchema = Type.Object({
 
 export type ComputerState = Static<typeof ComputerStateSchema>;
 
-/** The chat apps linked by a code from Settings, beside Telegram. */
-export const ChatAppIdSchema = Lit(["discord", "whatsapp", "teams", "googlechat", "imessage"] as const);
+export const ChatAppIdSchema = Lit(["discord", "whatsapp", "teams", "googlechat", "imessage"] as const, {
+	description: "The chat apps linked by a code from Settings, beside Telegram.",
+});
 
 export type ChatAppId = Static<typeof ChatAppIdSchema>;
 
 export const ChannelLinkSchema = Type.Object({
 	id: Id,
 	channel: Lit(["telegram", "slack", "email", "discord", "whatsapp", "teams", "googlechat", "imessage"] as const),
-	/** The bot the conversation is pinned to; absent when it is shared by every bot and each message is routed. */
-	botId: Opt(Id),
+	botId: Opt(
+		Type.With(Id, {
+			description:
+				"The bot the conversation is pinned to; absent when it is shared by every bot and each message is routed.",
+		}),
+	),
 	externalId: Type.String(),
 	label: Type.String(),
-	/** For group conversations. */
-	mode: Opt(Lit(["mentions", "listen"] as const)),
+	mode: Opt(Lit(["mentions", "listen"] as const, { description: "For group conversations." })),
 	rules: Opt(Type.String()),
 	createdAt: Time,
 });
@@ -81,12 +95,26 @@ export type ChannelLink = Static<typeof ChannelLinkSchema>;
 export const ChannelsSchema = Type.Object({
 	links: Type.Array(ChannelLinkSchema),
 	slackInstalled: Type.Boolean(),
-	/** The chat apps set up on this site: each one's name and where its link code is sent. */
-	chatApps: Opt(Type.Array(Type.Object({ id: ChatAppIdSchema, name: Type.String(), how: Type.String() }))),
-	/** The owner's iMessage line when connected: a Photon project (its id in `url`) or BlueBubbles on their Mac. */
-	imessage: Opt(Type.Object({ via: Lit(["photon", "bluebubbles"] as const), url: Type.String() })),
-	/** The account's one mail address (its handle at the mail domain), when it has a handle. Every bot sends from it. */
-	address: Opt(Type.String()),
+	chatApps: Opt(
+		Type.Array(Type.Object({ id: ChatAppIdSchema, name: Type.String(), how: Type.String() }), {
+			description: "The chat apps set up on this site: each one's name and where its link code is sent.",
+		}),
+	),
+	imessage: Opt(
+		Type.Object(
+			{ via: Lit(["photon", "bluebubbles"] as const), url: Type.String() },
+			{
+				description:
+					"The owner's iMessage line when connected: a Photon project (its id in `url`) or BlueBubbles on their Mac.",
+			},
+		),
+	),
+	address: Opt(
+		Type.String({
+			description:
+				"The account's one mail address (its handle at the mail domain), when it has a handle. Every bot sends from it.",
+		}),
+	),
 });
 
 export type Channels = Static<typeof ChannelsSchema>;
@@ -95,8 +123,9 @@ export const ReceiptSchema = Type.Object({
 	id: Id,
 	at: Time,
 	amount: Type.Number(),
-	/** The payment processor's actual fee, deducted before credits are converted. */
-	fee: Type.Number(),
+	fee: Type.Number({
+		description: "The payment processor's actual fee, deducted before credits are converted.",
+	}),
 	credited: Type.Number(),
 });
 
@@ -106,8 +135,7 @@ export const BillingSchema = Type.Object({
 	plan: PlanStateSchema,
 	trialEndsAt: Opt(Time),
 	renewsAt: Opt(Time),
-	/** Set once the plan is cancelled: the day it ends instead of renewing. */
-	endsAt: Opt(Time),
+	endsAt: Opt(Type.With(Time, { description: "Set once the plan is cancelled: the day it ends instead of renewing." })),
 	computerHours: Type.Object({ used: Type.Number(), included: Type.Number() }),
 	storage: Type.Object({ usedBytes: Type.Number(), includedBytes: Type.Number() }),
 	credits: Type.Number(),
@@ -127,20 +155,20 @@ export const HomeRoutingSchema = Type.Object({
 
 export type HomeRouting = Static<typeof HomeRoutingSchema>;
 
-/**
- * What the owner's devices are told about, by kind, on top of each bot's own notification level: a bot that needs
- * them (approvals, questions, sign-ins), its replies, routines (their reports, one paused after failures), work
- * preparation got ready, and a bot that stopped making progress. `previews` shows what it is about in the
- * notification, not only the bot's name.
- */
-export const NotificationChoicesSchema = Type.Object({
-	needsYou: Type.Boolean(),
-	replies: Type.Boolean(),
-	routines: Type.Boolean(),
-	prepared: Type.Boolean(),
-	problems: Type.Boolean(),
-	previews: Type.Boolean(),
-});
+export const NotificationChoicesSchema = Type.Object(
+	{
+		needsYou: Type.Boolean(),
+		replies: Type.Boolean(),
+		routines: Type.Boolean(),
+		prepared: Type.Boolean(),
+		problems: Type.Boolean(),
+		previews: Type.Boolean(),
+	},
+	{
+		description:
+			"What the owner's devices are told about, by kind, on top of each bot's own notification level: a bot that needs them (approvals, questions, sign-ins), its replies, routines (their reports, one paused after failures), work preparation got ready, and a bot that stopped making progress. `previews` shows what it is about in the notification, not only the bot's name.",
+	},
+);
 
 export type NotificationChoices = Static<typeof NotificationChoicesSchema>;
 
@@ -152,58 +180,74 @@ export const TailscaleSchema = Type.Object({
 
 export type Tailscale = Static<typeof TailscaleSchema>;
 
-/** One line of the account's security log. Never holds a secret's value. */
-export const SecurityEventSchema = Type.Object({
-	id: Id,
-	at: Time,
-	kind: Lit(["sign-in", "vault", "app", "approvals", "provider", "coding", "data", "api-key"] as const),
-	text: Type.String(),
-	botId: Opt(Id),
-});
+export const SecurityEventSchema = Type.Object(
+	{
+		id: Id,
+		at: Time,
+		kind: Lit(["sign-in", "vault", "app", "approvals", "provider", "coding", "data", "api-key"] as const),
+		text: Type.String(),
+		botId: Opt(Id),
+	},
+	{ description: "One line of the account's security log. Never holds a secret's value." },
+);
 
 export type SecurityEvent = Static<typeof SecurityEventSchema>;
 
-/** An OpenAI-compatible model server on the owner's own computer, reached through the desktop app. */
-export const LocalModelServerSchema = Type.Object({
-	id: Id,
-	name: Type.String({ minLength: 1 }),
-	/** Its address as the owner's computer reaches it, such as http://localhost:11434/v1. */
-	url: Type.String({ minLength: 1 }),
-	/** The models the owner chose to offer to bots. */
-	models: Type.Array(Type.String({ minLength: 1 })),
-	/** Those of them that read images (a server does not say, so the owner marks them); the rest are text only. */
-	vision: Opt(Type.Array(Type.String({ minLength: 1 }))),
-	/** How much text a model here can take at once, in tokens. */
-	contextWindow: Type.Number(),
-	hasKey: Type.Boolean(),
-});
+export const LocalModelServerSchema = Type.Object(
+	{
+		id: Id,
+		name: Type.String({ minLength: 1 }),
+		url: Type.String({
+			minLength: 1,
+			description: "Its address as the owner's computer reaches it, such as http://localhost:11434/v1.",
+		}),
+		models: Type.Array(Type.String({ minLength: 1 }), {
+			description: "The models the owner chose to offer to bots.",
+		}),
+		vision: Opt(
+			Type.Array(Type.String({ minLength: 1 }), {
+				description:
+					"Those of them that read images (a server does not say, so the owner marks them); the rest are text only.",
+			}),
+		),
+		contextWindow: Type.Number({ description: "How much text a model here can take at once, in tokens." }),
+		hasKey: Type.Boolean(),
+	},
+	{ description: "An OpenAI-compatible model server on the owner's own computer, reached through the desktop app." },
+);
 
 export type LocalModelServer = Static<typeof LocalModelServerSchema>;
 
 export const LocalModelsSchema = Type.Object({
 	servers: Type.Array(LocalModelServerSchema),
-	/** Whether the desktop app is open and linked right now: local models answer only while it is. */
-	desktopOnline: Type.Boolean(),
+	desktopOnline: Type.Boolean({
+		description: "Whether the desktop app is open and linked right now: local models answer only while it is.",
+	}),
 });
 
 export type LocalModels = Static<typeof LocalModelsSchema>;
 
-/** The GitHub App's installations on this account. */
-export const GitHubSettingsSchema = Type.Object({
-	/** Where to install the GitHub App; absent when this server has no app. */
-	installUrl: Opt(Type.String()),
-	/** Whether this account signed in with GitHub, which is how an installation finds its account. */
-	githubLinked: Type.Boolean(),
-	installations: Type.Array(
-		Type.Object({
-			id: Type.String(),
-			account: Type.String(),
-			organization: Type.Boolean(),
-			/** Every repository, or the ones chosen on GitHub. */
-			repositories: Lit(["all", "selected"] as const),
-			manageUrl: Type.String(),
+export const GitHubSettingsSchema = Type.Object(
+	{
+		installUrl: Opt(
+			Type.String({ description: "Where to install the GitHub App; absent when this server has no app." }),
+		),
+		githubLinked: Type.Boolean({
+			description: "Whether this account signed in with GitHub, which is how an installation finds its account.",
 		}),
-	),
-});
+		installations: Type.Array(
+			Type.Object({
+				id: Type.String(),
+				account: Type.String(),
+				organization: Type.Boolean(),
+				repositories: Lit(["all", "selected"] as const, {
+					description: "Every repository, or the ones chosen on GitHub.",
+				}),
+				manageUrl: Type.String(),
+			}),
+		),
+	},
+	{ description: "The GitHub App's installations on this account." },
+);
 
 export type GitHubSettings = Static<typeof GitHubSettingsSchema>;
