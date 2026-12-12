@@ -45,7 +45,7 @@ export function VoiceChoice({ botId }: { botId: string }) {
 				})),
 			),
 	];
-	const value = !prefs.voice ? SYSTEM_DEFAULT : prefs.voice.includes(":") ? prefs.voice : `openai:${prefs.voice}`;
+	const value = prefs.voice || SYSTEM_DEFAULT;
 	const shown = options.some((option) => option.value === value)
 		? options
 		: [...options, { value, label: value.replace(/^(\w+):/, (_, name: string) => `${name}: `) }];
