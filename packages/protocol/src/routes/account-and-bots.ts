@@ -77,15 +77,38 @@ export const ACCOUNT_ROUTES = [
 		PasskeySchema,
 	),
 	route("deletePasskey", "DELETE", "/api/account/passkeys/:id", Obj({ id: Id }), Ok),
-	/** The devices signed in to the account, newest use first. */
-	route("listDevices", "GET", "/api/account/devices", None, Obj({ devices: Type.Array(SignedInDeviceSchema) })),
-	/** Signs out one device; this one is signed out with Sign out instead. */
-	route("signOutDevice", "DELETE", "/api/account/devices/:id", Obj({ id: Id }), Ok),
-	/** Signs out every device but this one. */
-	route("signOutOtherDevices", "POST", "/api/account/devices/sign-out-others", None, Obj({ signedOut: Type.Number() })),
-	/** The account's API keys, newest first. */
-	route("listApiKeys", "GET", "/api/account/api-keys", None, Obj({ keys: Type.Array(ApiKeySchema) })),
-	/** A new key: `key` is shown this once. */
+	route(
+		"listDevices",
+		"GET",
+		"/api/account/devices",
+		None,
+		Obj({ devices: Type.Array(SignedInDeviceSchema) }),
+		"The devices signed in to the account, newest use first.",
+	),
+	route(
+		"signOutDevice",
+		"DELETE",
+		"/api/account/devices/:id",
+		Obj({ id: Id }),
+		Ok,
+		"Signs out one device; this one is signed out with Sign out instead.",
+	),
+	route(
+		"signOutOtherDevices",
+		"POST",
+		"/api/account/devices/sign-out-others",
+		None,
+		Obj({ signedOut: Type.Number() }),
+		"Signs out every device but this one.",
+	),
+	route(
+		"listApiKeys",
+		"GET",
+		"/api/account/api-keys",
+		None,
+		Obj({ keys: Type.Array(ApiKeySchema) }),
+		"The account's API keys, newest first.",
+	),
 	route(
 		"createApiKey",
 		"POST",
@@ -97,20 +120,34 @@ export const ACCOUNT_ROUTES = [
 			bots: Opt(Type.Array(Id, { maxItems: 100 })),
 		}),
 		Obj({ key: Type.String(), apiKey: ApiKeySchema }),
+		"A new key: `key` is shown this once.",
 	),
 	route("revokeApiKey", "DELETE", "/api/account/api-keys/:id", Obj({ id: Id }), Ok),
-	/** The latest work sent through the account's keys. */
-	route("listApiTasks", "GET", "/api/account/api-tasks", None, Obj({ tasks: Type.Array(ApiTaskSchema) })),
-	/** For an account with a passkey: the one-time challenge its export is confirmed with. */
-	route("exportChallenge", "POST", "/api/account/export/challenge", None, Obj({ challenge: Opt(Type.String()) })),
+	route(
+		"listApiTasks",
+		"GET",
+		"/api/account/api-tasks",
+		None,
+		Obj({ tasks: Type.Array(ApiTaskSchema) }),
+		"The latest work sent through the account's keys.",
+	),
+	route(
+		"exportChallenge",
+		"POST",
+		"/api/account/export/challenge",
+		None,
+		Obj({ challenge: Opt(Type.String()) }),
+		"For an account with a passkey: the one-time challenge its export is confirmed with.",
+	),
 	route("exportAccount", "POST", "/api/account/export", Obj({ passkey: Opt(Type.Unknown()) }), Obj({ fileId: Id })),
 	route("deleteAccount", "POST", "/api/account/delete", Obj({ confirm: Type.String() }), Ok),
 	route(
 		"issueTicket",
 		"POST",
 		"/api/tickets",
-		/** "api" authorizes API calls (the desktop renderer's, which holds no session). */
-		Obj({ scope: Type.Union([Type.Literal("socket"), Type.Literal("screen"), Type.Literal("api")]) }),
+		Type.With(Obj({ scope: Type.Union([Type.Literal("socket"), Type.Literal("screen"), Type.Literal("api")]) }), {
+			description: '"api" authorizes API calls (the desktop renderer\'s, which holds no session).',
+		}),
 		Obj({ ticket: Type.String(), expiresAt: Type.Number() }),
 	),
 	route("getOnboarding", "GET", "/api/onboarding", None, OnboardingSchema),
@@ -129,8 +166,14 @@ export const ACCOUNT_ROUTES = [
 		ProviderConnectionSchema,
 	),
 	route("disconnectProvider", "DELETE", "/api/providers/:provider", Obj({ provider: Id }), Ok),
-	/** A provider's sign-in from the website: it runs in the cloud while the page polls it. */
-	route("beginSignIn", "POST", "/api/providers/:provider/sign-in", Obj({ provider: Id }), SignInStateSchema),
+	route(
+		"beginSignIn",
+		"POST",
+		"/api/providers/:provider/sign-in",
+		Obj({ provider: Id }),
+		SignInStateSchema,
+		"A provider's sign-in from the website: it runs in the cloud while the page polls it.",
+	),
 	route("readSignIn", "GET", "/api/providers/:provider/sign-in", Obj({ provider: Id }), SignInStateSchema),
 	route(
 		"answerSignIn",
@@ -140,21 +183,21 @@ export const ACCOUNT_ROUTES = [
 		SignInStateSchema,
 	),
 	route("cancelSignIn", "DELETE", "/api/providers/:provider/sign-in", Obj({ provider: Id }), Ok),
-	/** A short-lived, single-use enrollment the desktop requests before running a provider's sign-in locally. */
 	route(
 		"beginEnrollment",
 		"POST",
 		"/api/providers/:provider/enrollment",
 		Obj({ provider: Id }),
 		Obj({ token: Type.String(), expiresAt: Type.Number() }),
+		"A short-lived, single-use enrollment the desktop requests before running a provider's sign-in locally.",
 	),
-	/** Uploads the fresh sign-in's result; the desktop's own credentials are never read or sent. */
 	route(
 		"completeEnrollment",
 		"POST",
 		"/api/providers/:provider/enrollment/:token",
 		Obj({ provider: Id, token: Id, credential: Type.Unknown() }),
 		ProviderConnectionSchema,
+		"Uploads the fresh sign-in's result; the desktop's own credentials are never read or sent.",
 	),
 	route("listModels", "GET", "/api/models", None, Obj({ models: Type.Array(ModelOptionSchema) })),
 
@@ -167,8 +210,10 @@ export const ACCOUNT_ROUTES = [
 			bots: Type.Array(BotSchema),
 			groups: Type.Array(GroupSchema),
 			sections: Type.Array(SectionSchema),
-			/** The order of the pinned bots and groups, as the owner arranged them. Pinning is each item's own flag. */
-			pins: Type.Array(Id),
+			pins: Type.Array(Id, {
+				description:
+					"The order of the pinned bots and groups, as the owner arranged them. Pinning is each item's own flag.",
+			}),
 		}),
 	),
 	route(
@@ -181,22 +226,39 @@ export const ACCOUNT_ROUTES = [
 	route("getBot", "GET", "/api/bots/:botId", Obj({ botId: Id }), BotSchema),
 	route("updateBot", "PATCH", "/api/bots/:botId", Obj({ botId: Id, ...BotFields }), BotSchema),
 	route("duplicateBot", "POST", "/api/bots/:botId/duplicate", Obj({ botId: Id }), BotSchema),
-	/** A fresh start: the chat empties and the bot's context begins again. Notes, skills, files and settings stay. */
-	route("clearConversation", "POST", "/api/bots/:botId/clear", Obj({ botId: Id }), Ok),
-	/** The messages pinned in the bot's chat, newest pin first. */
-	route("listPins", "GET", "/api/bots/:botId/pins", Obj({ botId: Id }), Obj({ pins: Type.Array(PinnedMessageSchema) })),
-	/** The browser tasks the bot saved as steps, newest first. */
+	route(
+		"clearConversation",
+		"POST",
+		"/api/bots/:botId/clear",
+		Obj({ botId: Id }),
+		Ok,
+		"A fresh start: the chat empties and the bot's context begins again. Notes, skills, files and settings stay.",
+	),
+	route(
+		"listPins",
+		"GET",
+		"/api/bots/:botId/pins",
+		Obj({ botId: Id }),
+		Obj({ pins: Type.Array(PinnedMessageSchema) }),
+		"The messages pinned in the bot's chat, newest pin first.",
+	),
 	route(
 		"listSavedSteps",
 		"GET",
 		"/api/bots/:botId/saved-steps",
 		Obj({ botId: Id }),
 		Obj({ savedSteps: Type.Array(SavedStepsSchema) }),
+		"The browser tasks the bot saved as steps, newest first.",
 	),
 	route("deleteSavedSteps", "DELETE", "/api/bots/:botId/saved-steps/:id", Obj({ botId: Id, id: Id }), Ok),
-	/** Ends the bot's video of its browser tab; the video is posted in its chat. */
-	route("stopTabRecording", "POST", "/api/bots/:botId/recording/stop", Obj({ botId: Id }), Ok),
-	/** The element on the bot's page at a spot the owner pointed at on its screen (`x`, `y` from 0 to 1 across it). */
+	route(
+		"stopTabRecording",
+		"POST",
+		"/api/bots/:botId/recording/stop",
+		Obj({ botId: Id }),
+		Ok,
+		"Ends the bot's video of its browser tab; the video is posted in its chat.",
+	),
 	route(
 		"pointOnScreen",
 		"POST",
@@ -208,14 +270,15 @@ export const ACCOUNT_ROUTES = [
 			element: Opt(PointedElementSchema),
 			reason: Opt(Type.String()),
 		}),
+		"The element on the bot's page at a spot the owner pointed at on its screen (`x`, `y` from 0 to 1 across it).",
 	),
-	/** Pins a message (again, it moves to the top); past PINS_MAX the oldest pin goes. */
 	route(
 		"pinMessage",
 		"POST",
 		"/api/bots/:botId/pins",
 		Obj({ botId: Id, ...Type.Omit(PinnedMessageSchema, ["pinnedAt"]).properties }),
 		Obj({ pins: Type.Array(PinnedMessageSchema) }),
+		"Pins a message (again, it moves to the top); past PINS_MAX the oldest pin goes.",
 	),
 	route(
 		"unpinMessage",
@@ -261,17 +324,22 @@ export const ACCOUNT_ROUTES = [
 		Obj({
 			recipe: RecipeSchema,
 			origin: Type.Union([Type.Literal("self"), Type.Literal("other")]),
-			/** Indexes of the ticked items in each recipe list. */
-			memory: Selection,
+			memory: Type.With(Selection, { description: "Indexes of the ticked items in each recipe list." }),
 			sharedMemory: Selection,
 			skills: Selection,
 			routines: Selection,
 			plugins: Selection,
-			/** Start the recipe's setup skill right away (the user ticked it). Its Run setup button is added either way. */
-			runSetup: Type.Boolean(),
+			runSetup: Type.Boolean({
+				description:
+					"Start the recipe's setup skill right away (the user ticked it). Its Run setup button is added either way.",
+			}),
 			avatar: Opt(AvatarSchema),
-			/** Recipes carry no model; omitted, the account's `defaultModel` is used, and without one the import is refused. */
-			model: Opt(ModelRefSchema),
+			model: Opt(
+				Type.With(ModelRefSchema, {
+					description:
+						"Recipes carry no model; omitted, the account's `defaultModel` is used, and without one the import is refused.",
+				}),
+			),
 		}),
 		Obj({
 			bot: BotSchema,
@@ -279,16 +347,22 @@ export const ACCOUNT_ROUTES = [
 			droppedFiles: Type.Array(DroppedSkillFileSchema),
 		}),
 	),
-	/** A group chat's bots and the group as one team file; `replaced`: secret-shaped values taken out of its text. */
 	route(
 		"exportTeam",
 		"GET",
 		"/api/groups/:groupId/team",
 		Obj({ groupId: Id }),
 		Obj({ team: TeamFileSchema, replaced: Type.Number() }),
+		"A group chat's bots and the group as one team file; `replaced`: secret-shaped values taken out of its text.",
 	),
-	/** The group's team file shared at a link (a snapshot, refreshed each time it is shared); `url` when it is shared. */
-	route("getTeamLink", "GET", "/api/groups/:groupId/team/link", Obj({ groupId: Id }), Obj({ url: Opt(Type.String()) })),
+	route(
+		"getTeamLink",
+		"GET",
+		"/api/groups/:groupId/team/link",
+		Obj({ groupId: Id }),
+		Obj({ url: Opt(Type.String()) }),
+		"The group's team file shared at a link (a snapshot, refreshed each time it is shared); `url` when it is shared.",
+	),
 	route(
 		"shareTeamLink",
 		"POST",
@@ -297,15 +371,14 @@ export const ACCOUNT_ROUTES = [
 		Obj({ url: Type.String(), replaced: Type.Number() }),
 	),
 	route("stopTeamLink", "DELETE", "/api/groups/:groupId/team/link", Obj({ groupId: Id }), Ok),
-	/** A team file from a shared link, for New bot, Import's review. */
 	route(
 		"readTeamLink",
 		"POST",
 		"/api/teams/link",
 		Obj({ url: Type.String({ minLength: 1, maxLength: 2048 }) }),
 		Obj({ team: TeamFileSchema }),
+		"A team file from a shared link, for New bot, Import's review.",
 	),
-	/** Adds the ticked bots of a team file (`bots`: their indexes), then each of its groups whose bots all came in. */
 	route(
 		"importTeam",
 		"POST",
@@ -317,6 +390,7 @@ export const ACCOUNT_ROUTES = [
 			unmatchedPlugins: Type.Array(Type.String()),
 			droppedFiles: Type.Array(DroppedSkillFileSchema),
 		}),
+		"Adds the ticked bots of a team file (`bots`: their indexes), then each of its groups whose bots all came in.",
 	),
 	route("listManagedBots", "GET", "/api/bots/:botId/managed", Obj({ botId: Id }), Obj({ bots: Type.Array(BotSchema) })),
 	route(

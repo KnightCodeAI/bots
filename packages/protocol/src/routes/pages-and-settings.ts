@@ -46,10 +46,22 @@ export const PAGE_ROUTES = [
 		}),
 		PageSchema,
 	),
-	/** Deletes the page for good: its versions and its share link go with it. */
-	route("deletePage", "DELETE", "/api/pages/:id", Obj({ id: Id }), Ok),
-	/** Pins a page to the top of its bot's Library (and of the pages list), or unpins it; the page's version stays. */
-	route("pinPage", "PUT", "/api/pages/:id/pin", Obj({ id: Id, pinned: Type.Boolean() }), Ok),
+	route(
+		"deletePage",
+		"DELETE",
+		"/api/pages/:id",
+		Obj({ id: Id }),
+		Ok,
+		"Deletes the page for good: its versions and its share link go with it.",
+	),
+	route(
+		"pinPage",
+		"PUT",
+		"/api/pages/:id/pin",
+		Obj({ id: Id, pinned: Type.Boolean() }),
+		Ok,
+		"Pins a page to the top of its bot's Library (and of the pages list), or unpins it; the page's version stays.",
+	),
 	route(
 		"listPageVersions",
 		"GET",
@@ -79,13 +91,13 @@ export const PAGE_ROUTES = [
 		Obj({ id: Id }),
 		Obj({ access: Type.Union([Type.Literal("private"), Type.Literal("link")]), url: Opt(Type.String()) }),
 	),
-	/** "link": anyone with the link can view the page, with no sign-in; "private" turns the link off. */
 	route(
 		"setPageShare",
 		"PUT",
 		"/api/pages/:id/share",
 		Obj({ id: Id, access: Type.Union([Type.Literal("private"), Type.Literal("link")]) }),
 		Obj({ access: Type.Union([Type.Literal("private"), Type.Literal("link")]), url: Opt(Type.String()) }),
+		'"link": anyone with the link can view the page, with no sign-in; "private" turns the link off.',
 	),
 	route(
 		"exportPage",
@@ -102,8 +114,14 @@ export const PAGE_ROUTES = [
 		None,
 		Obj({ items: Type.Array(InboxItemSchema), tasks: Type.Array(TaskSchema) }),
 	),
-	/** Marks every unread inbox item read; how many it marked. */
-	route("markInboxRead", "POST", "/api/inbox/read-all", None, Obj({ marked: Type.Number() })),
+	route(
+		"markInboxRead",
+		"POST",
+		"/api/inbox/read-all",
+		None,
+		Obj({ marked: Type.Number() }),
+		"Marks every unread inbox item read; how many it marked.",
+	),
 	route(
 		"updateInboxItem",
 		"PATCH",
@@ -159,7 +177,6 @@ export const PAGE_ROUTES = [
 		Type.Partial(ApprovalSettingsSchema),
 		ApprovalSettingsSchema,
 	),
-	/** What a new rule on one of the lists would have changed over the bots' actions of the last 30 days. */
 	route(
 		"replayApprovalRule",
 		"POST",
@@ -191,6 +208,7 @@ export const PAGE_ROUTES = [
 				}),
 			),
 		}),
+		"What a new rule on one of the lists would have changed over the bots' actions of the last 30 days.",
 	),
 	route(
 		"getPreparationSettings",
@@ -199,8 +217,9 @@ export const PAGE_ROUTES = [
 		None,
 		Type.Object({
 			settings: PreparationSettingsSchema,
-			/** What preparation spent and reserved this month, in US dollars. */
-			spentUsd: Type.Number(),
+			spentUsd: Type.Number({
+				description: "What preparation spent and reserved this month, in US dollars.",
+			}),
 		}),
 	),
 	route(
@@ -224,26 +243,31 @@ export const PAGE_ROUTES = [
 		"/api/prepared/:id",
 		Obj({
 			id: Id,
-			// Written out: literals made by .map() widen to string, and the union's type came out as never.
-			action: Type.Union([
-				Type.Literal("dismiss"),
-				Type.Literal("handled"),
-				Type.Literal("useful"),
-				Type.Literal("not_useful"),
-				Type.Literal("snooze"),
-			]),
-			/** For snooze: how long, 15 minutes to a week. */
-			minutes: Opt(Type.Integer({ minimum: 15, maximum: 10080 })),
+			action: Type.Union(
+				[
+					Type.Literal("dismiss"),
+					Type.Literal("handled"),
+					Type.Literal("useful"),
+					Type.Literal("not_useful"),
+					Type.Literal("snooze"),
+				],
+				{
+					description: "Written out: literals made by .map() widen to string, and the union's type came out as never.",
+				},
+			),
+			minutes: Opt(
+				Type.Integer({ minimum: 15, maximum: 10080, description: "For snooze: how long, 15 minutes to a week." }),
+			),
 		}),
 		PreparedWorkSchema,
 	),
-	/** Models every bot falls back to, in this order, when its own model does not answer; each may set its own thinking level. */
 	route(
 		"getBackupModels",
 		"GET",
 		"/api/settings/backup-models",
 		None,
 		Obj({ models: Type.Array(ModelRefSchema, { maxItems: 5 }) }),
+		"Models every bot falls back to, in this order, when its own model does not answer; each may set its own thinking level.",
 	),
 	route(
 		"setBackupModels",
@@ -252,8 +276,14 @@ export const PAGE_ROUTES = [
 		Obj({ models: Type.Array(ModelRefSchema, { maxItems: 5 }) }),
 		Obj({ models: Type.Array(ModelRefSchema, { maxItems: 5 }) }),
 	),
-	/** The model bots use while they work their computer's screen; none: each bot's own. It must read images. */
-	route("getComputerModel", "GET", "/api/settings/computer-model", None, Obj({ model: Opt(ModelRefSchema) })),
+	route(
+		"getComputerModel",
+		"GET",
+		"/api/settings/computer-model",
+		None,
+		Obj({ model: Opt(ModelRefSchema) }),
+		"The model bots use while they work their computer's screen; none: each bot's own. It must read images.",
+	),
 	route(
 		"setComputerModel",
 		"PUT",
@@ -261,18 +291,23 @@ export const PAGE_ROUTES = [
 		Obj({ model: Opt(ModelRefSchema) }),
 		Obj({ model: Opt(ModelRefSchema) }),
 	),
-	/** The account's security log, newest first. */
-	route("listSecurityEvents", "GET", "/api/security-events", None, Obj({ events: Type.Array(SecurityEventSchema) })),
+	route(
+		"listSecurityEvents",
+		"GET",
+		"/api/security-events",
+		None,
+		Obj({ events: Type.Array(SecurityEventSchema) }),
+		"The account's security log, newest first.",
+	),
 	route("getLocalModels", "GET", "/api/settings/local-models", None, LocalModelsSchema),
-	/** The model names a server lists, asked through the desktop app. `id`: use that saved server's key. */
 	route(
 		"findLocalModels",
 		"POST",
 		"/api/settings/local-models/find",
 		Obj({ url: Type.String({ minLength: 1 }), key: Opt(Type.String()), id: Opt(Id) }),
 		Obj({ models: Type.Array(Type.String()) }),
+		"The model names a server lists, asked through the desktop app. `id`: use that saved server's key.",
 	),
-	/** Adds a server, or changes the one with `id`. A key left out keeps the saved one. */
 	route(
 		"saveLocalServer",
 		"PUT",
@@ -283,11 +318,16 @@ export const PAGE_ROUTES = [
 			url: Type.String({ minLength: 1 }),
 			key: Opt(Type.String()),
 			models: Type.Array(Type.String({ minLength: 1 }), { maxItems: 50 }),
-			/** Which of `models` read images; left out, the server keeps what it had. */
-			vision: Opt(Type.Array(Type.String({ minLength: 1 }), { maxItems: 50 })),
+			vision: Opt(
+				Type.Array(Type.String({ minLength: 1 }), {
+					maxItems: 50,
+					description: "Which of `models` read images; left out, the server keeps what it had.",
+				}),
+			),
 			contextWindow: Opt(Type.Number()),
 		}),
 		LocalModelsSchema,
+		"Adds a server, or changes the one with `id`. A key left out keeps the saved one.",
 	),
 	route("removeLocalServer", "DELETE", "/api/settings/local-models/:id", Obj({ id: Id }), LocalModelsSchema),
 	route("getGitHubSettings", "GET", "/api/settings/github", None, GitHubSettingsSchema),
@@ -298,7 +338,7 @@ export const PAGE_ROUTES = [
 		"/api/vault",
 		Obj({
 			...Type.Omit(VaultItemSchema, ["id", "createdAt"]).properties,
-			/** Write-only. */ value: Type.String({ minLength: 1 }),
+			value: Type.String({ minLength: 1, description: "Write-only." }),
 		}),
 		VaultItemSchema,
 	),

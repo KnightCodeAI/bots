@@ -5,43 +5,53 @@ export const PlanStateSchema = Lit(["none", "trial", "active", "lapsed"] as cons
 
 export type PlanState = Static<typeof PlanStateSchema>;
 
-/** Usage caps on model use, per day and per month, in dollars and in tokens; an absent field is no cap. */
-export const CapLimitsSchema = Type.Object({
-	dailyUsd: Opt(Type.Number({ minimum: 0, maximum: 1_000_000 })),
-	monthlyUsd: Opt(Type.Number({ minimum: 0, maximum: 1_000_000 })),
-	dailyTokens: Opt(Type.Number({ minimum: 0, maximum: 1_000_000_000_000 })),
-	monthlyTokens: Opt(Type.Number({ minimum: 0, maximum: 1_000_000_000_000 })),
-});
+export const CapLimitsSchema = Type.Object(
+	{
+		dailyUsd: Opt(Type.Number({ minimum: 0, maximum: 1_000_000 })),
+		monthlyUsd: Opt(Type.Number({ minimum: 0, maximum: 1_000_000 })),
+		dailyTokens: Opt(Type.Number({ minimum: 0, maximum: 1_000_000_000_000 })),
+		monthlyTokens: Opt(Type.Number({ minimum: 0, maximum: 1_000_000_000_000 })),
+	},
+	{
+		description: "Usage caps on model use, per day and per month, in dollars and in tokens; an absent field is no cap.",
+	},
+);
 
 export type CapLimits = Static<typeof CapLimitsSchema>;
 
-/**
- * The account's usage caps: on all its bots together, and what a reached cap stops: work nobody is waiting on (the
- * default) or the owner's own messages too.
- */
-export const UsageCapsSchema = Type.Object({
-	account: Opt(CapLimitsSchema),
-	stops: Opt(Type.Union([Type.Literal("unattended"), Type.Literal("everything")])),
-});
+export const UsageCapsSchema = Type.Object(
+	{
+		account: Opt(CapLimitsSchema),
+		stops: Opt(Type.Union([Type.Literal("unattended"), Type.Literal("everything")])),
+	},
+	{
+		description:
+			"The account's usage caps: on all its bots together, and what a reached cap stops: work nobody is waiting on (the default) or the owner's own messages too.",
+	},
+);
 
 export type UsageCaps = Static<typeof UsageCapsSchema>;
 
-/** One cap measured against its use this UTC day or month. */
-export const CapStateSchema = Type.Object({
-	/** "account:day:usd", "bot:<id>:month:tokens": one cap, whatever its limit. */
-	id: Type.String(),
-	scope: Type.Union([Type.Literal("account"), Type.Literal("bot")]),
-	botId: Opt(Type.String()),
-	period: Type.Union([Type.Literal("day"), Type.Literal("month")]),
-	unit: Type.Union([Type.Literal("usd"), Type.Literal("tokens")]),
-	limit: Type.Number(),
-	used: Type.Number(),
-	percent: Type.Number(),
-	warn: Type.Boolean(),
-	reached: Type.Boolean(),
-	/** When the day or month rolls over and the cap counts from zero again. */
-	resetsAt: Type.Number(),
-});
+export const CapStateSchema = Type.Object(
+	{
+		id: Type.String({
+			description: '"account:day:usd", "bot:<id>:month:tokens": one cap, whatever its limit.',
+		}),
+		scope: Type.Union([Type.Literal("account"), Type.Literal("bot")]),
+		botId: Opt(Type.String()),
+		period: Type.Union([Type.Literal("day"), Type.Literal("month")]),
+		unit: Type.Union([Type.Literal("usd"), Type.Literal("tokens")]),
+		limit: Type.Number(),
+		used: Type.Number(),
+		percent: Type.Number(),
+		warn: Type.Boolean(),
+		reached: Type.Boolean(),
+		resetsAt: Type.Number({
+			description: "When the day or month rolls over and the cap counts from zero again.",
+		}),
+	},
+	{ description: "One cap measured against its use this UTC day or month." },
+);
 
 export type CapState = Static<typeof CapStateSchema>;
 
@@ -50,33 +60,54 @@ export const AccountSchema = Type.Object({
 	workspaceId: Id,
 	name: Type.String(),
 	email: Opt(Type.String()),
-	/** Lowercase letters, digits and hyphens, 3 to 20 characters; absent until chosen. */
-	handle: Opt(Type.String()),
+	handle: Opt(
+		Type.String({
+			description: "Lowercase letters, digits and hyphens, 3 to 20 characters; absent until chosen.",
+		}),
+	),
 	timeZone: Type.String(),
 	plan: PlanStateSchema,
-	/** The model new bots start with, chosen by the user. There is no built-in default. */
-	defaultModel: Opt(ModelRefSchema),
-	/** Helper models the user picked; each falls back to the bot's own model, or `defaultModel` outside a bot. */
-	helperModels: Type.Object({
-		memory: Opt(ModelRefSchema),
-		catchUp: Opt(ModelRefSchema),
-		groupJudge: Opt(ModelRefSchema),
-		/** Picks which bot a message in a shared chat (a chat app, the account's mail address) is for. */
-		router: Opt(ModelRefSchema),
-		/** Writes the quick updates sent while a bot works. */
-		updates: Opt(ModelRefSchema),
-	}),
+	defaultModel: Opt(
+		Type.With(ModelRefSchema, {
+			description: "The model new bots start with, chosen by the user. There is no built-in default.",
+		}),
+	),
+	helperModels: Type.Object(
+		{
+			memory: Opt(ModelRefSchema),
+			catchUp: Opt(ModelRefSchema),
+			groupJudge: Opt(ModelRefSchema),
+			router: Opt(
+				Type.With(ModelRefSchema, {
+					description: "Picks which bot a message in a shared chat (a chat app, the account's mail address) is for.",
+				}),
+			),
+			updates: Opt(Type.With(ModelRefSchema, { description: "Writes the quick updates sent while a bot works." })),
+		},
+		{
+			description:
+				"Helper models the user picked; each falls back to the bot's own model, or `defaultModel` outside a bot.",
+		},
+	),
 	favoriteModels: FavoriteModelsSchema,
-	/**
-	 * Apps on the owner's own computer that bots' screen steps stop in front of, beside the built-in ones (terminals,
-	 * system settings, password managers, KnightCode): Windows process names, as keptOutAppName writes them.
-	 */
-	keptOutApps: Opt(Type.Array(Type.String(), { maxItems: 30 })),
+	keptOutApps: Opt(
+		Type.Array(Type.String(), {
+			maxItems: 30,
+			description:
+				"Apps on the owner's own computer that bots' screen steps stop in front of, beside the built-in ones (terminals, system settings, password managers, KnightCode): Windows process names, as keptOutAppName writes them.",
+		}),
+	),
 	usageCaps: Opt(UsageCapsSchema),
-	/** How every bot talks to the owner: neutral (native, the default), warm, or casual. */
-	talkingStyle: Opt(Lit(["native", "warm", "casual"] as const)),
-	/** Short updates the app sends in a bot's name while it works (on unless turned off). */
-	quickUpdates: Opt(Type.Boolean()),
+	talkingStyle: Opt(
+		Lit(["native", "warm", "casual"] as const, {
+			description: "How every bot talks to the owner: neutral (native, the default), warm, or casual.",
+		}),
+	),
+	quickUpdates: Opt(
+		Type.Boolean({
+			description: "Short updates the app sends in a bot's name while it works (on unless turned off).",
+		}),
+	),
 	createdAt: Time,
 });
 
@@ -139,112 +170,141 @@ export type SignInMethod = Static<typeof SignInMethodSchema>;
 
 export const PasskeySchema = Type.Object({ id: Id, name: Type.String(), createdAt: Time, lastUsedAt: Opt(Time) });
 
-/** A device signed in to the account: "Chrome on Windows", when it signed in and was last used; `current`: this one. */
-export const SignedInDeviceSchema = Type.Object({
-	id: Id,
-	name: Type.String(),
-	signedInAt: Time,
-	lastSeenAt: Time,
-	current: Type.Boolean(),
-});
+export const SignedInDeviceSchema = Type.Object(
+	{
+		id: Id,
+		name: Type.String(),
+		signedInAt: Time,
+		lastSeenAt: Time,
+		current: Type.Boolean(),
+	},
+	{
+		description:
+			'A device signed in to the account: "Chrome on Windows", when it signed in and was last used; `current`: this one.',
+	},
+);
 
 export type SignedInDevice = Static<typeof SignedInDeviceSchema>;
 
-/** A key scripts and other agents reach the account's bots with; only its last four characters show again. */
-export const ApiKeySchema = Type.Object({
-	id: Id,
-	name: Type.String(),
-	hint: Type.String(),
-	/** "read": list bots, read chats and work. "work": also send work. */
-	scope: Type.Union([Type.Literal("read"), Type.Literal("work")]),
-	/** What it sends reaches bots as outside text, not as the owner's own words. */
-	outside: Type.Boolean(),
-	/** The bots it reaches; every bot when absent. */
-	bots: Opt(Type.Array(Id)),
-	createdAt: Time,
-	lastUsedAt: Opt(Time),
-});
+export const ApiKeySchema = Type.Object(
+	{
+		id: Id,
+		name: Type.String(),
+		hint: Type.String(),
+		scope: Type.Union([Type.Literal("read"), Type.Literal("work")], {
+			description: '"read": list bots, read chats and work. "work": also send work.',
+		}),
+		outside: Type.Boolean({
+			description: "What it sends reaches bots as outside text, not as the owner's own words.",
+		}),
+		bots: Opt(Type.Array(Id, { description: "The bots it reaches; every bot when absent." })),
+		createdAt: Time,
+		lastUsedAt: Opt(Time),
+	},
+	{
+		description:
+			"A key scripts and other agents reach the account's bots with; only its last four characters show again.",
+	},
+);
 
 export type ApiKey = Static<typeof ApiKeySchema>;
 
-/** Work sent to a bot through a key, and what its run said back. */
-export const ApiTaskSchema = Type.Object({
-	id: Id,
-	botId: Id,
-	text: Type.String(),
-	status: Type.Union([
-		Type.Literal("queued"),
-		Type.Literal("working"),
-		Type.Literal("waiting"),
-		Type.Literal("done"),
-		Type.Literal("failed"),
-	]),
-	/** The bot's answer, once done. */
-	reply: Opt(Type.String()),
-	/** Why it waits (a card for the owner) or failed (paused, a cap reached). */
-	note: Opt(Type.String()),
-	/** What the bot said while it worked, newest last. */
-	progress: Type.Array(Type.String()),
-	createdAt: Time,
-	updatedAt: Time,
-});
+export const ApiTaskSchema = Type.Object(
+	{
+		id: Id,
+		botId: Id,
+		text: Type.String(),
+		status: Type.Union([
+			Type.Literal("queued"),
+			Type.Literal("working"),
+			Type.Literal("waiting"),
+			Type.Literal("done"),
+			Type.Literal("failed"),
+		]),
+		reply: Opt(Type.String({ description: "The bot's answer, once done." })),
+		note: Opt(
+			Type.String({
+				description: "Why it waits (a card for the owner) or failed (paused, a cap reached).",
+			}),
+		),
+		progress: Type.Array(Type.String(), { description: "What the bot said while it worked, newest last." }),
+		createdAt: Time,
+		updatedAt: Time,
+	},
+	{ description: "Work sent to a bot through a key, and what its run said back." },
+);
 
 export type ApiTask = Static<typeof ApiTaskSchema>;
 
 export type Passkey = Static<typeof PasskeySchema>;
 
-/** A setting a provider needs beside its API key; `name` is the env value it reaches the provider as. */
-export const ProviderFieldSchema = Type.Object({ name: Id, label: Type.String(), optional: Opt(Type.Boolean()) });
+export const ProviderFieldSchema = Type.Object(
+	{ name: Id, label: Type.String(), optional: Opt(Type.Boolean()) },
+	{ description: "A setting a provider needs beside its API key; `name` is the env value it reaches the provider as." },
+);
 
 export type ProviderField = Static<typeof ProviderFieldSchema>;
 
-/** A model provider the user can connect, and whether the cloud holds a working credential for it. */
-export const ProviderConnectionSchema = Type.Object({
-	provider: Id,
-	name: Type.String(),
-	kind: Lit(["oauth", "api_key"] as const),
-	status: Lit(["connected", "reconnect", "available", "unavailable"] as const),
-	/** The provider also has its own sign-in, in the desktop app. */
-	signIn: Opt(Type.Boolean()),
-	/** That sign-in also works from the website. */
-	webSignIn: Opt(Type.Boolean()),
-	/** What it needs beside the API key. */
-	fields: Opt(Type.Array(ProviderFieldSchema)),
-	/** One line shown under the provider, such as how its usage is billed. */
-	note: Opt(Type.String()),
-});
+export const ProviderConnectionSchema = Type.Object(
+	{
+		provider: Id,
+		name: Type.String(),
+		kind: Lit(["oauth", "api_key"] as const),
+		status: Lit(["connected", "reconnect", "available", "unavailable"] as const),
+		signIn: Opt(Type.Boolean({ description: "The provider also has its own sign-in, in the desktop app." })),
+		webSignIn: Opt(Type.Boolean({ description: "That sign-in also works from the website." })),
+		fields: Opt(Type.Array(ProviderFieldSchema, { description: "What it needs beside the API key." })),
+		note: Opt(Type.String({ description: "One line shown under the provider, such as how its usage is billed." })),
+	},
+	{ description: "A model provider the user can connect, and whether the cloud holds a working credential for it." },
+);
 
 export type ProviderConnection = Static<typeof ProviderConnectionSchema>;
 
-/** A sign-in running from the website: where to go, what to type there, and whether a code comes back to paste. */
-export const SignInStateSchema = Type.Object({
-	status: Lit(["idle", "waiting", "connected", "failed"] as const),
-	url: Opt(Type.String()),
-	code: Opt(Type.String()),
-	instructions: Opt(Type.String()),
-	needsCode: Opt(Type.Boolean()),
-	error: Opt(Type.String()),
-});
+export const SignInStateSchema = Type.Object(
+	{
+		status: Lit(["idle", "waiting", "connected", "failed"] as const),
+		url: Opt(Type.String()),
+		code: Opt(Type.String()),
+		instructions: Opt(Type.String()),
+		needsCode: Opt(Type.Boolean()),
+		error: Opt(Type.String()),
+	},
+	{
+		description:
+			"A sign-in running from the website: where to go, what to type there, and whether a code comes back to paste.",
+	},
+);
 
 export type SignInState = Static<typeof SignInStateSchema>;
 
-/** A model the user's connected providers offer. */
-export const ModelOptionSchema = Type.Object({
-	provider: Id,
-	/** The provider's own name, such as "OpenRouter" or a local server's. */
-	providerName: Opt(Type.String()),
-	/** The account reaches this provider through a sign-in (a subscription), not an API key. */
-	signIn: Opt(Type.Boolean()),
-	modelId: Id,
-	name: Type.String(),
-	thinking: Type.Array(Type.String()),
-	images: Type.Boolean(),
-	/**
-	 * Its catalog price in US dollars per million tokens, read and written; absent through a sign-in (the plan pays) and
-	 * for a model that costs nothing or whose price is unknown.
-	 */
-	price: Opt(Type.Object({ input: Type.Number(), output: Type.Number() })),
-});
+export const ModelOptionSchema = Type.Object(
+	{
+		provider: Id,
+		providerName: Opt(
+			Type.String({ description: "The provider's own name, such as \"OpenRouter\" or a local server's." }),
+		),
+		signIn: Opt(
+			Type.Boolean({
+				description: "The account reaches this provider through a sign-in (a subscription), not an API key.",
+			}),
+		),
+		modelId: Id,
+		name: Type.String(),
+		thinking: Type.Array(Type.String()),
+		images: Type.Boolean(),
+		price: Opt(
+			Type.Object(
+				{ input: Type.Number(), output: Type.Number() },
+				{
+					description:
+						"Its catalog price in US dollars per million tokens, read and written; absent through a sign-in (the plan pays) and for a model that costs nothing or whose price is unknown.",
+				},
+			),
+		),
+	},
+	{ description: "A model the user's connected providers offer." },
+);
 
 export type ModelOption = Static<typeof ModelOptionSchema>;
 

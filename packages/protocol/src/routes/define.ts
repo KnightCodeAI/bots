@@ -15,6 +15,7 @@ export interface RouteDef<N extends string = string, Q extends TObject = TObject
 	readonly path: string;
 	readonly request: Q;
 	readonly response: S;
+	readonly description?: string;
 }
 
 export const route = <N extends string, Q extends TObject, S extends TSchema>(
@@ -23,7 +24,8 @@ export const route = <N extends string, Q extends TObject, S extends TSchema>(
 	path: string,
 	request: Q,
 	response: S,
-): RouteDef<N, Q, S> => ({ name, method, path, request, response });
+	description?: string,
+): RouteDef<N, Q, S> => ({ name, method, path, request, response, ...(description ? { description } : {}) });
 
 export const Id = Type.String({ minLength: 1 });
 
@@ -74,13 +76,18 @@ export const RoutineFields = {
 		"whenBusy",
 	]).properties,
 	color: Opt(RoutineColorSchema),
-	/** Null clears an end date or an outcome on update. */
-	endsAt: Opt(Type.Union([Type.Number(), Type.Null()])),
+	endsAt: Opt(
+		Type.Union([Type.Number(), Type.Null()], {
+			description: "Null clears an end date or an outcome on update.",
+		}),
+	),
 	until: Opt(Type.Union([Type.String({ maxLength: 500 }), Type.Null()])),
-	/** Its links to other routines and bots; null clears them. */
-	chain: Opt(Type.Union([RoutineChainSchema, Type.Null()])),
-	/** What it watches; null stops watching. */
-	watch: Opt(Type.Union([RoutineWatchSchema, Type.Null()])),
+	chain: Opt(
+		Type.Union([RoutineChainSchema, Type.Null()], {
+			description: "Its links to other routines and bots; null clears them.",
+		}),
+	),
+	watch: Opt(Type.Union([RoutineWatchSchema, Type.Null()], { description: "What it watches; null stops watching." })),
 };
 
 export const SkillFields = {
@@ -92,15 +99,17 @@ export const SkillFields = {
 
 export const Selection = Type.Array(Type.Number());
 
-/** The speech services a bot may speak with (and some hear with), each with the owner's own key. */
-export const SpeechProviderSchema = Type.Union([
-	Type.Literal("openai"),
-	Type.Literal("elevenlabs"),
-	Type.Literal("deepgram"),
-	Type.Literal("cartesia"),
-	Type.Literal("gemini"),
-	Type.Literal("grok"),
-	Type.Literal("fish"),
-]);
+export const SpeechProviderSchema = Type.Union(
+	[
+		Type.Literal("openai"),
+		Type.Literal("elevenlabs"),
+		Type.Literal("deepgram"),
+		Type.Literal("cartesia"),
+		Type.Literal("gemini"),
+		Type.Literal("grok"),
+		Type.Literal("fish"),
+	],
+	{ description: "The speech services a bot may speak with (and some hear with), each with the owner's own key." },
+);
 
 export type SpeechProviderName = Static<typeof SpeechProviderSchema>;
