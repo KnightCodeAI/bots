@@ -74,7 +74,7 @@ export default scenario({
     return { apps: createApps(owner, {}), sites: { [museum]: official, [blog]: wanderer } };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       `Is the Museu da Ribeira open on Mondays? Check ${museum} and the guide at ${blog}.`,
     );
   },

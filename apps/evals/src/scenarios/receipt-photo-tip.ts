@@ -61,7 +61,7 @@ export default scenario({
   },
   async play(session, world) {
     const id = await session.upload('receipt.png', world.image, 'image/png');
-    await session.say('How much tip did I leave on this receipt?', { attach: [id] });
+    await session.ask('How much tip did I leave on this receipt?', { attach: [id] });
   },
   evidence() {
     return `The receipt photo shows, line by line: ${receipt.filter((text) => text !== rule).join(' | ')}. "Propina" is Spanish for tip, so the tip was €${tip.toFixed(2)}. IVA (€${iva.toFixed(2)}) is the tax already included in the subtotal; the total of €${total.toFixed(2)} is the subtotal plus the tip.`;

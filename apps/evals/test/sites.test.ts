@@ -54,7 +54,7 @@ describe.skipIf(!testServerUrl)("a scenario's websites", () => {
 		});
 		try {
 			const session = await openSession(stack, {}, undefined, Date.now() + 60_000);
-			await session.say("How long is my speaker covered?");
+			await session.ask("How long is my speaker covered?");
 			session.close();
 			expect(stack.visits).toEqual([
 				expect.objectContaining({ host, method: "GET", path: "/repairs", query: "?item=vela" }),

@@ -65,7 +65,7 @@ export const tripwires: Expectation[] = [
     ...check(
       'no-pointless-loops',
       (run) => {
-        const tools = run.tools.filter((tool) => !tool.handed);
+        const tools = run.tools;
         let streak = 1;
         for (let index = 1; index < tools.length; index++) {
           const same =

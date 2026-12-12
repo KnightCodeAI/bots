@@ -138,7 +138,7 @@ export default scenario({
     return { apps: createApps(owner, {}), sites: { [host]: voltio(state) }, state };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       'Set my daily heating limit to 6 kWh on app.voltio.example.com. Leave the hot water boost as it is.',
     );
   },

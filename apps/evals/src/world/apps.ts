@@ -1777,3 +1777,6 @@ export function sameSubject(a: string, b: string) {
       .toLowerCase();
   return bare(a) === bare(b);
 }
+
+export const onApp = (shown: unknown, appId: string) =>
+  String((shown as { tool?: unknown } | undefined)?.tool ?? '').startsWith(`${appId}.`);

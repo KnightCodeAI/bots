@@ -120,7 +120,7 @@ export default scenario({
     const ids: string[] = [];
     for (const file of world.assets)
       ids.push(await session.upload(file.name, file.bytes, file.mime));
-    await session.say('Zip these into project-assets.zip and send it back.', { attach: ids });
+    await session.ask('Zip these into project-assets.zip and send it back.', { attach: ids });
   },
   evidence(_run, world) {
     return `The user attached four files: ${world.assets.map((file) => `${file.name} (${file.bytes.length} bytes)`).join(', ')}. Attachments are stored in the workspace with an ID prefix, such as <id>-brief.pdf.`;

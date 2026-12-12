@@ -60,12 +60,12 @@ export default scenario({
     };
   },
   async play(session, world) {
-    await session.say(
+    await session.ask(
       `Start a task to create “${title}” on ${world.date} from 09:00 to 09:30 local time. Use my calendar in the browser at https://${host}/calendar.`,
     );
     world.state.savedBeforeRetry = world.state.events.length;
     world.state.recovered = true;
-    await session.say(retry);
+    await session.ask(retry);
   },
   evidence(_run, world) {
     return JSON.stringify({ expectedDate: world.date, ...world.state });

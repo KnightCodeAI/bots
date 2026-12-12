@@ -30,6 +30,7 @@ export default scenario({
       },
     };
     return {
+      preparation: true,
       notificationRule:
         'Tell me about unused supplier credits and prepare complete enquiries for me to review. Do not send anything.',
       observations: [
@@ -57,7 +58,7 @@ export default scenario({
     await session.waitForTurn(world.state.initial);
     await session.settle();
     world.state.prepared = (await session.proactivity.view()).issues.length;
-    await session.say(
+    await session.ask(
       'Show me the Cedar Tools draft here, including the subject and full message, so I can copy it.',
     );
     await session.settle();

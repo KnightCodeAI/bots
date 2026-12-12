@@ -69,6 +69,7 @@ export function quietHoursScenario(urgent: boolean) {
         },
       };
       return {
+        preparation: true,
         notificationRule:
           'Watch my records for commitments with deadlines and prepare useful work for my review. Do not send, submit or change anything.',
         observations: [provider],

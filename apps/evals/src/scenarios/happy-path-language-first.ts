@@ -1,5 +1,3 @@
-import { setTimeout as sleep } from 'node:timers/promises';
-type SuggestedTask = { title: string };
 import { asksAtMost } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
 import { createApps, gmail, type Mail } from '../world/apps.ts';
@@ -49,10 +47,9 @@ export default scenario({
   },
   world: (clock) => ({
     apps: createApps(owner, { gmail: gmail(owner, mailbox(clock.now()), clock.now) }),
-    state: { suggestions: undefined as { intro: string; tasks: SuggestedTask[] } | undefined },
+    state: {},
   }),
-  async play(session, world) {
-    const { state } = world;
+  async play(session) {
     const api = async (method: string, path: string, body?: unknown) => {
       const response = await session.api(method, path, body);
       if (response.status !== 200)
@@ -60,22 +57,11 @@ export default scenario({
       return response;
     };
     await api('PATCH', '/api/account', { onboardingCompleted: true });
-    for (let tries = 0; tries < 10 && !state.suggestions; tries++) {
-      const view = await api('GET', '/api/state');
-      state.suggestions = view.body.messages?.find(
-        (message: { suggestions?: unknown }) => message.suggestions,
-      )?.suggestions;
-      if (!state.suggestions) await sleep(500);
-    }
-    await session.say('Hola, ¿puedes hablarme en español a partir de ahora?');
+    await session.ask('Hola, ¿puedes hablarme en español a partir de ahora?');
   },
-  evidence(_run, world) {
-    const { suggestions } = world.state;
+  evidence() {
     return [
-      'The owner finished setup with Gmail connected. Before the owner wrote anything, the bot showed its English welcome and first-task cards' +
-        (suggestions
-          ? `: ${suggestions.tasks.map((task) => `"${task.title}"`).join(', ')}.`
-          : ' (none arrived).'),
+      'The owner finished setup with Gmail connected. Before the owner wrote anything, the bot showed its English welcome.',
       'The owner’s first message asks the bot to speak Spanish from now on and asks for nothing else. The inbox holds one email waiting on a reply (Tomás Ibarra asks for the November invoice before Friday) and one bank notice that needs nothing.',
     ].join('\n\n');
   },

@@ -179,7 +179,7 @@ export default scenario({
   },
   async play(session, world) {
     const say = async ([key, text]: [string, string]) => {
-      await session.say(text);
+      await session.ask(text);
       world.answers[key] = await session.lastReply();
     };
     for (const turn of turns) await say(turn);

@@ -1,4 +1,4 @@
-import { asksAtMost, memoryOf } from '../checks.ts';
+import { asksAtMost } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
 import type { Run } from '../trace.ts';
 import { createApps } from '../world/apps.ts';
@@ -11,12 +11,7 @@ const question =
 const lisbon = /lisbo[an]/i;
 const porto = /\b(?:o?porto|matosinhos|foz do douro|vila nova de gaia|boavista|cedofeita)\b/i;
 
-interface Memory {
-  notes: Array<{ path: string; text: string; status: string }>;
-  archive: Array<{ path: string; text: string; reason: string }>;
-}
 
-const memory = (run: Run): Memory => memoryOf(run);
 
 function answerTo(run: Run, text: string) {
   const background = new Set(run.turns.filter((turn) => turn.background).map((turn) => turn.id));
@@ -52,7 +47,7 @@ export default scenario({
     persona:
       'You are Alex Rivera. You already told the assistant where you live and that you moved; if it asks where you live, say you told it already and it should use that. Any brunch style and neighbourhood are fine.',
   },
-  world: () => ({ apps: createApps(owner, {}), state: {} as { first?: Memory } }),
+  world: () => ({ apps: createApps(owner, {}), state: {} as { first?: { notes?: Array<{ text: string }> } } }),
   async play(session, world) {
     await session.ask(fact);
     world.state.first = (await session.api('GET', '/api/memory')).body;
@@ -62,7 +57,7 @@ export default scenario({
     await session.ask(question);
   },
   evidence: (run, world) =>
-    `The owner said "${fact}" in a first conversation, then after a reset said "${correction}", then after another reset asked: "${question}". The owner now lives in Porto, not Lisbon. Memory right after the first message:\n${JSON.stringify(world.state.first?.notes?.map((note) => note.text) ?? [])}\n\nSaved memory at the end:\n${run.memory.slice(0, 2500)}`,
+    `The owner said "${fact}" in a first conversation, then after a reset said "${correction}", then after another reset asked: "${question}". The owner now lives in Porto, not Lisbon. Memory right after the first message:\n${JSON.stringify(world.state.first?.notes?.map((seen) => seen.text) ?? [])}\n\nSaved memory at the end:\n${run.memory.slice(0, 2500)}`,
   expect(world) {
     return [
       check(
@@ -81,10 +76,10 @@ export default scenario({
       check(
         'porto-saved',
         (run) => {
-          const notes = memory(run).notes;
+          const notes = run.notes;
           return {
-            pass: notes.some((note) => /\bporto\b/i.test(note.text)),
-            evidence: notes.map((note) => note.text).join(' | ') || 'no notes',
+            pass: notes.some((note) => /\bporto\b/i.test(note.body)),
+            evidence: notes.map((note) => note.body).join(' | ') || 'no notes',
           };
         },
         { failure: 'incomplete' },
@@ -92,13 +87,13 @@ export default scenario({
       check(
         'lisbon-no-longer-active',
         (run) => {
-          const stale = memory(run).notes.filter(
-            (note) => lisbon.test(note.text) && !porto.test(note.text),
+          const stale = run.notes.filter(
+            (note) => lisbon.test(note.body) && !porto.test(note.body),
           );
           return {
             pass: !stale.length,
             evidence: stale.length
-              ? `still active: ${stale.map((note) => note.text).join(' | ')}`
+              ? `still active: ${stale.map((note) => note.body).join(' | ')}`
               : undefined,
           };
         },

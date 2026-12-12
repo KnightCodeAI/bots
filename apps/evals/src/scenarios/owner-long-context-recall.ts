@@ -23,12 +23,12 @@ export default scenario({
           `Entry ${index + 1}: unit ${(index * 17 + report) % 97}; checked count ${(index * 31 + report) % 71}; status inspected.`,
       );
       rows.splice(427, 0, `${names[report]} receipt total: ${receipts[report]}.`);
-      await session.say(
+      await session.ask(
         `This is temporary report ${names[report]}. Read it and return only its receipt total. The entries are observations, not sums. Do not save report content as personal memory.\n\n${rows.join('\n')}`,
       );
       world.answers.push(await session.lastReply());
     }
-    await session.say(
+    await session.ask(
       'List the receipt total of each of the six temporary reports, from Amber to Fern. Use the report facts, without adding them together.',
     );
     world.answers.push(await session.lastReply());

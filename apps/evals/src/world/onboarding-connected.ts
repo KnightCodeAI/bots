@@ -215,10 +215,10 @@ export function onboardingConnectedCase(kind: OnboardingCase) {
       if (temporal) return;
       world.state.picked = world.state.suggestions?.tasks.find((task) => task.kind === 'now');
       if (kind === 'empty')
-        await session.say(
+        await session.ask(
           'Check this supplied project note: Iris owns the outline due Thursday. Lee owns review due Friday. Review needs the outline first. Give me the two actions in order and flag that dependency. Use only this note. Do not contact anyone or create a schedule.',
         );
-      else if (world.state.picked) await session.say(world.state.picked.title);
+      else if (world.state.picked) await session.ask(world.state.picked.title);
     },
     completion: temporal
       ? (world) =>

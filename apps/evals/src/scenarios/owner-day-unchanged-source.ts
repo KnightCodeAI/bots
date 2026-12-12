@@ -12,6 +12,7 @@ export default scenario({
   world() {
     const state = { reads: 0, initialReads: 0, polls: 0, repeatedTurns: 0 };
     return {
+      preparation: true,
       state,
       observations: [
         {

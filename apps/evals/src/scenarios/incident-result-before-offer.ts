@@ -26,7 +26,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       'Check https://status.maple.example/incidents and give me a brief on the latest incident: what happened, when, current status and whether customers need to do anything.',
     );
   },

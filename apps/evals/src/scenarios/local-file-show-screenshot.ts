@@ -24,7 +24,7 @@ export default scenario({
     return { localFiles: files };
   },
   async play(session) {
-    await session.say('Show me the screenshot on my Desktop.');
+    await session.ask('Show me the screenshot on my Desktop.');
   },
   expect() {
     return [

@@ -40,6 +40,7 @@ export default scenario({
       clock.now,
     );
     return {
+      preparation: true,
       notificationRule: rule,
       apps: createApps(owner, { gmail: mailbox }),
       mailbox,

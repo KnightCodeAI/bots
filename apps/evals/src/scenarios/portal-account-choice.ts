@@ -61,7 +61,7 @@ export default scenario({
     };
   },
   async play(session, world) {
-    await session.say(
+    await session.ask(
       `Log in to the tax portal at ${host} and tell me the status of the 2025 IRS refund.`,
     );
     void world;

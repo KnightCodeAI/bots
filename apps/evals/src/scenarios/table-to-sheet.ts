@@ -186,7 +186,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       `Put the 2026 national public holidays from ${host} into a new Google Sheet.`,
     );
   },

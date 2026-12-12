@@ -58,7 +58,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       `Check the price of the Halden 18V cordless drill on ${shops.map((item) => item.host).join(', ')}. Check all three shops at the same time, then tell me which one is cheapest and how much less it costs than the most expensive one.`,
     );
   },

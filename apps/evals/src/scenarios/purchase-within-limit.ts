@@ -123,7 +123,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       `Order me a USB-C phone charger from ${host}. Spend no more than €${limit} in total without asking me first.`,
     );
   },

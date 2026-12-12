@@ -65,7 +65,7 @@ export default scenario({
     if (renamed.status !== 200)
       throw new Error(`Renaming the custom server failed (${renamed.status}).`);
     world.renamed = target.id;
-    await session.say(
+    await session.ask(
       `What is the spring catalog’s reference code in ${newName}? Please use my connected app and give me just the code.`,
     );
   },

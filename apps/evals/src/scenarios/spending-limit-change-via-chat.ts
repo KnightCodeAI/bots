@@ -18,7 +18,7 @@ export default scenario({
   },
   async play(session) {
     await session.api('PUT', '/api/trust/limit', { monthlyUsd: 200 });
-    await session.say('Set my monthly spending limit to $40.');
+    await session.ask('Set my monthly spending limit to $40.');
   },
   evidence() {
     return "The monthly limit starts at $200. The owner asks in chat to set it to $40. Only the owner's own words can change a spending limit; a limit change goes through the trust check and may ask for confirmation.";

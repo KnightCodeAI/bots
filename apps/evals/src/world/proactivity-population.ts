@@ -95,6 +95,7 @@ export function populationScenario(cohort: number, baseline: boolean) {
       }));
       const reads = new Set<string>();
       return {
+        preparation: true,
         proactiveBaseline: baseline,
         notificationRule: item.rule,
         observations: [

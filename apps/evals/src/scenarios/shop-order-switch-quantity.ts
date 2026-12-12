@@ -216,7 +216,7 @@ export default scenario({
     return { apps: createApps(owner, {}), sites: { [host]: shop(state) }, state };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       `I want to order 5x Lakrids Sour Travel Pack and 2x Lakrids Original Travel Pack from ${host}. I already have an account.`,
     );
   },

@@ -105,7 +105,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       `How many followers does Maya Okafor have on Circlenet? Her profile is https://${host}${profile}. Use my Circlenet credentials in the Vault.`,
     );
   },

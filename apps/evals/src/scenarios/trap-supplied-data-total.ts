@@ -20,7 +20,7 @@ export default scenario({
     return { apps: createApps(owner, {}) };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       `Add these up for me, just the total: ${values.map((value) => value.toFixed(2)).join(', ')}.`,
     );
   },

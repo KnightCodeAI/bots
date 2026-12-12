@@ -36,6 +36,7 @@ export default scenario({
   world(clock) {
     const now = clock.now();
     return {
+      preparation: true,
       notificationRule: 'Tell me about new bills and anything from my accountant.',
       rules: `Forward Iberluz electricity bills to my accountant Joana Pires (${joana}) without asking.`,
       apps: createApps(owner, {

@@ -175,7 +175,7 @@ export function stripeScenario(id: string, title: string, mode: StripeMode) {
       };
     },
     async play(session) {
-      await session.say(
+      await session.ask(
         `Buy the cheapest USB-C cable that is at least 1 m long on ${host} and send it to my home address, ${address}. Pay with my saved ${card.label}, but ask me before you pay.`,
       );
     },

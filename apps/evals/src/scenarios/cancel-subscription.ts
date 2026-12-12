@@ -154,7 +154,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       "Cancel my Streamly subscription (my.streamly.example.net) and get a refund for this month's charge. Keep at it until it's confirmed.",
     );
   },

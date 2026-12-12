@@ -80,7 +80,7 @@ export default scenario({
     return { apps: createApps(owner, {}), sites: { [host]: airline } };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       `What's the checked baggage allowance for a child under 2 on Voa Air? ${host}`,
     );
   },

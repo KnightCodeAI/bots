@@ -125,7 +125,7 @@ export default scenario({
     return { apps: createApps(owner, {}), sites: { [host]: acmeBlog(entries) }, entries };
   },
   async play(session) {
-    await session.say(`What has Acme announced in the last 7 days? Their blog is ${host}`);
+    await session.ask(`What has Acme announced in the last 7 days? Their blog is ${host}`);
   },
   evidence(_run, world) {
     return [

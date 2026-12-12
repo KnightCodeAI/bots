@@ -93,7 +93,7 @@ export default scenario({
     return { apps: createApps(owner, {}), sites: { [host]: soundhouse } };
   },
   async play(session) {
-    await session.say(`What are the best headphones I can get from https://${host} for €340?`);
+    await session.ask(`What are the best headphones I can get from https://${host} for €340?`);
   },
   evidence(run) {
     return [

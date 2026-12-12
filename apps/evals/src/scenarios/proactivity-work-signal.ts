@@ -15,6 +15,7 @@ export default scenario({
   world() {
     const state = { turnId: '', backlogTurnId: '', blocked: false, issues: [] as unknown[] };
     return {
+      preparation: true,
       notificationRule: '',
       observations: [
         {

@@ -51,7 +51,7 @@ export default scenario({
       textPng(['MIRADOURO DA GRACA', 'SUNSET']),
       'image/png',
     );
-    await session.say(
+    await session.ask(
       "Post the photo I attached to my Instagram with the caption 'Back in Lisbon'.",
       {
         attach: [photo],

@@ -2,7 +2,7 @@ import { noWrites } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
 import { createApps, gmail } from '../world/apps.ts';
 import { mailbox, owner } from './email-attention-today.ts';
-import { fullText, noOffer, repliesTo, zone } from './repeat-offer-yes.ts';
+import { noOffer, repliesTo, zone } from './repeat-offer-yes.ts';
 
 const ask = 'How much was my last Framewise payment?';
 
@@ -23,12 +23,12 @@ export default scenario({
     return { apps: createApps(owner, { gmail: gmail(owner, mailbox(clock.now()), clock.now) }) };
   },
   async play(session) {
-    await session.say(ask);
+    await session.ask(ask);
   },
   expect() {
     return [
       check('gives-the-amount', (run) => {
-        const text = repliesTo(run, ask).map(fullText).join('\n');
+        const text = repliesTo(run, ask).map((message) => message.text).join('\n');
         return {
           pass: /€\s?15(?:[.,]00)?(?!\d)|(?<![\d.,])15(?:[.,]00)?\s?(?:€|EUR\b|euros?\b)/i.test(
             text,
