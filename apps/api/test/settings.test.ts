@@ -234,4 +234,18 @@ describe.skipIf(!testServerUrl)("settings", () => {
 		expect(tooMany.status).toBe(400);
 		expect((await json<Bot>(await client.patch(`/api/bots/${bot.id}`, { starters: [] }))).starters).toBeUndefined();
 	});
+
+	it("starts a new bot's history at its first instructions, and adds a version only when they change", async () => {
+		const { client } = await accountWithBot(front, "Scout");
+		const bot = await json<Bot>(await client.post("/api/bots", { name: "Planner", instructions: "Be brief." }));
+		const versions = async () =>
+			(await json<{ versions: { version: number; text: string }[] }>(await client.get(`/api/bots/${bot.id}/instructions`))).versions.map((v) => [v.version, v.text]);
+		expect(await versions()).toEqual([[1, "Be brief."]]);
+		await json(await client.patch(`/api/bots/${bot.id}`, { purpose: "Plans trips" }));
+		expect(await versions()).toEqual([[1, "Be brief."]]);
+		await json(await client.patch(`/api/bots/${bot.id}`, { instructions: "Be very brief." }));
+		expect(await versions()).toEqual([[1, "Be brief."], [2, "Be very brief."]]);
+		const settings = await harness.database.query<{ version: number; value: { instructions: string } }>("SELECT version, value FROM bot_settings_history WHERE bot_id = $1 ORDER BY version", [bot.id]);
+		expect(settings.rows.map((row) => row.value.instructions)).toEqual(["Be brief.", "Be brief."]);
+	});
 });
