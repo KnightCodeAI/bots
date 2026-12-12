@@ -58,6 +58,7 @@ interface Call {
 	accountId: string;
 	socket: LiveSocket | null;
 	heard: Heard[];
+	spoke: number[];
 	turnOver: boolean;
 	waiting: { id: string; offsetMs?: number } | null;
 	activeDelegation: string | null;
@@ -134,6 +135,7 @@ export class LiveCalls {
 			accountId: input.accountId,
 			socket: null,
 			heard: [],
+			spoke: [],
 			turnOver: false,
 			waiting: null,
 			activeDelegation: null,
@@ -188,20 +190,15 @@ export class LiveCalls {
 					...(typeof event.end_ms === "number" ? { endMs: event.end_ms } : {}),
 				};
 				call.lastActivityAt = this.#now();
-				if (call.waiting) {
-					call.heard.push(piece);
-					if (heardPast(piece, call.waiting.offsetMs)) this.#settle(call);
-					return;
-				}
-				if (call.turnOver) {
-					call.heard = [];
-					call.turnOver = false;
-				}
+				if (call.turnOver && piece.startMs === undefined) call.heard = [];
+				call.turnOver = false;
 				call.heard.push(piece);
+				if (call.waiting && heardPast(piece, call.waiting.offsetMs)) this.#settle(call);
 				return;
 			}
 			case "session.output_transcript.delta":
 				if (call.heard.length) call.turnOver = true;
+				if (typeof event.start_ms === "number") call.spoke.push(event.start_ms);
 				call.lastActivityAt = this.#now();
 				return;
 			case "session.delegation.created": {
@@ -227,10 +224,19 @@ export class LiveCalls {
 		const waiting = call.waiting;
 		if (!waiting) return;
 		call.waiting = null;
-		const offset = waiting.offsetMs;
-		const later = (piece: Heard) => offset !== undefined && piece.startMs !== undefined && piece.startMs >= offset;
-		const said = call.heard.filter((piece) => !later(piece));
+		const offset = waiting.offsetMs ?? Infinity;
+		const later = (piece: Heard) => piece.startMs !== undefined && piece.startMs >= offset;
+		const turn = call.heard.filter((piece) => !later(piece));
+		const replies = call.spoke.filter(
+			(at) =>
+				at < offset &&
+				turn.some((piece) => piece.endMs !== undefined && piece.endMs <= at) &&
+				turn.some((piece) => piece.startMs !== undefined && piece.startMs >= at),
+		);
+		const from = Math.max(-Infinity, ...replies);
+		const said = turn.filter((piece) => piece.startMs === undefined || piece.startMs >= from);
 		call.heard = call.heard.filter(later);
+		call.spoke = call.spoke.filter((at) => at >= offset);
 		call.turnOver = false;
 		void this.#delegate(
 			call,

@@ -160,3 +160,50 @@ it("hands a waiting delegation its words when the next delegation arrives first"
 	await vi.advanceTimersByTimeAsync(DELEGATION_FALLBACK_MS + 10);
 	expect(asked).toEqual(["Add milk. Hang on,"]);
 });
+
+const voice = (delta: string, start_ms: number, end_ms: number) => ({
+	type: "session.output_transcript.delta",
+	delta,
+	start_ms,
+	end_ms,
+});
+
+it("leaves out words the voice already answered, even when the delegated words arrive after the delegation", async () => {
+	const { asked, replay } = await recordedCall();
+	replay([
+		words("How are you?", 500, 900),
+		voice("Great, thanks!", 1000, 1400),
+		delegation("item_1", 2100),
+		words(" Add milk.", 1500, 1900),
+	]);
+	await vi.advanceTimersByTimeAsync(DELEGATION_FALLBACK_MS + 10);
+	expect(asked).toEqual(["Add milk."]);
+});
+
+it("does the same without timing fields, by the order the events arrive in", async () => {
+	const { asked, replay } = await recordedCall();
+	replay([
+		{ type: "session.input_transcript.delta", delta: "How are you?" },
+		{ type: "session.output_transcript.delta", delta: "Great, thanks!" },
+		{ type: "session.delegation.created", delegation: { id: "item_1", target: "client" } },
+		{ type: "session.input_transcript.delta", delta: "Add milk." },
+	]);
+	await vi.advanceTimersByTimeAsync(DELEGATION_FALLBACK_MS + 10);
+	expect(asked).toEqual(["Add milk."]);
+});
+
+it("keeps the words said after a delegation for the next one while the voice talks about the first", async () => {
+	const { asked, replay } = await recordedCall();
+	replay([words("Add milk.", 1000, 1900), delegation("item_1", 2100), words(" Oh, and eggs.", 2300, 2800)]);
+	replay([voice("On it.", 2200, 2700), words(" And bread.", 2900, 3300), delegation("item_2", 3400)]);
+	await vi.advanceTimersByTimeAsync(DELEGATION_FALLBACK_MS + 10);
+	expect(asked).toEqual(["Add milk.", "Oh, and eggs. And bread."]);
+});
+
+it("keeps the delegated words when the voice acknowledges them before or after it delegates", async () => {
+	const { asked, replay } = await recordedCall();
+	replay([words("Add milk", 1000, 1400), voice("Sure.", 1500, 1800), delegation("item_1", 2100)]);
+	replay([voice(" On it.", 2150, 2400), words(" to my list.", 1400, 1900)]);
+	await vi.advanceTimersByTimeAsync(DELEGATION_FALLBACK_MS + 10);
+	expect(asked).toEqual(["Add milk to my list."]);
+});

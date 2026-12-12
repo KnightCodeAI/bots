@@ -1,7 +1,7 @@
 # 0232. A live call's delegation takes the words before its point on the session timeline
 
 - Status: accepted
-- Code: `packages/adapters/src/voice/live-calls.ts` (`LiveCalls#onSideband`, `#settle`, `heardPast`,
+- Code: `packages/adapters/src/voice/live-calls.ts` (`LiveCalls#onSideband`, `#settle`, `heardPast`, `Call.spoke`,
   `DELEGATION_FALLBACK_MS`)
 
 ## Context
@@ -19,6 +19,12 @@ delegated before the eggs were said.
 
 - A delegation waits until a fragment ending after its `offset_ms` arrives, which proves every earlier fragment is in;
   it is then sent with the fragments that start before its offset. Fragments from the offset on start the next turn.
+- A voice reply that starts after some of those words ended and before others began separates turns: the words
+  before it were answered by the voice and are left out. Example: "How are you?" ends at 900 ms, the voice answers
+  at 1000 ms, "Add milk." starts at 1500 ms; only "Add milk." is sent, even when its fragment arrives after the
+  delegation. Speech of the voice that overlaps the owner's or follows the delegation splits nothing.
+- Without timing fields, turns are split by arrival order as before: an owner's fragment arriving after the voice
+  spoke starts a new turn.
 - A delegation still waiting when the next one arrives is sent first, with what has been heard.
 - `DELEGATION_FALLBACK_MS` sends the delegation with what has been heard when no later fragment comes, the usual case
   when the owner stops talking and waits, and when an event has no timing fields.
