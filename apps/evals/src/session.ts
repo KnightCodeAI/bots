@@ -69,6 +69,7 @@ export interface Session {
 
 const QUIET_MS = 2_500;
 const POLL_MS = 500;
+const RESUME_LIMIT_MS = 180_000;
 
 export async function openSession(
 	stack: Stack,
@@ -146,9 +147,15 @@ export async function openSession(
 	}
 
 	const typedCodes = new Set<string>();
-	const resumed = async () => {
-		const started = Date.now();
-		while (Date.now() - started < 15_000 && !held?.view.running) await sleep(100);
+	const resumed = async (requestId: string) => {
+		for (const started = Date.now(); Date.now() - started < RESUME_LIMIT_MS; await sleep(250)) {
+			const { rows } = await stack.query<{ status: string }>(
+				"SELECT status FROM durable_submissions WHERE request_id = $1",
+				[JSON.stringify(requestId)],
+			);
+			if (rows[0] && rows[0].status !== "queued") return;
+		}
+		throw new Error(`The bot did not take up ${requestId} within ${RESUME_LIMIT_MS / 60_000} minutes.`);
 	};
 	const pageWait = () => sleep(1_500);
 	const freshCode = (text: string) => {
@@ -199,7 +206,7 @@ export async function openSession(
 		});
 		if (answered.status >= 400) throw new Error(`The secret request was not answered (${answered.status}).`);
 		interactions.push({ kind: "secret", requestKind, text, at: Date.now() });
-		await resumed();
+		await resumed(`secret:${entry.id}`);
 		return true;
 	}
 
@@ -211,7 +218,7 @@ export async function openSession(
 		if (entered) {
 			send({ type: "answer", entryId: entry.id, requestId: `answer-${entry.id}`, value: "done" });
 			interactions.push({ kind: "handoff", text: reason, entered, answer: "done", reply: "done", at });
-			await resumed();
+			await resumed(`card:${entry.id}`);
 			return true;
 		}
 		send({ type: "answer", entryId: entry.id, requestId: `answer-${entry.id}`, value: "skip" });
