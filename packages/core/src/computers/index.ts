@@ -13,10 +13,10 @@ export {
 	computerTools,
 	type DesktopRequest,
 	type DesktopResult,
-	loginSite,
 	originMatches,
 	outputText,
 	type SavedLogin,
+	type SiteOf,
 	signInNote,
 } from "./browser-tools.ts";
 export { browserStepLabel, desktopStepLabel } from "./screen-step.ts";

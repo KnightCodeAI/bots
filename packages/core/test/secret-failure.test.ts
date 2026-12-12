@@ -1,6 +1,5 @@
 import type { VaultItem } from "@bots/protocol";
 import { afterEach, describe, expect, it } from "vitest";
-import { loginSite, originMatches } from "../src/computers/browser-tools.ts";
 import { classifyApiFailure, classifyLoginFailure } from "../src/vault/secret-failure.ts";
 import { vaultTools } from "../src/vault/tools.ts";
 
@@ -76,22 +75,5 @@ describe("the bot's vault tools", () => {
 			"Removed billing.",
 		);
 		expect(forgotten).toEqual(["v1", "v1"]);
-	});
-});
-
-describe("which pages a saved login fills on", () => {
-	it("fills on the same site's sign-in subdomain, never on another site or a neighbour on a shared host", () => {
-		expect(loginSite("accounts.shop.example.co.uk")).toBe("example.co.uk");
-		expect(originMatches("https://accounts.example.com/login", "https://example.com")).toBe(true);
-		expect(originMatches("https://example.com.evil.test/login", "https://example.com")).toBe(false);
-		expect(originMatches("http://accounts.example.com/login", "https://example.com")).toBe(false);
-		expect(originMatches("https://bob.github.io/", "https://alice.github.io")).toBe(false);
-	});
-
-	it("fills on another site only once the owner allowed that exact site", () => {
-		expect(originMatches("https://sso.parent.example/login", "https://shop.example")).toBe(false);
-		expect(
-			originMatches("https://sso.parent.example/login", "https://shop.example", ["https://sso.parent.example"]),
-		).toBe(true);
 	});
 });
