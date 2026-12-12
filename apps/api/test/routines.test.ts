@@ -56,7 +56,7 @@ describe.skipIf(!testServerUrl)("routines", () => {
 	};
 	const answering = (bot: string, replies: (string | { tool: string; args: Record<string, unknown>; delayMs?: number })[]) =>
 		harness.models.script({ forBot: { [bot]: replies } });
-	const create = async (client: Browser, botId: string, fields: Omit<Routine, "id" | "botId" | "active" | "updatedAt"> & { active?: boolean }) =>
+	const create = async (client: Browser, botId: string, fields: Omit<Routine, "id" | "botId" | "active" | "updatedAt" | "color"> & { active?: boolean; color?: Routine["color"] }) =>
 		(await (await client.post("/api/routines", { botId, active: true, ...fields })).json()) as Routine;
 	const runsOf = async (client: Browser, routineId: string) => ((await (await client.post("/api/runs", { routineId })).json()) as { runs: Run[] }).runs;
 	const mailTo = (address: string, body: string, authenticated = true) =>

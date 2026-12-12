@@ -115,7 +115,7 @@ export const RoutineSchema = Type.Object({
 	grant: GrantSchema,
 	active: Type.Boolean(),
 	/** Its colour on the calendar; a new routine takes the account's least-used one (freeRoutineColor). */
-	color: Opt(RoutineColorSchema),
+	color: RoutineColorSchema,
 	model: Opt(ModelRefSchema),
 	/** Kept from an import: the trigger descriptions the recipe had no field for. */
 	note: Opt(Type.String()),
