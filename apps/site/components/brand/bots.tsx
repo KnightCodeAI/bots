@@ -1,0 +1,58 @@
+"use client";
+
+import { type AvatarState, BotAvatarView } from "@bots/ui/avatar";
+import { avatarColors } from "@bots/ui/tokens";
+import { BOTS, bubbleOf, inkOf, type SiteBot } from "@/components/brand/crew";
+
+export { BOTS, bubbleOf, inkOf, type SiteBot };
+
+
+export function Face({
+  bot,
+  size,
+  state,
+  outline,
+  className,
+}: {
+  bot: SiteBot;
+  size: number;
+  state?: AvatarState;
+  outline?: boolean;
+  className?: string;
+}) {
+  return (
+    <span className={className} style={{ position: "relative", display: "inline-block", lineHeight: 0 }}>
+      <BotAvatarView shape={bot.shape} color={bot.color} ink={inkOf(bot)} size={size} state={state} hasOutline={outline} />
+      {bot.manager && (
+        <svg
+          viewBox="0 0 24 24"
+          aria-hidden
+          style={{
+            position: "absolute",
+            right: -size * 0.06,
+            bottom: -size * 0.06,
+            width: Math.max(10, size * 0.32),
+            height: Math.max(10, size * 0.32),
+            padding: Math.max(1, size * 0.03),
+            borderRadius: "50%",
+            background: avatarColors.light.yellow,
+            boxShadow: "0 0 0 2px #fcfcfc",
+            color: "#fff",
+          }}
+        >
+          <path
+            d="M12 5.13L14.23 9.65L19.23 10.38L15.61 13.9L16.47 18.87L12 16.53L7.53 18.87L8.39 13.9L4.77 10.38L9.77 9.65Z"
+            fill="currentColor"
+            stroke="currentColor"
+            strokeWidth={1.25}
+            strokeLinejoin="round"
+          />
+        </svg>
+      )}
+    </span>
+  );
+}
+
+export function GoferMark({ size, className }: { size: number; className?: string }) {
+  return <Face bot={BOTS.gofer} size={size} className={className} />;
+}

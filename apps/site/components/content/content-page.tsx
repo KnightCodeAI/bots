@@ -1,0 +1,37 @@
+import type { ReactNode } from "react";
+
+const formatDate = (iso: string) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
+export function ContentPage({
+  heading,
+  lede,
+  updated,
+  centered,
+  children,
+}: {
+  heading: string;
+  lede?: ReactNode;
+  updated?: string;
+  centered?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <main className="px-4 pt-10 pb-28 sm:px-8 sm:pt-20">
+      <article className="mx-auto max-w-6xl">
+        <h1 className={`display max-w-4xl text-[clamp(2.4rem,6vw,4.25rem)] leading-[1.02] text-balance text-ink ${centered ? "mx-auto text-center" : ""}`}>{heading}</h1>
+        {lede && <p className={`mt-5 max-w-2xl text-lg leading-relaxed text-pretty text-ink-soft ${centered ? "mx-auto text-center" : ""}`}>{lede}</p>}
+        {updated && (
+          <p className={`mt-4 text-sm text-ink-mute ${centered ? "text-center" : ""}`}>
+            Last updated <time dateTime={updated}>{formatDate(updated)}</time>
+          </p>
+        )}
+        <div className="mt-12">{children}</div>
+      </article>
+    </main>
+  );
+}
+
+export function Prose({ children }: { children: ReactNode }) {
+  return <div className="prose">{children}</div>;
+}
