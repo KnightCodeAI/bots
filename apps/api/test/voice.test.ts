@@ -88,9 +88,11 @@ describe.skipIf(!testServerUrl)("voice", () => {
 		expect(heard.at(-1)).toMatchObject({ file: "Voice.ogg", type: "audio/ogg" });
 
 		const reply = "**Done.** See [the booking](https://x.example/b).\n\n```ts\nconst a = 1;\n```";
-		const audio = (await (await client.post("/api/voice/speak", { text: reply, voice: "nova" })).json()) as { audio?: string };
+		const audio = (await (await client.post("/api/voice/speak", { text: reply, voice: "nova", provider: "openai" })).json()) as { audio?: string };
 		expect(Buffer.from(audio.audio!, "base64").toString()).toBe("ID3 fake mp3");
 		expect(spoken.at(-1)).toEqual({ auth: "Bearer sk-test-voice", input: "Done. See the booking. (a TypeScript code block)", voice: "nova" });
+		await client.post("/api/voice/speak", { text: "Hi", voice: "nova" });
+		expect(spoken.at(-1)).toMatchObject({ input: "Hi", voice: "marin" });
 		const before = spoken.length;
 		expect(await (await client.post("/api/voice/speak", { text: "👍" })).json()).toEqual({});
 		expect(spoken.length).toBe(before);
