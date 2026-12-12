@@ -1,4 +1,11 @@
-import { isTeamFile, parseRecipe, parseTeamFile, type Recipe, type TeamFile } from "@bots/protocol";
+import {
+	type DroppedSkillFile,
+	isTeamFile,
+	parseRecipe,
+	parseTeamFile,
+	type Recipe,
+	type TeamFile,
+} from "@bots/protocol";
 import { Check, Copy, FileUp, FolderUp } from "../../primitives/icons/index.ts";
 import { type ReactNode, useRef, useState } from "react";
 import { Button } from "../../primitives/Button.tsx";
@@ -139,6 +146,8 @@ export function ImportAgent({ tabs, onCancel }: { tabs: ReactNode; onCancel: () 
 			store.reload(BOTS);
 			if (added.unmatchedPlugins.length)
 				toast({ text: "Not in the catalog yet", detail: added.unmatchedPlugins.join(", "), tone: "warning" });
+			if (added.droppedFiles.length)
+				toast({ text: "Some skill files were left out", detail: droppedDetail(added.droppedFiles), tone: "warning" });
 			const group = added.groups[0];
 			if (group) navigate({ name: "group", groupId: group.id });
 			else if (added.bots[0]) navigate({ name: "bot", botId: added.bots[0].id, pane: "closed" });
@@ -152,7 +161,7 @@ export function ImportAgent({ tabs, onCancel }: { tabs: ReactNode; onCancel: () 
 		if (!recipe || !selection) return;
 		setBusy(true);
 		try {
-			const { bot, unmatchedPlugins } = await store.api.importRecipe({
+			const { bot, unmatchedPlugins, droppedFiles } = await store.api.importRecipe({
 				recipe: cleanRecipe(recipe, selection),
 				origin: own ? "self" : "other",
 				memory: selection.memory,
@@ -165,6 +174,8 @@ export function ImportAgent({ tabs, onCancel }: { tabs: ReactNode; onCancel: () 
 			store.reload(BOTS);
 			if (unmatchedPlugins.length)
 				toast({ text: "Not in the catalog yet", detail: unmatchedPlugins.join(", "), tone: "warning" });
+			if (droppedFiles.length)
+				toast({ text: "Some skill files were left out", detail: droppedDetail(droppedFiles), tone: "warning" });
 			navigate({ name: "bot", botId: bot.id, pane: "closed" });
 		} catch (cause) {
 			setProblem(describeError(cause));
@@ -272,3 +283,8 @@ export function ImportAgent({ tabs, onCancel }: { tabs: ReactNode; onCancel: () 
 		</>
 	);
 }
+
+const droppedDetail = (files: readonly DroppedSkillFile[]) =>
+	files
+		.map((file) => `${file.skill}: ${file.reason.includes(file.path) ? "" : `${file.path}: `}${file.reason}`)
+		.join(" ");

@@ -20,6 +20,8 @@ export {
 } from "./github-import.ts";
 export {
 	checkUploads,
+	type DroppedFile,
+	keepableUploads,
 	SKILL_REVISIONS_KEPT,
 	SkillError,
 	type SkillInput,

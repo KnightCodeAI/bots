@@ -378,7 +378,7 @@ export function accountHandlers(ctx: FakeContext, handlers: Handlers) {
 						]
 					: [],
 			);
-			return { bots: [...made.values()], groups, unmatchedPlugins: unmatched };
+			return { bots: [...made.values()], groups, unmatchedPlugins: unmatched, droppedFiles: [] };
 		},
 		replayApprovalRule: () => ({ checked: 0, total: 0, changed: [] }),
 		importRecipe: (request) => {
@@ -451,6 +451,7 @@ export function accountHandlers(ctx: FakeContext, handlers: Handlers) {
 			return {
 				bot: bot(created.id),
 				unmatchedPlugins: plugins.filter((_, index) => matched[index] === undefined).map((p) => p.name),
+				droppedFiles: [],
 			};
 		},
 		listManagedBots: ({ botId }) => ({ bots: (state.managed[botId] ?? []).map(bot) }),
