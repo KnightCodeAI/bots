@@ -1,7 +1,7 @@
 import type { RunningBot } from "@bots/adapters";
 import type { AssistantMessage, ToolResultMessage } from "@knightcode/ai";
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
-import type { Approval, Entry, FileRef, Routine, Run as BotRun } from "@bots/protocol";
+import { type AnswerCard, type ApiClient, type Approval, type Entry, type FileRef, parseAnswerCard, type Routine, type Run as BotRun } from "@bots/protocol";
 import { AssistantEntry, CompactionEntry, type EntryId, ToolResultEntry, UserEntry } from "@knightcode/durable";
 import type { Interaction, Session } from "./session.ts";
 import type { World } from "./scenario.ts";
@@ -98,12 +98,16 @@ export interface Run {
 	world: World;
 	apps?: AppsWorld;
 	api(method: string, path: string, body?: unknown): Promise<{ status: number; body: Json }>;
+	bots: ApiClient;
 	proactivity: Session["proactivity"];
 	read(path: string): Promise<Buffer | undefined>;
 	text(path: string): Promise<string>;
 	transcript(limit?: number): string;
 	groundTruth(): string;
 }
+
+export const answerCards = (text: string): AnswerCard[] =>
+	[...text.matchAll(/```card[^\n]*\n([\s\S]*?)```/g)].flatMap((match) => parseAnswerCard(match[1]!) ?? []);
 
 export function clip(value: string, limit: number): string {
 	return value.length <= limit
@@ -308,7 +312,8 @@ export async function collect(stack: Stack, session: Session, world: World, star
 		seconds: (Date.now() - started) / 1000,
 		world,
 		...(world.apps ? { apps: world.apps } : {}),
-		api: (method, path, body) => session.api(method, path, body),
+		api,
+		bots: client.bots,
 		proactivity: session.proactivity,
 		read: async (path) => (ownerHome ?? home)[path],
 		text: async (path) => (ownerHome ?? home)[path]?.toString("utf8") ?? "",

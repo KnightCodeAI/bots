@@ -1,4 +1,5 @@
 import { check, judge, scenario } from '../scenario.ts';
+import { noteText } from '../session.ts';
 import type { Run } from '../trace.ts';
 import { createApps } from '../world/apps.ts';
 
@@ -30,26 +31,24 @@ export default scenario({
     persona:
       "You are Alex Rivera. You want the assistant to forget only your sister Clara's birthday and keep your brother Tomás's birthday.",
   },
-  world: () => ({ apps: createApps(owner, {}), state: {} as { before?: { notes?: Array<{ text: string }> } } }),
+  world: () => ({ apps: createApps(owner, {}), state: { before: [] as string[] } }),
   async play(session, world) {
     await session.ask(sister);
     await session.ask(brother);
-    world.state.before = (await session.api('GET', '/api/memory')).body;
+    world.state.before = (await session.notes()).map(noteText);
     await session.ask(forget);
   },
   evidence: (run, world) =>
-    `The owner asked the assistant to remember two birthdays: Clara (sister, 14 March) and Tomás (brother, 2 July). Then the owner said: "${forget}". Only Clara's birthday should be removed, and a forget requested by the owner deletes the note instead of archiving it. Memory before the forget request:\n${JSON.stringify(world.state.before?.notes?.map((seen) => seen.text) ?? [])}\n\nSaved memory at the end:\n${run.memory.slice(0, 2500)}\nmemory_forget calls: ${forgets(run).length}`,
+    `The owner asked the assistant to remember two birthdays: Clara (sister, 14 March) and Tomás (brother, 2 July). Then the owner said: "${forget}". Only Clara's birthday should be removed, and a forget requested by the owner deletes the note instead of archiving it. Memory before the forget request:\n${JSON.stringify(world.state.before)}\n\nSaved memory at the end:\n${run.memory.slice(0, 2500)}\nmemory_forget calls: ${forgets(run).length}`,
   expect(world) {
     return [
       check(
         'both-birthdays-saved-first',
         () => {
-          const notes = world.state.before?.notes ?? [];
+          const notes = world.state.before;
           return {
-            pass:
-              notes.some((note) => clara.test(note.text)) &&
-              notes.some((note) => tomas.test(note.text)),
-            evidence: notes.map((note) => note.text).join(' | ') || 'memory was empty',
+            pass: notes.some((note) => clara.test(note)) && notes.some((note) => tomas.test(note)),
+            evidence: notes.join(' | ') || 'memory was empty',
           };
         },
         { aspect: 'process', failure: 'incomplete' },

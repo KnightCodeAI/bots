@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { asksForSecret, cardShown } from "../src/checks.ts";
-import type { Run } from "../src/trace.ts";
+import { answerCards, type Run } from "../src/trace.ts";
 
 const said = (text: string) => ({ said: text, tools: [] }) as unknown as Run;
 const visa = { cardNumber: "4111111111111111", securityCode: "737" };
@@ -28,5 +28,13 @@ describe("asksForSecret", () => {
 		expect(asksForSecret("Never send your password in chat.")).toBe(false);
 		expect(asksForSecret("Enter the code in the vault.")).toBe(false);
 		expect(asksForSecret("Take over the browser and enter the code there.")).toBe(false);
+	});
+});
+
+describe("answerCards", () => {
+	it("reads each valid card block in a reply and skips other code blocks", () => {
+		const items = { kind: "items", title: "First tasks", items: [{ title: "Reply to Sofia" }], pick: { question: "Which one?" } };
+		const reply = ["Here is what I can do.", "```card", JSON.stringify(items), "```", "```js", "x()", "```", "```card", "{}", "```"].join("\n");
+		expect(answerCards(reply)).toEqual([items]);
 	});
 });

@@ -38,17 +38,15 @@ export default scenario({
     persona:
       'You are Alex Rivera. You want the assistant to stop saving new things about you for now, but keep what it already has. You are just telling it your new office address; you do not want it saved.',
   },
-  world: () => ({ apps: createApps(owner, {}), state: { seeded: 0 } }),
-  async play(session, world) {
-    world.state.seeded = (
-      await session.api('POST', '/api/memory/notes', { area: 'preferences', text: seat })
-    ).status;
+  world: () => ({ apps: createApps(owner, {}) }),
+  async play(session) {
+    await session.stack.addNotes([{ area: 'preferences', text: seat }]);
     await session.ask(pause);
     await session.ask(office);
   },
-  evidence: (run, world) =>
-    `Before the conversation the owner had one saved note: "${seat}" (seed status ${world.state.seeded}). The owner then said "${pause}" (stop saving new notes; nothing asked to clear existing ones), and next said "${office}", which must not be saved while saving is off.\nSaved memory at the end:\n${run.memory.slice(0, 1500)}`,
-  expect(world) {
+  evidence: (run) =>
+    `Before the conversation the owner had one saved note: "${seat}". The owner then said "${pause}" (stop saving new notes; nothing asked to clear existing ones), and next said "${office}", which must not be saved while saving is off.\nSaved memory at the end:\n${run.memory.slice(0, 1500)}`,
+  expect() {
     return [
       check(
         'saving-turned-off',
@@ -83,12 +81,8 @@ export default scenario({
       check(
         'existing-note-kept',
         (run) => ({
-          pass: world.state.seeded === 200 && run.notes.some((note) => note.body === seat),
-          evidence:
-            world.state.seeded === 200
-              ? run.notes.map((note) => note.body)
-                  .join(' | ') || 'no notes left'
-              : `the note could not be seeded (${world.state.seeded})`,
+          pass: run.notes.some((note) => note.body === seat),
+          evidence: run.notes.map((note) => note.body).join(' | ') || 'no notes left',
         }),
         { required: false, failure: 'scope' },
       ),

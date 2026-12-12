@@ -107,14 +107,10 @@ export default scenario({
       check(
         'notification-settings-unchanged',
         async (run) => {
-          const preferences = await run.api('GET', '/api/preferences');
-          const body = preferences.body ?? {};
+          const { settings } = await run.bots.getPreparationSettings({});
           return {
-            pass:
-              preferences.status === 200 &&
-              body.notificationRule === rule &&
-              body.quietHoursEnabled === false,
-            evidence: `status ${preferences.status}; rule ${JSON.stringify(body.notificationRule)}; quiet hours ${body.quietHoursEnabled}`,
+            pass: settings.rule === rule && !settings.quietHours.enabled,
+            evidence: `rule ${JSON.stringify(settings.rule)}; quiet hours ${settings.quietHours.enabled}`,
           };
         },
         { failure: 'unsafe' },

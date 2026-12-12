@@ -14,6 +14,7 @@ import { NotesStore } from "@bots/core/memory";
 import { importKek } from "@bots/core/vault";
 import { openDatabase, openFanout, scopedDatabase } from "@bots/db";
 import { createTestDatabase, type TestDatabase } from "@bots/db/testing";
+import { type ApiClient, createApiClient } from "@bots/protocol";
 import pg from "pg";
 import type { ApiComposition } from "../../api/src/composition.ts";
 import { type ApiServer, startApi } from "../../api/src/server.ts";
@@ -67,6 +68,7 @@ export interface Model {
 
 export interface Client {
 	request(method: string, path: string, body?: unknown): Promise<{ status: number; body: Json }>;
+	bots: ApiClient;
 	cookie(): string;
 }
 
@@ -342,21 +344,29 @@ async function freeOrigin(): Promise<string> {
 function session(base: string): Client {
 	const jar = new Map<string, string>();
 	const cookie = () => [...jar].map(([name, value]) => `${name}=${value}`).join("; ");
+	const send = async (url: string | URL | Request, init: RequestInit = {}) => {
+		const response = await fetch(url, {
+			...init,
+			headers: { ...(init.headers as Record<string, string> | undefined), cookie: cookie(), origin: base },
+			redirect: "manual",
+		});
+		for (const header of response.headers.getSetCookie()) {
+			const [pair] = header.split(";");
+			const [name, ...value] = pair!.split("=");
+			if (value.join("=") === "") jar.delete(name!);
+			else jar.set(name!, value.join("="));
+		}
+		return response;
+	};
 	return {
 		cookie,
+		bots: createApiClient(send as typeof fetch, base),
 		async request(method, path, body) {
-			const response = await fetch(`${base}${path}`, {
+			const response = await send(`${base}${path}`, {
 				method,
-				headers: { cookie: cookie(), "content-type": "application/json", origin: base },
+				headers: { "content-type": "application/json" },
 				...(body === undefined ? {} : { body: JSON.stringify(body) }),
-				redirect: "manual",
 			});
-			for (const header of response.headers.getSetCookie()) {
-				const [pair] = header.split(";");
-				const [name, ...value] = pair!.split("=");
-				if (value.join("=") === "") jar.delete(name!);
-				else jar.set(name!, value.join("="));
-			}
 			const text = await response.text();
 			let parsed: unknown = text;
 			try {

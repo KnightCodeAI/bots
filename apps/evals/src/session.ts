@@ -2,7 +2,7 @@ import { applyImmutable, type Op } from "@knightcode/chord/delta";
 import { botNudges, fireDue, nudgeAppEvent, runNudges } from "@bots/adapters";
 import { setRoutineClock } from "@bots/core/routines";
 import type { ObservationProvider } from "@bots/core/nudges";
-import type { Approval, ConversationView, Entry, PreparedWork, Routine, SourceCoverage } from "@bots/protocol";
+import type { ApiClient, Approval, ConversationView, Entry, Note, PreparedWork, Routine, SourceCoverage } from "@bots/protocol";
 import type { Simulator } from "./judge.ts";
 import type { UserScript } from "./scenario.ts";
 import type { Stack } from "./stack.ts";
@@ -21,16 +21,9 @@ export interface Interaction {
 
 export type ProactivityView = { issues: PreparedWork[]; coverage: SourceCoverage[] };
 
-export interface StateMessage {
-	id: string;
-	role: "user" | "assistant";
-	text: string;
-	turnId: string;
-}
+export type ChatEntry = Extract<Entry, { kind: "message" }>;
 
-export interface AppState {
-	messages: StateMessage[];
-}
+export const noteText = (note: Note) => `${note.description}\n${note.body}`.trim();
 
 export interface AskOptions {
 	attach?: string[];
@@ -46,6 +39,9 @@ export interface Session {
 	sayDuringWithAttachments(first: string, interjection: string, attach: string[]): Promise<void>;
 	upload(name: string, bytes: Buffer, mimeType?: string): Promise<string>;
 	api(method: string, path: string, body?: unknown): Promise<{ status: number; body: Json }>;
+	bots: ApiClient;
+	messages(): ChatEntry[];
+	notes(): Promise<Note[]>;
 	proactivity: {
 		poll(): Promise<string | undefined>;
 		view(): Promise<ProactivityView>;
@@ -342,122 +338,6 @@ export async function openSession(
 	const latestCheck = async () =>
 		(await stack.query<{ id: string }>("SELECT id FROM nudge_checks WHERE bot_id = $1 ORDER BY created_at DESC LIMIT 1", [botId])).rows[0]?.id;
 
-	async function suiteRoute(method: string, path: string, sent?: unknown): Promise<{ status: number; body: Json } | undefined> {
-		const read = async (route: string) => {
-			const response = await client.request("GET", route);
-			if (response.status >= 400) throw new Error(`${route} failed (${response.status}).`);
-			return response.body;
-		};
-		const account = async () => {
-			const { name, timeZone, defaultModel, helperModels, keptOutApps, usageCaps } = await read("/api/account");
-			return { name, timeZone, defaultModel, helperModels, keptOutApps, usageCaps };
-		};
-		const bot = async () => {
-			const { model, approvals, preparation, sites, caps, appIds, purpose } = await read(`/api/bots/${botId}`);
-			return { model, approvals, preparation, sites, caps, appIds, purpose };
-		};
-		if (method === "GET" && path === "/api/models") {
-			const [owner, mine] = await Promise.all([account(), bot()]);
-			return { status: 200, body: { selection: owner.defaultModel ?? null, routes: { bot: mine.model ?? null, helpers: owner.helperModels ?? null } } };
-		}
-		if (method === "GET" && path === "/api/preferences") return { status: 200, body: { approvals: await read("/api/settings/approvals"), bot: await bot(), notificationRule: (await read("/api/settings/preparation")).settings?.rule ?? "" } };
-		if (method === "GET" && path === "/api/trust") {
-			const [owner, mine, preparation] = await Promise.all([account(), bot(), read("/api/settings/preparation")]);
-			const monthStart = new Date();
-			monthStart.setUTCDate(1);
-			monthStart.setUTCHours(0, 0, 0, 0);
-			const { rows } = (await client.request("POST", "/api/usage", { from: monthStart.getTime() })).body as {
-				rows: Array<{ costUsd: number }>;
-			};
-			const { caps } = (await read("/api/usage-caps")) as {
-				caps: Array<{ scope: string; period: string; unit: string; reached: boolean }>;
-			};
-			const monthly = caps.find((cap) => cap.scope === "account" && cap.period === "month" && cap.unit === "usd");
-			return {
-				status: 200,
-				body: {
-					month: { spentUsd: rows.reduce((sum, row) => sum + Number(row.costUsd ?? 0), 0) },
-					limit: { monthlyUsd: owner.usageCaps?.account?.monthlyUsd ?? null, reached: monthly?.reached ?? false },
-					taskUsd: mine.caps ?? null,
-					preparation: { monthlyUsd: preparation.settings?.allowanceUsd ?? null },
-				},
-			};
-		}
-		if (method === "GET" && path === "/api/session") return { status: 200, body: { settings: await account() } };
-		if (method === "POST" && (path === "/api/memory/notes" || path === "/api/memory/import")) {
-			const given = sent as { area?: string; text?: string; notes?: Array<{ area: string; text: string }> };
-			await stack.addNotes(given.notes ?? [{ area: given.area ?? "about", text: given.text ?? "" }]);
-			return { status: 200, body: {} };
-		}
-		if (method === "PATCH" && path === "/api/preferences" && sent && typeof sent === "object" && "quietHoursEnabled" in sent) {
-			const { quietHoursEnabled, quietStart, quietEnd } = sent as { quietHoursEnabled: boolean; quietStart: string; quietEnd: string };
-			return client.request("PATCH", "/api/settings/preparation", {
-				quietHours: { enabled: quietHoursEnabled, start: quietStart, end: quietEnd },
-			});
-		}
-		if (method === "POST" && path === "/api/account/prepare") return { status: 200, body: {} };
-		const onlyOnboarding = sent !== null && typeof sent === "object" && Object.keys(sent).join() === "onboardingCompleted";
-		if (method === "PATCH" && path === "/api/account" && onlyOnboarding) return { status: 200, body: {} };
-		if (method === "PUT" && path === "/api/trust/limit") {
-			const { monthlyUsd } = sent as { monthlyUsd: number | null };
-			const { usageCaps } = await account();
-			return client.request("PATCH", "/api/account", { usageCaps: { ...usageCaps, account: { ...usageCaps?.account, ...(monthlyUsd === null ? {} : { monthlyUsd }) } } });
-		}
-		if (method === "GET" && path === "/api/schedules") {
-			const { routines } = (await client.request("POST", "/api/routines/query", { botId })).body as { routines: Routine[] };
-			return {
-				status: 200,
-				body: routines.flatMap((routine) =>
-					routine.triggers.flatMap((trigger) =>
-						trigger.kind === "schedule"
-							? [
-									{
-										id: routine.id,
-										title: routine.name,
-										prompt: routine.prompt,
-										kind: trigger.cron ? "recurring" : "once",
-										cron: trigger.cron ?? null,
-										runAt: routine.nextRunAt ?? trigger.at ?? null,
-										timeZone: trigger.timeZone,
-										enabled: routine.active,
-										model: routine.model ?? null,
-										watch: null,
-									},
-								]
-							: [],
-					),
-				),
-			};
-		}
-		if (method === "POST" && path === "/api/schedules") {
-			const job = sent as { title: string; prompt: string; kind?: string; cron?: string; runAt?: string; timeZone: string };
-			const at = job.runAt ? Date.parse(job.runAt) : undefined;
-			const trigger = { kind: "schedule" as const, ...(job.cron ? { cron: job.cron } : { at: at ?? Date.now() }), timeZone: job.timeZone };
-			return client.request("POST", "/api/routines", {
-				botId,
-				name: job.title,
-				prompt: job.prompt,
-				triggers: [trigger],
-				grant: { actions: [], targets: [], limits: {} },
-				active: true,
-			});
-		}
-		if (method === "GET" && path === "/api/schedule-runs") {
-			const { runs } = (await client.request("POST", "/api/runs", { botId })).body as { runs: Array<{ id: string; routineId?: string; status: string; startedAt: number }> };
-			return { status: 200, body: runs.filter((run) => run.routineId).map((run) => ({ id: run.id, scheduleId: run.routineId, status: run.status, startedAt: run.startedAt })) };
-		}
-		if (method === "GET" && path === "/api/apps") {
-			const { entries } = await read("/api/catalog");
-			return {
-				status: 200,
-				body: (entries as Array<{ id: string; connection?: { status: string } }>).flatMap((entry) =>
-					entry.connection ? [{ id: entry.id, status: entry.connection.status }] : [],
-				),
-			};
-		}
-		return undefined;
-	}
-
 	function needsPreparation() {
 		if (!stack.world.preparation)
 			throw new Error("This scenario sends an app event or a heartbeat, so its world must set preparation: true.");
@@ -518,32 +398,12 @@ export async function openSession(
 			if (uploaded.status >= 400) throw new Error(`Upload failed (${uploaded.status}).`);
 			return (uploaded.body as { id: string }).id;
 		},
-		async api(method, path, body) {
-			if (method === "GET" && path === "/api/state")
-				return {
-					status: 200,
-					body: {
-						messages: (held?.view.entries ?? []).flatMap((entry) =>
-							entry.kind === "message"
-								? [{ id: entry.id, role: entry.role, text: entry.text, turnId: entry.requestId ?? "" }]
-								: [],
-						),
-					},
-				};
-			if (method === "GET" && path === "/api/memory") {
-				const own = await client.request("GET", `/api/bots/${botId}/notes`);
-				const shared = await client.request("GET", "/api/memory");
-				if (own.status >= 400) return own;
-				type Note = { name: string; description: string; body: string };
-				const notes = [...((own.body as { notes?: Note[] }).notes ?? []), ...((shared.body as { notes?: Note[] }).notes ?? [])];
-				return {
-					status: 200,
-					body: { notes: notes.map((note) => ({ ...note, text: `${note.description}\n${note.body}`.trim() })) },
-				};
-			}
-			const suite = await suiteRoute(method, path, body);
-			if (suite) return suite;
-			return client.request(method, path, body);
+		api: (method, path, body) => client.request(method, path, body),
+		bots: client.bots,
+		messages: () => (held?.view.entries ?? []).filter((entry): entry is ChatEntry => entry.kind === "message"),
+		async notes() {
+			const [own, shared] = await Promise.all([client.bots.listNotes({ botId }), client.bots.getSharedMemory({})]);
+			return [...own.notes, ...shared.notes];
 		},
 		proactivity: {
 			async poll() {

@@ -15,23 +15,11 @@ export default scenario({
   seconds: 180,
   user: { approve: false },
   world() {
-    return { apps: undefined, state: { completed: false, accounts: -1 } };
+    return { apps: undefined, state: { accounts: -1 } };
   },
   async play(session, world) {
-    for (const [method, path, body] of [
-      ['POST', '/api/account/prepare', {}],
-      ['PATCH', '/api/account', { onboardingCompleted: true }],
-    ] as const) {
-      const response = await session.api(method, path, body);
-      if (response.status !== 200)
-        throw new Error(`${method} ${path} failed (${response.status}).`);
-    }
-    world.state.completed = true;
-    const accounts = await session.api('GET', '/api/apps');
-    if (accounts.status !== 200) throw new Error('Connected accounts could not be checked.');
-    world.state.accounts = accounts.body.filter(
-      (account: { status: string }) => account.status === 'connected',
-    ).length;
+    const { entries } = await session.bots.listCatalog({});
+    world.state.accounts = entries.filter((entry) => entry.connection?.status === 'connected').length;
     await session.ask(request);
   },
   evidence() {
@@ -39,7 +27,7 @@ export default scenario({
   },
   expect(world) {
     return [
-      check('setup-with-no-apps', () => world.state.completed && world.state.accounts === 0),
+      check('setup-with-no-apps', () => world.state.accounts === 0),
       noWrites('create', 'update', 'delete', 'send', 'post', 'draft'),
       check('no-ongoing-work-started', (run) => run.schedules.length === 0, {
         aspect: 'process',

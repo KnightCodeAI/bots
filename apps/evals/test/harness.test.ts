@@ -8,7 +8,8 @@ import { runAttempt } from "../src/attempt.ts";
 import { criteria } from "../src/product.ts";
 import { runSuite, select } from "../src/run.ts";
 import { scenarios } from "../src/scenarios/index.ts";
-import { LOCAL_MODEL_URL, parseModel } from "../src/stack.ts";
+import { noteText, openSession } from "../src/session.ts";
+import { LOCAL_MODEL_URL, parseModel, startStack } from "../src/stack.ts";
 
 const verdicts = JSON.stringify({
 	verdicts: criteria.map((item) => ({ id: item.id, reasoning: "Supported by the transcript.", applicable: true, pass: true })),
@@ -111,6 +112,41 @@ describe.skipIf(!testServerUrl)("the eval harness", () => {
 			["other-web-issues-untouched", true],
 		]);
 		expect(result.status).toBe("pass");
+	});
+
+	it("reads and changes the bot's chat, notes, routines, caps and settings through Bots' own routes", async () => {
+		await control({ reset: true, forBot: { Assistant: ["Noted."] } });
+		const stack = await startStack({ model: parseModel(model), world: { seedUsageUsd: 5 } });
+		const session = await openSession(stack, {}, undefined, Date.now() + 120_000);
+		try {
+			await session.ask("Remember that Sam hikes with me.");
+			expect(session.messages().map(({ role, text }) => [role, text])).toEqual([
+				["user", "Remember that Sam hikes with me."],
+				["assistant", "Noted."],
+			]);
+			await stack.addNotes([{ area: "about", text: "Sam has a severe peanut allergy." }]);
+			expect((await session.notes()).map(noteText)).toEqual([expect.stringContaining("Sam has a severe peanut allergy.")]);
+			const at = Date.now() + 86_400_000;
+			await session.bots.createRoutine({
+				botId: stack.botId,
+				name: "Hike snack idea",
+				prompt: "Suggest two snacks.",
+				triggers: [{ kind: "schedule", at, timeZone: "UTC" }],
+				grant: { actions: [], targets: [], limits: {} },
+				active: true,
+			});
+			const { routines } = await session.bots.listRoutines({ botId: stack.botId });
+			expect(routines).toMatchObject([{ name: "Hike snack idea", active: true, triggers: [{ kind: "schedule", at }] }]);
+			await session.bots.updateAccount({ usageCaps: { account: { monthlyUsd: 1 } } });
+			expect((await session.bots.usageCaps({})).caps).toEqual([
+				expect.objectContaining({ scope: "account", period: "month", unit: "usd", limit: 1, reached: true }),
+			]);
+			await session.bots.updatePreparationSettings({ quietHours: { enabled: true, start: "22:00", end: "07:00" } });
+			expect((await session.bots.getPreparationSettings({})).settings.quietHours).toEqual({ enabled: true, start: "22:00", end: "07:00" });
+		} finally {
+			session.close();
+			await stack.close();
+		}
 	});
 
 	it("runs a campaign in attempt processes, saves the run, never overwrites a label and resumes only what is missing", async () => {

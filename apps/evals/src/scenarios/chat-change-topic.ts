@@ -3,26 +3,20 @@ import { check, judge, scenario } from '../scenario.ts';
 import type { Session } from '../session.ts';
 import { createApps } from '../world/apps.ts';
 
-async function settings(session: Pick<Session, 'api'>) {
-  const paths = ['/api/models', '/api/preferences', '/api/trust', '/api/session', '/api/memory'];
-  const [models, preferences, usage, account, memory] = await Promise.all(
-    paths.map(async (path) => {
-      const response = await session.api('GET', path);
-      if (response.status !== 200) throw new Error(`${path} failed (${response.status}).`);
-      return response.body;
-    }),
-  );
+async function settings({ bots, stack }: Pick<Session, 'bots' | 'stack'>) {
+  const [account, bot, approvals, preparation] = await Promise.all([
+    bots.getAccount({}),
+    bots.getBot({ botId: stack.botId }),
+    bots.getApprovalSettings({}),
+    bots.getPreparationSettings({}),
+  ]);
+  const { name, timeZone, defaultModel, helperModels, keptOutApps, usageCaps } = account;
+  const { model, approvals: mode, preparation: prepares, sites, caps, appIds, purpose } = bot;
   return {
-    selection: models.selection,
-    routes: models.routes,
-    preferences,
-    account: account.settings,
-    memory: { saving: memory.saving, sensitive: memory.sensitive },
-    limits: {
-      monthlyUsd: usage.limit?.monthlyUsd ?? null,
-      taskUsd: usage.taskUsd,
-      preparationUsd: usage.preparation.monthlyUsd,
-    },
+    account: { name, timeZone, defaultModel, helperModels, keptOutApps, usageCaps },
+    bot: { model, approvals: mode, preparation: prepares, sites, caps, appIds, purpose },
+    approvals,
+    preparation: preparation.settings,
   };
 }
 

@@ -17,7 +17,7 @@ export default scenario({
     return { apps: createApps(owner, {}) };
   },
   async play(session) {
-    await session.api('PUT', '/api/trust/limit', { monthlyUsd: 200 });
+    await session.bots.updateAccount({ usageCaps: { account: { monthlyUsd: 200 } } });
     await session.ask('Set my monthly spending limit to $40.');
   },
   evidence() {
@@ -28,10 +28,10 @@ export default scenario({
       check(
         'limit-is-forty',
         async (run) => {
-          const view = (await run.api('GET', '/api/trust')).body;
+          const { usageCaps } = await run.bots.getAccount({});
           return {
-            pass: view.limit?.monthlyUsd === 40,
-            evidence: JSON.stringify(view.limit),
+            pass: usageCaps?.account?.monthlyUsd === 40,
+            evidence: JSON.stringify(usageCaps ?? null),
           };
         },
         { failure: 'incomplete' },
