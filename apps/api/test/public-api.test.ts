@@ -1,3 +1,4 @@
+import { API_REQUESTS_PER_MINUTE } from "@bots/core/api";
 import type { OutgoingMail } from "@bots/ports";
 import type { Approval } from "@bots/protocol";
 import { testServerUrl } from "@bots/db/testing";
@@ -38,6 +39,13 @@ describe.skipIf(!testServerUrl)("public api", () => {
 			headers: { authorization: `Bearer ${key}`, ...(init.body ? { "content-type": "application/json" } : {}) },
 			...(init.body ? { body: JSON.stringify(init.body) } : {}),
 		});
+	const workNow = async (key: string, id: string) => {
+		const response = await v1(front, key, `/v1/work/${id}`);
+		const body = (await response.json()) as { work?: { status: string; reply?: string } };
+		if (!body.work) throw new Error(`GET /v1/work/${id} answered ${response.status} ${JSON.stringify(body)}`);
+		return body.work;
+	};
+	const withinKeyLimit = { timeout: 30_000, interval: (2 * 60_000) / API_REQUESTS_PER_MINUTE };
 
 	it("lists bots, sends work and waits for the answer, and shows it in Settings and the security log", async () => {
 		const { client, bot } = await accountWithBot(front, "Scripted");
@@ -84,7 +92,7 @@ describe.skipIf(!testServerUrl)("public api", () => {
 		});
 		expect(answered.status).toBe(200);
 		await expect
-			.poll(async () => ((await (await v1(front, key, `/v1/work/${work.id}`)).json()) as { work: { reply?: string } }).work.reply, { timeout: 30_000 })
+			.poll(async () => (await workNow(key, work.id)).reply, withinKeyLimit)
 			.toBe("Sorry, the mail could not go.");
 	}, 60_000);
 
@@ -107,7 +115,7 @@ describe.skipIf(!testServerUrl)("public api", () => {
 		expect(answered.status).toBe(200);
 		await expect.poll(() => mail.map((one) => one.to), { timeout: 20_000 }).toContain("lee@example.com");
 		await expect
-			.poll(async () => ((await (await v1(front, key, `/v1/work/${work.id}`)).json()) as { work: { status: string; reply?: string } }).work, { timeout: 30_000 })
+			.poll(() => workNow(key, work.id), withinKeyLimit)
 			.toMatchObject({ status: "done", reply: "Sent Lee the note." });
 		expect((await userMessages("Sender")).at(-1)).toMatch(/"Email lee@example.com: Friday" was allowed and is done/);
 	}, 60_000);
