@@ -3,6 +3,8 @@ import { keptOutAppName } from "../src/entities.ts";
 
 it("writes an app name as its process name, and refuses text that cannot be one", () => {
 	expect(keptOutAppName("  Slack.EXE ")).toBe("slack");
+	expect(keptOutAppName("Microsoft Teams.app")).toBe("microsoft teams");
+	expect(keptOutAppName("gnome-calculator")).toBe("gnome-calculator");
 	expect(keptOutAppName("Code - Insiders")).toBe("code - insiders");
 	expect(keptOutAppName("notepad++")).toBe("notepad++");
 	expect(keptOutAppName("")).toBeUndefined();

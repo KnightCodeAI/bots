@@ -10,6 +10,7 @@ import {
 	runInShell,
 } from "./computer-link.ts";
 import { browserInteraction, connectProviders } from "./connect.ts";
+import type { ScreenDeps } from "./screen/screen.ts";
 import { BotsSession, type Keychain } from "./session.ts";
 
 export const BOTS_ORIGIN = process.env.KNIGHTCODE_BOTS_ORIGIN ?? "https://bots.knightcode.dev";
@@ -129,6 +130,7 @@ export class DesktopBots {
 	computerLink(deps: {
 		confirm(message: string): Promise<boolean>;
 		ask(input: { botId: string; command: string }): Promise<ExecAnswer>;
+		screen?: ScreenDeps;
 		home: string;
 	}): ComputerLink {
 		const file = join(this.#dir, "bots-computer.json");
@@ -153,6 +155,7 @@ export class DesktopBots {
 					policy,
 					ask: deps.ask,
 					run: (command) => runInShell(command, { cwd: deps.home }),
+					...(deps.screen ? { screen: deps.screen } : {}),
 					dropped,
 					egress: {
 						policy: async () => {

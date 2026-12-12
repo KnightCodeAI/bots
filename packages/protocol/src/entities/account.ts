@@ -94,7 +94,7 @@ export const AccountSchema = Type.Object({
 		Type.Array(Type.String(), {
 			maxItems: 30,
 			description:
-				"Apps on the owner's own computer that bots' screen steps stop in front of, beside the built-in ones (terminals, system settings, password managers, KnightCode): Windows process names, as keptOutAppName writes them.",
+				"Apps on the owner's own computer that bots' screen steps stop in front of, beside the built-in ones (terminals, system settings, password managers, KnightCode): app names as the system shows them (a Windows process name, a Mac app name, a Linux program name), as keptOutAppName writes them.",
 		}),
 	),
 	usageCaps: Opt(UsageCapsSchema),
@@ -117,14 +117,14 @@ export type Account = Static<typeof AccountSchema>;
 export const KEPT_OUT_MAX = 30;
 
 /**
- * An app name as the keep-out list holds it: its Windows process name in lower case, without ".exe" ("Slack.exe" is
- * "slack"); undefined for text that cannot be one.
+ * An app name as the keep-out list holds it: its process or app name in lower case, without ".exe" or ".app"
+ * ("Slack.exe" and "Slack.app" are "slack"); undefined for text that cannot be one.
  */
 export function keptOutAppName(input: string): string | undefined {
 	const name = input
 		.trim()
 		.toLowerCase()
-		.replace(/\.exe$/, "")
+		.replace(/\.(exe|app)$/, "")
 		.trim();
 	return /^[a-z0-9][a-z0-9 ._+-]{0,63}$/.test(name) ? name : undefined;
 }

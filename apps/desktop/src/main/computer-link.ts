@@ -2,6 +2,7 @@ import { exec } from "node:child_process";
 import { lookup } from "node:dns/promises";
 import { connect as connectTcp, isIP, type Socket } from "node:net";
 import { type EgressPolicy, egressAllowed } from "./egress-proxy.ts";
+import { handleScreen, type ScreenDeps, type ScreenFrame, type ScreenResult } from "./screen/screen.ts";
 
 export const ACCESS_WARNING =
 	"Bots will run commands and read and write files on this computer with your full access. There is no sandbox. You can turn this off at any time.";
@@ -57,6 +58,8 @@ export type LinkFrame =
 	| { kind: "auth"; ticket: string }
 	| { kind: "exec"; id: string; botId: string; session: string; command: string }
 	| { kind: "exec-result"; id: string; output?: string; exitCode?: number; refused?: boolean; error?: string }
+	| ({ kind: "screen" } & ScreenFrame)
+	| { kind: "screen-result"; id: string; result: ScreenResult }
 	| { kind: "env"; session: string; data: string }
 	| { kind: "env-close"; session: string }
 	| { kind: "proxy-open"; id: string; host: string; port: number }
@@ -135,6 +138,7 @@ export async function connectComputerLink(input: {
 	run(command: string): Promise<{ output: string; exitCode: number }>;
 	socket?: (url: string) => LinkSocket;
 	egress?: { policy(): Promise<EgressPolicy>; localAddress?: string };
+	screen?: ScreenDeps;
 	dropped?: () => void;
 }): Promise<{ close(): void }> {
 	const url = `${input.origin.replace(/^http/, "ws")}/api/desktop/${encodeURIComponent(input.accountId)}/link`;
@@ -164,6 +168,13 @@ export async function connectComputerLink(input: {
 			tunnels.get(frame.id)?.destroy();
 			tunnels.delete(frame.id);
 			return;
+		}
+		if (frame.kind === "screen") {
+			const { id } = frame;
+			const answered = input.screen
+				? handleScreen(frame, input.policy, input.screen)
+				: Promise.resolve<ScreenResult>({ ok: false, error: "This desktop app cannot use the screen." });
+			return void answered.then((result) => send({ kind: "screen-result", id, result }));
 		}
 		if (frame.kind !== "exec") return;
 		void handleExec(frame, input.policy, input).then((result) => socket.send(JSON.stringify(result)));

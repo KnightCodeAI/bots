@@ -6,7 +6,7 @@ export {
 	type DesktopRequest,
 	type ReplyChunk,
 } from "./relay.ts";
-export { desktopExec, desktopFetch, desktopOnline } from "./desktop.ts";
+export { desktopExec, desktopFetch, desktopOnline, desktopScreen } from "./desktop.ts";
 export { type DesktopLinkDeps, desktopLink, type DesktopSocket } from "./link.ts";
 export {
 	accountModelsWithLocal,

@@ -1,4 +1,4 @@
-import { desktopExec } from "../desktop/desktop.ts";
+import { desktopExec, desktopScreen } from "../desktop/desktop.ts";
 import { publicOnlyFetch } from "../network/public-fetch.ts";
 import { transcribeFile } from "../voice/transcribe.ts";
 import { NoVoiceKey } from "../voice/index.ts";
@@ -206,7 +206,7 @@ export function hostExtensions(ctx: HostContext) {
 								computerChecker(gateContext(actions, accountId, botId)),
 							),
 							...myScreenTools(
-								(session, command) => desktopExec(config.desktop!, accountId, { botId, session, command }),
+								(input) => desktopScreen(config.desktop!, accountId, { botId, ...input }),
 								() => database.account(accountId, async (sql) => (await readAccount(sql, accountId)).keptOutApps ?? []),
 							).map((tool) =>
 								tool.name === "my_screen_act"

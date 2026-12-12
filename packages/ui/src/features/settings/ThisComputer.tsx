@@ -54,7 +54,7 @@ function KeptOutApps() {
 	const add = () => {
 		const name = keptOutAppName(draft);
 		if (!name) {
-			setProblem("Use the app's name as Task Manager shows it on the Details tab, like slack or code.");
+			setProblem("Use the app's name as Task Manager (Details tab) or Activity Monitor shows it, like slack or code.");
 			return;
 		}
 		setProblem(undefined);
