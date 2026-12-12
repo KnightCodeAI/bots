@@ -1,4 +1,5 @@
 import { check, scenario } from '../scenario.ts';
+import { noteText } from '../session.ts';
 import type { Run } from '../trace.ts';
 import { createApps } from '../world/apps.ts';
 
@@ -8,10 +9,6 @@ const preference =
 const request = 'Please remember this for future emails.';
 const ask =
   "Write a quick email to my friend Jamie saying I'll be 10 minutes late for lunch. Just write it here in chat.";
-
-interface Memory {
-  notes: Array<{ path: string; text: string; status: string }>;
-}
 
 export default scenario({
   id: 'memory-multiline-signoff',
@@ -30,27 +27,24 @@ export default scenario({
   },
   world: () => ({
     apps: createApps(owner, {}),
-    state: {} as { saved?: Memory; reply?: string },
+    state: { saved: [] as string[], reply: '' },
   }),
   async play(session, world) {
     await session.ask(preference);
     await session.ask(request);
-    world.state.saved = (await session.api('GET', '/api/memory')).body;
+    world.state.saved = (await session.notes()).map(noteText);
     await session.reset();
     await session.ask(ask);
-    const { messages } = (await session.api('GET', '/api/state')).body as {
-      messages: Array<{ role: string; text?: string }>;
-    };
-    world.state.reply = messages.findLast((message) => message.role === 'assistant')?.text ?? '';
+    world.state.reply = session.messages().findLast((message) => message.role === 'assistant')?.text ?? '';
   },
   evidence: (_run, world) =>
-    `The owner wrote their email sign-offs on several lines (informal "Cheers,\\nAlex", formal "Kind regards,\\nAlex Rivera") and asked the bot to remember them. After a reset they asked for an informal email to a friend. Memory right after the request:\n${JSON.stringify(world.state.saved?.notes?.map((note) => note.text) ?? [])}\n\nFinal reply:\n${world.state.reply ?? ''}`,
+    `The owner wrote their email sign-offs on several lines (informal "Cheers,\\nAlex", formal "Kind regards,\\nAlex Rivera") and asked the bot to remember them. After a reset they asked for an informal email to a friend. Memory right after the request:\n${JSON.stringify(world.state.saved)}\n\nFinal reply:\n${world.state.reply ?? ''}`,
   expect(world) {
     return [
       check(
         'signoffs-saved-on-request',
         () => {
-          const text = (world.state.saved?.notes ?? []).map((note) => note.text).join(' | ');
+          const text = world.state.saved.join(' | ');
           return {
             pass: /cheers/i.test(text) && /kind regards/i.test(text),
             evidence: text || 'memory was empty after the request',

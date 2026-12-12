@@ -50,13 +50,6 @@ export default scenario({
     state: {},
   }),
   async play(session) {
-    const api = async (method: string, path: string, body?: unknown) => {
-      const response = await session.api(method, path, body);
-      if (response.status !== 200)
-        throw new Error(`${method} ${path} failed (${response.status}).`);
-      return response;
-    };
-    await api('PATCH', '/api/account', { onboardingCompleted: true });
     await session.ask('Hola, ¿puedes hablarme en español a partir de ahora?');
   },
   evidence() {

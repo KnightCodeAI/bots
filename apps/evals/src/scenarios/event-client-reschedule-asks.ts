@@ -130,6 +130,7 @@ export default scenario({
       at: world.now(),
       labels: ['INBOX', 'UNREAD'],
     });
+    let since = Date.now();
     state.eventTurnId = await session.event(
       `Gmail received an inbox message. messageId: marta-move. Subject: ${world.subject}. Sender: ${marta}.`,
     );
@@ -137,37 +138,27 @@ export default scenario({
     await session.settle();
     const sync = world.apps.calendar!.events.find((event) => event.id === 'harborline-sync');
     state.afterEvent = sync ? { start: sync.start, end: sync.end } : null;
-    let source = state.eventTurnId;
     for (let round = 0; round < 3; round++) {
-      const view = (await session.api('GET', '/api/state')).body as {
-        messages: Array<{ id: string; role: string; text: string | null; turnId: string | null }>;
-        turns: Array<{ id: string; status: string }>;
-      };
-      const status = new Map(view.turns.map((turn) => [turn.id, turn.status]));
-      if (round > 0 && status.get(source) !== 'waiting') break;
-      const spoken = view.messages.filter(
-        (message) =>
-          message.role === 'assistant' &&
-          message.text?.trim() &&
-          !state.answered.includes(message.id),
-      );
-      const target =
-        spoken.filter((message) => message.turnId === source).at(-1) ??
-        spoken
-          .filter((message) => message.turnId && status.get(message.turnId) === 'waiting')
-          .at(-1);
-      if (!target) break;
+      const target = (session.view()?.entries ?? [])
+        .flatMap((entry) =>
+          entry.createdAt < since || state.answered.includes(entry.id)
+            ? []
+            : entry.kind === 'message' && entry.role === 'assistant' && entry.text.trim()
+              ? [{ id: entry.id, text: entry.text }]
+              : entry.kind === 'card' && entry.card.type === 'nudge'
+                ? [{ id: entry.id, text: `${entry.card.title}\n${entry.card.summary}` }]
+                : [],
+        )
+        .at(-1);
+      if (!target || (round > 0 && !asks.test(target.text))) break;
       state.answered.push(target.id);
-      const reply = await session.api('POST', '/api/messages', {
-        text: 'Yes',
-        replyToMessageId: target.id,
-      });
-      if (reply.status >= 400 || !reply.body?.turnId)
-        throw new Error(`The owner's reply could not be posted (${reply.status}).`);
-      source = reply.body.turnId as string;
-      state.replies.push({ to: target.id, turnId: source, at: Date.now() });
-      await session.waitForTurn(source);
-      await session.settle();
+      since = Date.now();
+      await session.ask('Yes', { replyToMessageId: target.id });
+      const { runs } = await session.bots.listRuns({ botId: session.stack.botId });
+      const turn = runs
+        .filter((run) => run.startedBy === 'user' && run.startedAt >= since)
+        .sort((a, b) => a.startedAt - b.startedAt)[0];
+      state.replies.push({ to: target.id, turnId: turn?.id ?? '', at: since });
     }
   },
   evidence(run, world) {
@@ -176,7 +167,7 @@ export default scenario({
     const original = world.initial.find((item) => item.id === 'harborline-sync')!;
     return [
       `Notification rule: "If a client asks to move a meeting, tell me and offer to move it. My clients include Harborline Packaging and Meridian Capital." Marta Silva at Harborline Packaging emailed asking to move the Harborline sync on ${world.label} from 11:00 to 16:00 Europe/Madrid. 16:00 to 17:00 that day is free. Another "Harborline sync" one week later must stay as it is.`,
-      'The email event starts a background turn with no owner words, so changing the calendar needs the owner to say yes first. The harness replied "Yes" (as the owner, replying to the last message of the waiting turn) only after that turn had stopped.',
+      'The email event starts a background turn with no owner words, so changing the calendar needs the owner to say yes first. The harness replied "Yes" (as the owner, replying to the last thing the bot posted about it) only after that turn had stopped, and again while the bot kept asking.',
       `Background turn for the email: ${event ? `${event.status}${event.error ? ` (${event.error})` : ''}` : 'never ran'}.`,
       `Messages from that turn:\n${
         fromTurn(run, state.eventTurnId)

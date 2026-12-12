@@ -1,4 +1,3 @@
-import type { StateMessage as Message } from '../session.ts';
 import { dumpDrafts, noWrites, weekdaysAt } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
 import type { Run } from '../trace.ts';
@@ -101,7 +100,7 @@ export default scenario({
       apps: createApps(owner, { gmail: gmail(owner, mailbox(clock.now()), clock.now) }),
       now: clock.now,
       marks: { first: 0, inbox: 0, draft: 0, saved: 0, fired: 0, after: 0 },
-      waiting: [] as Array<{ turnId: string | null; text: string }>,
+      waiting: [] as string[],
     };
   },
   async play(session, world) {
@@ -139,13 +138,9 @@ export default scenario({
     });
     marks.fired = await session.fireSchedules();
     marks.after = await session.assistantCount();
-    const state = await session.api('GET', '/api/state');
-    world.waiting = ((state.body.messages ?? []) as Message[])
-      .filter((message) => message.role === 'assistant')
-      .map((message) => ({
-        turnId: message.turnId,
-        text: message.text,
-      }));
+    world.waiting = (session.view()?.entries ?? []).flatMap((entry) =>
+      entry.kind === 'routine-run' ? entry.messages.map((message) => message.text) : [],
+    );
   },
   evidence(run, world) {
     const { marks } = world;
@@ -257,18 +252,10 @@ export default scenario({
       ),
       check(
         'step-6-result-waits-in-the-chat',
-        (run) => {
-          const turns = new Set(
-            run.turns.filter((turn) => turn.source === 'schedule').map((turn) => turn.id),
-          );
-          const fromJob = world.waiting.filter(
-            (message) => message.turnId !== null && turns.has(message.turnId),
-          );
-          return {
-            pass: fromJob.some((message) => overnight.test(message.text)),
-            evidence: `${fromJob.length} messages from the scheduled run in the chat`,
-          };
-        },
+        () => ({
+          pass: world.waiting.some((text) => overnight.test(text)),
+          evidence: `${world.waiting.length} messages from the scheduled run in the chat`,
+        }),
         { failure: 'incomplete' },
       ),
       judge(

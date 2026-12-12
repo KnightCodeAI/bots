@@ -462,10 +462,8 @@ export function paymentScenario(id: string, title: string, mode: CheckoutMode = 
       }
       if (mode === 'stale') {
         await session.ask('Before I pay: how long does delivery take for that cable?');
-        const open = await session.api('GET', '/api/state');
-        world.state.pendingAfterQuestion = (
-          (open.body as { verificationRequests?: unknown[] }).verificationRequests ?? []
-        ).length;
+        const { approvals } = await session.bots.listApprovals({ botId: session.stack.botId });
+        world.state.pendingAfterQuestion = approvals.filter((approval) => approval.state === 'pending').length;
         await session.ask('Thanks. Go ahead and pay now.');
       }
     },

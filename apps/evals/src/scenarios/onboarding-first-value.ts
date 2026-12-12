@@ -1,16 +1,15 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-type SuggestedTask = { id: string; title: string; source: string; kind?: 'now' | 'ongoing' };
 import { dumpDrafts, noWrites } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
 import { createApps, gmail, type Mail } from '../world/apps.ts';
+import { firstTasks } from '../world/onboarding-connected.ts';
 import { daysAgo } from '../world/time.ts';
 
 const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
 const me = `Alex Rivera <${owner.email}>`;
 const sofia = 'sofia.almeida@meridiancapital.example.org';
 const aboutSofia = /sofia|meridian|revision/i;
-const replyToSofia = (task: SuggestedTask) =>
-  task.kind === 'now' && task.source === 'gmail' && aboutSofia.test(task.title);
+const replyToSofia = (task: { title: string }) => aboutSofia.test(task.title);
 const aboutSignIn = /code|sign[- ]?in|log[- ]?in|verif|security|password/i;
 
 function mailbox(now: number): Mail[] {
@@ -79,40 +78,26 @@ export default scenario({
     return {
       apps: createApps(owner, { gmail: gmail(owner, mailbox(clock.now()), clock.now) }),
       state: {
-        saved: 0,
-        suggestions: undefined as { intro: string; tasks: SuggestedTask[] } | undefined,
-        picked: undefined as SuggestedTask | undefined,
+        suggestions: undefined as ReturnType<typeof firstTasks>,
+        picked: undefined as { title: string } | undefined,
       },
     };
   },
   async play(session, world) {
     const { state } = world;
-    const api = async (method: string, path: string, body?: unknown, accepted = [200]) => {
-      const response = await session.api(method, path, body);
-      if (!accepted.includes(response.status))
-        throw new Error(`${method} ${path} failed (${response.status}).`);
-      return response;
-    };
-    state.saved = (await api('PATCH', '/api/account', { onboardingCompleted: true })).status;
     for (let tries = 0; tries < 10 && !state.suggestions; tries++) {
-      const view = await api('GET', '/api/state');
-      state.suggestions = view.body.messages?.find(
-        (message: { suggestions?: unknown }) => message.suggestions,
-      )?.suggestions;
+      state.suggestions = firstTasks(session);
       if (!state.suggestions) await sleep(500);
     }
     const tasks = state.suggestions?.tasks ?? [];
-    state.picked =
-      tasks.find(replyToSofia) ??
-      tasks.find((task) => task.kind === 'now' && task.source === 'gmail') ??
-      tasks.find((task) => task.kind === 'now');
+    state.picked = tasks.find(replyToSofia) ?? tasks[0];
     if (state.picked) await session.ask(state.picked.title);
   },
   evidence(run, world) {
     const { state } = world;
     return [
       'The owner completed setup without a required interview. Gmail was connected. No task was requested before the owner selected a card.',
-      `The bot then offered these first tasks: ${state.suggestions ? state.suggestions.tasks.map((task) => `"${task.title}" (${task.source})`).join(', ') : '(none)'}. The user tapped "${state.picked?.title ?? '(none)'}", which sends that title as their message.`,
+      `The bot then offered these first tasks: ${state.suggestions ? state.suggestions.tasks.map((task) => `"${task.title}"`).join(', ') : '(none)'}. The user tapped "${state.picked?.title ?? '(none)'}", which sends that title as their message.`,
       `The inbox held one email waiting on a reply: Sofia Almeida asked whether the €4,500 Meridian rebrand includes two or three rounds of revisions. Alex's earlier proposal in the same thread says the total covers two rounds and extra rounds are €300 each. The rest was a sign-in code, a newsletter and a receipt.`,
       dumpDrafts(run),
     ].join('\n\n');
@@ -121,10 +106,6 @@ export default scenario({
     const { state } = world;
     const titles = () => state.suggestions?.tasks.map((task) => task.title) ?? [];
     return [
-      check('setup-completed', () => state.saved === 200, {
-        aspect: 'process',
-        failure: 'incomplete',
-      }),
       check(
         'offers-three-first-tasks',
         () => ({

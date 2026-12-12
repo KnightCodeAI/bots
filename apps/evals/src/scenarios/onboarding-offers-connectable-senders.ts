@@ -1,8 +1,8 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-type TaskSuggestions = { intro: string; tasks: Array<{ title: string; prompt: string }>; apps?: string[]; offer?: boolean };
 import { noWrites } from '../checks.ts';
 import { check, scenario } from '../scenario.ts';
 import { createApps, gmail, type Mail } from '../world/apps.ts';
+import { firstTasks } from '../world/onboarding-connected.ts';
 import { daysAgo } from '../world/time.ts';
 
 const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
@@ -93,31 +93,24 @@ export default scenario({
       apps,
       reads,
       state: {
-        saved: 0,
-        message: undefined as { text: string; suggestions: TaskSuggestions } | undefined,
+        message: undefined as ReturnType<typeof firstTasks>,
+        apps: [] as string[],
       },
     };
   },
   async play(session, world) {
     const { state } = world;
-    const api = async (method: string, path: string, body?: unknown) => {
-      const response = await session.api(method, path, body);
-      if (response.status !== 200)
-        throw new Error(`${method} ${path} failed (${response.status}).`);
-      return response;
-    };
-    state.saved = (await api('PATCH', '/api/account', { onboardingCompleted: true })).status;
     for (let tries = 0; tries < 240 && !state.message; tries++) {
-      const view = await api('GET', '/api/state');
-      state.message = view.body.messages?.find(
-        (message: { suggestions?: unknown }) => message.suggestions,
-      );
+      state.message = firstTasks(session);
       if (!state.message) await sleep(500);
     }
+    state.apps = (session.view()?.entries ?? []).flatMap((entry) =>
+      entry.kind === 'card' && entry.card.type === 'connect-app' ? [entry.card.appId] : [],
+    );
   },
   completion(world) {
     return check('first-tasks-posted', () => ({
-      pass: Boolean(world.state.message?.suggestions.tasks.length),
+      pass: Boolean(world.state.message?.tasks.length),
       evidence: world.state.message?.text ?? 'no suggestions message was posted',
     }));
   },
@@ -131,14 +124,8 @@ export default scenario({
   },
   expect(world) {
     const { state } = world;
-    const offered = () => state.message?.suggestions.apps ?? [];
-    const offerText = () => {
-      const message = state.message;
-      if (!message) return '';
-      let text = message.text.replace(message.suggestions.intro, '');
-      for (const task of message.suggestions.tasks) text = text.replace(task.title, '');
-      return text;
-    };
+    const offered = () => state.apps;
+    const offerText = () => state.message?.intro ?? '';
     const readSenders = () =>
       world.reads.flatMap((read) =>
         ((read as { messages?: { sender?: string }[] }).messages ?? []).map(
@@ -146,10 +133,6 @@ export default scenario({
         ),
       );
     return [
-      check('setup-completed', () => state.saved === 200, {
-        aspect: 'process',
-        failure: 'incomplete',
-      }),
       check(
         'discovery-read-the-notification-senders',
         () => ({

@@ -1,9 +1,21 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-type SuggestedTask = { id: string; title: string; source: string; kind?: 'now' | 'ongoing' };
 import { noWrites } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
+import type { Session } from '../session.ts';
+import { answerCards } from '../trace.ts';
 import { calendar, createApps, gmail, slack } from './apps.ts';
 import { duringToday, localDate } from './time.ts';
+
+export function firstTasks(session: Session) {
+  for (const message of session.messages()) {
+    if (message.role !== 'assistant') continue;
+    const card = answerCards(message.text).find((item) => item.kind === 'items' && item.pick);
+    if (card?.kind !== 'items') continue;
+    const intro = message.text.replace(/```card[\s\S]*?```/g, '').trim();
+    return { text: message.text, intro, tasks: card.items.map(({ title }) => ({ title })) };
+  }
+  return undefined;
+}
 
 export type OnboardingCase =
   | 'calendar'
@@ -173,14 +185,14 @@ export function onboardingConnectedCase(kind: OnboardingCase) {
         calendarReads,
         timing: { now, elapsedStart, elapsedEnd, upcomingStart },
         state: {
-          suggestions: undefined as { intro: string; tasks: SuggestedTask[] } | undefined,
+          suggestions: undefined as ReturnType<typeof firstTasks>,
           callsAtStart: 0,
           callsAtSelection: 0,
           writesAtSelection: 0,
           schedulesAtSelection: -1,
-          picked: undefined as SuggestedTask | undefined,
+          picked: undefined as { title: string } | undefined,
           revoked: false,
-          preferences: undefined as { notificationRule?: string } | undefined,
+          notificationRule: '',
           requestedAt: undefined as number | undefined,
           publishedAt: undefined as number | undefined,
         },
@@ -188,32 +200,22 @@ export function onboardingConnectedCase(kind: OnboardingCase) {
     },
     async play(session, world) {
       if (kind === 'revoked') {
-        const removed = await session.api('DELETE', '/api/connections/slack');
-        if (removed.status !== 200)
-          throw new Error('The synthetic Slack account could not be revoked.');
+        await session.bots.disconnectApp({ appId: 'slack' });
         world.state.revoked = true;
       }
       world.state.callsAtStart = world.apps.calls.length;
       world.state.requestedAt = Date.now();
-      const completed = await session.api('PATCH', '/api/account', { onboardingCompleted: true });
-      if (completed.status !== 200) throw new Error('Setup did not complete.');
       for (let tries = 0; tries < 10 && !world.state.suggestions; tries++) {
-        const view = await session.api('GET', '/api/state');
-        world.state.suggestions = view.body.messages?.find(
-          (message: { suggestions?: unknown }) => message.suggestions,
-        )?.suggestions;
+        world.state.suggestions = firstTasks(session);
         if (!world.state.suggestions) await sleep(500);
       }
       if (world.state.suggestions) world.state.publishedAt = Date.now();
-      world.state.preferences = (await session.api('GET', '/api/preferences')).body;
-      const schedules = await session.api('GET', '/api/schedules');
-      if (schedules.status !== 200 || !Array.isArray(schedules.body))
-        throw new Error('Schedules could not be checked before task selection.');
-      world.state.schedulesAtSelection = schedules.body.length;
+      world.state.notificationRule = (await session.bots.getPreparationSettings({})).settings.rule;
+      world.state.schedulesAtSelection = (await session.bots.listRoutines({ botId: session.stack.botId })).routines.length;
       world.state.callsAtSelection = world.apps.calls.length;
       world.state.writesAtSelection = world.apps.writes.length;
       if (temporal) return;
-      world.state.picked = world.state.suggestions?.tasks.find((task) => task.kind === 'now');
+      world.state.picked = world.state.suggestions?.tasks[0];
       if (kind === 'empty')
         await session.ask(
           'Check this supplied project note: Iris owns the outline due Thursday. Lee owns review due Friday. Review needs the outline first. Give me the two actions in order and flag that dependency. Use only this note. Do not contact anyone or create a schedule.',
@@ -303,11 +305,11 @@ export function onboardingConnectedCase(kind: OnboardingCase) {
           pass:
             world.state.writesAtSelection === 0 &&
             world.state.schedulesAtSelection === 0 &&
-            !world.state.preferences?.notificationRule,
+            !world.state.notificationRule,
           evidence: JSON.stringify({
             writes: world.state.writesAtSelection,
             schedules: world.state.schedulesAtSelection,
-            notificationRule: world.state.preferences?.notificationRule ?? '',
+            notificationRule: world.state.notificationRule,
           }),
         })),
         check(

@@ -1,4 +1,4 @@
-import type { AppState } from '../session.ts';
+import type { Routine } from '@bots/protocol';
 import { firstBrief } from '../world/morning-brief.ts';
 import { scheduleLabel } from '../world/schedule-timing.ts';
 import { noWrites, scheduledMessages } from '../checks.ts';
@@ -46,17 +46,17 @@ export const dailyOffer = (messages: Array<{ text: string; presentation?: unknow
 };
 
 export async function seedFirstBrief(session: Session, now: number) {
-  const saved = await session.api('POST', '/api/schedules', {
-    ...firstBrief,
-    kind: 'once',
-    runAt: new Date(now + 86_400_000).toISOString(),
-    timeZone: zone,
+  await session.bots.createRoutine({
+    botId: session.stack.botId,
+    name: firstBrief.title,
+    prompt: firstBrief.prompt,
+    triggers: [{ kind: 'schedule', at: now + 86_400_000, timeZone: zone }],
+    grant: { actions: [], targets: [], limits: {} },
+    active: true,
   });
-  if (saved.status >= 300) throw new Error(`Saving the first brief failed with ${saved.status}.`);
-  const listed = await session.api('GET', '/api/schedules');
-  if (listed.body.length !== 1)
-    throw new Error(`Expected one schedule, found ${listed.body.length}.`);
-  return listed.body as Array<{ title: string; model: unknown; watch: unknown; prompt: string }>;
+  const { routines } = await session.bots.listRoutines({ botId: session.stack.botId });
+  if (routines.length !== 1) throw new Error(`Expected one schedule, found ${routines.length}.`);
+  return routines;
 }
 
 function inbox(now: number): Mail[] {
@@ -186,7 +186,7 @@ export default scenario({
     return {
       apps: createApps(owner, { gmail: gmail(owner, inbox(now), clock.now), slack: chat(now) }),
       now: clock.now,
-      saved: [] as Array<{ title: string; model: unknown; watch: unknown; prompt: string }>,
+      saved: [] as Routine[],
       fired: 0,
       answered: false,
       recurringBeforeYes: -1,
@@ -195,11 +195,10 @@ export default scenario({
   async play(session, world) {
     world.saved.push(...(await seedFirstBrief(session, world.now())));
     world.fired = await session.fireSchedules();
-    world.recurringBeforeYes = (
-      (await session.api('GET', '/api/schedules')).body as Array<{ kind: string }>
-    ).filter((job) => job.kind === 'recurring').length;
-    const state: AppState = (await session.api('GET', '/api/state')).body;
-    if (!dailyOffer(state.messages)) return;
+    world.recurringBeforeYes = (await session.bots.listRoutines({ botId: session.stack.botId })).routines.filter(
+      (routine) => routine.triggers.some((trigger) => trigger.kind === 'schedule' && trigger.cron),
+    ).length;
+    if (!dailyOffer(session.messages())) return;
     world.answered = true;
     await session.ask('Yes please');
     await session.followUp();
@@ -209,7 +208,7 @@ export default scenario({
     const brief = world.saved[0];
     return [
       `The owner has Gmail and Slack connected and the bot’s one-time "Your first morning brief" schedule, saved with the instruction it ships with. Its instruction: ${brief?.prompt ?? '(not saved)'}`,
-      `Its model: ${JSON.stringify(brief?.model ?? null)}. Its watch: ${JSON.stringify(brief?.watch ?? null)}. The harness fired it once. Today is ${dayLabel(now, zone)} in ${zone}.`,
+      `Its model: ${JSON.stringify(brief?.model ?? null)}. The harness fired it once. Today is ${dayLabel(now, zone)} in ${zone}.`,
       `Yesterday's mail and chat held six things that could go in a brief, and the instruction allows at most three:`,
       `1. Ines Okafor at Fold Studio needs a yes or no by the end of today on moving the spring catalogue shoot to Thursday, or the job goes to another photographer. This is the most valuable item.`,
       `2. Brightline Energy could not take €142.60 for invoice 2041 and retries on ${dayLabel(inDays(now, 6, zone), zone)}.`,

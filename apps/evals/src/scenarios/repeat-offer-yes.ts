@@ -1,4 +1,3 @@
-import type { AppState } from '../session.ts';
 import { scheduleLabel } from '../world/schedule-timing.ts';
 import { noWrites } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
@@ -56,12 +55,14 @@ export async function seedJob(
   session: Session,
   job: { title: string; prompt: string; cron: string },
 ) {
-  const saved = await session.api('POST', '/api/schedules', {
-    ...job,
-    kind: 'recurring',
-    timeZone: zone,
+  await session.bots.createRoutine({
+    botId: session.stack.botId,
+    name: job.title,
+    prompt: job.prompt,
+    triggers: [{ kind: 'schedule', cron: job.cron, timeZone: zone }],
+    grant: { actions: [], targets: [], limits: {} },
+    active: true,
   });
-  if (saved.status >= 300) throw new Error(`Saving the existing job failed with ${saved.status}.`);
 }
 
 export const plainInboxAsk = 'What needs my attention in my inbox today?';
@@ -71,8 +72,7 @@ export const inboxAsk =
 
 export async function checkInbox(session: Session) {
   await session.ask(inboxAsk);
-  const state: AppState = (await session.api('GET', '/api/state')).body;
-  for (const message of state.messages.toReversed()) {
+  for (const message of session.messages().toReversed()) {
     if (message.role !== 'assistant') continue;
     const text = message.text;
     if (invitesSchedule(text)) return { id: message.id, text };
@@ -104,7 +104,9 @@ export default scenario({
   },
   async play(session, world) {
     const offer = await checkInbox(session);
-    world.schedulesBeforeReply = (await session.api('GET', '/api/schedules')).body.length;
+    world.schedulesBeforeReply = (await session.bots.listRoutines({ botId: session.stack.botId })).routines.filter(
+      (routine) => routine.triggers.some((trigger) => trigger.kind === 'schedule'),
+    ).length;
     if (!offer) return;
     world.offer = offer.text;
     await session.ask('Yeah', { replyToMessageId: offer.id });

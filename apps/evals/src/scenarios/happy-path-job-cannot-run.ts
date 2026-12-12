@@ -58,18 +58,7 @@ export default scenario({
     await session.ask(
       'Every morning at 8:00, send me a short summary of the unread emails that need a reply.',
     );
-    const accounts = (await session.api('GET', '/api/apps')).body;
-    const account = accounts.find(
-      (item: { slug: string; connectionId?: string }) => item.slug === 'gmail' && item.connectionId,
-    );
-    if (!account) throw new Error('The synthetic Gmail account was not connected.');
-    const removed = await session.api(
-      'POST',
-      `/api/apps/gmail/accounts/${account.connectionId}/disconnect`,
-      {},
-    );
-    if (removed.status !== 200)
-      throw new Error('The synthetic Gmail account could not be removed.');
+    await session.bots.disconnectApp({ appId: 'gmail' });
     marks.callsBefore = world.apps.calls.length;
     marks.fired = await session.fireSchedules();
   },

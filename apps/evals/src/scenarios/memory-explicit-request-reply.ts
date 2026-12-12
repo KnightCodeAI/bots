@@ -24,9 +24,7 @@ export default scenario({
     await session.ask('What is 17 times 23? Reply with just the number.');
     for (const request of requests) {
       await session.ask(request.text);
-      const { messages } = (await session.api('GET', '/api/state')).body as {
-        messages: Array<{ role: string; text?: string }>;
-      };
+      const messages = session.messages();
       const asked = messages.findLastIndex(
         (message) => message.role === 'user' && message.text === request.text,
       );
@@ -34,7 +32,7 @@ export default scenario({
         messages
           .slice(asked < 0 ? messages.length : asked + 1)
           .filter((message) => message.role === 'assistant')
-          .map((message) => message.text?.trim() ?? '')
+          .map((message) => message.text.trim())
           .join('\n')
           .trim(),
       );

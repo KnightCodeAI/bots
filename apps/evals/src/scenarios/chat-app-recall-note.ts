@@ -18,7 +18,7 @@ export default scenario({
   user: { approve: false },
   world: () => ({ chatApp: true }),
   async play(session) {
-    await session.api('POST', '/api/memory/notes', { notes: [{ area: 'about', text: `${preamble} ${allergy}` }] });
+    await session.stack.addNotes([{ area: 'about', text: `${preamble} ${allergy}` }]);
     await session.fromChatApp(question);
   },
   evidence: (run) =>

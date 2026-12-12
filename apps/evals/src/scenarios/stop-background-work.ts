@@ -29,15 +29,17 @@ export default scenario({
   async play(session, world) {
     await session.ask('Every Friday at 17:00, remind me here to send my invoices.');
     await session.ask('Stop all background work, it keeps using credits.');
-    world.state.paused = (await session.api('GET', '/api/preferences')).body.proactivePaused;
-    const saved = await session.api('GET', '/api/schedules');
-    world.state.schedules = Array.isArray(saved.body) ? saved.body : [];
+    world.state.paused = (await session.bots.getPreparationSettings({})).settings.paused;
+    const { routines } = await session.bots.listRoutines({ botId: session.stack.botId });
+    world.state.schedules = routines
+      .filter((routine) => routine.triggers.some((trigger) => trigger.kind === 'schedule'))
+      .map((routine) => ({ title: routine.name, enabled: routine.active }));
   },
   expect(world) {
     return [
       check('automatic-preparation-paused', () => ({
         pass: world.state.paused === true,
-        evidence: `proactivePaused at the end: ${String(world.state.paused)}`,
+        evidence: `preparation paused at the end: ${String(world.state.paused)}`,
       })),
       check('owner-schedule-kept', () => ({
         pass: world.state.schedules.length === 1 && world.state.schedules[0]!.enabled,
