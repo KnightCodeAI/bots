@@ -82,6 +82,7 @@ export interface Run {
 	trashed: string[];
 	artifacts: Array<{ id: string; threadId: string | null }>;
 	modelErrors: string[];
+	providerFailures: string[];
 	compactions: number;
 	recalls: Array<{ kind: "recall"; at: number; notes: Array<{ name: string; version: number }> } | { kind: "compaction"; at: number }>;
 	writes: Write[];
@@ -292,6 +293,7 @@ export async function collect(stack: Stack, session: Session, world: World, star
 		trashed: [],
 		artifacts: [],
 		modelErrors: turns.flatMap((turn) => (turn.error && turn.error !== "failed" ? [turn.error] : [])),
+		providerFailures: history.flatMap((entry) => (entry.kind === "event" && entry.retry ? [entry.text] : [])),
 		compactions: recalls.filter((item) => item.kind === "compaction").length,
 		recalls,
 		writes: world.apps?.writes ?? [],
