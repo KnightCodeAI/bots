@@ -5,6 +5,7 @@ import {
 	ApiTaskSchema,
 	BotSchema,
 	CatchUpSchema,
+	DroppedSkillFileSchema,
 	GroupSchema,
 	InstructionsVersionSchema,
 	ModelOptionSchema,
@@ -272,7 +273,11 @@ export const ACCOUNT_ROUTES = [
 			/** Recipes carry no model; omitted, the account's `defaultModel` is used, and without one the import is refused. */
 			model: Opt(ModelRefSchema),
 		}),
-		Obj({ bot: BotSchema, unmatchedPlugins: Type.Array(Type.String()) }),
+		Obj({
+			bot: BotSchema,
+			unmatchedPlugins: Type.Array(Type.String()),
+			droppedFiles: Type.Array(DroppedSkillFileSchema),
+		}),
 	),
 	/** A group chat's bots and the group as one team file; `replaced`: secret-shaped values taken out of its text. */
 	route(
@@ -306,7 +311,12 @@ export const ACCOUNT_ROUTES = [
 		"POST",
 		"/api/teams/import",
 		Obj({ team: TeamFileSchema, bots: Selection, model: Opt(ModelRefSchema) }),
-		Obj({ bots: Type.Array(BotSchema), groups: Type.Array(GroupSchema), unmatchedPlugins: Type.Array(Type.String()) }),
+		Obj({
+			bots: Type.Array(BotSchema),
+			groups: Type.Array(GroupSchema),
+			unmatchedPlugins: Type.Array(Type.String()),
+			droppedFiles: Type.Array(DroppedSkillFileSchema),
+		}),
 	),
 	route("listManagedBots", "GET", "/api/bots/:botId/managed", Obj({ botId: Id }), Obj({ bots: Type.Array(BotSchema) })),
 	route(

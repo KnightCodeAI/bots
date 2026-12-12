@@ -94,6 +94,45 @@ describe.skipIf(!testServerUrl)("recipes and exports", () => {
 		expect(byName.plain?.triggers).toEqual([]);
 	}, 60_000);
 
+	it("keeps a recipe skill's good files, leaves out only the ones a skill cannot hold, and says which", async () => {
+		const { client } = await accountWithBot(front, "Filer");
+		const imported = await json<{ bot: Bot; droppedFiles: { skill: string; path: string; reason: string }[] }>(
+			await client.post("/api/import", {
+				recipe: {
+					profile: { name: "Filed", description: "Fills forms." },
+					memory: [],
+					skills: [
+						{
+							name: "Fill forms",
+							description: "Fills the weekly form",
+							content: "1. Open the form.",
+							files: [
+								{ path: "references/form.md", content: "The form's fields." },
+								{ path: "../outside.md", content: "escapes the folder" },
+								{ path: "big.txt", content: "x".repeat(1024 * 1024 + 1) },
+							],
+						},
+					],
+					routines: [],
+					plugins: [],
+				},
+				origin: "other",
+				memory: [],
+				sharedMemory: [],
+				skills: [0],
+				routines: [],
+				plugins: [],
+				runSetup: false,
+			}),
+		);
+		expect(imported.droppedFiles).toEqual([
+			{ skill: "Fill forms", path: "../outside.md", reason: expect.stringContaining("not a path inside the skill's folder") },
+			{ skill: "Fill forms", path: "big.txt", reason: expect.stringContaining("larger than a skill file may be") },
+		]);
+		const skills = await json<{ skills: Skill[] }>(await client.post("/api/skills/query", { scope: "user" }));
+		expect(skills.skills.find((skill) => skill.name === "Fill forms")?.files?.map((file) => file.path)).toEqual(["references/form.md"]);
+	}, 60_000);
+
 	it("shares a group's team file at a link another account adds from, refreshes it, and stops it", async () => {
 		const { client, bot: lead } = await accountWithBot(front, "Lead");
 		const helper = await json<Bot>(await client.post("/api/bots", { name: "Aide" }));

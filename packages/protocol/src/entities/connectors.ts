@@ -122,6 +122,10 @@ export const SkillFileUploadSchema = Type.Object({
 
 export type SkillFileUpload = Static<typeof SkillFileUploadSchema>;
 
+export const DroppedSkillFileSchema = Type.Object({ skill: Type.String(), path: Type.String(), reason: Type.String() });
+
+export type DroppedSkillFile = Static<typeof DroppedSkillFileSchema>;
+
 /**
  * A browser task the bot saved as the steps that worked, which it replays in one call without working each step out
  * again. `steps` are lines for the owner ("click button \"Sign in\""); typed text may hold placeholders a replay fills.
