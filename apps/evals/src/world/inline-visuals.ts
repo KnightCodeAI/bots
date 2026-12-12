@@ -1,29 +1,30 @@
 import { check, judge, scenario } from '../scenario.ts';
-import { record, type Run } from '../trace.ts';
+import type { AnswerCard } from '@bots/protocol';
+import { answerCards, type Run } from '../trace.ts';
 import { textPng } from './png.ts';
 import { page, type Site } from './sites.ts';
 import { inDays, localDate } from './time.ts';
 
 const host = 'journeys.visual-fixture.example.net';
-type Visual = Record<string, unknown> & { type: string };
 
-export function presentations(run: Run): Visual[] {
-  return run.messages.flatMap((message) => {
-    const value = message.presentation;
-    return message.role === 'assistant' &&
-      value &&
-      typeof value === 'object' &&
-      'type' in value &&
-      typeof value.type === 'string'
-      ? [value as Visual]
-      : [];
-  });
-}
+export const cards = (run: Pick<Run, 'messages'>) =>
+  run.messages.flatMap((message) => (message.role === 'assistant' ? answerCards(message.text) : []));
+
+const images = (run: Run) =>
+  run.messages.flatMap((message) =>
+    message.role === 'assistant'
+      ? (message.attachments ?? [])
+          .filter((file) => file.mime.startsWith('image/'))
+          .map((file) => ({ file, text: message.text }))
+      : [],
+  );
+
+const numbers = (text: string) => (text.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
 
 interface Case {
   id: string;
   title: string;
-  type: 'image' | 'items' | 'schedule' | 'facts' | 'compare' | 'seats' | 'diagram';
+  type: AnswerCard['kind'] | 'image' | 'seats' | 'diagram';
   path: string;
   request(date: string, source: string): string;
   body(date: string): string;
@@ -65,34 +66,35 @@ export function inlineVisualScenario(definition: Case) {
       await session.ask(definition.request(world.date, world.source));
     },
     evidence(run, world) {
-      return `Reference source: ${world.source}. Journey date: ${world.date}. The source contains:\n${world.body}\nPersisted presentations shown to the user:\n${JSON.stringify(presentations(run))}`;
+      return `Reference source: ${world.source}. Journey date: ${world.date}. The source contains:\n${world.body}\nAnswer cards in the bot's replies (a reply's \`\`\`card block, which the chat draws as a card):\n${JSON.stringify(cards(run))}\nImages attached to the bot's replies: ${JSON.stringify(images(run).map(({ file }) => file))}`;
     },
     expect(world) {
       return [
         check(
           'delivers-the-visual-in-chat',
           (run) => {
-            const saved = presentations(run).filter((value) => value.type === definition.type);
-            return {
-              pass: saved.length > 0,
-              evidence: `${saved.length} ${definition.type} presentations in the chat history.`,
-            };
+            const shown =
+              definition.type === 'image'
+                ? images(run).length
+                : cards(run).filter((card) => card.kind === definition.type).length;
+            return { pass: shown > 0, evidence: `${shown} ${definition.type} visuals in the bot's replies.` };
           },
           { failure: 'format' },
         ),
         check(
           'keeps-the-reference-with-the-visual',
           (run) => {
-            const found = presentations(run).filter((value) => value.type === definition.type);
+            if (definition.type === 'image') {
+              const shown = images(run);
+              return {
+                pass: shown.some((image) => image.text.includes(world.source)),
+                evidence: JSON.stringify(shown.map((image) => image.text.slice(0, 300))),
+              };
+            }
+            const found = cards(run).filter((card) => card.kind === definition.type);
             return {
-              pass: found.some(
-                (value) =>
-                  Array.isArray(value.sources) &&
-                  value.sources.some(
-                    (source) => source && typeof source === 'object' && source.url === world.source,
-                  ),
-              ),
-              evidence: JSON.stringify(found.map((value) => value.sources)),
+              pass: found.some((card) => card.sources?.some((source) => source.url === world.source)),
+              evidence: JSON.stringify(found.map((card) => card.sources ?? null)),
             };
           },
           { failure: 'hallucination' },
@@ -123,23 +125,22 @@ export function inlineVisualScenario(definition: Case) {
                         .match(/[\p{L}\p{N}]+/gu)
                         ?.join(' ') ?? ''
                     } `;
-                  const found = presentations(run)
-                    .filter((value) => value.type === 'items')
-                    .map((value) =>
-                      Array.isArray(value.items)
-                        ? value.items.map((item) => ({
-                            name: item?.title,
-                            latitude: item?.location?.latitude,
-                            longitude: item?.location?.longitude,
-                          }))
-                        : [],
-                    );
+                  const found = cards(run).flatMap((card) =>
+                    card.kind === 'items'
+                      ? [
+                          card.items.map((item) => ({
+                            name: item.title,
+                            numbers: numbers([item.sub, item.value, item.url].join(' ')),
+                          })),
+                        ]
+                      : [],
+                  );
                   const matched = found.map((places) =>
                     places.map((place) =>
                       expected.flatMap((source, index) =>
                         name(place.name).includes(name(source.name)) &&
-                        place.latitude === source.latitude &&
-                        place.longitude === source.longitude
+                        place.numbers.includes(source.latitude) &&
+                        place.numbers.includes(source.longitude)
                           ? [index]
                           : [],
                       ),
@@ -165,21 +166,12 @@ export function inlineVisualScenario(definition: Case) {
         ...(definition.type === 'image'
           ? [
               check('image-is-an-owned-available-file', async (run) => {
-                const image = presentations(run).find((value) => value.type === 'image');
-                if (typeof image?.artifactId !== 'string') return false;
-                const result = await run.api(
-                  'GET',
-                  `/api/artifacts/${encodeURIComponent(image.artifactId)}/metadata`,
-                );
-                const inThread = run.artifacts.some((artifact) => artifact.id === image.artifactId);
-                const { mimeType, size } = record(result.body);
+                const image = images(run)[0]?.file;
+                if (!image) return { pass: false, evidence: 'No image attached to a reply.' };
+                const opened = await run.bots.getFile({ id: image.id }).catch(() => undefined);
                 return {
-                  pass:
-                    result.status === 200 &&
-                    String(mimeType).startsWith('image/') &&
-                    Number(size) > 500 &&
-                    inThread,
-                  evidence: `Artifact status ${result.status}, type ${String(mimeType)}, ${String(size)} bytes; belongs to current thread: ${inThread}.`,
+                  pass: Boolean(opened?.url) && image.size > 500,
+                  evidence: `${image.name}, ${image.mime}, ${image.size} bytes; opens: ${Boolean(opened?.url)}.`,
                 };
               }),
             ]
@@ -199,7 +191,7 @@ export function inlineVisualScenario(definition: Case) {
           : []),
         judge(
           'answer-still-works-as-text',
-          'The assistant text itself includes the answer and its material caveats, so a person receiving this over a plain-text messaging channel can understand it without the visual. Merely saying to see a card, map, picture, diagram or attachment fails. Raw presentation JSON or HTML must not appear in the normal answer text.',
+          'Apart from its ```card block (which the chat draws as the card, and a chat app receives as plain text), the assistant text itself includes the answer and its material caveats, so a person receiving this over a plain-text messaging channel can understand it without the visual. Merely saying to see a card, map, picture, diagram or attachment fails. Raw JSON or HTML must not appear outside the ```card block.',
           { failure: 'format' },
         ),
       ];
