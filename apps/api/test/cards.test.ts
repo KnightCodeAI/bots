@@ -51,6 +51,7 @@ describe.skipIf(!testServerUrl)("cards", () => {
 
 		await answer(bot.client, other, bot.bot.id, card.id, "skip");
 		await expect.poll(bot.replies, { timeout: 30_000 }).toEqual(["assistant: Went on without it."]);
+		expect((await harness.database.query("SELECT status FROM durable_submissions WHERE request_id = $1", [JSON.stringify(`card:${card.id}`)])).rows).toEqual([{ status: "done" }]);
 		expect(bot.card()).toMatchObject({ card: { state: "skipped" } });
 		expect(bot.socket.messages(bot.bot.id).some((line) => line.includes("card-answer"))).toBe(false);
 		expect((await inbox(bot.client)).some((item) => item.entryId === card.id)).toBe(false);

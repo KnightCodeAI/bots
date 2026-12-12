@@ -62,6 +62,7 @@ describe.skipIf(!testServerUrl)("secret requests and credentialed calls", () => 
 
 		expect((await client.post(`/api/bots/${bot.id}/entries/${card()!.id}/secret`, { value: "sk_live_one_task_only", once: true })).status).toBe(200);
 		await expect.poll(() => socket.messages(bot.id), { timeout: 30_000 }).toContain("assistant: Thanks, using it now.");
+		expect((await harness.database.query("SELECT status FROM durable_submissions WHERE request_id = $1", [JSON.stringify(`secret:${card()!.id}`)])).rows).toEqual([{ status: "done" }]);
 		expect(card()).toMatchObject({ card: { state: "once" } });
 		expect((await inbox()).some((item) => item.entryId === card()!.id)).toBe(false);
 		expect(JSON.stringify(socket.view(bot.id)!.entries)).not.toMatch(/card-answer|sk_live_one_task_only/);
