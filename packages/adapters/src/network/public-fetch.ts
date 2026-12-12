@@ -1,7 +1,7 @@
 import { lookup as dnsLookup } from "node:dns";
 import type { LookupFunction } from "node:net";
 import { isPublicHost } from "@bots/core/web";
-import { Agent, fetch as undiciFetch } from "undici";
+import { Agent } from "undici";
 
 type Resolved = { address: string; family: number };
 export type ResolveHostname = (hostname: string) => Promise<Resolved[]>;
@@ -42,5 +42,8 @@ export function publicOnlyFetch(
 ): (url: URL, init: RequestInit) => Promise<Response> {
 	const hostnames = allowPrivate.map((host) => host.replace(/:\d+$/, "").replace(/^\[|\]$/g, ""));
 	const dispatcher = new Agent({ connect: { lookup: addressCheckedLookup(resolve, hostnames) } });
-	return (url, init) => undiciFetch(url, { ...init, dispatcher } as never) as unknown as Promise<Response>;
+	return (url, init) => {
+		const options = { ...init, dispatcher };
+		return fetch(url, options);
+	};
 }
