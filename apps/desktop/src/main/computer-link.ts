@@ -61,9 +61,7 @@ export type LinkFrame =
 	| { kind: "env-close"; session: string }
 	| { kind: "proxy-open"; id: string; host: string; port: number }
 	| { kind: "proxy-data"; id: string; data: string }
-	| { kind: "proxy-close"; id: string; reason?: string }
-	| { kind: "passkey"; id: string; options: unknown }
-	| { kind: "passkey-result"; id: string; result?: unknown; error?: string };
+	| { kind: "proxy-close"; id: string; reason?: string };
 
 export interface LinkSettings {
 	enabled: boolean;

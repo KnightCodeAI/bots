@@ -27,7 +27,6 @@ import {
 } from "../src/main/computer-link.ts";
 import { browserInteraction, connectProviders } from "../src/main/connect.ts";
 import { egressAllowed } from "../src/main/egress-proxy.ts";
-import { createPasskeyRelay } from "../src/main/passkey-relay.ts";
 import { BotsSession } from "../src/main/session.ts";
 
 let dir: string | undefined;
@@ -197,7 +196,7 @@ test("a link that drops connects again by itself while access is on, and not aft
 	expect(drops).toHaveLength(3);
 });
 
-test("the session is kept only through the keychain, and passkeys relay on Windows only", async () => {
+test("the session is kept only through the keychain", async () => {
 	const root = mkdtempSync(join(tmpdir(), "kc-bots-session-"));
 	dir = root;
 	const keychain = (available: boolean) => ({
@@ -217,11 +216,6 @@ test("the session is kept only through the keychain, and passkeys relay on Windo
 	session.save("session-token");
 	expect(readFileSync(join(root, "session")).toString()).not.toContain("session-token");
 	expect(await session.ticket("socket")).toEqual({ ticket: "t-for-Bearer session-token", expiresAt: 1 });
-	expect(createPasskeyRelay("win32", { authenticate: async () => "assertion" }).available).toBe(true);
-	expect(await createPasskeyRelay("darwin", { authenticate: async () => "assertion" }).authenticate({})).toEqual({
-		ok: false,
-		reason: "unavailable",
-	});
 });
 
 test("signs in to KnightCode Bots through the browser, keeping the session encrypted and handing out tickets", async () => {
