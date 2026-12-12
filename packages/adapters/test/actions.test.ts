@@ -3,6 +3,7 @@ import {
 	answerApproval,
 	consumeApproval,
 	createApproval,
+	currentPolicyVersion,
 	decide,
 	deliverAction,
 	digestOf,
@@ -14,8 +15,9 @@ import {
 	modelReviewer,
 	noteChecker,
 	type ReviewContext,
+	updateApprovalSettings,
 } from "@bots/core/approvals";
-import { noteBotSaid, noteOwnerRequest, noteRoutineRequest, ownerWords } from "@bots/core/bots";
+import { noteBotSaid, noteOwnerRequest, noteRoutineRequest, ownerWords, SettingsStore } from "@bots/core/bots";
 import type { Grant, Rule } from "@bots/protocol";
 import type { Database, Sql } from "@bots/ports";
 import { scopedDatabase } from "@bots/db";
@@ -71,7 +73,7 @@ describe.skipIf(!testServerUrl)("actions and approvals", () => {
 				botId: BOT,
 				actionId: record.id,
 				action,
-				policyVersion: 1,
+				policyVersion: await currentPolicyVersion(sql, ACCOUNT, BOT),
 				ttlMs: 60_000,
 			});
 		});
@@ -95,6 +97,33 @@ describe.skipIf(!testServerUrl)("actions and approvals", () => {
 		]);
 		expect(results.sort()).toEqual(["ok", "used"]);
 		expect(sent.filter((to) => to === "a@b.c")).toHaveLength(1);
+	});
+
+	it("refuses a card made before the owner changed the bot's approval settings or permissions", async () => {
+		const sent: string[] = [];
+		const ruled = await createTestApproval(sendEmail("rules@b.c"));
+		await withSql((sql) =>
+			updateApprovalSettings(sql, ACCOUNT, { block: [{ id: "r-block", kind: "tool", value: "email.send" }] }),
+		);
+		expect(await answerApproval(context(slowMail(sent)), ruled.id, "allow")).toBe("revoked");
+		const permission = await createTestApproval(sendEmail("tools@b.c"));
+		await withSql(async (sql) => {
+			const settings = new SettingsStore(sql, ACCOUNT, BOT);
+			await settings.write({ ...(await settings.read()), disabledTools: ["send_email"] });
+		});
+		expect(await answerApproval(context(slowMail(sent)), permission.id, "allow")).toBe("revoked");
+		const unchanged = await createTestApproval(sendEmail("same@b.c"));
+		await withSql(async (sql) => {
+			const settings = new SettingsStore(sql, ACCOUNT, BOT);
+			await settings.write({ ...(await settings.read()), name: "Renamed" });
+		});
+		expect(await answerApproval(context(slowMail(sent)), unchanged.id, "allow")).toBe("ok");
+		expect(sent).toEqual(["same@b.c"]);
+		await withSql(async (sql) => {
+			await updateApprovalSettings(sql, ACCOUNT, { block: [] });
+			const settings = new SettingsStore(sql, ACCOUNT, BOT);
+			await settings.write({ ...(await settings.read()), disabledTools: [] });
+		});
 	});
 
 	it("rejects an approval after the action changed", async () => {

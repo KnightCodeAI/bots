@@ -17,12 +17,14 @@ export {
 	answerClientApproval,
 	type AlwaysAsk,
 	computerChecker,
+	currentPolicyVersion,
 	deliverAction,
 	type Explained,
 	explainAction,
 	gate,
 	type GateContext,
 	noteChecker,
+	policyVersion,
 	siteChecker,
 } from "./gate.ts";
 export {
