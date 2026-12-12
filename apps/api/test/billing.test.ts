@@ -166,7 +166,7 @@ describe.skipIf(!testServerUrl)("billing", () => {
 		const { accountId: account, bot } = await accountWithBot(front, "Spender");
 		const now = Date.UTC(2026, 4, 20, 12);
 		const earlier = Date.UTC(2026, 3, 28, 12);
-		await harness.database.query("INSERT INTO routines (id, account_id, bot_id, name, prompt, triggers, grant_json, active, created_at, updated_at) VALUES ('rt_news', $1, $2, 'Hourly news', 'News', '[]', '{}', true, 0, 0)", [account, bot.id]);
+		await harness.database.query("INSERT INTO routines (id, account_id, bot_id, name, prompt, triggers, grant_json, active, created_at, updated_at, color) VALUES ('rt_news', $1, $2, 'Hourly news', 'News', '[]', '{}', true, 0, 0, 'blue')", [account, bot.id]);
 		for (const [at, quiet, failed] of [[now - 3_600_000, true, false], [now - 7_200_000, true, false], [now - 10_800_000, false, false], [now - 14_400_000, false, true]] as const)
 			await harness.database.query("INSERT INTO routine_runs (id, account_id, bot_id, routine_id, fired_at, title, started_by, late_ms, quiet, failed, ended_at, request_id) VALUES ($1, $2, $3, 'rt_news', $4, 'Ran', 'routine', 0, $5, $6, $4, $1)", [crypto.randomUUID(), account, bot.id, at, quiet, failed]);
 		await harness.database.query("INSERT INTO routine_runs (id, account_id, bot_id, routine_id, fired_at, title, started_by, late_ms, stopped, ended_at, request_id) VALUES ($1, $2, $3, 'rt_news', $4, 'Ran', 'routine', 0, true, $4, $1)", [crypto.randomUUID(), account, bot.id, now - 18_000_000]);
