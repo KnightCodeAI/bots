@@ -94,26 +94,31 @@ export function keepableUploads(files: readonly SkillFileUpload[]): {
 	kept: SkillFileUpload[];
 	dropped: DroppedFile[];
 } {
-	const kept = new Map<string, { file: SkillFileUpload; size: number }>();
+	const valid = new Map<string, { file: SkillFileUpload; size: number }>();
 	const dropped: DroppedFile[] = [];
-	let total = 0;
+	const drop = (path: string, error: unknown) =>
+		dropped.push({ path, reason: error instanceof Error ? error.message : String(error) });
 	for (const file of files) {
 		try {
 			const path = skillFilePath(file.path);
 			const size = uploadBytes(file).byteLength;
-			const replaced = kept.get(path)?.size;
 			if (size > SKILL_FILE_MAX) throw new Error(`"${path}" is larger than a skill file may be (1 MB).`);
-			if (replaced === undefined && kept.size >= SKILL_FILES_MAX)
-				throw new Error(`A skill holds at most ${SKILL_FILES_MAX} files.`);
-			if (total - (replaced ?? 0) + size > SKILL_BYTES_MAX)
-				throw new Error("A skill's files are at most 10 MB together.");
-			total += size - (replaced ?? 0);
-			kept.set(path, { file: { ...file, path }, size });
+			valid.set(path, { file: { ...file, path }, size });
 		} catch (error) {
-			dropped.push({ path: file.path, reason: error instanceof Error ? error.message : String(error) });
+			drop(file.path, error);
 		}
 	}
-	return { kept: [...kept.values()].map((entry) => entry.file), dropped };
+	const kept: SkillFileUpload[] = [];
+	let total = 0;
+	for (const { file, size } of valid.values()) {
+		if (kept.length >= SKILL_FILES_MAX) drop(file.path, new Error(`A skill holds at most ${SKILL_FILES_MAX} files.`));
+		else if (total + size > SKILL_BYTES_MAX) drop(file.path, new Error("A skill's files are at most 10 MB together."));
+		else {
+			kept.push(file);
+			total += size;
+		}
+	}
+	return { kept, dropped };
 }
 
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim().slice(0, 300);
