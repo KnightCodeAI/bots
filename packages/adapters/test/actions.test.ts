@@ -14,6 +14,7 @@ import {
 	markOutside,
 	modelReviewer,
 	noteChecker,
+	pendingApprovalFor,
 	type ReviewContext,
 	updateApprovalSettings,
 } from "@bots/core/approvals";
@@ -105,7 +106,10 @@ describe.skipIf(!testServerUrl)("actions and approvals", () => {
 		await withSql((sql) =>
 			updateApprovalSettings(sql, ACCOUNT, { block: [{ id: "r-block", kind: "tool", value: "email.send" }] }),
 		);
+		const now = await withSql((sql) => currentPolicyVersion(sql, ACCOUNT, BOT));
+		expect(await withSql((sql) => pendingApprovalFor(sql, BOT, sendEmail("rules@b.c"), now))).toBeUndefined();
 		expect(await answerApproval(context(slowMail(sent)), ruled.id, "allow")).toBe("revoked");
+		expect((await withSql((sql) => getApproval(sql, ruled.id)))?.state).toBe("expired");
 		const permission = await createTestApproval(sendEmail("tools@b.c"));
 		await withSql(async (sql) => {
 			const settings = new SettingsStore(sql, ACCOUNT, BOT);

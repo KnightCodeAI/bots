@@ -152,7 +152,7 @@ export async function gate(
 						? { kind: "app", ...(options.reason ? { reason: options.reason } : {}) }
 						: { kind: "always" };
 		const approval = await database.account(accountId, async (sql) => {
-			const waiting = await pendingApprovalFor(sql, botId, intent);
+			const waiting = await pendingApprovalFor(sql, botId, intent, version);
 			if (waiting) return (await getApproval(sql, waiting))!;
 			const record = await recordAction(sql, accountId, botId, intent);
 			return createApproval(sql, {
