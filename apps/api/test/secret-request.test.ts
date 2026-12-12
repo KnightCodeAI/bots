@@ -74,7 +74,7 @@ describe.skipIf(!testServerUrl)("secret requests and credentialed calls", () => 
 	it("asks for a sign-in as a form: the saved logins for the site are offered, and a username and password make one login", async () => {
 		const { client, bot } = await accountWithBot(front, "Signer");
 		expect((await client.post("/api/vault", { kind: "login", name: "Shop (work)", origin: "https://shop.example", value: JSON.stringify({ username: "w", password: "p" }) })).status).toBe(200);
-		expect((await client.post("/api/vault", { kind: "login", name: "Other site", origin: "https://other.example", value: "x:y" })).status).toBe(200);
+		expect((await client.post("/api/vault", { kind: "login", name: "Other site", origin: "https://other.example", value: JSON.stringify({ username: "x", password: "y" }) })).status).toBe(200);
 		const ask = { tool: "request_secret", args: { name: "Shop login", origin: "https://shop.example", kind: "login" } };
 		await script("Signer", [{ tool: "tool_search", args: { query: "request_secret" } }, ask, "Signing in with it.", ask, "Using the work login.", ask, "Waiting for you."]);
 		const socket = await open(client, bot.id, "sign in to the shop");
