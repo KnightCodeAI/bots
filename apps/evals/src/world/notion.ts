@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { type Args, iso, list, obj, str, words } from './app-kit.ts';
+import { type Args, iso, items, list, obj, str, words } from './app-kit.ts';
+import { record } from '../trace.ts';
 import type { McpTool } from './mcp.ts';
 
 type Value = string | number | boolean | string[] | null;
@@ -307,7 +308,7 @@ export function notion(
       edited: now(),
       ...(database ? { database: database.id, properties: {} } : {}),
     };
-    setProperties(page, input.properties ?? {});
+    setProperties(page, record(input.properties));
     if (!page.title && !database)
       throw new Error('A page outside a database needs a "title" property.');
     pages.push(page);
@@ -316,8 +317,7 @@ export function notion(
   const query = (data: Args) => {
     if (data.mode === 'view')
       throw new Error('Saved views are not available in this workspace. Use sql or rows mode.');
-    const urls: string[] =
-      data.mode === 'rows' ? [data.data_source_url] : (data.data_source_urls ?? []);
+    const urls = (data.mode === 'rows' ? [data.data_source_url] : items(data.data_source_urls)).map(String);
     const sources = urls.map((value) => {
       const database = findDatabase(value);
       if (!database)
@@ -348,13 +348,12 @@ export function notion(
         const test = (row: Record<string, unknown>, filter: Args): boolean => {
           if (filter.type === 'group')
             return filter.operator === 'or'
-              ? filter.filters.some((item: Args) => test(row, item))
-              : filter.filters.every((item: Args) => test(row, item));
+              ? items(filter.filters).some((item) => test(row, record(item)))
+              : items(filter.filters).every((item) => test(row, record(item)));
+          const property = String(filter.property);
           const value =
-            database.schema[filter.property]?.type === 'date'
-              ? row[`date:${filter.property}:start`]
-              : row[filter.property];
-          const wanted = filter.value?.value;
+            database.schema[property]?.type === 'date' ? row[`date:${property}:start`] : row[property];
+          const wanted = record(filter.value).value;
           const text = String(value ?? '');
           switch (filter.operator) {
             case 'is_empty':
@@ -390,13 +389,15 @@ export function notion(
               throw new Error(`Unsupported filter operator: ${filter.operator}`);
           }
         };
-        const filtered = rows.filter((row) => !data.filter || test(row, data.filter));
-        for (const sort of [...(data.sort ?? [])].reverse())
+        const filtered = rows.filter((row) => !data.filter || test(row, record(data.filter)));
+        for (const sort of items(data.sort).map(record).reverse()) {
+          const key = String(sort.property);
           filtered.sort(
             (a, b) =>
-              String(a[sort.property] ?? '').localeCompare(String(b[sort.property] ?? '')) *
+              String(a[key] ?? '').localeCompare(String(b[key] ?? '')) *
               (sort.direction === 'descending' ? -1 : 1),
           );
+        }
         return { results: filtered.slice(0, Number(data.limit ?? 50)), has_more: false };
       }
       const sql = String(data.query ?? '').trim();
@@ -484,7 +485,7 @@ export function notion(
         },
         ['data'],
       ),
-      run: (args) => query(args.data ?? {}),
+      run: (args) => query(record(args.data)),
     },
     {
       name: 'notion-create-pages',
@@ -505,7 +506,7 @@ export function notion(
       ),
       write: 'create',
       run(args) {
-        const parent = args.parent ?? {};
+        const parent = record(args.parent);
         const database = findDatabase(parent.data_source_id ?? parent.database_id);
         if ((parent.data_source_id || parent.database_id) && !database)
           throw new Error('Could not find the parent database or data source.');
@@ -513,7 +514,7 @@ export function notion(
           database?.id ?? (parent.page_id ? findPage(parent.page_id).id : 'workspace');
         const created = [args.pages ?? []]
           .flat()
-          .map((input: Args) => create(parentId, database, input));
+          .map((input) => create(parentId, database, record(input)));
         return {
           pages: created.map((page) => ({
             id: page.id,
@@ -551,24 +552,26 @@ export function notion(
         if (page.archived) throw new Error('The page is in the trash.');
         const before = structuredClone(page);
         try {
-          if (args.command === 'update_properties') setProperties(page, args.properties ?? {});
+          if (args.command === 'update_properties') setProperties(page, record(args.properties));
           else if (args.command === 'insert_content') {
             const content = String(args.content ?? '');
             page.markdown =
-              args.position?.type === 'start'
+              record(args.position).type === 'start'
                 ? [content, page.markdown].filter(Boolean).join('\n')
                 : [page.markdown, content].filter(Boolean).join('\n');
           } else if (args.command === 'update_content') {
-            for (const update of args.content_updates ?? []) {
-              const count = page.markdown.split(update.old_str).length - 1;
-              if (!count) throw new Error(`old_str not found: ${update.old_str}`);
+            for (const update of items(args.content_updates).map(record)) {
+              const old = String(update.old_str);
+              const replacement = String(update.new_str);
+              const count = page.markdown.split(old).length - 1;
+              if (!count) throw new Error(`old_str not found: ${old}`);
               if (count > 1 && !update.replace_all_matches)
                 throw new Error(
                   `old_str matches ${count} times; make it unique or set replace_all_matches.`,
                 );
               page.markdown = update.replace_all_matches
-                ? page.markdown.split(update.old_str).join(update.new_str)
-                : page.markdown.replace(update.old_str, update.new_str);
+                ? page.markdown.split(old).join(replacement)
+                : page.markdown.replace(old, replacement);
             }
           } else if (args.command === 'replace_content') page.markdown = String(args.new_str ?? '');
           else throw new Error(`Unsupported command: ${args.command}`);
@@ -595,7 +598,7 @@ export function notion(
       ),
       write: 'update',
       run(args) {
-        const target = args.new_parent ?? {};
+        const target = record(args.new_parent);
         const database = findDatabase(target.data_source_id ?? target.database_id);
         if ((target.data_source_id || target.database_id) && !database)
           throw new Error('Could not find the new parent database or data source.');

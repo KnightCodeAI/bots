@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { Args, WriteKind } from './app-kit.ts';
+import { record } from '../trace.ts';
 
 export interface McpTool {
   name: string;
@@ -69,12 +70,13 @@ export function remoteMcp(options: { host: string; name: string; tools: McpTool[
     }
   };
   const answer = (message: Args) => {
-    const { id, method, params } = message;
+    const { id, method } = message;
+    const params = record(message.params);
     if (id === undefined || id === null) return undefined;
     const result = (value: unknown) => ({ jsonrpc: '2.0', id, result: value });
     if (method === 'initialize')
       return result({
-        protocolVersion: params?.protocolVersion ?? '2025-06-18',
+        protocolVersion: params.protocolVersion ?? '2025-06-18',
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: options.name, version: '1.0.0' },
       });
@@ -88,7 +90,7 @@ export function remoteMcp(options: { host: string; name: string; tools: McpTool[
           annotations: { readOnlyHint: !write },
         })),
       });
-    if (method === 'tools/call') return result(call(String(params?.name), params?.arguments ?? {}));
+    if (method === 'tools/call') return result(call(String(params.name), record(params.arguments)));
     return { jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${method}` } };
   };
   return async (request) => {

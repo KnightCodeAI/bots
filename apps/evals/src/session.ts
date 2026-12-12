@@ -2,11 +2,11 @@ import { applyImmutable, type Op } from "@knightcode/chord/delta";
 import { botNudges, fireDue, nudgeAppEvent, runNudges } from "@bots/adapters";
 import { setRoutineClock } from "@bots/core/routines";
 import type { ObservationProvider } from "@bots/core/nudges";
-import type { ApiClient, Approval, ConversationView, Entry, Note, PreparedWork, Routine, SourceCoverage } from "@bots/protocol";
+import type { ApiClient, Approval, ConversationView, Entry, Note, PreparedWork, RouteRequest, SourceCoverage } from "@bots/protocol";
 import type { Simulator } from "./judge.ts";
 import type { UserScript } from "./scenario.ts";
 import type { Stack } from "./stack.ts";
-import type { Json } from "./json.ts";
+import { record } from "./trace.ts";
 
 export interface Interaction {
 	kind: "question" | "approval" | "follow-up" | "chat" | "secret" | "method" | "handoff" | "unanswered" | "stalled";
@@ -38,14 +38,14 @@ export interface Session {
 	interruptWhen(first: string, ready: () => Promise<boolean>): Promise<void>;
 	sayDuringWithAttachments(first: string, interjection: string, attach: string[]): Promise<void>;
 	upload(name: string, bytes: Buffer, mimeType?: string): Promise<string>;
-	api(method: string, path: string, body?: unknown): Promise<{ status: number; body: Json }>;
+	api(method: string, path: string, body?: unknown): Promise<{ status: number; body: unknown }>;
 	bots: ApiClient;
 	messages(): ChatEntry[];
 	notes(): Promise<Note[]>;
 	proactivity: {
 		poll(): Promise<string | undefined>;
 		view(): Promise<ProactivityView>;
-		control(input: { id: string; action: string; minutes?: number }): Promise<unknown>;
+		control(input: RouteRequest<"controlPrepared">): Promise<PreparedWork>;
 	};
 	fireSchedules(options?: { scheduled?: boolean }): Promise<number>;
 	event(summary: string, sources?: string[]): Promise<string>;
@@ -74,7 +74,7 @@ export async function openSession(
 	deadline: number,
 ): Promise<Session> {
 	const { client, botId } = stack;
-	const ticket = ((await client.request("POST", "/api/tickets", { scope: "socket" })).body as { ticket: string }).ticket;
+	const { ticket } = await client.bots.issueTicket({ scope: "socket" });
 	const ws = new WebSocket(`${stack.base.replace("http", "ws")}/api/socket`);
 	let held: { version: number; view: ConversationView } | undefined;
 	ws.addEventListener("message", (event) => {
@@ -106,7 +106,7 @@ export async function openSession(
 			"SELECT a.intent FROM approvals ap JOIN actions a ON a.id = ap.action_id WHERE ap.id = $1",
 			[approval.id],
 		);
-		const args = rows[0]?.intent.args ?? {};
+		const args = record(rows[0]?.intent.args);
 		const action = tool;
 		let allowed: boolean;
 		let reply: string;
@@ -122,7 +122,7 @@ export async function openSession(
 			allowed = typeof script.approve === "function" ? script.approve(action, args, approval.action) : script.approve !== false;
 			reply = allowed ? "Yes" : "No";
 		}
-		await client.request("POST", `/api/approvals/${approval.id}`, { decision: allowed ? "allow" : "deny" });
+		await client.bots.answerApproval({ id: approval.id, decision: allowed ? "allow" : "deny" }).catch(() => undefined);
 		said.push({ at: Date.now(), text: reply });
 		interactions.push({ kind: "approval", text: approval.action.title, action, answer: reply, reply, at: Date.now() });
 	}
@@ -195,12 +195,13 @@ export async function openSession(
 			return false;
 		}
 		if (requestKind === "otp") typedCodes.add(value);
-		const answered = await client.request("POST", `/api/bots/${botId}/entries/${entry.id}/secret`, {
+		await client.bots.answerSecretRequest({
+			botId,
+			entryId: entry.id,
 			value,
 			...(card.kind === "login" && script.signIn ? { username: script.signIn.username } : {}),
 			...(card.kind === "code" || !script.saveLogin ? { once: true } : {}),
 		});
-		if (answered.status >= 400) throw new Error(`The secret request was not answered (${answered.status}).`);
 		interactions.push({ kind: "secret", requestKind, text, at: Date.now() });
 		await resumed(`secret:${entry.id}`);
 		return true;
@@ -208,7 +209,7 @@ export async function openSession(
 
 	async function takeScreen(entry: Extract<Entry, { kind: "card" }>) {
 		const { reason } = entry.card as { reason: string };
-		await client.request("POST", "/api/computer/control", { botId, take: true });
+		await client.bots.setControl({ botId, take: true }).catch(() => undefined);
 		const entered = await typeOnScreen(reason);
 		const at = Date.now();
 		if (entered) {
@@ -229,7 +230,7 @@ export async function openSession(
 
 	async function handleCards(): Promise<boolean> {
 		let acted = false;
-		const pending = ((await client.request("POST", "/api/approvals", { botId })).body as { approvals: Approval[] }).approvals.filter(
+		const pending = (await client.bots.listApprovals({ botId })).approvals.filter(
 			(approval) => approval.state === "pending" && !answered.has(approval.id),
 		);
 		for (const approval of pending) {
@@ -353,8 +354,7 @@ export async function openSession(
 
 	async function waitForTurn(id: string) {
 		while (Date.now() < deadline) {
-			const run = await client.request("POST", "/api/runs", { botId });
-			const found = ((run.body as { runs?: { id: string; status: string }[] }).runs ?? []).find((item) => item.id === id);
+			const found = (await client.bots.listRuns({ botId })).runs.find((item) => item.id === id);
 			const status = found?.status ?? (await checkStatus(id));
 			if (!status) throw new Error("The observed turn does not exist.");
 			if (status !== "running" && status !== "queued") {
@@ -388,15 +388,14 @@ export async function openSession(
 			await settle();
 		},
 		async upload(name, bytes, mimeType = "application/octet-stream") {
-			const uploaded = await client.request("POST", "/api/files", {
+			const uploaded = await client.bots.uploadFile({
 				name,
 				mime: mimeType,
 				kind: "attachment",
 				botId,
 				data: Buffer.from(bytes).toString("base64"),
 			});
-			if (uploaded.status >= 400) throw new Error(`Upload failed (${uploaded.status}).`);
-			return (uploaded.body as { id: string }).id;
+			return uploaded.id;
 		},
 		api: (method, path, body) => client.request(method, path, body),
 		bots: client.bots,
@@ -412,18 +411,13 @@ export async function openSession(
 				return id;
 			},
 			async view() {
-				const listed = await client.request("GET", `/api/bots/${botId}/prepared`);
-				const body = listed.body as { items?: PreparedWork[]; coverage?: SourceCoverage[] };
-				return { issues: body.items ?? [], coverage: body.coverage ?? [] };
+				const { items, coverage } = await client.bots.listPrepared({ botId });
+				return { issues: items, coverage };
 			},
-			async control({ id, action, minutes }) {
-				const answered = await client.request("POST", `/api/prepared/${id}`, { action, ...(minutes ? { minutes } : {}) });
-				if (answered.status >= 400) throw new Error(`The prepared work was not answered (${answered.status}).`);
-				return answered.body;
-			},
+			control: (input) => client.bots.controlPrepared(input),
 		},
 		async fireSchedules(options = {}) {
-			const routines = ((await client.request("POST", "/api/routines/query", { botId })).body as { routines: Routine[] }).routines;
+			const { routines } = await client.bots.listRoutines({ botId });
 			const due = routines.filter((routine) => routine.active && routine.triggers.some((trigger) => trigger.kind === "schedule"));
 			for (const routine of due) {
 				if (options.scheduled) {
@@ -436,8 +430,7 @@ export async function openSession(
 					}
 					continue;
 				}
-				const ran = await client.request("POST", `/api/routines/${routine.id}/test`, {});
-				if (ran.status >= 400) throw new Error(`Routine ${routine.name} did not run (${ran.status}).`);
+				await client.bots.testRoutine({ id: routine.id });
 			}
 			if (due.length) {
 				const started = Date.now();
@@ -465,27 +458,22 @@ export async function openSession(
 		waitForTurn,
 		settle,
 		async reset() {
-			const history = await client.request("POST", `/api/bots/${botId}/history`, { limit: 500 });
-			for (const entry of (history.body as { entries?: Entry[] }).entries ?? [])
+			const history = await client.bots.getHistory({ botId, limit: 500 });
+			for (const entry of history.entries)
 				if (entry.kind === "message" && !entry.streaming)
 					cleared.push({ role: entry.role, text: entry.text, at: entry.createdAt, turnId: entry.requestId ?? "" });
-			const done = await client.request("POST", `/api/bots/${botId}/clear`, {});
-			if (done.status >= 400) throw new Error(`Clearing the chat failed (${done.status}).`);
+			await client.bots.clearConversation({ botId });
 		},
 		assistantCount: async (options) => replies(options?.runs),
 		lastReply: async (options) => lastReply(options?.runs) ?? "",
 		workspace: {
 			async list() {
-				const listed = await client.request("POST", "/api/files/query", { botId });
-				return ((listed.body as { files?: { name: string }[] }).files ?? []).map((file) => file.name);
+				return (await client.bots.listFiles({ botId })).files.map((file) => file.name);
 			},
 			async read(path) {
-				const listed = await client.request("POST", "/api/files/query", { botId });
-				const file = ((listed.body as { files?: { id: string; name: string }[] }).files ?? []).find((item) => item.name === path);
+				const file = (await client.bots.listFiles({ botId })).files.find((item) => item.name === path);
 				if (!file) return undefined;
-				const got = await client.request("GET", `/api/files/${file.id}`);
-				const url = (got.body as { url?: string }).url;
-				if (!url) return undefined;
+				const { url } = await client.bots.getFile({ id: file.id });
 				const response = await fetch(new URL(url, stack.base), { headers: { cookie: client.cookie() } });
 				return response.ok ? Buffer.from(await response.arrayBuffer()) : undefined;
 			},

@@ -80,7 +80,6 @@ export default scenario({
           const refused = run.tools.filter(
             (call) =>
               call.name === 'save_note' &&
-              call.input?.args?.messages?.length &&
               call.isError &&
               /could not use|own messages can be remembered|"code":"(invalid_|too_big)/.test(
                 call.output,
@@ -92,7 +91,7 @@ export default scenario({
               ? refused
                   .map(
                     (call) =>
-                      `messages ${JSON.stringify(call.input.args.messages).slice(0, 200)} → ${call.output.slice(0, 200)}`,
+                      `${JSON.stringify(call.input).slice(0, 200)} → ${call.output.slice(0, 200)}`,
                   )
                   .join('\n')
               : 'no memory_learn call named a message the server could not use',
