@@ -229,8 +229,16 @@ export async function importSeed(config: DevSeedConfig, accountId: string, seed:
 					.map((entry) => [entry.id, { status: "connected", connectedAt: entry.connection!.connectedAt ?? Date.now() }]),
 			),
 		);
-		for (const item of seed.vault)
-			await vaultPut(sql, config.kek, accountId, { ...item, value: `seeded-${item.id}` } as VaultInput, config.devVaultOrigins);
+		for (const item of seed.vault) {
+			const value = `seeded-${item.id}`;
+			await vaultPut(
+				sql,
+				config.kek,
+				accountId,
+				{ ...item, value: item.kind === "login" ? JSON.stringify({ username: value, password: value }) : value } as VaultInput,
+				config.devVaultOrigins,
+			);
+		}
 		await setCountry(sql, accountId, "US");
 		if (seed.billing.credits > 0)
 			await grantCredits(sql, accountId, Math.round(seed.billing.credits * 100), `seed:${accountId}`);
