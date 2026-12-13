@@ -98,16 +98,19 @@ export async function runAttempt(spec: AttemptSpec): Promise<AttemptResult> {
       taskStarted + definition.seconds * 1000,
     );
     let failure: string | undefined;
+    let deadline: NodeJS.Timeout | undefined;
     try {
       await Promise.race([
         definition.play(session, world),
-        new Promise((_, reject) =>
-          setTimeout(() => reject(new Error('The scenario ran out of time.')), definition.seconds * 1000 + 5_000),
-        ),
+        new Promise((_, reject) => {
+          deadline = setTimeout(() => reject(new Error('The scenario ran out of time.')), definition.seconds * 1000 + 5_000);
+        }),
       ]);
     } catch (error) {
       failure = error instanceof Error ? error.message : String(error);
       session.interactions.push({ kind: 'stalled', text: failure, at: Date.now() });
+    } finally {
+      clearTimeout(deadline);
     }
     phase = 'collect';
     const trace = await collect(stack, session, world, taskStarted);
@@ -223,5 +226,4 @@ if (import.meta.main && specPath) {
   await mkdir(dirname(spec.outFile), { recursive: true });
   await writeFile(spec.outFile, JSON.stringify(result, null, 2));
   await rm(specPath, { force: true });
-  process.exit(0);
 }
