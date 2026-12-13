@@ -231,7 +231,11 @@ export class LiveCalls {
 			(at) =>
 				at < offset &&
 				turn.some((piece) => piece.endMs !== undefined && piece.endMs <= at) &&
-				turn.some((piece) => piece.startMs !== undefined && piece.startMs >= at),
+				turn.some((piece) => piece.startMs !== undefined && piece.startMs >= at) &&
+				!turn.some(
+					(piece) =>
+						piece.startMs !== undefined && piece.endMs !== undefined && piece.startMs <= at && at < piece.endMs,
+				),
 		);
 		const from = Math.max(-Infinity, ...replies);
 		const said = turn.filter((piece) => piece.startMs === undefined || piece.startMs >= from);

@@ -22,7 +22,9 @@ delegated before the eggs were said.
 - A voice reply that starts after some of those words ended and before others began separates turns: the words
   before it were answered by the voice and are left out. Example: "How are you?" ends at 900 ms, the voice answers
   at 1000 ms, "Add milk." starts at 1500 ms; only "Add milk." is sent, even when its fragment arrives after the
-  delegation. Speech of the voice that overlaps the owner's or follows the delegation splits nothing.
+  delegation. Speech of the voice that overlaps the owner's (a backchannel inside one of their fragments) or follows
+  the delegation splits nothing. A backchannel in a pause between two fragments still splits the turn, as any
+  output did before.
 - Without timing fields, turns are split by arrival order as before: an owner's fragment arriving after the voice
   spoke starts a new turn.
 - A delegation still waiting when the next one arrives is sent first, with what has been heard.

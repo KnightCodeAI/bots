@@ -207,3 +207,16 @@ it("keeps the delegated words when the voice acknowledges them before or after i
 	await vi.advanceTimersByTimeAsync(DELEGATION_FALLBACK_MS + 10);
 	expect(asked).toEqual(["Add milk to my list."]);
 });
+
+it("does not split a turn at a backchannel the voice says while the owner is still talking", async () => {
+	const { asked, replay } = await recordedCall();
+	replay([
+		words("Add", 1000, 1200),
+		voice("Mm-hm.", 1400, 1500),
+		words(" milk", 1200, 1600),
+		words(" to my list.", 1600, 1900),
+		delegation("item_1", 2100),
+	]);
+	await vi.advanceTimersByTimeAsync(DELEGATION_FALLBACK_MS + 10);
+	expect(asked).toEqual(["Add milk to my list."]);
+});
