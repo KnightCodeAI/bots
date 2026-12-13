@@ -1,4 +1,4 @@
-import type { Run } from '../trace.ts';
+import { type CallTo, isCall, type Run } from '../trace.ts';
 
 export interface LearnedSkillRecord {
   name: string;
@@ -30,9 +30,10 @@ export function taskWindows(run: Run, prompts: string[]): Window[] {
 export const within = (at: number, window: Window) => at >= window.start && at < window.end;
 
 export function skillCalls(run: Run, action: 'read' | 'save' | 'patch', window?: Window) {
+  const tool = action === 'read' ? 'read_skill' : 'save_skill';
   return run.tools.filter(
-    (call) =>
-      call.name === (action === 'read' ? 'read_skill' : 'save_skill') &&
+    (call): call is CallTo<'read_skill' | 'save_skill'> =>
+      isCall(call, tool) &&
       !call.isError &&
       !/"status":"not_saved"/.test(call.output) &&
       (!window || within(call.at, window)),

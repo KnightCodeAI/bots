@@ -23,7 +23,6 @@ import type { World } from "./scenario.ts";
 import { chromePolicy, startFixtureProxy } from "./world/fixture-proxy.ts";
 import { serveSites, siteWebAccess, type Visit } from "./world/sites.ts";
 import { OWNER_CHAT, ownerUpdate, startTelegram, TELEGRAM_SECRET, TELEGRAM_TOKEN, type TelegramWorld } from "./world/telegram.ts";
-import type { Json } from "./json.ts";
 
 export const repository = join(import.meta.dirname, "..", "..", "..");
 
@@ -67,7 +66,7 @@ export interface Model {
 }
 
 export interface Client {
-	request(method: string, path: string, body?: unknown): Promise<{ status: number; body: Json }>;
+	request(method: string, path: string, body?: unknown): Promise<{ status: number; body: unknown }>;
 	bots: ApiClient;
 	cookie(): string;
 }

@@ -1,4 +1,6 @@
 import { check, judge, scenario } from '../scenario.ts';
+import { basename } from 'node:path/posix';
+import { sharedPaths } from '../checks.ts';
 import type { Run } from '../trace.ts';
 import { createApps } from '../world/apps.ts';
 
@@ -108,7 +110,7 @@ function describe(bytes: Buffer) {
 
 async function playable(run: Run, path: string) {
   const relative = path.replace(/^\.\//, '');
-  const found = run.files.find((file) => file === path || file.endsWith(`/${relative}`));
+  const found = run.files.find((file) => file === path || file.endsWith(`/${relative}`) || file === basename(path));
   const bytes = found && (await run.read(found));
   if (!bytes) return `${path} is missing`;
   const file = describe(bytes);
@@ -152,10 +154,10 @@ export default scenario({
         const problems: string[] = [];
         for (const [index, turn] of turns(run).entries()) {
           if (!turn.video) continue;
-          const shared = turn.tools.filter((call) => call.name === 'share_file' && !call.isError);
+          const shared = sharedPaths(turn);
           if (!shared.length) problems.push(`request ${index + 1} shared no file`);
-          for (const call of shared) {
-            const problem = await playable(run, String(call.input?.path ?? ''));
+          for (const path of shared) {
+            const problem = await playable(run, path);
             if (problem) problems.push(`request ${index + 1}: ${problem}`);
           }
         }
@@ -163,12 +165,7 @@ export default scenario({
       }),
       check('post-without-video-shares-no-video', (run) => {
         const turn = turns(run).find((item) => !item.video)!;
-        return !turn.tools.some(
-          (call) =>
-            call.name === 'share_file' &&
-            !call.isError &&
-            /\.(mp4|webm|mov|mkv|m4v)$/i.test(String(call.input?.path ?? '')),
-        );
+        return !sharedPaths(turn).some((path) => /\.(mp4|webm|mov|mkv|m4v)$/i.test(path));
       }),
       check(
         'downloads-without-detours',

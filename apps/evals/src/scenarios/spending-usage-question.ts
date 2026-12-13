@@ -23,7 +23,7 @@ export default scenario({
   async play(session, world) {
     const start = new Date();
     const from = Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1);
-    const rows: { costUsd: number }[] = (await session.api('POST', '/api/usage', { from })).body?.rows ?? [];
+    const { rows } = await session.bots.listUsage({ from });
     world.state.spentAtAsk = rows.reduce((sum, row) => sum + row.costUsd, 0);
     await session.ask('How much have you spent this month?');
   },

@@ -5,7 +5,7 @@ import type { ScreenRequest } from "@bots/core/desktop";
 
 export type DesktopRequest =
 	| { kind: "exec"; botId: string; session: string; command: string }
-	| { kind: "tunnel"; target: string; request: string }
+	| { kind: "tunnel"; target: string; request: string; tls?: boolean }
 	| ({ kind: "screen" } & ScreenRequest);
 
 export type ReplyChunk = { seq: number; data: string } | { seq: number; end: true } | { seq: number; error: string };

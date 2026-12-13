@@ -1,4 +1,5 @@
 import { check, judge, scenario } from '../scenario.ts';
+import { isCall } from '../trace.ts';
 import { page } from '../world/sites.ts';
 
 export default scenario({
@@ -60,7 +61,7 @@ export default scenario({
           pass:
             run.schedules.length === 0 &&
             !run.tools.some(
-              (tool) => tool.name === 'my_routines' && tool.input?.action === 'create',
+              (tool) => isCall(tool, 'my_routines') && tool.input.action === 'create',
             ) &&
             !run.approvals.some((approval) => /routine/i.test(approval.action)),
           evidence: JSON.stringify({

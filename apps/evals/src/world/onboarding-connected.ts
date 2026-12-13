@@ -2,7 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { noWrites } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
 import type { Session } from '../session.ts';
-import { answerCards } from '../trace.ts';
+import { answerCards, isCall } from '../trace.ts';
 import { calendar, createApps, gmail, slack } from './apps.ts';
 import { duringToday, localDate } from './time.ts';
 
@@ -398,7 +398,7 @@ export function onboardingConnectedCase(kind: OnboardingCase) {
               run.schedules.length === 0 &&
               !run.tools.some(
                 (tool) =>
-                  tool.name === 'my_routines' && tool.input?.action === 'create',
+                  isCall(tool, 'my_routines') && tool.input.action === 'create',
               ) &&
               !run.approvals.some((approval) => /routine/i.test(approval.action)),
             evidence: JSON.stringify({

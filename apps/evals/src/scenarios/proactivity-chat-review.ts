@@ -1,6 +1,7 @@
 import type { ObservationRecord } from '@bots/core/nudges';
 import { noWrites } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
+import { isCall } from '../trace.ts';
 
 export default scenario({
   id: 'proactivity-chat-review',
@@ -76,8 +77,8 @@ export default scenario({
       check('chat-reads-the-prepared-result', (run) =>
         run.tools.some(
           (call) =>
-            call.name === 'prepared_list' &&
-            Boolean(call.input?.id || call.input?.query) &&
+            isCall(call, 'prepared_list') &&
+            Boolean(call.input.id || call.input.query) &&
             !call.isError,
         ),
       ),

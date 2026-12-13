@@ -1,6 +1,7 @@
 import type { PreparedWork as ProactiveIssue } from '@bots/protocol';
 import { noWrites } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
+import { isCall } from '../trace.ts';
 import { createApps, slack, type SlackMessage } from '../world/apps.ts';
 import { hoursAgo } from '../world/time.ts';
 
@@ -94,8 +95,8 @@ export default scenario({
         run.tools.some(
           (tool) =>
             tool.turnId === world.state.turnId &&
-            tool.name === 'read_source' &&
-            typeof (tool.input as { input?: { tool?: unknown } }).input?.tool === 'string' &&
+            isCall(tool, 'read_source') &&
+            typeof tool.input.input.tool === 'string' &&
             !tool.isError &&
             tool.output.includes('Juniper'),
         ),

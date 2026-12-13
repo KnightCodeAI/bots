@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { IntegrationProvider, IntegrationTool } from '@bots/ports';
 import type { CatalogEntry } from '@bots/protocol';
 import { DEFAULT_PERMISSIONS } from '@bots/core/connectors';
-import { bool, id, iso, list, num, obj, readUploads, str, uploadable, type Args, type Tool, type WriteKind } from './app-kit.ts';
+import { bool, grid, id, iso, items, list, num, obj, readUploads, str, text, uploadable, type Args, type Tool, type WriteKind } from './app-kit.ts';
 import type { docs, drive } from './drive.ts';
 import { computeTab } from './formulas.ts';
 import type { linear } from './linear.ts';
@@ -241,12 +241,12 @@ export function gmail(owner: Person, seed: Mail[], now: () => number) {
       .join(', ');
   const compose = (args: Args, labels: string[]): StoredMail => ({
     id: id(),
-    threadId: args.thread_id ?? id(),
+    threadId: text(args.thread_id, id()),
     from: `${owner.name} <${owner.email}>`,
     to: recipients(args),
     cc: [args.cc ?? []].flat().filter(Boolean).join(', '),
-    subject: args.subject ?? '',
-    body: args.body ?? args.message_body ?? '',
+    subject: text(args.subject),
+    body: text(args.body ?? args.message_body),
     at: now(),
     labels,
     attachments: readUploads(args.attachment).map((file) => ({
@@ -808,9 +808,8 @@ export function sheets(seed: Sheet[], now: () => number) {
       ),
       run(args) {
         const book = find(args.spreadsheet_id);
-        const ranges: string[] = args.ranges?.length
-          ? args.ranges
-          : book.tabs.map((tab) => tab.name);
+        const asked = items(args.ranges).map(String);
+        const ranges = asked.length ? asked : book.tabs.map((tab) => tab.name);
         return {
           spreadsheetId: book.id,
           valueRanges: ranges.map((range) => ({
@@ -860,7 +859,7 @@ export function sheets(seed: Sheet[], now: () => number) {
           find(args.spreadsheet_id),
           String(args.sheet_name),
           String(args.first_cell_location ?? 'A1'),
-          args.values ?? [],
+          grid(args.values),
         ),
     },
     {
@@ -879,7 +878,7 @@ export function sheets(seed: Sheet[], now: () => number) {
         const book = find(args.spreadsheetId);
         const name = String(args.range).split('!')[0].replace(/^'|'$/g, '');
         const tab = book.tabs.find((item) => item.name === name) ?? book.tabs[0];
-        return write(book, tab.name, `A${tab.rows.length + 1}`, args.values ?? []);
+        return write(book, tab.name, `A${tab.rows.length + 1}`, grid(args.values));
       },
     },
     {
@@ -923,7 +922,7 @@ export function sheets(seed: Sheet[], now: () => number) {
           : [book.tabs[0].name, String(args.range)];
         const tab = book.tabs.find((item) => item.name === name.replace(/^'|'$/g, ''));
         if (!tab) throw new Error(`Unable to parse range: ${args.range}`);
-        return write(book, tab.name, cells.split(':')[0], args.values ?? []);
+        return write(book, tab.name, cells.split(':')[0], grid(args.values));
       },
     },
     {
@@ -1547,8 +1546,8 @@ export function calendar(owner: Person, seed: CalendarEvent[], timeZone: string)
           start,
           end,
           attendees: emails(args.attendees),
-          location: args.location,
-          description: args.description,
+          location: args.location === undefined ? undefined : text(args.location),
+          description: args.description === undefined ? undefined : text(args.description),
           recurrence: args.recurrence ? [args.recurrence].flat().map(String) : undefined,
         };
         events.push(event);

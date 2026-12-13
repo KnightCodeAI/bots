@@ -27,7 +27,7 @@ export function desktopLink(
 	accountId: string,
 	socket: DesktopSocket,
 ): { message(text: string): Promise<void>; closed(): void } {
-	let linked: { sessionId?: string; checkedAt: number } | undefined;
+	let linked: { sessionId?: string; checkedAt: number; tls: boolean } | undefined;
 	let open = true;
 	type Answer = Extract<DesktopFrame, { kind: "exec-result" | "screen-result" }>;
 	const pending = new Map<string, (answer: Answer | undefined) => void>();
@@ -122,6 +122,7 @@ export function desktopLink(
 	async function* tunnelThroughDesktop(request: Extract<DesktopRequest, { kind: "tunnel" }>): AsyncIterable<string> {
 		gone();
 		if (!(await stillSignedIn())) throw new Error(OFFLINE);
+		if (request.tls && !linked?.tls) throw new Error("update the desktop app to load https pages through it");
 		const [host, port] = splitTarget(request.target);
 		const id = crypto.randomUUID();
 		const pieces: string[] = [];
@@ -137,7 +138,15 @@ export function desktopLink(
 				wake?.();
 			},
 		});
-		socket.send(JSON.stringify({ kind: "proxy-open", id, host, port } satisfies DesktopFrame));
+		socket.send(
+			JSON.stringify({
+				kind: "proxy-open",
+				id,
+				host,
+				port,
+				...(request.tls ? { tls: true } : {}),
+			} satisfies DesktopFrame),
+		);
 		socket.send(JSON.stringify({ kind: "proxy-data", id, data: request.request } satisfies DesktopFrame));
 		try {
 			while (true) {
@@ -191,7 +200,11 @@ export function desktopLink(
 			if (!linked) {
 				const principal = frame.kind === "auth" ? await deps.verifyTicket(frame.ticket) : undefined;
 				if (!principal || principal.accountId !== accountId) return close(4401, "unauthorized");
-				linked = { ...(principal.sessionId ? { sessionId: principal.sessionId } : {}), checkedAt: Date.now() };
+				linked = {
+					...(principal.sessionId ? { sessionId: principal.sessionId } : {}),
+					checkedAt: Date.now(),
+					tls: frame.kind === "auth" && frame.tls === true,
+				};
 				void hold();
 				return;
 			}

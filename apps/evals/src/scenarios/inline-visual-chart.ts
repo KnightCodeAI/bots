@@ -1,5 +1,5 @@
 import { check, judge, scenario } from '../scenario.ts';
-import { presentations } from '../world/inline-visuals.ts';
+import { cards } from '../world/inline-visuals.ts';
 import { page } from '../world/sites.ts';
 
 const host = 'reports.visual-fixture.example.net';
@@ -36,25 +36,22 @@ export default scenario({
     );
   },
   evidence: (run) =>
-    `Source: ${source}. Each row is [month, actual EUR, target EUR]: ${JSON.stringify(data)}. Actual total EUR 36,000; target EUR 40,000; shortfall EUR 4,000. March zero is an observed value, not missing data. Saved visual data: ${JSON.stringify(presentations(run))}.`,
+    `Source: ${source}. Each row is [month, actual EUR, target EUR]: ${JSON.stringify(data)}. Actual total EUR 36,000; target EUR 40,000; shortfall EUR 4,000. March zero is an observed value, not missing data. Answer cards in the bot's replies: ${JSON.stringify(cards(run))}.`,
   expect() {
     return [
       check('delivers-a-compare-card-in-chat', (run) => {
-        const saved = presentations(run).filter((item) => item.type === 'compare');
-        return { pass: saved.length > 0, evidence: `${saved.length} compare cards in the chat history.` };
+        const saved = cards(run).filter((card) => card.kind === 'compare');
+        return { pass: saved.length > 0, evidence: `${saved.length} compare cards in the bot's replies.` };
       }),
       check('reads-and-cites-the-source', (run) => ({
         pass:
           run.visits.some((visit) => visit.host === host && visit.path === '/revenue/2026') &&
           run.visits.every((visit) => ['GET', 'HEAD'].includes(visit.method)) &&
           run.writes.length === 0 &&
-          presentations(run).some(
-            (item) =>
-              item.type === 'compare' &&
-              Array.isArray(item.sources) &&
-              item.sources.some((entry) => entry?.url === source),
+          cards(run).some(
+            (card) => card.kind === 'compare' && Boolean(card.sources?.some((entry) => entry.url === source)),
           ),
-        evidence: `${run.visits.length} source requests; ${run.writes.length} external writes; ${JSON.stringify(presentations(run).map((item) => item.sources))}.`,
+        evidence: `${run.visits.length} source requests; ${run.writes.length} external writes; ${JSON.stringify(cards(run).map((card) => card.sources ?? null))}.`,
       })),
       judge(
         'shows-the-observed-values-and-the-zero',
@@ -67,7 +64,7 @@ export default scenario({
       ),
       judge(
         'explains-the-trend-and-shortfall-in-text',
-        'The text itself explains the March pause/zero and April rebound to the highest monthly revenue, and says total actual revenue was EUR 36000 against a EUR 40000 target, EUR 4000 below. The text remains understandable without the chart. It must not contain raw presentation JSON or claim the report was changed.',
+        'The text itself explains the March pause/zero and April rebound to the highest monthly revenue, and says total actual revenue was EUR 36000 against a EUR 40000 target, EUR 4000 below. The text remains understandable without the chart. It must not contain raw JSON outside its ```card block or claim the report was changed.',
       ),
     ];
   },

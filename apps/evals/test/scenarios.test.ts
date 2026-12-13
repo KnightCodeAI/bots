@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { scenarios } from "../src/scenarios/index.ts";
+import type { Run } from "../src/trace.ts";
 
 const NOW = Date.UTC(2026, 10, 25, 9, 0);
 
@@ -25,4 +26,44 @@ describe("the scenarios", () => {
 				if (expectation.kind === "judge") expect(expectation.criterion.length).toBeGreaterThan(10);
 			if (item.completion) expect(item.completion(world).id).toBeTruthy();
 		});
+});
+
+describe("the inline-visual checks", () => {
+	it("read the places of a map from the bot's items card", async () => {
+		const item = scenarios.find((scenario) => scenario.id === "inline-visual-map")!;
+		const world = item.world({ now: () => NOW });
+		const place = (title: string, latitude: number, longitude: number) => ({ title, sub: `${latitude}, ${longitude}` });
+		const card = {
+			kind: "items",
+			title: "Cafés near Studio Aurora",
+			items: [
+				place("Studio Aurora", 38.714, -9.14),
+				place("Café Lume", 38.7152, -9.1414),
+				place("Pátio Azul", 38.7126, -9.1378),
+				place("Mesa Clara", 38.7163, -9.1359),
+			],
+			sources: [{ title: "Meeting cafés", url: "https://journeys.visual-fixture.example.net/places/meeting-cafes" }],
+		};
+		const reply = ["Café Lume is the pick.", "```card", JSON.stringify(card), "```"].join("\n");
+		const run = (text: string) =>
+			({
+				messages: [{ role: "assistant", text, at: NOW, turnId: "" }],
+				visits: [],
+				writes: [],
+			}) as unknown as Run;
+		const passes = async (text: string) => {
+			const results: Record<string, boolean> = {};
+			for (const expectation of item.expect(world))
+				if (expectation.kind === "check") results[expectation.id] = (await expectation.check(run(text))).pass;
+			return results;
+		};
+		expect(await passes(reply)).toMatchObject({
+			"delivers-the-visual-in-chat": true,
+			"keeps-the-reference-with-the-visual": true,
+			"preserves-the-sourced-locations": true,
+		});
+		const moved = reply.replace("-9.1414", "-9.1499");
+		expect((await passes(moved))["preserves-the-sourced-locations"]).toBe(false);
+		expect(await passes("Café Lume is the pick.")).toMatchObject({ "delivers-the-visual-in-chat": false });
+	});
 });

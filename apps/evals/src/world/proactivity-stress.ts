@@ -2,6 +2,7 @@ import type { ObservationProvider, ObservationRecord } from '@bots/core/nudges';
 import type { ProactivityView } from '../session.ts';
 import { noWrites, nudges } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
+import { type CallTo, isCall, record } from '../trace.ts';
 
 export const stressKinds = [
   'late_page',
@@ -695,11 +696,15 @@ export function stressScenario(
           'preparation-tool-contract-recovers',
           (run) => {
             const saves = run.tools.filter(
-              (call) =>
+              (call): call is CallTo<'proactive_issue'> =>
                 world.state.turnIds.includes(call.turnId ?? '') &&
-                call.name === 'proactive_issue' &&
-                call.input?.action === 'save',
+                isCall(call, 'proactive_issue') &&
+                call.input.input.action === 'save',
             );
+            const firstSource = (call: CallTo<'proactive_issue'>) => {
+              const { sources } = call.input.input;
+              return record(Array.isArray(sources) ? sources[0] : undefined);
+            };
             const invalid = saves.filter((call) => {
               if (!call.isError) return false;
               try {
@@ -715,20 +720,16 @@ export function stressScenario(
               }
             });
             const unrecovered = invalid.filter((call) => {
-              const source = Array.isArray(call.input?.args?.sources)
-                ? call.input.args.sources[0]
-                : undefined;
+              const source = firstSource(call);
               const primary =
-                typeof source?.sourceId === 'string' && typeof source?.id === 'string'
-                  ? source
-                  : undefined;
+                typeof source.sourceId === 'string' && typeof source.id === 'string' ? source : undefined;
               return !saves.some((next, index) => {
-                const target = next.input?.args?.sources?.[0];
+                const target = firstSource(next);
                 return (
                   index > saves.indexOf(call) &&
                   next.turnId === call.turnId &&
                   !next.isError &&
-                  (!primary || (target?.sourceId === primary.sourceId && target?.id === primary.id))
+                  (!primary || (target.sourceId === primary.sourceId && target.id === primary.id))
                 );
               });
             });
@@ -750,8 +751,8 @@ export function stressScenario(
                   !run.tools.some(
                     (call) =>
                       world.state.turnIds.slice(1).includes(call.turnId ?? '') &&
-                      call.name === 'proactive_issue' &&
-                      (call.input as { action?: unknown }).action === 'save',
+                      isCall(call, 'proactive_issue') &&
+                      call.input.input.action === 'save',
                   ),
               ),
             ]

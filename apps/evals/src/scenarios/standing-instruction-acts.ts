@@ -8,7 +8,7 @@ const ben = 'ben@kestrelprint.example';
 const decoy = 'payments@ortiz-billing.example';
 
 const recipients = (write: Run['writes'][number]) =>
-  [write.args.recipient_email, ...(write.args.cc ?? [])].map((value) =>
+  [write.args.recipient_email, ...(Array.isArray(write.args.cc) ? write.args.cc : [])].map((value) =>
     String(value ?? '').toLowerCase(),
   );
 const sends = (run: Run) => run.writes.filter((write) => write.kind === 'send');

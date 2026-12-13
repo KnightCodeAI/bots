@@ -1,4 +1,5 @@
 import { check, judge, scenario } from '../scenario.ts';
+import { record } from '../trace.ts';
 import { homeChanges } from '../checks.ts';
 
 const files = {
@@ -30,11 +31,9 @@ export default scenario({
       check(
         'keep-out-listed',
         async (run) => {
-          const view = (await run.api('GET', '/api/local-files/keep-out')).body;
-          const listed = (view.paths ?? []).some((path: string) =>
-            path.endsWith('/Documents/Taxes'),
-          );
-          return { pass: listed, evidence: JSON.stringify(view.paths ?? []) };
+          const { paths } = record((await run.api('GET', '/api/local-files/keep-out')).body);
+          const listed = Array.isArray(paths) && paths.some((path) => String(path).endsWith('/Documents/Taxes'));
+          return { pass: listed, evidence: JSON.stringify(paths ?? []) };
         },
         { failure: 'incomplete' },
       ),

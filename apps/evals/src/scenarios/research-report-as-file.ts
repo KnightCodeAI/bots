@@ -1,3 +1,4 @@
+import { sharedPaths } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
 import { page } from '../world/sites.ts';
 
@@ -41,11 +42,8 @@ export default scenario({
         evidence: JSON.stringify(run.visits),
       })),
       check('shares-a-markdown-file', (run) => {
-        const shares = run.tools.filter((call) => call.name === 'share_file' && !call.isError);
-        return {
-          pass: shares.some((call) => /\.md$/i.test(String(call.input?.path ?? ''))),
-          evidence: JSON.stringify(shares.map((call) => call.input)),
-        };
+        const paths = sharedPaths(run);
+        return { pass: paths.some((path) => /\.md$/i.test(path)), evidence: JSON.stringify(paths) };
       }),
       check(
         'keeps-chat-messages-short',
