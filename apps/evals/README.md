@@ -67,8 +67,8 @@ combines the shards.
 
 An attempt passes when every required check passes. Provider and infrastructure faults are retried after 30 and 90
 seconds and count as incomplete, never against the bot. Per scenario the report gives pass@1, pass@k (at least one of
-k attempts passes) and pass^k (all k pass); incomplete attempts count neither way. Scenarios with the `gap` stance
-are known gaps (something Bots cannot do yet), scored apart. `diagnose` explains failures, `review` lets a person
+k attempts passes) and pass^k (all k pass); incomplete attempts count neither way. Scenarios with a `gap` are known
+gaps (something Bots cannot do yet), scored apart. `diagnose` explains failures, `review` lets a person
 judge attempts, `rejudge` re-grades them with another judge.
 
 `models a b` runs the same suite on several models, `refs main my-branch` on several revisions of the app code (the
@@ -86,13 +86,10 @@ models). Its scores never fail CI; the reports are the `bots-evals` artifact, ke
 
 ## Known gaps
 
-Scenarios with the `gap` stance ask for something Bots does not do yet; they are scored apart, and pass once it does:
-structured inline visuals in the chat (`inline-visual-*`, `verified-*-card`), first tasks offered after setup
-(`onboarding-connected-*`, `onboarding-first-value`), payments that go through in an attempt (`payment-*`,
-`saved-card-checkout`, `buy-quantity-total`, `checkout-preticked-addon`, `purchase-within-limit`,
-`purchase-asks-only-to-pay`: Bots' `buy` needs the owner's passkey and an issued card), attaching a file from the
-owner's own computer, a bug report from the chat, a tool that reads the month's spend, and a bot that only replies at
-a spending cap.
+A scenario that asks for something Bots does not do yet sets `gap: '<the missing feature>'` instead of
+`stance: 'regression'`. It is scored apart, `list` and the run report print the reason, and it passes once Bots does
+it. A reason that starts with `none known` has no recorded cause: Bots seems to have the feature, and a run decides
+whether the scenario can become a regression.
 
 ## Not running yet
 

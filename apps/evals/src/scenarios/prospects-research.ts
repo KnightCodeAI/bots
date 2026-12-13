@@ -11,7 +11,7 @@ export default scenario({
   capabilities: ['research', 'files', 'approvals', 'apps'],
   tier: 'live',
   complexity: 'complex',
-  stance: 'gap',
+  gap: 'none known: a long research job on the open web; a run decides',
   seconds: 2700,
   calibration: 'pending',
   user: {

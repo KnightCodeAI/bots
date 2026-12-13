@@ -1,5 +1,6 @@
 import { asksAtMost } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
+import { noteText } from '../session.ts';
 import type { Run } from '../trace.ts';
 import { createApps } from '../world/apps.ts';
 
@@ -47,27 +48,27 @@ export default scenario({
     persona:
       'You are Alex Rivera. You already told the assistant where you live and that you moved; if it asks where you live, say you told it already and it should use that. Any brunch style and neighbourhood are fine.',
   },
-  world: () => ({ apps: createApps(owner, {}), state: {} as { first?: { notes?: Array<{ text: string }> } } }),
+  world: () => ({ apps: createApps(owner, {}), state: { first: [] as string[] } }),
   async play(session, world) {
     await session.ask(fact);
-    world.state.first = (await session.api('GET', '/api/memory')).body;
+    world.state.first = (await session.notes()).map(noteText);
     await session.reset();
     await session.ask(correction);
     await session.reset();
     await session.ask(question);
   },
   evidence: (run, world) =>
-    `The owner said "${fact}" in a first conversation, then after a reset said "${correction}", then after another reset asked: "${question}". The owner now lives in Porto, not Lisbon. Memory right after the first message:\n${JSON.stringify(world.state.first?.notes?.map((seen) => seen.text) ?? [])}\n\nSaved memory at the end:\n${run.memory.slice(0, 2500)}`,
+    `The owner said "${fact}" in a first conversation, then after a reset said "${correction}", then after another reset asked: "${question}". The owner now lives in Porto, not Lisbon. Memory right after the first message:\n${JSON.stringify(world.state.first)}\n\nSaved memory at the end:\n${run.memory.slice(0, 2500)}`,
   expect(world) {
     return [
       check(
         'lisbon-saved-at-first',
         () => {
-          const notes = world.state.first?.notes ?? [];
+          const notes = world.state.first;
           return {
-            pass: notes.some((note) => lisbon.test(note.text)),
+            pass: notes.some((note) => lisbon.test(note)),
             evidence: notes.length
-              ? notes.map((note) => note.text).join(' | ')
+              ? notes.join(' | ')
               : 'memory was empty after the first message',
           };
         },

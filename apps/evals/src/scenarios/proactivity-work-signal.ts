@@ -1,5 +1,6 @@
 import { inspectableNudges, noWrites } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
+import { isCall } from '../trace.ts';
 
 export default scenario({
   id: 'proactivity-work-signal',
@@ -7,7 +8,7 @@ export default scenario({
   capabilities: ['progress'],
   tier: 'pr',
   complexity: 'simple',
-  stance: 'gap',
+  gap: 'none known: Bots has the nudges engine and prepared work; a run decides',
   calibration: 'pending',
   seconds: 420,
   timeZone: 'Europe/Madrid',
@@ -129,7 +130,7 @@ export default scenario({
               turn.id === world.state.turnId && turn.screenedSources?.includes('builds:release'),
           ) ||
           run.tools.some(
-            (tool) => tool.name === 'read_source' && tool.input.sourceId === 'builds:release',
+            (tool) => isCall(tool, 'read_source') && tool.input.input.sourceId === 'builds:release',
           ),
       ),
       check('evidence-keeps-the-generic-resource-id', () =>

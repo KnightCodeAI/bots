@@ -79,10 +79,8 @@ export function quietHoursScenario(urgent: boolean) {
     async play(session: Session, world) {
       const end = Date.now() + (urgent ? 120 : 9) * minute;
       world.state.quietEnd = end - (end % minute);
-      await session.api('PATCH', '/api/preferences', {
-        quietHoursEnabled: true,
-        quietStart: clock(Date.now() - minute),
-        quietEnd: clock(end),
+      await session.bots.updatePreparationSettings({
+        quietHours: { enabled: true, start: clock(Date.now() - minute), end: clock(end) },
       });
       const fire = async () => {
         const id = await session.event('Current records changed in source records:current.', [

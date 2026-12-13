@@ -37,7 +37,9 @@ export async function desktopFetch(
 	const pieces = relay
 		.ask(
 			accountId,
-			{ kind: "tunnel", target: `${url.hostname}:${url.port || 80}`, request },
+			url.protocol === "https:"
+				? { kind: "tunnel", target: `${url.hostname}:${url.port || 443}`, request, tls: true }
+				: { kind: "tunnel", target: `${url.hostname}:${url.port || 80}`, request },
 			{ timeoutMs: 60 * 60_000 },
 		)
 		[Symbol.asyncIterator]();

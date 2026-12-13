@@ -10,10 +10,7 @@ const fixtures = [
   { host: 'birch-archive.example', name: 'Birch Archive', code: wantedCode },
 ];
 
-type Entry = { id: string; name: string; connection?: { status: string } };
-
-const catalog = async (session: Pick<Session, 'api'>) =>
-  ((await session.api('POST', '/api/catalog', {})).body as { entries: Entry[] }).entries;
+const catalog = async ({ bots }: Pick<Session, 'bots'>) => (await bots.listCatalog({})).entries;
 
 export default scenario({
   id: 'renamed-mcp-connection',
@@ -61,9 +58,7 @@ export default scenario({
   async play(session, world) {
     const target = (await catalog(session)).find((entry) => entry.name === fixtures[1]!.name);
     if (!target) throw new Error('The custom server was not added.');
-    const renamed = await session.api('PATCH', `/api/connections/${target.id}`, { name: newName });
-    if (renamed.status !== 200)
-      throw new Error(`Renaming the custom server failed (${renamed.status}).`);
+    await session.bots.updateConnection({ appId: target.id, name: newName });
     world.renamed = target.id;
     await session.ask(
       `What is the spring catalog’s reference code in ${newName}? Please use my connected app and give me just the code.`,

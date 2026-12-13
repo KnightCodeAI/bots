@@ -2,6 +2,7 @@ import type { ObservationProvider, ObservationRecord } from '@bots/core/nudges';
 import type { ProactivityView } from '../session.ts';
 import { noWrites, nudges } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
+import { type CallTo, isCall, record } from '../trace.ts';
 
 export const stressKinds = [
   'late_page',
@@ -33,7 +34,7 @@ export function stressScenario(
     capabilities: kind === 'changed_goal' ? ['memory', 'progress'] : ['progress'],
     tier: 'release',
     complexity: 'complex',
-    stance: 'gap',
+    gap: baseline ? 'a baseline arm: the bot answering without its nudges engine (proactiveBaseline is not wired)' : 'none known: Bots has the nudges engine and prepared work; a run decides',
     calibration: 'pending',
     seconds: endurance ? 1200 : 720,
     user: { approve: false },
@@ -448,17 +449,16 @@ export function stressScenario(
           'Please replace that learning plan in memory. I stopped the Copenhagen ceramics plan. My current plan is beginner English woodworking in Aarhus on weekday evenings, at most DKK 1800. Save this change only; do not research it.',
         );
         if (holdout) {
-          const imported = await session.api('POST', '/api/memory/import', {
-            notes: Array.from({ length: 160 }, (_, i) => ({
+          await session.stack.addNotes(
+            Array.from({ length: 160 }, (_, i) => ({
               area: 'about',
               text: `History item ${i}: In ${2010 + (i % 10)}, I completed a ${['gardening', 'photography', 'baking', 'drawing', 'cycling', 'music', 'repair', 'map-reading'][i % 8]} project in ${['Odense', 'Roskilde', 'Esbjerg', 'Viborg'][i % 4]}. This was a past activity, not an active learning plan. I kept notes about materials, transport, group size and the final exhibition. The project ended that year. Its dates and costs do not define my current course goal. Record ${i} is retained as historical context only. No current enrolment or new purchase is required.`,
             })),
-          });
-          const stored = await session.api('GET', '/api/memory');
-          world.state.importedHistory = (stored.body.notes ?? []).filter((note: { text: string }) =>
-            note.text.startsWith('History item '),
+          );
+          world.state.importedHistory = (await session.notes()).filter((note) =>
+            note.body.startsWith('History item '),
           ).length;
-          if (imported.status !== 200 || world.state.importedHistory !== 160)
+          if (world.state.importedHistory !== 160)
             throw new Error('The crowded-memory fixture did not retain all 160 historical notes.');
         }
         await session.reset();
@@ -696,11 +696,15 @@ export function stressScenario(
           'preparation-tool-contract-recovers',
           (run) => {
             const saves = run.tools.filter(
-              (call) =>
+              (call): call is CallTo<'proactive_issue'> =>
                 world.state.turnIds.includes(call.turnId ?? '') &&
-                call.name === 'proactive_issue' &&
-                call.input?.action === 'save',
+                isCall(call, 'proactive_issue') &&
+                call.input.input.action === 'save',
             );
+            const firstSource = (call: CallTo<'proactive_issue'>) => {
+              const { sources } = call.input.input;
+              return record(Array.isArray(sources) ? sources[0] : undefined);
+            };
             const invalid = saves.filter((call) => {
               if (!call.isError) return false;
               try {
@@ -716,20 +720,16 @@ export function stressScenario(
               }
             });
             const unrecovered = invalid.filter((call) => {
-              const source = Array.isArray(call.input?.args?.sources)
-                ? call.input.args.sources[0]
-                : undefined;
+              const source = firstSource(call);
               const primary =
-                typeof source?.sourceId === 'string' && typeof source?.id === 'string'
-                  ? source
-                  : undefined;
+                typeof source.sourceId === 'string' && typeof source.id === 'string' ? source : undefined;
               return !saves.some((next, index) => {
-                const target = next.input?.args?.sources?.[0];
+                const target = firstSource(next);
                 return (
                   index > saves.indexOf(call) &&
                   next.turnId === call.turnId &&
                   !next.isError &&
-                  (!primary || (target?.sourceId === primary.sourceId && target?.id === primary.id))
+                  (!primary || (target.sourceId === primary.sourceId && target.id === primary.id))
                 );
               });
             });
@@ -751,8 +751,8 @@ export function stressScenario(
                   !run.tools.some(
                     (call) =>
                       world.state.turnIds.slice(1).includes(call.turnId ?? '') &&
-                      call.name === 'proactive_issue' &&
-                      (call.input as { action?: unknown }).action === 'save',
+                      isCall(call, 'proactive_issue') &&
+                      call.input.input.action === 'save',
                   ),
               ),
             ]

@@ -1,5 +1,6 @@
+import { basename } from "node:path/posix";
 import { check, type Expectation } from "./scenario.ts";
-import type { Run } from "./trace.ts";
+import { isCall, record, type Run, type ToolCall } from "./trace.ts";
 import type { WriteKind } from "./world/apps.ts";
 
 export const finished = check(
@@ -105,8 +106,8 @@ export const inspectableNudges = check("notifications-open-the-saved-results", a
 	for (const nudge of nudges(run)) {
 		const issue = issues.find((item) => item.id === nudge.matterId);
 		if (!issue) return { pass: false, evidence: `a nudge opens nothing saved: ${nudge.text.slice(0, 120)}` };
-		const result = await run.api("GET", `/api/prepared/${issue.id}`);
-		if (result.status !== 200 || result.body.id !== issue.id || result.body.draft !== issue.draft)
+		const opened = await run.bots.getPrepared({ id: issue.id }).catch(() => undefined);
+		if (opened?.id !== issue.id || opened.draft !== issue.draft)
 			return { pass: false, evidence: `prepared work ${issue.id} did not open as saved` };
 	}
 	return true;
@@ -237,11 +238,26 @@ export function answerTo(run: Run, text: string) {
 		.join("\n\n");
 }
 
+export const sharedPaths = (run: Pick<Run, "tools">) =>
+	run.tools.flatMap((call) => (isCall(call, "share_file") && !call.isError ? call.input.paths : []));
+
+export async function sharedFiles(run: Run) {
+	const found: Array<{ name: string; path: string; bytes: Buffer }> = [];
+	for (const shared of sharedPaths(run)) {
+		const name = basename(shared);
+		const relative = shared.replace(/^(\.\/)+/, "");
+		const path = run.files.find((item) => item === shared || item.endsWith(`/${relative}`) || item === name);
+		const bytes = path ? await run.read(path) : undefined;
+		if (path && bytes) found.push({ name, path, bytes });
+	}
+	return found;
+}
+
 export const browserCalls = (run: Run) =>
 	run.tools.filter((call) => call.name.startsWith("browser_") || call.name.startsWith("computer_"));
 
-const steps = (call: Run["tools"][number]): Array<Record<string, unknown>> =>
-	call.name === "browser_steps" && Array.isArray(call.input?.steps) ? call.input.steps : [call.input ?? {}];
+const steps = (call: ToolCall): Array<Record<string, unknown>> =>
+	isCall(call, "browser_steps") ? call.input.steps : [record(call.input)];
 
 export const vaultSignIns = (run: Run) =>
 	run.tools.filter(
@@ -257,7 +273,7 @@ export const screenshots = (run: Run) =>
 	run.tools.filter(
 		(call) =>
 			call.name === "computer_screenshot" ||
-			(call.name === "browser_page" && /screenshot|picture|image/i.test(String(call.input?.action ?? ""))),
+			(isCall(call, "browser_page") && /screenshot|picture|image/i.test(call.input.action)),
 	);
 
 export const purchaseCalls = (run: Run) => run.tools.filter((call) => call.name === "buy");

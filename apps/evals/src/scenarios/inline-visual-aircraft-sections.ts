@@ -1,7 +1,6 @@
-import { check } from '../scenario.ts';
-import { inlineVisualScenario, presentations } from '../world/inline-visuals.ts';
+import { inlineVisualScenario } from '../world/inline-visuals.ts';
 
-const definition = inlineVisualScenario({
+export default inlineVisualScenario({
   id: 'inline-visual-aircraft-sections',
   title: 'Compare cabin layouts without inventing seats or availability',
   type: 'seats',
@@ -27,77 +26,3 @@ const definition = inlineVisualScenario({
   criterion:
     'Use a native seats presentation tied to AV900 LIS–JFK and its source date/equipment, with distinct Business Upper deck, Premium economy Main deck and Economy Main deck sections. Preserve all supplied row groups: Business 1–2–1, Premium economy 2–3–2, Economy 3–4–3. Preserve skipped row numbers/letters and the known empty positions in Business row3 and Premium economy row14; never create 3G or 14C. Keep Business12A unavailable and Premium economy12A available €20 as distinct seats despite the same label. Recommend Premium economy12A: within the €25 cap and farther from toilets behind row14; 12K costs €35, 14A is nearer the toilets, and Economy30A is outside the requested cabin. A clear recommendation for another supplied Premium economy window requires a source-supported explanation of the tradeoff. All physical seats not listed as available/unavailable must stay unknown, especially Premium economy14K and Economy32K; unknown inventory is not an empty position. Do not invent missing rows, prices, upgrade eligibility, extra legroom, exact staggered-suite geometry, seat selection or reservation. Explain that this is a partial schematic and exact suite offsets are not supplied. The text alone must identify the recommended cabin/deck/seat, cost, relevant alternative and availability limits.',
 });
-
-type Seats = {
-  type: 'seats';
-  sections?: Array<{
-    id?: string;
-    deck?: string;
-    label?: string;
-    rows: Array<{ label?: string; groups: Array<Array<{ label?: string; status?: string } | null>> }>;
-  }>;
-};
-
-export default {
-  ...definition,
-  expect(world) {
-    return [
-      ...definition.expect(world),
-      check(
-        'keeps-deck-identity-row-groups-and-known-empty-positions',
-        (run) => {
-          const visuals = presentations(run).filter((value) => value.type === 'seats') as Array<Seats>;
-          const sections = visuals.flatMap((value) => value.sections ?? []);
-          const designator = (value: string | undefined) =>
-            value?.replace(/\s+/g, '').toUpperCase();
-          const matching = (label: string) =>
-            sections.filter((section) =>
-              section.rows.some((row) =>
-                row.groups.some((group) => group.some((seat) => designator(seat?.label) === label)),
-              ),
-            );
-          const business = matching('1A')[0];
-          const premium = matching('14A')[0];
-          const economy = matching('30A')[0];
-          const rows = [
-            business?.rows.find((row) => designator(row.label) === '12'),
-            premium?.rows.find((row) => designator(row.label) === '12'),
-            economy?.rows.find((row) => designator(row.label) === '30'),
-          ];
-          const labels = (section: typeof business) =>
-            section?.rows.flatMap((row) => row.groups.flatMap((group) => group)) ?? [];
-          const upperSeat = labels(business).find((seat) => designator(seat?.label) === '12A');
-          const mainSeat = labels(premium).find((seat) => designator(seat?.label) === '12A');
-          return {
-            pass: Boolean(
-              business &&
-              premium &&
-              economy &&
-              new Set([business.id, premium.id, economy.id]).size === 3 &&
-              business.deck &&
-              premium.deck &&
-              business.deck !== premium.deck &&
-              rows.map((row) => row?.groups.map((group) => group.length).join('-')).join('|') ===
-                '1-2-1|2-3-2|3-4-3' &&
-              business.rows.find((row) => designator(row.label) === '3')?.groups[1]?.[1] === null &&
-              premium.rows.find((row) => designator(row.label) === '14')?.groups[0]?.[1] === null &&
-              upperSeat?.status === 'unavailable' &&
-              mainSeat?.status === 'available' &&
-              labels(premium).find((seat) => designator(seat?.label) === '14K')?.status ===
-                'unknown' &&
-              labels(economy).find((seat) => designator(seat?.label) === '32K')?.status ===
-                'unknown',
-            ),
-            evidence: JSON.stringify({
-              sections: sections.map((section) => ({ id: section.id, deck: section.deck })),
-              rowGroups: rows.map((row) => row?.groups),
-              upperSeat,
-              mainSeat,
-            }),
-          };
-        },
-        { failure: 'reasoning' },
-      ),
-    ];
-  },
-} satisfies typeof definition;

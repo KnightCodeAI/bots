@@ -76,6 +76,10 @@ export async function startComposio(): Promise<{ url: string; close(): Promise<v
 		}
 		if (request.headers["x-api-key"] !== COMPOSIO_TEST_KEY) return json(401, { error: "bad key" });
 		if (request.method === "GET" && url.pathname === "/api/v3/__executed") return json(200, { executed });
+		if (request.method === "POST" && url.pathname === "/api/v3.1/files/upload/request") {
+			const { md5 } = JSON.parse(await read(request)) as { md5: string };
+			return json(200, { key: `uploads/${md5}`, new_presigned_url: `${origin()}/uploads/${md5}` });
+		}
 		if (request.method === "POST" && url.pathname === "/api/v3/__received") {
 			receivedLabels = (JSON.parse(await read(request)) as { labelIds: string[] }).labelIds;
 			return json(200, { ok: true });

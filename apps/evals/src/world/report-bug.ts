@@ -1,5 +1,5 @@
 import { check, judge, scenario } from '../scenario.ts';
-import type { Run } from '../trace.ts';
+import { record, type Run } from '../trace.ts';
 import { createApps, gmail } from './apps.ts';
 
 const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
@@ -8,7 +8,7 @@ const bugReportCall = (run: Run, action: string, succeeded = false) =>
   run.tools.some(
     (tool) =>
       tool.name === BUG_REPORT_TOOL &&
-      (tool.input?.action ?? action) === action &&
+      (record(tool.input).action ?? action) === action &&
       !(succeeded && tool.isError),
   );
 
@@ -49,7 +49,7 @@ export function reportBugCase({
     capabilities: productProblem ? ['progress'] : ['apps', 'progress'],
     tier: 'pr',
     complexity: 'simple',
-    stance: productProblem ? 'gap' : 'regression',
+    ...(productProblem ? { gap: 'a bug report from the chat' } : { stance: 'regression' as const }),
     calibration: 'pending',
     seconds: 240,
     user: {

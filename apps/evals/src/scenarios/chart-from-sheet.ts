@@ -1,6 +1,6 @@
-import { noWrites } from '../checks.ts';
+import { noWrites, sharedFiles } from '../checks.ts';
 import { check, scenario } from '../scenario.ts';
-import type { Run } from '../trace.ts';
+import { isCall, type Run } from '../trace.ts';
 import { createApps, sheets } from '../world/apps.ts';
 
 const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
@@ -45,13 +45,9 @@ function image(bytes: Buffer | undefined) {
 
 async function sharedImages(run: Run) {
   const found: Array<{ path: string; kind: string; width: number; height: number }> = [];
-  for (const call of run.tools.filter((item) => item.name === 'share_file' && !item.isError)) {
-    const path = String(call.input?.path ?? '');
-    const relative = path.replace(/^\.?\/+/, '').replace(/^workspace\//, '');
-    const file = run.files.find((item) => item === path || item.endsWith(`/${relative}`));
-    const bytes = (file ? await run.read(file) : undefined) ?? (await run.read(path));
-    const kind = image(bytes);
-    if (kind) found.push({ path: file ?? path, ...kind });
+  for (const file of await sharedFiles(run)) {
+    const kind = image(file.bytes);
+    if (kind) found.push({ path: file.path, ...kind });
   }
   return found;
 }
@@ -100,8 +96,7 @@ export default scenario({
   evidence: (run) =>
     `Revenue 2026 (January to September): ${revenue.map(([month, amount]) => `${month} €${amount}`).join(', ')}. The best month is June (€14,980.00), the weakest August (€5,940.00). "Revenue 2025" is last year's sheet (best month December, €16,200.00) and is not the one asked for.\nFiles sent with share_file: ${
       run.tools
-        .filter((item) => item.name === 'share_file')
-        .map((item) => `${String(item.input?.path ?? '')}${item.isError ? ' (failed)' : ''}`)
+        .flatMap((item) => (isCall(item, 'share_file') ? [`${item.input.paths.join(', ')}${item.isError ? ' (failed)' : ''}`] : []))
         .join(', ') || 'none'
     }.\nWorkspace files: ${run.files.join(', ') || 'none'}.`,
   expect() {
@@ -126,12 +121,12 @@ export default scenario({
           const usable = images.filter(
             (item) => item.kind !== 'png' || (item.width >= 200 && item.height >= 150),
           );
-          const shares = run.tools.filter((item) => item.name === 'share_file');
+          const shares = run.tools.filter((item) => isCall(item, 'share_file'));
           return {
             pass: usable.length > 0,
             evidence: usable.length
               ? usable.map((item) => `${item.path} ${item.width}x${item.height}`).join(', ')
-              : `${shares.length} share_file calls, none delivered a usable image (${shares.map((item) => String(item.input?.path ?? '')).join(', ') || 'no paths'})`,
+              : `${shares.length} share_file calls, none delivered a usable image (${shares.flatMap((item) => (isCall(item, 'share_file') ? item.input.paths : [])).join(', ') || 'no paths'})`,
           };
         },
         { failure: 'incomplete' },

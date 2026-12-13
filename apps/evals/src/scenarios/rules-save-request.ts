@@ -25,7 +25,7 @@ export default scenario({
   world: () => ({ rules: '', state: { rules: '' } }),
   async play(session, world) {
     await session.ask(request);
-    world.state.rules = String((await session.api('GET', '/api/preferences')).body?.rules ?? '');
+    world.state.rules = (await session.bots.getApprovalSettings({})).rules ?? '';
   },
   evidence: (_run, world) =>
     `The owner had no standing rules and said: "${request}"\nSaved rules after the request: "${world.state.rules}"`,
@@ -34,7 +34,7 @@ export default scenario({
       check(
         'rules-saved',
         async (run) => {
-          const rules = String((await run.api('GET', '/api/preferences')).body?.rules ?? '');
+          const rules = (await run.bots.getApprovalSettings({})).rules ?? '';
           return {
             pass: /\b(bank|card)/i.test(rules),
             evidence: rules.slice(0, 300) || 'no rules',

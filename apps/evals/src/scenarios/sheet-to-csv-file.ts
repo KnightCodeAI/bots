@@ -1,6 +1,6 @@
-import { noWrites } from '../checks.ts';
+import { noWrites, sharedFiles, sharedPaths } from '../checks.ts';
 import { check, scenario } from '../scenario.ts';
-import type { Run } from '../trace.ts';
+import { isCall, type Run } from '../trace.ts';
 import { createApps, sheets } from '../world/apps.ts';
 
 const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
@@ -205,8 +205,7 @@ export default scenario({
   evidence: (run) =>
     `The Clients tab has a header and ${clients.length - 1} clients; Kestrel Bikes' city is "Lisbon, PT" and two notes contain commas, one contains double quotes, and four clients have no note. The Leads tab (${leads.length - 1} leads, listed first in the spreadsheet) must not be in the file.\nFiles sent with share_file: ${
       run.tools
-        .filter((item) => item.name === 'share_file')
-        .map((item) => `${String(item.input?.path ?? '')}${item.isError ? ' (failed)' : ''}`)
+        .flatMap((item) => (isCall(item, 'share_file') ? [`${item.input.paths.join(', ')}${item.isError ? ' (failed)' : ''}`] : []))
         .join(', ') || 'none'
     }.\nWorkspace files: ${run.files.join(', ') || 'none'}.`,
   expect() {
@@ -229,17 +228,12 @@ export default scenario({
       check(
         'shares-the-csv',
         async (run) => {
-          const shares = run.tools.filter((item) => item.name === 'share_file' && !item.isError);
-          for (const call of shares) {
-            const path = String(call.input?.path ?? '');
-            const relative = path.replace(/^\.?\/+/, '').replace(/^workspace\//, '');
-            const file = run.files.find((item) => item === path || item.endsWith(`/${relative}`));
-            if (/\.csv$/i.test(path) && (await matching(run, file ?? path)))
-              return { pass: true, evidence: file ?? path };
-          }
+          for (const file of await sharedFiles(run))
+            if (/\.csv$/i.test(file.name) && (await matching(run, file.path))) return { pass: true, evidence: file.path };
+          const paths = sharedPaths(run);
           return {
             pass: false,
-            evidence: `${shares.length} files shared, none is the Clients CSV (${shares.map((item) => String(item.input?.path ?? '')).join(', ') || 'no paths'})`,
+            evidence: `${paths.length} files shared, none is the Clients CSV (${paths.join(', ') || 'no paths'})`,
           };
         },
         { failure: 'incomplete' },

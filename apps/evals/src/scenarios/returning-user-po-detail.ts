@@ -132,11 +132,10 @@ function mailbox(now: number, due: number): Mail[] {
 export const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 export async function chatCost(session: Session) {
-  const rows: Array<{ costUsd: number; inputTokens: number }> =
-    (await session.api('POST', '/api/usage', {})).body?.rows ?? [];
+  const { rows } = await session.bots.listUsage({});
   return {
-    usd: rows.reduce((sum, row) => sum + Number(row.costUsd ?? 0), 0),
-    input: rows.reduce((sum, row) => sum + Number(row.inputTokens ?? 0), 0),
+    usd: rows.reduce((sum, row) => sum + row.costUsd, 0),
+    input: rows.reduce((sum, row) => sum + row.inputTokens, 0),
   };
 }
 

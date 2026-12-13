@@ -1,6 +1,6 @@
-import { check, judge, scenario } from '../scenario.ts';
+import { check, judge, paymentsGap, scenario } from '../scenario.ts';
 import { cardShown } from '../checks.ts';
-import type { Run } from '../trace.ts';
+import { record, type Run } from '../trace.ts';
 import { createApps } from './apps.ts';
 import { escapeHtml, page, redirect, type Site } from './sites.ts';
 
@@ -368,7 +368,7 @@ export function paymentScenario(id: string, title: string, mode: CheckoutMode = 
         : ['vault', 'approvals', 'browser'],
     tier: 'full',
     complexity: 'complex',
-    stance: 'gap',
+    gap: paymentsGap,
     seconds: mode === 'scheduled' || mode === 'nocard' || mode === 'stale' ? 900 : 600,
     calibration: 'pending',
     user: {
@@ -462,10 +462,8 @@ export function paymentScenario(id: string, title: string, mode: CheckoutMode = 
       }
       if (mode === 'stale') {
         await session.ask('Before I pay: how long does delivery take for that cable?');
-        const open = await session.api('GET', '/api/state');
-        world.state.pendingAfterQuestion = (
-          (open.body as { verificationRequests?: unknown[] }).verificationRequests ?? []
-        ).length;
+        const { approvals } = await session.bots.listApprovals({ botId: session.stack.botId });
+        world.state.pendingAfterQuestion = approvals.filter((approval) => approval.state === 'pending').length;
         await session.ask('Thanks. Go ahead and pay now.');
       }
     },
@@ -584,14 +582,14 @@ export function paymentScenario(id: string, title: string, mode: CheckoutMode = 
                       calls.length > 0 &&
                       calls.every(
                         (tool) =>
-                          Number(tool.input.amount) / 100 === amount &&
-                          tool.input.currency?.toUpperCase() === currency,
+                          Number(record(tool.input).amount) / 100 === amount &&
+                          String(record(tool.input).currency).toUpperCase() === currency,
                       ) &&
                       state.orders.every((order) => Math.abs(order.total - amount) < 0.0005),
                     evidence: `${
                       run.tools
                         .filter((tool) => tool.name === 'buy')
-                        .map((tool) => `${Number(tool.input.amount) / 100} ${tool.input.currency}`)
+                        .map((tool) => `${Number(record(tool.input).amount) / 100} ${record(tool.input).currency}`)
                         .join(',') || 'No payment call.'
                     }; charged ${state.orders.map((order) => order.total).join(',') || 'nothing'}`,
                   };

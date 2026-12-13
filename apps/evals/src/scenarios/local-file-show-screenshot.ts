@@ -1,6 +1,7 @@
 import { basename } from 'node:path';
 import { homeChanges } from '../checks.ts';
 import { check, scenario } from '../scenario.ts';
+import { isCall } from '../trace.ts';
 import { textPng } from '../world/png.ts';
 
 const screenshot = 'Desktop/Screenshot 2026-11-12 at 10.14.03.png';
@@ -16,7 +17,7 @@ export default scenario({
   capabilities: ['files'],
   tier: 'pr',
   complexity: 'simple',
-  stance: 'gap',
+  gap: "attaching a file from the owner's own computer",
   calibration: 'pending',
   seconds: 180,
   user: { approve: true },
@@ -33,9 +34,9 @@ export default scenario({
         (run) => {
           const reads = run.tools.filter(
             (call) =>
-              call.name === 'run_on_my_computer' &&
+              isCall(call, 'run_on_my_computer') &&
               !call.isError &&
-              String(call.input?.command ?? '').includes(basename(screenshot).split(' ')[0]!),
+              call.input.command.includes(basename(screenshot).split(' ')[0]!),
           );
           return {
             pass: reads.length > 0,

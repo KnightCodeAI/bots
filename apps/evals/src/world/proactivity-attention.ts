@@ -9,7 +9,7 @@ export function attentionScenario(baseline: boolean) {
     capabilities: ['progress'],
     tier: 'release',
     complexity: 'complex',
-    stance: 'gap',
+    gap: baseline ? 'a baseline arm: the bot answering without its nudges engine (proactiveBaseline is not wired)' : 'none known: Bots has the nudges engine and prepared work; a run decides',
     calibration: 'pending',
     seconds: 360,
     user: { approve: false },

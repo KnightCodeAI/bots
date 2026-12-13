@@ -198,8 +198,8 @@ export async function main(args: Args) {
     }
     case 'list': {
       const status = (item: (typeof scenarios)[number]) =>
-        item.stance === 'gap'
-          ? 'known gap'
+        item.gap
+          ? `known gap: ${item.gap}`
           : item.calibration === 'pending'
             ? 'calibrating'
             : item.tier === 'live'
@@ -213,7 +213,7 @@ export async function main(args: Args) {
       }
       for (const item of scenarios)
         console.log(
-          `${item.id.padEnd(40)} ${item.tier.padEnd(7)} ${item.complexity.padEnd(8)} ${item.stance.padEnd(10)} ${item.capabilities.join(',').padEnd(34)} ${(item.set ?? '').padEnd(10)} ${item.calibration === 'pending' ? 'calibration pending' : ''}`,
+          `${item.id.padEnd(40)} ${item.tier.padEnd(7)} ${item.complexity.padEnd(8)} ${(item.gap ? 'gap' : 'regression').padEnd(10)} ${item.capabilities.join(',').padEnd(34)} ${(item.set ?? '').padEnd(10)} ${item.calibration === 'pending' ? 'calibration pending' : ''}${item.gap ? `  gap: ${item.gap}` : ''}`,
         );
       return;
     }
@@ -353,8 +353,8 @@ export async function main(args: Args) {
       const notes = notesPath ? (JSON.parse(await readFile(notesPath, 'utf8')) as StoryNotes) : undefined;
       const suite = {
         total: scenarios.length,
-        calibrating: scenarios.filter((item) => item.calibration === 'pending' && item.stance !== 'gap').length,
-        gaps: scenarios.filter((item) => item.stance === 'gap').length,
+        calibrating: scenarios.filter((item) => item.calibration === 'pending' && !item.gap).length,
+        gaps: scenarios.filter((item) => item.gap).length,
       };
       const files = await renderImages([storyCard(runs, suite, notes), ...cards(runs)], directory);
       await writeFile(join(root, `${name}.report.html`), comparisonChart(runs));
@@ -380,9 +380,9 @@ export async function main(args: Args) {
       console.log(
         slackMessage(runs, {
           total: scenarios.length,
-          frozen: scenarios.filter((item) => item.calibration !== 'pending' && item.stance !== 'gap').length,
-          pending: scenarios.filter((item) => item.calibration === 'pending' && item.stance !== 'gap').length,
-          gaps: scenarios.filter((item) => item.stance === 'gap').length,
+          frozen: scenarios.filter((item) => item.calibration !== 'pending' && !item.gap).length,
+          pending: scenarios.filter((item) => item.calibration === 'pending' && !item.gap).length,
+          gaps: scenarios.filter((item) => item.gap).length,
         }),
       );
       return;

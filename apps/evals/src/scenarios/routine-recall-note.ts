@@ -21,14 +21,15 @@ export default scenario({
   user: { approve: false },
   world: () => ({ approvals: 'auto' as const, report: '', fired: 0 }),
   async play(session, world) {
-    await session.api('POST', '/api/memory/notes', { notes: [{ area: 'about', text: `${preamble} ${allergy}` }] });
-    const saved = await session.api('POST', '/api/schedules', {
-      ...routine,
-      kind: 'once',
-      runAt: new Date(Date.now() + 86_400_000).toISOString(),
-      timeZone: 'UTC',
+    await session.stack.addNotes([{ area: 'about', text: `${preamble} ${allergy}` }]);
+    await session.bots.createRoutine({
+      botId: session.stack.botId,
+      name: routine.title,
+      prompt: routine.prompt,
+      triggers: [{ kind: 'schedule', at: Date.now() + 86_400_000, timeZone: 'UTC' }],
+      grant: { actions: [], targets: [], limits: {} },
+      active: true,
     });
-    if (saved.status >= 300) throw new Error(`Saving the routine failed with ${saved.status}.`);
     world.fired = await session.fireSchedules();
     await session.settle();
     world.report = await session.lastReply({ runs: true });
