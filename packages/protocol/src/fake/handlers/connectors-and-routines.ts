@@ -48,6 +48,7 @@ export function connectorHandlers(ctx: FakeContext, handlers: Handlers) {
 		}),
 		getCatalogEntry: ({ appId }) => find(state.catalog, appId, "app"),
 		listAppEvents: ({ appId }) => ({ events: APP_EVENTS[find(state.catalog, appId, "app").id] ?? [] }),
+		listAppKeyFields: () => ({ fields: [] }),
 		connectApp: ({ appId, skills }) => {
 			const entry = find(state.catalog, appId, "app");
 			if (entry.connection?.status !== "connected")

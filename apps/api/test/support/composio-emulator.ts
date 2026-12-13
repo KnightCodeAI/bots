@@ -11,11 +11,11 @@ const TOOLKITS = [
 	{ slug: "ownclient", name: "Own Client", auth_schemes: ["OAUTH2"], composio_managed_auth_schemes: [], meta: { description: "Needs its own OAuth app." } },
 ];
 
-const KEY_FIELDS: Record<string, { name: string; displayName: string }[]> = {
-	github_mcp: [{ name: "generic_api_key", displayName: "GitHub Personal Access Token" }],
+const KEY_FIELDS: Record<string, { name: string; displayName: string; isSecret: boolean }[]> = {
+	github_mcp: [{ name: "generic_api_key", displayName: "GitHub Personal Access Token", isSecret: true }],
 	deskly: [
-		{ name: "subdomain", displayName: "Subdomain" },
-		{ name: "generic_api_key", displayName: "API Key" },
+		{ name: "subdomain", displayName: "Subdomain", isSecret: false },
+		{ name: "generic_api_key", displayName: "API Key", isSecret: true },
 	],
 };
 

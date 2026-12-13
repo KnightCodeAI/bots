@@ -90,3 +90,67 @@ it("creates a managed auth config when the project has none for the toolkit", as
 		callback_url: "https://bots.example/return",
 	});
 });
+
+it("lists a toolkit's key fields and sends each one, or one API key when that is all it asks for", async () => {
+	const sent: unknown[] = [];
+	const required: Record<string, unknown[]> = {
+		deskly: [
+			{ name: "subdomain", displayName: "Subdomain", isSecret: false },
+			{ name: "generic_api_key", displayName: "API Key" },
+		],
+		notes: [{ name: "token", is_secret: true }],
+	};
+	const client = new ComposioClient({
+		apiKey: "test-key",
+		baseUrl: "https://composio.example/api/v3",
+		fetch: async (input, init) => {
+			const path = new URL(String(input)).pathname;
+			const toolkit = /\/toolkits\/(\w+)$/.exec(path)?.[1];
+			if (toolkit)
+				return Response.json({
+					name: toolkit === "deskly" ? "Deskly" : "Notes",
+					auth_config_details: [
+						{ mode: "API_KEY", fields: { connected_account_initiation: { required: required[toolkit] } } },
+					],
+				});
+			if (path.endsWith("/auth_configs"))
+				return Response.json({
+					items: [
+						{
+							id: "ac_key",
+							status: "ENABLED",
+							is_composio_managed: false,
+							auth_scheme: "API_KEY",
+							toolkit: { slug: "deskly" },
+						},
+						{
+							id: "ac_notes",
+							status: "ENABLED",
+							is_composio_managed: false,
+							auth_scheme: "API_KEY",
+							toolkit: { slug: "notes" },
+						},
+					],
+				});
+			if (path.endsWith("/connected_accounts")) {
+				sent.push(JSON.parse(String(init?.body)).connection.state.val);
+				return Response.json({ id: "ca_1" });
+			}
+			return new Response(null, { status: 404 });
+		},
+	});
+	expect(await client.keyFields("deskly")).toEqual([
+		{ name: "subdomain", label: "Subdomain", secret: false },
+		{ name: "generic_api_key", label: "API Key", secret: true },
+	]);
+	expect(await client.keyFields("notes")).toEqual([{ name: "token", label: "token", secret: true }]);
+	await expect(client.connectWithKey("deskly", "acct", "k")).rejects.toThrow(
+		"Deskly needs Subdomain, API Key to connect.",
+	);
+	await expect(client.connectWithKey("deskly", "acct", { subdomain: "acme" })).rejects.toThrow(
+		"Deskly needs API Key to connect.",
+	);
+	await client.connectWithKey("deskly", "acct", { subdomain: " acme ", generic_api_key: "k1", extra: "x" });
+	await client.connectWithKey("notes", "acct", "t1");
+	expect(sent).toEqual([{ subdomain: "acme", generic_api_key: "k1" }, { token: "t1" }]);
+});

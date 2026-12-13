@@ -1715,6 +1715,9 @@ export function createApps(
       connections.set(connectionId, { service: toolkit, userId, active: true });
       return { connectionId, redirectUrl: `https://accounts.example.net/connect/${connectionId}` };
     },
+    async keyFields() {
+      return [];
+    },
     async connectWithKey(toolkit, userId) {
       const connectionId = `conn_${randomBytes(6).toString('hex')}`;
       connections.set(connectionId, { service: toolkit, userId, active: true });

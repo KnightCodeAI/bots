@@ -1,5 +1,6 @@
 export { JOB_NAMES, type JobName, type JobPayloads, jobKeys } from "./jobs.ts";
 export type {
+	IntegrationKeyField,
 	IntegrationProvider,
 	IntegrationTool,
 	IntegrationTriggerInstance,

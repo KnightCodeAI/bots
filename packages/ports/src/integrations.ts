@@ -24,10 +24,21 @@ export interface IntegrationTriggerInstance {
 	disabled: boolean;
 }
 
+export interface IntegrationKeyField {
+	name: string;
+	label: string;
+	secret: boolean;
+}
+
 export interface IntegrationProvider {
 	catalog(): Promise<CatalogEntry[]>;
 	connect(toolkit: string, userId: string, callbackUrl: string): Promise<{ connectionId: string; redirectUrl: string }>;
-	connectWithKey(toolkit: string, userId: string, apiKey: string): Promise<{ connectionId: string }>;
+	keyFields(toolkit: string): Promise<IntegrationKeyField[]>;
+	connectWithKey(
+		toolkit: string,
+		userId: string,
+		key: string | Record<string, string>,
+	): Promise<{ connectionId: string }>;
 	connectionStatus(connectionId: string): Promise<string>;
 	deleteConnection(connectionId: string): Promise<boolean>;
 	tools(toolkit: string): Promise<IntegrationTool[]>;

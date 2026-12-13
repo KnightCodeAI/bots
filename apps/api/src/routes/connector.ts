@@ -47,8 +47,13 @@ export const CONNECTOR_HANDLERS: Handlers = {
 		return entry;
 	},
 	listAppEvents: async (deps, principal, { appId }) => ({ events: await connectorsOf(deps, principal).appEvents(appId) }),
-	connectApp: async (deps, principal, { appId, skills, apiKey }) => {
-		const connected = await said(connectorsOf(deps, principal).connectApp(appId, { skills, ...(apiKey ? { apiKey } : {}) }));
+	listAppKeyFields: async (deps, principal, { appId }) => ({
+		fields: await said(connectorsOf(deps, principal).appKeyFields(appId)),
+	}),
+	connectApp: async (deps, principal, { appId, skills, apiKey, keys }) => {
+		const connected = await said(
+			connectorsOf(deps, principal).connectApp(appId, { skills, ...(apiKey ? { apiKey } : {}), ...(keys ? { keys } : {}) }),
+		);
 		return { entry: connected.entry, ...(connected.authorizeUrl ? { authorizeUrl: connected.authorizeUrl } : {}) };
 	},
 	listAppAccounts: async (deps, principal, { appId }) => {
@@ -56,8 +61,8 @@ export const CONNECTOR_HANDLERS: Handlers = {
 		if (changed) await appToolsChanged(deps, principal, appId);
 		return { accounts };
 	},
-	addAppAccount: async (deps, principal, { appId, label, apiKey }) => {
-		const added = await said(connectorsOf(deps, principal).addAppAccount(appId, label, apiKey));
+	addAppAccount: async (deps, principal, { appId, label, apiKey, keys }) => {
+		const added = await said(connectorsOf(deps, principal).addAppAccount(appId, label, keys ?? apiKey));
 		if (!added.authorizeUrl) await appToolsChanged(deps, principal, appId);
 		return added;
 	},

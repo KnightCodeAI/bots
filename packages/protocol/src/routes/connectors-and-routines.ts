@@ -1,5 +1,6 @@
 import {
 	AppAccountSchema,
+	AppKeyFieldSchema,
 	CapStateSchema,
 	CatalogCategorySchema,
 	CatalogEntrySchema,
@@ -18,6 +19,10 @@ import {
 } from "../entities.ts";
 import { Id, None, Obj, Ok, Opt, RoutineFields, SkillFields, route } from "./define.ts";
 import { Type } from "typebox";
+
+const KeyValues = Type.Record(Type.String({ maxLength: 100 }), Type.String({ maxLength: 4000 }), {
+	description: "The values an app's key fields ask for, by field name.",
+});
 
 export const CONNECTOR_ROUTES = [
 	route(
@@ -44,10 +49,18 @@ export const CONNECTOR_ROUTES = [
 		Obj({ events: Type.Array(Obj({ id: Id, name: Type.String(), description: Type.String() })) }),
 	),
 	route(
+		"listAppKeyFields",
+		"GET",
+		"/api/catalog/:appId/key-fields",
+		Obj({ appId: Id }),
+		Obj({ fields: Type.Array(AppKeyFieldSchema) }),
+		"What an app that connects with a key asks for, when it asks for more than one API key; empty otherwise.",
+	),
+	route(
 		"connectApp",
 		"POST",
 		"/api/connections/:appId",
-		Obj({ appId: Id, skills: Type.Boolean(), apiKey: Opt(Type.String()) }),
+		Obj({ appId: Id, skills: Type.Boolean(), apiKey: Opt(Type.String()), keys: Opt(KeyValues) }),
 		Obj({ entry: CatalogEntrySchema, authorizeUrl: Opt(Type.String()) }),
 	),
 	route("disconnectApp", "DELETE", "/api/connections/:appId", Obj({ appId: Id }), Ok),
@@ -63,7 +76,12 @@ export const CONNECTOR_ROUTES = [
 		"addAppAccount",
 		"POST",
 		"/api/connections/:appId/accounts",
-		Obj({ appId: Id, label: Type.String({ minLength: 1, maxLength: 40 }), apiKey: Opt(Type.String()) }),
+		Obj({
+			appId: Id,
+			label: Type.String({ minLength: 1, maxLength: 40 }),
+			apiKey: Opt(Type.String()),
+			keys: Opt(KeyValues),
+		}),
 		Obj({ authorizeUrl: Opt(Type.String()) }),
 		"Another account of a connected app: its sign-in page, or connected at once with its API key.",
 	),
