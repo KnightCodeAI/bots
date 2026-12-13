@@ -1,5 +1,6 @@
+import { spawn } from "node:child_process";
 import { describe, expect, it } from "vitest";
-import { LocalComputerPolicy } from "../src/main/computer-link.ts";
+import { connectComputerLink, type LinkSocket, LocalComputerPolicy } from "../src/main/computer-link.ts";
 import { keptOutApp, stopFor, viewOnlyApp } from "../src/main/screen/kept-out.ts";
 import { xdotoolKey } from "../src/main/screen/linux.ts";
 import {
@@ -11,7 +12,7 @@ import {
 	type ScreenDeps,
 	type ScreenDriver,
 } from "../src/main/screen/screen.ts";
-import { sendKeysKey, sendKeysText } from "../src/main/screen/windows.ts";
+import { sendKeysKey, sendKeysText, windowsDriver } from "../src/main/screen/windows.ts";
 
 describe("apps bots stay out of", () => {
 	it("names terminals, script hosts, system tools and prompts, password managers and this app on every system", () => {
@@ -253,4 +254,58 @@ describe("using the screen", () => {
 		});
 		expect(asked).toBe(false);
 	});
+});
+
+it("letting a bot use the screen, even on this computer, never lets its commands skip the owner's command dialog", async () => {
+	const listeners: Record<string, ((event?: { data: unknown }) => void)[]> = {};
+	const sent: { kind: string; id: string; refused?: boolean }[] = [];
+	let answered: () => void = () => {};
+	const socket = {
+		send: (data: string) => {
+			sent.push(JSON.parse(data) as (typeof sent)[number]);
+			answered();
+		},
+		close: () => {},
+		addEventListener: (type: string, listener: (event?: { data: unknown }) => void) =>
+			void (listeners[type] ??= []).push(listener),
+	} as LinkSocket;
+	const commandsAsked: string[] = [];
+	await connectComputerLink({
+		origin: "http://test",
+		accountId: "a",
+		ticket: async () => "t",
+		policy: new LocalComputerPolicy(),
+		ask: async ({ command }) => (commandsAsked.push(command), "deny"),
+		run: async () => ({ output: "ran", exitCode: 0 }),
+		socket: () => socket,
+		screen: {
+			deps: depsWith(fakeDriver({ front: [] }).driver, { ask: async () => "allow-on-this-computer" }),
+			policy: new LocalComputerPolicy(),
+		},
+	});
+	const deliver = (frame: object) =>
+		new Promise<void>((resolve) => {
+			answered = resolve;
+			for (const listener of listeners.message ?? []) listener({ data: JSON.stringify(frame) });
+		});
+	await deliver({ kind: "screen", id: "look", botId: "bot-1", session: "s1", actions: [], keptOut: [] });
+	await deliver({ kind: "exec", id: "run", botId: "bot-1", session: "s1", command: "whoami" });
+	expect(sent.map((frame) => [frame.kind, frame.id])).toEqual([
+		["screen-result", "look"],
+		["exec-result", "run"],
+	]);
+	expect(commandsAsked).toEqual(["whoami"]);
+	expect(sent[1]?.refused).toBe(true);
+});
+
+it("fails every call at once, instead of waiting forever, after the screen helper stopped", async () => {
+	const driver = windowsDriver(() =>
+		spawn(process.execPath, ["-e", "process.stderr.write('no desktop here'); process.exit(3)"], {
+			stdio: ["pipe", "pipe", "pipe"],
+		}),
+	);
+	await expect(driver.front()).rejects.toThrow(/The screen helper stopped\. no desktop here/);
+	await expect(driver.at(1, 2)).rejects.toThrow(/The screen helper stopped/);
+	await expect(driver.type("hi")).rejects.toThrow(/The screen helper stopped/);
+	driver.close();
 });

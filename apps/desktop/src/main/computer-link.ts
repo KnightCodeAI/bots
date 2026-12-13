@@ -138,7 +138,7 @@ export async function connectComputerLink(input: {
 	run(command: string): Promise<{ output: string; exitCode: number }>;
 	socket?: (url: string) => LinkSocket;
 	egress?: { policy(): Promise<EgressPolicy>; localAddress?: string };
-	screen?: ScreenDeps;
+	screen?: { deps: ScreenDeps; policy: LocalComputerPolicy };
 	dropped?: () => void;
 }): Promise<{ close(): void }> {
 	const url = `${input.origin.replace(/^http/, "ws")}/api/desktop/${encodeURIComponent(input.accountId)}/link`;
@@ -172,7 +172,7 @@ export async function connectComputerLink(input: {
 		if (frame.kind === "screen") {
 			const { id } = frame;
 			const answered = input.screen
-				? handleScreen(frame, input.policy, input.screen)
+				? handleScreen(frame, input.screen.policy, input.screen.deps)
 				: Promise.resolve<ScreenResult>({ ok: false, error: "This desktop app cannot use the screen." });
 			return void answered.then((result) => send({ kind: "screen-result", id, result }));
 		}

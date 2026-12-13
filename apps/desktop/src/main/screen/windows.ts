@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import type { Element, Modifier, ScreenDriver } from "./screen.ts";
 
@@ -99,33 +99,54 @@ export function sendKeysKey(key: string, modifiers: readonly Modifier[]): string
 	return held ? `${held}(${code})` : code;
 }
 
+const CALL_TIMEOUT_MS = 60_000;
+
 type Answer = { ok: true; names?: string[]; tree?: [string, string, number, number, number, number][] };
 
-export function windowsDriver(): ScreenDriver {
-	const encoded = Buffer.from(HELPER, "utf16le").toString("base64");
-	const child = spawn(
+const powershellHelper = () =>
+	spawn(
 		"powershell.exe",
-		["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded],
+		[
+			"-NoProfile",
+			"-NonInteractive",
+			"-ExecutionPolicy",
+			"Bypass",
+			"-EncodedCommand",
+			Buffer.from(HELPER, "utf16le").toString("base64"),
+		],
 		{ windowsHide: true, stdio: ["pipe", "pipe", "pipe"] },
 	);
+
+export function windowsDriver(helper: () => ChildProcessWithoutNullStreams = powershellHelper): ScreenDriver {
+	const child = helper();
 	let stderr = "";
 	child.stderr.on("data", (chunk: Buffer) => void (stderr = (stderr + chunk.toString()).slice(-2_000)));
 	const waiting: ((line: string | Error) => void)[] = [];
+	let stopped: Error | undefined;
 	createInterface({ input: child.stdout }).on("line", (line) => waiting.shift()?.(line));
 	const ended = (error: Error) => {
-		for (const settle of waiting.splice(0)) settle(error);
+		stopped ??= error;
+		for (const settle of waiting.splice(0)) settle(stopped);
 	};
 	child.on("error", ended);
+	child.stdin.on("error", ended);
 	child.on("exit", () => ended(new Error(`The screen helper stopped. ${stderr.trim()}`.trim())));
 	const call = (request: Record<string, unknown>) =>
 		new Promise<Answer>((resolve, reject) => {
+			if (stopped) return reject(stopped);
+			const timer = setTimeout(() => {
+				ended(new Error("The screen helper did not answer in time."));
+				child.kill();
+			}, CALL_TIMEOUT_MS);
 			waiting.push((line) => {
+				clearTimeout(timer);
 				if (line instanceof Error) return reject(line);
 				const answer = JSON.parse(line) as Answer | { ok: false; error: string };
 				if (answer.ok) resolve(answer);
 				else reject(new Error(answer.error));
 			});
-			child.stdin.write(`${JSON.stringify(request)}\n`);
+			child.stdin.write(`${JSON.stringify(request)}
+`);
 		});
 	const keys = (text: string) => call({ op: "keys", keys: Buffer.from(text).toString("base64") }).then(() => undefined);
 	return {
