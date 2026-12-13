@@ -244,6 +244,11 @@ test("a provider sign-in in the app stops at its question and goes on with the o
 	);
 	await expect(ended).rejects.toThrow("Invalid GitHub Enterprise URL/domain");
 	await expect(bots.providerEnded("github-copilot")).resolves.toBeUndefined();
+	expect(await bots.connectProvider("github-copilot")).toEqual(asked);
+	const cancelled = bots.providerEnded("github-copilot");
+	bots.cancelProvider("github-copilot");
+	await expect(cancelled).rejects.toThrow("Sign-in cancelled");
+	await expect(bots.answerProvider("github-copilot", "")).rejects.toThrow("not waiting for an answer");
 	await expect(bots.answerProvider("github-copilot", "")).rejects.toThrow("not waiting for an answer");
 	const reached: string[] = [];
 	vi.stubGlobal("fetch", async (url: string | URL) => {

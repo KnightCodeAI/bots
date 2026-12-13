@@ -15,7 +15,10 @@ const desktop: DesktopHost = {
 			ended.catch(() => undefined);
 			step = await host().call("bots/answerProvider", {
 				provider,
-				value: await Promise.race([ask(step.question), ended]),
+				value: await Promise.race([ask(step.question), ended]).catch(async (error: unknown) => {
+					await host().call("bots/cancelProvider", { provider });
+					throw error;
+				}),
 			});
 		}
 	},

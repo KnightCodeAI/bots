@@ -21,7 +21,8 @@ export function browserInteraction(input: {
 	ask(question: SignInQuestion): Promise<string>;
 	signal?: AbortSignal;
 }): AuthInteraction {
-	const signal = input.signal ?? AbortSignal.timeout(SIGN_IN_TIMEOUT_MS);
+	const timeout = AbortSignal.timeout(SIGN_IN_TIMEOUT_MS);
+	const signal = input.signal ? AbortSignal.any([input.signal, timeout]) : timeout;
 	return {
 		signal,
 		notify(event) {

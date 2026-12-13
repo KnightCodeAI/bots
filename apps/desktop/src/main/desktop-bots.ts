@@ -24,6 +24,7 @@ export interface BotsStatus {
 
 interface ProviderSignIn {
 	done: Promise<void>;
+	stop: AbortController;
 	answer?: (value: string) => void;
 	asked?: (question: SignInQuestion) => void;
 }
@@ -104,13 +105,14 @@ export class DesktopBots {
 	}
 
 	connectProvider(provider: string): Promise<{ question?: SignInQuestion }> {
-		const run: ProviderSignIn = { done: Promise.resolve() };
+		this.cancelProvider(provider);
+		const run: ProviderSignIn = { done: Promise.resolve(), stop: new AbortController() };
 		const ask = (question: SignInQuestion) =>
 			new Promise<string>((resolve) => {
 				run.answer = resolve;
 				run.asked?.(question);
 			});
-		run.done = this.#signInTo(provider, ask).finally(() => {
+		run.done = this.#signInTo(provider, ask, run.stop.signal).finally(() => {
 			if (this.#providerSignIns.get(provider) === run) this.#providerSignIns.delete(provider);
 		});
 		this.#providerSignIns.set(provider, run);
@@ -127,6 +129,10 @@ export class DesktopBots {
 		return next;
 	}
 
+	cancelProvider(provider: string): void {
+		this.#providerSignIns.get(provider)?.stop.abort(new Error("Sign-in cancelled"));
+	}
+
 	async providerEnded(provider: string): Promise<void> {
 		await this.#providerSignIns.get(provider)?.done;
 	}
@@ -138,7 +144,11 @@ export class DesktopBots {
 		});
 	}
 
-	async #signInTo(provider: string, ask: (question: SignInQuestion) => Promise<string>): Promise<void> {
+	async #signInTo(
+		provider: string,
+		ask: (question: SignInQuestion) => Promise<string>,
+		signal: AbortSignal,
+	): Promise<void> {
 		const { builtinModels } = await import("@knightcode/ai/providers/all");
 		const api = createApiClient(
 			async (input, init) =>
@@ -156,7 +166,7 @@ export class DesktopBots {
 				builtinModels({ credentials: sink }).login(
 					id,
 					"oauth",
-					browserInteraction({ open: (url) => void this.#openExternal(url), showCode: this.#showCode, ask }),
+					browserInteraction({ open: (url) => void this.#openExternal(url), showCode: this.#showCode, ask, signal }),
 				),
 			enroll: (id) => api.beginEnrollment({ provider: id }),
 			upload: async (token, credential) => void (await api.completeEnrollment({ provider, token, credential })),

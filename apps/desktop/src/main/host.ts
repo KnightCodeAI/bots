@@ -43,6 +43,12 @@ export async function handleHost(method: unknown, params: unknown, { bots, compu
 			await bots.providerEnded(provider);
 			return {};
 		}
+		case "bots/cancelProvider": {
+			const provider = input.provider;
+			if (typeof provider !== "string" || !PROVIDER_ID.test(provider)) throw new Error("Unknown provider");
+			bots.cancelProvider(provider);
+			return {};
+		}
 		case "bots/computer":
 			return { enabled: computerLink.enabled };
 		case "bots/setComputer":
