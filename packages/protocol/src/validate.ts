@@ -1,4 +1,4 @@
-import { compile, type JsonSchema, type Validator } from "@knightcode/schema";
+import { compile, type Validator } from "@knightcode/schema";
 import type { Static, TSchema } from "typebox";
 
 export class ProtocolError extends Error {
@@ -15,7 +15,7 @@ const validators = new WeakMap<TSchema, Validator<unknown>>();
 
 export function parse<S extends TSchema>(schema: S, value: unknown): Static<S> {
 	let validator = validators.get(schema);
-	if (!validator) validators.set(schema, (validator = compile(schema as unknown as JsonSchema)));
+	if (!validator) validators.set(schema, (validator = compile(schema)));
 	if (validator.check(value)) return value as Static<S>;
 	const unknownTag = unknownDiscriminator(schema, value);
 	if (unknownTag)
@@ -32,7 +32,7 @@ export function parse<S extends TSchema>(schema: S, value: unknown): Static<S> {
 
 function validatorFor(schema: TSchema): Validator<unknown> {
 	let validator = validators.get(schema);
-	if (!validator) validators.set(schema, (validator = compile(schema as unknown as JsonSchema)));
+	if (!validator) validators.set(schema, (validator = compile(schema)));
 	return validator;
 }
 
