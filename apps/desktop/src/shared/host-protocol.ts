@@ -18,6 +18,7 @@ export interface HostMethods {
 	"bots/ticket": { params: { scope: TicketScope }; result: { ticket: string; expiresAt: number } };
 	"bots/connectProvider": { params: { provider: string }; result: { question?: SignInQuestion } };
 	"bots/answerProvider": { params: { provider: string; value: string }; result: { question?: SignInQuestion } };
+	"bots/providerEnded": { params: { provider: string }; result: Record<string, never> };
 	"bots/computer": { params: Record<string, never>; result: { enabled: boolean } };
 	"bots/setComputer": { params: { enabled: boolean }; result: { enabled: boolean } };
 }
@@ -31,6 +32,7 @@ export const HOST_METHODS: readonly HostMethod[] = [
 	"bots/ticket",
 	"bots/connectProvider",
 	"bots/answerProvider",
+	"bots/providerEnded",
 	"bots/computer",
 	"bots/setComputer",
 ];

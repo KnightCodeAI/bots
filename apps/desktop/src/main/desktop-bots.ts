@@ -127,6 +127,10 @@ export class DesktopBots {
 		return next;
 	}
 
+	async providerEnded(provider: string): Promise<void> {
+		await this.#providerSignIns.get(provider)?.done;
+	}
+
 	#untilAsked(run: ProviderSignIn): Promise<{ question?: SignInQuestion }> {
 		return new Promise((resolve, reject) => {
 			run.asked = (question) => resolve({ question });

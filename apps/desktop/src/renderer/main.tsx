@@ -8,7 +8,16 @@ import { host, signInToBots, useBotsState } from "./backend.ts";
 const desktop: DesktopHost = {
 	connectProvider: async (provider, ask) => {
 		let step = await host().call("bots/connectProvider", { provider });
-		while (step.question) step = await host().call("bots/answerProvider", { provider, value: await ask(step.question) });
+		while (step.question) {
+			const ended = host()
+				.call("bots/providerEnded", { provider })
+				.then(() => Promise.reject(new Error("The sign-in ended before it was answered.")));
+			ended.catch(() => undefined);
+			step = await host().call("bots/answerProvider", {
+				provider,
+				value: await Promise.race([ask(step.question), ended]),
+			});
+		}
 	},
 	computerAccess: {
 		enabled: async () => (await host().call("bots/computer", {})).enabled,

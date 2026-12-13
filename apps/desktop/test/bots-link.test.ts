@@ -238,9 +238,12 @@ test("a provider sign-in in the app stops at its question and goes on with the o
 	});
 	const asked = { question: { message: "GitHub Enterprise URL/domain (blank for github.com)", placeholder: "company.ghe.com" } };
 	expect(await bots.connectProvider("github-copilot")).toEqual(asked);
+	const ended = bots.providerEnded("github-copilot");
 	await expect(bots.answerProvider("github-copilot", "not a domain!")).rejects.toThrow(
 		"Invalid GitHub Enterprise URL/domain",
 	);
+	await expect(ended).rejects.toThrow("Invalid GitHub Enterprise URL/domain");
+	await expect(bots.providerEnded("github-copilot")).resolves.toBeUndefined();
 	await expect(bots.answerProvider("github-copilot", "")).rejects.toThrow("not waiting for an answer");
 	const reached: string[] = [];
 	vi.stubGlobal("fetch", async (url: string | URL) => {

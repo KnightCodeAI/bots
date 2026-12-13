@@ -218,7 +218,14 @@ function ProviderRow({ provider, onChange }: { provider: ProviderConnection; onC
 		const started = desktop
 			? desktop.connectProvider(provider.provider, ask).then(onChange)
 			: store.api.beginSignIn({ provider: provider.provider }).then(show);
-		void started.catch((error: unknown) => error !== CANCELLED && failed(error)).finally(() => setSigningIn(false));
+		void started
+			.catch((error: unknown) => error !== CANCELLED && failed(error))
+			.finally(() => {
+				setSigningIn(false);
+				if (!asking.current) return;
+				asking.current = undefined;
+				setStep(undefined);
+			});
 	};
 	let actions;
 	if (step) actions = undefined;
