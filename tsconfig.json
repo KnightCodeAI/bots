@@ -165,8 +165,6 @@
     "infra/src/**/*",
     "infra/test/**/*",
     "infra/build.ts",
-    "apps/cli/src/**/*",
-    "apps/cli/test/**/*",
     "apps/desktop/src/main/**/*",
     "apps/desktop/src/preload/**/*",
     "apps/desktop/src/shared/**/*",

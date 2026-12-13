@@ -21,7 +21,6 @@ Already cloned without `--recurse-submodules`: `git submodule update --init`.
 - `apps/web`, `apps/api`, `apps/worker`: the web app, the API and the worker.
 - `apps/computer`: the user's computer image.
 - `apps/desktop`: the Bots desktop app (its own app, not part of the KnightCode desktop app).
-- `apps/cli`: Bots from the command line.
 - `apps/evals`: evals.
 - `packages/*`: core logic, adapters, ports, protocol, database, UI.
 - `infra`: the server image, compose and Railway setup.

@@ -19,7 +19,6 @@ Bun workspaces. Source runs directly under Node or Bun; there is no build step f
 | `apps/worker` | The background worker (Node) |
 | `apps/evals` | Evals for the bots' decisions and replies |
 | `apps/desktop` | The Bots desktop app, its own app. Holds the main-process client today; the shell is still to be built (see its README) |
-| `apps/cli` | Bots from the command line |
 | `packages/core` | Product logic: bots, runs, connectors, vault, nudges |
 | `packages/adapters` | Implementations of the ports: providers, storage, computers, messaging |
 | `packages/ports` | Provider-neutral interfaces and the job definitions |

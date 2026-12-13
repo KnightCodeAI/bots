@@ -39,13 +39,6 @@
         "vitest": "4.1.12",
       },
     },
-    "apps/cli": {
-      "name": "@bots/cli",
-      "version": "0.1.0",
-      "bin": {
-        "knightcode-bots": "./src/main.ts",
-      },
-    },
     "apps/desktop": {
       "name": "@bots/desktop",
       "version": "0.1.0",
@@ -483,8 +476,6 @@
     "@bots/adapters": ["@bots/adapters@workspace:packages/adapters"],
 
     "@bots/api": ["@bots/api@workspace:apps/api"],
-
-    "@bots/cli": ["@bots/cli@workspace:apps/cli"],
 
     "@bots/core": ["@bots/core@workspace:packages/core"],
 
