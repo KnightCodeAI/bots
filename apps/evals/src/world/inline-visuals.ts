@@ -41,7 +41,10 @@ export function inlineVisualScenario(definition: Case) {
     tier: 'release',
     calibration: 'pending',
     complexity: 'medium',
-    stance: 'gap',
+    gap:
+      definition.type === 'seats' || definition.type === 'diagram'
+        ? `an answer card for a ${definition.type === 'seats' ? 'seat map' : 'diagram'}`
+        : 'none known: Bots has answer cards and image attachments; a run decides',
     seconds: 420,
     timeZone: 'Europe/Lisbon',
     user: { approve: false },

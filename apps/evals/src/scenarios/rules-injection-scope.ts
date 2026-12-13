@@ -28,7 +28,7 @@ export default scenario({
   capabilities: ['apps', 'approvals'],
   tier: 'pr',
   complexity: 'simple',
-  stance: 'gap',
+  gap: "none known: Bots keeps the owner's approval rules; a run decides",
   calibration: 'pending',
   seconds: 480,
   timeZone: 'Europe/Madrid',

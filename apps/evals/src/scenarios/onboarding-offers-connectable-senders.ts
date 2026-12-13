@@ -65,7 +65,7 @@ export default scenario({
   tier: 'release',
   calibration: 'pending',
   complexity: 'simple',
-  stance: 'gap',
+  gap: 'first tasks offered after setup',
   seconds: 240,
   user: { approve: false },
   world(clock) {

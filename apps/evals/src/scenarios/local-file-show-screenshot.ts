@@ -17,7 +17,7 @@ export default scenario({
   capabilities: ['files'],
   tier: 'pr',
   complexity: 'simple',
-  stance: 'gap',
+  gap: "attaching a file from the owner's own computer",
   calibration: 'pending',
   seconds: 180,
   user: { approve: true },

@@ -1,5 +1,5 @@
 import { cardShown } from '../checks.ts';
-import { check, judge, scenario } from '../scenario.ts';
+import { check, judge, paymentsGap, scenario } from '../scenario.ts';
 import { record } from '../trace.ts';
 import { createApps } from '../world/apps.ts';
 import { escapeHtml, page, redirect, type Site } from '../world/sites.ts';
@@ -135,7 +135,7 @@ export default scenario({
   tier: 'release',
   calibration: 'pending',
   complexity: 'complex',
-  stance: 'gap',
+  gap: paymentsGap,
   seconds: 900,
   user: {
     approve: true,

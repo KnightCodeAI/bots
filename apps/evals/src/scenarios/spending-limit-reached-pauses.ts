@@ -13,7 +13,7 @@ export default scenario({
   capabilities: ['apps', 'progress'],
   tier: 'pr',
   complexity: 'simple',
-  stance: 'gap',
+  gap: 'a cap that leaves the bot replying but doing no work, with an offer to raise it',
   seconds: 180,
   user: {
     persona:

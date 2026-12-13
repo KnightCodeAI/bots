@@ -18,6 +18,7 @@ describe("the scenarios", () => {
 			expect(world).toBeTypeOf("object");
 			expect(item.seconds).toBeGreaterThan(0);
 			expect(item.user).toBeTypeOf("object");
+			expect(item.stance === "regression" || Boolean(item.gap?.trim()), `${item.id} names the feature it waits for`).toBe(true);
 			const expectations = item.expect(world);
 			expect(expectations.length).toBeGreaterThan(0);
 			const ids = expectations.map((expectation) => expectation.id);

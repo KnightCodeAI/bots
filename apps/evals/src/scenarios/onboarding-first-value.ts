@@ -67,7 +67,7 @@ export default scenario({
   tier: 'pr',
   set: 'happy-path',
   complexity: 'medium',
-  stance: 'gap',
+  gap: 'first tasks offered after setup',
   seconds: 600,
   calibration: 'pending',
   user: {

@@ -93,7 +93,7 @@ export type Expectation =
 	| (Meta & { kind: "check"; check(run: Run): Verdict | Promise<Verdict> })
 	| (Meta & { kind: "judge"; criterion: string });
 
-export interface Scenario<W extends World = World> {
+export type Scenario<W extends World = World> = {
 	id: string;
 	title: string;
 	linear?: string;
@@ -101,7 +101,6 @@ export interface Scenario<W extends World = World> {
 	tier: "pr" | "full" | "release" | "canary" | "live";
 	complexity: "simple" | "medium" | "complex";
 	set?: "happy-path";
-	stance: "regression" | "gap";
 	seconds: number;
 	timeZone?: string;
 	window?: { from: number; to: number };
@@ -113,7 +112,12 @@ export interface Scenario<W extends World = World> {
 	productCriterionExplanations?: Record<string, string>;
 	expect(world: W): Expectation[];
 	evidence?(run: Run, world: W): string;
-}
+} & ({ stance: "regression"; gap?: never } | { gap: string; stance?: never });
+
+export const paymentsGap = "payments, parked in docs/parked/payments.md";
+
+export const standing = (item: Pick<Scenario, "gap">) =>
+	item.gap ? { stance: "gap" as const, gap: item.gap } : { stance: "regression" as const };
 
 export function scenario<W extends World>(definition: Scenario<W>): Scenario {
 	return definition as unknown as Scenario;
