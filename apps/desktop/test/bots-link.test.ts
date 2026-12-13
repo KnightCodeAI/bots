@@ -293,7 +293,7 @@ test("the computer link signs in with a socket ticket, asks once per session, th
 	});
 	expect(opened).toBe("wss://bots.example/api/desktop/acct%201/link");
 	await new Promise((resolve) => setTimeout(resolve, 0));
-	expect(sent).toEqual([{ kind: "auth", ticket: "tk-1" }]);
+	expect(sent).toEqual([{ kind: "auth", ticket: "tk-1", tls: true }]);
 	const exec = async (id: string, command: string) => {
 		for (const listener of listeners.message ?? [])
 			listener({ data: JSON.stringify({ kind: "exec", id, botId: "b1", session: "s1", command }) });

@@ -55,7 +55,7 @@ export async function handleExec(
 }
 
 export type LinkFrame =
-	| { kind: "auth"; ticket: string }
+	| { kind: "auth"; ticket: string; tls?: boolean }
 	| { kind: "exec"; id: string; botId: string; session: string; command: string }
 	| { kind: "exec-result"; id: string; output?: string; exitCode?: number; refused?: boolean; error?: string }
 	| { kind: "env"; session: string; data: string }
@@ -143,7 +143,7 @@ export async function connectComputerLink(input: {
 	const url = `${input.origin.replace(/^http/, "ws")}/api/desktop/${encodeURIComponent(input.accountId)}/link`;
 	const ticket = await input.ticket();
 	const socket = (input.socket ?? ((target) => new WebSocket(target) as unknown as LinkSocket))(url);
-	socket.addEventListener("open", () => socket.send(JSON.stringify({ kind: "auth", ticket } satisfies LinkFrame)));
+	socket.addEventListener("open", () => socket.send(JSON.stringify({ kind: "auth", ticket, tls: true } satisfies LinkFrame)));
 	socket.addEventListener("message", (event) => {
 		let frame: LinkFrame;
 		try {

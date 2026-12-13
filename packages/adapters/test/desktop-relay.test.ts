@@ -177,7 +177,7 @@ describe.skipIf(!testServerUrl)("desktop relay", () => {
 				close: () => undefined,
 			},
 		);
-		await link.message(JSON.stringify({ kind: "auth", ticket: "t" }));
+		await link.message(JSON.stringify({ kind: "auth", ticket: "t", tls: true }));
 		await expect.poll(() => desktopOnline(runner.pool, "acct-https"), { timeout: 10_000 }).toBe(true);
 		const response = await desktopFetch(runner.relay, "acct-https", new URL("https://example.com/page"), {
 			method: "GET",

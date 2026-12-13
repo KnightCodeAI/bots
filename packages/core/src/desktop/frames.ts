@@ -5,7 +5,7 @@ export const LOCAL_OFFLINE =
 	"Your computer is not reachable: open the KnightCode desktop app on the computer that runs this model, signed in to this account.";
 
 export type DesktopFrame =
-	| { kind: "auth"; ticket: string }
+	| { kind: "auth"; ticket: string; tls?: boolean }
 	| { kind: "exec"; id: string; botId: string; session: string; command: string }
 	| { kind: "exec-result"; id: string; output?: string; exitCode?: number; refused?: boolean; error?: string }
 	| { kind: "proxy-open"; id: string; host: string; port: number; tls?: boolean }
