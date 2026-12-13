@@ -55,6 +55,7 @@ export interface BotComputersConfig {
 	storage: ObjectStorage;
 	kek: CryptoKey;
 	provider(computer: string): ComputerProvider;
+	metered: boolean;
 	idleMs?: number;
 	now?: () => number;
 	home?: LocalModelsConfig;
@@ -138,6 +139,7 @@ export async function releaseHold(config: BotComputersConfig, computer: string, 
 export async function budgetChanged(config: BotComputersConfig, computer: string): Promise<void> {
 	const { accountId } = parseComputerName(computer);
 	await locked(config, computer, async () => {
+		if (!config.metered) return;
 		if ((await inAccount(config, accountId, (sql) => computerState(sql, computer))) !== "running") return;
 		const probe = await inAccount(config, accountId, (sql) => reserveFor(sql, accountId, "computer", 1));
 		if (probe === "insufficient") await sleepComputer(config, computer, "spending_limit");
@@ -675,6 +677,7 @@ async function sleepComputer(config: BotComputersConfig, computer: string, reaso
 }
 
 async function reserveBlock(config: BotComputersConfig, computer: string): Promise<boolean> {
+	if (!config.metered) return true;
 	const { accountId } = parseComputerName(computer);
 	return inAccount(config, accountId, async (sql) => {
 		const reservation = await reserveFor(sql, accountId, "computer", 1);

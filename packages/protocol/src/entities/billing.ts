@@ -132,6 +132,10 @@ export const ReceiptSchema = Type.Object({
 export type Receipt = Static<typeof ReceiptSchema>;
 
 export const BillingSchema = Type.Object({
+	metered: Type.Boolean({
+		description:
+			"Whether this server charges for computer time: true only when it has a Stripe key. A self-hosted server without one has no plan, credits or limits.",
+	}),
 	plan: PlanStateSchema,
 	trialEndsAt: Opt(Time),
 	renewsAt: Opt(Time),

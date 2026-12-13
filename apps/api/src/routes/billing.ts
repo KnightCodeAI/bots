@@ -31,8 +31,10 @@ const stripeFor = (deps: RouteDependencies) => {
 	return stripe;
 };
 
-const billingOf = (deps: RouteDependencies, principal: Principal) =>
-	inAccount(deps, principal, (sql) => billingView(sql, principal.accountId));
+const billingOf = async (deps: RouteDependencies, principal: Principal) => ({
+	...(await inAccount(deps, principal, (sql) => billingView(sql, principal.accountId))),
+	metered: Boolean(deps.billingRoutes.stripe.secretKey),
+});
 
 export const BILLING_HANDLERS: Handlers = {
 	getBilling: async (deps, principal) => billingOf(deps, principal),

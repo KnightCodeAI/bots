@@ -59,6 +59,7 @@ describe.skipIf(!testServerUrl)("computer screens and maintenance", () => {
 			storage: started.composition.storage,
 			kek: started.composition.kek,
 			provider: fakeOf,
+			metered: true,
 			now: () => now,
 		};
 		screens = createScreens({ computers: config, secret: "screen-test-secret", origin: front, fanout });

@@ -367,6 +367,7 @@ export function seedSettings() {
 			address: "raghav@bots.knightcode.dev",
 		},
 		billing: {
+			metered: true,
 			plan: "trial",
 			trialEndsAt: FAKE_EPOCH + 86_400_000,
 			computerHours: { used: 1.5, included: 6 },

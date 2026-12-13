@@ -126,7 +126,7 @@ export async function applyBilling(sql: Sql, accountId: string, changes: readonl
 	}
 }
 
-export async function billingView(sql: Sql, accountId: string): Promise<Billing> {
+export async function billingView(sql: Sql, accountId: string): Promise<Omit<Billing, "metered">> {
 	const state = await billingState(sql, accountId);
 	const status = state.plan ?? "none";
 	const current = await balance(sql, accountId);

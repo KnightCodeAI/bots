@@ -55,7 +55,7 @@ describe.skipIf(!testServerUrl)("computers", () => {
 
 	beforeAll(async () => {
 		harness = await openApiHarness();
-		const started = await harness.start({ idleMs: 30_000, computerProvider: fakeOf });
+		const started = await harness.start({ idleMs: 30_000, computerProvider: fakeOf, stripe: { secretKey: "sk_test_metered" } });
 		front = started.base;
 		runner = () => started.api.runner;
 		pool = new pg.Pool({ connectionString: harness.database.runtimeUrl, max: 6 });
@@ -69,6 +69,7 @@ describe.skipIf(!testServerUrl)("computers", () => {
 			storage: started.composition.storage,
 			kek: started.composition.kek,
 			provider: fakeOf,
+			metered: true,
 			now: () => now,
 		};
 	}, 180_000);
@@ -280,6 +281,19 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		await heartbeatHold(config, computer, hold);
 		await alarm(computer);
 		expect(fakeOf(computer).running).toBe(true);
+	}, 60_000);
+
+	it("on a server that does not charge, a computer with no credits wakes, stays awake and costs nothing", async () => {
+		const { accountId: computer } = await account("Free", 0);
+		const free = { ...config, metered: false };
+		const result = await acquireComputer(free, computer, "b1", "run");
+		expect(result).toHaveProperty("holdId");
+		expect(fakeOf(computer).running).toBe(true);
+		now += 6 * MINUTE;
+		if ("holdId" in result) await heartbeatHold(free, computer, result.holdId);
+		await computerAlarm(free, computer);
+		expect(fakeOf(computer).running).toBe(true);
+		expect(await credits(computer)).toMatchObject({ credits: 0, reserved: 0 });
 	}, 60_000);
 
 	it("stops the computer at the spending limit and keeps chat working", async () => {
