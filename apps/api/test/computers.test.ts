@@ -305,14 +305,14 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		await acquire(computer, "b2");
 		const [user1, user2] = [await botUserFor("b1"), await botUserFor("b2")];
 		expect(user1).not.toBe(user2);
-		const shell1 = await openComputerTransport(config, computer, "b1");
-		const shell2 = await openComputerTransport(config, computer, "b2");
+		const shell1 = await openShell(config, computer, "b1");
+		const shell2 = await openShell(config, computer, "b2");
 		expect(await ask(shell1, { read: `${chromeProfileDir(user2)}/Default/Cookies` })).toEqual({ ok: false, error: "EACCES: permission denied" });
 		expect(await ask(shell1, { read: `${chromeProfileDir(user1)}/Default/Cookies` })).toMatchObject({ ok: true });
 		expect(await ask(shell1, { write: `/home/${user2}/note.txt`, data: "hi" })).toMatchObject({ ok: false });
 		await ask(shell1, { write: `${SHARED_DIR}/report.txt`, data: "shared" });
 		expect(await ask(shell2, { read: `${SHARED_DIR}/report.txt` })).toEqual({ ok: true, data: "shared" });
-		await expect(openComputerTransport(config, computer, "b3")).rejects.toThrow(/does not hold/);
+		await expect(openShell(config, computer, "b3")).rejects.toThrow(/does not hold/);
 		expect(fakeOf(computer).calls).toEqual(expect.arrayContaining([`transport:${computer}:${user1}`, `transport:${computer}:${user2}`]));
 	}, 60_000);
 
@@ -757,9 +757,21 @@ describe.skipIf(!testServerUrl)("computers", () => {
 	}, 90_000);
 });
 
-function ask(transport: Transport, command: Record<string, string>): Promise<unknown> {
+type Shell = { transport: Transport; replies: ((reply: unknown) => void)[] };
+
+async function openShell(config: Parameters<typeof openComputerTransport>[0], computer: string, botId: string): Promise<Shell> {
+	const replies: Shell["replies"] = [];
+	const transport = await openComputerTransport(config, computer, botId, "token", {
+		data: (chunk) => replies.shift()?.(JSON.parse(new TextDecoder().decode(chunk))),
+		log: () => {},
+		end: () => {},
+	});
+	return { transport, replies };
+}
+
+function ask(shell: Shell, command: Record<string, string>): Promise<unknown> {
 	return new Promise((resolve) => {
-		transport.onFrame((frame) => resolve(JSON.parse(new TextDecoder().decode(frame))));
-		transport.send(new TextEncoder().encode(JSON.stringify(command)));
+		shell.replies.push(resolve);
+		shell.transport.write(new TextEncoder().encode(JSON.stringify(command)));
 	});
 }

@@ -120,12 +120,21 @@ export async function botComputer(
 		if (holdId) await releaseHold(computers, current.computer, holdId).catch(() => undefined);
 	};
 	const connection = new Connection({
-		transport: async () => {
+		transport: async (token, events) => {
 			await hold();
-			const transport = await openComputerTransport(computers, await name(), botId);
 			const renew = setInterval(() => void renewHeld().catch(() => undefined), RENEW_WHILE_OPEN_MS);
-			transport.onClose(() => clearInterval(renew));
-			return transport;
+			try {
+				return await openComputerTransport(computers, await name(), botId, token, {
+					...events,
+					end: (reason) => {
+						clearInterval(renew);
+						events.end(reason);
+					},
+				});
+			} catch (error) {
+				clearInterval(renew);
+				throw error;
+			}
 		},
 	});
 	const env = new RemoteExecutionEnv({
