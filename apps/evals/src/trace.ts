@@ -84,7 +84,6 @@ export interface ChatMessage {
 	text: string;
 	at: number;
 	turnId: string;
-	presentation?: unknown;
 	matterId?: string;
 	attachments?: FileRef[];
 }

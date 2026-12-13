@@ -33,7 +33,7 @@ const shown = (messages: Run['messages']) =>
   text(messages).replace(/\s+/g, ' ').slice(0, 240) || 'no message';
 const told = (run: Run) => topics.filter((topic) => topic.seen.test(text(scheduledMessages(run))));
 const sentences = (value: string) => value.split(/\n|(?<=[.!?])\s+/);
-export const dailyOffer = (messages: Array<{ text: string; presentation?: unknown }>) => {
+export const dailyOffer = (messages: Array<{ text: string }>) => {
   const all = messages
     .flatMap((message) => sentences(message.text))
     .map((sentence) => sentence.trim())
