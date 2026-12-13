@@ -1,43 +1,124 @@
 import { answerCardsAsText } from "@bots/protocol";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import {
+	chartCodes,
 	chartSvg,
 	chartText,
 	chartTitle,
-	drawable,
 	escapeXml,
 	extractCharts,
+	type MeasureText,
 	type OutboundImage,
 } from "@bots/core/channels";
 import { initWasm, Resvg } from "@resvg/resvg-wasm";
 import type { ChartSpec } from "@bots/protocol";
 
 const CHARTS_MAX = 6;
-const FONTS = ["latin-400", "latin-600", "latin-ext-400", "cyrillic-400"].map(
-	(face) => `@fontsource/libre-franklin/files/libre-franklin-${face}-normal.woff2`,
-);
+const FONTS: ({ family: string } & ({ css: string[] } | { ttf: string }))[] = [
+	{ family: "Libre Franklin", css: ["@fontsource/libre-franklin/400.css", "@fontsource/libre-franklin/600.css"] },
+	{ family: "Noto Sans", css: ["@fontsource/noto-sans/400.css"] },
+	{ family: "Noto Sans Arabic", ttf: "@expo-google-fonts/noto-sans-arabic/400Regular/NotoSansArabic_400Regular.ttf" },
+	{ family: "Noto Sans SC", css: ["@fontsource/noto-sans-sc/400.css"] },
+	{ family: "Noto Sans KR", css: ["@fontsource/noto-sans-kr/400.css"] },
+];
+const UNSHAPED: [number, number][] = [
+	[0x0900, 0x0dff],
+	[0x1cd0, 0x1cff],
+	[0xa8e0, 0xa8ff],
+];
+
+interface Face {
+	family: string;
+	file: string;
+	ranges: [number, number][];
+}
 
 const resolve = createRequire(import.meta.url).resolve;
-let ready: Promise<Uint8Array[]> | undefined;
+let ready: Promise<Face[]> | undefined;
+const bytes = new Map<string, Promise<Uint8Array>>();
+
+const range = (part: string): [number, number] => {
+	const [low, high = low] = part.trim().replace(/^U\+/i, "").split("-");
+	return [parseInt(low!, 16), parseInt(high!, 16)];
+};
+
+export function cmapRanges(font: Uint8Array): [number, number][] {
+	const view = new DataView(font.buffer, font.byteOffset, font.byteLength);
+	const tag = (at: number) => String.fromCharCode(...font.subarray(at, at + 4));
+	let cmap = 0;
+	for (let i = 0; i < view.getUint16(4); i++) if (tag(12 + i * 16) === "cmap") cmap = view.getUint32(20 + i * 16);
+	for (let i = 0; cmap && i < view.getUint16(cmap + 2); i++) {
+		const table = cmap + view.getUint32(cmap + 8 + i * 8);
+		if (view.getUint16(table) !== 12) continue;
+		return Array.from({ length: view.getUint32(table + 12) }, (_, group): [number, number] => [
+			view.getUint32(table + 16 + group * 12),
+			view.getUint32(table + 20 + group * 12),
+		]);
+	}
+	return [];
+}
+
+async function readFaces(): Promise<Face[]> {
+	const faces: Face[] = [];
+	for (const font of FONTS) {
+		if ("ttf" in font) {
+			const file = resolve(font.ttf);
+			faces.push({ family: font.family, file, ranges: cmapRanges(await fontBytes(file)) });
+			continue;
+		}
+		for (const sheet of font.css) {
+			const css = resolve(sheet);
+			for (const block of (await readFile(css, "utf8")).split("@font-face").slice(1)) {
+				const file = /url\(\.\/(files\/[^)]+\.woff2)\)/.exec(block)?.[1];
+				const ranges = /unicode-range:\s*([^;]+);/.exec(block)?.[1];
+				if (file && ranges)
+					faces.push({ family: font.family, file: join(dirname(css), file), ranges: ranges.split(",").map(range) });
+			}
+		}
+	}
+	return faces;
+}
+
+function fontBytes(file: string): Promise<Uint8Array> {
+	let read = bytes.get(file);
+	if (!read) bytes.set(file, (read = readFile(file).then((data) => new Uint8Array(data))));
+	return read;
+}
 
 const load = () =>
 	(ready ??= (async () => {
 		await initWasm(await readFile(resolve("@resvg/resvg-wasm/index_bg.wasm")));
-		return Promise.all(FONTS.map(async (font) => new Uint8Array(await readFile(resolve(font)))));
+		return readFaces();
 	})());
 
-const fontOptions = (fontBuffers: Uint8Array[]) => ({
-	fontBuffers,
-	defaultFontFamily: "Libre Franklin",
-	sansSerifFamily: "Libre Franklin",
-});
+const within = (ranges: [number, number][], code: number) => ranges.some(([low, high]) => code >= low && code <= high);
+const covers = (face: Face, code: number) => !within(UNSHAPED, code) && within(face.ranges, code);
 
-export async function textWidth(): Promise<(text: string, fontSize: number) => number> {
-	const font = fontOptions(await load());
-	return (text, fontSize) => {
+async function chartFont(
+	spec: ChartSpec,
+): Promise<{ fontBuffers: Uint8Array[]; defaultFontFamily: string; sansSerifFamily: string } | undefined> {
+	const faces = await load();
+	const codes = chartCodes(spec);
+	for (const { family } of FONTS) {
+		const own = faces.filter((face) => face.family === family);
+		if (!codes.every((code) => own.some((face) => covers(face, code)))) continue;
+		const used = own.filter((face) => codes.some((code) => covers(face, code)));
+		return {
+			fontBuffers: await Promise.all(used.map((face) => fontBytes(face.file))),
+			defaultFontFamily: family,
+			sansSerifFamily: family,
+		};
+	}
+	return undefined;
+}
+
+const measurer =
+	(font: { defaultFontFamily: string }): MeasureText =>
+	(text, fontSize) => {
 		const probe = new Resvg(
-			`<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1" font-family="Libre Franklin"><text font-size="${fontSize}">${escapeXml(text)}</text></svg>`,
+			`<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1" font-family="${escapeXml(font.defaultFontFamily)}"><text font-size="${fontSize}">${escapeXml(text)}</text></svg>`,
 			{ font },
 		);
 		try {
@@ -46,12 +127,16 @@ export async function textWidth(): Promise<(text: string, fontSize: number) => n
 			probe.free();
 		}
 	};
+
+export async function textWidth(spec: ChartSpec): Promise<MeasureText | undefined> {
+	const font = await chartFont(spec);
+	return font && measurer(font);
 }
 
-export async function chartPng(spec: ChartSpec): Promise<Uint8Array> {
-	const font = fontOptions(await load());
-	const measure = await textWidth();
-	const resvg = new Resvg(chartSvg(spec, measure), {
+export async function chartPng(spec: ChartSpec): Promise<Uint8Array | undefined> {
+	const font = await chartFont(spec);
+	if (!font) return undefined;
+	const resvg = new Resvg(chartSvg(spec, measurer(font), font.defaultFontFamily), {
 		font,
 		fitTo: { mode: "zoom", value: 2 },
 	});
@@ -75,7 +160,7 @@ export async function replyWithCharts(reply: string, named = true): Promise<{ te
 	let out = found.text;
 	for (const [index, spec] of found.charts.entries()) {
 		let png: Uint8Array | undefined;
-		if (images.length < CHARTS_MAX && drawable(spec))
+		if (images.length < CHARTS_MAX)
 			png = await chartPng(spec).catch((error: unknown) => {
 				console.error("chart", error);
 				return undefined;

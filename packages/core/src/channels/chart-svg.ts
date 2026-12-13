@@ -77,20 +77,9 @@ export function chartText(spec: ChartSpec): string {
 	return [chartTitle(spec), ...lines].join("\n");
 }
 
-export function drawable(spec: ChartSpec): boolean {
-	const text = [spec.title ?? "", ...spec.labels, ...spec.series.map((series) => series.name)].join("");
-	for (const char of text) {
-		const code = char.codePointAt(0)!;
-		const covered =
-			code <= 0x24f ||
-			(code >= 0x400 && code <= 0x45f) ||
-			(code >= 0x2010 && code <= 0x2027) ||
-			(code >= 0x20a0 && code <= 0x20c0) ||
-			code === 0x2122 ||
-			code === 0x2212;
-		if (!covered) return false;
-	}
-	return true;
+export function chartCodes(spec: ChartSpec): number[] {
+	const text = [spec.title ?? "", ...spec.labels, ...spec.series.map((series) => series.name), "0123456789.: …"];
+	return [...new Set([...text.join("")].map((char) => char.codePointAt(0)!))];
 }
 
 export const escapeXml = (text: string) =>
@@ -132,7 +121,7 @@ function legend(names: string[], top: number, measure: MeasureText): { svg: stri
 	return { svg: parts.join(""), height: (row + 1) * LEGEND_ROW + 6 };
 }
 
-export function chartSvg(spec: ChartSpec, measure: MeasureText): string {
+export function chartSvg(spec: ChartSpec, measure: MeasureText, font = FONT): string {
 	const titleHeight = spec.title ? 34 : 12;
 	const plotTop = titleHeight;
 	const plotBottom = plotTop + PLOT.height;
@@ -208,5 +197,5 @@ export function chartSvg(spec: ChartSpec, measure: MeasureText): string {
 	const title = spec.title
 		? `<text x="${PLOT.left}" y="22" font-size="14" font-weight="600" fill="#1c1c1c">${escapeXml(short(spec.title, 64))}</text>`
 		: "";
-	return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${height}" viewBox="0 0 ${W} ${height}" font-family="${FONT}"><rect width="${W}" height="${height}" fill="#ffffff"/>${title}${body.join("")}${key.svg}</svg>`;
+	return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${height}" viewBox="0 0 ${W} ${height}" font-family="${escapeXml(font)}"><rect width="${W}" height="${height}" fill="#ffffff"/>${title}${body.join("")}${key.svg}</svg>`;
 }

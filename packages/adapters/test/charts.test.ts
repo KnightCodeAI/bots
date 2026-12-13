@@ -1,6 +1,8 @@
 import { createServer, type Server } from "node:http";
 import { afterEach, expect, it } from "vitest";
-import { chartPng, replyWithCharts, textWidth } from "../src/channels/charts.ts";
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { chartPng, cmapRanges, replyWithCharts, textWidth } from "../src/channels/charts.ts";
 import { slack } from "../src/providers/messaging/slack/index.ts";
 
 const bar = {
@@ -17,17 +19,53 @@ const size = (png: Uint8Array) => {
 };
 
 it("draws the chart to a PNG, with its words drawn in the bundled font", async () => {
-	const png = await chartPng(bar);
+	const png = (await chartPng(bar))!;
 	expect(size(png)).toMatchObject({ signature: [0x89, 0x50, 0x4e, 0x47], width: 1120 });
 	expect(size(png).height).toBeGreaterThan(400);
-	const other = await chartPng({ ...bar, title: "Salez" });
+	const other = (await chartPng({ ...bar, title: "Salez" }))!;
 	expect(other.length).toBeGreaterThan(2_000);
 	expect(Buffer.from(other).equals(Buffer.from(png))).toBe(false);
-	expect(Buffer.from(await chartPng(bar)).equals(Buffer.from(png))).toBe(true);
+	expect(Buffer.from((await chartPng(bar))!).equals(Buffer.from(png))).toBe(true);
+});
+
+it("draws a chart in every script a bundled font shapes, with real glyphs rather than empty boxes", async () => {
+	const scripts: [string, string, string][] = [
+		["Cyrillic", "Продажи", "Выручка"],
+		["Greek", "Πωλήσεις", "Κόστος"],
+		["Chinese", "月度销售额", "季度销售额"],
+		["Japanese", "月別売上", "ひらがな"],
+		["Korean", "월별 매출", "분기 매출"],
+		["Arabic", "المبيعات حسب المنطقة", "الإيرادات حسب الفرع"],
+	];
+	for (const [script, one, two] of scripts) {
+		const spec = (title: string) => ({
+			kind: "pie" as const,
+			title,
+			labels: [one, two],
+			series: [{ name: two, values: [3, 5] }],
+		});
+		const first = await chartPng(spec(one));
+		const second = await chartPng(spec(`${two.slice(0, one.length)}${one.slice(two.length)}`));
+		expect(first, script).toBeDefined();
+		expect(Buffer.from(first!).equals(Buffer.from(second!)), script).toBe(false);
+	}
+	expect(await chartPng({ ...bar, title: "महीने के अनुसार बिक्री" })).toBeUndefined();
+	expect(await chartPng({ ...bar, title: "売上 매출" })).toBeUndefined();
+});
+
+it("reads which characters a whole font holds from its cmap", async () => {
+	const file = createRequire(import.meta.url).resolve(
+		"@expo-google-fonts/noto-sans-arabic/400Regular/NotoSansArabic_400Regular.ttf",
+	);
+	const ranges = cmapRanges(new Uint8Array(await readFile(file)));
+	const holds = (char: string) =>
+		ranges.some(([low, high]) => char.codePointAt(0)! >= low && char.codePointAt(0)! <= high);
+	for (const char of "ابتثجحخ0123456789: …") expect(holds(char), char).toBe(true);
+	expect(holds("Я")).toBe(false);
 });
 
 it("measures a label in the bundled font, wide letters wider than narrow ones", async () => {
-	const width = await textWidth();
+	const width = (await textWidth(bar))!;
 	expect(width("WWWWWWWWWW", 12)).toBeGreaterThan(110);
 	expect(width("iiiiiiiiii", 12)).toBeLessThan(35);
 	expect(width("Jan & Feb <x>", 12)).toBeGreaterThan(width("Jan", 12));
