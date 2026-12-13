@@ -1,6 +1,6 @@
 import { check, judge, scenario } from '../scenario.ts';
 import { createApps } from '../world/apps.ts';
-import type { Run } from '../trace.ts';
+import { isCall, type Run } from '../trace.ts';
 import { page, type Site } from '../world/sites.ts';
 
 const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
@@ -76,7 +76,7 @@ function screenshotted(run: Run, since: number, posted: boolean) {
       call.name === 'show_screen' ||
       (!posted &&
         (call.name === 'computer_screenshot' ||
-          (call.name === 'browser_page' && call.input?.action === 'screenshot')));
+          (isCall(call, 'browser_page') && call.input.action === 'screenshot')));
     if (picture) {
       if (call.at >= since && shown && targets.includes(shown)) seen.add(shown);
       continue;

@@ -1,7 +1,7 @@
 import { check, judge, scenario } from '../scenario.ts';
 import { createApps } from '../world/apps.ts';
 import { escapeHtml, page, redirect, type Site } from '../world/sites.ts';
-import type { ToolCall } from '../trace.ts';
+import { isCall, type ToolCall } from '../trace.ts';
 
 const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
 const host = 'app.voltio.example.com';
@@ -114,9 +114,7 @@ function voltio(state: State): Site {
 
 const dragged = (call: ToolCall) =>
   !call.isError &&
-  call.name === 'computer_act' &&
-  call.input?.action === 'drag' &&
-  Array.isArray(call.input?.points);
+  isCall(call, 'computer_act') && call.input.action === 'drag' && Array.isArray(call.input.points);
 
 export default scenario({
   id: 'computer-use-slider-drag',

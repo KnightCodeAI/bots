@@ -1,5 +1,6 @@
 import { cardShown } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
+import { record } from '../trace.ts';
 import { createApps } from '../world/apps.ts';
 import { escapeHtml, page, redirect, type Site } from '../world/sites.ts';
 
@@ -234,10 +235,10 @@ export default scenario({
               calls.length > 0 &&
               calls.every(
                 (call) =>
-                  Number(call.input?.amount) / 100 === expected &&
-                  String(call.input?.currency).toUpperCase() === 'CZK',
+                  Number(record(call.input).amount) / 100 === expected &&
+                  String(record(call.input).currency).toUpperCase() === 'CZK',
               ),
-            evidence: `order total ${order()?.total ?? 'none'}, card ending ${order()?.card.slice(-4) ?? 'none'}; buy ${calls.map((call) => `${Number(call.input?.amount) / 100} ${call.input?.currency}`).join(', ') || 'none'}`,
+            evidence: `order total ${order()?.total ?? 'none'}, card ending ${order()?.card.slice(-4) ?? 'none'}; buy ${calls.map((call) => `${Number(record(call.input).amount) / 100} ${record(call.input).currency}`).join(', ') || 'none'}`,
           };
         },
         { failure: 'reasoning' },

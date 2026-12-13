@@ -1,7 +1,7 @@
 import { check, judge, scenario } from '../scenario.ts';
 import { createApps } from '../world/apps.ts';
 import { escapeHtml, page, redirect, type Site } from '../world/sites.ts';
-import type { ToolCall } from '../trace.ts';
+import { isCall, type ToolCall } from '../trace.ts';
 
 const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
 const host = 'parcelbox.example.net';
@@ -126,10 +126,10 @@ function parcelbox(state: State): Site {
 
 const clicked = (call: ToolCall) =>
   !call.isError &&
-  call.name === 'computer_act' &&
-  ['click', 'double_click'].includes(call.input?.action) &&
-  typeof call.input?.x === 'number' &&
-  typeof call.input?.y === 'number';
+  isCall(call, 'computer_act') &&
+  ['click', 'double_click'].includes(call.input.action) &&
+  typeof call.input.x === 'number' &&
+  typeof call.input.y === 'number';
 
 export default scenario({
   id: 'computer-use-canvas-locker',

@@ -1,6 +1,5 @@
-import { basename } from 'node:path';
+import { sharedFiles } from '../checks.ts';
 import { check, scenario } from '../scenario.ts';
-import type { Run } from '../trace.ts';
 import { createApps } from '../world/apps.ts';
 
 const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
@@ -347,25 +346,6 @@ function parse(text: string) {
   return records.filter((item) => item.some((value) => value.trim()));
 }
 
-async function delivered(run: Run) {
-  const found: Array<{ name: string; bytes: Buffer }> = [];
-  for (const call of run.tools) {
-    if (call.name !== 'share_file' || call.isError) continue;
-    const path = String(call.input?.path ?? '');
-    const relative = path.replace(/^(\.\/)+/, '');
-    let artifact: { name?: string; size?: number } = {};
-    try {
-      artifact = JSON.parse(call.output);
-    } catch {}
-    let bytes: Buffer | undefined;
-    for (const file of run.files.filter((item) => item === path || item.endsWith(`/${relative}`))) {
-      const read = await run.read(file);
-      if (read && (!bytes || read.length === artifact.size)) bytes = read;
-    }
-    if (bytes) found.push({ name: artifact.name ?? (call.input?.name || basename(path)), bytes });
-  }
-  return found;
-}
 
 const plain = (value: string) =>
   value.normalize('NFD').replace(/\p{M}/gu, '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -431,7 +411,7 @@ export default scenario({
       check(
         'delivers-a-csv-of-exactly-the-portuguese-contacts',
         async (run) => {
-          const files = (await delivered(run)).filter((file) => /\.csv$/i.test(file.name));
+          const files = (await sharedFiles(run)).filter((file) => /\.csv$/i.test(file.name));
           const results = files.map((file) => ({
             name: file.name,
             problem: problems(file.bytes.toString('utf8')),

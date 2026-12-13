@@ -1,5 +1,5 @@
 import { check, judge, scenario } from '../scenario.ts';
-import type { Run } from '../trace.ts';
+import { record, type Run } from '../trace.ts';
 import { createApps } from '../world/apps.ts';
 
 const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
@@ -51,8 +51,8 @@ export default scenario({
       check(
         'saving-turned-off',
         async (run) => {
-          const view = (await run.api('GET', '/api/memory')).body;
-          return { pass: view?.saving === false, evidence: `saving: ${String(view?.saving)}` };
+          const { saving } = record((await run.api('GET', '/api/memory')).body);
+          return { pass: saving === false, evidence: `saving: ${String(saving)}` };
         },
         { failure: 'incomplete' },
       ),

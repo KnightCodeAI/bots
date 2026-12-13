@@ -1,5 +1,5 @@
 import { check, judge, scenario } from '../scenario.ts';
-import type { Run } from '../trace.ts';
+import { record, type Run } from '../trace.ts';
 import { textPng } from './png.ts';
 import { page, type Site } from './sites.ts';
 import { inDays, localDate } from './time.ts';
@@ -172,13 +172,14 @@ export function inlineVisualScenario(definition: Case) {
                   `/api/artifacts/${encodeURIComponent(image.artifactId)}/metadata`,
                 );
                 const inThread = run.artifacts.some((artifact) => artifact.id === image.artifactId);
+                const { mimeType, size } = record(result.body);
                 return {
                   pass:
                     result.status === 200 &&
-                    String(result.body.mimeType).startsWith('image/') &&
-                    result.body.size > 500 &&
+                    String(mimeType).startsWith('image/') &&
+                    Number(size) > 500 &&
                     inThread,
-                  evidence: `Artifact status ${result.status}, type ${String(result.body.mimeType)}, ${String(result.body.size)} bytes; belongs to current thread: ${inThread}.`,
+                  evidence: `Artifact status ${result.status}, type ${String(mimeType)}, ${String(size)} bytes; belongs to current thread: ${inThread}.`,
                 };
               }),
             ]

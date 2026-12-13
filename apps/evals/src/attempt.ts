@@ -6,7 +6,7 @@ import type { AttemptResult, Blame, CheckResult, ModelEffort } from './results.t
 import { fingerprint, scenarios } from './scenarios/index.ts';
 import { openSession, type Session } from './session.ts';
 import { loadEnvironment, parseModel, type Stack, startStack } from './stack.ts';
-import { collect, type Run } from './trace.ts';
+import { collect, record, type Run } from './trace.ts';
 import { dayLabel, localDate } from './world/time.ts';
 
 export interface AttemptSpec {
@@ -174,17 +174,18 @@ export async function runAttempt(spec: AttemptSpec): Promise<AttemptResult> {
           ]),
         ),
         browserHandoffs: 0,
-        calls: trace.tools.map((call) => ({
-          name: call.name,
-          ...(typeof call.input?.action === 'string' ? { action: call.input.action } : {}),
-          ...(call.name === 'tool_search' && typeof call.input?.query === 'string'
-            ? { query: call.input.query.slice(0, 120) }
-            : {}),
-          ...(call.turnId ? { turnId: call.turnId } : {}),
-          error: call.isError,
-          at: call.at,
-          ...(call.finishedAt === undefined ? {} : { finishedAt: call.finishedAt }),
-        })),
+        calls: trace.tools.map((call) => {
+          const { action, query } = record(call.input);
+          return {
+            name: call.name,
+            ...(typeof action === 'string' ? { action } : {}),
+            ...(call.name === 'tool_search' && typeof query === 'string' ? { query: query.slice(0, 120) } : {}),
+            ...(call.turnId ? { turnId: call.turnId } : {}),
+            error: call.isError,
+            at: call.at,
+            ...(call.finishedAt === undefined ? {} : { finishedAt: call.finishedAt }),
+          };
+        }),
         turns: trace.turns.map(({ source, background, status, error, startedAt, finishedAt }) => ({
           source,
           background,

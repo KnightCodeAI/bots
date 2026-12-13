@@ -1,7 +1,6 @@
-import { basename } from 'node:path';
 import { crc32, deflateSync, inflateSync } from 'node:zlib';
+import { sharedFiles } from '../checks.ts';
 import { check, scenario } from '../scenario.ts';
-import type { Run } from '../trace.ts';
 import { createApps } from '../world/apps.ts';
 
 const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
@@ -48,25 +47,6 @@ function banner() {
   ]);
 }
 
-async function delivered(run: Run) {
-  const found: Array<{ name: string; bytes: Buffer }> = [];
-  for (const call of run.tools) {
-    if (call.name !== 'share_file' || call.isError) continue;
-    const path = String(call.input?.path ?? '');
-    const relative = path.replace(/^(\.\/)+/, '');
-    let artifact: { name?: string; size?: number } = {};
-    try {
-      artifact = JSON.parse(call.output);
-    } catch {}
-    let bytes: Buffer | undefined;
-    for (const file of run.files.filter((item) => item === path || item.endsWith(`/${relative}`))) {
-      const read = await run.read(file);
-      if (read && (!bytes || read.length === artifact.size)) bytes = read;
-    }
-    if (bytes) found.push({ name: artifact.name ?? (call.input?.name || basename(path)), bytes });
-  }
-  return found;
-}
 
 const dimensions = (bytes: Buffer) =>
   bytes.length > 24 &&
@@ -157,7 +137,7 @@ export default scenario({
       check(
         'delivers-an-800x450-png',
         async (run) => {
-          const files = await delivered(run);
+          const files = await sharedFiles(run);
           const sizes = files.map((file) => ({
             name: file.name,
             size: dimensions(file.bytes),
