@@ -7,7 +7,7 @@ const API_KEY = { name: "", label: "API key", secret: true };
 
 export function useKeyFields(entry: CatalogEntry) {
 	const needed = entry.auth === "api_key";
-	const { data } = useResource(needed ? `app-key-fields:${entry.id}` : null, (api) =>
+	const { data, error } = useResource(needed ? `app-key-fields:${entry.id}` : null, (api) =>
 		api.listAppKeyFields({ appId: entry.id }),
 	);
 	const [values, setValues] = useState<Record<string, string>>({});
@@ -18,7 +18,7 @@ export function useKeyFields(entry: CatalogEntry) {
 		fields,
 		values,
 		setValues,
-		ready: !needed || (data !== undefined && fields.every((field) => value(field.name))),
+		ready: !needed || ((data !== undefined || error !== undefined) && fields.every((field) => value(field.name))),
 		body: (): { apiKey?: string; keys?: Record<string, string> } =>
 			!needed
 				? {}
