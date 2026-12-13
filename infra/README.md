@@ -14,6 +14,12 @@ The first run writes `infra/compose/.env` with random secrets and starts the sta
 rebuild and restart (that is also how to upgrade, after `git pull`). Sign-ups are closed: only the owner's address can
 make an account. Copy `ENCRYPTION_KEY` from the `.env` somewhere other than this server.
 
+Every server setting lives in that `.env`, never in the app. `compose/.env.example` lists them all by area (the
+site, database, storage, computers, email, chat apps, connectors, search, notifications, billing), each with a note;
+an area that can use more than one service has a `*_PROVIDER` switch. Leave a setting empty and its feature is off.
+After changing one, run `install.sh` again. It names any setting in the `.env` that no service receives, such as a
+misspelled one.
+
 The owner needs a way to sign in, set in the `.env` before the next run:
 
 - GitHub: an OAuth app with the callback `<APP_ORIGIN>/auth/github/callback`, as `GITHUB_CLIENT_ID` and

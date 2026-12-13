@@ -59,6 +59,17 @@ else
 	echo "Wrote $env_file. Copy ENCRYPTION_KEY somewhere safe: without it no file or secret can be read again."
 fi
 
+unused=$(awk 'NR == FNR {
+		while (match($0, /\$\{[A-Z0-9_]+/)) { seen[substr($0, RSTART + 2, RLENGTH - 2)] = 1; $0 = substr($0, RSTART + RLENGTH) }
+		next
+	}
+	/^[A-Z0-9_]+=./ { key = substr($0, 1, index($0, "=") - 1); if (!(key in seen)) print key }' \
+	"$compose_dir/docker-compose.yml" "$env_file" | tr '\n' ' ')
+if [ -n "$unused" ]; then
+	echo "These settings in $env_file reach no service, so they do nothing: $unused" >&2
+	echo "Check their spelling against $compose_dir/.env.example." >&2
+fi
+
 cd "$repo"
 compose="docker compose -f $compose_dir/docker-compose.yml --env-file $env_file"
 if [ "$docker_computers" = true ]; then
