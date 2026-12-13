@@ -69,6 +69,17 @@ export const AppAccountSchema = Type.Object(
 
 export type AppAccount = Static<typeof AppAccountSchema>;
 
+export const AppKeyFieldSchema = Type.Object(
+	{
+		name: Type.String(),
+		label: Type.String(),
+		secret: Type.Boolean({ description: "Typed hidden, like a password." }),
+	},
+	{ description: "One value an app asks for to connect with a key, such as its API key or the account's subdomain." },
+);
+
+export type AppKeyField = Static<typeof AppKeyFieldSchema>;
+
 export const CatalogEntrySchema = Type.Object(
 	{
 		id: Id,

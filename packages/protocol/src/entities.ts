@@ -102,6 +102,8 @@ export {
 	ServerHealthSchema,
 	ServerAuthSchema,
 	AppAccountSchema,
+	AppKeyFieldSchema,
+	type AppKeyField,
 	CatalogEntrySchema,
 	SkillScopeSchema,
 	SkillFileSchema,

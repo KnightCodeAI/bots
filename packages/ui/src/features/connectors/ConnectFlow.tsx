@@ -1,12 +1,12 @@
 import type { CatalogEntry } from "@bots/protocol";
 import { useState } from "react";
 import { Button } from "../../primitives/Button.tsx";
-import { Input } from "../../primitives/Input.tsx";
 import { usePlatform } from "../../framework/platform.ts";
 import { useStore } from "../../client/store.ts";
 import { signInWindow } from "./sign-in-window.ts";
 import { USAGE_NOTE_MAX, UsageNote } from "./UsageNote.tsx";
 import { Checkbox } from "../../primitives/Checkbox.tsx";
+import { KeyInputs, useKeyFields } from "./KeyFields.tsx";
 
 export function ConnectFlow({
 	entry,
@@ -20,19 +20,19 @@ export function ConnectFlow({
 	const store = useStore();
 	const [skills, setSkills] = useState(true);
 	const [note, setNote] = useState(entry.usageNote ?? "");
-	const [apiKey, setApiKey] = useState("");
 	const [busy, setBusy] = useState(false);
 	const [problem, setProblem] = useState<string>();
 	const [blocked, setBlocked] = useState<string>();
 	const platform = usePlatform();
-	const needsKey = entry.auth === "api_key";
+	const keys = useKeyFields(entry);
+	const needsKey = keys.needed;
 	const connect = async () => {
 		// Opened now, inside the click: after the request below the browser would block it.
 		const signIn = needsKey ? undefined : signInWindow();
 		setBusy(true);
 		setProblem(undefined);
 		try {
-			const result = await store.api.connectApp({ appId: entry.id, skills, apiKey: needsKey ? apiKey : undefined });
+			const result = await store.api.connectApp({ appId: entry.id, skills, ...keys.body() });
 			if (note !== (entry.usageNote ?? "")) await store.api.updateConnection({ appId: entry.id, usageNote: note });
 			if (!result.authorizeUrl) signIn?.close();
 			else if (!signIn?.go(result.authorizeUrl) && platform === "web") return setBlocked(result.authorizeUrl);
@@ -55,16 +55,7 @@ export function ConnectFlow({
 					</span>
 				</label>
 			)}
-			{needsKey && (
-				<Input
-					type="password"
-					autoComplete="off"
-					aria-label={`${entry.name} API key`}
-					placeholder="API key"
-					value={apiKey}
-					onChange={(e) => setApiKey(e.target.value)}
-				/>
-			)}
+			<KeyInputs entry={entry} keys={keys} />
 			<div className="kb-settings__field">
 				<div className="kb-settings__label">Usage note</div>
 				<p className="kb-settings__hint">The bot always follows this when it uses {entry.name}.</p>
@@ -94,7 +85,7 @@ export function ConnectFlow({
 				</Button>
 				<Button
 					variant="primary"
-					disabled={busy || note.length > USAGE_NOTE_MAX || (needsKey && !apiKey)}
+					disabled={busy || note.length > USAGE_NOTE_MAX || !keys.ready}
 					onClick={() => void connect()}
 				>
 					Connect {entry.name}

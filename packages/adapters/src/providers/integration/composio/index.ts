@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { CatalogCategory, CatalogEntry } from "@bots/protocol";
 import { DEFAULT_PERMISSIONS } from "@bots/core/connectors";
 import type {
+	IntegrationKeyField,
 	IntegrationProvider,
 	IntegrationTool,
 	IntegrationTriggerInstance,
@@ -139,22 +140,47 @@ export class ComposioClient implements IntegrationProvider {
 		return { connectionId: body.connected_account_id, redirectUrl: body.redirect_url };
 	}
 
-	async connectWithKey(toolkit: string, userId: string, apiKey: string): Promise<{ connectionId: string }> {
+	async #keyFields(toolkit: string): Promise<{ name: string; fields: IntegrationKeyField[] }> {
 		const detail = await this.#call<{
 			name: string;
 			auth_config_details?: {
 				mode: string;
-				fields?: { connected_account_initiation?: { required?: { name: string; displayName?: string }[] } };
+				fields?: {
+					connected_account_initiation?: {
+						required?: { name: string; displayName?: string; isSecret?: boolean; is_secret?: boolean }[];
+					};
+				};
 			}[];
 		}>(`/toolkits/${encodeURIComponent(toolkit)}`);
-		const fields = detail.auth_config_details?.find((mode) => mode.mode === "API_KEY")?.fields
-			?.connected_account_initiation?.required;
-		if (fields?.length !== 1)
-			throw new Error(
-				fields?.length
-					? `${detail.name} needs more than an API key (${fields.map((field) => field.displayName ?? field.name).join(", ")}), so it cannot be connected here yet.`
-					: `${detail.name} cannot be connected with an API key.`,
-			);
+		const required =
+			detail.auth_config_details?.find((mode) => mode.mode === "API_KEY")?.fields?.connected_account_initiation
+				?.required ?? [];
+		return {
+			name: detail.name,
+			fields: required.map((field) => ({
+				name: field.name,
+				label: field.displayName ?? field.name,
+				secret: (field.isSecret ?? field.is_secret) !== false,
+			})),
+		};
+	}
+
+	async keyFields(toolkit: string): Promise<IntegrationKeyField[]> {
+		return (await this.#keyFields(toolkit)).fields;
+	}
+
+	async connectWithKey(
+		toolkit: string,
+		userId: string,
+		key: string | Record<string, string>,
+	): Promise<{ connectionId: string }> {
+		const { name, fields } = await this.#keyFields(toolkit);
+		if (!fields.length) throw new Error(`${name} cannot be connected with an API key.`);
+		const given: Record<string, string> =
+			typeof key !== "string" ? key : fields.length === 1 ? { [fields[0]!.name]: key } : {};
+		const missing = fields.filter((field) => !given[field.name]?.trim());
+		if (missing.length) throw new Error(`${name} needs ${missing.map((field) => field.label).join(", ")} to connect.`);
+		const val = Object.fromEntries(fields.map((field) => [field.name, given[field.name]!.trim()]));
 		const configs = await this.#call<{
 			items: {
 				id: string;
@@ -185,7 +211,7 @@ export class ComposioClient implements IntegrationProvider {
 			method: "POST",
 			body: JSON.stringify({
 				auth_config: { id: authConfigId },
-				connection: { user_id: userId, state: { authScheme: "API_KEY", val: { [fields[0]!.name]: apiKey } } },
+				connection: { user_id: userId, state: { authScheme: "API_KEY", val } },
 			}),
 		});
 		return { connectionId: body.id };

@@ -204,9 +204,34 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		expect(keys[id]).toEqual({ generic_api_key: "ghp_test_key" });
 		const stored = await harness.database.query("SELECT 1 FROM provider_credentials WHERE account_id = $1 AND provider = 'app:github_mcp'", [accountId]);
 		expect(stored.rows).toEqual([]);
-		const deskly = await client.post("/api/connections/deskly", { skills: false, apiKey: "k" });
-		expect(((await deskly.json()) as { message: string }).message).toBe("Deskly needs more than an API key (Subdomain, API Key), so it cannot be connected here yet.");
+		expect(await (await client.get("/api/catalog/github_mcp/key-fields")).json()).toEqual({ fields: [{ name: "generic_api_key", label: "GitHub Personal Access Token", secret: true }] });
 		await client.delete("/api/connections/github_mcp");
+	}, 60_000);
+
+	it("connects a Composio app that asks for more than an API key with every field it asks for", async () => {
+		const { client, accountId } = await accountWithBot(front, "Two-field app");
+		expect(await (await client.get("/api/catalog/deskly/key-fields")).json()).toEqual({
+			fields: [
+				{ name: "subdomain", label: "Subdomain", secret: false },
+				{ name: "generic_api_key", label: "API Key", secret: true },
+			],
+		});
+		expect(await (await client.get("/api/catalog/gmail/key-fields")).json()).toEqual({ fields: [] });
+		const message = async (response: Response) => ((await response.json()) as { message: string }).message;
+		expect(await message(await client.post("/api/connections/deskly", { skills: false, apiKey: "k" }))).toBe("Deskly needs Subdomain, API Key to connect.");
+		expect(await message(await client.post("/api/connections/deskly", { skills: false, keys: { subdomain: "acme", generic_api_key: " " } }))).toBe("Deskly needs API Key to connect.");
+		expect((await entryOf(client, "deskly"))?.connection).toBeUndefined();
+		const connected = (await (await client.post("/api/connections/deskly", { skills: false, keys: { subdomain: " acme ", generic_api_key: "dk_live_1", other: "dropped" } })).json()) as { entry: CatalogEntry };
+		expect(connected.entry.connection?.status).toBe("connected");
+		const added = await client.post("/api/connections/deskly/accounts", { label: "Support", keys: { subdomain: "acme-support", generic_api_key: "dk_live_2" } });
+		expect(added.status).toBe(200);
+		const rows = (await held(accountId)).rows.filter((row) => row.app_id === "deskly");
+		const { keys } = (await (await fetch(`${composio.url}/__keys`, { headers: { "x-api-key": COMPOSIO_TEST_KEY } })).json()) as { keys: Record<string, Record<string, string>> };
+		expect(rows.map((row) => keys[row.id])).toEqual([
+			{ subdomain: "acme", generic_api_key: "dk_live_1" },
+			{ subdomain: "acme-support", generic_api_key: "dk_live_2" },
+		]);
+		await client.delete("/api/connections/deskly");
 	}, 60_000);
 
 	it("adds a server with a token, lists its tools, and refuses a wrong token without saving anything", async () => {
