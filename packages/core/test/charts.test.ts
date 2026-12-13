@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { abilitiesText } from "../src/agent/agent.ts";
-import { chartSvg, chartText, drawable, extractCharts, parseChart } from "../src/channels/chart-svg.ts";
+import { chartCodes, chartSvg, chartText, extractCharts, parseChart } from "../src/channels/chart-svg.ts";
 
 const bar = {
 	kind: "bar" as const,
@@ -38,11 +38,11 @@ it("reads a chart block, and leaves anything else alone", () => {
 	).toBe("A, B\nQ1: A 1.23, B 2");
 });
 
-it("draws only text the fonts hold, and never lets a label become markup", () => {
-	expect(drawable(bar)).toBe(true);
-	expect(drawable({ ...bar, title: "Ventas – año €/₹", labels: ["Январь", "Février"] })).toBe(true);
-	expect(drawable({ ...bar, labels: ["जनवरी", "Feb"] })).toBe(false);
-	expect(drawable({ ...bar, title: "売上" })).toBe(false);
+it("names every character a chart draws, and never lets a label or the font become markup", () => {
+	const drawn = String.fromCodePoint(...chartCodes({ ...bar, title: "売上", labels: ["Январь", "Jan"] }));
+	for (const char of "売上ЯнварьJanUnits0123456789.: …") expect(drawn).toContain(char);
+	expect(new Set(drawn).size).toBe(drawn.length);
+	expect(chartSvg(bar, measured, 'Noto Sans" onload="x')).toContain('font-family="Noto Sans&quot; onload=&quot;x"');
 	const svg = chartSvg({ ...bar, title: '<script>alert("x")</script>', labels: ["a&b", "c'd"] }, measured);
 	expect(svg).not.toContain("<script");
 	expect(svg).toContain("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;");

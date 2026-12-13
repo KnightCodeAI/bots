@@ -14,7 +14,11 @@
 	},
 	"dependencies": {
 		"@aws-sdk/client-s3": "3.1171.0",
+		"@expo-google-fonts/noto-sans-arabic": "0.4.3",
 		"@fontsource/libre-franklin": "5.3.0",
+		"@fontsource/noto-sans": "5.3.1",
+		"@fontsource/noto-sans-kr": "5.3.2",
+		"@fontsource/noto-sans-sc": "5.3.2",
 		"@knightcode/ai": "workspace:*",
 		"@bots/core": "workspace:*",
 		"@bots/db": "workspace:*",

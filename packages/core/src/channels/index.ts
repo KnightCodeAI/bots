@@ -1,4 +1,12 @@
-export { chartSvg, chartText, chartTitle, drawable, escapeXml, extractCharts, type MeasureText } from "./chart-svg.ts";
+export {
+	chartCodes,
+	chartSvg,
+	chartText,
+	chartTitle,
+	escapeXml,
+	extractCharts,
+	type MeasureText,
+} from "./chart-svg.ts";
 export {
 	approvalReply,
 	type ChannelCommand,
