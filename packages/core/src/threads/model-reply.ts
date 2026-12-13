@@ -36,6 +36,7 @@ export function guardModelReply(message: AssistantMessage, waitingForOwner = fal
 		if (!said && !waitingForOwner) {
 			message.stopReason = "error";
 			message.errorMessage = "The model ended without a reply (an empty or thinking-only response)";
+			message.retryable = true;
 		}
 		return;
 	}
@@ -81,6 +82,7 @@ export function reasoningGuard() {
 			leaveOut = true;
 			message.errorMessage =
 				"The provider could not read this conversation's earlier reasoning, so the request ended without a reply";
+			message.retryable = true;
 		},
 	};
 }
