@@ -167,6 +167,7 @@ pad.addEventListener("pointerup", () => fetch("/events", { method: "POST", body:
 		const computer = providers(name);
 		try {
 			await computer.provision(name);
+			expect(await computer.desktop!(name, user, { action: "move", x: 640, y: 0 })).toEqual({});
 			await computer.browser!(name, user, { action: "navigate", url: "https://draw.example/" });
 			const points = [
 				{ x: 300, y: 400 },

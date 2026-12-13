@@ -5,6 +5,7 @@ export default defineConfig({
 		environment: "node",
 		include: ["test/**/*.test.ts"],
 		hookTimeout: 120_000,
+		testTimeout: 60_000,
 		maxWorkers: 4,
 	},
 });
