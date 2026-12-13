@@ -11,6 +11,7 @@ import {
 } from "./computer-link.ts";
 import type { SignInQuestion } from "../shared/host-protocol.ts";
 import { browserInteraction, connectProviders } from "./connect.ts";
+import type { ScreenDeps } from "./screen/screen.ts";
 import { BotsSession, type Keychain } from "./session.ts";
 
 export const BOTS_ORIGIN = process.env.KNIGHTCODE_BOTS_ORIGIN ?? "https://bots.knightcode.dev";
@@ -182,17 +183,21 @@ export class DesktopBots {
 	computerLink(deps: {
 		confirm(message: string): Promise<boolean>;
 		ask(input: { botId: string; command: string }): Promise<ExecAnswer>;
+		screen?: ScreenDeps;
 		home: string;
 	}): ComputerLink {
 		const file = join(this.#dir, "bots-computer.json");
 		const policy = new LocalComputerPolicy();
+		const screenPolicy = new LocalComputerPolicy();
 		this.#computer = new ComputerLink({
 			settings: {
 				read: () =>
 					existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { enabled: boolean }) : { enabled: false },
 				write: (settings) => {
 					writeFileSync(file, JSON.stringify(settings), { mode: 0o600 });
-					if (!settings.enabled) policy.reset();
+					if (settings.enabled) return;
+					policy.reset();
+					screenPolicy.reset();
 				},
 			},
 			confirm: deps.confirm,
@@ -206,6 +211,7 @@ export class DesktopBots {
 					policy,
 					ask: deps.ask,
 					run: (command) => runInShell(command, { cwd: deps.home }),
+					...(deps.screen ? { screen: { deps: deps.screen, policy: screenPolicy } } : {}),
 					dropped,
 					egress: {
 						policy: async () => {

@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { assertLeaseHeld, type Fanout, type HeldLease, inAccount, publish, type Signal, topics } from "@bots/db";
 import type pg from "pg";
+import type { ScreenRequest } from "@bots/core/desktop";
 
 export type DesktopRequest =
 	| { kind: "exec"; botId: string; session: string; command: string }
-	| { kind: "tunnel"; target: string; request: string; tls?: boolean };
+	| { kind: "tunnel"; target: string; request: string; tls?: boolean }
+	| ({ kind: "screen" } & ScreenRequest);
 
 export type ReplyChunk = { seq: number; data: string } | { seq: number; end: true } | { seq: number; error: string };
 

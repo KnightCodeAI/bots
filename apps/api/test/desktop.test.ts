@@ -3,6 +3,7 @@ import {
 	desktopExec,
 	desktopLink,
 	desktopOnline,
+	desktopScreen,
 	failureDetail,
 	type DesktopRelay,
 } from "@bots/adapters";
@@ -165,6 +166,30 @@ describe.skipIf(!testServerUrl)("desktop", () => {
 		live = false;
 		expect((await desktopExec(relay, accountId, { botId: "b", session: "s", command: "ls" })).ok).toBe(false);
 		expect(closedWith).toBe(4401);
+		link.closed();
+	}, 60_000);
+
+	it("asks the linked desktop for the screen with the steps and the owner's list, and says when it is offline", async () => {
+		const { accountId } = await accountWithBot(front, "Screen");
+		const request = { botId: "b", session: "s", actions: [{ kind: "click" as const, x: 1, y: 2 }], keptOut: ["slack"] };
+		expect(await desktopScreen(relay, accountId, request)).toEqual({ ok: false, error: OFFLINE });
+		const seen: unknown[] = [];
+		const link = desktopLink(
+			{ pool, relay, verifyTicket: async () => ({ accountId }), sessionLive: async () => true },
+			accountId,
+			{
+				send: (text) => {
+					const frame = JSON.parse(text) as { kind: string; id: string };
+					seen.push(frame);
+					if (frame.kind === "screen") void link.message(JSON.stringify({ kind: "screen-result", id: frame.id, result: { ok: true, screen: "1920x1080", shown: "1366x768", image: "x".repeat(20_000) } }));
+				},
+				close: () => {},
+			},
+		);
+		await link.message(JSON.stringify({ kind: "auth", ticket: "good" }));
+		await until(() => desktopOnline(pool, accountId));
+		expect(await desktopScreen(relay, accountId, request)).toEqual({ ok: true, screen: "1920x1080", shown: "1366x768", image: "x".repeat(20_000) });
+		expect(seen).toEqual([{ kind: "screen", id: expect.any(String), ...request }]);
 		link.closed();
 	}, 60_000);
 

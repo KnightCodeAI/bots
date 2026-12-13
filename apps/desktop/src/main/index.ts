@@ -17,6 +17,7 @@ import {
 import { HOST_CHANNEL } from "../shared/host-protocol.ts";
 import { BOTS_ORIGIN, DesktopBots, isBotsSignInLink } from "./desktop-bots.ts";
 import { handleHost } from "./host.ts";
+import { electronScreen } from "./screen/electron.ts";
 
 const ORIGIN = "app://desktop";
 const LINK_SCHEME = "knightcode-bots";
@@ -85,6 +86,19 @@ const computerLink = bots.computerLink({
 		});
 		return response === 0 ? "allow" : response === 1 ? "allow-on-this-computer" : "deny";
 	},
+	screen: electronScreen(async ({ botId }) => {
+		const { response } = await dialog.showMessageBox({
+			type: "question",
+			buttons: ["Allow", "Allow on this computer", "Deny"],
+			defaultId: 2,
+			cancelId: 2,
+			message: "A bot wants to see and use your screen",
+			detail: `${botId}:
+
+It sees your main display and can click and type there. It stops before acting in terminals, system settings and security prompts, password managers, crypto wallets, this app and the apps you keep bots out of; in browsers and code editors it only looks and scrolls.`,
+		});
+		return response === 0 ? "allow" : response === 1 ? "allow-on-this-computer" : "deny";
+	}),
 });
 
 function openLink(url: string): void {

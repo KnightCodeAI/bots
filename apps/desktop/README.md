@@ -22,6 +22,10 @@ The Bots desktop app: its own app, separate from the KnightCode desktop app. One
   `src/main/host.ts` checks every method and parameter again, answering only the app's own window.
 - `src/main/computer-link.ts`, `egress-proxy.ts`, `connect.ts` — "Let bots use this computer" (asked in native
   dialogs) and provider sign-ins, unchanged from when they ran in the KnightCode desktop app.
+- `src/main/screen/` — the screen for my_screen and my_screen_act: the picture (Electron's screen capture), the
+  check against kept-out apps before every step, and each system's clicks, keys and accessibility tree (PowerShell
+  on Windows, `osascript` on macOS, `xdotool` and AT-SPI on Linux under X11). On a Mac it asks for Screen Recording
+  and Accessibility, saying why.
 - `src/renderer/` — mounts `BotsApp` on the real backend with tickets from the main process, or the in-memory fake
   when the main process runs with `KNIGHTCODE_BOTS_FAKE=1`.
 
