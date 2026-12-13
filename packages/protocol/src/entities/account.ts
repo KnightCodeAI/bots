@@ -268,11 +268,20 @@ export const SignInStateSchema = Type.Object(
 		code: Opt(Type.String()),
 		instructions: Opt(Type.String()),
 		needsCode: Opt(Type.Boolean()),
+		question: Opt(
+			Type.Object(
+				{ message: Type.String(), placeholder: Opt(Type.String()) },
+				{
+					description:
+						"A question the sign-in waits on, such as GitHub Copilot's Enterprise domain. A blank answer is allowed.",
+				},
+			),
+		),
 		error: Opt(Type.String()),
 	},
 	{
 		description:
-			"A sign-in running from the website: where to go, what to type there, and whether a code comes back to paste.",
+			"A sign-in running from the website: where to go, what to type there, and whether a code or an answer comes back.",
 	},
 );
 

@@ -1,7 +1,7 @@
 import type { ProviderConnection, SignInState } from "@bots/protocol";
 import { providerMark } from "../../shared/models/provider-marks.ts";
 import { Search } from "../../primitives/icons/index.ts";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useDesktopHost } from "../../framework/platform.ts";
 import { Button } from "../../primitives/Button.tsx";
 import { Confirm } from "../../primitives/Confirm.tsx";
@@ -164,6 +164,8 @@ function ProviderTile({ provider, name }: { provider: string; name: string }) {
 	);
 }
 
+const CANCELLED = new Error("Sign-in cancelled");
+
 function ProviderRow({ provider, onChange }: { provider: ProviderConnection; onChange: () => void }) {
 	const store = useStore();
 	const toast = useToast();
@@ -181,6 +183,12 @@ function ProviderRow({ provider, onChange }: { provider: ProviderConnection; onC
 	const [confirming, setConfirming] = useState(false);
 	const [step, setStep] = useState<SignInState>();
 	const [code, setCode] = useState("");
+	const asking = useRef<{ resolve(value: string): void; reject(error: Error): void }>(undefined);
+	const ask = (question: NonNullable<SignInState["question"]>) =>
+		new Promise<string>((resolve, reject) => {
+			asking.current = { resolve, reject };
+			setStep({ status: "waiting", question });
+		});
 	const show = (next: SignInState) => {
 		setStep(next.status === "waiting" ? next : undefined);
 		if (next.status === "connected") onChange();
@@ -190,7 +198,7 @@ function ProviderRow({ provider, onChange }: { provider: ProviderConnection; onC
 	const waiting = step !== undefined;
 	useInterval(
 		() => void store.api.readSignIn({ provider: provider.provider }).then(show, failed),
-		waiting ? 2000 : null,
+		waiting && !desktop ? 2000 : null,
 	);
 	const connected = provider.status === "connected";
 	const reconnect = provider.status === "reconnect";
@@ -208,9 +216,16 @@ function ProviderRow({ provider, onChange }: { provider: ProviderConnection; onC
 	const startSignIn = () => {
 		setSigningIn(true);
 		const started = desktop
-			? desktop.connectProvider(provider.provider).then(onChange)
+			? desktop.connectProvider(provider.provider, ask).then(onChange)
 			: store.api.beginSignIn({ provider: provider.provider }).then(show);
-		void started.catch(failed).finally(() => setSigningIn(false));
+		void started
+			.catch((error: unknown) => error !== CANCELLED && failed(error))
+			.finally(() => {
+				setSigningIn(false);
+				if (!asking.current) return;
+				asking.current = undefined;
+				setStep(undefined);
+			});
 	};
 	let actions;
 	if (step) actions = undefined;
@@ -327,24 +342,33 @@ function ProviderRow({ provider, onChange }: { provider: ProviderConnection; onC
 							{step.code}
 						</code>
 					)}
-					{step.needsCode && (
+					{step.question && <span className="kb-prov__about">{step.question.message}</span>}
+					{(step.needsCode || step.question) && (
 						<form
 							className="kb-prov__inline"
 							onSubmit={(event) => {
 								event.preventDefault();
-								if (!code) return;
-								void store.api.answerSignIn({ provider: provider.provider, value: code }).then(show, failed);
+								if (step.needsCode && !code) return;
+								const answering = asking.current;
+								asking.current = undefined;
+								if (answering) {
+									setStep(undefined);
+									answering.resolve(code);
+								} else void store.api.answerSignIn({ provider: provider.provider, value: code }).then(show, failed);
 								setCode("");
 							}}
 						>
 							<Input
 								autoComplete="off"
-								aria-label={`${provider.name} sign-in code`}
-								placeholder="Paste the code"
+								autoFocus={!!step.question}
+								aria-label={
+									step.question ? `${provider.name}: ${step.question.message}` : `${provider.name} sign-in code`
+								}
+								placeholder={step.question ? step.question.placeholder : "Paste the code"}
 								value={code}
 								onChange={(e) => setCode(e.target.value)}
 							/>
-							<Button variant="primary" size="sm" type="submit" disabled={!code}>
+							<Button variant="primary" size="sm" type="submit" disabled={step.needsCode && !code}>
 								Continue
 							</Button>
 						</form>
@@ -356,7 +380,10 @@ function ProviderRow({ provider, onChange }: { provider: ProviderConnection; onC
 							size="sm"
 							onClick={() => {
 								setStep(undefined);
-								void store.api.cancelSignIn({ provider: provider.provider }).catch(failed);
+								const answering = asking.current;
+								asking.current = undefined;
+								if (answering) answering.reject(CANCELLED);
+								else void store.api.cancelSignIn({ provider: provider.provider }).catch(failed);
 							}}
 						>
 							Cancel

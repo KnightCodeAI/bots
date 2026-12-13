@@ -1,3 +1,4 @@
+import type { SignInState } from "@bots/protocol";
 import { createContext, useContext } from "react";
 
 export type Platform = "web" | "desktop";
@@ -7,7 +8,10 @@ export const PlatformContext = createContext<Platform>("web");
 export const usePlatform = () => useContext(PlatformContext);
 
 export interface DesktopHost {
-	connectProvider(provider: string): Promise<void>;
+	connectProvider(
+		provider: string,
+		ask: (question: NonNullable<SignInState["question"]>) => Promise<string>,
+	): Promise<void>;
 	computerAccess: { enabled(): Promise<boolean>; set(enabled: boolean): Promise<boolean> };
 }
 

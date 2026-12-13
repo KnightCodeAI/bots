@@ -108,8 +108,8 @@ export function webSignIns(pool: pg.Pool, fanout: Pick<Fanout, "subscribe">): We
 				db.query("UPDATE sign_in_attempts SET answer = $1 WHERE provider = $2", [value, provider]),
 			);
 			await publish(pool, { topic: topics.signIn(accountId, provider) });
-			const state = await this.read(accountId, provider);
-			return state.needsCode ? { ...state, needsCode: false } : state;
+			const { question, ...state } = await this.read(accountId, provider);
+			return state.needsCode || question ? { ...state, needsCode: false } : state;
 		},
 
 		async cancel(accountId, provider) {

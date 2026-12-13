@@ -59,6 +59,38 @@ describe.skipIf(!testServerUrl)("website sign-ins across replicas", () => {
 		expect(await a.read(accountId, "anthropic")).toMatchObject({ status: "connected" });
 	});
 
+	it("asks the owner a sign-in's question and passes the answer on, a blank one too", async () => {
+		const [a, b] = [await replica(), await replica()];
+		let answered: string | undefined;
+		const login = async (interaction: AuthInteraction) => {
+			answered = await interaction.prompt({
+				type: "text",
+				message: "GitHub Enterprise URL/domain (blank for github.com)",
+				placeholder: "company.ghe.com",
+			});
+			interaction.notify({
+				type: "device_code",
+				userCode: "AB-CD",
+				verificationUri: "https://github.com/login/device",
+			});
+			await new Promise<void>((resolve) => interaction.signal?.addEventListener("abort", () => resolve()));
+		};
+		const question = { message: "GitHub Enterprise URL/domain (blank for github.com)", placeholder: "company.ghe.com" };
+		expect(await a.begin(accountId, "github-copilot", login)).toEqual({ status: "waiting", question });
+		await vi.waitFor(async () => expect(await b.read(accountId, "github-copilot")).toMatchObject({ question }));
+		expect(await b.answer(accountId, "github-copilot", "")).not.toHaveProperty("question");
+		await vi.waitFor(async () =>
+			expect(await b.read(accountId, "github-copilot")).toEqual({
+				status: "waiting",
+				needsCode: false,
+				url: "https://github.com/login/device",
+				code: "AB-CD",
+			}),
+		);
+		expect(answered).toBe("");
+		await a.cancel(accountId, "github-copilot");
+	});
+
 	it("stops a login when another replica cancels it or begins it again", async () => {
 		const [a, b] = [await replica(), await replica()];
 		const waiting = (stopped: string[]) => (interaction: AuthInteraction) =>

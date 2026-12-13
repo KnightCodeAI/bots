@@ -179,7 +179,7 @@ export const ACCOUNT_ROUTES = [
 		"answerSignIn",
 		"POST",
 		"/api/providers/:provider/sign-in/answer",
-		Obj({ provider: Id, value: Id }),
+		Obj({ provider: Id, value: Type.String({ maxLength: 4000 }) }),
 		SignInStateSchema,
 	),
 	route("cancelSignIn", "DELETE", "/api/providers/:provider/sign-in", Obj({ provider: Id }), Ok),

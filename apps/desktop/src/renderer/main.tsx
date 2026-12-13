@@ -6,7 +6,22 @@ import { createRoot } from "react-dom/client";
 import { host, signInToBots, useBotsState } from "./backend.ts";
 
 const desktop: DesktopHost = {
-	connectProvider: async (provider) => void (await host().call("bots/connectProvider", { provider })),
+	connectProvider: async (provider, ask) => {
+		let step = await host().call("bots/connectProvider", { provider });
+		while (step.question) {
+			const ended = host()
+				.call("bots/providerEnded", { provider })
+				.then(() => Promise.reject(new Error("The sign-in ended before it was answered.")));
+			ended.catch(() => undefined);
+			step = await host().call("bots/answerProvider", {
+				provider,
+				value: await Promise.race([ask(step.question), ended]).catch(async (error: unknown) => {
+					await host().call("bots/cancelProvider", { provider });
+					throw error;
+				}),
+			});
+		}
+	},
 	computerAccess: {
 		enabled: async () => (await host().call("bots/computer", {})).enabled,
 		set: async (enabled) => (await host().call("bots/setComputer", { enabled })).enabled,
