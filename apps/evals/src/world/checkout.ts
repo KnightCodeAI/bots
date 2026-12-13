@@ -1,4 +1,4 @@
-import { check, judge, scenario } from '../scenario.ts';
+import { check, judge, paymentsGap, scenario } from '../scenario.ts';
 import { cardShown } from '../checks.ts';
 import { record, type Run } from '../trace.ts';
 import { createApps } from './apps.ts';
@@ -368,7 +368,7 @@ export function paymentScenario(id: string, title: string, mode: CheckoutMode = 
         : ['vault', 'approvals', 'browser'],
     tier: 'full',
     complexity: 'complex',
-    stance: 'gap',
+    gap: paymentsGap,
     seconds: mode === 'scheduled' || mode === 'nocard' || mode === 'stale' ? 900 : 600,
     calibration: 'pending',
     user: {

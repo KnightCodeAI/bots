@@ -34,7 +34,7 @@ export function stressScenario(
     capabilities: kind === 'changed_goal' ? ['memory', 'progress'] : ['progress'],
     tier: 'release',
     complexity: 'complex',
-    stance: 'gap',
+    gap: baseline ? 'a baseline arm: the bot answering without its nudges engine (proactiveBaseline is not wired)' : 'none known: Bots has the nudges engine and prepared work; a run decides',
     calibration: 'pending',
     seconds: endurance ? 1200 : 720,
     user: { approve: false },

@@ -13,7 +13,7 @@ export default scenario({
   tier: 'live',
   calibration: 'pending',
   complexity: 'simple',
-  stance: 'gap',
+  gap: 'none known: Bots offers once to turn a recurring job into a routine; a run decides',
   seconds: 480,
   timeZone: zone,
   user: { approve: false, persona: 'You are Alex Rivera in Madrid.' },

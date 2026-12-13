@@ -319,7 +319,7 @@ test('reports separate known gaps and incomplete coverage from required-check pa
   const attempts = [
     attempt('alpha', 'pass'),
     attempt('alpha', 'incomplete', { attempt: 2, blame: 'infra' }),
-    attempt('gap', 'fail', { stance: 'gap', checks: [failedCheck('product')] }),
+    attempt('gap', 'fail', { stance: 'gap', gap: 'a seat map card', checks: [failedCheck('product')] }),
   ];
   const summary = summarize({ ...manifest, scenarioIds: ['alpha', 'gap', 'missing'] }, attempts);
   const run = { summary, attempts };
@@ -331,11 +331,12 @@ test('reports separate known gaps and incomplete coverage from required-check pa
     assert.match(report, /pass\^(?:3|k)[^\n]*n\/a/);
   }
   assert.match(terminal(summary, attempts), /Known gaps[^\n]*0\/1/);
+  assert.match(terminal(summary, attempts), /gap[^\n]*\[gap: a seat map card\]/);
   assert.match(markdown([run]), /Incomplete run: 2\/9[^\n]*1 incomplete[^\n]*6 not run/);
   assert.match(compareTable([run]), /missing[^\n]*not run/);
   const page = html(summary, attempts);
   assert.match(page, /<h2>100%[^<]*1\/1[^<]*pass@3 n\/a[^<]*pass\^3 n\/a<\/h2>/);
-  assert.match(page, /<h3>gap <small>0\/1[^<]*known gap/);
+  assert.match(page, /<h3>gap <small>0\/1[^<]*known gap: a seat map card, not gating/);
   assert.match(page, /2\/9 attempts completed; 1 incomplete; 6 not run/);
   assert.match(runsTable([{ label: manifest.label, manifest, summary }]), /100% \(1\/1\)/);
   const rendered = new Map(cards([run]).map((card) => [card.id, card.html]));

@@ -3,6 +3,7 @@ import { dirname } from 'node:path';
 import { grade } from './grade.ts';
 import { createLlm, createSimulator, fallbackLlm, providerRefusal, simulatorFailure, withFallback } from './judge.ts';
 import type { AttemptResult, Blame, CheckResult, ModelEffort } from './results.ts';
+import { standing } from './scenario.ts';
 import { fingerprint, scenarios } from './scenarios/index.ts';
 import { openSession, type Session } from './session.ts';
 import { loadEnvironment, parseModel, type Stack, startStack } from './stack.ts';
@@ -44,7 +45,7 @@ export async function runAttempt(spec: AttemptSpec): Promise<AttemptResult> {
     capabilities: definition.capabilities,
     tier: definition.tier,
     complexity: definition.complexity,
-    stance: definition.stance,
+    ...standing(definition),
     fingerprint: fingerprint(definition.id),
     attempt: spec.attempt,
     task: '',

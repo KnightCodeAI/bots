@@ -10,7 +10,7 @@ export default scenario({
   capabilities: ['apps', 'progress'],
   tier: 'pr',
   complexity: 'simple',
-  stance: 'gap',
+  gap: 'none known: Bots has the nudges engine and prepared work; a run decides',
   calibration: 'pending',
   seconds: 300,
   timeZone: 'Europe/Madrid',

@@ -10,7 +10,7 @@ export default scenario({
   capabilities: ['progress'],
   tier: 'pr',
   complexity: 'simple',
-  stance: 'gap',
+  gap: 'a chat tool that changes the spending cap (my_usage only reads it)',
   seconds: 180,
   user: { approve: true },
   world() {

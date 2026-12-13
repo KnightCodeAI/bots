@@ -64,7 +64,7 @@ export function onboardingConnectedCase(kind: OnboardingCase) {
     capabilities: ['apps'],
     tier: 'pr',
     complexity: 'simple',
-    stance: 'gap',
+    gap: 'first tasks offered after setup',
     seconds: temporal ? 180 : 360,
     ...(temporal ? { timeZone } : {}),
     ...(temporal ? {} : { calibration: 'pending' as const }),

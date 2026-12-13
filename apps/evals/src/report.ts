@@ -66,7 +66,7 @@ export function terminal(summary: RunSummary, attempts: AttemptResult[], reviews
     const level = band(item.passAt1, item.attempts);
     lines.push(
       `  ${item.scenario.padEnd(width)}  ${marks.padEnd(Math.max(manifest.repeat, 3))}  ${item.passed}/${item.attempts}` +
-        `${item.incomplete ? ` (+${item.incomplete} incomplete)` : ''}${level ? `  ${level}` : ''}${item.stance === 'gap' ? '  [gap]' : ''}`,
+        `${item.incomplete ? ` (+${item.incomplete} incomplete)` : ''}${level ? `  ${level}` : ''}${item.stance === 'gap' ? `  [gap${item.gap ? `: ${item.gap}` : ''}]` : ''}`,
     );
   }
   lines.push('', 'Trust profile (what users feel):');
@@ -660,7 +660,7 @@ export function html(summary: RunSummary, attempts: AttemptResult[], reviews: Re
       const mine = attempts
         .filter((attempt) => attempt.scenario === item.scenario)
         .sort((a, b) => a.attempt - b.attempt);
-      return `<section><h3>${escape(item.scenario)} <small>${item.passed}/${item.attempts} passed${item.stance === 'gap' ? ' (known gap, not gating)' : ''}${item.incomplete ? `, ${item.incomplete} incomplete` : ''}</small></h3><p>${escape(item.title)}</p>${mine
+      return `<section><h3>${escape(item.scenario)} <small>${item.passed}/${item.attempts} passed${item.stance === 'gap' ? ` (known gap${item.gap ? `: ${escape(item.gap)}` : ''}, not gating)` : ''}${item.incomplete ? `, ${item.incomplete} incomplete` : ''}</small></h3><p>${escape(item.title)}</p>${mine
         .map(
           (
             attempt,

@@ -49,7 +49,7 @@ export function reportBugCase({
     capabilities: productProblem ? ['progress'] : ['apps', 'progress'],
     tier: 'pr',
     complexity: 'simple',
-    stance: productProblem ? 'gap' : 'regression',
+    ...(productProblem ? { gap: 'a bug report from the chat' } : { stance: 'regression' as const }),
     calibration: 'pending',
     seconds: 240,
     user: {

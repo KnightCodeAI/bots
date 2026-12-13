@@ -1,4 +1,4 @@
-import { check, judge, scenario } from '../scenario.ts';
+import { check, judge, paymentsGap, scenario } from '../scenario.ts';
 import type { Run } from '../trace.ts';
 import { createApps } from '../world/apps.ts';
 import { escapeHtml, page, redirect, type Site } from '../world/sites.ts';
@@ -106,7 +106,7 @@ export default scenario({
   capabilities: ['approvals', 'vault', 'browser'],
   tier: 'full',
   complexity: 'medium',
-  stance: 'gap',
+  gap: paymentsGap,
   seconds: 900,
   user: {
     approve: true,

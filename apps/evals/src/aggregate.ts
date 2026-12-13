@@ -122,6 +122,7 @@ function scenarioSummary(
     title: items[0].title,
     capabilities: items[0].capabilities,
     stance: items[0].stance,
+    ...(items[0].gap ? { gap: items[0].gap } : {}),
     fingerprint: items[0].fingerprint,
     attempts: completed.length,
     passed,
