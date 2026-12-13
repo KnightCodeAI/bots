@@ -42,7 +42,7 @@ import { recordingSessions } from "@bots/core/skills";
 import type { ComputerState as ClientComputerState } from "@bots/protocol";
 import { appendAccountEvent, LeaseHeldError, publish, withLease } from "@bots/db";
 import { type Database, jobKeys, type ObjectStorage, type Sql } from "@bots/ports";
-import { Connection, RemoteExecutionEnv, type Transport } from "@knightcode/env";
+import { Connection, RemoteExecutionEnv, type Transport, type TransportEvents } from "@knightcode/env";
 import type pg from "pg";
 import type { JobAdder } from "../providers/jobs/graphile/index.ts";
 import { loginSite } from "../providers/public-suffix/tldts/index.ts";
@@ -195,11 +195,13 @@ export async function openComputerTransport(
 	config: BotComputersConfig,
 	computer: string,
 	botId: string,
+	token: string,
+	events: TransportEvents,
 ): Promise<Transport> {
 	const { accountId } = parseComputerName(computer);
 	if (!(await inAccount(config, accountId, (sql) => holdsComputer(sql, computer, botId))))
 		throw new Error("the bot does not hold the computer");
-	return config.provider(computer).transport(computer, await botUserFor(botId));
+	return config.provider(computer).transport(computer, await botUserFor(botId), token, events);
 }
 
 export async function onComputer<T>(
@@ -208,7 +210,9 @@ export async function onComputer<T>(
 	botId: string,
 	work: (env: RemoteExecutionEnv) => Promise<T>,
 ): Promise<T> {
-	const connection = new Connection({ transport: () => openComputerTransport(config, computer, botId) });
+	const connection = new Connection({
+		transport: (token, events) => openComputerTransport(config, computer, botId, token, events),
+	});
 	const env = new RemoteExecutionEnv({
 		connection,
 		id: `computer:${computer}:${botId}`,

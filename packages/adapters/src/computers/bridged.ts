@@ -1,4 +1,4 @@
-import { type Transport, webSocketTransport } from "@knightcode/env";
+import type { Transport, TransportEvents } from "@knightcode/env";
 import type {
 	BrowserRequest,
 	BrowserResult,
@@ -8,10 +8,11 @@ import type {
 	SnapshotHandle,
 	VncChannel,
 } from "@bots/core/computers";
+import { type WebSocketLike, webSocketTransport } from "./web-socket-transport.ts";
 
 export const BRIDGE_PORT = 8080;
 
-export type BridgeSocket = Parameters<typeof webSocketTransport>[0];
+export type BridgeSocket = WebSocketLike;
 
 export abstract class BridgedComputerProvider implements ComputerProvider {
 	abstract bridge(path: string, init?: RequestInit): Promise<Response>;
@@ -23,8 +24,8 @@ export abstract class BridgedComputerProvider implements ComputerProvider {
 	abstract snapshot(id: string, generation: number): Promise<SnapshotHandle>;
 	abstract restoreSnapshot(id: string, handle: SnapshotHandle): Promise<void>;
 
-	async transport(_id: string, botUser: string): Promise<Transport> {
-		return webSocketTransport(await this.bridgeSocket(`/env?user=${encodeURIComponent(botUser)}`));
+	async transport(_id: string, botUser: string, token: string, events: TransportEvents): Promise<Transport> {
+		return webSocketTransport(await this.bridgeSocket(`/env?user=${encodeURIComponent(botUser)}`), token, events);
 	}
 
 	async vnc(_id: string, botUser: string): Promise<VncChannel | undefined> {
