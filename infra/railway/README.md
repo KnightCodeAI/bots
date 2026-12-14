@@ -5,10 +5,10 @@
 A personal instance: sign-ups are closed to everyone but the owner's address, nothing sleeps, and each service runs one
 replica to start. Computers run on E2B (Railway has no Docker socket for the supervisor).
 
-The button deploys the template `YXemcf`, generated from the Railway project `knightcode-bots-template` (made with the
-CLI on 2026-12-14 to the layout below). Railway's GitHub builds do not fetch the engine submodule, so `api` and `worker`
-run the published image `ghcr.io/knightcodeai/bots:latest` (`.github/workflows/images.yml`) rather than building the
-repository; each deploy of the template takes the latest `main`.
+The button deploys the template `YXemcf`, named HeyGofer, generated from the Railway project `heygofer-template` (made
+with the CLI on 2026-12-14 to the layout below). Railway's GitHub builds do not fetch the engine submodule, so `api` and
+`worker` run the published image `ghcr.io/knightcodeai/bots:latest` (`.github/workflows/images.yml`) rather than
+building the repository; each deploy of the template takes the latest `main`.
 
 ## Services
 
@@ -53,10 +53,16 @@ editor is where the `secret()` lines and the other plain values above are entere
 
 ## Changing the template
 
-Change the project `knightcode-bots-template`, then `railway templates create --project knightcode-bots-template`
-makes a new draft. In its editor, on `api`, enter the plain values above (the three `secret()` lines, `SIGNUPS`,
-`S3_PATH_STYLE`, `COMPUTER_PROVIDER`, `PORT`, `BOTS_WEB_ROOT`), mark `OWNER_EMAIL` required and add `E2B_API_KEY` as
-optional, publish it, and replace the template code in the button above.
+Change the project `heygofer-template`, then `railway templates create --project heygofer-template` makes a new draft.
+In its editor (the Raw Editor's JSON tab takes them all at once):
+
+- Settings: name `HeyGofer`, a description of 75 characters or fewer.
+- `api`: the plain values above (the three `secret()` lines, `SIGNUPS`, `S3_PATH_STYLE`, `COMPUTER_PROVIDER`, `PORT`,
+  `BOTS_WEB_ROOT`); `OWNER_EMAIL` stays empty and required, with a description; `E2B_API_KEY` empty and optional.
+- `Postgres`: generating drops its plain values too: `PGDATA=/var/lib/postgresql/data/pgdata`, `PGPORT=5432`,
+  `POSTGRES_DB=railway`, `POSTGRES_USER=postgres`, `SSL_CERT_DAYS=820`, `RAILWAY_DEPLOYMENT_DRAINING_SECONDS=60`.
+
+Apply, publish, and replace the template code in the button above.
 
 Sign-in needs nothing more: without mail set up, the owner enters their address on the sign-in page and reads the code
 from the `api` service's Deploy Logs (the line starting "No mail service is set up"). To sign in with GitHub or Google
