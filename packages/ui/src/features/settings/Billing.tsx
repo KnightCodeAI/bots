@@ -24,7 +24,7 @@ export function Billing() {
 		const { url } = await store.api.topUp({ amount: dollars });
 		window.open(url, "_blank", "noopener");
 	};
-	if (!billing) return null;
+	if (!billing?.metered) return null;
 	const plan = billing.plan;
 	const shown = {
 		threshold: threshold ?? String(billing.autoTopUp.threshold ?? 5),

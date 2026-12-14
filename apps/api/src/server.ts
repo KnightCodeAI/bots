@@ -129,6 +129,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		storage: composition.storage,
 		kek: composition.kek,
 		provider: composition.computerProvider ?? computerProviders(composition.computers, database),
+		metered: Boolean(composition.stripe.secretKey),
 		home: { pool, database, kek: composition.kek, models: composition.models, relay: desktop },
 		...(composition.computers.idleMs ? { idleMs: composition.computers.idleMs } : {}),
 	};
