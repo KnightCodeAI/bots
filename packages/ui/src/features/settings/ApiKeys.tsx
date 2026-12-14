@@ -31,7 +31,7 @@ export function ApiKeys() {
 		<>
 			<SettingsSection
 				title="API keys"
-				hint="Scripts, the knightcode command line and other agents reach your bots with a key. Approvals still come to you here, and a key never answers one, reads your vault or changes a setting."
+				hint="Scripts and other agents reach your bots with a key. Approvals still come to you here, and a key never answers one, reads your vault or changes a setting."
 			>
 				<SettingsCard>
 					{keys.map((key) => (
@@ -232,8 +232,6 @@ function ShowKeyDialog({ made, onClose }: { made: { key: string; apiKey: ApiKey 
 					Copy the key now. It is not shown again; if you lose it, revoke it and make another.
 				</p>
 				<CopyBlock text={made.key} label="API key" />
-				<p className="kb-settings__hint">On a computer with the knightcode command line, sign in with it:</p>
-				<CopyBlock text={`knightcode-bots login ${made.key} --url ${location.origin}`} label="Sign-in command" />
 			</div>
 		</Dialog>
 	);
@@ -257,43 +255,38 @@ function CopyBlock({ text, label }: { text: string; label: string }) {
 }
 
 function UseIt() {
-	const [way, setWay] = useState<"cli" | "mcp" | "http">("cli");
+	const [way, setWay] = useState<"mcp" | "http">("mcp");
 	const { data: bots } = useBots();
 	const origin = location.origin;
 	const name = bots?.bots[0]?.name ?? "Smoke";
 	const text =
-		way === "cli"
-			? `knightcode-bots login kcb_… --url ${origin}\nknightcode-bots list\nknightcode-bots run "${name}" "Summarise today's unread mail" --wait\nknightcode-bots work <id>`
-			: way === "mcp"
-				? JSON.stringify(
-						{
-							mcpServers: {
-								"knightcode-bots": {
-									type: "http",
-									url: `${origin}/v1/mcp`,
-									headers: { Authorization: "Bearer kcb_…" },
-								},
+		way === "mcp"
+			? JSON.stringify(
+					{
+						mcpServers: {
+							"knightcode-bots": {
+								type: "http",
+								url: `${origin}/v1/mcp`,
+								headers: { Authorization: "Bearer kcb_…" },
 							},
 						},
-						null,
-						2,
-					)
-				: `curl -X POST ${origin}/v1/bots/${encodeURIComponent(name)}/work \\\n  -H "Authorization: Bearer kcb_…" -H "content-type: application/json" \\\n  -d '{"text": "Summarise today\\'s unread mail", "wait": 60}'`;
+					},
+					null,
+					2,
+				)
+			: `curl -X POST ${origin}/v1/bots/${encodeURIComponent(name)}/work \\\n  -H "Authorization: Bearer kcb_…" -H "content-type: application/json" \\\n  -d '{"text": "Summarise today\\'s unread mail", "wait": 60}'`;
 	return (
 		<SettingsSection
 			title="Use a key"
 			hint={
 				way === "mcp"
 					? "Add this to an agent's MCP settings. It gets list_bots, read_chat, send_work, check_work and list_work."
-					: way === "cli"
-						? "The knightcode-bots command line sends work and waits for the answer. It reads the key from KNIGHTCODE_BOTS_KEY too."
-						: "Send work with wait (seconds, up to 120) to get the answer in the same request, or read it later at /v1/work/<id>."
+					: "Send work with wait (seconds, up to 120) to get the answer in the same request, or read it later at /v1/work/<id>."
 			}
 		>
 			<div className="kb-set-inline" role="tablist" aria-label="How to use a key">
 				{(
 					[
-						["cli", "Command line"],
 						["mcp", "MCP server"],
 						["http", "HTTP"],
 					] as const
@@ -310,7 +303,7 @@ function UseIt() {
 					</Button>
 				))}
 			</div>
-			<CopyBlock text={text} label={way === "mcp" ? "MCP settings" : way === "cli" ? "Commands" : "Request"} />
+			<CopyBlock text={text} label={way === "mcp" ? "MCP settings" : "Request"} />
 		</SettingsSection>
 	);
 }
