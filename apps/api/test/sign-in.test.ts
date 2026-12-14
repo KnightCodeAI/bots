@@ -1,6 +1,6 @@
 import type { OutgoingMail } from "@bots/ports";
 import { testServerUrl } from "@bots/db/testing";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
 import { type ApiHarness, browser, linkGitHub, openApiHarness, signInWithGitHub } from "./support/api-harness.ts";
 
@@ -109,6 +109,25 @@ describe.skipIf(!testServerUrl)("sign-in", () => {
 		expect((await json<{ id: string }>(await returning.get("/api/account"))).id).toBe(made.accountId);
 		expect(await signInWithGitHub(browser(closed))).toBe("/handle?next=%2F");
 		expect(await accounts()).toBe(before + 3);
+	});
+
+	it("on a server with no mail service, writes the owner's code to its log and shows only the sign-in it has", async () => {
+		const bare = (await harness.start({ signups: { open: false, ownerEmail: OWNER } })).base;
+		expect(await json(await fetch(`${bare}/auth/options`))).toEqual({ github: true, google: false, mail: false });
+		expect(await json(await fetch(`${open}/auth/options`))).toEqual({ github: true, google: false, mail: true });
+		await harness.database.query("DELETE FROM email_codes WHERE email = $1", [OWNER]);
+		const logged = vi.spyOn(console, "log").mockImplementation(() => undefined);
+		const owner = browser(bare);
+		let line = "";
+		try {
+			expect((await owner.post("/auth/email", { email: OWNER })).status).toBe(200);
+			line = logged.mock.calls.map((call) => String(call[0])).find((text) => text.includes(OWNER)) ?? "";
+		} finally {
+			logged.mockRestore();
+		}
+		expect(line).toMatch(/^No mail service is set up/);
+		expect((await owner.post("/auth/email/verify", { email: OWNER, code: /(\d{6})/.exec(line)![1] })).status).toBe(200);
+		expect((await owner.get("/api/account")).status).toBe(200);
 	});
 
 	it("links a GitHub sign-in to the signed-in account from settings, whatever its email, and never moves one", async () => {
