@@ -20,12 +20,20 @@ an area that can use more than one service has a `*_PROVIDER` switch. Leave a se
 After changing one, run `install.sh` again. It names any setting in the `.env` that no service receives, such as a
 misspelled one.
 
-The owner needs a way to sign in, set in the `.env` before the next run:
+The owner signs in with no further setup: open the site, enter the owner's address, and press "Get a code". With no
+mail service set up, the code goes to the API's log instead of an inbox:
+
+```sh
+docker compose -f infra/compose/docker-compose.yml logs api | grep "sign-in code"
+```
+
+Once in, add a passkey under Settings, Account to skip the code next time. Other ways in, set in the `.env`:
 
 - GitHub: an OAuth app with the callback `<APP_ORIGIN>/auth/github/callback`, as `GITHUB_CLIENT_ID` and
-  `GITHUB_CLIENT_SECRET`. Google likewise (`GOOGLE_*`, callback `/auth/google/callback`).
-- Or email codes: `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_EMAIL_API_TOKEN` (an account token scoped to Email Sending),
-  with `MAIL_DOMAIN` a domain on that account.
+  `GITHUB_CLIENT_SECRET`. Google likewise (`GOOGLE_*`, callback `/auth/google/callback`). The sign-in page shows only
+  the ones that are set.
+- Email codes by mail: `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_EMAIL_API_TOKEN` (an account token scoped to Email
+  Sending), with `MAIL_DOMAIN` a domain on that account.
 
 `api` listens on `127.0.0.1:8080`. Put a TLS proxy in front of it; with Caddy, `/etc/caddy/Caddyfile`:
 

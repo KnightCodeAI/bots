@@ -88,7 +88,7 @@ value_of() { sed -n "s/^$1=//p" "$env_file" | tail -n 1; }
 port=$(value_of BOTS_API_PORT)
 echo "Bots is starting on 127.0.0.1:${port:-8080}. Put a TLS proxy in front of it for $(value_of APP_ORIGIN)"
 echo "(infra/README.md has a Caddy example)."
-if [ -z "$(value_of GITHUB_CLIENT_ID)$(value_of GOOGLE_CLIENT_ID)$(value_of CLOUDFLARE_EMAIL_API_TOKEN)" ]; then
-	echo "No way to sign in is set up yet: add a GitHub or Google OAuth app, or the mail settings, to $env_file"
-	echo "and run this again. infra/README.md lists them."
+if [ -z "$(value_of CLOUDFLARE_EMAIL_API_TOKEN)" ]; then
+	echo "No mail service is set up, so sign-in codes go to the API's log. Open the site, enter $(value_of OWNER_EMAIL),"
+	echo "then read the code with: docker compose -f $compose_dir/docker-compose.yml logs api | grep \"sign-in code\""
 fi

@@ -49,10 +49,11 @@ Shared variables (project Settings, Shared Variables), referenced by both servic
 `api` also sets `PORT=8080` and `BOTS_WEB_ROOT=/app/apps/web/dist`; `worker` sets nothing more. The `PG*` names are
 the PostgreSQL service's variables as its Variables tab lists them; check them there when setting up.
 
-A way to sign in has to be set too: a GitHub or Google OAuth app (`GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, callback
-`<APP_ORIGIN>/auth/github/callback`; `GOOGLE_*` likewise), or mail (`CLOUDFLARE_ACCOUNT_ID`,
-`CLOUDFLARE_EMAIL_API_TOKEN`, `MAIL_DOMAIN`). Every other setting is optional and described in
-`infra/compose/.env.example`.
+Sign-in needs nothing more: without mail set up, the owner enters their address on the sign-in page and reads the code
+from the `api` service's Deploy Logs (the line starting "No mail service is set up"). To sign in with GitHub or Google
+instead, set an OAuth app (`GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, callback `<APP_ORIGIN>/auth/github/callback`;
+`GOOGLE_*` likewise); to mail the codes, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_EMAIL_API_TOKEN` and `MAIL_DOMAIN`. Every
+other setting is optional and described in `infra/compose/.env.example`.
 
 ## Backups
 
