@@ -1,7 +1,7 @@
 name: knightcode-bots
 
 x-bots: &bots
-  image: knightcode-bots:local
+  image: ${BOTS_IMAGE:-ghcr.io/knightcodeai/bots:latest}
   build:
     context: ../..
     dockerfile: infra/Dockerfile
@@ -157,7 +157,7 @@ services:
     user: root
     environment:
       SUPERVISOR_TOKEN: ${COMPUTER_SUPERVISOR_TOKEN:-}
-      BOTS_COMPUTER_IMAGE: ${BOTS_COMPUTER_IMAGE:-knightcode-computer:local}
+      BOTS_COMPUTER_IMAGE: ${BOTS_COMPUTER_IMAGE:-ghcr.io/knightcodeai/bots-computer:latest}
       BOTS_COMPUTER_CPUS: ${BOTS_COMPUTER_CPUS:-}
       BOTS_COMPUTER_MEMORY_MB: ${BOTS_COMPUTER_MEMORY_MB:-}
     volumes: [/var/run/docker.sock:/var/run/docker.sock]

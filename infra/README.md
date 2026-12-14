@@ -5,14 +5,24 @@ One Linux server with Docker runs everything: Postgres, an S3-compatible bucket 
 
 ## Install
 
+On the server, with Docker installed:
+
 ```sh
-git clone <this repository> && cd <it>
-infra/install.sh --origin https://bots.example.com --owner you@example.com
+curl -fsSL https://raw.githubusercontent.com/KnightCodeAI/bots/main/infra/install.sh | sh -s -- \
+  --origin https://bots.example.com --owner you@example.com
 ```
 
-The first run writes `infra/compose/.env` with random secrets and starts the stack; later runs keep the `.env` and
-rebuild and restart (that is also how to upgrade, after `git pull`). Sign-ups are closed: only the owner's address can
+It needs no clone: it fetches the compose files into `./knightcode-bots` (or `$BOTS_DIR`), writes
+`knightcode-bots/compose/.env` with random secrets, pulls the published images (`ghcr.io/knightcodeai/bots`, for amd64
+and arm64, built from `main` on every merge) and starts the stack. Sign-ups are closed: only the owner's address can
 make an account. Copy `ENCRYPTION_KEY` from the `.env` somewhere other than this server.
+
+To upgrade, run `knightcode-bots/install.sh` again: it keeps the `.env`, fetches the latest compose files, pulls the
+latest image and restarts. `BOTS_IMAGE` in the `.env` pins one build instead (`ghcr.io/knightcodeai/bots:<commit>`).
+
+From a clone, run `infra/install.sh` with the same options; it keeps its files in `infra/compose`, the paths the rest
+of this page uses (without a clone, read `knightcode-bots/compose`). `--build` builds the images from the clone instead
+of pulling them, as it also does when the pull fails.
 
 Every server setting lives in that `.env`, never in the app. `compose/.env.example` lists them all by area (the
 site, database, storage, computers, email, chat apps, connectors, search, notifications, billing), each with a note;
@@ -48,8 +58,8 @@ record and the same `reverse_proxy` block.
 
 ## Computers
 
-E2B by default (`E2B_API_KEY`). To run them on this server instead, install with `--docker-computers`: it builds the
-computer image, starts the supervisor (the only service with the Docker socket) and runs `computer-firewall.sh` as root.
+E2B by default (`E2B_API_KEY`). To run them on this server instead, install with `--docker-computers`: it pulls the
+computer image (`ghcr.io/knightcodeai/bots-computer`, amd64 only), starts the supervisor (the only service with the Docker socket) and runs `computer-firewall.sh` as root.
 Each computer is a container on a network of its own; the firewall drops its new connections to private and link-local
 addresses, to this host and to mail ports. Run `computer-firewall.sh` again after a reboot, or save its rules with the
 distribution's iptables persistence. Docker's default address pools hold about 30 networks; for more computers, widen
