@@ -1,7 +1,7 @@
 name: knightcode-bots
 
 x-bots: &bots
-  image: knightcode-bots:local
+  image: ${BOTS_IMAGE:-ghcr.io/knightcodeai/bots:latest}
   build:
     context: ../..
     dockerfile: infra/Dockerfile
@@ -41,6 +41,20 @@ x-bots: &bots
     SLACK_CLIENT_ID: ${SLACK_CLIENT_ID:-}
     SLACK_CLIENT_SECRET: ${SLACK_CLIENT_SECRET:-}
     SLACK_SIGNING_SECRET: ${SLACK_SIGNING_SECRET:-}
+    DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN:-}
+    WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
+    WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+    WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
+    WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
+    TEAMS_APP_ID: ${TEAMS_APP_ID:-}
+    TEAMS_APP_PASSWORD: ${TEAMS_APP_PASSWORD:-}
+    TEAMS_TENANT_ID: ${TEAMS_TENANT_ID:-}
+    GOOGLE_CHAT_AUDIENCE: ${GOOGLE_CHAT_AUDIENCE:-}
+    GOOGLE_CHAT_SERVICE_ACCOUNT: ${GOOGLE_CHAT_SERVICE_ACCOUNT:-}
+    GOOGLE_CHAT_PROJECT_NUMBER: ${GOOGLE_CHAT_PROJECT_NUMBER:-}
+    EXA_API_KEY: ${EXA_API_KEY:-}
+    DB_POOL_MAX: ${DB_POOL_MAX:-}
+    WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-}
     MAIL_PROVIDER: ${MAIL_PROVIDER:-cloudflare}
     MAIL_DOMAIN: ${MAIL_DOMAIN:-bots.knightcode.dev}
     CLOUDFLARE_ACCOUNT_ID: ${CLOUDFLARE_ACCOUNT_ID:-}
@@ -143,7 +157,7 @@ services:
     user: root
     environment:
       SUPERVISOR_TOKEN: ${COMPUTER_SUPERVISOR_TOKEN:-}
-      BOTS_COMPUTER_IMAGE: ${BOTS_COMPUTER_IMAGE:-knightcode-computer:local}
+      BOTS_COMPUTER_IMAGE: ${BOTS_COMPUTER_IMAGE:-ghcr.io/knightcodeai/bots-computer:latest}
       BOTS_COMPUTER_CPUS: ${BOTS_COMPUTER_CPUS:-}
       BOTS_COMPUTER_MEMORY_MB: ${BOTS_COMPUTER_MEMORY_MB:-}
     volumes: [/var/run/docker.sock:/var/run/docker.sock]

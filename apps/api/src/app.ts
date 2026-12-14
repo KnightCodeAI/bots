@@ -257,11 +257,18 @@ function mountAuth(app: Hono, routes: Routes): void {
 			);
 		});
 	}
+	app.get("/auth/options", (c) =>
+		c.json({
+			github: Boolean(routes.oauth.github.clientId),
+			google: Boolean(routes.oauth.google.clientId),
+			mail: Boolean(routes.sendMail),
+		}),
+	);
 	app.post("/auth/email", async (c) => {
 		const { email } = (await c.req.json().catch(() => ({}))) as { email?: unknown };
 		if (typeof email !== "string") return c.json({ error: "bad_request" }, 400);
 		try {
-			await sendEmailCode(routes.database, routes.sessionSecret, routes.sendMail, email, routes.oauth.signups);
+			await sendEmailCode(routes.database, routes.sessionSecret, routes.sendMail ?? codeToLog, email, routes.oauth.signups);
 		} catch (error) {
 			if (error instanceof TooManyCodes) return c.json({ error: "too_many_codes" }, 429);
 			if (error instanceof SignupsClosed) return c.json({ error: "signups_closed" }, 403);
@@ -481,6 +488,10 @@ function mountHooks(app: Hono, routes: Routes): void {
 		return c.json({ ok: true, delivered: await receiveMail(channels.routing, mail) });
 	});
 }
+
+const codeToLog: SendMail = async ({ to, subject }) => {
+	console.log(`No mail service is set up, so the sign-in code goes here instead. For ${to}: ${subject}`);
+};
 
 function redirect(c: Context, to: { location: string; cookies: string[] }, status: 302 | 303 = 302): Response {
 	const headers = new Headers({ location: to.location });

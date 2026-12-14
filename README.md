@@ -3,6 +3,17 @@
 The hosted bot platform: bots that work for you across your apps, on their own computer, with your approval where it
 matters. Private repository.
 
+## Run it yourself
+
+On a Linux server with Docker (`infra/README.md` has the rest):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/KnightCodeAI/bots/main/infra/install.sh | sh -s -- \
+  --origin https://bots.example.com --owner you@example.com
+```
+
+Or on Railway: [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/YXemcf)
+
 ## Getting started
 
 ```bash
