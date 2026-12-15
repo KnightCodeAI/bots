@@ -27,8 +27,15 @@ The first release.
   Windows, macOS and Linux are attached to each release, unsigned for now.
 - API keys, an MCP server at `/v1/mcp` and an HTTP API for other agents and scripts.
 - Self-hosting: one install command, every server setting in one `.env`, Docker or E2B computers, a Railway template.
+- The product is HeyGofer, with a new icon, and the code is open source under the GNU AGPL, version 3. The repository
+  is `KnightCodeAI/heygofer`; the old address redirects.
 
 ### Self-host upgrade notes
 
 - `latest` now follows releases; `edge` follows `main`. An install made before this release that should keep taking
   every merge sets `BOTS_IMAGE=ghcr.io/knightcodeai/bots:edge` in its `.env`.
+- The compose project and install folder are now `heygofer`. An install made before this release, in
+  `./knightcode-bots`, keeps its database and files by adding `COMPOSE_PROJECT_NAME=knightcode-bots` to its `.env`
+  before running `install.sh` again; without it, compose starts new, empty volumes.
+- The desktop app is now HeyGofer, with the sign-in link `heygofer://`. An earlier "KnightCode Bots" app is a separate
+  install: uninstall it, then sign in again in HeyGofer.
