@@ -68,6 +68,30 @@ bots.example.com {
 MCP App panels are served from a second name, `sandbox-bots.example.com` by default (`SANDBOX_ORIGIN`): give it a DNS
 record and the same `reverse_proxy` block.
 
+## From a server panel
+
+Panels that deploy a Compose file from a URL (Coolify, Dokploy, Hostinger's Docker Manager and the like) need no shell,
+installer or `.env`. Give them:
+
+```
+https://raw.githubusercontent.com/KnightCodeAI/heygofer/main/infra/compose/docker-compose.standalone.yml
+```
+
+It runs the same services as the installer's Compose file. On first start its `secrets` service generates every secret
+the installer would into the `secrets` volume, and each service reads them from there; later starts keep them. Set
+these in the panel:
+
+- `APP_ORIGIN`: the `https://` address people open. `OWNER_EMAIL`: the address that signs in (sign-ups stay closed).
+- `BOTS_API_BIND`: the API listens on `127.0.0.1:8080`, so nothing is public until you choose. When the panel's own
+  proxy reaches the `api` service on port 8080 over Docker's network, leave it; to publish the port on the server,
+  set `0.0.0.0` and put TLS in front.
+- Any other setting from `compose/.env.example`, the same names as in a `.env`.
+
+A value set in the panel wins over the generated one, so set a secret before the first start or never: a changed
+database password or `ENCRYPTION_KEY` breaks an existing install. Back up the `secrets` volume with the database and
+the bucket; without its `ENCRYPTION_KEY` nothing stored can be read. The sign-in code without a mail service is in
+the `api` service's log, as in Install.
+
 ## Computers
 
 E2B by default (`E2B_API_KEY`). To run them on this server instead, install with `--docker-computers`: it pulls the
