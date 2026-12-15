@@ -118,7 +118,9 @@ which only a release moves; `edge` follows every merge.
    Merge that.
 2. `gh release create v1.2.3 --target main --title v1.2.3 --notes-file <that version's section>`.
 3. The `images` workflow publishes `v1.2.3` and `latest` for both images, and the `desktop` workflow attaches the
-   desktop installers to the release (`apps/desktop/README.md`, Installers); check both finished before announcing.
+   desktop installers to the release (`apps/desktop/README.md`, Installers); check both finished before announcing. A
+   job GitHub never gives a runner ends cancelled ("not acquired by Runner of type hosted"): `gh run rerun <id>
+   --failed` runs it again, and the release job attaches the installers once every build has passed.
 
 ## Deploying
 
