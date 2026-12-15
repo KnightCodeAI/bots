@@ -124,7 +124,7 @@ const SECTIONS: LegalSection[] = [
             be transferred.
           </li>
           <li>
-            Payments are processed by our payment provider, and its terms also apply. If a payment fails, we may pause paid
+            Payments are processed by Stripe, and its terms also apply. If a payment fails, we may pause paid
             features until it succeeds.
           </li>
           <li>

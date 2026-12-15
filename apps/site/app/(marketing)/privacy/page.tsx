@@ -50,7 +50,7 @@ const SECTIONS: LegalSection[] = [
           </li>
           <li>
             <strong>Billing and usage:</strong> your plan, credit balance, computer time used, and the limits you set. Card
-            details for your subscription are handled by our payment provider; we don&rsquo;t store your card number.
+            details for your subscription are handled by Stripe, our payment provider; we don&rsquo;t store your card number.
           </li>
           <li>
             <strong>Technical data:</strong> sign-in sessions, notification settings, and logs of requests and errors that we
