@@ -1,6 +1,6 @@
 # Payments (parked)
 
-Taken out on 2026-12-10 to keep Bots small while the core features are made solid. The code is in git history:
+Taken out on 2026-12-10 to keep HeyGofer small while the core features are made solid. The code is in git history:
 restore from commit `5dbfc929` (the last `main` that had it).
 
 What stays:
@@ -50,4 +50,4 @@ refused when answered.
 
 - Get Stripe's agent payments access and open the Plaid production account. Until then the feature can only be shown
   in test mode.
-- Decide whether buying belongs in Bots or stays with the purchase guard (the bot asks, the owner pays).
+- Decide whether buying belongs in HeyGofer or stays with the purchase guard (the bot asks, the owner pays).

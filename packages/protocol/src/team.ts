@@ -49,7 +49,7 @@ export function parseTeamFile(json: unknown): TeamFile {
 		}
 	if (!isTeamFile(value)) throw new ProtocolError("/format", `a team file says "format": "${TEAM_FORMAT}"`);
 	if ((value as { version?: unknown }).version !== TEAM_VERSION)
-		throw new ProtocolError("/version", "this team file was made by a newer KnightCode; update, then add it again");
+		throw new ProtocolError("/version", "this team file was made by a newer HeyGofer; update, then add it again");
 	const team = parse(TeamFileSchema, Value.Clean(TeamFileSchema, Value.Clone(value)));
 	const keys = new Set<string>();
 	for (const bot of team.bots) {

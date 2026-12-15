@@ -1,4 +1,4 @@
-import { ApiError } from "@bots/protocol";
+import { ApiError } from "@heygofer/protocol";
 import { FolderOpen, FileArchive } from "../../primitives/icons/index.ts";
 import { useRef, useState } from "react";
 import { Button } from "../../primitives/Button.tsx";

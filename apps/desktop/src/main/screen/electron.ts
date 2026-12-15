@@ -36,19 +36,19 @@ export function electronScreen(ask: (input: { botId: string }) => Promise<ExecAn
 				await explain(
 					"Privacy_ScreenCapture",
 					"Allow Screen Recording so bots can see your screen",
-					"A bot asked to see your screen. macOS shows it to an app only after you turn on KnightCode Bots under Privacy & Security > Screen Recording. Bots see your main display only when they ask, and they stop before acting in terminals, system settings, password managers and apps you keep them out of. Quit and reopen the app after you turn it on.",
+					"A bot asked to see your screen. macOS shows it to an app only after you turn on HeyGofer under Privacy & Security > Screen Recording. Bots see your main display only when they ask, and they stop before acting in terminals, system settings, password managers and apps you keep them out of. Quit and reopen the app after you turn it on.",
 				);
-				return "The owner has to allow Screen Recording for KnightCode Bots in their Mac's System Settings first; they were asked. Try again after they say they did.";
+				return "The owner has to allow Screen Recording for HeyGofer in their Mac's System Settings first; they were asked. Try again after they say they did.";
 			}
 			if (systemPreferences.isTrustedAccessibilityClient(false)) return undefined;
 			if (!acting) return undefined;
 			await explain(
 				"Privacy_Accessibility",
 				"Allow Accessibility so bots can click and type",
-				"A bot asked to click and type on your screen. macOS lets an app do that only after you turn on KnightCode Bots under Privacy & Security > Accessibility. The same permission lets bots read the names of buttons and fields in the window in front. macOS may also ask to let the app control System Events, which is how it presses keys.",
+				"A bot asked to click and type on your screen. macOS lets an app do that only after you turn on HeyGofer under Privacy & Security > Accessibility. The same permission lets bots read the names of buttons and fields in the window in front. macOS may also ask to let the app control System Events, which is how it presses keys.",
 			);
 			systemPreferences.isTrustedAccessibilityClient(true);
-			return "The owner has to allow Accessibility for KnightCode Bots in their Mac's System Settings before bots can click or type; they were asked. Try again after they say they did.";
+			return "The owner has to allow Accessibility for HeyGofer in their Mac's System Settings before bots can click or type; they were asked. Try again after they say they did.";
 		},
 		display: () => {
 			const { bounds, scaleFactor } = screen.getPrimaryDisplay();

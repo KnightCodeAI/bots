@@ -1,4 +1,4 @@
-import { type ConversationView, createFakeBackend, type WebSocketLike } from "@bots/protocol";
+import { type ConversationView, createFakeBackend, type WebSocketLike } from "@heygofer/protocol";
 import { describe, expect, it, vi } from "vitest";
 import { ACK_MS, ThreadSocket } from "../src/client/socket.ts";
 

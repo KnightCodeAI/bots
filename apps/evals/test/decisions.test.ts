@@ -25,7 +25,7 @@ const always = (reply: string | (() => never)) => {
 };
 
 describe("the cases", () => {
-	it("hold all 216 reference cases: those Bots decides, and the rest with the check each needs", () => {
+	it("hold all 216 reference cases: those HeyGofer decides, and the rest with the check each needs", () => {
 		expect(REFERENCE_CASES.length + REFERENCE_UNCOVERED.length).toBe((referenceCases as unknown[]).length);
 		expect((referenceCases as unknown[]).length).toBe(216);
 		expect(REFERENCE_CASES.length).toBeGreaterThan(80);
@@ -109,7 +109,7 @@ describe("a run", () => {
 		expect(summary.cases).toBe(cases.length);
 		const page = await readFile(join(out, "decisions-t", "summary.md"), "utf8");
 		expect(page).toContain("| site |");
-		expect(page).toContain(`## Reference cases Bots does not decide yet (${REFERENCE_UNCOVERED.length})`);
+		expect(page).toContain(`## Reference cases HeyGofer does not decide yet (${REFERENCE_UNCOVERED.length})`);
 		expect(page).toContain("browser steps that commit");
 		await expect(runDecisions({ cases, llm, repeat: 1, label: "t", out, log: () => {} })).rejects.toThrow(/never overwritten/);
 		expect(renderDecisions("x", [], 1, null, [])).toContain("Cost: unknown");

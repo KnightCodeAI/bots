@@ -1,4 +1,4 @@
-import type { Bot, ConversationView } from "@bots/protocol";
+import type { Bot, ConversationView } from "@heygofer/protocol";
 import { describe, expect, it } from "vitest";
 import { membersProblem } from "../src/features/groups/CreateGroup.tsx";
 import { workingNames } from "../src/features/groups/TurnIndicator.tsx";

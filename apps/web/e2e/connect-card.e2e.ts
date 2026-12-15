@@ -1,4 +1,4 @@
-import { defaultSeed } from "@bots/protocol";
+import { defaultSeed } from "@heygofer/protocol";
 import { expect, test } from "./fixtures.ts";
 
 const LOGO = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8" fill="#e1306c"/></svg>')}`;

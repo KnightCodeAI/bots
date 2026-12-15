@@ -5,7 +5,7 @@
 
 ## Context
 
-An attempt boots a whole Bots stack (API, database, fake apps, sometimes a Docker computer), drives a live model for
+An attempt boots a whole HeyGofer stack (API, database, fake apps, sometimes a Docker computer), drives a live model for
 minutes, and can hang on a socket, crash in app code, or overrun its time. A campaign runs many attempts concurrently,
 and `refs` runs app code from another git revision.
 

@@ -1,4 +1,4 @@
-import { siteName } from "@bots/protocol";
+import { siteName } from "@heygofer/protocol";
 import { expect, it } from "vitest";
 import { siteRuleRefusal } from "../src/approvals/site-rules.ts";
 

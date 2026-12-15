@@ -1,9 +1,9 @@
-import { type BotMessagesConfig, otherBots, receiveBotMessage, sendBotMessage } from "@bots/adapters";
-import { type BotMessage, GroupTurns, messageBotTool, type TurnAnswer } from "@bots/core/groups";
-import { hostEntries } from "@bots/core/threads";
-import { scopedDatabase } from "@bots/db";
-import { testServerUrl } from "@bots/db/testing";
-import type { Entry, Group } from "@bots/protocol";
+import { type BotMessagesConfig, otherBots, receiveBotMessage, sendBotMessage } from "@heygofer/adapters";
+import { type BotMessage, GroupTurns, messageBotTool, type TurnAnswer } from "@heygofer/core/groups";
+import { hostEntries } from "@heygofer/core/threads";
+import { scopedDatabase } from "@heygofer/db";
+import { testServerUrl } from "@heygofer/db/testing";
+import type { Entry, Group } from "@heygofer/protocol";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, type Browser, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";

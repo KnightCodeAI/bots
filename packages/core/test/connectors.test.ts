@@ -1,4 +1,4 @@
-import type { CatalogEntry } from "@bots/protocol";
+import type { CatalogEntry } from "@heygofer/protocol";
 import { afterEach, expect, it } from "vitest";
 import { type CatalogSource, curatedEntries, mergeCatalog } from "../src/connectors/catalog.ts";
 import { guardedFetch } from "../src/web/guarded-fetch.ts";

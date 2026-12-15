@@ -1,5 +1,5 @@
 import type { Wake } from "@knightcode/durable";
-import { jobKeys } from "@bots/ports";
+import { jobKeys } from "@heygofer/ports";
 import type { JobAdder } from "../providers/jobs/graphile/index.ts";
 
 export const HEARTBEAT_MS = 60_000;

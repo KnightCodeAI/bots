@@ -1,5 +1,5 @@
-import { type ClientFrame, decodeFrame, encodeFrame, ProtocolError, type ServerFrame } from "@bots/protocol";
-import { framesSince, topics } from "@bots/db";
+import { type ClientFrame, decodeFrame, encodeFrame, ProtocolError, type ServerFrame } from "@heygofer/protocol";
+import { framesSince, topics } from "@heygofer/db";
 import type pg from "pg";
 import type { SocketHub } from "./hub.ts";
 

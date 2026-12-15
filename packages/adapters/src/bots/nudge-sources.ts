@@ -1,7 +1,7 @@
 import { accountConnectors } from "./connectors.ts";
 import type { BotNudgesConfig } from "./nudges.ts";
-import { SettingsStore } from "@bots/core/bots";
-import { type ConnectorsConfig, DEFAULT_PERMISSIONS, permissionFor } from "@bots/core/connectors";
+import { SettingsStore } from "@heygofer/core/bots";
+import { type ConnectorsConfig, DEFAULT_PERMISSIONS, permissionFor } from "@heygofer/core/connectors";
 import {
 	type ObservationBatch,
 	type ObservationProvider,
@@ -9,8 +9,8 @@ import {
 	type ObservationSource,
 	SourceReadFailed,
 	fingerprint,
-} from "@bots/core/nudges";
-import type { IntegrationProvider } from "@bots/ports";
+} from "@heygofer/core/nudges";
+import type { IntegrationProvider } from "@heygofer/ports";
 import { compile } from "@knightcode/schema";
 
 export function botProviders(config: BotNudgesConfig, accountId: string, botId: string): ObservationProvider[] {

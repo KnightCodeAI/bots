@@ -1,7 +1,7 @@
-import type { ConnectorsConfig } from "@bots/core/connectors";
-import { scopedDatabase } from "@bots/db";
-import { createTestDatabase, type TestDatabase, testServerUrl } from "@bots/db/testing";
-import type { Database, IntegrationProvider, IntegrationTriggerInstance, Sql, SqlValue } from "@bots/ports";
+import type { ConnectorsConfig } from "@heygofer/core/connectors";
+import { scopedDatabase } from "@heygofer/db";
+import { createTestDatabase, type TestDatabase, testServerUrl } from "@heygofer/db/testing";
+import type { Database, IntegrationProvider, IntegrationTriggerInstance, Sql, SqlValue } from "@heygofer/ports";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -70,9 +70,9 @@ describe.skipIf(!testServerUrl)("app trigger reconciles across processes", () =>
 			return { database: db, integration: provider } as unknown as ConnectorsConfig;
 		};
 		const connected = async () => ({ gmail: { status: "connected" as const, connectedAt: 0 } });
-		const apiProcess = (await import("@bots/core/connectors")).syncAccountAppTriggers;
+		const apiProcess = (await import("@heygofer/core/connectors")).syncAccountAppTriggers;
 		vi.resetModules();
-		const workerProcess = (await import("@bots/core/connectors")).syncAccountAppTriggers;
+		const workerProcess = (await import("@heygofer/core/connectors")).syncAccountAppTriggers;
 		expect(workerProcess).not.toBe(apiProcess);
 
 		const stale = apiProcess(processConfig(), ACCOUNT, connected);

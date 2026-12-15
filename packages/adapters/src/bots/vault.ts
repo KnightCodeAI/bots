@@ -1,9 +1,9 @@
-import type { WriteAdapter } from "@bots/core/actions";
-import { gateMessage } from "@bots/core/actions";
-import { gate, isOutside, markOutside } from "@bots/core/approvals";
-import type { FetchPolicy } from "@bots/core/web";
-import { Inbox } from "@bots/core/inbox";
-import { addCard } from "@bots/core/threads";
+import type { WriteAdapter } from "@heygofer/core/actions";
+import { gateMessage } from "@heygofer/core/actions";
+import { gate, isOutside, markOutside } from "@heygofer/core/approvals";
+import type { FetchPolicy } from "@heygofer/core/web";
+import { Inbox } from "@heygofer/core/inbox";
+import { addCard } from "@heygofer/core/threads";
 import {
 	callWithSecret,
 	type VaultInput,
@@ -13,8 +13,8 @@ import {
 	vaultPut,
 	vaultReveal,
 	vaultTools,
-} from "@bots/core/vault";
-import type { Sql } from "@bots/ports";
+} from "@heygofer/core/vault";
+import type { Sql } from "@heygofer/ports";
 import type { ToolRegistration } from "@knightcode/durable";
 import { publicOnlyFetch } from "../network/public-fetch.ts";
 import { type BotActionsConfig, gateContext, RUN_KEY } from "./actions.ts";

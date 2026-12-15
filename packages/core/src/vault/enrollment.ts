@@ -1,4 +1,4 @@
-import type { Sql } from "@bots/ports";
+import type { Sql } from "@heygofer/ports";
 import { randomToken, sha256 } from "../auth/util.ts";
 
 const ENROLLMENT_TTL_MS = 10 * 60 * 1000;

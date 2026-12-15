@@ -1,9 +1,9 @@
-import { ComposioClient } from "@bots/adapters/providers/integration/composio";
-import { PageStore } from "@bots/core/pages";
-import { hostEntries } from "@bots/core/threads";
-import { scopedDatabase } from "@bots/db";
-import { testServerUrl } from "@bots/db/testing";
-import type { Approval, Page, PageSummary, Routine, Run } from "@bots/protocol";
+import { ComposioClient } from "@heygofer/adapters/providers/integration/composio";
+import { PageStore } from "@heygofer/core/pages";
+import { hostEntries } from "@heygofer/core/threads";
+import { scopedDatabase } from "@heygofer/db";
+import { testServerUrl } from "@heygofer/db/testing";
+import type { Approval, Page, PageSummary, Routine, Run } from "@heygofer/protocol";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";

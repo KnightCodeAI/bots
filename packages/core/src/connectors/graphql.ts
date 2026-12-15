@@ -1,4 +1,4 @@
-import { destroysByName } from "@bots/protocol";
+import { destroysByName } from "@heygofer/protocol";
 import type { ServerTool } from "./mcp-servers.ts";
 
 export function introspection(levels: number): string {

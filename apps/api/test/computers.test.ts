@@ -21,15 +21,15 @@ import {
 	openComputerTransport,
 	releaseHold,
 	wakeRun,
-} from "@bots/adapters";
-import { FakeComputerProvider } from "@bots/adapters/testing";
-import { balance, grantCredits, setSpendingLimit, unitCost } from "@bots/core/billing";
-import { botUserFor, type BrowserRequest, chromeProfileDir, forgetSignIn, noteSignIn, SHARED_DIR, signedInSites } from "@bots/core/computers";
-import { authenticatorCode, authenticatorKey, vaultPut } from "@bots/core/vault";
-import { accountEventsSince, latestAccountEvent, scopedDatabase } from "@bots/db";
-import { testServerUrl } from "@bots/db/testing";
-import type { Approval, Entry, InboxItem } from "@bots/protocol";
-import type { Sql } from "@bots/ports";
+} from "@heygofer/adapters";
+import { FakeComputerProvider } from "@heygofer/adapters/testing";
+import { balance, grantCredits, setSpendingLimit, unitCost } from "@heygofer/core/billing";
+import { botUserFor, type BrowserRequest, chromeProfileDir, forgetSignIn, noteSignIn, SHARED_DIR, signedInSites } from "@heygofer/core/computers";
+import { authenticatorCode, authenticatorKey, vaultPut } from "@heygofer/core/vault";
+import { accountEventsSince, latestAccountEvent, scopedDatabase } from "@heygofer/db";
+import { testServerUrl } from "@heygofer/db/testing";
+import type { Approval, Entry, InboxItem } from "@heygofer/protocol";
+import type { Sql } from "@heygofer/ports";
 import type { Transport } from "@knightcode/env";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";

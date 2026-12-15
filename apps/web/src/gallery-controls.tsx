@@ -19,8 +19,8 @@ import {
 	type TaskItem,
 	TaskList,
 	ToggleGroup,
-} from "@bots/ui";
-import { AlignCenter, AlignLeft, AlignRight, Bold, FolderPlus, Info, Italic, TriangleAlert, Underline } from "@bots/ui/icons";
+} from "@heygofer/ui";
+import { AlignCenter, AlignLeft, AlignRight, Bold, FolderPlus, Info, Italic, TriangleAlert, Underline } from "@heygofer/ui/icons";
 import { useEffect, useState } from "react";
 import { Row } from "./gallery.tsx";
 

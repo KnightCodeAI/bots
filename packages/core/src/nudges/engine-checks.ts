@@ -18,7 +18,7 @@ import {
 import type { Row, SourceReadResult } from "./engine.ts";
 import { type Update, parseUpdate, sourceVersions } from "./schema.ts";
 import { deliveryTime, fingerprint, isQuietTime, preparationState } from "./settings.ts";
-import type { PreparedWork } from "@bots/protocol";
+import type { PreparedWork } from "@heygofer/protocol";
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 

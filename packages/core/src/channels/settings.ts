@@ -1,5 +1,5 @@
-import type { Channels, ChannelLink as ProtocolChannelLink } from "@bots/protocol";
-import type { Sql } from "@bots/ports";
+import type { Channels, ChannelLink as ProtocolChannelLink } from "@heygofer/protocol";
+import type { Sql } from "@heygofer/ports";
 import { markOnboarding } from "../account/account.ts";
 import { readDoc, updateDoc } from "../account/docs.ts";
 import { BotError } from "../bots/bots.ts";

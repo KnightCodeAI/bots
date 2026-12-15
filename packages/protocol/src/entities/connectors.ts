@@ -50,8 +50,7 @@ export const ServerAuthSchema = Type.Object(
 		clientSecret: Opt(Type.String({ maxLength: 2000 })),
 	},
 	{
-		description:
-			"How KnightCode signs in to a server the user adds. Secrets are write-only: they appear in no response.",
+		description: "How HeyGofer signs in to a server the user adds. Secrets are write-only: they appear in no response.",
 	},
 );
 
@@ -117,7 +116,7 @@ export const CatalogEntrySchema = Type.Object(
 		health: Opt(
 			Type.With(ServerHealthSchema, {
 				description:
-					"The newest check of a server KnightCode reaches directly: whether it answered, and with how many tools.",
+					"The newest check of a server HeyGofer reaches directly: whether it answered, and with how many tools.",
 			}),
 		),
 		tools: Opt(

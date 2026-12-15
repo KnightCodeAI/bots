@@ -1,8 +1,8 @@
 {
-	"name": "@bots/ports",
+	"name": "@heygofer/ports",
 	"version": "0.1.0",
 	"private": true,
-	"description": "KnightCode Bots' provider-neutral interfaces, the provider registry and the background job definitions",
+	"description": "HeyGofer' provider-neutral interfaces, the provider registry and the background job definitions",
 	"type": "module",
 	"main": "./src/index.ts",
 	"types": "./src/index.ts",
@@ -11,6 +11,6 @@
 		"./package.json": "./package.json"
 	},
 	"dependencies": {
-		"@bots/protocol": "workspace:*"
+		"@heygofer/protocol": "workspace:*"
 	}
 }

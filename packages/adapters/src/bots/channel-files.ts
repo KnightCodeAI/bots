@@ -1,6 +1,6 @@
 import type { UserInput } from "@knightcode/durable";
-import { type FileStore, putFile } from "@bots/core/files";
-import type { ChannelLink, InboundAttachment } from "@bots/core/channels";
+import { type FileStore, putFile } from "@heygofer/core/files";
+import type { ChannelLink, InboundAttachment } from "@heygofer/core/channels";
 
 /** A chat message keeps at most this many files, each at most this large (Telegram's own download limit). */
 export const CHANNEL_FILES_MAX = 10;

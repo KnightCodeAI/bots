@@ -1,5 +1,5 @@
-import type { FileKind, FileRef } from "@bots/protocol";
-import type { Database, ObjectStorage, Sql } from "@bots/ports";
+import type { FileKind, FileRef } from "@heygofer/protocol";
+import type { Database, ObjectStorage, Sql } from "@heygofer/ports";
 import { openBytes, sealBytes } from "../vault/envelope.ts";
 import { accountDataKey } from "../vault/keys.ts";
 

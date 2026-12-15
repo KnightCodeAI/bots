@@ -83,7 +83,7 @@ export class PanelBridge {
 			case "ui/initialize":
 				return {
 					protocolVersion: PANEL_PROTOCOL,
-					hostInfo: { name: "knightcode-bots", version: "1" },
+					hostInfo: { name: "heygofer", version: "1" },
 					hostCapabilities: { openLinks: {}, serverTools: {} },
 					hostContext: {
 						theme: this.#host.theme(),

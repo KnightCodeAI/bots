@@ -1,4 +1,4 @@
-import type { SignedInDevice } from "@bots/protocol";
+import type { SignedInDevice } from "@heygofer/protocol";
 import { Laptop, LogOut, Monitor, Smartphone } from "../../primitives/icons/index.ts";
 import { formatAge, formatDay } from "../../framework/time.ts";
 import { Button } from "../../primitives/Button.tsx";

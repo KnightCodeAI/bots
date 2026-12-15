@@ -8,7 +8,7 @@ export function MobileApp({ onClose }: { onClose: () => void }) {
 		<Dialog
 			open
 			onOpenChange={(open) => !open && onClose()}
-			title="Get Bots for mobile"
+			title="Get HeyGofer for mobile"
 			width={420}
 			footer={
 				<Button variant="primary" onClick={onClose}>

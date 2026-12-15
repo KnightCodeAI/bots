@@ -1,5 +1,5 @@
 import type { Context, Hono } from "hono";
-import type { ApiTask, Bot } from "@bots/protocol";
+import type { ApiTask, Bot } from "@heygofer/protocol";
 import {
 	API_REQUESTS_PER_MINUTE,
 	API_TASK_TEXT_MAX,
@@ -13,12 +13,12 @@ import {
 	keyReaches,
 	listApiTasks,
 	readApiTask,
-} from "@bots/core/api";
-import { listBots } from "@bots/core/bots";
-import type { ChannelRouting } from "@bots/core/channels";
-import { viewOfFrames } from "@bots/core/threads";
-import { framesSince } from "@bots/db";
-import type { Database } from "@bots/ports";
+} from "@heygofer/core/api";
+import { listBots } from "@heygofer/core/bots";
+import type { ChannelRouting } from "@heygofer/core/channels";
+import { viewOfFrames } from "@heygofer/core/threads";
+import { framesSince } from "@heygofer/db";
+import type { Database } from "@heygofer/ports";
 import type pg from "pg";
 
 export interface PublicApiDependencies {
@@ -199,7 +199,7 @@ const MCP_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 const MCP_TOOLS = [
 	{
 		name: "list_bots",
-		description: "List the owner's KnightCode bots this key reaches: id, name, what each is for, and whether it is working or paused.",
+		description: "List the owner's HeyGofer bots this key reaches: id, name, what each is for, and whether it is working or paused.",
 		inputSchema: { type: "object", properties: {}, additionalProperties: false },
 		annotations: { readOnlyHint: true },
 	},
@@ -217,7 +217,7 @@ const MCP_TOOLS = [
 	{
 		name: "send_work",
 		description:
-			"Give a bot a piece of work in plain words and wait for its answer. If the bot needs the owner's approval it waits for them in the KnightCode app: the result then says so; check back later with check_work.",
+			"Give a bot a piece of work in plain words and wait for its answer. If the bot needs the owner's approval it waits for them in the HeyGofer app: the result then says so; check back later with check_work.",
 		inputSchema: {
 			type: "object",
 			properties: {
@@ -261,9 +261,9 @@ async function mcpCall(api: Operations, principal: KeyPrincipal, message: JsonRp
 				result: {
 					protocolVersion: MCP_VERSIONS.includes(asked) ? asked : MCP_VERSIONS[0],
 					capabilities: { tools: { listChanged: false } },
-					serverInfo: { name: "knightcode-bots", title: "KnightCode Bots", version: "1.0.0" },
+					serverInfo: { name: "heygofer", title: "HeyGofer", version: "1.0.0" },
 					instructions:
-						"Use list_bots to see the owner's bots, send_work to give one a task and get its answer, check_work for work still going. Approvals stay with the owner: when a bot waits on one, tell the user to answer it in the KnightCode app.",
+						"Use list_bots to see the owner's bots, send_work to give one a task and get its answer, check_work for work still going. Approvals stay with the owner: when a bot waits on one, tell the user to answer it in the HeyGofer app.",
 				},
 			};
 		}
@@ -306,7 +306,7 @@ function mcpText(result: Record<string, unknown>): string {
 			work.status === "done"
 				? `Done. The bot answered:\n${work.reply || "(no words)"}`
 				: work.status === "waiting"
-					? `Waiting on the owner: ${work.note ?? "a card in the app"}. Ask them to answer it in the KnightCode app, then check_work ${work.id}.`
+					? `Waiting on the owner: ${work.note ?? "a card in the app"}. Ask them to answer it in the HeyGofer app, then check_work ${work.id}.`
 					: work.status === "failed"
 						? `Not taken: ${work.note ?? "the bot could not take it"}.`
 						: `Still ${work.status}${work.progress.length ? ` (latest: ${work.progress.at(-1)})` : ""}. Call check_work with work_id ${work.id}.`;

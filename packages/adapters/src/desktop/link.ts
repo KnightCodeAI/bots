@@ -1,6 +1,6 @@
-import { type DesktopFrame, type ExecResult, OFFLINE, type ScreenResult } from "@bots/core/desktop";
-import { LeaseHeldError, withLease } from "@bots/db";
-import { topics } from "@bots/db";
+import { type DesktopFrame, type ExecResult, OFFLINE, type ScreenResult } from "@heygofer/core/desktop";
+import { LeaseHeldError, withLease } from "@heygofer/db";
+import { topics } from "@heygofer/db";
 import type pg from "pg";
 import type { DesktopRelay, DesktopRequest } from "./relay.ts";
 

@@ -1,4 +1,4 @@
-import { type Fanout, type Signal } from "@bots/db";
+import { type Fanout, type Signal } from "@heygofer/db";
 
 export interface HubSocket {
 	signal(signal: Signal): void;

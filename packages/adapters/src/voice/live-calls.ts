@@ -1,4 +1,4 @@
-import { toUtterances } from "@bots/core/voice";
+import { toUtterances } from "@heygofer/core/voice";
 import { WebSocket } from "undici";
 import {
 	APPEND_MAX_CHARS,

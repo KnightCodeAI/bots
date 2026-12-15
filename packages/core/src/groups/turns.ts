@@ -1,4 +1,4 @@
-import type { Database, Sql } from "@bots/ports";
+import type { Database, Sql } from "@heygofer/ports";
 
 export type TurnOutcome = "sent" | "pass" | "skipped" | "timeout" | "cancelled" | "error";
 

@@ -1,9 +1,9 @@
-import type { Principal } from "@bots/core/auth";
-import { touch } from "@bots/core/account";
-import { addSubscription, AWAY_MS, Inbox, type PushSubscription, removeSubscription } from "@bots/core/inbox";
-import { needsYouChanged } from "@bots/adapters";
-import { appendAccountEvent } from "@bots/db";
-import type { Sql } from "@bots/ports";
+import type { Principal } from "@heygofer/core/auth";
+import { touch } from "@heygofer/core/account";
+import { addSubscription, AWAY_MS, Inbox, type PushSubscription, removeSubscription } from "@heygofer/core/inbox";
+import { needsYouChanged } from "@heygofer/adapters";
+import { appendAccountEvent } from "@heygofer/db";
+import type { Sql } from "@heygofer/ports";
 import type { Handlers, RouteDependencies } from "./index.ts";
 import { HttpError } from "./index.ts";
 

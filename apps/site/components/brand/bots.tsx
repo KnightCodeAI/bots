@@ -1,7 +1,7 @@
 "use client";
 
-import { type AvatarState, BotAvatarView } from "@bots/ui/avatar";
-import { avatarColors } from "@bots/ui/tokens";
+import { type AvatarState, BotAvatarView } from "@heygofer/ui/avatar";
+import { avatarColors } from "@heygofer/ui/tokens";
 import { BOTS, bubbleOf, inkOf, type SiteBot } from "@/components/brand/crew";
 
 export { BOTS, bubbleOf, inkOf, type SiteBot };

@@ -1,4 +1,4 @@
-import type { RoutineWatch } from "@bots/protocol";
+import type { RoutineWatch } from "@heygofer/protocol";
 
 export const WATCH_STUCK_AFTER = 3;
 const EXCERPT = 4_000;

@@ -1,4 +1,4 @@
-import type { ProviderConnection, SignInState } from "@bots/protocol";
+import type { ProviderConnection, SignInState } from "@heygofer/protocol";
 import { providerMark } from "../../shared/models/provider-marks.ts";
 import { Search } from "../../primitives/icons/index.ts";
 import { useRef, useState } from "react";
@@ -125,7 +125,7 @@ export function ConnectProviders() {
 					<SettingsRow
 						first
 						title="Your accounts, your bill"
-						hint="Bots run on the provider accounts you connect here. The provider bills you directly; KnightCode adds nothing to model costs."
+						hint="Bots run on the provider accounts you connect here. The provider bills you directly; HeyGofer adds nothing to model costs."
 					/>
 					<SettingsRow
 						title="Shared by every bot"

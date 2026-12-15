@@ -1,6 +1,6 @@
-import { readDoc } from "@bots/core/account";
-import { billingState } from "@bots/core/billing";
-import type { Database } from "@bots/ports";
+import { readDoc } from "@heygofer/core/account";
+import { billingState } from "@heygofer/core/billing";
+import type { Database } from "@heygofer/ports";
 import { stripeBillingFor, type StripeSettings } from "../providers/payment-wallet/stripe/index.ts";
 
 export async function revokeBilling(

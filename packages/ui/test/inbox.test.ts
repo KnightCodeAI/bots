@@ -1,4 +1,4 @@
-import type { Bot, InboxItem } from "@bots/protocol";
+import type { Bot, InboxItem } from "@heygofer/protocol";
 import { describe, expect, it } from "vitest";
 import { awayFor, isAway } from "../src/features/inbox/CatchUp.tsx";
 import { groupInbox } from "../src/features/inbox/Inbox.tsx";

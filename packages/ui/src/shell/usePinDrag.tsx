@@ -1,4 +1,4 @@
-import type { Bot, Group } from "@bots/protocol";
+import type { Bot, Group } from "@heygofer/protocol";
 import { type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useAnimationFrame, useLatest, useLayoutMeasure } from "../framework/hooks.ts";

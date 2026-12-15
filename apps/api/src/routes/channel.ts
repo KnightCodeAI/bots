@@ -1,4 +1,4 @@
-import { BotError, ownedBot } from "@bots/core/bots";
+import { BotError, ownedBot } from "@heygofer/core/bots";
 import {
 	CHAT_APP_HOW,
 	CHAT_APPS,
@@ -8,10 +8,10 @@ import {
 	linkCode,
 	linkSlackDms,
 	updateChannelLink,
-} from "@bots/core/channels";
-import { recordSecurityEvent } from "@bots/core/account";
-import type { Sql } from "@bots/ports";
-import type { Principal } from "@bots/core/auth";
+} from "@heygofer/core/channels";
+import { recordSecurityEvent } from "@heygofer/core/account";
+import type { Sql } from "@heygofer/ports";
+import type { Principal } from "@heygofer/core/auth";
 import type { Handlers, RouteDependencies } from "./index.ts";
 import { HttpError } from "./index.ts";
 

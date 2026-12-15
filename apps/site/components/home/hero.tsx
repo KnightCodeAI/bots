@@ -1,6 +1,6 @@
 "use client";
 
-import type { AvatarState } from "@bots/ui/avatar";
+import type { AvatarState } from "@heygofer/ui/avatar";
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { BOTS, Face, inkOf, type SiteBot } from "@/components/brand/bots";
 import { Icon, type IconName } from "@/components/brand/icons";

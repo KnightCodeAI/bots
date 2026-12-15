@@ -1,6 +1,6 @@
 import { type Token, type Tokens, lexer } from "marked";
 import { type ReactNode, useMemo, useState } from "react";
-import { parseAnswerCard } from "@bots/protocol";
+import { parseAnswerCard } from "@heygofer/protocol";
 import { Check, Copy, FileText } from "../../primitives/icons/index.ts";
 import { AnswerCard } from "./AnswerCard.tsx";
 import { Chart, parseChartSpec } from "./Chart.tsx";

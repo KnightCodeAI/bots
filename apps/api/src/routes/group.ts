@@ -1,13 +1,13 @@
-import type { Principal } from "@bots/core/auth";
-import { AccountState } from "@bots/core/account";
-import { ownedBot } from "@bots/core/bots";
-import { createGroup, deleteGroup, groupOf, MAX_MEMBERS, MIN_MEMBERS, updateGroup } from "@bots/core/groups";
-import { hostEntries, hostEntry } from "@bots/core/threads";
-import { GROUP_REACTIONS, groupChanged, groupView } from "@bots/adapters";
-import { updateDoc } from "@bots/core/account";
-import { type Reactions, toggleReaction } from "@bots/core/threads";
-import type { Group } from "@bots/protocol";
-import type { Sql } from "@bots/ports";
+import type { Principal } from "@heygofer/core/auth";
+import { AccountState } from "@heygofer/core/account";
+import { ownedBot } from "@heygofer/core/bots";
+import { createGroup, deleteGroup, groupOf, MAX_MEMBERS, MIN_MEMBERS, updateGroup } from "@heygofer/core/groups";
+import { hostEntries, hostEntry } from "@heygofer/core/threads";
+import { GROUP_REACTIONS, groupChanged, groupView } from "@heygofer/adapters";
+import { updateDoc } from "@heygofer/core/account";
+import { type Reactions, toggleReaction } from "@heygofer/core/threads";
+import type { Group } from "@heygofer/protocol";
+import type { Sql } from "@heygofer/ports";
 import type { Handlers, RouteDependencies } from "./index.ts";
 import { HttpError } from "./index.ts";
 

@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { createHmac } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { type ApiClient, createApiClient } from "@bots/protocol";
+import { type ApiClient, createApiClient } from "@heygofer/protocol";
 import type { APIRequestContext, BrowserContext, Page } from "@playwright/test";
 import type { Reply } from "./support/fake-model-server.ts";
 

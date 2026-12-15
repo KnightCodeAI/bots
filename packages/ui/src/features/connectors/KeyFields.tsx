@@ -1,4 +1,4 @@
-import type { CatalogEntry } from "@bots/protocol";
+import type { CatalogEntry } from "@heygofer/protocol";
 import { useState } from "react";
 import { Input } from "../../primitives/Input.tsx";
 import { useResource } from "../../client/store.ts";

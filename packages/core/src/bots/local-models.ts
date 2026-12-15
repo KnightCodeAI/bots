@@ -1,7 +1,7 @@
 import { openAICompletionsApi } from "@knightcode/ai/api/openai-completions.lazy";
 import { createProvider, type MutableModels, type Provider } from "@knightcode/ai/models";
 import type { ProviderStreams } from "@knightcode/ai";
-import type { LocalModelServer } from "@bots/protocol";
+import type { LocalModelServer } from "@heygofer/protocol";
 
 export const localProviderId = (serverId: string) => `local-${serverId}`;
 

@@ -1,4 +1,4 @@
-import type { Bot, ComputerState, ConversationView } from "@bots/protocol";
+import type { Bot, ComputerState, ConversationView } from "@heygofer/protocol";
 import { useCallback, useState } from "react";
 import { BotAvatarView, type BotAvatarViewProps } from "./BotAvatarView.tsx";
 import type { AvatarReaction } from "../../framework/avatar/driver.ts";

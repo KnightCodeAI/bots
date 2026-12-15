@@ -5,7 +5,7 @@ import {
 	verifyRegistrationResponse,
 } from "@simplewebauthn/server";
 
-const RP_NAME = "KnightCode Bots";
+const RP_NAME = "HeyGofer";
 
 type AuthenticationJSON = Parameters<typeof verifyAuthenticationResponse>[0]["response"];
 type RegistrationJSON = Parameters<typeof verifyRegistrationResponse>[0]["response"];

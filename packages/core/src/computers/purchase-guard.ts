@@ -1,5 +1,5 @@
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
-import type { Sql } from "@bots/ports";
+import type { Sql } from "@heygofer/ports";
 import { num, obj, opt, str } from "@knightcode/schema";
 import { END_TURN, type Gate, gateMessage } from "../actions/action-tools.ts";
 

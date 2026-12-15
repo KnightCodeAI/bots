@@ -1,4 +1,4 @@
-import type { CatalogEntry } from "@bots/protocol";
+import type { CatalogEntry } from "@heygofer/protocol";
 import { useState } from "react";
 import { Button } from "../../primitives/Button.tsx";
 import { usePlatform } from "../../framework/platform.ts";

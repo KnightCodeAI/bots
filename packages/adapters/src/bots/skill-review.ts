@@ -1,4 +1,4 @@
-import { meta, SettingsStore, setMeta } from "@bots/core/bots";
+import { meta, SettingsStore, setMeta } from "@heygofer/core/bots";
 import {
 	parseReview,
 	REVIEW_STEPS,
@@ -6,9 +6,9 @@ import {
 	type ReviewSkill,
 	SkillLibrary,
 	STEP_LOG_MAX,
-} from "@bots/core/skills";
-import { addCard, hostEntry, viewOfFrames } from "@bots/core/threads";
-import { framesSince } from "@bots/db";
+} from "@heygofer/core/skills";
+import { addCard, hostEntry, viewOfFrames } from "@heygofer/core/threads";
+import { framesSince } from "@heygofer/db";
 import type pg from "pg";
 import { cardsChanged } from "./actions.ts";
 import { type BotMemoryConfig, helperOf } from "./memory.ts";

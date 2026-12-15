@@ -1,4 +1,4 @@
-import { defaultSeed } from "@bots/protocol";
+import { defaultSeed } from "@heygofer/protocol";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 

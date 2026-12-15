@@ -1,4 +1,4 @@
-import type { SkillFileUpload } from "@bots/protocol";
+import type { SkillFileUpload } from "@heygofer/protocol";
 
 export const SKILL_FILE_MAX = 1024 * 1024;
 export const SKILL_FILES_MAX = 100;

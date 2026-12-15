@@ -8,10 +8,10 @@ import {
 	DEFAULT_MAIL_DOMAIN,
 	emailSender,
 	type MailConfig,
-} from "@bots/core/channels";
-import { SettingsStore } from "@bots/core/bots";
-import { accountCredentials } from "@bots/core/vault";
-import type { Database, MailSender } from "@bots/ports";
+} from "@heygofer/core/channels";
+import { SettingsStore } from "@heygofer/core/bots";
+import { accountCredentials } from "@heygofer/core/vault";
+import type { Database, MailSender } from "@heygofer/ports";
 import { apiSender } from "./api.ts";
 import { cloudflareMail } from "../providers/email/cloudflare/index.ts";
 import { type Slack, slack, type SlackConfig } from "../providers/messaging/slack/index.ts";

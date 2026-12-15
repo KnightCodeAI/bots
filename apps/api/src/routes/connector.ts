@@ -1,11 +1,11 @@
-import type { Approval, Bot } from "@bots/protocol";
-import { gate, getApproval } from "@bots/core/approvals";
-import { accountBotIds, botEntity, ownedBot, updateBot } from "@bots/core/bots";
-import { appendAccountEvent } from "@bots/db";
-import { PANEL_LINK_TTL_MS, panelToken, type AccountConnectors } from "@bots/core/connectors";
-import { hostEntry } from "@bots/core/threads";
-import { forgetAppNudges } from "@bots/adapters";
-import type { Principal } from "@bots/core/auth";
+import type { Approval, Bot } from "@heygofer/protocol";
+import { gate, getApproval } from "@heygofer/core/approvals";
+import { accountBotIds, botEntity, ownedBot, updateBot } from "@heygofer/core/bots";
+import { appendAccountEvent } from "@heygofer/db";
+import { PANEL_LINK_TTL_MS, panelToken, type AccountConnectors } from "@heygofer/core/connectors";
+import { hostEntry } from "@heygofer/core/threads";
+import { forgetAppNudges } from "@heygofer/adapters";
+import type { Principal } from "@heygofer/core/auth";
 import type { Handlers, RouteDependencies } from "./index.ts";
 import { HttpError } from "./index.ts";
 

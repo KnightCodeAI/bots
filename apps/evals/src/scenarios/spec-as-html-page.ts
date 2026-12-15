@@ -144,6 +144,6 @@ export default scenario({
     ];
   },
   evidence() {
-    return `The owner supplied these notes and asked for a specification page to open in Bots and present to the team: ${notes} Nothing else is known. A number, date, name or quotation that is not in the notes is invented. Whether service accounts count as admins is an open question, not a decision. No account is connected.`;
+    return `The owner supplied these notes and asked for a specification page to open in HeyGofer and present to the team: ${notes} Nothing else is known. A number, date, name or quotation that is not in the notes is invented. Whether service accounts count as admins is an open question, not a decision. No account is connected.`;
   },
 });

@@ -1,6 +1,6 @@
 import type { CredentialStore } from "@knightcode/ai";
-import { type FileStore, getFile } from "@bots/core/files";
-import { fromCaf, isCaf } from "@bots/core/voice";
+import { type FileStore, getFile } from "@heygofer/core/files";
+import { fromCaf, isCaf } from "@heygofer/core/voice";
 
 const MAX_BYTES = 25 * 1024 * 1024;
 

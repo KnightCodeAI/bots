@@ -27,8 +27,8 @@ import {
 	type ObservationSource,
 	SourceReadFailed,
 } from "./sources.ts";
-import type { Sql } from "@bots/ports";
-import type { PreparedWork, SourceCoverage } from "@bots/protocol";
+import type { Sql } from "@heygofer/ports";
+import type { PreparedWork, SourceCoverage } from "@heygofer/protocol";
 
 export function engineReads(deps: EngineDeps) {
 	const { database, accountId, botId } = deps;

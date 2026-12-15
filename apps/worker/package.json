@@ -1,8 +1,8 @@
 {
-	"name": "@bots/worker",
+	"name": "@heygofer/worker",
 	"version": "0.1.0",
 	"private": true,
-	"description": "KnightCode Bots' background worker: jobs, timers, recovery and outbound delivery",
+	"description": "HeyGofer' background worker: jobs, timers, recovery and outbound delivery",
 	"type": "module",
 	"scripts": {
 		"start": "node dist/main.js",
@@ -12,10 +12,10 @@
 	"dependencies": {
 		"@hono/node-server": "2.1.1",
 		"@knightcode/ai": "workspace:*",
-		"@bots/adapters": "workspace:*",
-		"@bots/core": "workspace:*",
-		"@bots/db": "workspace:*",
-		"@bots/ports": "workspace:*",
+		"@heygofer/adapters": "workspace:*",
+		"@heygofer/core": "workspace:*",
+		"@heygofer/db": "workspace:*",
+		"@heygofer/ports": "workspace:*",
 		"@knightcode/durable": "workspace:*",
 		"hono": "4.13.13",
 		"pg": "8.23.1"

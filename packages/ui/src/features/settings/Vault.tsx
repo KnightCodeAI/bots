@@ -1,4 +1,4 @@
-import type { VaultItem } from "@bots/protocol";
+import type { VaultItem } from "@heygofer/protocol";
 import { ChevronDown, KeyRound, LogIn, Plus, Search, Terminal, Trash2, X } from "../../primitives/icons/index.ts";
 import { type ReactNode, useState } from "react";
 import { formatDay } from "../../framework/time.ts";

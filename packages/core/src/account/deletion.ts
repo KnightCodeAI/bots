@@ -1,4 +1,4 @@
-import type { Database, IntegrationProvider, Sql } from "@bots/ports";
+import type { Database, IntegrationProvider, Sql } from "@heygofer/ports";
 
 export interface DeletionReport {
 	bots: number;

@@ -1,5 +1,5 @@
 import { getSupportedThinkingLevels } from "@knightcode/ai/models";
-import { isOutside } from "@bots/core/approvals";
+import { isOutside } from "@heygofer/core/approvals";
 import {
 	botEntity,
 	type BotSettings,
@@ -9,10 +9,10 @@ import {
 	type UpdateBotInput,
 	modelCostNote,
 	updateBotFromChat,
-} from "@bots/core/bots";
-import { addCard } from "@bots/core/threads";
-import { appendAccountEvent, publish, topics } from "@bots/db";
-import type { Database, Sql } from "@bots/ports";
+} from "@heygofer/core/bots";
+import { addCard } from "@heygofer/core/threads";
+import { appendAccountEvent, publish, topics } from "@heygofer/db";
+import type { Database, Sql } from "@heygofer/ports";
 import type pg from "pg";
 import { queueInput } from "../runs/wake.ts";
 import { RUN_KEY } from "./actions.ts";

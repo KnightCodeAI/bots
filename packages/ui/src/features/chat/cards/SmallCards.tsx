@@ -1,4 +1,4 @@
-import type { Card } from "@bots/protocol";
+import type { Card } from "@heygofer/protocol";
 import type { SecretAnswer } from "../../../shared/cards.ts";
 import { Hash, KeyRound, Settings2, Wand2 } from "../../../primitives/icons/index.ts";
 import { useState } from "react";

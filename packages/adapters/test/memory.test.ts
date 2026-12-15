@@ -17,11 +17,11 @@ import {
 	renderRecalled,
 	searchNotes,
 	shareNotes,
-} from "@bots/core/memory";
-import { TEXTING_NOTE } from "@bots/core/threads";
-import { scopedDatabase } from "@bots/db";
-import { createTestDatabase, type TestDatabase, testServerUrl } from "@bots/db/testing";
-import type { Database, Sql } from "@bots/ports";
+} from "@heygofer/core/memory";
+import { TEXTING_NOTE } from "@heygofer/core/threads";
+import { scopedDatabase } from "@heygofer/db";
+import { createTestDatabase, type TestDatabase, testServerUrl } from "@heygofer/db/testing";
+import type { Database, Sql } from "@heygofer/ports";
 import {
 	AssistantEntry,
 	type Conversation,

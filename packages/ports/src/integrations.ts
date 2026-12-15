@@ -1,4 +1,4 @@
-import type { CatalogEntry } from "@bots/protocol";
+import type { CatalogEntry } from "@heygofer/protocol";
 
 export interface IntegrationTool {
 	slug: string;

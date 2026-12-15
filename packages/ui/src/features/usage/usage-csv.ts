@@ -1,4 +1,4 @@
-import type { UsageRow } from "@bots/protocol";
+import type { UsageRow } from "@heygofer/protocol";
 
 const FORMULA_START = /^[=+\-@\t\r]/;
 

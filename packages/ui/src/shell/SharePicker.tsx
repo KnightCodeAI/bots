@@ -1,4 +1,4 @@
-import type { Bot } from "@bots/protocol";
+import type { Bot } from "@heygofer/protocol";
 import { BotAvatar } from "../primitives/avatar/BotAvatar.tsx";
 import { Dialog } from "../primitives/Dialog.tsx";
 import { navigate } from "../framework/routes.ts";

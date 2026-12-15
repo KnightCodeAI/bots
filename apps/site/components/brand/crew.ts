@@ -1,5 +1,5 @@
-import type { AvatarColorName, AvatarShape } from "@bots/protocol";
-import { avatarColors, userBubbleColors } from "@bots/ui/tokens";
+import type { AvatarColorName, AvatarShape } from "@heygofer/protocol";
+import { avatarColors, userBubbleColors } from "@heygofer/ui/tokens";
 
 export type SiteBot = { name: string; role?: string; shape: AvatarShape; color: AvatarColorName; manager?: boolean };
 

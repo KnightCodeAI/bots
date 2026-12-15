@@ -1,4 +1,4 @@
-import type { Database as ScopedDatabase, Sql } from "@bots/ports";
+import type { Database as ScopedDatabase, Sql } from "@heygofer/ports";
 import type pg from "pg";
 import { asSystem, inAccount, type ScopedClient } from "./scope.ts";
 

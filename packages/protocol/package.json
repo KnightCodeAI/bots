@@ -1,8 +1,8 @@
 {
-	"name": "@bots/protocol",
+	"name": "@heygofer/protocol",
 	"version": "0.1.0",
 	"private": true,
-	"description": "Contracts shared by the KnightCode Bots clients and Worker: entities, recipes, HTTP routes and realtime frames",
+	"description": "Contracts shared by the HeyGofer clients and Worker: entities, recipes, HTTP routes and realtime frames",
 	"type": "module",
 	"main": "./src/index.ts",
 	"types": "./src/index.ts",

@@ -1,4 +1,4 @@
-import type { ConversationView, Entry } from "@bots/protocol";
+import type { ConversationView, Entry } from "@heygofer/protocol";
 
 export interface RoutineRef {
 	id: string;

@@ -1,4 +1,4 @@
-import type { Grant } from "@bots/protocol";
+import type { Grant } from "@heygofer/protocol";
 import type { ActionIntent } from "../actions/actions.ts";
 
 const matches = (pattern: string, target: string) => {

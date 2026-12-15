@@ -18,7 +18,7 @@ export async function ephemeralKey(input: {
 					devices: { create: { reusable: false, ephemeral: true, preauthorized: true, tags: [BOT_TAG] } },
 				},
 				expirySeconds: 600,
-				description: "KnightCode Bots computer",
+				description: "HeyGofer computer",
 			}),
 		},
 	);

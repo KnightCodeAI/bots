@@ -1,4 +1,4 @@
-import { defaultSeed, type FakeSeed } from "@bots/protocol";
+import { defaultSeed, type FakeSeed } from "@heygofer/protocol";
 import { expect, REAL, test } from "./fixtures.ts";
 
 function avatarWorld(seed: FakeSeed) {

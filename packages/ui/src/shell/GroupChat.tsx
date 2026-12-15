@@ -1,4 +1,4 @@
-import type { Group } from "@bots/protocol";
+import type { Group } from "@heygofer/protocol";
 import { ChevronRight } from "../primitives/icons/index.ts";
 import { useMemo } from "react";
 import { Thread } from "../features/chat/Thread.tsx";

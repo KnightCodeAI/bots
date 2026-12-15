@@ -1,4 +1,4 @@
-import type { Card } from "@bots/protocol";
+import type { Card } from "@heygofer/protocol";
 import { useState } from "react";
 import { Button } from "../../../primitives/Button.tsx";
 import { Markdown } from "../../../shared/rich/Markdown.tsx";

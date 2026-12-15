@@ -1,5 +1,5 @@
 import type { Credential, CredentialInfo, CredentialStore } from "@knightcode/ai";
-import type { Database, Sql } from "@bots/ports";
+import type { Database, Sql } from "@heygofer/ports";
 import { recordSecurityEvent } from "../account/audit.ts";
 import { open, seal } from "./envelope.ts";
 import { accountDataKey } from "./keys.ts";

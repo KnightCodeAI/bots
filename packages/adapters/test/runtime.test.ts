@@ -17,8 +17,8 @@ import {
 	type Wake,
 } from "@knightcode/durable";
 import { obj } from "@knightcode/schema";
-import { openFanout, type Fanout } from "@bots/db";
-import { createTestDatabase, type TestDatabase, testServerUrl } from "@bots/db/testing";
+import { openFanout, type Fanout } from "@heygofer/db";
+import { createTestDatabase, type TestDatabase, testServerUrl } from "@heygofer/db/testing";
 import pg from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {

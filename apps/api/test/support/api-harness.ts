@@ -1,20 +1,20 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { applyImmutable, type Op } from "@knightcode/chord/delta";
-import type { ConversationView } from "@bots/protocol";
-import { openDatabase, openFanout, type Fanout } from "@bots/db";
-import { createTestDatabase, type TestDatabase } from "@bots/db/testing";
-import { migrateJobQueue, openJobAdder, type JobAdder } from "@bots/adapters/providers/jobs/graphile";
-import { memoryObjectStorage } from "@bots/adapters/testing";
-import { hmacHex } from "@bots/core/auth";
-import { importKek } from "@bots/core/vault";
-import type { WriteAdapter } from "@bots/core/actions";
-import type { Signups } from "@bots/core/auth";
+import type { ConversationView } from "@heygofer/protocol";
+import { openDatabase, openFanout, type Fanout } from "@heygofer/db";
+import { createTestDatabase, type TestDatabase } from "@heygofer/db/testing";
+import { migrateJobQueue, openJobAdder, type JobAdder } from "@heygofer/adapters/providers/jobs/graphile";
+import { memoryObjectStorage } from "@heygofer/adapters/testing";
+import { hmacHex } from "@heygofer/core/auth";
+import { importKek } from "@heygofer/core/vault";
+import type { WriteAdapter } from "@heygofer/core/actions";
+import type { Signups } from "@heygofer/core/auth";
 import { createEmulator, type Emulator } from "emulate";
 import pg from "pg";
 import { expect } from "vitest";
 import { WebSocket } from "ws";
-import { type ChannelSettings, type ConnectorSettings, connectorSettingsFrom, type EventSettings, type PushKeys } from "@bots/adapters";
+import { type ChannelSettings, type ConnectorSettings, connectorSettingsFrom, type EventSettings, type PushKeys } from "@heygofer/adapters";
 import type { ApiComposition } from "../../src/composition.ts";
 import { type ApiServer, startApi } from "../../src/server.ts";
 import { FAKE_MODELS, type Reply, startFakeModelServer } from "./fake-model-server.ts";
@@ -78,7 +78,7 @@ export async function openApiHarness(): Promise<ApiHarness> {
 		seed: {
 			github: {
 				users: [{ login: "ada-test", name: "Ada Test", email: "ada@example.com" }],
-				oauth_apps: [{ client_id: GITHUB.clientId, client_secret: GITHUB.clientSecret, name: "KnightCode Bots", redirect_uris: [`${origin}/auth/github/callback`] }],
+				oauth_apps: [{ client_id: GITHUB.clientId, client_secret: GITHUB.clientSecret, name: "HeyGofer", redirect_uris: [`${origin}/auth/github/callback`] }],
 			},
 		},
 	});

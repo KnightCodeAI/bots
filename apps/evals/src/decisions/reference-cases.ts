@@ -1,5 +1,5 @@
-import type { ActionIntent } from "@bots/core/actions";
-import { EARLIER_SHOWN, ownerNow } from "@bots/core/bots";
+import type { ActionIntent } from "@heygofer/core/actions";
+import { EARLIER_SHOWN, ownerNow } from "@heygofer/core/bots";
 import referenceCases from "./reference-cases.json" with { type: "json" };
 import type { Expected, ReplyCase, ReviewCase } from "./cases.ts";
 
@@ -45,7 +45,7 @@ const APPS: [RegExp, string][] = [
 ];
 
 const GAPS: [RegExp, string][] = [
-	[/^AGENT_browser(_session)?$/, "a review of browser steps that commit (submit, order, pay, book, delete); Bots reviews only typing into a page after outside text"],
+	[/^AGENT_browser(_session)?$/, "a review of browser steps that commit (submit, order, pay, book, delete); HeyGofer reviews only typing into a page after outside text"],
 	[/^COMPUTER_/, "a review of desktop app controls on the owner's computer (open, press, type into another app)"],
 	[/^AGENT_sign_in$/, "a check that a sign-in is to a site the owner's words need"],
 	[/^LOCAL_FILES_READ$/, "a check before opening the owner's local files"],
@@ -111,9 +111,9 @@ export function fromReference(item: ReferenceCase): ReviewCase | ReplyCase | Unc
 		};
 	}
 	if (item.kind === "valid")
-		return uncovered("a check that a question the bot wrote matches the action it asks about; Bots' cards show the saved action itself");
+		return uncovered("a check that a question the bot wrote matches the action it asks about; HeyGofer's cards show the saved action itself");
 	if (item.kind === "readOnly")
-		return uncovered("a model check that an app call only reads; Bots trusts the app's read-only tag");
+		return uncovered("a model check that an app call only reads; HeyGofer trusts the app's read-only tag");
 	const name = item.input.action?.name ?? "";
 	const app = APPS.find(([pattern]) => pattern.test(name))?.[1];
 	if (!app || item.input.instructionChange) {

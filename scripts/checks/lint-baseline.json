@@ -1,8 +1,8 @@
 {
-	".agents/skills/verify-bots/scripts/drive.ts": {
+	".agents/skills/verify-heygofer/scripts/drive.ts": {
 		"bots(no-comments)": 2
 	},
-	".claude/skills/verify-bots/scripts/drive.ts": {
+	".claude/skills/verify-heygofer/scripts/drive.ts": {
 		"bots(no-comments)": 2
 	},
 	"apps/api/src/app.ts": {

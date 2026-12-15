@@ -1,4 +1,4 @@
-import type { Card } from "@bots/protocol";
+import type { Card } from "@heygofer/protocol";
 import { AppTile } from "../../../primitives/browser.tsx";
 import { BadgeCheck } from "../../../primitives/icons/index.ts";
 import { Button } from "../../../primitives/Button.tsx";

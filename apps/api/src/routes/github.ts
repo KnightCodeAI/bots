@@ -1,7 +1,7 @@
-import { appUrl, type GithubAppConfig, installationDetails, userInstallations } from "@bots/adapters/providers/source-control/github";
-import type { Database } from "@bots/ports";
-import type { Principal } from "@bots/core/auth";
-import type { GitHubSettings } from "@bots/protocol";
+import { appUrl, type GithubAppConfig, installationDetails, userInstallations } from "@heygofer/adapters/providers/source-control/github";
+import type { Database } from "@heygofer/ports";
+import type { Principal } from "@heygofer/core/auth";
+import type { GitHubSettings } from "@heygofer/protocol";
 import type { Handlers, RouteDependencies } from "./index.ts";
 
 export interface GitHubRoutes {

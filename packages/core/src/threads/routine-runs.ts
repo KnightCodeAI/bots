@@ -1,4 +1,4 @@
-import { GITHUB_EVENTS, type RoutineRunEntry, type RoutineRunSource } from "@bots/protocol";
+import { GITHUB_EVENTS, type RoutineRunEntry, type RoutineRunSource } from "@heygofer/protocol";
 
 export const ROUTINE_RUN_ENTRY = "bots.routine-run";
 

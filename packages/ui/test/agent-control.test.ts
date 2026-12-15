@@ -1,4 +1,4 @@
-import type { InboxItem } from "@bots/protocol";
+import type { InboxItem } from "@heygofer/protocol";
 import { describe, expect, it } from "vitest";
 import { AGENT_STEP_MS, controlMode, openTakeover } from "../src/features/computer/agent-control.ts";
 import {

@@ -1,5 +1,5 @@
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
-import type { Database } from "@bots/ports";
+import type { Database } from "@heygofer/ports";
 import type { Conversation } from "@knightcode/durable";
 import { NotesStore } from "./notes.ts";
 import {

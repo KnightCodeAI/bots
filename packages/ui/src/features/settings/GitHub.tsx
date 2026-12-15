@@ -1,4 +1,4 @@
-import type { GitHubSettings } from "@bots/protocol";
+import type { GitHubSettings } from "@heygofer/protocol";
 import { Building2, ExternalLink, UserRound } from "../../primitives/icons/index.ts";
 import { Button } from "../../primitives/Button.tsx";
 import { navigate } from "../../framework/routes.ts";
@@ -32,10 +32,7 @@ export function GitHub() {
 				Bots comment on pull requests and issues, and GitHub events can start their routines, in the repositories you
 				choose.
 			</p>
-			<SettingsSection
-				title="GitHub"
-				hint="The KnightCode Bots app reaches only the repositories you choose on GitHub."
-			>
+			<SettingsSection title="GitHub" hint="The HeyGofer app reaches only the repositories you choose on GitHub.">
 				<SettingsCard>
 					{!data.installUrl ? (
 						<SettingsRow title="Not available" hint="This server has no GitHub App set up." />

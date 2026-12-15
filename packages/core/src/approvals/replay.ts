@@ -1,6 +1,6 @@
-import type { ApprovalSettings, Rule } from "@bots/protocol";
+import type { ApprovalSettings, Rule } from "@heygofer/protocol";
 import type { ActionIntent } from "../actions/actions.ts";
-import type { Sql } from "@bots/ports";
+import type { Sql } from "@heygofer/ports";
 import { ruleMatches } from "./policy.ts";
 import { approvalSettings } from "./settings.ts";
 

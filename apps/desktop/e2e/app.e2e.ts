@@ -22,10 +22,10 @@ test.afterEach(async () => {
 	for (const profile of profiles.splice(0)) rmSync(profile, { recursive: true, force: true });
 });
 
-test("shows the Bots app from app://desktop on the in-memory backend", async () => {
-	const app = await launch({ KNIGHTCODE_BOTS_FAKE: "1" });
+test("shows the HeyGofer app from app://desktop on the in-memory backend", async () => {
+	const app = await launch({ HEYGOFER_FAKE: "1" });
 	const page = await app.firstWindow();
-	await expect(page).toHaveTitle("KnightCode Bots");
+	await expect(page).toHaveTitle("HeyGofer");
 	expect(page.url().startsWith("app://desktop/")).toBe(true);
 	await expect(page.getByText("Reviewer", { exact: true }).first()).toBeVisible({ timeout: 20_000 });
 	await expect
@@ -36,9 +36,9 @@ test("shows the Bots app from app://desktop on the in-memory backend", async () 
 });
 
 test("offers the browser sign-in when signed out, and its sandbox reaches only the host methods", async () => {
-	const app = await launch({ KNIGHTCODE_BOTS_ORIGIN: "http://127.0.0.1:9" });
+	const app = await launch({ HEYGOFER_ORIGIN: "http://127.0.0.1:9" });
 	const page = await app.firstWindow();
-	await expect(page.getByRole("heading", { name: "Sign in to KnightCode Bots" })).toBeVisible({ timeout: 20_000 });
+	await expect(page.getByRole("heading", { name: "Sign in to HeyGofer" })).toBeVisible({ timeout: 20_000 });
 	await expect(page.getByRole("button", { name: "Sign in" })).toBeEnabled();
 	const sandbox = await page.evaluate(async () => {
 		const host = (window as unknown as { botsHost: { call(method: string, params: object): Promise<unknown> } }).botsHost;

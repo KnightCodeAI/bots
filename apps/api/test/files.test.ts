@@ -1,7 +1,7 @@
-import { testServerUrl } from "@bots/db/testing";
-import { scopedDatabase } from "@bots/db";
-import { accountDataKey, importKek, open, seal } from "@bots/core/vault";
-import type { FileRef } from "@bots/protocol";
+import { testServerUrl } from "@heygofer/db/testing";
+import { scopedDatabase } from "@heygofer/db";
+import { accountDataKey, importKek, open, seal } from "@heygofer/core/vault";
+import type { FileRef } from "@heygofer/protocol";
 import { connect } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";

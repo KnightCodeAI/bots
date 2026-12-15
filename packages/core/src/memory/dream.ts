@@ -1,4 +1,4 @@
-import type { Database, Sql } from "@bots/ports";
+import type { Database, Sql } from "@heygofer/ports";
 import { type NoteInput, NotesStore, type StoredNote } from "./notes.ts";
 import type { Helper } from "./recall.ts";
 

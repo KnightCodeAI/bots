@@ -1,5 +1,5 @@
 import { passkeyCredentialJson } from "./passkey.ts";
-import type { Approval } from "@bots/protocol";
+import type { Approval } from "@heygofer/protocol";
 
 export type ApprovalDecision = "allow" | "always" | "deny";
 

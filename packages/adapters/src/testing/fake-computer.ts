@@ -7,7 +7,7 @@ import {
 	SHARED_DIR,
 	type SnapshotHandle,
 	type VncChannel,
-} from "@bots/core/computers";
+} from "@heygofer/core/computers";
 
 type FakeFile = { owner: string; mode: number; data: string };
 

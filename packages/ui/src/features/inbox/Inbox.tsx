@@ -1,4 +1,4 @@
-import type { Bot, InboxItem } from "@bots/protocol";
+import type { Bot, InboxItem } from "@heygofer/protocol";
 import { Check, Circle, MoreHorizontal, Pin, PinOff } from "../../primitives/icons/index.ts";
 import { BotAvatar } from "../../primitives/avatar/BotAvatar.tsx";
 import { formatStamp } from "../../framework/time.ts";

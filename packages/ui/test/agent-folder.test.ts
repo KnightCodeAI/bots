@@ -1,4 +1,4 @@
-import { parseRecipe } from "@bots/protocol";
+import { parseRecipe } from "@heygofer/protocol";
 import { expect, it } from "vitest";
 import {
 	frontmatter,

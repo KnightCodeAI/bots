@@ -1,4 +1,4 @@
-import { TEMPLATE_AREAS, TEMPLATES } from "@bots/protocol/templates";
+import { TEMPLATE_AREAS, TEMPLATES } from "@heygofer/protocol/templates";
 import type { SiteBot } from "@/components/brand/crew";
 import type { PageSeo } from "@/seo/pages";
 

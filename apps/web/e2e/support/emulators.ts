@@ -4,7 +4,7 @@ import { COMPOSIO_TEST_KEY, startComposio } from "./emulators/composio.ts";
 import { startMcpServer } from "./emulators/mcp-server.ts";
 import { startTelegram, TELEGRAM_TEST_SECRET, TELEGRAM_TEST_TOKEN } from "./emulators/telegram.ts";
 
-const RUNNING = Symbol.for("knightcode-bots.emulators");
+const RUNNING = Symbol.for("heygofer.emulators");
 type Closer = { url: string; close(): Promise<void> };
 type Running = Promise<Partial<Record<ServiceName, Emulator>> & { mcp?: Closer; composio?: Closer; telegram?: Closer }>;
 const registry = globalThis as { [RUNNING]?: Running };

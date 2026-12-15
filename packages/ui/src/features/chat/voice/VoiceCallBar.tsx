@@ -1,4 +1,4 @@
-import type { Bot, ConversationView } from "@bots/protocol";
+import type { Bot, ConversationView } from "@heygofer/protocol";
 import { useRef, useSyncExternalStore } from "react";
 import { BotAvatar } from "../../../primitives/avatar/BotAvatar.tsx";
 import type { AvatarState } from "../../../framework/avatar/sequencer.ts";

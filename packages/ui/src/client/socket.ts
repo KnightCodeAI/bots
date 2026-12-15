@@ -6,7 +6,7 @@ import {
 	type ServerEvent,
 	type ServerFrame,
 	type WebSocketLike,
-} from "@bots/protocol";
+} from "@heygofer/protocol";
 import { applyImmutable } from "@knightcode/chord/delta";
 import { getPrefs } from "../framework/prefs.ts";
 

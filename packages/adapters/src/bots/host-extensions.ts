@@ -20,8 +20,8 @@ import { ownerCards } from "./owner-cards.ts";
 import { rearmBot, routinesChanged, runGrant } from "./routines.ts";
 import { updateOwnSettings } from "./self-settings.ts";
 import { botVaultTools } from "./vault.ts";
-import { AccountState, readAccount } from "@bots/core/account";
-import { actionsTool, recentActions } from "@bots/core/actions";
+import { AccountState, readAccount } from "@heygofer/core/account";
+import { actionsTool, recentActions } from "@heygofer/core/actions";
 import {
 	approvalSettings,
 	computerChecker,
@@ -31,12 +31,12 @@ import {
 	noteChecker,
 	rulesTool,
 	siteChecker,
-} from "@bots/core/approvals";
-import { usageTool } from "@bots/core/billing";
-import { type BotAgent, botExtensions, choosableTools } from "@bots/core/agent";
-import { accountModels, botModel, meta, setMeta, talkingStyleOf, updateBotTool } from "@bots/core/bots";
-import { chatMessages, progressLine, inboxTools } from "@bots/core/channels";
-import { forgetPageOf, readSavedSteps, savedStepsText } from "@bots/core/computers";
+} from "@heygofer/core/approvals";
+import { usageTool } from "@heygofer/core/billing";
+import { type BotAgent, botExtensions, choosableTools } from "@heygofer/core/agent";
+import { accountModels, botModel, meta, setMeta, talkingStyleOf, updateBotTool } from "@heygofer/core/bots";
+import { chatMessages, progressLine, inboxTools } from "@heygofer/core/channels";
+import { forgetPageOf, readSavedSteps, savedStepsText } from "@heygofer/core/computers";
 import {
 	availableImageModels,
 	botKnowledge,
@@ -46,14 +46,14 @@ import {
 	readFileTool,
 	transcribeTool,
 	voiceNoteTool,
-} from "@bots/core/files";
-import { fleetTools, messageBotTool, startHelperTool, teamText } from "@bots/core/groups";
-import { pageTools } from "@bots/core/pages";
-import { myRoutinesTool } from "@bots/core/routines";
-import { prepareSkill, skillTools } from "@bots/core/skills";
-import { addCard, addReaction, isKept, isQuiet, latestOwnerEntry, patchCard, reactTool } from "@bots/core/threads";
-import { accountCredentials } from "@bots/core/vault";
-import { appendAccountEvent, topics } from "@bots/db";
+} from "@heygofer/core/files";
+import { fleetTools, messageBotTool, startHelperTool, teamText } from "@heygofer/core/groups";
+import { pageTools } from "@heygofer/core/pages";
+import { myRoutinesTool } from "@heygofer/core/routines";
+import { prepareSkill, skillTools } from "@heygofer/core/skills";
+import { addCard, addReaction, isKept, isQuiet, latestOwnerEntry, patchCard, reactTool } from "@heygofer/core/threads";
+import { accountCredentials } from "@heygofer/core/vault";
+import { appendAccountEvent, topics } from "@heygofer/db";
 import type { ToolRegistration } from "@knightcode/durable";
 
 export function hostExtensions(ctx: HostContext) {

@@ -1,5 +1,5 @@
-import type { ModelRef } from "@bots/protocol";
-import type { Database, Sql } from "@bots/ports";
+import type { ModelRef } from "@heygofer/protocol";
+import type { Database, Sql } from "@heygofer/ports";
 import { AccountState } from "../account/state.ts";
 import { accountBotIds, botModel } from "../bots/bots.ts";
 import { SettingsStore } from "../bots/settings.ts";

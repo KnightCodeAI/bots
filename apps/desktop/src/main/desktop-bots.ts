@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { createApiClient } from "@bots/protocol";
+import { createApiClient } from "@heygofer/protocol";
 import {
 	ComputerLink,
 	connectComputerLink,
@@ -14,7 +14,7 @@ import { browserInteraction, connectProviders } from "./connect.ts";
 import type { ScreenDeps } from "./screen/screen.ts";
 import { BotsSession, type Keychain } from "./session.ts";
 
-export const BOTS_ORIGIN = process.env.KNIGHTCODE_BOTS_ORIGIN ?? "https://bots.knightcode.dev";
+export const BOTS_ORIGIN = process.env.HEYGOFER_ORIGIN ?? "https://bots.knightcode.dev";
 const SIGN_IN_TIMEOUT_MS = 10 * 60_000;
 
 export interface BotsStatus {
@@ -61,7 +61,7 @@ export class DesktopBots {
 	}
 
 	status(): BotsStatus {
-		if (process.env.KNIGHTCODE_BOTS_FAKE === "1") return { signedIn: true, origin: "fake" };
+		if (process.env.HEYGOFER_FAKE === "1") return { signedIn: true, origin: "fake" };
 		const accountId =
 			this.#session.signedIn && existsSync(this.#accountFile) ? readFileSync(this.#accountFile, "utf8") : undefined;
 		return { signedIn: accountId !== undefined, ...(accountId ? { accountId } : {}), origin: BOTS_ORIGIN };
@@ -95,7 +95,7 @@ export class DesktopBots {
 				headers: { "content-type": "application/json" },
 				body: JSON.stringify({ code, state }),
 			});
-			if (!response.ok) throw new Error(`KnightCode Bots answered ${response.status}`);
+			if (!response.ok) throw new Error(`HeyGofer answered ${response.status}`);
 			const { token, accountId } = (await response.json()) as { token: string; accountId: string };
 			this.#session.save(token);
 			writeFileSync(this.#accountFile, accountId, { mode: 0o600 });
@@ -203,7 +203,7 @@ export class DesktopBots {
 			confirm: deps.confirm,
 			open: async (dropped) => {
 				const { accountId } = this.status();
-				if (!accountId) throw new Error("Sign in to KnightCode Bots first.");
+				if (!accountId) throw new Error("Sign in to HeyGofer first.");
 				return connectComputerLink({
 					origin: BOTS_ORIGIN,
 					accountId,
@@ -239,4 +239,4 @@ export class DesktopBots {
 	}
 }
 
-export const isBotsSignInLink = (url: string) => url.startsWith("knightcode-bots://signin");
+export const isBotsSignInLink = (url: string) => url.startsWith("heygofer://signin");

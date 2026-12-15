@@ -1,4 +1,4 @@
-import type { Sql } from "@bots/ports";
+import type { Sql } from "@heygofer/ports";
 import { sha256 } from "../auth/util.ts";
 import type { ChannelId, StoredLink } from "./contract.ts";
 

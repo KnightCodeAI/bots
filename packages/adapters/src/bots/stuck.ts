@@ -1,6 +1,6 @@
-import { meta, SettingsStore, setMeta } from "@bots/core/bots";
-import { addHostEntry } from "@bots/core/threads";
-import { publish, topics } from "@bots/db";
+import { meta, SettingsStore, setMeta } from "@heygofer/core/bots";
+import { addHostEntry } from "@heygofer/core/threads";
+import { publish, topics } from "@heygofer/db";
 import { queueInput } from "../runs/wake.ts";
 import { cardsChanged } from "./actions.ts";
 import { type BotInboxConfig, notifyOwner } from "./inbox.ts";

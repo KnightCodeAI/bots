@@ -1,5 +1,5 @@
-import { sandboxOrigin } from "@bots/core/connectors";
-import type { IntegrationProvider } from "@bots/ports";
+import { sandboxOrigin } from "@heygofer/core/connectors";
+import type { IntegrationProvider } from "@heygofer/ports";
 import { parse as parseYaml } from "yaml";
 import { publicOnlyFetch } from "../network/public-fetch.ts";
 import { ComposioClient } from "../providers/integration/composio/index.ts";

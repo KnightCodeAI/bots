@@ -1,6 +1,6 @@
 import { WebSocket } from "ws";
 import { type BridgeSocket, BridgedComputerProvider } from "../../../computers/bridged.ts";
-import type { SnapshotHandle } from "@bots/core/computers";
+import type { SnapshotHandle } from "@heygofer/core/computers";
 
 const READY_TIMEOUT_MS = 120_000;
 

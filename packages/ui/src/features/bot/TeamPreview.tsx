@@ -1,4 +1,4 @@
-import type { TeamFile } from "@bots/protocol";
+import type { TeamFile } from "@heygofer/protocol";
 import { Checkbox } from "../../primitives/Checkbox.tsx";
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

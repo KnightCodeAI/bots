@@ -1,5 +1,5 @@
-import { checkName } from "@bots/protocol";
-import type { Database } from "@bots/ports";
+import { checkName } from "@heygofer/protocol";
+import type { Database } from "@heygofer/ports";
 
 export async function claimHandle(
 	db: Database,

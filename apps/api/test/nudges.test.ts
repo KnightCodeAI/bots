@@ -1,10 +1,10 @@
-import { nudgeAppEvent, runNudges } from "@bots/adapters";
-import { fingerprint } from "@bots/core/nudges";
-import { hostEntries } from "@bots/core/threads";
-import { scopedDatabase } from "@bots/db";
-import { testServerUrl } from "@bots/db/testing";
-import type { InboxItem, PreparedWork, SourceCoverage } from "@bots/protocol";
-import { ComposioClient } from "@bots/adapters/providers/integration/composio";
+import { nudgeAppEvent, runNudges } from "@heygofer/adapters";
+import { fingerprint } from "@heygofer/core/nudges";
+import { hostEntries } from "@heygofer/core/threads";
+import { scopedDatabase } from "@heygofer/db";
+import { testServerUrl } from "@heygofer/db/testing";
+import type { InboxItem, PreparedWork, SourceCoverage } from "@heygofer/protocol";
+import { ComposioClient } from "@heygofer/adapters/providers/integration/composio";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Reply } from "./support/fake-model-server.ts";
 import { accountWithBot, type ApiHarness, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";

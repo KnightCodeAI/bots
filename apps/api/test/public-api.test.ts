@@ -1,7 +1,7 @@
-import { API_REQUESTS_PER_MINUTE } from "@bots/core/api";
-import type { OutgoingMail } from "@bots/ports";
-import type { Approval } from "@bots/protocol";
-import { testServerUrl } from "@bots/db/testing";
+import { API_REQUESTS_PER_MINUTE } from "@heygofer/core/api";
+import type { OutgoingMail } from "@heygofer/ports";
+import type { Approval } from "@heygofer/protocol";
+import { testServerUrl } from "@heygofer/db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, type Browser, openApiHarness } from "./support/api-harness.ts";
 
@@ -82,7 +82,7 @@ describe.skipIf(!testServerUrl)("public api", () => {
 			work: { id: string; status: string; note?: string };
 		};
 		expect(work.status).toBe("waiting");
-		expect(work.note).toMatch(/^Email dana@example.com[\s\S]*\nWaiting for the owner's answer in KnightCode Bots: https?:\/\/\S+\/bots\//);
+		expect(work.note).toMatch(/^Email dana@example.com[\s\S]*\nWaiting for the owner's answer in HeyGofer: https?:\/\/\S+\/bots\//);
 		const [approval] = ((await (await client.post("/api/approvals", { botId: bot.id })).json()) as { approvals: Approval[] }).approvals;
 		expect(approval?.state).toBe("pending");
 		const answered = await fetch(`${other}/api/approvals/${approval!.id}`, {
@@ -162,7 +162,7 @@ describe.skipIf(!testServerUrl)("public api", () => {
 		type Reply = { result: { tools: { name: string }[]; isError?: boolean; content: { text: string }[] } };
 		const rpc = async (body: unknown) => (await (await v1(front, key, "/v1/mcp", { method: "POST", body })).json()) as Reply;
 		const init = await rpc({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } } });
-		expect(init.result).toMatchObject({ protocolVersion: "2025-06-18", serverInfo: { name: "knightcode-bots" }, capabilities: { tools: {} } });
+		expect(init.result).toMatchObject({ protocolVersion: "2025-06-18", serverInfo: { name: "heygofer" }, capabilities: { tools: {} } });
 		expect((await v1(front, key, "/v1/mcp", { method: "POST", body: { jsonrpc: "2.0", method: "notifications/initialized" } })).status).toBe(202);
 		const tools = await rpc({ jsonrpc: "2.0", id: 2, method: "tools/list" });
 		expect(tools.result.tools.map((tool: { name: string }) => tool.name)).toEqual(["list_bots", "read_chat", "send_work", "check_work", "list_work"]);

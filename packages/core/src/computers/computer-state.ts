@@ -1,4 +1,4 @@
-import type { Sql } from "@bots/ports";
+import type { Sql } from "@heygofer/ports";
 
 export const IDLE_MS = 10 * 60_000;
 export const BLOCK_MS = 5 * 60_000;

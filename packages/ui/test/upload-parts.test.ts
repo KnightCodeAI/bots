@@ -1,4 +1,4 @@
-import { ApiError, type FileRef } from "@bots/protocol";
+import { ApiError, type FileRef } from "@heygofer/protocol";
 import { describe, expect, it } from "vitest";
 import { bytesToBase64, ONE_REQUEST_MAX, uploadPicked } from "../src/client/upload.ts";
 

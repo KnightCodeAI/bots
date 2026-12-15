@@ -5,8 +5,8 @@ import { cardsChanged, markFromOthers } from "./actions.ts";
 import { noteCap } from "./caps.ts";
 import { type PushKeys, notifyOwner } from "./inbox.ts";
 import { CALENDAR, MAIL, MINUTE, botProviders } from "./nudge-sources.ts";
-import { fenceOutsideResult } from "@bots/core/agent";
-import { reachedCap } from "@bots/core/billing";
+import { fenceOutsideResult } from "@heygofer/core/agent";
+import { reachedCap } from "@heygofer/core/billing";
 import {
 	type ModelsConfig,
 	SettingsStore,
@@ -16,9 +16,9 @@ import {
 	isPaused,
 	meta,
 	setMeta,
-} from "@bots/core/bots";
-import type { ConnectorsConfig } from "@bots/core/connectors";
-import { Inbox } from "@bots/core/inbox";
+} from "@heygofer/core/bots";
+import type { ConnectorsConfig } from "@heygofer/core/connectors";
+import { Inbox } from "@heygofer/core/inbox";
 import {
 	ATTENTION_INSTRUCTIONS,
 	type NudgeEngine,
@@ -38,11 +38,11 @@ import {
 	settleSpend,
 	spentThisMonth,
 	updatePreparationSettings,
-} from "@bots/core/nudges";
-import { addCard, patchCard, preparedTaskNote } from "@bots/core/threads";
-import { accountCredentials } from "@bots/core/vault";
-import { type Database, jobKeys } from "@bots/ports";
-import type { PreparedWork } from "@bots/protocol";
+} from "@heygofer/core/nudges";
+import { addCard, patchCard, preparedTaskNote } from "@heygofer/core/threads";
+import { accountCredentials } from "@heygofer/core/vault";
+import { type Database, jobKeys } from "@heygofer/ports";
+import type { PreparedWork } from "@heygofer/protocol";
 import type { AssistantMessage } from "@knightcode/ai";
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import {

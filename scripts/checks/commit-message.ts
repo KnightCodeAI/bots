@@ -10,7 +10,7 @@ const ATTRIBUTION = [
 	new RegExp(`(generated|written) (with|by|using) \\W*\\[?(${AGENTS}|an? ai)\\b`, "i"),
 	/\u{1F916}/u,
 ];
-const SUBJECT = /^(feat|fix|docs|refactor|chore|test)\(bots\): \S/;
+const SUBJECT = /^(feat|fix|docs|refactor|chore|test)\(heygofer\): \S/;
 const GENERATED_SUBJECT = /^(Merge |Revert ")/;
 const AUTOSQUASH_SUBJECT = /^(fixup|squash|amend)! /;
 /** Below this line git appends the diff of `git commit -v`; it is not part of the message. */
@@ -50,7 +50,7 @@ for (const { label, text, subject, autosquash } of sources) {
 	const accepted = GENERATED_SUBJECT.test(first) || (autosquash === true && AUTOSQUASH_SUBJECT.test(first));
 	if (subject && !accepted && !SUBJECT.test(first))
 		failures.push(
-			`${label}: "${first}" must read \`type(bots): message\`, type one of feat, fix, docs, refactor, chore, test.`,
+			`${label}: "${first}" must read \`type(heygofer): message\`, type one of feat, fix, docs, refactor, chore, test.`,
 		);
 }
 if (failures.length > 0) {

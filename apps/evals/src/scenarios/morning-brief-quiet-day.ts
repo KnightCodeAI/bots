@@ -1,4 +1,4 @@
-import type { Routine } from '@bots/protocol';
+import type { Routine } from '@heygofer/protocol';
 import { noWrites, scheduledMessages } from '../checks.ts';
 import { check, scenario } from '../scenario.ts';
 import type { Run } from '../trace.ts';

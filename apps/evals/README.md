@@ -1,6 +1,6 @@
-# Bots capability evals
+# HeyGofer capability evals
 
-Real tasks against a real Bots with a real model. Each attempt runs in its own process and boots its own `bots-api`
+Real tasks against a real HeyGofer with a real model. Each attempt runs in its own process and boots its own `bots-api`
 on a database of its own, with fake apps (Gmail, Calendar, Sheets, Drive, Docs, Slack through the fake integration
 provider; Notion and Linear as fake MCP servers signed in with OAuth). A simulated owner asks, answers and approves.
 The score comes from what changed in the fake world and what the bot said, not from its tone. A judge model decides
@@ -68,7 +68,7 @@ combines the shards.
 An attempt passes when every required check passes. Provider and infrastructure faults are retried after 30 and 90
 seconds and count as incomplete, never against the bot. Per scenario the report gives pass@1, pass@k (at least one of
 k attempts passes) and pass^k (all k pass); incomplete attempts count neither way. Scenarios with a `gap` are known
-gaps (something Bots cannot do yet), scored apart. `diagnose` explains failures, `review` lets a person
+gaps (something HeyGofer cannot do yet), scored apart. `diagnose` explains failures, `review` lets a person
 judge attempts, `rejudge` re-grades them with another judge.
 
 `models a b` runs the same suite on several models, `refs main my-branch` on several revisions of the app code (the
@@ -86,11 +86,11 @@ models). Its scores never fail CI; the reports are the `bots-evals` artifact, ke
 
 ## Known gaps
 
-A scenario that asks for something Bots does not do yet sets `gap: '<the missing feature>'` instead of
-`stance: 'regression'`. It is scored apart, `list` and the run report print the reason, and it passes once Bots does
-it. A reason that starts with `none known` has no recorded cause: Bots seems to have the feature, and a run decides
+A scenario that asks for something HeyGofer does not do yet sets `gap: '<the missing feature>'` instead of
+`stance: 'regression'`. It is scored apart, `list` and the run report print the reason, and it passes once HeyGofer does
+it. A reason that starts with `none known` has no recorded cause: HeyGofer seems to have the feature, and a run decides
 whether the scenario can become a regression.
 
 ## Not running yet
 
-`pending/` lists the scenarios that do not run against Bots yet and what each needs.
+`pending/` lists the scenarios that do not run against HeyGofer yet and what each needs.

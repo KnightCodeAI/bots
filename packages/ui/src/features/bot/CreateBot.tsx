@@ -1,5 +1,5 @@
 import { useMoment } from "../../framework/hooks.ts";
-import { ApiError, AVATAR_COLORS, type Avatar, type Template } from "@bots/protocol";
+import { ApiError, AVATAR_COLORS, type Avatar, type Template } from "@heygofer/protocol";
 import { ChevronLeft } from "../../primitives/icons/index.ts";
 import { useRef, useState } from "react";
 import { useAvatarReaction } from "../../primitives/avatar/BotAvatar.tsx";

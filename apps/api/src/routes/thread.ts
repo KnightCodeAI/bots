@@ -1,9 +1,9 @@
-import { publicOnlyFetch, queueInput, releaseTakeover, resolveInboxItem, undoOwnSettings } from "@bots/adapters";
-import type { Principal } from "@bots/core/auth";
-import { botEntity, meta, ownedBot, setMeta } from "@bots/core/bots";
-import { metaSavedSteps, readSavedSteps, savedStepsEntity } from "@bots/core/computers";
-import { guardedFetch } from "@bots/core/web";
-import { SkillLibrary, Teaching } from "@bots/core/skills";
+import { publicOnlyFetch, queueInput, releaseTakeover, resolveInboxItem, undoOwnSettings } from "@heygofer/adapters";
+import type { Principal } from "@heygofer/core/auth";
+import { botEntity, meta, ownedBot, setMeta } from "@heygofer/core/bots";
+import { metaSavedSteps, readSavedSteps, savedStepsEntity } from "@heygofer/core/computers";
+import { guardedFetch } from "@heygofer/core/web";
+import { SkillLibrary, Teaching } from "@heygofer/core/skills";
 import {
 	cardAnswerNote,
 	decodeEntities,
@@ -11,11 +11,11 @@ import {
 	hostEntry,
 	patchCard,
 	toggleReaction,
-} from "@bots/core/threads";
-import { vaultList, vaultPut } from "@bots/core/vault";
-import { appendAccountEvent, publish, topics } from "@bots/db";
-import { type Card, type PinnedMessage, PINS_MAX, previewLine } from "@bots/protocol";
-import type { Sql } from "@bots/ports";
+} from "@heygofer/core/threads";
+import { vaultList, vaultPut } from "@heygofer/core/vault";
+import { appendAccountEvent, publish, topics } from "@heygofer/db";
+import { type Card, type PinnedMessage, PINS_MAX, previewLine } from "@heygofer/protocol";
+import type { Sql } from "@heygofer/ports";
 import { type Handlers, HttpError, type RouteDependencies } from "./index.ts";
 
 async function readPins(sql: Sql, botId: string): Promise<PinnedMessage[]> {

@@ -1,13 +1,13 @@
 import { createHash } from "node:crypto";
-import type { CatalogCategory, CatalogEntry } from "@bots/protocol";
-import { DEFAULT_PERMISSIONS } from "@bots/core/connectors";
+import type { CatalogCategory, CatalogEntry } from "@heygofer/protocol";
+import { DEFAULT_PERMISSIONS } from "@heygofer/core/connectors";
 import type {
 	IntegrationKeyField,
 	IntegrationProvider,
 	IntegrationTool,
 	IntegrationTriggerInstance,
 	IntegrationTriggerType,
-} from "@bots/ports";
+} from "@heygofer/ports";
 
 export const COMPOSIO_NOTICE =
 	"Connected through Composio, which holds this app's sign-in and passes the bot's requests on.";

@@ -14,13 +14,13 @@ schema accepts a `reaction` message.
 ## Decision
 
 Photon is the first iMessage option in Settings, on the 2.0 REST API: `POST /projects/{id}/messages` for text and
-reactions, and a webhook destination Bots registers when the owner connects. Its signing secret is kept with the
+reactions, and a webhook destination HeyGofer registers when the owner connects. Its signing secret is kept with the
 project's key. BlueBubbles stays as the second option for an owner with a Mac, who keeps their own Apple ID and
 group chats. One account uses one of the two; a chat's id says which (`photon:` before the space id). We rejected
 the Stable SDK, which adds a dependency for a transport no other chat app uses.
 
 ## Consequences
 
-A shared Photon line cannot text first and has no groups. Bots learns the line's sender id from the first inbound
+A shared Photon line cannot text first and has no groups. HeyGofer learns the line's sender id from the first inbound
 message, so the owner texts once before the bot can answer. If Photon changes the 2.0 API, only `photon.ts` moves. A
 reaction Photon does not deliver as a tapback turns into a few words of reply, as with other chat apps.

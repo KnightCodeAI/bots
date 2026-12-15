@@ -1,4 +1,4 @@
-import type { Bot, Recipe } from "@bots/protocol";
+import type { Bot, Recipe } from "@heygofer/protocol";
 import { describe, expect, it } from "vitest";
 import { extractJson } from "../src/features/bot/ImportAgent.tsx";
 import { letGoLine, noteAge } from "../src/features/bot/MemoryViewer.tsx";

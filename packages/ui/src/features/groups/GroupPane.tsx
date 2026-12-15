@@ -1,4 +1,4 @@
-import type { Group } from "@bots/protocol";
+import type { Group } from "@heygofer/protocol";
 import { Plus, X } from "../../primitives/icons/index.ts";
 import { useMemo, useState } from "react";
 import { BotAvatar } from "../../primitives/avatar/BotAvatar.tsx";

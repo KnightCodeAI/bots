@@ -1,4 +1,4 @@
-import type { Sql } from "@bots/ports";
+import type { Sql } from "@heygofer/ports";
 import { meta, setMeta } from "../bots/bots.ts";
 
 export type RunVerdict = { quiet: true } | { failed: string };

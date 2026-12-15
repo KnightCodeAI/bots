@@ -1,8 +1,8 @@
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import { map, num, obj, opt, str } from "@knightcode/schema";
 import { END_TURN } from "../actions/action-tools.ts";
-import type { Sql } from "@bots/ports";
-import type { SavedSteps as SavedStepsView } from "@bots/protocol";
+import type { Sql } from "@heygofer/ports";
+import type { SavedSteps as SavedStepsView } from "@heygofer/protocol";
 import { meta, setMeta } from "../bots/bots.ts";
 
 export type StepTarget = { role: string; name: string };

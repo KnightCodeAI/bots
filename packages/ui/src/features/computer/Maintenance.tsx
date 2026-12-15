@@ -1,4 +1,4 @@
-import type { Bot, ComputerState, SignIn } from "@bots/protocol";
+import type { Bot, ComputerState, SignIn } from "@heygofer/protocol";
 import {
 	FileCode2,
 	KeyRound,

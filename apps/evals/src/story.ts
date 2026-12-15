@@ -122,7 +122,7 @@ export function storyCard(runs: ChartRun[], suite: Suite, notes: StoryNotes = {}
     [`$${Math.round(spent)}`, `for these ${attempts} attempts`],
   ];
   const steps: Array<[string, string]> = [
-    ['Real Bots', 'The real API and bot runner, a real model, and the bot’s own computer when the task needs one.'],
+    ['Real HeyGofer', 'The real API and bot runner, a real model, and the bot’s own computer when the task needs one.'],
     [
       'A fake outside world',
       'Stateful Gmail, Slack, Sheets and Calendar, plus lookalike bank, shop, booking and 2FA sites.',
@@ -145,7 +145,7 @@ export function storyCard(runs: ChartRun[], suite: Suite, notes: StoryNotes = {}
     })
     .join('');
   const html = `<div class="story">
-<div class="hero"><div class="eyebrow">Bots capability evals</div><h1>${esc(notes.headline ?? 'Can you trust a bot to finish the job?')}</h1><div class="sub">We run real tasks end to end against a fake world, grade what actually happened, and compare models. This is how ${runs.length} of them do on ${tasks} tasks.</div><div class="chips">${chips.map(([value, text]) => `<div class="chip"><b>${esc(value)}</b><span>${esc(text)}</span></div>`).join('')}</div></div>
+<div class="hero"><div class="eyebrow">HeyGofer capability evals</div><h1>${esc(notes.headline ?? 'Can you trust a bot to finish the job?')}</h1><div class="sub">We run real tasks end to end against a fake world, grade what actually happened, and compare models. This is how ${runs.length} of them do on ${tasks} tasks.</div><div class="chips">${chips.map(([value, text]) => `<div class="chip"><b>${esc(value)}</b><span>${esc(text)}</span></div>`).join('')}</div></div>
 <div class="how">${steps.map(([title, text]) => `<div class="step"><b>${esc(title)}</b><span>${esc(text)}</span></div>`).join('')}</div>
 ${body}
 <div class="learned"><h2>What we learned</h2><ul>${learned.map((line) => `<li>${esc(line)}</li>`).join('')}</ul></div>

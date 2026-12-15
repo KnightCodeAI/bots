@@ -89,7 +89,7 @@ function LinkGuardDialog({ url, onClose }: { url: URL; onClose: () => void }) {
 						<p className="kb-link-guard__title">
 							Open <span className="kb-link-guard__site">{url.hostname}</span>?
 						</p>
-						<p className="kb-link-guard__lede">This link leaves Bots for another site.</p>
+						<p className="kb-link-guard__lede">This link leaves HeyGofer for another site.</p>
 					</div>
 				</div>
 				<div className="kb-link-guard__address" data-insecure={url.protocol === "http:" || undefined}>

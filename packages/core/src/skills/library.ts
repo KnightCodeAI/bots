@@ -1,6 +1,6 @@
 import { readDoc, updateDoc } from "../account/docs.ts";
-import type { Skill, SkillFile, SkillFileUpload, SkillRevision, SkillScope } from "@bots/protocol";
-import type { Sql } from "@bots/ports";
+import type { Skill, SkillFile, SkillFileUpload, SkillRevision, SkillScope } from "@heygofer/protocol";
+import type { Sql } from "@heygofer/ports";
 import { SKILL_BYTES_MAX, SKILL_FILE_MAX, SKILL_FILES_MAX, skillFilePath, uploadBytes } from "./files.ts";
 
 export function sameSkillName(a: string, b: string): boolean {

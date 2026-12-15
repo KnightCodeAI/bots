@@ -1,10 +1,10 @@
-import { readDoc, updateDoc, writeDoc } from "@bots/core/account";
-import { accountModels, localProviderId, type ModelsConfig, withLocalModels } from "@bots/core/bots";
-import { accountCredentials } from "@bots/core/vault";
+import { readDoc, updateDoc, writeDoc } from "@heygofer/core/account";
+import { accountModels, localProviderId, type ModelsConfig, withLocalModels } from "@heygofer/core/bots";
+import { accountCredentials } from "@heygofer/core/vault";
 import type { Credential } from "@knightcode/ai";
 import type { MutableModels } from "@knightcode/ai/models";
-import type { HomeRouting, LocalModelServer, LocalModels } from "@bots/protocol";
-import type { Database } from "@bots/ports";
+import type { HomeRouting, LocalModelServer, LocalModels } from "@heygofer/protocol";
+import type { Database } from "@heygofer/ports";
 import type pg from "pg";
 import { BACKUP_MODELS } from "../bots/backup-models.ts";
 import { desktopFetch, desktopOnline } from "./desktop.ts";
@@ -280,7 +280,7 @@ export async function homeFetch(
 	try {
 		const response = await desktopFetch(config.relay, accountId, target, {
 			method: "GET",
-			headers: { "user-agent": "KnightCode Bots" },
+			headers: { "user-agent": "HeyGofer" },
 			signal: AbortSignal.timeout(30_000),
 		});
 		return { ok: true, status: response.status, body: await response.text() };

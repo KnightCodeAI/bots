@@ -1,4 +1,4 @@
-import type { PageBlock } from "@bots/protocol";
+import type { PageBlock } from "@heygofer/protocol";
 import { ErrorBoundary } from "../../../primitives/ErrorBoundary.tsx";
 import { BlockView } from "./BlockView.tsx";
 

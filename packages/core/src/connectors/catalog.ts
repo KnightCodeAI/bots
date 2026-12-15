@@ -1,4 +1,4 @@
-import type { CatalogEntry } from "@bots/protocol";
+import type { CatalogEntry } from "@heygofer/protocol";
 import APP_SKILLS from "./app-skills.json" with { type: "json" };
 import curated from "./curated.json" with { type: "json" };
 import { DEFAULT_PERMISSIONS } from "./permissions.ts";

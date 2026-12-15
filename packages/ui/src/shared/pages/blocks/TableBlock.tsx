@@ -1,4 +1,4 @@
-import type { PageBlock } from "@bots/protocol";
+import type { PageBlock } from "@heygofer/protocol";
 
 type Cell = Extract<PageBlock, { type: "table" }>["rows"][number][number];
 

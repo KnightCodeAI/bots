@@ -17,8 +17,8 @@ import { sendKeysKey, sendKeysText, windowsDriver } from "../src/main/screen/win
 describe("apps bots stay out of", () => {
 	it("names terminals, script hosts, system tools and prompts, password managers and this app on every system", () => {
 		const cases: [string, string][] = [
-			["KnightCode", "the KnightCode app"],
-			["KnightCode Bots", "the KnightCode app"],
+			["KnightCode", "the HeyGofer app"],
+			["HeyGofer", "the HeyGofer app"],
 			["WindowsTerminal", "a terminal"],
 			["pwsh", "a terminal"],
 			["Terminal", "a terminal"],
@@ -50,7 +50,7 @@ describe("apps bots stay out of", () => {
 		for (const app of ["Code", "Visual Studio Code", "Xcode", "jetbrains-idea"])
 			expect(viewOnlyApp(app), app).toBe("a code editor that can run commands");
 		expect(viewOnlyApp("notepad")).toBeUndefined();
-		expect(stopFor(["Electron", "Google Chrome"], [], true)).toMatch(/^the KnightCode app \(Electron\)/);
+		expect(stopFor(["Electron", "Google Chrome"], [], true)).toMatch(/^the HeyGofer app \(Electron\)/);
 		expect(stopFor(["Google Chrome", "Chrome"], [], true)).toBeUndefined();
 		expect(stopFor(["Google Chrome", "Chrome"], [], false)).toMatch(/only look at it, or scroll it/);
 	});

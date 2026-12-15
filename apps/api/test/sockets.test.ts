@@ -1,12 +1,12 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { appendAccountEvent, appendFrame, type Fanout, openFanout } from "@bots/db";
-import { createTestDatabase, type TestDatabase, testServerUrl } from "@bots/db/testing";
-import { encodeFrame } from "@bots/protocol";
+import { appendAccountEvent, appendFrame, type Fanout, openFanout } from "@heygofer/db";
+import { createTestDatabase, type TestDatabase, testServerUrl } from "@heygofer/db/testing";
+import { encodeFrame } from "@heygofer/protocol";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
-import type { Screens } from "@bots/adapters";
+import type { Screens } from "@heygofer/adapters";
 import { SocketHub } from "../src/sockets/hub.ts";
 import { serveSockets } from "../src/sockets/serve.ts";
 

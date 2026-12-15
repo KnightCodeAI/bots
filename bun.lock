@@ -20,14 +20,14 @@
       },
     },
     "apps/api": {
-      "name": "@bots/api",
+      "name": "@heygofer/api",
       "version": "0.1.0",
       "dependencies": {
-        "@bots/adapters": "workspace:*",
-        "@bots/core": "workspace:*",
-        "@bots/db": "workspace:*",
-        "@bots/ports": "workspace:*",
-        "@bots/protocol": "workspace:*",
+        "@heygofer/adapters": "workspace:*",
+        "@heygofer/core": "workspace:*",
+        "@heygofer/db": "workspace:*",
+        "@heygofer/ports": "workspace:*",
+        "@heygofer/protocol": "workspace:*",
         "@hono/node-server": "2.1.1",
         "hono": "4.13.13",
         "pg": "8.23.1",
@@ -40,11 +40,11 @@
       },
     },
     "apps/desktop": {
-      "name": "@bots/desktop",
+      "name": "@heygofer/desktop",
       "version": "0.1.0",
       "dependencies": {
-        "@bots/protocol": "workspace:*",
-        "@bots/ui": "workspace:*",
+        "@heygofer/protocol": "workspace:*",
+        "@heygofer/ui": "workspace:*",
         "@knightcode/ai": "workspace:*",
         "react": "19.2.4",
         "react-dom": "19.2.4",
@@ -59,13 +59,13 @@
       },
     },
     "apps/evals": {
-      "name": "@bots/evals",
+      "name": "@heygofer/evals",
       "version": "0.1.0",
       "dependencies": {
-        "@bots/adapters": "workspace:*",
-        "@bots/core": "workspace:*",
-        "@bots/db": "workspace:*",
-        "@bots/protocol": "workspace:*",
+        "@heygofer/adapters": "workspace:*",
+        "@heygofer/core": "workspace:*",
+        "@heygofer/db": "workspace:*",
+        "@heygofer/protocol": "workspace:*",
         "@knightcode/ai": "workspace:*",
         "@knightcode/chord": "workspace:*",
         "@knightcode/durable": "workspace:*",
@@ -77,11 +77,11 @@
       },
     },
     "apps/site": {
-      "name": "@bots/site",
+      "name": "@heygofer/site",
       "version": "0.0.1",
       "dependencies": {
-        "@bots/protocol": "workspace:*",
-        "@bots/ui": "workspace:*",
+        "@heygofer/protocol": "workspace:*",
+        "@heygofer/ui": "workspace:*",
         "next": "16.5.1",
         "react": "19.2.4",
         "react-dom": "19.2.4",
@@ -97,17 +97,17 @@
       },
     },
     "apps/web": {
-      "name": "@bots/web",
+      "name": "@heygofer/web",
       "version": "0.0.1",
       "dependencies": {
-        "@bots/protocol": "workspace:*",
-        "@bots/ui": "workspace:*",
+        "@heygofer/protocol": "workspace:*",
+        "@heygofer/ui": "workspace:*",
         "react": "19.2.4",
         "react-dom": "19.2.4",
       },
       "devDependencies": {
-        "@bots/adapters": "workspace:*",
-        "@bots/db": "workspace:*",
+        "@heygofer/adapters": "workspace:*",
+        "@heygofer/db": "workspace:*",
         "@playwright/test": "1.64.1",
         "@types/react": "19.2.7",
         "@types/react-dom": "19.2.4",
@@ -117,13 +117,13 @@
       },
     },
     "apps/worker": {
-      "name": "@bots/worker",
+      "name": "@heygofer/worker",
       "version": "0.1.0",
       "dependencies": {
-        "@bots/adapters": "workspace:*",
-        "@bots/core": "workspace:*",
-        "@bots/db": "workspace:*",
-        "@bots/ports": "workspace:*",
+        "@heygofer/adapters": "workspace:*",
+        "@heygofer/core": "workspace:*",
+        "@heygofer/db": "workspace:*",
+        "@heygofer/ports": "workspace:*",
         "@hono/node-server": "2.1.1",
         "@knightcode/ai": "workspace:*",
         "@knightcode/durable": "workspace:*",
@@ -137,12 +137,12 @@
       },
     },
     "infra": {
-      "name": "@bots/infra",
+      "name": "@heygofer/infra",
       "version": "0.1.0",
       "dependencies": {
-        "@bots/adapters": "workspace:*",
-        "@bots/core": "workspace:*",
-        "@bots/db": "workspace:*",
+        "@heygofer/adapters": "workspace:*",
+        "@heygofer/core": "workspace:*",
+        "@heygofer/db": "workspace:*",
       },
       "devDependencies": {
         "@types/ws": "8.18.2",
@@ -150,19 +150,19 @@
       },
     },
     "packages/adapters": {
-      "name": "@bots/adapters",
+      "name": "@heygofer/adapters",
       "version": "0.1.0",
       "dependencies": {
         "@aws-sdk/client-s3": "3.1171.0",
-        "@bots/core": "workspace:*",
-        "@bots/db": "workspace:*",
-        "@bots/ports": "workspace:*",
-        "@bots/protocol": "workspace:*",
         "@expo-google-fonts/noto-sans-arabic": "0.4.3",
         "@fontsource/libre-franklin": "5.3.0",
         "@fontsource/noto-sans": "5.3.1",
         "@fontsource/noto-sans-kr": "5.3.2",
         "@fontsource/noto-sans-sc": "5.3.2",
+        "@heygofer/core": "workspace:*",
+        "@heygofer/db": "workspace:*",
+        "@heygofer/ports": "workspace:*",
+        "@heygofer/protocol": "workspace:*",
         "@knightcode/ai": "workspace:*",
         "@knightcode/chord": "workspace:*",
         "@knightcode/codemode": "workspace:*",
@@ -184,11 +184,11 @@
       },
     },
     "packages/core": {
-      "name": "@bots/core",
+      "name": "@heygofer/core",
       "version": "0.1.0",
       "dependencies": {
-        "@bots/ports": "workspace:*",
-        "@bots/protocol": "workspace:*",
+        "@heygofer/ports": "workspace:*",
+        "@heygofer/protocol": "workspace:*",
         "@knightcode/ai": "workspace:*",
         "@knightcode/chord": "workspace:*",
         "@knightcode/durable": "workspace:*",
@@ -200,10 +200,10 @@
       },
     },
     "packages/db": {
-      "name": "@bots/db",
+      "name": "@heygofer/db",
       "version": "0.1.0",
       "dependencies": {
-        "@bots/ports": "workspace:*",
+        "@heygofer/ports": "workspace:*",
         "@knightcode/durable": "workspace:*",
         "@prisma/adapter-pg": "7.10.1",
         "@prisma/client": "7.10.1",
@@ -216,14 +216,14 @@
       },
     },
     "packages/ports": {
-      "name": "@bots/ports",
+      "name": "@heygofer/ports",
       "version": "0.1.0",
       "dependencies": {
-        "@bots/protocol": "workspace:*",
+        "@heygofer/protocol": "workspace:*",
       },
     },
     "packages/protocol": {
-      "name": "@bots/protocol",
+      "name": "@heygofer/protocol",
       "version": "0.1.0",
       "dependencies": {
         "@knightcode/chord": "workspace:*",
@@ -235,11 +235,11 @@
       },
     },
     "packages/ui": {
-      "name": "@bots/ui",
+      "name": "@heygofer/ui",
       "version": "0.1.0",
       "dependencies": {
-        "@bots/protocol": "workspace:*",
         "@fontsource-variable/libre-franklin": "5.3.0",
+        "@heygofer/protocol": "workspace:*",
         "@knightcode/chord": "workspace:*",
         "emojibase-data": "16.0.3",
         "katex": "0.18.11",
@@ -495,32 +495,6 @@
 
     "@bcoe/v8-coverage": ["@bcoe/v8-coverage@1.0.2", "", {}, "sha512-6zABk/ECA/QYSCQ1NGiVwwbQerUCZ+TQbp64Q3AgmfNvurHH0j8TtXa1qbShXA6qqkpAj4V5W8pP6mLe1mcMqA=="],
 
-    "@bots/adapters": ["@bots/adapters@workspace:packages/adapters"],
-
-    "@bots/api": ["@bots/api@workspace:apps/api"],
-
-    "@bots/core": ["@bots/core@workspace:packages/core"],
-
-    "@bots/db": ["@bots/db@workspace:packages/db"],
-
-    "@bots/desktop": ["@bots/desktop@workspace:apps/desktop"],
-
-    "@bots/evals": ["@bots/evals@workspace:apps/evals"],
-
-    "@bots/infra": ["@bots/infra@workspace:infra"],
-
-    "@bots/ports": ["@bots/ports@workspace:packages/ports"],
-
-    "@bots/protocol": ["@bots/protocol@workspace:packages/protocol"],
-
-    "@bots/site": ["@bots/site@workspace:apps/site"],
-
-    "@bots/ui": ["@bots/ui@workspace:packages/ui"],
-
-    "@bots/web": ["@bots/web@workspace:apps/web"],
-
-    "@bots/worker": ["@bots/worker@workspace:apps/worker"],
-
     "@braintree/sanitize-url": ["@braintree/sanitize-url@7.1.2", "", {}, "sha512-jigsZK+sMF/cuiB7sERuo9V7N9jx+dhmHHnQyDSVdpZwVutaBu7WvNYqMDLSgFgfB30n452TP3vjDAvFC973mA=="],
 
     "@cfworker/json-schema": ["@cfworker/json-schema@4.1.1", "", {}, "sha512-gAmrUZSGtKc3AiBL71iNWxDsyUC5uMaKKGdvzYsBoTW/xi42JQHl7eKV2OYzCUqvc+D2RCcf7EXY2iCyFIk6og=="],
@@ -626,6 +600,32 @@
     "@graphile/logger": ["@graphile/logger@0.3.0", "", {}, "sha512-0+79VNQYCIPQ7sD/rjQCvRV15k9zhWYHFc1QE7Bv0GLchgmxsTNtkKT1RSG8zCy0jPchel7x6o2RQ1dnnzhF0A=="],
 
     "@hexagon/base64": ["@hexagon/base64@1.1.28", "", {}, "sha512-lhqDEAvWixy3bZ+UOYbPwUbBkwBq5C1LAJ/xPC8Oi+lL54oyakv/npbA0aU2hgCsx/1NUd4IBvV03+aUBWxerw=="],
+
+    "@heygofer/adapters": ["@heygofer/adapters@workspace:packages/adapters"],
+
+    "@heygofer/api": ["@heygofer/api@workspace:apps/api"],
+
+    "@heygofer/core": ["@heygofer/core@workspace:packages/core"],
+
+    "@heygofer/db": ["@heygofer/db@workspace:packages/db"],
+
+    "@heygofer/desktop": ["@heygofer/desktop@workspace:apps/desktop"],
+
+    "@heygofer/evals": ["@heygofer/evals@workspace:apps/evals"],
+
+    "@heygofer/infra": ["@heygofer/infra@workspace:infra"],
+
+    "@heygofer/ports": ["@heygofer/ports@workspace:packages/ports"],
+
+    "@heygofer/protocol": ["@heygofer/protocol@workspace:packages/protocol"],
+
+    "@heygofer/site": ["@heygofer/site@workspace:apps/site"],
+
+    "@heygofer/ui": ["@heygofer/ui@workspace:packages/ui"],
+
+    "@heygofer/web": ["@heygofer/web@workspace:apps/web"],
+
+    "@heygofer/worker": ["@heygofer/worker@workspace:apps/worker"],
 
     "@hono/node-server": ["@hono/node-server@2.1.1", "", { "peerDependencies": { "hono": "^4" } }, "sha512-ELuehkj5VCBdgEw9zs+ivkKwyzzUCSQuE96YmiPvn1ECBoZCczbFXJLeEGMTYjphP6gydh4pHMqEYPVMYUVgQg=="],
 

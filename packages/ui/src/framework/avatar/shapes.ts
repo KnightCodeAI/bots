@@ -1,4 +1,4 @@
-import type { AvatarShape } from "@bots/protocol";
+import type { AvatarShape } from "@heygofer/protocol";
 
 export const PICKER_SHAPES: AvatarShape[] = [
 	"blob",

@@ -1,4 +1,4 @@
-import type { ConversationView, Entry } from "@bots/protocol";
+import type { ConversationView, Entry } from "@heygofer/protocol";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { watchQuickUpdates } from "../src/bots/quick-updates.ts";
 

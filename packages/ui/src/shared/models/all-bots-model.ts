@@ -1,4 +1,4 @@
-import type { Bot, ModelRef } from "@bots/protocol";
+import type { Bot, ModelRef } from "@heygofer/protocol";
 import { BOTS, type BotsStore } from "../../client/store.ts";
 
 export async function giveAllBots(store: BotsStore, bots: readonly Bot[], model: ModelRef): Promise<number> {

@@ -1,8 +1,8 @@
 {
-	"name": "@bots/db",
+	"name": "@heygofer/db",
 	"version": "0.1.0",
 	"private": true,
-	"description": "KnightCode Bots' Postgres schema, migrations, client and database primitives",
+	"description": "HeyGofer' Postgres schema, migrations, client and database primitives",
 	"type": "module",
 	"main": "./src/index.ts",
 	"types": "./src/index.ts",
@@ -16,7 +16,7 @@
 		"test": "vitest --run"
 	},
 	"dependencies": {
-		"@bots/ports": "workspace:*",
+		"@heygofer/ports": "workspace:*",
 		"@knightcode/durable": "workspace:*",
 		"@prisma/adapter-pg": "7.10.1",
 		"@prisma/client": "7.10.1",

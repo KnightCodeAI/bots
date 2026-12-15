@@ -1,4 +1,4 @@
-import type { Page } from "@bots/protocol";
+import type { Page } from "@heygofer/protocol";
 import { Copy, ExternalLink, Globe, Lock, X } from "../../primitives/icons/index.ts";
 import { type ReactElement, useState } from "react";
 import { Button } from "../../primitives/Button.tsx";

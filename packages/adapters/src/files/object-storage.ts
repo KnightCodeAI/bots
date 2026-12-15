@@ -1,4 +1,4 @@
-import type { ObjectStorage } from "@bots/ports";
+import type { ObjectStorage } from "@heygofer/ports";
 import { createS3ObjectStorage } from "../providers/object-storage/s3/index.ts";
 
 export function objectStorageFrom(env: Readonly<Record<string, string | undefined>>): ObjectStorage {

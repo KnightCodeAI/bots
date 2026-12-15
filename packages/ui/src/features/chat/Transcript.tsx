@@ -1,5 +1,5 @@
 import type { ReactNode, RefObject } from "react";
-import type { Bot, ConversationView } from "@bots/protocol";
+import type { Bot, ConversationView } from "@heygofer/protocol";
 import { useMemo, useRef } from "react";
 import { ErrorBoundary } from "../../primitives/ErrorBoundary.tsx";
 import { BotIntro } from "./BotIntro.tsx";

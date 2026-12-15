@@ -1,6 +1,6 @@
-import { type BotRunner, wakeRun } from "@bots/adapters";
-import { testServerUrl } from "@bots/db/testing";
-import type { Bot } from "@bots/protocol";
+import { type BotRunner, wakeRun } from "@heygofer/adapters";
+import { testServerUrl } from "@heygofer/db/testing";
+import type { Bot } from "@heygofer/protocol";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, type Browser, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";

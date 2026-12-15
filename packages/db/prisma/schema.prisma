@@ -1,4 +1,4 @@
-// The schema of KnightCode Bots' Postgres database. Changes are made as SQL migrations in prisma/migrations, never with
+// The schema of HeyGofer' Postgres database. Changes are made as SQL migrations in prisma/migrations, never with
 // `db push`.
 
 generator client {

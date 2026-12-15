@@ -12,14 +12,14 @@ import {
 	type Screens,
 	setComputerControl,
 	startMaintenance,
-} from "@bots/adapters";
-import { FakeComputerProvider } from "@bots/adapters/testing";
-import { balance, grantCredits, unitCost } from "@bots/core/billing";
-import { setComputerMeta, ViewOnlyFilter } from "@bots/core/computers";
-import { Teaching } from "@bots/core/skills";
-import { type Fanout, openFanout, scopedDatabase } from "@bots/db";
-import { testServerUrl } from "@bots/db/testing";
-import type { Sql } from "@bots/ports";
+} from "@heygofer/adapters";
+import { FakeComputerProvider } from "@heygofer/adapters/testing";
+import { balance, grantCredits, unitCost } from "@heygofer/core/billing";
+import { setComputerMeta, ViewOnlyFilter } from "@heygofer/core/computers";
+import { Teaching } from "@heygofer/core/skills";
+import { type Fanout, openFanout, scopedDatabase } from "@heygofer/db";
+import { testServerUrl } from "@heygofer/db/testing";
+import type { Sql } from "@heygofer/ports";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";

@@ -1,4 +1,4 @@
-import { registerSignInFlows } from "@bots/adapters";
+import { registerSignInFlows } from "@heygofer/adapters";
 import { composeApi } from "./composition.ts";
 import { startApi } from "./server.ts";
 

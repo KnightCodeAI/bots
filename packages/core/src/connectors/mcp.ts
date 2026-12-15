@@ -25,7 +25,7 @@ export const refusesStreamableHttp = (error: unknown) =>
 
 export async function connectMcp(connection: McpConnection, policy: FetchPolicy): Promise<McpClient> {
 	const client = () =>
-		new McpClient({ name: "knightcode-bots", version: "0.1.0", requestTimeoutMs: connection.timeoutMs ?? 60_000 });
+		new McpClient({ name: "heygofer", version: "0.1.0", requestTimeoutMs: connection.timeoutMs ?? 60_000 });
 	const common = {
 		url: connection.url,
 		headers: { ...connection.headers, ...(connection.token ? { authorization: `Bearer ${connection.token}` } : {}) },

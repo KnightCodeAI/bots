@@ -1,10 +1,10 @@
-import { ComposioClient } from "@bots/adapters/providers/integration/composio";
+import { ComposioClient } from "@heygofer/adapters/providers/integration/composio";
 import { createServer, type Server } from "node:http";
-import { hmacHex } from "@bots/core/auth";
-import { accountCredentials } from "@bots/core/vault";
-import { scopedDatabase } from "@bots/db";
-import { testServerUrl } from "@bots/db/testing";
-import type { Routine, Run } from "@bots/protocol";
+import { hmacHex } from "@heygofer/core/auth";
+import { accountCredentials } from "@heygofer/core/vault";
+import { scopedDatabase } from "@heygofer/db";
+import { testServerUrl } from "@heygofer/db/testing";
+import type { Routine, Run } from "@heygofer/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, type Browser, openApiHarness } from "./support/api-harness.ts";
 import { COMPOSIO_TEST_KEY, startComposio } from "./support/composio-emulator.ts";

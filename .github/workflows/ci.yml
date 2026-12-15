@@ -86,7 +86,7 @@ jobs:
       - name: Check that Markdown stays in docs/ and the skills
         run: bun run check:markdown
 
-      - name: Check the verify-bots citations and the agent context budget
+      - name: Check the verify-heygofer citations and the agent context budget
         run: |
           bun run check:verification-docs
           bun run check:agent-context
@@ -218,7 +218,7 @@ jobs:
 
       - name: Drive the chat journey
         run: |
-          drive() { node .agents/skills/verify-bots/scripts/drive.ts "$@"; }
+          drive() { node .agents/skills/verify-heygofer/scripts/drive.ts "$@"; }
           drive start
           drive goto bots/reviewer
           drive fill --role textbox --name Message --value "Review PR 12"
@@ -231,7 +231,7 @@ jobs:
 
       - name: Stop the driver
         if: always()
-        run: node .agents/skills/verify-bots/scripts/drive.ts stop || true
+        run: node .agents/skills/verify-heygofer/scripts/drive.ts stop || true
 
       - name: Upload the evidence
         if: always()

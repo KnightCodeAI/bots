@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { parseRoute } from "../../packages/ui/src/framework/routes.ts";
 
 const root = join(import.meta.dirname, "..", "..");
-const skill = join(root, ".agents", "skills", "verify-bots");
+const skill = join(root, ".agents", "skills", "verify-heygofer");
 const driver = readFileSync(join(skill, "scripts", "drive.ts"), "utf8");
 const verbs = new Set([...driver.matchAll(/^\t\tcase "([a-z]+)":/gm)].map((match) => match[1]));
 

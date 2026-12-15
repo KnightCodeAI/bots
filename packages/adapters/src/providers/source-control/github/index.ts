@@ -36,7 +36,7 @@ export async function commentAsApp(
 	input: { installationId: string; repo: string; number: number; body: string },
 ): Promise<{ id: number }> {
 	const api = app.apiUrl ?? "https://api.github.com";
-	const headers = { accept: "application/vnd.github+json", "user-agent": "knightcode-bots" };
+	const headers = { accept: "application/vnd.github+json", "user-agent": "heygofer" };
 	const tokenResponse = await fetch(`${api}/app/installations/${input.installationId}/access_tokens`, {
 		method: "POST",
 		headers: { ...headers, authorization: `Bearer ${await appJwt(app.appId, app.privateKey)}` },
@@ -61,13 +61,13 @@ export class GitHubRefused extends Error {
 
 const HEADERS = {
 	accept: "application/vnd.github+json",
-	"user-agent": "knightcode-bots",
+	"user-agent": "heygofer",
 	"x-github-api-version": "2022-11-28",
 };
 const apiOf = (app: GithubAppConfig | undefined) => app?.apiUrl ?? "https://api.github.com";
 
 async function asApp(app: GithubAppConfig | undefined): Promise<Record<string, string>> {
-	if (!app) throw new GitHubRefused("The KnightCode Bots GitHub App is not set up on this server.");
+	if (!app) throw new GitHubRefused("The HeyGofer GitHub App is not set up on this server.");
 	return { ...HEADERS, authorization: `Bearer ${await appJwt(app.appId, app.privateKey)}` };
 }
 
@@ -123,11 +123,11 @@ export async function installationFor(
 	const response = await fetch(`${apiOf(app)}/repos/${repo}/installation`, { headers: await asApp(app) });
 	if (response.status === 404)
 		throw new GitHubRefused(
-			`The KnightCode Bots GitHub App is not installed on ${repo}. The owner adds it in Settings > Coding (Add GitHub App) and picks that repository.`,
+			`The HeyGofer GitHub App is not installed on ${repo}. The owner adds it in Settings > Coding (Add GitHub App) and picks that repository.`,
 		);
 	if (!response.ok) throw new GitHubRefused(`GitHub did not say who can reach ${repo} (${response.status}).`);
 	const { id } = (await response.json()) as { id: number };
-	if (!(await owns(String(id)))) throw new GitHubRefused(`${repo} is installed for another KnightCode account.`);
+	if (!(await owns(String(id)))) throw new GitHubRefused(`${repo} is installed for another HeyGofer account.`);
 	return String(id);
 }
 
@@ -146,7 +146,7 @@ export async function repoToken(
 	});
 	if (response.status === 422)
 		throw new GitHubRefused(
-			"The KnightCode Bots GitHub App needs Contents and Pull requests write permission. The owner grants it in the app's settings.",
+			"The HeyGofer GitHub App needs Contents and Pull requests write permission. The owner grants it in the app's settings.",
 		);
 	if (!response.ok) throw new GitHubRefused(`GitHub refused a token for ${repo} (${response.status}).`);
 	return ((await response.json()) as { token: string }).token;

@@ -1,4 +1,4 @@
-import type { ModelOption } from "@bots/protocol";
+import type { ModelOption } from "@heygofer/protocol";
 import { describe, expect, it } from "vitest";
 import {
 	FAVORITES,

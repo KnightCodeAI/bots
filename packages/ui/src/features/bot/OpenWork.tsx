@@ -1,4 +1,4 @@
-import type { Bot } from "@bots/protocol";
+import type { Bot } from "@heygofer/protocol";
 import { X } from "../../primitives/icons/index.ts";
 import { useState } from "react";
 import { Button } from "../../primitives/Button.tsx";

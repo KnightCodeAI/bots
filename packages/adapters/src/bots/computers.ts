@@ -35,13 +35,13 @@ import {
 	type SignIn,
 	type SleepReason,
 	openWorkspace,
-} from "@bots/core/computers";
-import { billingView, reserveFor, settle } from "@bots/core/billing";
-import { authenticatorCode, authenticatorKey, loginField, vaultList, vaultReveal } from "@bots/core/vault";
-import { recordingSessions } from "@bots/core/skills";
-import type { ComputerState as ClientComputerState } from "@bots/protocol";
-import { appendAccountEvent, LeaseHeldError, publish, withLease } from "@bots/db";
-import { type Database, jobKeys, type ObjectStorage, type Sql } from "@bots/ports";
+} from "@heygofer/core/computers";
+import { billingView, reserveFor, settle } from "@heygofer/core/billing";
+import { authenticatorCode, authenticatorKey, loginField, vaultList, vaultReveal } from "@heygofer/core/vault";
+import { recordingSessions } from "@heygofer/core/skills";
+import type { ComputerState as ClientComputerState } from "@heygofer/protocol";
+import { appendAccountEvent, LeaseHeldError, publish, withLease } from "@heygofer/db";
+import { type Database, jobKeys, type ObjectStorage, type Sql } from "@heygofer/ports";
 import { Connection, RemoteExecutionEnv, type Transport, type TransportEvents } from "@knightcode/env";
 import type pg from "pg";
 import type { JobAdder } from "../providers/jobs/graphile/index.ts";

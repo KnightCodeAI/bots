@@ -1,4 +1,4 @@
-import type { ObservationProvider } from "@bots/core/nudges";
+import type { ObservationProvider } from "@heygofer/core/nudges";
 import type { AppsWorld } from "./world/apps.ts";
 import type { Site as McpSite } from "./world/mcp.ts";
 import type { Site } from "./world/sites.ts";

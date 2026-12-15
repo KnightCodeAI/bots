@@ -1,4 +1,4 @@
-import type { ObservationProvider, ObservationRecord } from '@bots/core/nudges';
+import type { ObservationProvider, ObservationRecord } from '@heygofer/core/nudges';
 import { nudges } from '../checks.ts';
 import { check, scenario } from '../scenario.ts';
 import type { Session } from '../session.ts';

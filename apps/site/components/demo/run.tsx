@@ -1,9 +1,9 @@
 "use client";
 
-import "@bots/ui/styles.css";
-import { createApiClient, createFakeBackend, defaultSeed, type FakeSeed, type Note, realtimeClock, seedFrom } from "@bots/protocol";
-import { TEMPLATES } from "@bots/protocol/templates";
-import { BotsApp, routeInMemory } from "@bots/ui";
+import "@heygofer/ui/styles.css";
+import { createApiClient, createFakeBackend, defaultSeed, type FakeSeed, type Note, realtimeClock, seedFrom } from "@heygofer/protocol";
+import { TEMPLATES } from "@heygofer/protocol/templates";
+import { BotsApp, routeInMemory } from "@heygofer/ui";
 import { useEffect, useState } from "react";
 import { replyTo } from "@/components/demo/replies";
 

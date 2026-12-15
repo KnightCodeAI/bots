@@ -1,7 +1,7 @@
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { databasePackageDir, migrationFolders } from "@bots/db";
-import { createTestDatabase, testServerUrl } from "@bots/db/testing";
+import { databasePackageDir, migrationFolders } from "@heygofer/db";
+import { createTestDatabase, testServerUrl } from "@heygofer/db/testing";
 import { createApp } from "../src/app.ts";
 
 describe("healthz", () => {

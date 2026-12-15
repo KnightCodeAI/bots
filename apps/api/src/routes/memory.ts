@@ -1,10 +1,10 @@
-import { SHARED_MEMORY, emptyShared, type SharedMemory } from "@bots/adapters";
-import { readDoc, updateDoc } from "@bots/core/account";
-import type { Principal } from "@bots/core/auth";
-import { BotError, ownedBot } from "@bots/core/bots";
-import { INDEX_MAX_LINES, lastDayEverywhere, NotesStore, OpenWork } from "@bots/core/memory";
-import type { Sql } from "@bots/ports";
-import type { Note } from "@bots/protocol";
+import { SHARED_MEMORY, emptyShared, type SharedMemory } from "@heygofer/adapters";
+import { readDoc, updateDoc } from "@heygofer/core/account";
+import type { Principal } from "@heygofer/core/auth";
+import { BotError, ownedBot } from "@heygofer/core/bots";
+import { INDEX_MAX_LINES, lastDayEverywhere, NotesStore, OpenWork } from "@heygofer/core/memory";
+import type { Sql } from "@heygofer/ports";
+import type { Note } from "@heygofer/protocol";
 import type { Handlers, RouteDependencies } from "./index.ts";
 import { HttpError } from "./index.ts";
 

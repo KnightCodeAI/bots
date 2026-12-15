@@ -1,4 +1,4 @@
-import type { Entry } from "@bots/protocol";
+import type { Entry } from "@heygofer/protocol";
 import { describe, expect, it } from "vitest";
 import { summarize, summaryLabel } from "../src/features/chat/BotMessageRow.tsx";
 import { bubblePlaces, layoutEntries, STAMP_GAP_MS } from "../src/features/chat/layout.ts";

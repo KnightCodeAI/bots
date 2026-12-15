@@ -1,4 +1,4 @@
-import type { FileRef } from "@bots/protocol";
+import type { FileRef } from "@heygofer/protocol";
 import { Download, FileText, ImageIcon } from "../../primitives/icons/index.ts";
 import { useState } from "react";
 import { Button } from "../../primitives/Button.tsx";

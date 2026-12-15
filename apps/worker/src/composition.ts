@@ -18,14 +18,14 @@ import {
 	openChannels,
 	pushKeysFrom,
 	wakeRun,
-} from "@bots/adapters";
-import { type JobAdder, openJobAdder } from "@bots/adapters/providers/jobs/graphile";
-import { stripeSettingsFrom } from "@bots/adapters/providers/payment-wallet/stripe";
-import { modelsConfigFrom } from "@bots/core/bots";
-import { type AccountConnectors, type ConnectorsConfig, REVOKE_RETRY_MS } from "@bots/core/connectors";
-import { jobKeys } from "@bots/ports";
-import { importKek } from "@bots/core/vault";
-import { databaseUrls, type Fanout, openDatabase, openFanout, scopedDatabase, type Database } from "@bots/db";
+} from "@heygofer/adapters";
+import { type JobAdder, openJobAdder } from "@heygofer/adapters/providers/jobs/graphile";
+import { stripeSettingsFrom } from "@heygofer/adapters/providers/payment-wallet/stripe";
+import { modelsConfigFrom } from "@heygofer/core/bots";
+import { type AccountConnectors, type ConnectorsConfig, REVOKE_RETRY_MS } from "@heygofer/core/connectors";
+import { jobKeys } from "@heygofer/ports";
+import { importKek } from "@heygofer/core/vault";
+import { databaseUrls, type Fanout, openDatabase, openFanout, scopedDatabase, type Database } from "@heygofer/db";
 import type pg from "pg";
 
 export interface WorkerComposition {

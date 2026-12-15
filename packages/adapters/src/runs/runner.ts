@@ -9,7 +9,7 @@ import {
 	publish,
 	topics,
 	withLease,
-} from "@bots/db";
+} from "@heygofer/db";
 import type pg from "pg";
 import type { InputHooks } from "./wake.ts";
 

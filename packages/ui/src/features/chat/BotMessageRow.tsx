@@ -1,4 +1,4 @@
-import type { Bot } from "@bots/protocol";
+import type { Bot } from "@heygofer/protocol";
 import { BotAvatarView } from "../../primitives/avatar/BotAvatarView.tsx";
 import { Menu, MenuItem } from "../../primitives/Menu.tsx";
 import { setViewParam } from "../../framework/routes.ts";

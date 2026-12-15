@@ -1,6 +1,6 @@
-import type { SignInState } from "@bots/protocol";
-import { SignIns } from "@bots/core/vault";
-import { type Fanout, inAccount, publish, topics } from "@bots/db";
+import type { SignInState } from "@heygofer/protocol";
+import { SignIns } from "@heygofer/core/vault";
+import { type Fanout, inAccount, publish, topics } from "@heygofer/db";
 import type { AuthInteraction } from "@knightcode/ai";
 import type pg from "pg";
 

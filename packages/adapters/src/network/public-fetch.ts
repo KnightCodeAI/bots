@@ -1,6 +1,6 @@
 import { lookup as dnsLookup } from "node:dns";
 import type { LookupFunction } from "node:net";
-import { isPublicHost } from "@bots/core/web";
+import { isPublicHost } from "@heygofer/core/web";
 import { Agent } from "undici";
 
 type Resolved = { address: string; family: number };

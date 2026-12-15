@@ -1,4 +1,4 @@
-import type { ApiKey, ApiTask } from "@bots/protocol";
+import type { ApiKey, ApiTask } from "@heygofer/protocol";
 import { useState } from "react";
 import { formatAge } from "../../framework/time.ts";
 import { Plus } from "../../primitives/icons/index.ts";
@@ -264,7 +264,7 @@ function UseIt() {
 			? JSON.stringify(
 					{
 						mcpServers: {
-							"knightcode-bots": {
+							heygofer: {
 								type: "http",
 								url: `${origin}/v1/mcp`,
 								headers: { Authorization: "Bearer kcb_…" },

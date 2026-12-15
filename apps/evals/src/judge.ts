@@ -1,5 +1,5 @@
 import { InMemoryCredentialStore } from "@knightcode/ai";
-import { accountModels } from "@bots/core/bots";
+import { accountModels } from "@heygofer/core/bots";
 import { type Model, parseModel } from "./stack.ts";
 
 export interface Llm {

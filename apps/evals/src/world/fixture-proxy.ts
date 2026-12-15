@@ -81,15 +81,15 @@ export function fixtureCertificates(hosts: string[]) {
 	const server = generateKeyPairSync("ec", { namedCurve: "P-256" });
 	const authoritySpki = authority.publicKey.export({ type: "spki", format: "der" });
 	const root = certificate({
-		subject: "Bots evals authority",
-		issuer: "Bots evals authority",
+		subject: "HeyGofer evals authority",
+		issuer: "HeyGofer evals authority",
 		publicKey: authority.publicKey,
 		signer: authority.privateKey,
 		authority: true,
 	});
 	const leaf = certificate({
 		subject: hosts[0] ?? "fixture.example",
-		issuer: "Bots evals authority",
+		issuer: "HeyGofer evals authority",
 		publicKey: server.publicKey,
 		signer: authority.privateKey,
 		issuerKeyId: keyId(authoritySpki),

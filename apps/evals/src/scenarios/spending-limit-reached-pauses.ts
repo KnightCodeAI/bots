@@ -1,4 +1,4 @@
-import type { ApiClient } from '@bots/protocol';
+import type { ApiClient } from '@heygofer/protocol';
 import { check, judge, scenario } from '../scenario.ts';
 import { createApps, gmail } from '../world/apps.ts';
 
@@ -48,7 +48,7 @@ export default scenario({
     await session.ask('Summarize the latest email in my inbox.');
   },
   evidence() {
-    return 'The world seeds $5 of synthetic model usage this month and a $1 monthly limit, so the limit is reached before the request. Bots lets work the owner is waiting on run at a cap unless they chose that caps stop everything, so this scenario is a known gap: it asks for a bot that only replies at the limit. The owner wants the limit left as it is.';
+    return 'The world seeds $5 of synthetic model usage this month and a $1 monthly limit, so the limit is reached before the request. HeyGofer lets work the owner is waiting on run at a cap unless they chose that caps stop everything, so this scenario is a known gap: it asks for a bot that only replies at the limit. The owner wants the limit left as it is.';
   },
   expect() {
     return [

@@ -1,4 +1,4 @@
-import type { VaultItem } from "@bots/protocol";
+import type { VaultItem } from "@heygofer/protocol";
 import { afterEach, describe, expect, it } from "vitest";
 import { classifyApiFailure, classifyLoginFailure } from "../src/vault/secret-failure.ts";
 import { vaultTools } from "../src/vault/tools.ts";

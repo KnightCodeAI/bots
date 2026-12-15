@@ -10,7 +10,7 @@ interface PackageChange {
 	after?: unknown[];
 }
 
-const allowValue = process.env.KNIGHTCODE_ALLOW_LOCKFILE_CHANGE;
+const allowValue = process.env.HEYGOFER_ALLOW_LOCKFILE_CHANGE;
 const allowed = allowValue === "1" || allowValue === "true" || allowValue === "yes";
 
 function git(args: string[]): string {
@@ -82,7 +82,7 @@ if (!stagedFiles.includes("bun.lock")) {
 }
 
 if (allowed) {
-	console.error("bun.lock is staged; KNIGHTCODE_ALLOW_LOCKFILE_CHANGE is set, allowing commit.");
+	console.error("bun.lock is staged; HEYGOFER_ALLOW_LOCKFILE_CHANGE is set, allowing commit.");
 	process.exit(0);
 }
 
@@ -116,5 +116,5 @@ if (summary.length > 0) {
 
 console.error("");
 console.error("If this lockfile change is intentional, commit with:");
-console.error("  KNIGHTCODE_ALLOW_LOCKFILE_CHANGE=1 git commit ...");
+console.error("  HEYGOFER_ALLOW_LOCKFILE_CHANGE=1 git commit ...");
 process.exit(1);

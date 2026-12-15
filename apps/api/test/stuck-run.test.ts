@@ -1,6 +1,6 @@
-import { checkStuck, STUCK_REMIND_MS, STUCK_STOP_MS } from "@bots/adapters";
-import { scopedDatabase } from "@bots/db";
-import { testServerUrl } from "@bots/db/testing";
+import { checkStuck, STUCK_REMIND_MS, STUCK_STOP_MS } from "@heygofer/adapters";
+import { scopedDatabase } from "@heygofer/db";
+import { testServerUrl } from "@heygofer/db/testing";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";

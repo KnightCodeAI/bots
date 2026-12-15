@@ -15,7 +15,7 @@ The decision cases go through the product's own functions with a live model behi
 Auto-Review cases and in Never ask mode for rules cases, `decideSite`, `decideComputerAction`, the note review, and the
 direct-chat approval reader (which needs no model). The checks the product makes in code before any model call are
 therefore measured too, and `modelCalls` records whether a model was asked at all. The product criteria are built from
-`abilitiesText` in `@bots/core/bots`, the instructions Bots gives every bot. A copy in the eval was rejected because it
+`abilitiesText` in `@heygofer/core/bots`, the instructions HeyGofer gives every bot. A copy in the eval was rejected because it
 drifts: the eval would then score a decision path or a standard that no longer ships.
 
 ## Consequences

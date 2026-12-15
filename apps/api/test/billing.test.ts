@@ -1,10 +1,10 @@
-import { applyBilling, balance, billingChanges, billingView, computerHoursCredits, PLAN, plan, recordUsage, reserveFor, type StripeEvent, usageReport, usageSummary, usageTool } from "@bots/core/billing";
-import { hmacHex } from "@bots/core/auth";
-import { StripeBilling, TopUpTooSmall } from "@bots/adapters/providers/payment-wallet/stripe";
-import { scopedDatabase } from "@bots/db";
-import { testServerUrl } from "@bots/db/testing";
-import type { Billing, UsageRow } from "@bots/protocol";
-import type { Sql } from "@bots/ports";
+import { applyBilling, balance, billingChanges, billingView, computerHoursCredits, PLAN, plan, recordUsage, reserveFor, type StripeEvent, usageReport, usageSummary, usageTool } from "@heygofer/core/billing";
+import { hmacHex } from "@heygofer/core/auth";
+import { StripeBilling, TopUpTooSmall } from "@heygofer/adapters/providers/payment-wallet/stripe";
+import { scopedDatabase } from "@heygofer/db";
+import { testServerUrl } from "@heygofer/db/testing";
+import type { Billing, UsageRow } from "@heygofer/protocol";
+import type { Sql } from "@heygofer/ports";
 import { createEmulator, type Emulator } from "emulate";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -24,7 +24,7 @@ describe.skipIf(!testServerUrl)("billing", () => {
 	beforeAll(async () => {
 		harness = await openApiHarness();
 		stripe = await createEmulator({ service: "stripe", port: 0, seed: { stripe: {} } } as never);
-		topUpProduct = ((await (await stripeCall("/v1/products", { name: "KnightCode Bots credits" })).json()) as { id: string }).id;
+		topUpProduct = ((await (await stripeCall("/v1/products", { name: "HeyGofer credits" })).json()) as { id: string }).id;
 		const started = await harness.start({
 			idleMs: 30_000,
 			stripe: { secretKey: STRIPE_KEY, apiUrl: stripe.url, webhookSecret: SECRET, topUpProduct },

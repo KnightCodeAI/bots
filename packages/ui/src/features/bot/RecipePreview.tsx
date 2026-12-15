@@ -1,4 +1,4 @@
-import type { Recipe } from "@bots/protocol";
+import type { Recipe } from "@heygofer/protocol";
 import type { ReactNode } from "react";
 import { Checkbox } from "../../primitives/Checkbox.tsx";
 
@@ -83,7 +83,7 @@ export function RecipePreview({ recipe, selection, onChange, own }: RecipePrevie
 		<div className="kb-recipe">
 			{!own && (
 				<p className="kb-recipe__warning">
-					This recipe was written outside KnightCode. Read its instructions and skills before you create the bot: they
+					This recipe was written outside HeyGofer. Read its instructions and skills before you create the bot: they
 					will guide what it does.
 				</p>
 			)}

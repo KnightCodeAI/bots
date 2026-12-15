@@ -1,5 +1,5 @@
-import type { UsageRow } from "@bots/protocol";
-import type { Sql } from "@bots/ports";
+import type { UsageRow } from "@heygofer/protocol";
+import type { Sql } from "@heygofer/ports";
 
 export interface UsageDelta {
 	botId: string;

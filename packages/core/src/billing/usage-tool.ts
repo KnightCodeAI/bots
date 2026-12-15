@@ -1,4 +1,4 @@
-import type { Database, Sql } from "@bots/ports";
+import type { Database, Sql } from "@heygofer/ports";
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import { lit, obj, opt, union } from "@knightcode/schema";
 import { capName, capResets, capStates } from "./caps.ts";

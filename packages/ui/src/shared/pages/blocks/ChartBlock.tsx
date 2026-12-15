@@ -1,4 +1,4 @@
-import type { PageBlock } from "@bots/protocol";
+import type { PageBlock } from "@heygofer/protocol";
 import { Chart } from "../../rich/Chart.tsx";
 
 export function ChartBlock({ block }: { block: Extract<PageBlock, { type: "chart" }> }) {

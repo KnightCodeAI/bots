@@ -1,4 +1,4 @@
-import type { CatalogEntry, SkillFileUpload } from "@bots/protocol";
+import type { CatalogEntry, SkillFileUpload } from "@heygofer/protocol";
 import { readDoc, updateDoc } from "../account/docs.ts";
 import { SkillLibrary } from "../skills/library.ts";
 import type { ConnectorsConfig } from "./account.ts";

@@ -1,4 +1,4 @@
-import type { Bot, Entry } from "@bots/protocol";
+import type { Bot, Entry } from "@heygofer/protocol";
 
 type Card = Extract<Entry, { kind: "card" }>["card"];
 

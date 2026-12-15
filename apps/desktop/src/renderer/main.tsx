@@ -1,6 +1,6 @@
-import "@bots/ui/styles.css";
+import "@heygofer/ui/styles.css";
 import "./app.css";
-import { BotsApp, Button, type DesktopHost } from "@bots/ui";
+import { BotsApp, Button, type DesktopHost } from "@heygofer/ui";
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { host, signInToBots, useBotsState } from "./backend.ts";
@@ -48,7 +48,7 @@ function App() {
 	};
 	return (
 		<main className="desktop-signin">
-			<h1>Sign in to KnightCode Bots</h1>
+			<h1>Sign in to HeyGofer</h1>
 			<p>Your browser opens to sign in; the app signs in once you have.</p>
 			<Button variant="primary" disabled={waiting} onClick={() => void signIn()}>
 				{waiting ? "Waiting for the browser…" : "Sign in"}

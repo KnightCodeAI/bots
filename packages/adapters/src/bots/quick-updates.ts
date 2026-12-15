@@ -1,5 +1,5 @@
-import { type BeatKind, beatPrompt, cleanBeat, dueBeat, generalAck, repeats } from "@bots/core/threads";
-import type { ConversationView } from "@bots/protocol";
+import { type BeatKind, beatPrompt, cleanBeat, dueBeat, generalAck, repeats } from "@heygofer/core/threads";
+import type { ConversationView } from "@heygofer/protocol";
 
 export const BEAT_ID_PREFIX = "beat-";
 

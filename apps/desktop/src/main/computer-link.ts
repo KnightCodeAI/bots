@@ -6,7 +6,7 @@ import { type EgressPolicy, egressAllowed } from "./egress-proxy.ts";
 import { handleScreen, type ScreenDeps, type ScreenFrame, type ScreenResult } from "./screen/screen.ts";
 
 export const ACCESS_WARNING =
-	"Bots will run commands and read and write files on this computer with your full access. There is no sandbox. You can turn this off at any time.";
+	"HeyGofer will run commands and read and write files on this computer with your full access. There is no sandbox. You can turn this off at any time.";
 
 export class LocalComputerPolicy {
 	#sessionsAllowed = new Set<string>();

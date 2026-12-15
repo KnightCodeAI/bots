@@ -1,4 +1,4 @@
-import type { FileRef } from "@bots/protocol";
+import type { FileRef } from "@heygofer/protocol";
 import { defineTool } from "@knightcode/durable";
 import { obj, str } from "@knightcode/schema";
 import { type FileStore, getFile, listFiles } from "./files.ts";

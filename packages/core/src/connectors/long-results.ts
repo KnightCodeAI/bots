@@ -1,5 +1,5 @@
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
-import type { Sql } from "@bots/ports";
+import type { Sql } from "@heygofer/ports";
 import { num, obj, opt, str } from "@knightcode/schema";
 
 export const RESULT_SHOWN = 40_000;

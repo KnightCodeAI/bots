@@ -1,4 +1,4 @@
-import type { Database, MailSender, Sql } from "@bots/ports";
+import type { Database, MailSender, Sql } from "@heygofer/ports";
 import { SettingsStore } from "../bots/settings.ts";
 import { accountAddress, namedAddress, taggedAddress } from "./mail-addresses.ts";
 import { hmacHex, sameSignature } from "../auth/util.ts";

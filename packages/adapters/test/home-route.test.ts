@@ -1,7 +1,7 @@
-import { writeDoc } from "@bots/core/account";
-import { type Fanout, openFanout, scopedDatabase } from "@bots/db";
-import { createTestDatabase, type TestDatabase, testServerUrl } from "@bots/db/testing";
-import type { HomeRouting } from "@bots/protocol";
+import { writeDoc } from "@heygofer/core/account";
+import { type Fanout, openFanout, scopedDatabase } from "@heygofer/db";
+import { createTestDatabase, type TestDatabase, testServerUrl } from "@heygofer/db/testing";
+import type { HomeRouting } from "@heygofer/protocol";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDesktopRelay, desktopLink, desktopOnline } from "../src/desktop/index.ts";

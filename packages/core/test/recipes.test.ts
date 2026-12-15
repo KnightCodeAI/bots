@@ -1,4 +1,4 @@
-import { parseRecipe, type Recipe } from "@bots/protocol";
+import { parseRecipe, type Recipe } from "@heygofer/protocol";
 import { expect, it } from "vitest";
 import { exportRecipe, importRecipe } from "../src/bots/index.ts";
 

@@ -1,7 +1,7 @@
 {
-	"name": "KnightCode Bots",
-	"short_name": "Bots",
-	"description": "Bots that work for you, with their own computer.",
+	"name": "HeyGofer",
+	"short_name": "HeyGofer",
+	"description": "Helpers that run your errands, each with its own computer.",
 	"id": "/",
 	"start_url": "/",
 	"scope": "/",
@@ -11,6 +11,7 @@
 	"share_target": { "action": "/share", "method": "GET", "params": { "title": "title", "text": "text", "url": "url" } },
 	"icons": [
 		{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
-		{ "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+		{ "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+		{ "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
 	]
 }

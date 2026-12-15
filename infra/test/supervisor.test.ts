@@ -1,6 +1,6 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
-import { DockerComputerProvider } from "@bots/adapters/providers/computer/docker";
+import { DockerComputerProvider } from "@heygofer/adapters/providers/computer/docker";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { type WebSocket, WebSocketServer } from "ws";
 import { dockerEngine } from "../src/supervisor/engine.ts";

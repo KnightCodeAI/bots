@@ -1,4 +1,4 @@
-import type { Sql } from "@bots/ports";
+import type { Sql } from "@heygofer/ports";
 import { createDataKey, unwrapDataKey } from "./envelope.ts";
 
 export async function importKek(base64: string): Promise<CryptoKey> {

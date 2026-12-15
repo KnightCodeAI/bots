@@ -1,4 +1,4 @@
-import { type AnswerCard as Card, answerChoices, SEND_DRAFT } from "@bots/protocol";
+import { type AnswerCard as Card, answerChoices, SEND_DRAFT } from "@heygofer/protocol";
 import { createContext, type ReactNode, useContext, useState } from "react";
 import { Check } from "../../primitives/icons/index.ts";
 

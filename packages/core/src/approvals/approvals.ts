@@ -1,5 +1,5 @@
-import type { Approval, ApprovalWhy } from "@bots/protocol";
-import type { Sql } from "@bots/ports";
+import type { Approval, ApprovalWhy } from "@heygofer/protocol";
+import type { Sql } from "@heygofer/ports";
 import type { ActionIntent } from "../actions/actions.ts";
 
 export type ConsumeResult = "ok" | "used" | "changed" | "expired" | "revoked";

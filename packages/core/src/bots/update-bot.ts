@@ -1,6 +1,6 @@
 import { defineTool } from "@knightcode/durable";
 import { arr, bool, lit, obj, opt, str, union } from "@knightcode/schema";
-import { siteName } from "@bots/protocol";
+import { siteName } from "@heygofer/protocol";
 import type { BotSettings, SettingsStore } from "./settings.ts";
 
 export class WidensPowers extends Error {

@@ -10,7 +10,7 @@ export const REFERENCE_DIR = process.env.BOTS_REFERENCE_DIR ?? resolve(here, "..
 
 function referenceSeed(): Plugin {
 	return {
-		name: "knightcode-bots-reference-seed",
+		name: "heygofer-reference-seed",
 		apply: "serve",
 		configureServer(server) {
 			server.middlewares.use("/__seed/", (request, response) => {
@@ -30,7 +30,7 @@ function referenceSeed(): Plugin {
 
 function fakeScreen(): Plugin {
 	return {
-		name: "knightcode-bots-fake-screen",
+		name: "heygofer-fake-screen",
 		apply: "serve",
 		configureServer(server) {
 			server.middlewares.use("/__fake/screen", (_request, response) => {
@@ -43,7 +43,7 @@ function fakeScreen(): Plugin {
 
 function serviceWorker(): Plugin {
 	return {
-		name: "knightcode-bots-service-worker",
+		name: "heygofer-service-worker",
 		configureServer(server) {
 			server.middlewares.use("/sw.js", async (_request, response) => {
 				const result = await server.transformRequest("/src/sw.ts");
@@ -60,7 +60,7 @@ function serviceWorker(): Plugin {
  */
 function noStore(): Plugin {
 	return {
-		name: "knightcode-bots-no-store",
+		name: "heygofer-no-store",
 		apply: "serve",
 		configureServer(server) {
 			server.middlewares.use((_request, response, next) => {

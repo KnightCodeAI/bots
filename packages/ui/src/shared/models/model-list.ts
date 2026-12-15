@@ -1,4 +1,4 @@
-import type { ModelOption, ModelRef } from "@bots/protocol";
+import type { ModelOption, ModelRef } from "@heygofer/protocol";
 
 type Ref = Pick<ModelRef, "provider" | "modelId">;
 

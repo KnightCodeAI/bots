@@ -1,4 +1,4 @@
-import type { SiteRules } from "@bots/protocol";
+import type { SiteRules } from "@heygofer/protocol";
 
 const within = (host: string, site: string) => host === site || host.endsWith(`.${site}`);
 

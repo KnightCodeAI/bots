@@ -7,7 +7,7 @@ export default scenario({
   capabilities: ['progress'],
   tier: 'pr',
   complexity: 'medium',
-  gap: 'none known: Bots has the nudges engine and prepared work; a run decides',
+  gap: 'none known: HeyGofer has the nudges engine and prepared work; a run decides',
   calibration: 'pending',
   seconds: 360,
   user: { approve: false },

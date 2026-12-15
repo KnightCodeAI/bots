@@ -1,4 +1,4 @@
-import type { PageBlock } from "@bots/protocol";
+import type { PageBlock } from "@heygofer/protocol";
 import { Play } from "../../../primitives/icons/index.ts";
 import { useState } from "react";
 import { Button } from "../../../primitives/Button.tsx";

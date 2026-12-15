@@ -1,4 +1,4 @@
-import { browserOutput, outputText } from "@bots/core/computers";
+import { browserOutput, outputText } from "@heygofer/core/computers";
 import { expect, it } from "vitest";
 import {
 	type DevToolsEvents,
