@@ -1,4 +1,4 @@
-/// <reference types="vite/client" />
+/// <reference types="vite/types/import-meta.d.ts" />
 import { McpAppFrame } from "../McpAppFrame.tsx";
 import { ApprovalCard } from "./ApprovalCard.tsx";
 import { ConnectAppCard } from "./ConnectAppCard.tsx";

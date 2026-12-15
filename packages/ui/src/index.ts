@@ -53,6 +53,7 @@ export {
 	formatRoute,
 	navigate,
 	parseRoute,
+	routeInMemory,
 	type Route,
 	useRoute,
 	viewParam,
