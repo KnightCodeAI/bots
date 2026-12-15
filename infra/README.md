@@ -110,6 +110,20 @@ computers (Docker computers need the Docker socket, which a cluster does not giv
 Keep one `api` replica: one API process holds the Discord gateway, and the Deployment recreates it rather than running
 two during an upgrade.
 
+## A new server with no SSH
+
+Hosts such as DigitalOcean, Vultr, Hetzner, Linode and Hostinger take a cloud-init "user data" script when you create a
+server. Create an Ubuntu 24.04 server, set `DOMAIN` and `OWNER` in
+[`cloud-init/user-data.yaml`](cloud-init/user-data.yaml), and paste it into that field. On first boot it installs
+Docker, Compose and Caddy, then runs [`setup-server.sh`](setup-server.sh): `install.sh` into `/opt/heygofer`, and a
+Caddyfile serving `DOMAIN` and `sandbox-DOMAIN` over HTTPS. Point both names at the server first, or Caddy gets its
+certificates once they do. `/var/log/cloud-init-output.log` shows progress. With `DOMAIN` empty, HeyGofer listens on
+the server's `127.0.0.1:8080` only: `ssh -N -L 8080:127.0.0.1:8080 root@<server>`, then open `http://127.0.0.1:8080`.
+
+`sh /root/heygofer-setup.sh --domain <name>` later adds or changes the domain (it sets `APP_ORIGIN` and restarts), and
+`/opt/heygofer/install.sh` upgrades as usual. User data stays readable from the host's metadata service, so it holds no
+secret: install.sh makes them on the server.
+
 ## Computers
 
 E2B by default (`E2B_API_KEY`). To run them on this server instead, install with `--docker-computers`: it pulls the
