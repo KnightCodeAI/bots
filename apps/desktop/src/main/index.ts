@@ -21,6 +21,7 @@ import { electronScreen } from "./screen/electron.ts";
 import { askForServer } from "./server-window.ts";
 import { HOSTED_ORIGIN, saveServer, serverOrigin } from "./server.ts";
 import { squirrelEvent } from "./squirrel.ts";
+import { RELEASES_FEED, Updates } from "./updates.ts";
 
 if (process.env.BOTS_DESKTOP_USER_DATA) app.setPath("userData", resolve(process.env.BOTS_DESKTOP_USER_DATA));
 
@@ -46,6 +47,7 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 const installing = squirrelEvent(LINK_SCHEME);
+const updates = new Updates(process.env.HEYGOFER_UPDATE_URL || RELEASES_FEED);
 if (!installing && !app.requestSingleInstanceLock()) app.quit();
 
 // The browser's sign-in link opens this app. In development the app runs as `electron <dir>`, so the link names both.
@@ -215,6 +217,11 @@ function buildMenu(): void {
 			submenu: [
 				{ label: `Server: ${new URL(BOTS_ORIGIN).host}`, enabled: false },
 				{
+					label: "Check for Updates…",
+					visible: updates.state !== "unsupported",
+					click: () => updates.check(true),
+				},
+				{
 					label: "Change server…",
 					enabled: !process.env.HEYGOFER_ORIGIN,
 					click: () => void changeServer(),
@@ -245,6 +252,7 @@ app.whenReady().then(() => {
 	buildMenu();
 	createWindow();
 	void computerLink.start().catch((error: unknown) => console.error("bots computer link", error));
+	updates.start();
 	// Windows and Linux pass the link that launched the app as an argument.
 	const link = process.argv.find((arg) => arg.startsWith(`${LINK_SCHEME}://`));
 	if (link) openLink(link);

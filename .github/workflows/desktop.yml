@@ -139,11 +139,9 @@ jobs:
         run: |
           mkdir upload
           for dir in make/desktop-*; do
-            target=${dir#make/desktop-}
             find "$dir" -type f \( -name '*.exe' -o -name '*.zip' -o -name '*.deb' -o -name '*.nupkg' -o -name RELEASES \) |
               while read -r file; do
                 name=$(basename "$file" | tr ' ' '-')
-                case "$name" in RELEASES) name="RELEASES-$target" ;; esac
                 cp "$file" "upload/$name"
               done
           done

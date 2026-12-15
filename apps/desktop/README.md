@@ -50,6 +50,16 @@ starts each (but macOS x64) on the in-memory backend until its window loads, and
 They are unsigned: Windows SmartScreen warns on first run ("More info", then "Run anyway"), and macOS opens the app
 only after right-click, Open (or `xattr -dr com.apple.quarantine "HeyGofer.app"`).
 
+## Updates
+
+On Windows the installed app checks `https://github.com/KnightCodeAI/heygofer/releases/latest/download` 30 seconds
+after it starts and every six hours, and Account, Check for Updates… checks at once (`src/main/updates.ts`). Squirrel
+reads the release's `RELEASES` file, downloads the newer `.nupkg` in the background, and the app offers to restart;
+otherwise the next start runs the new version. `HEYGOFER_UPDATE_URL` points it at another feed (a folder served over
+HTTP with `RELEASES` and the `.nupkg`, as `bun run make` leaves them in `out/make/squirrel.windows/x64`). macOS updates
+need the app signed with a Developer ID, and Linux has no updater, so there the app is updated by downloading the new
+release.
+
 ## Server
 
 The app talks to `https://bots.knightcode.dev` until Account, Change server… names another: an `https://` address
@@ -59,4 +69,4 @@ menu item off. The server's `DESKTOP_ORIGIN` stays `app://desktop`.
 
 ## Not done yet
 
-Code signing (a Windows certificate, an Apple Developer ID and notarization) and automatic updates.
+Code signing (a Windows certificate, an Apple Developer ID and notarization), and with it automatic updates on macOS.
