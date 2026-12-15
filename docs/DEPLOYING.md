@@ -114,9 +114,11 @@ A release is a `v<major>.<minor>.<patch>` tag on `main`. Self-hosted installs an
 which only a release moves; `edge` follows every merge.
 
 1. Move the `Unreleased` entries in `CHANGELOG.md` under the new version and date, with upgrade notes for any setting
-   that was added, renamed or changed its default. Merge that.
+   that was added, renamed or changed its default, and set `apps/desktop/package.json`'s version to the same number.
+   Merge that.
 2. `gh release create v1.2.3 --target main --title v1.2.3 --notes-file <that version's section>`.
-3. The `images` workflow publishes `v1.2.3` and `latest` for both images; check it finished before announcing.
+3. The `images` workflow publishes `v1.2.3` and `latest` for both images, and the `desktop` workflow attaches the
+   desktop installers to the release (`apps/desktop/README.md`, Installers); check both finished before announcing.
 
 ## Deploying
 

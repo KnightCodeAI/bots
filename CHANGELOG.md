@@ -6,7 +6,9 @@ What each release changed, for the people who run it. Releases are tagged `v<ver
 
 ## [Unreleased]
 
-The first release, 0.1.0.
+## [0.1.0] - 2026-12-15
+
+The first release.
 
 ### Added
 
@@ -21,7 +23,8 @@ The first release, 0.1.0.
 - Nudges: bots prepare work from your apps and message you when something needs you.
 - The vault for API keys, logins (with two-step codes) and shell variables, which bots use without seeing them.
 - Voice: dictation, calls, and live calls with your own OpenAI key.
-- The desktop app: local models, bots on your own computer and screen, and home connection routing.
+- The desktop app: local models, bots on your own computer and screen, and home connection routing. Installers for
+  Windows, macOS and Linux are attached to each release, unsigned for now.
 - API keys, an MCP server at `/v1/mcp` and an HTTP API for other agents and scripts.
 - Self-hosting: one install command, every server setting in one `.env`, Docker or E2B computers, a Railway template.
 
