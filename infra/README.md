@@ -92,6 +92,24 @@ database password or `ENCRYPTION_KEY` breaks an existing install. Back up the `s
 the bucket; without its `ENCRYPTION_KEY` nothing stored can be read. The sign-in code without a mail service is in
 the `api` service's log, as in Install.
 
+## Kubernetes
+
+[`kubernetes/`](kubernetes) is an example to start from, not a chart: the `api` (which runs the migrations first, as
+an init container) and the `worker` from the published image pinned to a release, a Service and an Ingress for the app's
+name and its `sandbox-` name. Bring a Postgres and an S3-compatible bucket from outside the cluster, and E2B for the
+computers (Docker computers need the Docker socket, which a cluster does not give).
+
+1. In `kubernetes/settings.env`, set `APP_ORIGIN`, `OWNER_EMAIL` and the bucket; any other setting from
+   `compose/.env.example` goes there too, under the same name.
+2. `cp kubernetes/secrets.env.example kubernetes/secrets.env` (git-ignored) and fill it in: the two database URLs (the
+   owner login migrates and creates the runtime login named in `DATABASE_URL`), `SESSION_SECRET` (`openssl rand -hex
+   32`), `ENCRYPTION_KEY` (`openssl rand -base64 32`), the bucket's secret and `E2B_API_KEY`.
+3. In `kubernetes/ingress.yaml`, replace both host names (the TLS annotation assumes cert-manager), then
+   `kubectl apply -k infra/kubernetes`. To upgrade, change `newTag` in `kubernetes/kustomization.yaml` and apply again.
+
+Keep one `api` replica: one API process holds the Discord gateway, and the Deployment recreates it rather than running
+two during an upgrade.
+
 ## Computers
 
 E2B by default (`E2B_API_KEY`). To run them on this server instead, install with `--docker-computers`: it pulls the

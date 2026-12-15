@@ -40,3 +40,5 @@ packages/db/src/generated/
 apps/desktop/test-results/
 
 .verify/
+
+infra/kubernetes/secrets.env
