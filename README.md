@@ -39,3 +39,10 @@ Already cloned without `--recurse-submodules`: `git submodule update --init`.
   `KnightCodeAI/knightcode` repository at a pinned commit. Engine changes are made there first, then the pin moves.
 
 `AGENTS.md` has the development rules, `docs/DEPLOYING.md` how the service is deployed.
+
+## License
+
+Copyright (c) 2026 Raghav Seth. HeyGofer is free software under the GNU Affero General Public License, version 3
+(`LICENSE`): you may use, change and share it, and if you run a changed copy as a service for others, you must offer
+them its source. The KnightCode engine in `vendor/knightcode` is a separate work under its own MIT license
+(`vendor/knightcode/LICENSE`).

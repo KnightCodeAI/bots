@@ -1,7 +1,7 @@
 {
   "name": "heygofer",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
     "check-types": "tsc --noEmit && tsc -p tsconfig.scripts.json && tsc -p apps/computer/tsconfig.json",
