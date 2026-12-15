@@ -9,7 +9,7 @@ import { JobCard } from "@/components/jobs/job-card";
 import { teamPath } from "@/content/teams";
 import { addressed, appLabel, areaLabel, asked, botOf, findJob, JOBS, jobParams, jobSeo } from "@/content/jobs";
 import { PLAN } from "@/content/pricing";
-import { APP_URL } from "@/lib/site";
+import { APP_URL, LAUNCHED, START } from "@/lib/site";
 import { pageMetadata } from "@/seo/metadata";
 
 type Params = { params: Promise<{ id: string }> };
@@ -51,7 +51,7 @@ export default async function JobPage({ params }: Params) {
                 href={APP_URL}
                 className={`sticker-edge inline-flex min-h-12 items-center rounded-full bg-marker px-6 text-[17px] font-semibold text-ink transition-[rotate] duration-200 hover:-rotate-2 ${focusRing}`}
               >
-                Start with {job.name}
+                {LAUNCHED ? `Start with ${job.name}` : START}
               </a>
               <a href="/jobs" className={`inline-flex min-h-12 items-center rounded-full px-4 text-[16px] font-medium text-ink-soft hover:text-ink ${focusRing}`}>
                 See all gofers

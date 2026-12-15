@@ -1,6 +1,6 @@
 import { FAQ } from "@/content/faq";
 import { PLAN } from "@/content/pricing";
-import { APP_URL, SITE } from "@/lib/site";
+import { APP_URL, LAUNCHED, SITE } from "@/lib/site";
 import { fullTitle } from "@/seo/metadata";
 import { indexedPages } from "@/seo/pages";
 
@@ -19,7 +19,7 @@ export function GET() {
     "## Pages",
     "",
     ...indexedPages().map((page) => `- [${fullTitle(page)}](${absolute(page.path)}): ${page.description}`),
-    `- [Sign up or sign in](${APP_URL})`,
+    LAUNCHED ? `- [Sign up or sign in](${APP_URL})` : `- [Join the waitlist for the hosted version](${APP_URL})`,
     "",
     "## Pricing",
     "",

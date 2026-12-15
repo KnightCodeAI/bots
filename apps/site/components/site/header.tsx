@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
 import { ConnectorLogo } from "@/components/brand/connector-logo";
 import { Icon } from "@/components/brand/icons";
 import { Wordmark } from "@/components/brand/wordmark";
-import { APP_URL, SITE } from "@/lib/site";
+import { APP_URL, LAUNCHED, SITE, START } from "@/lib/site";
 
 const LINKS = [
   ["Jobs", "/jobs"],
@@ -76,17 +76,19 @@ export function Header() {
             <ConnectorLogo id="github" className="size-5" />
             Open source
           </a>
-          <a
-            href={APP_URL}
-            className={`hidden min-h-11 items-center rounded-full px-3 text-[15px] font-medium whitespace-nowrap text-ink-soft hover:text-ink sm:inline-flex ${focusRing}`}
-          >
-            Sign in
-          </a>
+          {LAUNCHED && (
+            <a
+              href={APP_URL}
+              className={`hidden min-h-11 items-center rounded-full px-3 text-[15px] font-medium whitespace-nowrap text-ink-soft hover:text-ink sm:inline-flex ${focusRing}`}
+            >
+              Sign in
+            </a>
+          )}
           <a
             href={APP_URL}
             className={`sticker-edge relative rounded-full bg-marker px-3 py-1.5 text-sm font-semibold whitespace-nowrap text-ink transition-[rotate] duration-200 after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2 hover:-rotate-2 sm:px-4 sm:py-2 sm:text-[15px] ${focusRing}`}
           >
-            Get your gofer
+            {START}
           </a>
           <button
             type="button"
@@ -136,11 +138,13 @@ export function Header() {
                 Open source on GitHub
               </a>
             </li>
-            <li className="mt-2 border-t border-ink/8 pt-2">
-              <a href={APP_URL} className={`flex min-h-12 items-center rounded-2xl px-3 text-[17px] font-medium hover:bg-paper-deep ${focusRing}`}>
-                Sign in
-              </a>
-            </li>
+            {LAUNCHED && (
+              <li className="mt-2 border-t border-ink/8 pt-2">
+                <a href={APP_URL} className={`flex min-h-12 items-center rounded-2xl px-3 text-[17px] font-medium hover:bg-paper-deep ${focusRing}`}>
+                  Sign in
+                </a>
+              </li>
+            )}
           </ul>
         </nav>
       </div>

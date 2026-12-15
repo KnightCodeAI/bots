@@ -1,7 +1,7 @@
 import { BOTS } from "@/components/brand/crew";
 import { Section, ToneCard } from "@/components/content/blocks";
 import { ContentPage } from "@/components/content/content-page";
-import { APP_URL, SITE } from "@/lib/site";
+import { APP_URL, LAUNCHED, SITE } from "@/lib/site";
 import { pageMetadata } from "@/seo/metadata";
 import { PAGES } from "@/seo/pages";
 
@@ -27,9 +27,9 @@ export default function DownloadPage() {
         <ToneCard tone="mint" bot={BOTS.gofer} title="In your browser">
           The full app runs on any computer or phone.{" "}
           <a href={APP_URL} className={link}>
-            Open HeyGofer
-          </a>{" "}
-          and sign in.
+            {LAUNCHED ? "Open HeyGofer" : "Join the waitlist"}
+          </a>
+          {LAUNCHED ? " and sign in." : " for the hosted version, or run it yourself today."}
         </ToneCard>
         <ToneCard tone="butter" bot={BOTS.inbox} title="On your phone">
           Open the app in your phone&rsquo;s browser and choose Add to Home Screen. It opens like an app and sends you notifications.

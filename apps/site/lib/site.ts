@@ -8,5 +8,11 @@ export const SITE = {
     "An AI helper with its own computer in the cloud. Text it from the chat app you already use, and it signs in to your sites, gets the errand done and asks before it pays for anything.",
 } as const;
 
-export const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "https://app.heygofer.app";
+const appOrigin = process.env.NEXT_PUBLIC_APP_URL;
+
+export const LAUNCHED = appOrigin !== undefined;
+
+export const APP_URL = appOrigin ?? `mailto:${SITE.supportEmail}?subject=${encodeURIComponent("Join the HeyGofer waitlist")}`;
+
+export const START = LAUNCHED ? "Get your gofer" : "Join the waitlist";
 export const RAILWAY_DEPLOY = "https://railway.com/deploy/YXemcf";

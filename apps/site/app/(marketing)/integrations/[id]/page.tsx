@@ -8,7 +8,7 @@ import { AppTile } from "@/components/integrations/app-tile";
 import { ConnectSteps } from "@/components/integrations/connect-steps";
 import { JobCard } from "@/components/jobs/job-card";
 import { findIntegration, INTEGRATIONS, integrationParams, integrationSeo, jobsUsing } from "@/content/integrations";
-import { APP_URL } from "@/lib/site";
+import { APP_URL, LAUNCHED, START } from "@/lib/site";
 import { pageMetadata } from "@/seo/metadata";
 
 type Params = { params: Promise<{ id: string }> };
@@ -62,7 +62,7 @@ export default async function IntegrationPage({ params }: Params) {
                 href={APP_URL}
                 className={`sticker-edge inline-flex min-h-12 items-center rounded-full bg-marker px-6 text-[17px] font-semibold text-ink transition-[rotate] duration-200 hover:-rotate-2 ${focusRing}`}
               >
-                Connect {app.name}
+                {LAUNCHED ? `Connect ${app.name}` : START}
               </a>
               <a href="/integrations" className={`inline-flex min-h-12 items-center rounded-full px-4 text-[16px] font-medium text-ink-soft hover:text-ink ${focusRing}`}>
                 All integrations

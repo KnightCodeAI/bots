@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { BOTS, Face, type SiteBot } from "@/components/brand/bots";
 import { Wordmark } from "@/components/brand/wordmark";
 import { COMPETITORS, vsPath } from "@/content/compare/registry";
-import { APP_URL, SITE } from "@/lib/site";
+import { APP_URL, LAUNCHED, SITE } from "@/lib/site";
 
 const LETTERS: { letter: string; bot?: SiteBot; top: number }[] = [
   { letter: "g", bot: BOTS.social, top: 0.42 },
@@ -58,7 +58,7 @@ export function Footer() {
       links: [
         ["About", "/about"],
         ["Contact", "/contact"],
-        ["Sign in", APP_URL],
+        ...(LAUNCHED ? [["Sign in", APP_URL] as const] : []),
       ],
     },
     {
