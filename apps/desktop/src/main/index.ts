@@ -18,6 +18,7 @@ import { HOST_CHANNEL } from "../shared/host-protocol.ts";
 import { BOTS_ORIGIN, DesktopBots, isBotsSignInLink } from "./desktop-bots.ts";
 import { handleHost } from "./host.ts";
 import { electronScreen } from "./screen/electron.ts";
+import { squirrelEvent } from "./squirrel.ts";
 
 const ORIGIN = "app://desktop";
 const LINK_SCHEME = "knightcode-bots";
@@ -41,13 +42,14 @@ protocol.registerSchemesAsPrivileged([
 
 if (process.env.BOTS_DESKTOP_USER_DATA) app.setPath("userData", resolve(process.env.BOTS_DESKTOP_USER_DATA));
 
-if (!app.requestSingleInstanceLock()) app.quit();
+const installing = squirrelEvent(LINK_SCHEME);
+if (!installing && !app.requestSingleInstanceLock()) app.quit();
 
 // The browser's sign-in link opens this app. In development the app runs as `electron <dir>`, so the link names both.
-if (process.defaultApp && process.argv[1]) {
-	app.setAsDefaultProtocolClient(LINK_SCHEME, process.execPath, [resolve(process.argv[1])]);
-} else {
-	app.setAsDefaultProtocolClient(LINK_SCHEME);
+if (!installing) {
+	if (process.defaultApp && process.argv[1])
+		app.setAsDefaultProtocolClient(LINK_SCHEME, process.execPath, [resolve(process.argv[1])]);
+	else app.setAsDefaultProtocolClient(LINK_SCHEME);
 }
 
 let window: BrowserWindow | undefined;
@@ -215,6 +217,7 @@ ipcMain.handle(HOST_CHANNEL, (event, method: unknown, params: unknown) => {
 });
 
 app.whenReady().then(() => {
+	if (installing) return;
 	protocol.handle("app", serveRenderer);
 	buildMenu();
 	createWindow();
