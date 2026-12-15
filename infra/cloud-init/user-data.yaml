@@ -1,0 +1,19 @@
+#cloud-config
+# HeyGofer on a new Ubuntu 24.04 server with no SSH: paste this file as the server's "user data" (DigitalOcean, Vultr,
+# Hetzner, Linode, Hostinger and others take it when creating a server), after setting DOMAIN and OWNER below. Point
+# DOMAIN and sandbox-DOMAIN at the server's address. /var/log/cloud-init-output.log shows progress; HeyGofer lands in
+# /opt/heygofer, and running /root/heygofer-setup.sh again with new options changes it. infra/README.md has the rest.
+package_update: true
+packages:
+  - docker.io
+  - docker-compose-v2
+  - caddy
+  - curl
+runcmd:
+  - - sh
+    - -c
+    - |
+      DOMAIN=""                 # such as bots.example.com; empty serves only 127.0.0.1:8080 on the server
+      OWNER="you@example.com"   # the email address that signs in
+      curl -fsSL --connect-timeout 20 --retry 3 https://raw.githubusercontent.com/KnightCodeAI/heygofer/main/infra/setup-server.sh -o /root/heygofer-setup.sh
+      sh /root/heygofer-setup.sh --domain "$DOMAIN" --owner "$OWNER"

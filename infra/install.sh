@@ -51,7 +51,7 @@ else
 	case "$tag" in *:*) tag=${tag##*:} ;; *) tag=latest ;; esac
 	case "$tag" in
 	latest)
-		ref=$(curl -fsSL "https://api.github.com/repos/$repository/releases/latest" 2>/dev/null |
+		ref=$(curl -fsSL --connect-timeout 20 --max-time 60 "https://api.github.com/repos/$repository/releases/latest" 2>/dev/null |
 			sed -n 's/^ *"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1)
 		[ -n "$ref" ] || { ref=main; echo "No release is published yet; using the files on main."; }
 		;;
@@ -60,7 +60,7 @@ else
 	esac
 	raw=${BOTS_RAW_URL:-https://raw.githubusercontent.com/$repository/$ref/infra}
 	for file in install.sh computer-firewall.sh compose/docker-compose.yml compose/.env.example; do
-		curl -fsSL "$raw/$file" -o "$here/$file.tmp" || { echo "Could not download $raw/$file" >&2; exit 1; }
+		curl -fsSL --connect-timeout 20 --max-time 300 --retry 3 "$raw/$file" -o "$here/$file.tmp" || { echo "Could not download $raw/$file" >&2; exit 1; }
 		mv "$here/$file.tmp" "$here/$file"
 	done
 	echo "Fetched the compose files of $ref into $here."
