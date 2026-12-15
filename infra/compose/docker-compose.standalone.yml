@@ -1,0 +1,206 @@
+# HeyGofer as one Compose file for server panels that deploy from a URL (Coolify, Dokploy, Hostinger's Docker Manager
+# and similar): no installer and no .env. On first start the `secrets` service writes every secret install.sh would
+# into the `secrets` volume; later starts reuse them. A variable set in the panel wins over the generated value, so set
+# one before the first start or never: a changed database password or ENCRYPTION_KEY breaks an existing install.
+# Set APP_ORIGIN (the https:// address people open) and OWNER_EMAIL; infra/README.md, "From a server panel", has the rest.
+name: heygofer
+
+x-secrets: &secrets
+  volumes: [secrets:/run/heygofer:ro]
+
+x-bots: &bots
+  image: ${BOTS_IMAGE:-ghcr.io/knightcodeai/bots:latest}
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  entrypoint: ["sh", "-c", ". /run/heygofer/secrets.sh && exec \"$$@\"", "--"]
+  volumes: [secrets:/run/heygofer:ro]
+  environment: &bots-env
+    DATABASE_URL: ${DATABASE_URL:-}
+    BOTS_DB_RUNTIME_USER: ${BOTS_DB_RUNTIME_USER:-bots_runtime}
+    BOTS_DB_RUNTIME_PASSWORD: ${BOTS_DB_RUNTIME_PASSWORD:-}
+    SESSION_SECRET: ${SESSION_SECRET:-}
+    ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+    APP_ORIGIN: ${APP_ORIGIN:-http://localhost:8080}
+    DESKTOP_ORIGIN: ${DESKTOP_ORIGIN:-}
+    SIGNUPS: ${SIGNUPS:-closed}
+    OWNER_EMAIL: ${OWNER_EMAIL:-}
+    S3_ENDPOINT: ${S3_ENDPOINT:-http://storage:8333}
+    S3_REGION: ${S3_REGION:-us-east-1}
+    S3_BUCKET: ${S3_BUCKET:-bots-files}
+    S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-bots}
+    S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+    S3_PATH_STYLE: ${S3_PATH_STYLE:-true}
+    S3_PREFIX: ${S3_PREFIX:-}
+    GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+    GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+    GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+    GITHUB_APP_ID: ${GITHUB_APP_ID:-}
+    GITHUB_APP_PRIVATE_KEY: ${GITHUB_APP_PRIVATE_KEY:-}
+    GITHUB_APP_WEBHOOK_SECRET: ${GITHUB_APP_WEBHOOK_SECRET:-}
+    COMPOSIO_API_KEY: ${COMPOSIO_API_KEY:-}
+    COMPOSIO_WEBHOOK_SECRET: ${COMPOSIO_WEBHOOK_SECRET:-}
+    SANDBOX_ORIGIN: ${SANDBOX_ORIGIN:-}
+    PANEL_ANCESTORS: ${PANEL_ANCESTORS:-}
+    TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+    TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
+    SLACK_CLIENT_ID: ${SLACK_CLIENT_ID:-}
+    SLACK_CLIENT_SECRET: ${SLACK_CLIENT_SECRET:-}
+    SLACK_SIGNING_SECRET: ${SLACK_SIGNING_SECRET:-}
+    DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN:-}
+    WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
+    WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+    WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
+    WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
+    TEAMS_APP_ID: ${TEAMS_APP_ID:-}
+    TEAMS_APP_PASSWORD: ${TEAMS_APP_PASSWORD:-}
+    TEAMS_TENANT_ID: ${TEAMS_TENANT_ID:-}
+    GOOGLE_CHAT_AUDIENCE: ${GOOGLE_CHAT_AUDIENCE:-}
+    GOOGLE_CHAT_SERVICE_ACCOUNT: ${GOOGLE_CHAT_SERVICE_ACCOUNT:-}
+    GOOGLE_CHAT_PROJECT_NUMBER: ${GOOGLE_CHAT_PROJECT_NUMBER:-}
+    EXA_API_KEY: ${EXA_API_KEY:-}
+    DB_POOL_MAX: ${DB_POOL_MAX:-}
+    WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-}
+    MAIL_PROVIDER: ${MAIL_PROVIDER:-cloudflare}
+    MAIL_DOMAIN: ${MAIL_DOMAIN:-bots.knightcode.dev}
+    CLOUDFLARE_ACCOUNT_ID: ${CLOUDFLARE_ACCOUNT_ID:-}
+    CLOUDFLARE_EMAIL_API_TOKEN: ${CLOUDFLARE_EMAIL_API_TOKEN:-}
+    INBOUND_MAIL_SECRET: ${INBOUND_MAIL_SECRET:-}
+    STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+    STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+    STRIPE_PLAN_PRICE: ${STRIPE_PLAN_PRICE:-}
+    STRIPE_TOPUP_PRODUCT: ${STRIPE_TOPUP_PRODUCT:-}
+    VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+    VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+    VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+    COMPUTER_PROVIDER: ${COMPUTER_PROVIDER:-}
+    E2B_API_KEY: ${E2B_API_KEY:-}
+    E2B_TEMPLATE: ${E2B_TEMPLATE:-}
+    COMPUTER_SUPERVISOR_URL: ${COMPUTER_SUPERVISOR_URL:-http://supervisor:8090}
+    COMPUTER_SUPERVISOR_TOKEN: ${COMPUTER_SUPERVISOR_TOKEN:-}
+
+
+services:
+  secrets:
+    image: ${BOTS_IMAGE:-ghcr.io/knightcodeai/bots:latest}
+    restart: "no"
+    user: root
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    command: ["node", "-e", "const fs=require('fs'),c=require('crypto'),p='/run/heygofer/secrets.sh',D='$$',Q=String.fromCharCode(34),N=String.fromCharCode(10);if(fs.existsSync(p)){console.log('Keeping the generated secrets.');process.exit(0)}const h=(n)=>c.randomBytes(n).toString('hex');const v={BOTS_DB_OWNER_PASSWORD:h(24),BOTS_DB_RUNTIME_PASSWORD:h(24),SESSION_SECRET:h(32),ENCRYPTION_KEY:c.randomBytes(32).toString('base64'),S3_SECRET_ACCESS_KEY:h(24),COMPUTER_SUPERVISOR_TOKEN:h(24),INBOUND_MAIL_SECRET:h(32)};const line=(k,d)=>'export '+k+'='+Q+D+'{'+k+':-'+d+'}'+Q+N;let s='';for(const k in v)s+=line(k,v[k]);s+=line('DATABASE_URL','postgres://'+D+'{BOTS_DB_RUNTIME_USER:-bots_runtime}:'+D+'{BOTS_DB_RUNTIME_PASSWORD}@postgres:5432/bots');s+=line('DATABASE_MIGRATION_URL','postgres://'+D+'{BOTS_DB_OWNER_USER:-bots_owner}:'+D+'{BOTS_DB_OWNER_PASSWORD}@postgres:5432/bots');s+=line('SUPERVISOR_TOKEN',D+'COMPUTER_SUPERVISOR_TOKEN');fs.writeFileSync(p+'.tmp',s,{mode:0o644});fs.renameSync(p+'.tmp',p);console.log('Wrote the secrets. Back up the secrets volume with the database: its ENCRYPTION_KEY unlocks every stored secret.')"]
+    volumes: [secrets:/run/heygofer]
+
+  postgres:
+    <<: *secrets
+    image: postgres:17@sha256:b60e90042aa6b8dbecd58e224b3e36114dbf8ad754465264c2476ad58a86e45c
+    restart: unless-stopped
+    entrypoint: ["sh", "-c", ". /run/heygofer/secrets.sh && POSTGRES_PASSWORD=\"$$BOTS_DB_OWNER_PASSWORD\" exec docker-entrypoint.sh postgres"]
+    environment:
+      POSTGRES_DB: bots
+      POSTGRES_USER: ${BOTS_DB_OWNER_USER:-bots_owner}
+      BOTS_DB_OWNER_PASSWORD: ${BOTS_DB_OWNER_PASSWORD:-}
+    volumes: [postgres-data:/var/lib/postgresql/data, secrets:/run/heygofer:ro]
+    depends_on:
+      secrets: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d bots"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  storage:
+    image: chrislusf/seaweedfs:4.54@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15
+    restart: unless-stopped
+    entrypoint: ["sh", "-c", ". /run/heygofer/secrets.sh && AWS_SECRET_ACCESS_KEY=\"$$S3_SECRET_ACCESS_KEY\" exec /entrypoint.sh mini -dir=/data -bucket=\"$${S3_BUCKET:-bots-files}\""]
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-bots}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      S3_BUCKET: ${S3_BUCKET:-bots-files}
+    volumes: [storage-data:/data, secrets:/run/heygofer:ro]
+    depends_on:
+      secrets: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8333/healthz || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  migrate:
+    <<: *bots
+    restart: "no"
+    command: ["node", "infra/dist/migrate.js"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-}
+      DATABASE_MIGRATION_URL: ${DATABASE_MIGRATION_URL:-}
+      BOTS_DB_RUNTIME_USER: ${BOTS_DB_RUNTIME_USER:-bots_runtime}
+      BOTS_DB_RUNTIME_PASSWORD: ${BOTS_DB_RUNTIME_PASSWORD:-}
+      BOTS_DB_OWNER_USER: ${BOTS_DB_OWNER_USER:-bots_owner}
+      BOTS_DB_OWNER_PASSWORD: ${BOTS_DB_OWNER_PASSWORD:-}
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *bots
+    command: ["node", "apps/api/dist/main.js"]
+    environment:
+      <<: *bots-env
+      PORT: "8080"
+      BOTS_WEB_ROOT: /app/apps/web/dist
+    stop_grace_period: 60s
+    ports: ["${BOTS_API_BIND:-127.0.0.1}:${BOTS_API_PORT:-8080}:8080"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      storage: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/readyz').then((r)=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  worker:
+    <<: *bots
+    command: ["node", "apps/worker/dist/main.js"]
+    environment:
+      <<: *bots-env
+      WORKER_HEALTH_PORT: "8081"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      storage: { condition: service_healthy }
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8081/healthz').then((r)=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  supervisor:
+    <<: *bots
+    profiles: [docker-computers]
+    command: ["node", "infra/dist/supervisor.js"]
+    user: root
+    environment:
+      COMPUTER_SUPERVISOR_TOKEN: ${COMPUTER_SUPERVISOR_TOKEN:-}
+      BOTS_COMPUTER_IMAGE: ${BOTS_COMPUTER_IMAGE:-ghcr.io/knightcodeai/bots-computer:latest}
+      BOTS_COMPUTER_CPUS: ${BOTS_COMPUTER_CPUS:-}
+      BOTS_COMPUTER_MEMORY_MB: ${BOTS_COMPUTER_MEMORY_MB:-}
+    volumes: [/var/run/docker.sock:/var/run/docker.sock, secrets:/run/heygofer:ro]
+    depends_on:
+      secrets: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8090/health').then((r)=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 5s
+
+volumes:
+  secrets:
+  postgres-data:
+  storage-data:
