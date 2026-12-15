@@ -19,7 +19,11 @@ export default function ChangelogPage() {
           <a href={`${SITE.github}/pulls?q=is%3Apr+is%3Amerged`} className="font-medium text-ink underline decoration-1 underline-offset-[0.2em] hover:decoration-2">
             open source repository
           </a>
-          .
+          . Running your own server? The{" "}
+          <a href={`${SITE.github}/blob/main/CHANGELOG.md`} className="font-medium text-ink underline decoration-1 underline-offset-[0.2em] hover:decoration-2">
+            release notes
+          </a>{" "}
+          have the upgrade steps.
         </>
       }
     >
