@@ -1,0 +1,31 @@
+# Changelog
+
+What each release changed, for the people who run it. Releases are tagged `v<version>` on GitHub and published as
+`ghcr.io/knightcodeai/bots:v<version>`; `docs/DEPLOYING.md` says how one is made. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+The first release, 1.0.0.
+
+### Added
+
+- Bots with their own chat, memory, files, skills and a computer with a browser, from a blank start, a template or an
+  assistant you import.
+- Group chats of 2 to 10 bots with a lead.
+- Routines on a schedule, an email, a webhook or an app event, with a standing grant of what each may do on its own.
+- Approvals: Never ask, Auto (a reviewer model) or Ask, with Always allow, Always ask and Block lists.
+- Connected apps: the makers' MCP servers, a catalog of other apps, and your own MCP servers, OpenAPI and GraphQL APIs.
+- Chat apps: Telegram, Slack, Discord, WhatsApp, Microsoft Teams, Google Chat and iMessage, and an email address per bot.
+- Pages: documents and live dashboards bots build.
+- Nudges: bots prepare work from your apps and message you when something needs you.
+- The vault for API keys, logins (with two-step codes) and shell variables, which bots use without seeing them.
+- Voice: dictation, calls, and live calls with your own OpenAI key.
+- The desktop app: local models, bots on your own computer and screen, and home connection routing.
+- API keys, an MCP server at `/v1/mcp` and an HTTP API for other agents and scripts.
+- Self-hosting: one install command, every server setting in one `.env`, Docker or E2B computers, a Railway template.
+
+### Self-host upgrade notes
+
+- `latest` now follows releases; `edge` follows `main`. An install made before this release that should keep taking
+  every merge sets `BOTS_IMAGE=ghcr.io/knightcodeai/bots:edge` in its `.env`.

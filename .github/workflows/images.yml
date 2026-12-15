@@ -1,19 +1,24 @@
 name: images
 
+# Every merge to main publishes `<commit>` and `edge`. A release tag (v1.0.0) publishes `v1.0.0` and `latest`, the
+# tag installs and the Railway template follow; infra/README.md says how to pin one.
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   workflow_dispatch:
 
 concurrency:
-  group: images
-  cancel-in-progress: true
+  group: images-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' }}
 
 permissions: {}
 
 env:
   SERVER: ghcr.io/knightcodeai/bots
   COMPUTER: ghcr.io/knightcodeai/bots-computer
+  VERSION: ${{ github.ref_type == 'tag' && github.ref_name || github.sha }}
+  CHANNEL: ${{ github.ref_type == 'tag' && 'latest' || 'edge' }}
 
 jobs:
   server:
@@ -40,8 +45,8 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: |
           echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
-          docker build -f infra/Dockerfile -t "$SERVER:$GITHUB_SHA-$ARCH" .
-          docker push "$SERVER:$GITHUB_SHA-$ARCH"
+          docker build -f infra/Dockerfile --build-arg "BOTS_VERSION=$VERSION" -t "$SERVER:$VERSION-$ARCH" .
+          docker push "$SERVER:$VERSION-$ARCH"
 
   server-tags:
     needs: server
@@ -55,8 +60,8 @@ jobs:
           ACTOR: ${{ github.actor }}
         run: |
           echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
-          docker buildx imagetools create -t "$SERVER:$GITHUB_SHA" -t "$SERVER:latest" \
-            "$SERVER:$GITHUB_SHA-amd64" "$SERVER:$GITHUB_SHA-arm64"
+          docker buildx imagetools create -t "$SERVER:$VERSION" -t "$SERVER:$CHANNEL" \
+            "$SERVER:$VERSION-amd64" "$SERVER:$VERSION-arm64"
 
   computer:
     runs-on: ubuntu-latest
@@ -76,5 +81,5 @@ jobs:
           ACTOR: ${{ github.actor }}
         run: |
           echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
-          docker build -f apps/computer/Dockerfile -t "$COMPUTER:$GITHUB_SHA" -t "$COMPUTER:latest" .
+          docker build -f apps/computer/Dockerfile -t "$COMPUTER:$VERSION" -t "$COMPUTER:$CHANNEL" .
           docker push --all-tags "$COMPUTER"

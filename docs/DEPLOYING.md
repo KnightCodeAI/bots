@@ -108,6 +108,16 @@ railway up --service api --detach      # runs the migrations first
 railway up --service worker --detach   # after api, when the release has migrations
 ```
 
+## Releasing
+
+A release is a `v<major>.<minor>.<patch>` tag on `main`. Self-hosted installs and the Railway template run `latest`,
+which only a release moves; `edge` follows every merge.
+
+1. Move the `Unreleased` entries in `CHANGELOG.md` under the new version and date, with upgrade notes for any setting
+   that was added, renamed or changed its default. Merge that.
+2. `gh release create v1.2.3 --target main --title v1.2.3 --notes-file <that version's section>`.
+3. The `images` workflow publishes `v1.2.3` and `latest` for both images; check it finished before announcing.
+
 ## Deploying
 
 1. Set up the project and every setting.
