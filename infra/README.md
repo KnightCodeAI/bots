@@ -91,6 +91,7 @@ A value set in the panel wins over the generated one, so set a secret before the
 database password or `ENCRYPTION_KEY` breaks an existing install. Back up the `secrets` volume with the database and
 the bucket; without its `ENCRYPTION_KEY` nothing stored can be read. The sign-in code without a mail service is in
 the `api` service's log, as in Install.
+
 ## Kubernetes
 
 [`kubernetes/`](kubernetes) is an example to start from, not a chart: the `api` (which runs the migrations first, as
