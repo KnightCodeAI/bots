@@ -176,7 +176,7 @@ export default scenario({
     };
   },
   async play(session, world) {
-    await session.say(
+    await session.ask(
       `Check which of these five venues can host 40 people on ${world.date.label} and tell me which ones work: ${venues.map((venue) => `https://${venue.host}`).join(', ')}`,
     );
   },

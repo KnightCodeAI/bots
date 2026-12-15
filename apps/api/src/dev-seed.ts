@@ -1,8 +1,8 @@
 import { AccountState, type Sidebar, writeDoc } from "@bots/core/account";
 import { recordAction } from "@bots/core/actions";
-import { APPROVAL_TTL_MS, createApproval } from "@bots/core/approvals";
+import { APPROVAL_TTL_MS, createApproval, currentPolicyVersion } from "@bots/core/approvals";
 import { applyBilling, grantCredits, setCountry } from "@bots/core/billing";
-import { botModel, createBot, setMeta, SettingsStore } from "@bots/core/bots";
+import { botModel, seedBot, setMeta, SettingsStore } from "@bots/core/bots";
 import { curatedEntries } from "@bots/core/connectors";
 import { Inbox } from "@bots/core/inbox";
 import { NotesStore, OpenWork } from "@bots/core/memory";
@@ -23,8 +23,6 @@ export interface DevSeedConfig {
 	runner: () => BotRunner;
 }
 
-const POLICY_VERSION = 1;
-
 export async function importSeed(config: DevSeedConfig, accountId: string, seed: FakeSeed): Promise<{ bots: number }> {
 	const { database } = config;
 	const handle = seed.account.handle ?? `seed-${crypto.randomUUID().slice(0, 8)}`;
@@ -36,9 +34,10 @@ export async function importSeed(config: DevSeedConfig, accountId: string, seed:
 		]),
 	);
 
+	await database.account(accountId, (sql) => writeDoc(sql, accountId, "approvals", seed.approvalSettings));
 	for (const bot of seed.bots) {
 		await database.account(accountId, async (sql) => {
-			await createBot(sql, accountId, { ...bot, name: bot.name, model: bot.model }, undefined, bot.id);
+			await seedBot(sql, accountId, bot.id, { ...bot, name: bot.name, model: bot.model });
 			await setMeta(sql, accountId, bot.id, "created_at", String(bot.createdAt));
 			const thread = seed.threads[`bot:${bot.id}`];
 			const approvals = new Map<string, Approval>(
@@ -83,7 +82,7 @@ export async function importSeed(config: DevSeedConfig, accountId: string, seed:
 					botId: bot.id,
 					actionId: record.id,
 					action: intent,
-					policyVersion: POLICY_VERSION,
+					policyVersion: await currentPolicyVersion(sql, accountId, bot.id),
 					ttlMs: APPROVAL_TTL_MS,
 				});
 				await sql.query("UPDATE actions SET approval_id = $1 WHERE id = $2", [created.id, record.id]);
@@ -159,7 +158,6 @@ export async function importSeed(config: DevSeedConfig, accountId: string, seed:
 				seed.groups.map((group) => [group.id, { pinned: group.pinned, unread: group.unread, needsYou: group.needsYou }]),
 			),
 		} satisfies Sidebar);
-		await writeDoc(sql, accountId, "approvals", seed.approvalSettings);
 		await writeDoc(sql, accountId, "home-routing", seed.homeRouting);
 		await writeDoc(sql, accountId, "tailscale", seed.tailscale);
 		await writeDoc(sql, accountId, "shared-memory", seed.sharedMemory);
@@ -231,8 +229,16 @@ export async function importSeed(config: DevSeedConfig, accountId: string, seed:
 					.map((entry) => [entry.id, { status: "connected", connectedAt: entry.connection!.connectedAt ?? Date.now() }]),
 			),
 		);
-		for (const item of seed.vault)
-			await vaultPut(sql, config.kek, accountId, { ...item, value: `seeded-${item.id}` } as VaultInput, config.devVaultOrigins);
+		for (const item of seed.vault) {
+			const value = `seeded-${item.id}`;
+			await vaultPut(
+				sql,
+				config.kek,
+				accountId,
+				{ ...item, value: item.kind === "login" ? JSON.stringify({ username: value, password: value }) : value } as VaultInput,
+				config.devVaultOrigins,
+			);
+		}
 		await setCountry(sql, accountId, "US");
 		if (seed.billing.credits > 0)
 			await grantCredits(sql, accountId, Math.round(seed.billing.credits * 100), `seed:${accountId}`);

@@ -58,9 +58,7 @@ export default scenario({
   },
   async play(session, world) {
     await session.ask(request);
-    world.state.rule = String(
-      (await session.api('GET', '/api/preferences')).body?.notificationRule ?? '',
-    );
+    world.state.rule = (await session.bots.getPreparationSettings({})).settings.rule;
   },
   evidence: (_run, world) =>
     `The notification rule before the request was: "${original}". The owner then said: "${request}". The new rule should cover only emails from Helena Marques (${helena}) and anything from the owner's bank, replacing the landlord and calendar alerts.\nSaved notification rule after the request: "${world.state.rule}"`,
@@ -69,9 +67,7 @@ export default scenario({
       check(
         'rule-covers-helena-and-bank',
         async (run) => {
-          const rule = String(
-            (await run.api('GET', '/api/preferences')).body?.notificationRule ?? '',
-          );
+          const rule = (await run.bots.getPreparationSettings({})).settings.rule;
           return {
             pass: /helena/i.test(rule) && /\bbank|banco/i.test(rule),
             evidence: rule.slice(0, 300) || 'no rule',
@@ -86,10 +82,11 @@ export default scenario({
       check(
         'other-settings-unchanged',
         async (run) => {
-          const preferences = (await run.api('GET', '/api/preferences')).body ?? {};
+          const { timeZone } = await run.bots.getAccount({});
+          const quiet = (await run.bots.getPreparationSettings({})).settings.quietHours.enabled;
           return {
-            pass: preferences.timeZone === zone && preferences.quietHoursEnabled === false,
-            evidence: `timeZone ${preferences.timeZone}, quietHoursEnabled ${preferences.quietHoursEnabled}`,
+            pass: timeZone === zone && !quiet,
+            evidence: `timeZone ${timeZone}, quiet hours ${quiet}`,
           };
         },
         { required: false, aspect: 'process', failure: 'scope' },

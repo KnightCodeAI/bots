@@ -6,6 +6,7 @@ import type { Bot, Entry } from "@bots/protocol";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, type Browser, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";
+import type { FakeScript } from "./support/fake-model-server.ts";
 
 describe.skipIf(!testServerUrl)("tab recording", () => {
 	let harness: ApiHarness;
@@ -30,7 +31,7 @@ describe.skipIf(!testServerUrl)("tab recording", () => {
 	});
 
 	const models = () => harness.models.url.replace(/\/v1$/, "");
-	const script = (body: unknown) => fetch(`${models()}/__script`, { method: "POST", body: JSON.stringify(body) });
+	const script = (body: FakeScript) => harness.models.script(body);
 	const results = async (bot: string) =>
 		((await (await fetch(`${models()}/__requests`)).json()) as { requests: { bot?: string; tool?: string }[] }).requests
 			.filter((request) => request.bot === bot && request.tool)
@@ -59,7 +60,7 @@ describe.skipIf(!testServerUrl)("tab recording", () => {
 					{ tool: "browser_navigate", args: { url: "https://shop.example/" } },
 					{ tool: "tool_search", args: { query: "browser_page record" } },
 					{ tool: "browser_page", args: { action: "record" } },
-					{ delay: 1_500, tool: "browser_act", args: { ref: "page", do: "scroll", text: "down" } },
+					{ delayMs: 1_500, tool: "browser_act", args: { ref: "page", do: "scroll", text: "down" } },
 					{ tool: "browser_page", args: { action: "stop_recording" } },
 					"Here's the video of how it's done.",
 				],
@@ -85,7 +86,7 @@ describe.skipIf(!testServerUrl)("tab recording", () => {
 					{ tool: "browser_page", args: { action: "record" } },
 					"Done looking.",
 					{ tool: "browser_page", args: { action: "record" } },
-					{ delay: 4_000, text: "Still going." },
+					{ delayMs: 4_000, text: "Still going." },
 				],
 			},
 		});

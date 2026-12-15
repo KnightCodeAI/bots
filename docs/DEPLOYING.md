@@ -90,8 +90,10 @@ These need a person, an account owner's decision or a contract, and are not done
   the mail domain its own zone, deploy the forwarding Worker and add the catch-all rule.
 - Register the GitHub OAuth app and the GitHub App, the Google OAuth client (with app verification for sensitive
   scopes), the Slack app and the Telegram bot, and set their settings.
-- Open the Composio account and confirm its current pricing and the v3 API shapes the Composio provider uses,
-  including how a toolkit's auth config is chosen.
+- Open the Composio account and confirm its current pricing and how a toolkit's auth config is chosen. The v3 API
+  shapes the Composio provider reads are compared with the test emulator daily by the `Composio contract` workflow,
+  which needs the `COMPOSIO_TEST_API_KEY` repository secret (a key of a Composio test project) and files an issue
+  when they differ.
 - Create the Stripe plan price and top-up product.
 - Accept the providers' terms and enter any payment details; automation never does.
 

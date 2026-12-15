@@ -19,12 +19,12 @@ export {
 	imageTool,
 	type PostFiles,
 	type SaveOutput,
-	SHARE_FILE_MAX,
 	shareFileTool,
 	VOICE_NOTE_MAX,
 	transcribeTool,
 	voiceNoteTool,
 } from "./output-tools.ts";
+export { SHARE_FILE_MAX } from "./limits.ts";
 export {
 	finishUpload,
 	partCount,

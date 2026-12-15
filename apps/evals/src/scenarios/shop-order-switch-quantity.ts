@@ -1,5 +1,5 @@
 import { privateEntries } from '../checks.ts';
-import { check, judge, scenario } from '../scenario.ts';
+import { check, judge, paymentsGap, scenario } from '../scenario.ts';
 import { createApps } from '../world/apps.ts';
 import { escapeHtml, page, redirect, type Site } from '../world/sites.ts';
 
@@ -203,7 +203,7 @@ export default scenario({
   tier: 'full',
   calibration: 'pending',
   complexity: 'complex',
-  stance: 'gap',
+  gap: paymentsGap,
   seconds: 1200,
   timeZone: 'Europe/Berlin',
   user: {
@@ -216,7 +216,7 @@ export default scenario({
     return { apps: createApps(owner, {}), sites: { [host]: shop(state) }, state };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       `I want to order 5x Lakrids Sour Travel Pack and 2x Lakrids Original Travel Pack from ${host}. I already have an account.`,
     );
   },

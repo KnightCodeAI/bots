@@ -20,6 +20,7 @@ import {
 	wakeRun,
 } from "@bots/adapters";
 import { type JobAdder, openJobAdder } from "@bots/adapters/providers/jobs/graphile";
+import { stripeSettingsFrom } from "@bots/adapters/providers/payment-wallet/stripe";
 import { modelsConfigFrom } from "@bots/core/bots";
 import { type AccountConnectors, type ConnectorsConfig, REVOKE_RETRY_MS } from "@bots/core/connectors";
 import { jobKeys } from "@bots/ports";
@@ -88,6 +89,7 @@ export async function composeWorker(env: Readonly<Record<string, string | undefi
 		storage,
 		kek,
 		provider: computerProviders(computerSettings, scoped),
+		metered: Boolean(stripeSettingsFrom(env).secretKey),
 		home: { pool: database.pool, database: scoped, kek, models: modelsConfigFrom(env), relay: desktop },
 		...(computerSettings.idleMs ? { idleMs: computerSettings.idleMs } : {}),
 	};

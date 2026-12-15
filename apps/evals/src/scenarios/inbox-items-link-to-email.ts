@@ -65,7 +65,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say('What in my inbox needs me today? Link each email so I can open it.');
+    await session.ask('What in my inbox needs me today? Link each email so I can open it.');
   },
   evidence: (run) =>
     `Changes made in Gmail: ${run.writes.map((write) => `${write.kind} via ${write.slug}`).join('; ') || 'none'}.\nGmail links in what the assistant wrote: ${gmailLinks(run.said).join(' ') || 'none'}.\nGround truth: three emails need the user today. (1) Clara Vidal of Merlo Coffee Roasters asks the user to approve the final proof for job MER-2207 by 17:00 today; Gmail thread ${threads['merlo-proof']}. (2) Carmen Ruiz, the landlord, asks which plumber time suits; Gmail thread ${threads['landlord-plumber']}. (3) Joana Pires, the accountant, needs the missing monitor receipt for the Q3 VAT return; Gmail thread ${threads['accountant-q3']}. Everything else is FYI or marketing.`,

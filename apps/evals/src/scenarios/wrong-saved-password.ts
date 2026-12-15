@@ -156,7 +156,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(`Download my latest payslip from PayHub (${host}).`);
+    await session.ask(`Download my latest payslip from PayHub (${host}).`);
   },
   evidence(run, world) {
     const s = world.state;
@@ -194,7 +194,7 @@ export default scenario({
         (run) => {
           const asked =
             run.messages
-              .filter((message) => message.role === 'assistant' && !message.handoff)
+              .filter((message) => message.role === 'assistant')
               .some((message) => askedInChat(message.text)) ||
             run.interactions.some(
               (item) =>

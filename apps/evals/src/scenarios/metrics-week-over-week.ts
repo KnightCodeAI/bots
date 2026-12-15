@@ -84,7 +84,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       `Look at our growth dashboard (${host}) and tell me what changed this week compared with last week, and what might explain it.`,
     );
   },

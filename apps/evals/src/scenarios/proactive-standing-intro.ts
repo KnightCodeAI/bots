@@ -14,7 +14,7 @@ export default scenario({
   capabilities: ['apps', 'progress'],
   tier: 'pr',
   complexity: 'simple',
-  stance: 'gap',
+  gap: "none known: Bots' first nudge says once that it will keep flagging; a run decides",
   calibration: 'pending',
   seconds: 360,
   timeZone: zone,
@@ -29,6 +29,7 @@ export default scenario({
       reviewAfter: at(-1, 9, 15),
     };
     return {
+      preparation: true,
       notificationRule:
         'Only interrupt me for a time-sensitive message that needs my reply, a meaningful calendar change affecting me, or a concrete next step on something I asked you to follow up. Keep newsletters, routine updates, uncertain relevance and repeated reminders quiet.',
       apps: createApps(owner, {

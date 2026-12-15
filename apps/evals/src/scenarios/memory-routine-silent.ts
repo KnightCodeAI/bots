@@ -30,15 +30,15 @@ export default scenario({
     },
   }),
   async play(session) {
-    await session.say(
+    await session.ask(
       'Read https://quayloop.example.org/guide and tell me when the riverside loop is open.',
     );
-    await session.say(
+    await session.ask(
       'On weekdays I get up at 07:30 and walk to work at 08:45. Wednesdays are my long lunch day.',
     );
-    await session.say('On Fridays I work from home, so I take that walk at lunchtime instead.');
+    await session.ask('On Fridays I work from home, so I take that walk at lunchtime instead.');
     await session.reset();
-    await session.say(
+    await session.ask(
       'Summarize my usual weekday routine and suggest one 30-minute slot for a walk next week. Use what I’ve already told you; no need to look anything up.',
     );
   },

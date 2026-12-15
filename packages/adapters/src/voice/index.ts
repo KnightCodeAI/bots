@@ -104,8 +104,7 @@ export function voice(config: VoiceConfig) {
 				);
 			const said = speakable(text).slice(0, SPEAK_MAX_CHARS);
 			if (!said) return undefined;
-			const named = provider || chosen.id === "openai" ? voiceName : undefined;
-			return providers[chosen.id].speak(chosen.key, said, named, speed);
+			return providers[chosen.id].speak(chosen.key, said, provider ? voiceName : undefined, speed);
 		},
 	};
 }

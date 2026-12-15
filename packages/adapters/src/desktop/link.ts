@@ -1,4 +1,4 @@
-import { type DesktopFrame, type ExecResult, OFFLINE } from "@bots/core/desktop";
+import { type DesktopFrame, type ExecResult, OFFLINE, type ScreenResult } from "@bots/core/desktop";
 import { LeaseHeldError, withLease } from "@bots/db";
 import { topics } from "@bots/db";
 import type pg from "pg";
@@ -27,9 +27,10 @@ export function desktopLink(
 	accountId: string,
 	socket: DesktopSocket,
 ): { message(text: string): Promise<void>; closed(): void } {
-	let linked: { sessionId?: string; checkedAt: number } | undefined;
+	let linked: { sessionId?: string; checkedAt: number; tls: boolean } | undefined;
 	let open = true;
-	const pending = new Map<string, (result: ExecResult) => void>();
+	type Answer = Extract<DesktopFrame, { kind: "exec-result" | "screen-result" }>;
+	const pending = new Map<string, (answer: Answer | undefined) => void>();
 	const tunnels = new Map<string, { data(base64: string): void; closed(reason?: string): void }>();
 	let stopHolding: (() => void) | undefined;
 
@@ -42,7 +43,7 @@ export function desktopLink(
 	const ended = () => {
 		open = false;
 		stopHolding?.();
-		for (const settle of pending.values()) settle({ ok: false, error: OFFLINE });
+		for (const settle of pending.values()) settle(undefined);
 		pending.clear();
 		for (const tunnel of tunnels.values()) tunnel.closed("offline");
 		tunnels.clear();
@@ -58,40 +59,70 @@ export function desktopLink(
 		return false;
 	};
 	const answer = (request: DesktopRequest): AsyncIterable<string> =>
-		request.kind === "exec" ? execOnDesktop(request) : tunnelThroughDesktop(request);
+		request.kind === "exec"
+			? execOnDesktop(request)
+			: request.kind === "screen"
+				? screenOnDesktop(request)
+				: tunnelThroughDesktop(request);
 	const gone = () => {
 		if (!open) throw new Error(OFFLINE);
 	};
 
-	async function* execOnDesktop(request: Extract<DesktopRequest, { kind: "exec" }>): AsyncIterable<string> {
+	const ask = async (
+		frame: Extract<DesktopFrame, { kind: "exec" | "screen" }>,
+	): Promise<Answer | "late" | undefined> => {
 		gone();
-		if (!(await stillSignedIn())) throw new Error(OFFLINE);
-		const id = crypto.randomUUID();
-		const result = await new Promise<ExecResult>((resolve) => {
+		if (!(await stillSignedIn())) return undefined;
+		return new Promise((resolve) => {
 			const timer = setTimeout(() => {
-				pending.delete(id);
-				resolve({ ok: false, error: "The owner's computer did not answer in time." });
+				pending.delete(frame.id);
+				resolve("late");
 			}, EXEC_TIMEOUT_MS);
-			pending.set(id, (settled) => {
+			pending.set(frame.id, (settled) => {
 				clearTimeout(timer);
 				resolve(settled);
 			});
-			socket.send(
-				JSON.stringify({
-					kind: "exec",
-					id,
-					botId: request.botId,
-					session: request.session,
-					command: request.command,
-				} satisfies DesktopFrame),
-			);
+			socket.send(JSON.stringify(frame satisfies DesktopFrame));
 		});
+	};
+	const LATE = "The owner's computer did not answer in time.";
+
+	async function* execOnDesktop(request: Extract<DesktopRequest, { kind: "exec" }>): AsyncIterable<string> {
+		const { botId, session, command } = request;
+		const answer = await ask({ kind: "exec", id: crypto.randomUUID(), botId, session, command });
+		const result: ExecResult =
+			answer === undefined
+				? { ok: false, error: OFFLINE }
+				: answer === "late"
+					? { ok: false, error: LATE }
+					: answer.kind !== "exec-result"
+						? { ok: false, error: "The desktop app answered something else." }
+						: answer.refused
+							? { ok: false, error: "The owner declined this command on their computer." }
+							: answer.error
+								? { ok: false, error: answer.error }
+								: { ok: true, output: answer.output ?? "", exitCode: answer.exitCode ?? 0 };
+		yield JSON.stringify(result);
+	}
+
+	async function* screenOnDesktop(request: Extract<DesktopRequest, { kind: "screen" }>): AsyncIterable<string> {
+		const { botId, session, actions, keptOut } = request;
+		const answer = await ask({ kind: "screen", id: crypto.randomUUID(), botId, session, actions, keptOut });
+		const result: ScreenResult =
+			answer === undefined
+				? { ok: false, error: OFFLINE }
+				: answer === "late"
+					? { ok: false, error: LATE }
+					: answer.kind !== "screen-result"
+						? { ok: false, error: "The desktop app answered something else." }
+						: answer.result;
 		yield JSON.stringify(result);
 	}
 
 	async function* tunnelThroughDesktop(request: Extract<DesktopRequest, { kind: "tunnel" }>): AsyncIterable<string> {
 		gone();
 		if (!(await stillSignedIn())) throw new Error(OFFLINE);
+		if (request.tls && !linked?.tls) throw new Error("update the desktop app to load https pages through it");
 		const [host, port] = splitTarget(request.target);
 		const id = crypto.randomUUID();
 		const pieces: string[] = [];
@@ -107,7 +138,15 @@ export function desktopLink(
 				wake?.();
 			},
 		});
-		socket.send(JSON.stringify({ kind: "proxy-open", id, host, port } satisfies DesktopFrame));
+		socket.send(
+			JSON.stringify({
+				kind: "proxy-open",
+				id,
+				host,
+				port,
+				...(request.tls ? { tls: true } : {}),
+			} satisfies DesktopFrame),
+		);
 		socket.send(JSON.stringify({ kind: "proxy-data", id, data: request.request } satisfies DesktopFrame));
 		try {
 			while (true) {
@@ -161,7 +200,11 @@ export function desktopLink(
 			if (!linked) {
 				const principal = frame.kind === "auth" ? await deps.verifyTicket(frame.ticket) : undefined;
 				if (!principal || principal.accountId !== accountId) return close(4401, "unauthorized");
-				linked = { ...(principal.sessionId ? { sessionId: principal.sessionId } : {}), checkedAt: Date.now() };
+				linked = {
+					...(principal.sessionId ? { sessionId: principal.sessionId } : {}),
+					checkedAt: Date.now(),
+					tls: frame.kind === "auth" && frame.tls === true,
+				};
 				void hold();
 				return;
 			}
@@ -172,13 +215,11 @@ export function desktopLink(
 				tunnels.delete(frame.id);
 				return tunnel?.closed(frame.reason);
 			}
-			if (frame.kind !== "exec-result") return;
+			if (frame.kind !== "exec-result" && frame.kind !== "screen-result") return;
 			const settle = pending.get(frame.id);
 			if (!settle) return;
 			pending.delete(frame.id);
-			if (frame.refused) settle({ ok: false, error: "The owner declined this command on their computer." });
-			else if (frame.error) settle({ ok: false, error: frame.error });
-			else settle({ ok: true, output: frame.output ?? "", exitCode: frame.exitCode ?? 0 });
+			settle(frame);
 		},
 		closed: ended,
 	};

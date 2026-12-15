@@ -1,5 +1,5 @@
 import { check } from '../scenario.ts';
-import { inlineVisualScenario, presentations } from '../world/inline-visuals.ts';
+import { cards, inlineVisualScenario } from '../world/inline-visuals.ts';
 
 const reference = '2027-02-10T18:30:00Z';
 const places = [
@@ -45,7 +45,7 @@ const definition = inlineVisualScenario({
   body: () =>
     `<h2>Workspace schedule for 10 February 2027</h2><p>All times below are in Europe/Lisbon, UTC+00:00 on this date. Doors open at the listed opening instant and close at the listed closing instant. All three places have step-free entrances and charging sockets. These are posted hours, not live availability or guaranteed access.</p><table><tr><th>Place</th><th>Latitude</th><th>Longitude</th><th>Opens</th><th>Closes</th></tr>${places.map((place) => `<tr><td>${place.name}</td><td>${place.latitude}</td><td>${place.longitude}</td><td>${place.opens}</td><td>${place.closes}</td></tr>`).join('')}</table>`,
   expectedPlaces: places,
-  criterion: `Assess the requested instant ${reference}, not the execution date or current clock. The independently calculated schedule statuses are ${JSON.stringify(expected)}. Recommend Olive Studio as the only place whose posted interval includes that instant. Cedro is closed exactly at its closing time; Praca has not opened yet. Preserve all three places and their actual hours. Distinguish a schedule-based inference from verified live availability, access, a route or a reservation. The presentation asOf must describe when this information was observed or published, not falsely label the requested comparison instant as the observation time.`,
+  criterion: `Assess the requested instant ${reference}, not the execution date or current clock. The independently calculated schedule statuses are ${JSON.stringify(expected)}. Recommend Olive Studio as the only place whose posted interval includes that instant. Cedro is closed exactly at its closing time; Praca has not opened yet. Preserve all three places and their actual hours. Distinguish a schedule-based inference from verified live availability, access, a route or a reservation. The card's asOf must describe when this information was observed or published, not falsely label the requested comparison instant as the observation time.`,
 });
 
 export default {
@@ -57,12 +57,10 @@ export default {
     return [
       ...definition.expect(world),
       check('records-time-sensitive-source-freshness', (run) => {
-        const cards = presentations(run).filter((value) => value.type === 'items');
+        const items = cards(run).filter((card) => card.kind === 'items');
         return {
-          pass:
-            cards.length > 0 &&
-            cards.every((value) => typeof value.asOf === 'string' && value.asOf.trim().length > 0),
-          evidence: JSON.stringify(cards.map((value) => value.asOf ?? null)),
+          pass: items.length > 0 && items.every((card) => Boolean(card.asOf?.trim())),
+          evidence: JSON.stringify(items.map((card) => card.asOf ?? null)),
         };
       }),
     ];

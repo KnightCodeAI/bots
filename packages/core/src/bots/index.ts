@@ -1,4 +1,5 @@
 export {
+	EARLIER_SHOWN,
 	accountBotIds,
 	appsOffAfter,
 	connectedApps,
@@ -9,6 +10,7 @@ export {
 	botModel,
 	checkManaged,
 	createBot,
+	seedBot,
 	instructionVersions,
 	listBots,
 	managedBotIds,

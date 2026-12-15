@@ -57,6 +57,14 @@ export class SettingsStore {
 		return { ...DEFAULTS, ...rows[0]?.value };
 	}
 
+	async create(settings: BotSettings): Promise<void> {
+		await this.#sql.query("INSERT INTO bot_settings (account_id, bot_id, value) VALUES ($1, $2, $3::jsonb)", [
+			this.#accountId,
+			this.#botId,
+			JSON.stringify(settings),
+		]);
+	}
+
 	async write(settings: BotSettings): Promise<void> {
 		await this.#sql.query("SELECT 1 FROM bot_settings WHERE bot_id = $1 FOR UPDATE", [this.#botId]);
 		const previous = await this.read();

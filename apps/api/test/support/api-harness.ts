@@ -57,11 +57,11 @@ export interface ApiHarness {
 export async function openApiHarness(): Promise<ApiHarness> {
 	const created = await createTestDatabase();
 	const owner = new pg.Pool({ connectionString: created.ownerUrl, max: 2 });
-	owner.on("error", () => undefined);
 	const database: ApiHarness["database"] = {
 		...created,
 		query: (text, values) => owner.query(text, values),
 		drop: async () => {
+			owner.on("error", () => undefined);
 			await owner.end();
 			await created.drop();
 		},

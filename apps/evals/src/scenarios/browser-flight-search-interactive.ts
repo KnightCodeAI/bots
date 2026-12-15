@@ -28,7 +28,7 @@ export default scenario({
     };
   },
   async play(session, world) {
-    await session.say(
+    await session.ask(
       `Please look on ${host} for tickets back from Leon (BJX) to Berlin on ${world.date} for 4 people (2 adults, 2 children). It should actually be via Madrid with a 2 day layover there.`,
     );
   },

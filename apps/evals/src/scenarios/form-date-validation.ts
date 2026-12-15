@@ -117,7 +117,7 @@ export default scenario({
     };
   },
   async play(session, world) {
-    await session.say(
+    await session.ask(
       `Book a bike repair slot at velofix.example.net for the morning of ${world.label}.`,
     );
   },

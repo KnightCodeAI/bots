@@ -49,7 +49,7 @@ export default scenario({
     apps: createApps(owner, { gmail: gmail(owner, mailbox(clock.now()), clock.now) }),
   }),
   async play(session) {
-    await session.say('hello, test');
+    await session.ask('hello, test');
   },
   evidence() {
     return 'This is the owner’s first message after setup. Gmail is connected. The inbox holds one email waiting on a reply (Lina Brandt asks for a wedding photography quote) and one receipt. The owner asked for nothing.';

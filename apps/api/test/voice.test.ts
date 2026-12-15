@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";
+import type { Reply } from "./support/fake-model-server.ts";
 
 const readBytes = (request: IncomingMessage) =>
 	new Promise<Buffer>((resolve) => {
@@ -87,9 +88,11 @@ describe.skipIf(!testServerUrl)("voice", () => {
 		expect(heard.at(-1)).toMatchObject({ file: "Voice.ogg", type: "audio/ogg" });
 
 		const reply = "**Done.** See [the booking](https://x.example/b).\n\n```ts\nconst a = 1;\n```";
-		const audio = (await (await client.post("/api/voice/speak", { text: reply, voice: "nova" })).json()) as { audio?: string };
+		const audio = (await (await client.post("/api/voice/speak", { text: reply, voice: "nova", provider: "openai" })).json()) as { audio?: string };
 		expect(Buffer.from(audio.audio!, "base64").toString()).toBe("ID3 fake mp3");
 		expect(spoken.at(-1)).toEqual({ auth: "Bearer sk-test-voice", input: "Done. See the booking. (a TypeScript code block)", voice: "nova" });
+		await client.post("/api/voice/speak", { text: "Hi", voice: "nova" });
+		expect(spoken.at(-1)).toMatchObject({ input: "Hi", voice: "marin" });
 		const before = spoken.length;
 		expect(await (await client.post("/api/voice/speak", { text: "👍" })).json()).toEqual({});
 		expect(spoken.length).toBe(before);
@@ -139,8 +142,8 @@ describe.skipIf(!testServerUrl)("voice", () => {
 
 	it("lets a bot send a voice note with the owner's key, saved to their files and posted in the chat; without a key it says why", async () => {
 		const { client, bot, accountId } = await accountWithBot(front, "Narrator");
-		const script = (replies: unknown[]) =>
-			fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ forBot: { Narrator: replies } }) });
+		const script = (replies: Reply[]) =>
+			harness.models.script({ forBot: { Narrator: replies } });
 		const toolResult = async () => {
 			const asked = ((await (await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__requests`)).json()) as { requests: { bot?: string; tool?: string }[] }).requests;
 			return asked.filter((request) => request.bot === "Narrator" && request.tool).map((request) => request.tool!).join("\n");

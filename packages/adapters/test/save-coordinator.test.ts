@@ -11,8 +11,6 @@ describe.skipIf(!testServerUrl)("save coordinator", () => {
 
 	const processDatabase = () => {
 		const pool = new pg.Pool({ connectionString: database.runtimeUrl, max: 4 });
-		pool.on("error", () => {});
-		pool.on("connect", (client) => client.on("error", () => {}));
 		pools.push(pool);
 		return scopedDatabase(pool);
 	};

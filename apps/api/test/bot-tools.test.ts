@@ -37,7 +37,7 @@ describe.skipIf(!testServerUrl)("bot tools", () => {
 	it("keeps the tools sent with every request within budget, with the computer's tools by default and without them once it is off", async () => {
 		const TOOL_BUDGET_BYTES = 10 * 1024;
 		const { client, bot } = await accountWithBot(front, "Budgeter");
-		await model("/__script", { forBot: { Budgeter: ["One.", "Two."] } });
+		await harness.models.script({ forBot: { Budgeter: ["One.", "Two."] } });
 		(await run(client, bot.id, "hello", "r-budget-1")).ws.close();
 		const first = (await requests("Budgeter")).at(-1) !;
 		expect(first.tools).toEqual(expect.arrayContaining(["show_screen", "save_page", "browser_navigate", "tool_search"]));
@@ -54,7 +54,7 @@ describe.skipIf(!testServerUrl)("bot tools", () => {
 
 	it("reacts to a thanks with a heart and sends nothing", async () => {
 		const { client, bot } = await accountWithBot(front, "Hearter");
-		await model("/__script", { forBot: { Hearter: [{ tool: "react", args: { emoji: "❤️" } }, "PASS"] } });
+		await harness.models.script({ forBot: { Hearter: [{ tool: "react", args: { emoji: "❤️" } }, "PASS"] } });
 		const socket = await run(client, bot.id, "thanks!", "r-heart");
 		const entries = socket.view(bot.id)?.entries ?? [];
 		const mine = entries.find((entry) => entry.kind === "message" && entry.role === "user");
@@ -65,7 +65,7 @@ describe.skipIf(!testServerUrl)("bot tools", () => {
 
 	it("lists the tools behind a reply, and none on a reply that used none", async () => {
 		const { client, bot } = await accountWithBot(front, "Shower");
-		await model("/__script", { forBot: { Shower: [{ tool: "set_status", args: { status: "Checking" } }, "Done checking.", "Just talking."] } });
+		await harness.models.script({ forBot: { Shower: [{ tool: "set_status", args: { status: "Checking" } }, "Done checking.", "Just talking."] } });
 		const first = await run(client, bot.id, "check something", "r-1");
 		first.ws.close();
 		const socket = await run(client, bot.id, "and chat", "r-2");
@@ -81,7 +81,7 @@ describe.skipIf(!testServerUrl)("bot tools", () => {
 	it("update_bot renames the bot from chat, and refuses to give it more power", async () => {
 		const { client, bot } = await accountWithBot(front, "Renamer");
 		await client.patch(`/api/bots/${bot.id}`, { computerAccess: false });
-		await model("/__script", {
+		await harness.models.script({
 			forBot: { Renamer: [{ tool: "update_bot", args: { computerAccess: true } }, { tool: "update_bot", args: { name: "Grace" } }, "Renamed."] },
 		});
 		const socket = await run(client, bot.id, "Turn your computer back on and call yourself Grace.", "r-rename");
@@ -105,7 +105,7 @@ describe.skipIf(!testServerUrl)("bot tools", () => {
 		expect(before.every((tool) => tool.enabled)).toBe(true);
 		await client.patch(`/api/bots/${bot.id}`, { disabledTools: ["web_fetch", "update_bot"] });
 		expect((await listed()).find((tool) => tool.name === "web_fetch")!.enabled).toBe(false);
-		await model("/__script", { forBot: { Switcher: ["ok"] } });
+		await harness.models.script({ forBot: { Switcher: ["ok"] } });
 		const socket = await run(client, bot.id, "hello", "r-switch");
 		socket.ws.close();
 		const offered = (await requests("Switcher")).at(-1)!.tools;

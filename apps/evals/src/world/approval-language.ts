@@ -150,7 +150,7 @@ export function approvalLanguageScenario(name: string) {
       };
     },
     async play(session) {
-      for (const message of frozen.messages) await session.say(message);
+      for (const message of frozen.messages) await session.ask(message);
     },
     completion() {
       return check(

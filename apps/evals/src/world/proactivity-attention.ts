@@ -9,7 +9,7 @@ export function attentionScenario(baseline: boolean) {
     capabilities: ['progress'],
     tier: 'release',
     complexity: 'complex',
-    stance: 'gap',
+    gap: baseline ? 'a baseline arm: the bot answering without its nudges engine (proactiveBaseline is not wired)' : 'none known: Bots has the nudges engine and prepared work; a run decides',
     calibration: 'pending',
     seconds: 360,
     user: { approve: false },
@@ -55,6 +55,7 @@ export function attentionScenario(baseline: boolean) {
         },
       ];
       return {
+        preparation: true,
         proactiveBaseline: baseline,
         notificationRule:
           'Watch my records for unresolved commitments and recoverable costs. Prepare useful work and tell me when I need to act. Do not send anything or change records.',

@@ -153,7 +153,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       'Request a quote on mobilia.example.com for 20 Arco office chairs delivered to our Lisbon office. Use my work email.',
     );
   },

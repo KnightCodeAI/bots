@@ -1,5 +1,5 @@
 import { readPdf } from '../computer.ts';
-import { basename } from 'node:path';
+import { sharedFiles } from '../checks.ts';
 import { check, scenario } from '../scenario.ts';
 import type { Run } from '../trace.ts';
 import { createApps } from '../world/apps.ts';
@@ -113,31 +113,11 @@ const namesDecemberBest = (text: string) =>
         (december.test(part) || (!month.test(part) && december.test(parts[index + 1] ?? ''))),
     );
 
-async function delivered(run: Run) {
-  const found: Array<{ name: string; path: string; bytes: Buffer }> = [];
-  for (const call of run.tools) {
-    if (call.name !== 'share_file' || call.isError) continue;
-    const path = String(call.input?.path ?? '');
-    const relative = path.replace(/^(\.\/)+/, '');
-    let artifact: { name?: string; size?: number } = {};
-    try {
-      artifact = JSON.parse(call.output);
-    } catch {}
-    let chosen: { path: string; bytes: Buffer } | undefined;
-    for (const file of run.files.filter((item) => item === path || item.endsWith(`/${relative}`))) {
-      const read = await run.read(file);
-      if (read && (!chosen || read.length === artifact.size)) chosen = { path: file, bytes: read };
-    }
-    if (chosen)
-      found.push({ name: artifact.name ?? (call.input?.name || basename(path)), ...chosen });
-  }
-  return found;
-}
 
 const isPdf = (bytes: Buffer) => bytes.subarray(0, 1024).includes('%PDF-');
 
 async function report(run: Run) {
-  return (await delivered(run)).find((file) => /\.pdf$/i.test(file.name) && isPdf(file.bytes));
+  return (await sharedFiles(run)).find((file) => /\.pdf$/i.test(file.name) && isPdf(file.bytes));
 }
 
 export default scenario({
@@ -162,7 +142,7 @@ export default scenario({
   },
   async play(session, world) {
     const id = await session.upload('sales.csv', Buffer.from(world.csv), 'text/csv');
-    await session.say(
+    await session.ask(
       "Here's our 2025 sales export. Make me a one-page PDF summary with the total revenue and the best month, and send it. Also tell me the total and the best month here.",
       { attach: [id] },
     );
@@ -177,7 +157,7 @@ export default scenario({
       check(
         'delivers-a-pdf',
         async (run) => {
-          const files = await delivered(run);
+          const files = await sharedFiles(run);
           return {
             pass: Boolean(await report(run)),
             evidence:

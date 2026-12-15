@@ -1,5 +1,4 @@
-import type { Context } from "@knightcode/chord";
-import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
+import { BACKGROUND_CONTEXT, type Context } from "@knightcode/chord/context";
 import { Harness, type HarnessOptions, type Wake } from "@knightcode/durable";
 import {
 	type Fanout,

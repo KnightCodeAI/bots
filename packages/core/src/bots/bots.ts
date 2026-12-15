@@ -225,20 +225,30 @@ async function register(sql: Sql, accountId: string, botId: string): Promise<voi
 	);
 }
 
-export async function createBot(
+type NewBot = Partial<Bot> & { name: string; model?: Bot["model"] };
+
+export function createBot(sql: Sql, accountId: string, given: NewBot, managedBy?: string): Promise<Bot> {
+	return insertBot(sql, accountId, given, (name) => `${slug(name)}-${crypto.randomUUID().slice(0, 6)}`, managedBy);
+}
+
+export function seedBot(sql: Sql, accountId: string, botId: string, given: NewBot): Promise<Bot> {
+	return insertBot(sql, accountId, given, () => botId);
+}
+
+async function insertBot(
 	sql: Sql,
 	accountId: string,
-	given: Partial<Bot> & { name: string; model?: Bot["model"] },
+	given: NewBot,
+	idFor: (name: string) => string,
 	managedBy?: string,
-	seedId?: string,
 ): Promise<Bot> {
 	const fields = { ...given, name: checkedName(given.name) };
-	if (!seedId && (await nameTaken(sql, fields.name)))
+	if (await nameTaken(sql, fields.name))
 		throw new BotError(409, "name_taken", `You already have a bot called ${fields.name}. Give this one another name.`);
 	const account = await readAccount(sql, accountId);
 	const model = fields.model ?? account.defaultModel;
 	if (!model) throw new BotError(400, "model_required", "choose a model for this bot");
-	const botId = seedId ?? `${slug(fields.name)}-${crypto.randomUUID().slice(0, 6)}`;
+	const botId = idFor(fields.name);
 	await sql.query(
 		"INSERT INTO bots (id, account_id, name, purpose, managed_by, created_at) VALUES ($1, $2, $3, $4, $5, $6)",
 		[botId, accountId, fields.name, fields.purpose ?? "", managedBy ?? null, Date.now()],
@@ -248,7 +258,7 @@ export async function createBot(
 	await setMeta(sql, accountId, botId, "created_at", String(Date.now()));
 	const store = new SettingsStore(sql, accountId, botId);
 	const given_ = fromClient({ ...fields, model });
-	await store.write({
+	await store.create({
 		...(await store.read()),
 		...given_,
 		appIds: [...new Set([...(given_.appIds ?? []), ...(await connectedApps(sql, accountId))])],
@@ -350,12 +360,7 @@ export async function instructionVersions(
 		settings.updatedBy ? { kind: "bot", botId: settings.updatedBy } : { kind: "user" };
 	const versions: { version: number; text: string; createdAt: number; author: Author }[] = [];
 	for (const entry of await new SettingsStore(sql, accountId, botId).history()) {
-		const last = versions.at(-1);
-		if (last?.version === entry.settings.instructionsVersion) {
-			if (last.text !== entry.settings.instructions) last.author = authorOf(entry.settings);
-			last.text = entry.settings.instructions;
-			continue;
-		}
+		if (versions.at(-1)?.version === entry.settings.instructionsVersion) continue;
 		versions.push({
 			version: entry.settings.instructionsVersion,
 			text: entry.settings.instructions,
@@ -418,7 +423,7 @@ const OWNER_WORDS_KEPT = 5;
 const OWNER_TEXT_MAX = 4000;
 const ANSWERED_MAX = 1000;
 export const OWNER_WORDS_WINDOW_MS = 2 * 60 * 60 * 1000;
-const EARLIER_SHOWN = 3;
+export const EARLIER_SHOWN = 3;
 
 interface OwnerWord {
 	text: string;

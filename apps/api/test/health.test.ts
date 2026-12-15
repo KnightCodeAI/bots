@@ -11,7 +11,7 @@ describe("healthz", () => {
 		const response = await app.request("/healthz");
 		expect(response.status).toBe(200);
 		expect(await response.json()).toEqual({ ok: true });
-		expect((await app.request("/health")).status).toBe(200);
+		expect((await app.request("/health")).status).toBe(404);
 	});
 
 	it("answers 404 with the API's error shape for anything else", async () => {

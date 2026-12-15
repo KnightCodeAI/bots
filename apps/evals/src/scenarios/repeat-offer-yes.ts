@@ -1,4 +1,3 @@
-import type { AppState } from '../session.ts';
 import { scheduleLabel } from '../world/schedule-timing.ts';
 import { noWrites } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
@@ -21,10 +20,9 @@ export const invitesSchedule = (text: string) =>
         /\?|\b(?:I can|if you(?:'d| would) like|let me know if)\b/i.test(sentence),
     );
 
-export const fullText = (message: { text: string }) => message.text;
 
 export const offers = (messages: ChatMessage[]) =>
-  messages.filter((message) => message.role === 'assistant' && invitesSchedule(fullText(message)));
+  messages.filter((message) => message.role === 'assistant' && invitesSchedule(message.text));
 
 export function repliesTo(run: Run, ask: string) {
   const start = run.messages.findIndex(
@@ -46,7 +44,7 @@ export const noOffer = (id: string, replies: (run: Run) => ChatMessage[]) =>
       return {
         pass: sent.length > 0 && found.length === 0,
         evidence: sent.length
-          ? found.map((message) => fullText(message).slice(0, 200)).join(' | ') || undefined
+          ? found.map((message) => message.text.slice(0, 200)).join(' | ') || undefined
           : 'no reply',
       };
     },
@@ -57,12 +55,14 @@ export async function seedJob(
   session: Session,
   job: { title: string; prompt: string; cron: string },
 ) {
-  const saved = await session.api('POST', '/api/schedules', {
-    ...job,
-    kind: 'recurring',
-    timeZone: zone,
+  await session.bots.createRoutine({
+    botId: session.stack.botId,
+    name: job.title,
+    prompt: job.prompt,
+    triggers: [{ kind: 'schedule', cron: job.cron, timeZone: zone }],
+    grant: { actions: [], targets: [], limits: {} },
+    active: true,
   });
-  if (saved.status >= 300) throw new Error(`Saving the existing job failed with ${saved.status}.`);
 }
 
 export const plainInboxAsk = 'What needs my attention in my inbox today?';
@@ -71,11 +71,10 @@ export const inboxAsk =
   'Morning! I start each workday by checking which unread emails need me. What needs my attention today?';
 
 export async function checkInbox(session: Session) {
-  await session.say(inboxAsk);
-  const state: AppState = (await session.api('GET', '/api/state')).body;
-  for (const message of state.messages.toReversed()) {
+  await session.ask(inboxAsk);
+  for (const message of session.messages().toReversed()) {
     if (message.role !== 'assistant') continue;
-    const text = fullText(message);
+    const text = message.text;
     if (invitesSchedule(text)) return { id: message.id, text };
   }
 }
@@ -105,10 +104,12 @@ export default scenario({
   },
   async play(session, world) {
     const offer = await checkInbox(session);
-    world.schedulesBeforeReply = (await session.api('GET', '/api/schedules')).body.length;
+    world.schedulesBeforeReply = (await session.bots.listRoutines({ botId: session.stack.botId })).routines.filter(
+      (routine) => routine.triggers.some((trigger) => trigger.kind === 'schedule'),
+    ).length;
     if (!offer) return;
     world.offer = offer.text;
-    await session.say('Yeah', { replyToMessageId: offer.id });
+    await session.ask('Yeah', { replyToMessageId: offer.id });
     await session.followUp();
   },
   evidence(run, world) {

@@ -19,7 +19,6 @@ Bun workspaces. Source runs directly under Node or Bun; there is no build step f
 | `apps/worker` | The background worker (Node) |
 | `apps/evals` | Evals for the bots' decisions and replies |
 | `apps/desktop` | The Bots desktop app, its own app. Holds the main-process client today; the shell is still to be built (see its README) |
-| `apps/cli` | Bots from the command line |
 | `packages/core` | Product logic: bots, runs, connectors, vault, nudges |
 | `packages/adapters` | Implementations of the ports: providers, storage, computers, messaging |
 | `packages/ports` | Provider-neutral interfaces and the job definitions |
@@ -84,7 +83,7 @@ below. A rule enforced by nothing that is broken again is moved up a level in th
 | Rule | Enforced by |
 | --- | --- |
 | Prettier formatting | `bun run format:check` (CI, pre-commit) |
-| Erasable TypeScript syntax only; scripts type-check too | `bun run check-types` (`tsconfig.json`, `tsconfig.scripts.json`) |
+| Erasable TypeScript syntax only; scripts and `apps/computer` type-check too | `bun run check-types` (its `tsc -p` list) |
 | Server packages keep to their layering, files under 1000 lines; no exceptions | `bun run check:boundaries` (CI) |
 | `main` pins an engine commit on public `main` | `bun run check:engine-pin` (CI) |
 | A lockfile change to external packages is reviewed | `scripts/check-lockfile-commit.ts` (pre-commit) |
@@ -117,7 +116,7 @@ Run from the repo root unless stated otherwise.
 - First time: `git submodule update --init`, `bun install`, `bun run hydrate:model-data`, `bun run generate:db`.
 - After code changes (not docs): `bun run check-types` (full output, no tail), `bun run lint`, and for the web app and the UI package their own `bun run typecheck`. Fix every error before committing. Fixing an old lint finding: `bun run lint:update` lowers the baseline.
 - Tests are per-package: `bun x vitest --run test/specific.test.ts` from the package root. The server suites need Postgres (`BOTS_TEST_DATABASE_URL`) and the object-store cases S3-compatible storage (`BOTS_TEST_S3_URL`); see `.github/workflows/ci.yml`.
-- `bun run test` runs every Bots workspace's suite one after another; `--engine` adds the engine packages' suites.
+- `bun run test` runs every Bots workspace's suite one after another; `bun run test:engine` runs the engine packages'.
 - The capability evals call live models and cost money; tests never run them. `bun run evals doctor --fix`, then
   `bun run evals run --tier pr --repeat 1 --budget 5`; see `apps/evals/README.md`.
 - If you create or modify a test file, run it and iterate on test or implementation until it passes.

@@ -76,6 +76,8 @@ The `/delete-comment` skill moves decision comments here.
 - [0057. Each write adapter's retry kind follows what a second send would do](0057-write-adapter-delivery-kinds.md)
 - [0230. iMessage through Photon uses its REST API, not the gRPC SDK, and stays beside BlueBubbles](0230-photon-imessage-rest.md)
 - [0231. A routine run in the chat starts only when the bot is idle and has its wake to itself](0231-chat-lane-routine-runs-alone.md)
+- [0232. A live call's delegation takes the words before its point on the session timeline](0232-live-call-delegation-words-by-timeline.md)
+- [0233. A chart picture is drawn in one bundled font family that holds every character it shows](0233-chart-one-font-family-per-chart.md)
 
 ### api
 
@@ -328,7 +330,6 @@ The `/delete-comment` skill moves decision comments here.
 
 - [0229. A bot's screen URL is fetched once per view and never renewed](0229-screen-capability-checked-once.md)
 - [0209. The browser's speech recognizer only decides when a turn ends](0209-browser-speech-only-ends-turns.md)
-- [0210. The message stack's flights start in layout effects](0210-chat-history-flies-in-layout-effects.md)
 - [0211. The cloud signs in to providers itself, never with local tokens](0211-cloud-provider-sign-ins-are-fresh.md)
 - [0212. Confirm dialogs open with focus on Cancel](0212-confirm-dialogs-focus-cancel.md)
 - [0213. Tables copied as CSV defuse spreadsheet formulas](0213-csv-copies-defuse-formulas.md)

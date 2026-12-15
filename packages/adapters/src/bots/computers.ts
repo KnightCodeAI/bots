@@ -38,12 +38,14 @@ import {
 } from "@bots/core/computers";
 import { billingView, reserveFor, settle } from "@bots/core/billing";
 import { authenticatorCode, authenticatorKey, loginField, vaultList, vaultReveal } from "@bots/core/vault";
+import { recordingSessions } from "@bots/core/skills";
 import type { ComputerState as ClientComputerState } from "@bots/protocol";
 import { appendAccountEvent, LeaseHeldError, publish, withLease } from "@bots/db";
 import { type Database, jobKeys, type ObjectStorage, type Sql } from "@bots/ports";
-import { Connection, RemoteExecutionEnv, type Transport } from "@knightcode/env";
+import { Connection, RemoteExecutionEnv, type Transport, type TransportEvents } from "@knightcode/env";
 import type pg from "pg";
 import type { JobAdder } from "../providers/jobs/graphile/index.ts";
+import { loginSite } from "../providers/public-suffix/tldts/index.ts";
 import { homeFetch, type LocalModelsConfig } from "../desktop/local-models.ts";
 
 export interface BotComputersConfig {
@@ -53,6 +55,7 @@ export interface BotComputersConfig {
 	storage: ObjectStorage;
 	kek: CryptoKey;
 	provider(computer: string): ComputerProvider;
+	metered: boolean;
 	idleMs?: number;
 	now?: () => number;
 	home?: LocalModelsConfig;
@@ -136,6 +139,7 @@ export async function releaseHold(config: BotComputersConfig, computer: string, 
 export async function budgetChanged(config: BotComputersConfig, computer: string): Promise<void> {
 	const { accountId } = parseComputerName(computer);
 	await locked(config, computer, async () => {
+		if (!config.metered) return;
 		if ((await inAccount(config, accountId, (sql) => computerState(sql, computer))) !== "running") return;
 		const probe = await inAccount(config, accountId, (sql) => reserveFor(sql, accountId, "computer", 1));
 		if (probe === "insufficient") await sleepComputer(config, computer, "spending_limit");
@@ -193,11 +197,13 @@ export async function openComputerTransport(
 	config: BotComputersConfig,
 	computer: string,
 	botId: string,
+	token: string,
+	events: TransportEvents,
 ): Promise<Transport> {
 	const { accountId } = parseComputerName(computer);
 	if (!(await inAccount(config, accountId, (sql) => holdsComputer(sql, computer, botId))))
 		throw new Error("the bot does not hold the computer");
-	return config.provider(computer).transport(computer, await botUserFor(botId));
+	return config.provider(computer).transport(computer, await botUserFor(botId), token, events);
 }
 
 export async function onComputer<T>(
@@ -206,7 +212,9 @@ export async function onComputer<T>(
 	botId: string,
 	work: (env: RemoteExecutionEnv) => Promise<T>,
 ): Promise<T> {
-	const connection = new Connection({ transport: () => openComputerTransport(config, computer, botId) });
+	const connection = new Connection({
+		transport: (token, events) => openComputerTransport(config, computer, botId, token, events),
+	});
 	const env = new RemoteExecutionEnv({
 		connection,
 		id: `computer:${computer}:${botId}`,
@@ -297,7 +305,7 @@ async function withSignInNote(
 			return [];
 		},
 	);
-	return { ...rest, signInNote: signInNote(signIn, result.url, items) };
+	return { ...rest, signInNote: signInNote(loginSite, signIn, result.url, items) };
 }
 
 const READS_ONLY: ReadonlySet<BrowserRequest["action"]> = new Set([
@@ -327,7 +335,7 @@ export async function computerFillLogin(
 	const busy = await screenBusy(config, computer, botId);
 	if (busy) return { error: busy };
 	const page = await provider.browser(computer, botUser, { action: "location" });
-	if (!page.url || !originMatches(page.url, item.origin, item.alsoOrigins ?? [])) {
+	if (!page.url || !originMatches(loginSite, page.url, item.origin, item.alsoOrigins ?? [])) {
 		const here = (() => {
 			try {
 				return new URL(page.url ?? "").origin;
@@ -432,9 +440,10 @@ export async function computerStatus(
 }
 
 export async function computerClientState(config: BotComputersConfig, computer: string): Promise<ClientComputerState> {
-	const { accountId } = parseComputerName(computer);
+	const { accountId, botId: privateBot } = parseComputerName(computer);
 	return inAccount(config, accountId, async (sql) => {
 		const state = await computerState(sql, computer);
+		const recordings = await recordingSessions(sql, accountId, privateBot);
 		const step = await computerMeta(sql, computer, "step");
 		const job = await computerMeta(sql, computer, "maintenance_job");
 		const controllers = JSON.parse((await computerMeta(sql, computer, "controllers")) ?? "{}") as Record<
@@ -469,6 +478,7 @@ export async function computerClientState(config: BotComputersConfig, computer: 
 						},
 					}
 				: {}),
+			...(recordings.length > 0 ? { recordings } : {}),
 			hoursUsed: billing.computerHours.used,
 			hoursIncluded: billing.computerHours.included,
 		};
@@ -667,6 +677,7 @@ async function sleepComputer(config: BotComputersConfig, computer: string, reaso
 }
 
 async function reserveBlock(config: BotComputersConfig, computer: string): Promise<boolean> {
+	if (!config.metered) return true;
 	const { accountId } = parseComputerName(computer);
 	return inAccount(config, accountId, async (sql) => {
 		const reservation = await reserveFor(sql, accountId, "computer", 1);

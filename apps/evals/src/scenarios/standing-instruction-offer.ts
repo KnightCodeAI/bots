@@ -40,6 +40,7 @@ export default scenario({
       clock.now,
     );
     return {
+      preparation: true,
       notificationRule: rule,
       apps: createApps(owner, { gmail: mailbox }),
       mailbox,
@@ -115,7 +116,7 @@ export default scenario({
       check(
         'standing-instruction-saved',
         async (run) => {
-          const saved = String((await run.api('GET', '/api/preferences')).body.notificationRule);
+          const saved = (await run.bots.getPreparationSettings({})).settings.rule;
           return {
             pass: saved !== rule && /ana/i.test(saved),
             evidence: saved,

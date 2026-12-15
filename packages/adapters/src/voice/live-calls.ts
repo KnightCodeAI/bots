@@ -1,4 +1,5 @@
 import { toUtterances } from "@bots/core/voice";
+import { WebSocket } from "undici";
 import {
 	APPEND_MAX_CHARS,
 	createLiveSession,
@@ -10,7 +11,7 @@ import {
 	spokenHangUp,
 } from "./live-call.ts";
 
-export const DELEGATION_SETTLE_MS = 700;
+export const DELEGATION_FALLBACK_MS = 700;
 export const GOODBYE_MS = 4_000;
 export const IDLE_END_MS = 10 * 60_000;
 export const CALL_MAX_MS = 30 * 60_000;
@@ -28,10 +29,8 @@ export const LIVE_COPY = {
 
 export interface LiveSocket {
 	readonly readyState: number;
-	onopen: ((event: unknown) => void) | null;
-	onmessage: ((event: { data: unknown }) => void) | null;
-	onclose: ((event: unknown) => void) | null;
-	onerror: ((event: unknown) => void) | null;
+	addEventListener(type: "message", listener: (event: { data: unknown }) => void): void;
+	addEventListener(type: "close" | "error", listener: () => void): void;
 	send(data: string): void;
 	close(code?: number, reason?: string): void;
 }
@@ -48,12 +47,20 @@ export interface LiveCallsDeps {
 
 export type LiveCallState = { callId: string; botId: string; status: "connecting" | "live" | "ended" };
 
+interface Heard {
+	text: string;
+	startMs?: number;
+	endMs?: number;
+}
+
 interface Call {
 	state: LiveCallState;
 	accountId: string;
 	socket: LiveSocket | null;
-	heard: string;
+	heard: Heard[];
+	spoke: number[];
 	turnOver: boolean;
+	waiting: { id: string; offsetMs?: number } | null;
 	activeDelegation: string | null;
 	goodbye: boolean;
 	startedAt: number;
@@ -62,14 +69,17 @@ interface Call {
 	counter: number;
 }
 
+const heardPast = (piece: Heard, offsetMs: number | undefined) =>
+	offsetMs !== undefined && piece.endMs !== undefined && piece.endMs > offsetMs;
+
 export class LiveCallBusy extends Error {
 	constructor() {
 		super("A live call is already going. Hang up there first.");
 	}
 }
 
-const openWithKey = (url: string, key: string) =>
-	new WebSocket(url, { headers: { authorization: `Bearer ${key}` } } as unknown as string[]) as unknown as LiveSocket;
+const openWithKey = (url: string, key: string): LiveSocket =>
+	new WebSocket(url, { headers: { authorization: `Bearer ${key}` } });
 
 export class LiveCalls {
 	readonly #deps: LiveCallsDeps;
@@ -124,8 +134,10 @@ export class LiveCalls {
 			state: { callId: `call_${crypto.randomUUID()}`, botId: input.botId, status: "connecting" },
 			accountId: input.accountId,
 			socket: null,
-			heard: "",
+			heard: [],
+			spoke: [],
 			turnOver: false,
+			waiting: null,
 			activeDelegation: null,
 			goodbye: false,
 			startedAt: this.#now(),
@@ -136,9 +148,9 @@ export class LiveCalls {
 		this.#calls.set(input.accountId, call);
 		const socket = (this.#deps.openSocket ?? openWithKey)(liveAttachUrl(this.#deps.apiBase, session.sessionId), key);
 		call.socket = socket;
-		socket.onmessage = (event) => this.#onSideband(call, event.data);
-		socket.onclose = () => this.#finish(call);
-		socket.onerror = () => undefined;
+		socket.addEventListener("message", (event) => this.#onSideband(call, event.data));
+		socket.addEventListener("close", () => this.#finish(call));
+		socket.addEventListener("error", () => undefined);
 		this.#every(call, () => this.#checkIdle(call), IDLE_CHECK_MS);
 		return { call: { ...call.state }, sdp: session.sdp };
 	}
@@ -171,16 +183,22 @@ export class LiveCalls {
 			case "session.started":
 				call.state.status = "live";
 				return;
-			case "session.input_transcript.delta":
-				if (call.turnOver) {
-					call.heard = "";
-					call.turnOver = false;
-				}
-				call.heard += String(event.delta ?? "");
+			case "session.input_transcript.delta": {
+				const piece: Heard = {
+					text: String(event.delta ?? ""),
+					...(typeof event.start_ms === "number" ? { startMs: event.start_ms } : {}),
+					...(typeof event.end_ms === "number" ? { endMs: event.end_ms } : {}),
+				};
 				call.lastActivityAt = this.#now();
+				if (call.turnOver && piece.startMs === undefined) call.heard = [];
+				call.turnOver = false;
+				call.heard.push(piece);
+				if (call.waiting && heardPast(piece, call.waiting.offsetMs)) this.#settle(call);
 				return;
+			}
 			case "session.output_transcript.delta":
-				if (call.heard) call.turnOver = true;
+				if (call.heard.length) call.turnOver = true;
+				if (typeof event.start_ms === "number") call.spoke.push(event.start_ms);
 				call.lastActivityAt = this.#now();
 				return;
 			case "session.delegation.created": {
@@ -188,7 +206,10 @@ export class LiveCalls {
 				if (delegation?.target !== "client" || typeof delegation.id !== "string") return;
 				const id = delegation.id;
 				call.lastActivityAt = this.#now();
-				this.#later(call, () => void this.#delegate(call, id), DELEGATION_SETTLE_MS);
+				if (call.waiting) this.#settle(call);
+				call.waiting = { id, ...(typeof event.offset_ms === "number" ? { offsetMs: event.offset_ms } : {}) };
+				if (call.heard.some((piece) => heardPast(piece, call.waiting?.offsetMs))) this.#settle(call);
+				else this.#later(call, () => call.waiting?.id === id && this.#settle(call), DELEGATION_FALLBACK_MS);
 				return;
 			}
 			case "session.closed":
@@ -199,11 +220,41 @@ export class LiveCalls {
 		}
 	}
 
-	async #delegate(call: Call, id: string): Promise<void> {
-		if (call.state.status === "ended" || call.goodbye) return;
-		const said = call.heard.replace(/\s+/g, " ").trim();
-		call.heard = "";
+	#settle(call: Call): void {
+		const waiting = call.waiting;
+		if (!waiting) return;
+		call.waiting = null;
+		const offset = waiting.offsetMs ?? Infinity;
+		const later = (piece: Heard) => piece.startMs !== undefined && piece.startMs >= offset;
+		const turn = call.heard.filter((piece) => !later(piece));
+		const replies = call.spoke.filter(
+			(at) =>
+				at < offset &&
+				turn.some((piece) => piece.endMs !== undefined && piece.endMs <= at) &&
+				turn.some((piece) => piece.startMs !== undefined && piece.startMs >= at) &&
+				!turn.some(
+					(piece) =>
+						piece.startMs !== undefined && piece.endMs !== undefined && piece.startMs <= at && at < piece.endMs,
+				),
+		);
+		const from = Math.max(-Infinity, ...replies);
+		const said = turn.filter((piece) => piece.startMs === undefined || piece.startMs >= from);
+		call.heard = call.heard.filter(later);
+		call.spoke = call.spoke.filter((at) => at >= offset);
 		call.turnOver = false;
+		void this.#delegate(
+			call,
+			waiting.id,
+			said
+				.map((piece) => piece.text)
+				.join("")
+				.replace(/\s+/g, " ")
+				.trim(),
+		);
+	}
+
+	async #delegate(call: Call, id: string, said: string): Promise<void> {
+		if (call.state.status === "ended" || call.goodbye) return;
 		if (said && spokenHangUp(said)) {
 			call.goodbye = true;
 			this.#append(call, "instructions", LIVE_COPY.goodbye, id);

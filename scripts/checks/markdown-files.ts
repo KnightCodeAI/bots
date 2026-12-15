@@ -7,7 +7,6 @@ const FILES = new Set([
 	"README.md",
 	"THIRD-PARTY-NOTICES.md",
 	".github/pull_request_template.md",
-	"apps/cli/README.md",
 	"apps/desktop/README.md",
 	"apps/evals/README.md",
 	"apps/evals/pending/README.md",

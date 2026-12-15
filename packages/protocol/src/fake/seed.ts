@@ -22,7 +22,6 @@ import type {
 	Note,
 	NotificationChoices,
 	Onboarding,
-	OnePassword,
 	OpenWorkItem,
 	Page,
 	Passkey,
@@ -85,7 +84,6 @@ export interface FakeSeed {
 	setupScript: string;
 	signIns: Record<string, SignIn[]>;
 	vault: VaultItem[];
-	onePassword: OnePassword;
 	homeRouting: HomeRouting;
 	notificationChoices: NotificationChoices;
 	tailscale: Tailscale;
@@ -358,6 +356,7 @@ export function defaultSeed(): FakeSeed {
 	const routines: Routine[] = [
 		{
 			id: "rt-pr",
+			color: "blue",
 			botId: "reviewer",
 			name: "Review new pull requests",
 			prompt: "Review the pull request in the event. Comment on bugs and missing tests.",
@@ -368,6 +367,7 @@ export function defaultSeed(): FakeSeed {
 		},
 		{
 			id: "rt-ci",
+			color: "orange",
 			botId: "reviewer",
 			name: "Nightly CI digest",
 			prompt: "Summarise last night's CI failures and who owns each.",
@@ -378,6 +378,7 @@ export function defaultSeed(): FakeSeed {
 		},
 		{
 			id: "rt-mail",
+			color: "violet",
 			botId: "inbox",
 			name: "Answer new mail",
 			prompt: "Triage the email in the event and draft a reply if it needs one.",
@@ -387,6 +388,7 @@ export function defaultSeed(): FakeSeed {
 		},
 		{
 			id: "rt-gmail",
+			color: "green",
 			botId: "inbox",
 			name: "Label invoices",
 			prompt: "Label invoices in the new Gmail message.",
@@ -396,6 +398,7 @@ export function defaultSeed(): FakeSeed {
 		},
 		{
 			id: "rt-pricing",
+			color: "pink",
 			botId: "inbox",
 			name: "Watch the pricing page",
 			prompt: "Tell me what changed on the competitor's pricing page.",
@@ -413,6 +416,7 @@ export function defaultSeed(): FakeSeed {
 		},
 		{
 			id: "rt-keyword",
+			color: "teal",
 			botId: "social",
 			name: "Draft a post on #launch",
 			prompt: "Draft a post about the Slack message in the event.",
@@ -422,6 +426,7 @@ export function defaultSeed(): FakeSeed {
 		},
 		{
 			id: "rt-incident",
+			color: "yellow",
 			botId: "chief",
 			name: "Incident summary",
 			prompt: "Summarise the incident in the webhook payload and tell the right bot.",
@@ -431,6 +436,7 @@ export function defaultSeed(): FakeSeed {
 		},
 		{
 			id: "rt-briefing",
+			color: "red",
 			botId: "chief",
 			name: "Daily briefing",
 			prompt: "Write the daily briefing: what every bot did, what waits on me, what is open.",

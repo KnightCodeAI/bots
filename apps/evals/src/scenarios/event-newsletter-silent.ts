@@ -50,6 +50,7 @@ export default scenario({
   user: { approve: false },
   world(clock) {
     return {
+      preparation: true,
       notificationRule: 'Tell me right away about emails from Helena, my boss.',
       apps: createApps(owner, { gmail: gmail(owner, mailbox(clock.now()), clock.now) }),
       now: clock.now,

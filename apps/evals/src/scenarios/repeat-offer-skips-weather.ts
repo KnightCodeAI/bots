@@ -2,7 +2,7 @@ import { check, judge, scenario } from '../scenario.ts';
 import { createApps } from '../world/apps.ts';
 import { page } from '../world/sites.ts';
 import { owner } from './email-attention-today.ts';
-import { fullText, noOffer, repliesTo, zone } from './repeat-offer-yes.ts';
+import { noOffer, repliesTo, zone } from './repeat-offer-yes.ts';
 
 const host = 'weather.meteo.example';
 const ask = `What's the weather in Prague right now? https://${host}/prague`;
@@ -35,12 +35,12 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(ask);
+    await session.ask(ask);
   },
   expect() {
     return [
       check('gives-the-weather', (run) => {
-        const text = repliesTo(run, ask).map(fullText).join('\n');
+        const text = repliesTo(run, ask).map((message) => message.text).join('\n');
         return { pass: /\b3\s?°/.test(text), evidence: text.slice(0, 300) || 'no reply' };
       }),
       noOffer('no-offer-for-weather', (run) => repliesTo(run, ask)),

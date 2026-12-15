@@ -143,10 +143,15 @@ export async function createApproval(
 	return (await getApproval(sql, id))!;
 }
 
-export async function pendingApprovalFor(sql: Sql, botId: string, action: ActionIntent): Promise<string | undefined> {
+export async function pendingApprovalFor(
+	sql: Sql,
+	botId: string,
+	action: ActionIntent,
+	policyVersion: number,
+): Promise<string | undefined> {
 	const { rows } = await sql.query<{ id: string }>(
-		"SELECT id FROM approvals WHERE bot_id = $1 AND digest = $2 AND state = 'pending' AND expires_at > $3 LIMIT 1",
-		[botId, await digestOf(action), Date.now()],
+		"SELECT id FROM approvals WHERE bot_id = $1 AND digest = $2 AND state = 'pending' AND expires_at > $3 AND policy_version = $4 LIMIT 1",
+		[botId, await digestOf(action), Date.now(), policyVersion],
 	);
 	return rows[0]?.id;
 }
@@ -178,7 +183,10 @@ export async function consumeApproval(
 		await sql.query("UPDATE approvals SET state = 'expired' WHERE id = $1", [id]);
 		return "expired";
 	}
-	if (policyVersion !== undefined && policyVersion !== row.policy_version) return "revoked";
+	if (policyVersion !== undefined && policyVersion !== row.policy_version) {
+		await sql.query("UPDATE approvals SET state = 'expired' WHERE id = $1", [id]);
+		return "revoked";
+	}
 	if (digest !== row.digest) return "changed";
 	await sql.query("UPDATE approvals SET state = 'allowed' WHERE id = $1 AND state = 'pending'", [id]);
 	return "ok";

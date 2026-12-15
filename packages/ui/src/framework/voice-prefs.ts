@@ -50,6 +50,16 @@ function all(): Record<string, VoicePrefs> {
 	} catch {
 		cache = {};
 	}
+	const bare = Object.entries(cache).filter(([, prefs]) => prefs.voice && !prefs.voice.includes(":"));
+	if (bare.length) {
+		cache = {
+			...cache,
+			...Object.fromEntries(bare.map(([id, prefs]) => [id, { ...prefs, voice: `openai:${prefs.voice}` }])),
+		};
+		try {
+			localStorage.setItem(KEY, JSON.stringify(cache));
+		} catch {}
+	}
 	return cache;
 }
 
@@ -114,12 +124,12 @@ export function voiceSource(botId: string | undefined): VoiceSource {
 	if (!voice || voice.startsWith("system:"))
 		return { kind: "system", ...(voice ? { name: voice.slice("system:".length) } : {}), rate: speed ?? 1 };
 	const at = voice.indexOf(":");
-	const named = at > 0 ? voice.slice(0, at) : "";
-	const provider = (SPEECH_SERVICES as readonly string[]).includes(named) ? (named as SpeechService) : "openai";
+	const provider = voice.slice(0, at);
+	if (!(SPEECH_SERVICES as readonly string[]).includes(provider)) return { kind: "system", rate: speed ?? 1 };
 	return {
 		kind: "service",
-		provider,
-		voice: provider === named ? voice.slice(at + 1) : voice,
+		provider: provider as SpeechService,
+		voice: voice.slice(at + 1),
 		...(speed ? { speed } : {}),
 	};
 }

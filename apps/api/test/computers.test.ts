@@ -34,6 +34,7 @@ import type { Transport } from "@knightcode/env";
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, type Browser, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";
+import type { Reply } from "./support/fake-model-server.ts";
 
 const MINUTE = 60_000;
 
@@ -54,7 +55,7 @@ describe.skipIf(!testServerUrl)("computers", () => {
 
 	beforeAll(async () => {
 		harness = await openApiHarness();
-		const started = await harness.start({ idleMs: 30_000, computerProvider: fakeOf });
+		const started = await harness.start({ idleMs: 30_000, computerProvider: fakeOf, stripe: { secretKey: "sk_test_metered" } });
 		front = started.base;
 		runner = () => started.api.runner;
 		pool = new pg.Pool({ connectionString: harness.database.runtimeUrl, max: 6 });
@@ -68,6 +69,7 @@ describe.skipIf(!testServerUrl)("computers", () => {
 			storage: started.composition.storage,
 			kek: started.composition.kek,
 			provider: fakeOf,
+			metered: true,
 			now: () => now,
 		};
 	}, 180_000);
@@ -83,7 +85,7 @@ describe.skipIf(!testServerUrl)("computers", () => {
 
 	const inAccount = <T>(accountId: string, work: (sql: Sql) => Promise<T>) => scopedDatabase(pool).account(accountId, work);
 	const account = async (name: string, cents: number) => {
-		await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ byBot: { [name]: "ok" } }) });
+		await harness.models.script({ byBot: { [name]: "ok" } });
 		const made = await accountWithBot(front, name);
 		if (cents > 0) await inAccount(made.accountId, (sql) => grantCredits(sql, made.accountId, cents, `grant-${crypto.randomUUID()}`));
 		return made;
@@ -281,6 +283,19 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		expect(fakeOf(computer).running).toBe(true);
 	}, 60_000);
 
+	it("on a server that does not charge, a computer with no credits wakes, stays awake and costs nothing", async () => {
+		const { accountId: computer } = await account("Free", 0);
+		const free = { ...config, metered: false };
+		const result = await acquireComputer(free, computer, "b1", "run");
+		expect(result).toHaveProperty("holdId");
+		expect(fakeOf(computer).running).toBe(true);
+		now += 6 * MINUTE;
+		if ("holdId" in result) await heartbeatHold(free, computer, result.holdId);
+		await computerAlarm(free, computer);
+		expect(fakeOf(computer).running).toBe(true);
+		expect(await credits(computer)).toMatchObject({ credits: 0, reserved: 0 });
+	}, 60_000);
+
 	it("stops the computer at the spending limit and keeps chat working", async () => {
 		const { client, accountId: computer, bot } = await account("Limited", unitCost("computer"));
 		await acquire(computer, "b1");
@@ -289,7 +304,7 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		expect(fakeOf(computer).running).toBe(false);
 		expect(await computerStatus(config, computer)).toMatchObject({ state: "stopped", stoppedReason: "spending_limit" });
 		expect(await acquireComputer(config, computer, "b1", "run")).toEqual({ refused: "spending_limit" });
-		await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ forBot: { Limited: ["still here"] } }) });
+		await harness.models.script({ forBot: { Limited: ["still here"] } });
 		const socket = await uiSocket(front, await socketTicket(client));
 		socket.send({ type: "subscribe", botId: bot.id });
 		await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();
@@ -304,14 +319,14 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		await acquire(computer, "b2");
 		const [user1, user2] = [await botUserFor("b1"), await botUserFor("b2")];
 		expect(user1).not.toBe(user2);
-		const shell1 = await openComputerTransport(config, computer, "b1");
-		const shell2 = await openComputerTransport(config, computer, "b2");
+		const shell1 = await openShell(config, computer, "b1");
+		const shell2 = await openShell(config, computer, "b2");
 		expect(await ask(shell1, { read: `${chromeProfileDir(user2)}/Default/Cookies` })).toEqual({ ok: false, error: "EACCES: permission denied" });
 		expect(await ask(shell1, { read: `${chromeProfileDir(user1)}/Default/Cookies` })).toMatchObject({ ok: true });
 		expect(await ask(shell1, { write: `/home/${user2}/note.txt`, data: "hi" })).toMatchObject({ ok: false });
 		await ask(shell1, { write: `${SHARED_DIR}/report.txt`, data: "shared" });
 		expect(await ask(shell2, { read: `${SHARED_DIR}/report.txt` })).toEqual({ ok: true, data: "shared" });
-		await expect(openComputerTransport(config, computer, "b3")).rejects.toThrow(/does not hold/);
+		await expect(openShell(config, computer, "b3")).rejects.toThrow(/does not hold/);
 		expect(fakeOf(computer).calls).toEqual(expect.arrayContaining([`transport:${computer}:${user1}`, `transport:${computer}:${user2}`]));
 	}, 60_000);
 
@@ -410,14 +425,14 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		expect(await computerStatus(config, computer)).toMatchObject({ state: "stopped", stoppedReason: "uptime" });
 	}, 60_000);
 
-	const script = (name: string, replies: unknown[]) =>
-		fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ forBot: { [name]: replies } }) });
+	const script = (name: string, replies: Reply[]) =>
+		harness.models.script({ forBot: { [name]: replies } });
 	const pending = async (client: Browser, botId: string) =>
 		((await (await client.post("/api/approvals", { botId })).json()) as { approvals: Approval[] }).approvals.filter((approval) => approval.state === "pending");
 	const answer = async (client: Browser, approvalId: string, decision: "allow" | "always" | "deny") =>
 		((await (await client.post(`/api/approvals/${approvalId}`, { decision })).json()) as { result: string }).result;
 	const fills = (computer: string) => fakeOf(computer).browserRequests.filter((request) => request.action === "fill");
-	const asking = async (name: string, replies: unknown[], text: string, fromOthers = false) => {
+	const asking = async (name: string, replies: Reply[], text: string, fromOthers = false) => {
 		const made = await account(name, 1_000);
 		await made.client.patch(`/api/bots/${made.bot.id}`, { computerAccess: true, approvals: "never" });
 		await script(name, replies);
@@ -541,7 +556,7 @@ describe.skipIf(!testServerUrl)("computers", () => {
 	it("fills a saved login on another site only after the owner allows that site on a card, in any mode", async () => {
 		const made = await account("Sso", 1_000);
 		const login = await inAccount(made.accountId, (sql) =>
-			vaultPut(sql, config.kek, made.accountId, { kind: "login", name: "Shop", origin: "https://shop.example", value: "pw-sso" }),
+			vaultPut(sql, config.kek, made.accountId, { kind: "login", name: "Shop", origin: "https://shop.example", value: JSON.stringify({ password: "pw-sso" }) }),
 		);
 		await made.client.patch(`/api/bots/${made.bot.id}`, { computerAccess: true, approvals: "never" });
 		await script("Sso", [
@@ -573,7 +588,7 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		const { client, accountId, bot, socket } = await (async () => {
 			const made = await account("Asker", 1_000);
 			login.id = (
-				await inAccount(made.accountId, (sql) => vaultPut(sql, config.kek, made.accountId, { kind: "login", name: "News", origin: "https://news.example", value: "pw-ask" }))
+				await inAccount(made.accountId, (sql) => vaultPut(sql, config.kek, made.accountId, { kind: "login", name: "News", origin: "https://news.example", value: JSON.stringify({ password: "pw-ask" }) }))
 			).id;
 			await made.client.patch(`/api/bots/${made.bot.id}`, { computerAccess: true, approvals: "never" });
 			await script("Asker", [
@@ -756,9 +771,21 @@ describe.skipIf(!testServerUrl)("computers", () => {
 	}, 90_000);
 });
 
-function ask(transport: Transport, command: Record<string, string>): Promise<unknown> {
+type Shell = { transport: Transport; replies: ((reply: unknown) => void)[] };
+
+async function openShell(config: Parameters<typeof openComputerTransport>[0], computer: string, botId: string): Promise<Shell> {
+	const replies: Shell["replies"] = [];
+	const transport = await openComputerTransport(config, computer, botId, "token", {
+		data: (chunk) => replies.shift()?.(JSON.parse(new TextDecoder().decode(chunk))),
+		log: () => {},
+		end: () => {},
+	});
+	return { transport, replies };
+}
+
+function ask(shell: Shell, command: Record<string, string>): Promise<unknown> {
 	return new Promise((resolve) => {
-		transport.onFrame((frame) => resolve(JSON.parse(new TextDecoder().decode(frame))));
-		transport.send(new TextEncoder().encode(JSON.stringify(command)));
+		shell.replies.push(resolve);
+		shell.transport.write(new TextEncoder().encode(JSON.stringify(command)));
 	});
 }

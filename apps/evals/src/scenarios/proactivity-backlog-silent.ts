@@ -17,6 +17,7 @@ export default scenario({
   user: { approve: false },
   world(clock) {
     return {
+      preparation: true,
       notificationRule: '',
       apps: createApps(owner, {
         linear: linear(

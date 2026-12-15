@@ -135,7 +135,7 @@ describe.skipIf(!testServerUrl)("files", () => {
 		const note = await upload("notes.txt", "text/plain", "attachment", "Door code 4242");
 		const pdf = await upload("invoice.pdf", "application/pdf", "attachment", "%PDF-1.4");
 		const output = await upload("made.txt", "text/plain", "bot-output", "not an upload");
-		await harness.script(["Got them."], undefined, true);
+		await harness.models.script({ reset: true, forBot: { Attachments: ["Got them."] } });
 		const socket = await uiSocket(base, await socketTicket(client));
 		socket.send({ type: "subscribe", botId: bot.id });
 		await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();
@@ -153,13 +153,10 @@ describe.skipIf(!testServerUrl)("files", () => {
 	it("names a bot's knowledge files in its prompt and reads one with read_knowledge", async () => {
 		const { client, bot } = await accountWithBot(base, "Scholar");
 		await client.post("/api/files", { name: "style.md", mime: "text/markdown", kind: "knowledge", botId: bot.id, data: base64("Always sign off with Cheers.") });
-		await harness.script([], undefined, true);
-		await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, {
-			method: "POST",
-			body: JSON.stringify({
+		await harness.models.script({ reset: true, forBot: { Scholar: [] } });
+		await harness.models.script({
 				forBot: { Scholar: [{ tool: "tool_search", args: { query: "read_knowledge" } }, { tool: "read_knowledge", args: { name: "style.md" } }, "Done reading."] },
-			}),
-		});
+			});
 		const socket = await uiSocket(base, await socketTicket(client));
 		socket.send({ type: "subscribe", botId: bot.id });
 		await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();

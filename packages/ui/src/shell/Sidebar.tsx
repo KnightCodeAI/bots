@@ -736,12 +736,14 @@ function BotMenu({
 				)}
 				<MenuItem
 					icon={<Settings2 size={14} />}
+					opensView
 					onSelect={() => navigate(`/bots/${encodeURIComponent(bot.id)}/settings`)}
 				>
 					Settings
 				</MenuItem>
 				<MenuItem
 					icon={<Users size={14} />}
+					opensView
 					onSelect={() => navigate(`/groups/new?with=${encodeURIComponent(bot.id)}`)}
 				>
 					New group with {bot.name}

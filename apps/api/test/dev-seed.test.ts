@@ -50,6 +50,15 @@ describe.skipIf(!testServerUrl)("dev seed", () => {
 		}
 	}, 120_000);
 
+	it("refuses a seed that repeats a bot's name, as it refuses a client's new bot", async () => {
+		const { cookie } = await devAccount();
+		const seed: FakeSeed = defaultSeed();
+		seed.bots.push({ ...seed.bots[0]!, id: "repeated-name" });
+		const seeded = await post(cookie, "/__dev/seed", seed);
+		expect(seeded.ok).toBe(false);
+		expect(await seeded.text()).toContain(`You already have a bot called ${seed.bots[0]!.name}`);
+	}, 60_000);
+
 	it("refuses a seed without a session", async () => {
 		expect((await post("", "/__dev/seed", defaultSeed())).status).toBe(401);
 	});

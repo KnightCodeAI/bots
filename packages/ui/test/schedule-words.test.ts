@@ -39,10 +39,9 @@ describe("schedule words", () => {
 });
 
 describe("calendar colours and groups", () => {
-	it("uses a routine's own colour, or one from its place for a routine saved before colours", () => {
-		expect(routineColor({ id: "a", color: "teal" }, ["a"])).toBe("teal");
-		expect(routineColor({ id: "b" }, ["a", "b"])).toBe("orange");
-		expect(routineColor(undefined, [])).toBe("blue");
+	it("uses a routine's own colour, and the first colour while it loads", () => {
+		expect(routineColor({ color: "teal" })).toBe("teal");
+		expect(routineColor(undefined)).toBe("blue");
 	});
 
 	it("groups a day's runs by routine in the order they first run, and counts a running run as to come", () => {

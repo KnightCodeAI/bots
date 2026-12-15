@@ -1,6 +1,6 @@
 import type { CatalogEntry, ServerAuth, SecurityEvent } from "@bots/protocol";
 import type { CredentialStore } from "@knightcode/ai";
-import type { Database, IntegrationProvider, ObjectStorage, Sql } from "@bots/ports";
+import type { Database, IntegrationKeyField, IntegrationProvider, ObjectStorage, Sql } from "@bots/ports";
 import { markOnboarding } from "../account/account.ts";
 import { recordSecurityEvent } from "../account/audit.ts";
 import { readDoc, updateDoc, writeDoc } from "../account/docs.ts";
@@ -230,9 +230,15 @@ export class AccountConnectors {
 		return (await this.catalog({ ids: [appId] }))[0];
 	}
 
+	async appKeyFields(appId: string): Promise<IntegrationKeyField[]> {
+		const provider = this.#config.integration;
+		if (!provider || sourceOf(await this.#sources(), appId) !== "composio") return [];
+		return provider.keyFields(appId);
+	}
+
 	async connectApp(
 		appId: string,
-		options: { skills: boolean; apiKey?: string },
+		options: { skills: boolean; apiKey?: string; keys?: Record<string, string> },
 	): Promise<{ entry: CatalogEntry; authorizeUrl?: string }> {
 		const entry = await this.#entry(appId);
 		if (!entry) throw new Error(`no app ${appId}`);
@@ -248,10 +254,11 @@ export class AccountConnectors {
 		if (options.apiKey && !provider)
 			await this.#credentials().modify(`app:${appId}`, async () => ({ type: "api_key", key: options.apiKey! }));
 		if (provider) {
-			if (entry.auth === "api_key" && !options.apiKey) throw new Error(`${entry.name} needs an API key.`);
+			const key = options.keys ?? options.apiKey;
+			if (entry.auth === "api_key" && !key) throw new Error(`${entry.name} needs an API key.`);
 			const started: { connectionId: string; redirectUrl?: string } =
 				entry.auth === "api_key"
-					? await provider.connectWithKey(appId, this.#accountId, options.apiKey!)
+					? await provider.connectWithKey(appId, this.#accountId, key!)
 					: await provider.connect(
 							appId,
 							this.#accountId,
@@ -685,7 +692,11 @@ export class AccountConnectors {
 		return { accounts, changed };
 	}
 
-	async addAppAccount(appId: string, label: string, apiKey?: string): Promise<{ authorizeUrl?: string }> {
+	async addAppAccount(
+		appId: string,
+		label: string,
+		key?: string | Record<string, string>,
+	): Promise<{ authorizeUrl?: string }> {
 		const provider = this.#config.integration;
 		const name = label.trim().slice(0, 40);
 		if (!name) throw new Error("Name the account, such as Work or Personal.");
@@ -698,10 +709,10 @@ export class AccountConnectors {
 		if (accounts.some((account) => account.label.toLowerCase() === name.toLowerCase()))
 			throw new Error(`${entry.name} already has an account named ${name}.`);
 		if (accounts.length >= APP_ACCOUNTS_MAX) throw new Error(`An app can have up to ${APP_ACCOUNTS_MAX} accounts.`);
-		if (entry.auth === "api_key" && !apiKey) throw new Error(`${entry.name} needs an API key for each account.`);
+		if (entry.auth === "api_key" && !key) throw new Error(`${entry.name} needs an API key for each account.`);
 		const started: { connectionId: string; redirectUrl?: string } =
 			entry.auth === "api_key"
-				? await provider.connectWithKey(appId, this.#accountId, apiKey!)
+				? await provider.connectWithKey(appId, this.#accountId, key!)
 				: await provider.connect(
 						appId,
 						this.#accountId,
@@ -812,7 +823,9 @@ export class AccountConnectors {
 	}
 
 	syncAppTriggers(): Promise<boolean> {
-		return syncAccountAppTriggers(this.#config, this.#accountId, () => this.connections());
+		return syncAccountAppTriggers(this.#config, this.#accountId, (sql) =>
+			readDoc(sql, this.#accountId, CONNECTIONS, () => ({}) as Record<string, Connection>),
+		);
 	}
 
 	async appSignInExpired(appId: string, connectedAccountId: string): Promise<boolean> {

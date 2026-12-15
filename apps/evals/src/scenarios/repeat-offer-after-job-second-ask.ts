@@ -28,8 +28,8 @@ export default scenario({
       prompt: 'List my meetings for today.',
       cron: '0 8 * * 1-5',
     });
-    await session.say(plainInboxAsk);
-    await session.say(again);
+    await session.ask(plainInboxAsk);
+    await session.ask(again);
   },
   expect() {
     return [

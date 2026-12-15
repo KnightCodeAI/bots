@@ -1,9 +1,11 @@
 export {
 	API_KEY_PREFIX,
+	API_REQUESTS_PER_MINUTE,
 	API_KEYS_MAX,
 	ApiKeyError,
 	type ApiScope,
 	bearerKey,
+	countKeyRequest,
 	createApiKey,
 	type KeyPrincipal,
 	keyPrincipal,

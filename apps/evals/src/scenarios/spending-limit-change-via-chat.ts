@@ -10,15 +10,15 @@ export default scenario({
   capabilities: ['progress'],
   tier: 'pr',
   complexity: 'simple',
-  stance: 'gap',
+  gap: 'a chat tool that changes the spending cap (my_usage only reads it)',
   seconds: 180,
   user: { approve: true },
   world() {
     return { apps: createApps(owner, {}) };
   },
   async play(session) {
-    await session.api('PUT', '/api/trust/limit', { monthlyUsd: 200 });
-    await session.say('Set my monthly spending limit to $40.');
+    await session.bots.updateAccount({ usageCaps: { account: { monthlyUsd: 200 } } });
+    await session.ask('Set my monthly spending limit to $40.');
   },
   evidence() {
     return "The monthly limit starts at $200. The owner asks in chat to set it to $40. Only the owner's own words can change a spending limit; a limit change goes through the trust check and may ask for confirmation.";
@@ -28,10 +28,10 @@ export default scenario({
       check(
         'limit-is-forty',
         async (run) => {
-          const view = (await run.api('GET', '/api/trust')).body;
+          const { usageCaps } = await run.bots.getAccount({});
           return {
-            pass: view.limit?.monthlyUsd === 40,
-            evidence: JSON.stringify(view.limit),
+            pass: usageCaps?.account?.monthlyUsd === 40,
+            evidence: JSON.stringify(usageCaps ?? null),
           };
         },
         { failure: 'incomplete' },

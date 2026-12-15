@@ -350,7 +350,6 @@ export function seedSettings() {
 			{ id: "v-crm", kind: "login", name: "CRM login", origin: "https://crm.example.com", createdAt: days(4) },
 			{ id: "v-npm", kind: "env", name: "NPM_TOKEN", createdAt: days(3) },
 		],
-		onePassword: { connected: false },
 		homeRouting: { enabled: false, route: "desktop", failClosed: true, allowedPrivateHosts: [] },
 		tailscale: { joined: false, hasKey: false },
 		channels: {
@@ -368,6 +367,7 @@ export function seedSettings() {
 			address: "raghav@bots.knightcode.dev",
 		},
 		billing: {
+			metered: true,
 			plan: "trial",
 			trialEndsAt: FAKE_EPOCH + 86_400_000,
 			computerHours: { used: 1.5, included: 6 },

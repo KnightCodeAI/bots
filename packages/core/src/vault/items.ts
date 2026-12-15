@@ -30,8 +30,7 @@ export function loginValues(value: string): Record<string, string> {
 				),
 			);
 	} catch {}
-	const colon = value.indexOf(":");
-	return colon >= 0 ? { username: value.slice(0, colon), password: value.slice(colon + 1) } : { password: value };
+	return {};
 }
 
 export function loginFields(value: string): string[] {
@@ -60,7 +59,7 @@ export function validateVaultInput(input: VaultInput): void {
 	if (input.kind === "login") {
 		const fields = loginFields(input.value);
 		if (fields.length === 0 || fields.length > LOGIN_FIELDS_MAX)
-			throw new VaultInputError(`A login has 1 to ${LOGIN_FIELDS_MAX} fields.`);
+			throw new VaultInputError(`A login is a JSON object of 1 to ${LOGIN_FIELDS_MAX} fields.`);
 		if (fields.some((field) => !/^[\w .-]{1,40}$/.test(field)))
 			throw new VaultInputError("A field name has up to 40 letters, digits, spaces, dots or dashes.");
 	}
@@ -90,7 +89,7 @@ const toItem = (row: Row): VaultItem => ({
 	...(row.origin ? { origin: row.origin } : {}),
 	...(row.injection ? { injection: row.injection as NonNullable<VaultItem["injection"]> } : {}),
 	...(row.header ? { header: row.header } : {}),
-	...(row.kind === "login" ? { fields: row.fields ?? ["username", "password"] } : {}),
+	...(row.kind === "login" ? { fields: row.fields ?? [] } : {}),
 	...(row.also_origins?.length ? { alsoOrigins: row.also_origins } : {}),
 	createdAt: Number(row.created_at),
 });

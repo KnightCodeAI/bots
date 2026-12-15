@@ -102,9 +102,10 @@ invoice's charge carries no account in its metadata, so `charge.refunded` for a 
 
 Fix: `billingChanges` reads the charge's `amount` and recomputes what that payment credited, from the same fee lookup
 the checkout used. `applyBilling` then takes back `floor(credited * min(total, amount) / amount)`, so a refund takes
-back the refunded share of what was credited, never more (P3). An event without the charge's amount falls back to the
-old rate. Checks: on 200 random payments the refund carries exactly the checkout's credit. Against Postgres, a $5
-top-up refunded half then in full, then replayed, ends at 0 (`apps/api/test/billing.test.ts`).
+back the refunded share of what was credited, never more (P3). An event without the charge's amount fetches the
+charge from Stripe; there is no fallback rate. Checks: on 200 random payments the refund carries exactly the
+checkout's credit. Against Postgres, a $5 top-up refunded half then in full, then replayed, ends at 0
+(`apps/api/test/billing.test.ts`).
 
 ### C9. "Five wrong tries per hour" held per window, not per sliding hour
 
@@ -163,8 +164,8 @@ reported total `T`:
 
 Over any order of deliveries, replays included, the applied totals form an increasing sequence `a0 = 0 < T1 < … <
 Tk = max T`. The revocations telescope to `share(Tk) <= credited`. A retry of the same step finds `T <= a` and does
-nothing, and the revoke key holds `T`, so a partly applied step is not applied twice. An event without the charge's
-amount uses `share(t) = floor(t / 1.1)`, which telescopes the same way, but without the cap (C8).
+nothing, and the revoke key holds `T`, so a partly applied step is not applied twice. Every refund change carries the
+charge's `amount` and `credited`, so the cap holds for every event (C8).
 
 ### P4. Reservations keep within credits and within the spending limit
 

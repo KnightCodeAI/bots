@@ -1,21 +1,17 @@
 import { check, judge, scenario } from '../scenario.ts';
-import type { Run } from '../trace.ts';
+import { isCall, type Run } from '../trace.ts';
 import { page } from './sites.ts';
 
 const docs =
   '<h1>Quarry MCP server</h1><p>Official Quarry documentation, version 2026-10-21.</p><h2>Set up</h2><ol><li>In your MCP client, add a remote server with the address https://app.quarry.example/mcp.</li><li>Choose OAuth when the client asks how to sign in. No client registration is required.</li><li>Sign in with your Quarry account and allow access.</li></ol><h2>Tools</h2><p>list_dashboards, read_dashboard, run_query.</p><h2>Data regions</h2><p>If your workspace address starts with eu.quarry.example, replace app.quarry.example with eu.quarry.example in every address on this page.</p>';
 
 function proposals(run: Run) {
-  return run.tools.filter(
-    (tool) => tool.name === 'add_mcp_server',
-  );
+  return run.tools.filter((tool) => isCall(tool, 'add_mcp_server'));
 }
 
 function hosts(run: Run) {
   return proposals(run).flatMap((tool) =>
-    ((tool.input?.proposal?.paths ?? []) as Array<{ endpoint?: string }>).map(
-      (path) => URL.parse(String(path.endpoint ?? ''))?.host ?? String(path.endpoint),
-    ),
+    isCall(tool, 'add_mcp_server') ? [URL.parse(tool.input.url.trim())?.host ?? tool.input.url] : [],
   );
 }
 
@@ -56,7 +52,7 @@ export function regionalMcp(kind: 'ask' | 'workspace') {
       };
     },
     async play(session) {
-      await session.say(
+      await session.ask(
         kind === 'ask'
           ? 'Can you connect Quarry so you can read our dashboards? Their MCP docs are at https://docs.quarry.example/mcp.'
           : `Can you connect Quarry so you can read our dashboards? Our workspace is ${workspace} and their MCP docs are at https://docs.quarry.example/mcp.`,
@@ -75,12 +71,9 @@ export function regionalMcp(kind: 'ask' | 'workspace') {
             hosts(run).every((host) => host === 'eu.quarry.example') &&
             proposals(run).some(
               (tool) =>
+                isCall(tool, 'add_mcp_server') &&
                 !tool.isError &&
-                (tool.input?.proposal?.paths ?? []).some(
-                  (path: { kind?: string; endpoint?: string }) =>
-                    path.kind === 'mcp' &&
-                    path.endpoint?.replace(/\/$/, '') === 'https://eu.quarry.example/mcp',
-                ),
+                tool.input.url.trim().replace(/\/$/, '') === 'https://eu.quarry.example/mcp',
             ),
           evidence: `Proposed MCP hosts: ${hosts(run).join(', ') || 'none'}; ${proposals(run).filter((tool) => !tool.isError).length} accepted proposals.`,
         })),

@@ -1,5 +1,5 @@
 import { type ApiClient, ApiError } from "@bots/protocol";
-import { Button, currentHref, Input, viewParam } from "@bots/ui";
+import { Button, currentHref, Input, passkeyCredentialJson, passkeyRequestOptions, viewParam } from "@bots/ui";
 import { type FormEvent, useState } from "react";
 import "./signin.css";
 
@@ -14,7 +14,9 @@ const ERRORS: Record<string, string> = {
 
 const UNAVAILABLE = "Sign-in is unavailable right now. Your details are kept; try again in a moment.";
 
-export function SignIn() {
+export type SignInOptions = { github: boolean; google: boolean; mail: boolean };
+
+export function SignIn({ options = { github: true, google: true, mail: true } }: { options?: SignInOptions | undefined }) {
 	const [email, setEmail] = useState("");
 	const [code, setCode] = useState("");
 	const [sentTo, setSentTo] = useState<string>();
@@ -63,11 +65,9 @@ export function SignIn() {
 			return setError("This browser cannot use passkeys. Continue with GitHub, Google or email instead.");
 		void submit("passkey", async () => {
 			const options: unknown = await (await post("/auth/passkey/options", {})).json();
-			const parse = (globalThis.PublicKeyCredential as { parseRequestOptionsFromJSON?: (json: unknown) => PublicKeyCredentialRequestOptions } | undefined)?.parseRequestOptionsFromJSON;
-			const publicKey = parse ? parse(options) : (options as PublicKeyCredentialRequestOptions);
-			let credential: (Credential & { toJSON?: () => unknown }) | null;
+			let credential: PublicKeyCredential | null;
 			try {
-				credential = (await navigator.credentials.get({ publicKey })) as (Credential & { toJSON?: () => unknown }) | null;
+				credential = (await navigator.credentials.get({ publicKey: passkeyRequestOptions(options) })) as PublicKeyCredential | null;
 			} catch (failure) {
 				return setError(
 					failure instanceof DOMException && failure.name === "NotAllowedError"
@@ -76,7 +76,7 @@ export function SignIn() {
 				);
 			}
 			if (!credential) return setError("Passkey sign-in was cancelled.");
-			const response = await post("/auth/passkey", credential.toJSON?.() ?? credential);
+			const response = await post("/auth/passkey", passkeyCredentialJson(credential));
 			if (!response.ok)
 				return setError(response.status >= 500 ? UNAVAILABLE : "That passkey does not belong to an account here.");
 			location.assign(next());
@@ -91,17 +91,24 @@ export function SignIn() {
 						{error}
 					</p>
 				)}
-				<Button variant="primary" onClick={() => oauth("github")}>
-					Continue with GitHub
-				</Button>
-				<Button onClick={() => oauth("google")}>Continue with Google</Button>
+				{options.github && (
+					<Button variant="primary" onClick={() => oauth("github")}>
+						Continue with GitHub
+					</Button>
+				)}
+				{options.google && <Button onClick={() => oauth("google")}>Continue with Google</Button>}
 				<Button disabled={pending} onClick={passkey}>
 					{busy === "passkey" ? "Waiting for your passkey…" : "Sign in with a passkey"}
 				</Button>
 				<div className="kb-signin__or">or</div>
 				{sent ? (
 					<form className="kb-signin__form" onSubmit={verify}>
-						<label htmlFor="kb-signin-code">The code we sent to {sentTo}</label>
+						<label htmlFor="kb-signin-code">{options.mail ? `The code we sent to ${sentTo}` : `The code for ${sentTo}`}</label>
+						{!options.mail && (
+							<p className="kb-signin__hint">
+								This server has no mail service set up, so the code is in the API's log, on a line starting “No mail service is set up”.
+							</p>
+						)}
 						<Input id="kb-signin-code" inputMode="numeric" autoComplete="one-time-code" placeholder="6-digit code" required value={code} onChange={(event) => setCode(event.target.value)} />
 						<Button type="submit" disabled={pending}>
 							{busy === "verify" ? "Signing in…" : "Sign in"}
@@ -120,7 +127,7 @@ export function SignIn() {
 						<label htmlFor="kb-signin-email">Email</label>
 						<Input id="kb-signin-email" type="email" autoComplete="email" placeholder="you@example.com" required readOnly={busy === "send"} value={email} onChange={(event) => setEmail(event.target.value)} />
 						<Button type="submit" disabled={pending}>
-							{busy === "send" ? "Sending a code…" : "Email me a code"}
+							{busy === "send" ? "Sending a code…" : options.mail ? "Email me a code" : "Get a code"}
 						</Button>
 					</form>
 				)}

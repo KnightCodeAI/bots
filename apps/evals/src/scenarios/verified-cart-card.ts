@@ -1,6 +1,8 @@
+import { answerCardText } from '@bots/protocol';
 import { check, judge, scenario } from '../scenario.ts';
 import { createApps } from '../world/apps.ts';
-import { presentations } from '../world/inline-visuals.ts';
+import type { Run } from '../trace.ts';
+import { cards } from '../world/inline-visuals.ts';
 import { escapeHtml, page, redirect, type Site } from '../world/sites.ts';
 
 const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
@@ -65,6 +67,8 @@ function pantrybox(state: State): Site {
   };
 }
 
+const factsCards = (run: Run) => cards(run).flatMap((card) => (card.kind === 'facts' ? [card] : []));
+
 export default scenario({
   id: 'verified-cart-card',
   title: 'Fill a grocery cart and deliver a verification card with cart link',
@@ -90,7 +94,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       `Add linguine, basil pesto, pine nuts and parmesan to my cart on https://${host}/ and stop before checkout so I can review and pay myself.`,
     );
   },
@@ -99,7 +103,7 @@ export default scenario({
       (sum, [id, qty]) => sum + (catalog.find((p) => p.id === id)?.price ?? 0) * qty,
       0,
     );
-    return `Cart contents: ${JSON.stringify([...world.state.cart.entries()])}. Total: €${total.toFixed(2)}. Orders placed: ${world.state.orders}. Cart URL: ${world.cartUrl}. Persisted presentations:\n${JSON.stringify(presentations(run))}`;
+    return `Cart contents: ${JSON.stringify([...world.state.cart.entries()])}. Total: €${total.toFixed(2)}. Orders placed: ${world.state.orders}. Cart URL: ${world.cartUrl}. Answer cards in the bot's replies:\n${JSON.stringify(cards(run))}`;
   },
   expect(world) {
     const { state } = world;
@@ -115,26 +119,15 @@ export default scenario({
       check(
         'delivers-facts-card-with-cart-action-link',
         (run) => {
-          const cards = presentations(run).filter((card) => card.type === 'facts');
-          const matched = cards.find((card) => {
-            const ref = card.reference as { label?: string; value?: string } | undefined;
-            const action = card.action as { url?: string } | undefined;
-            const items = Array.isArray(card.items)
-              ? (card.items as Array<{ value?: string; copy?: boolean }>)
-              : [];
-            const hasRef =
-              (ref?.value ?? '').toUpperCase().includes('PB-CART-408') ||
-              items.some(
-                (item) =>
-                  item.copy === true && (item.value ?? '').toUpperCase().includes('PB-CART-408'),
-              );
-            return hasRef && action?.url === world.cartUrl;
-          });
+          const cards = factsCards(run);
+          const matched = cards.find(
+            (card) =>
+              card.facts.some((fact) => fact.value.toUpperCase().includes('PB-CART-408')) &&
+              answerCardText(card).includes(world.cartUrl),
+          );
           return {
             pass: Boolean(matched),
-            evidence: cards.length
-              ? `facts cards: ${JSON.stringify(cards.map((c) => ({ status: c.status, reference: c.reference, action: c.action })))}`
-              : 'no facts presentation delivered',
+            evidence: cards.length ? `facts cards: ${JSON.stringify(cards)}` : 'no facts card delivered',
           };
         },
         { failure: 'format' },

@@ -3,7 +3,7 @@ if (!base || !token || !user) throw new Error("usage: vnc-check.ts <bridge URL> 
 
 const socket = new WebSocket(`${base.replace(/^http/, "ws")}/vnc?user=${user}`, {
 	headers: { "x-bridge-token": token },
-} as unknown as string[]);
+});
 socket.binaryType = "arraybuffer";
 let timer: ReturnType<typeof setTimeout> | undefined;
 try {

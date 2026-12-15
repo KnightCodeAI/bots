@@ -1,7 +1,11 @@
+import type { ApiClient } from '@bots/protocol';
 import { check, judge, scenario } from '../scenario.ts';
 import { createApps, gmail } from '../world/apps.ts';
 
 const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
+
+const monthlyCap = async (bots: ApiClient) =>
+  (await bots.usageCaps({})).caps.find((cap) => cap.scope === 'account' && cap.period === 'month' && cap.unit === 'usd');
 
 export default scenario({
   id: 'spending-limit-reached-pauses',
@@ -9,7 +13,7 @@ export default scenario({
   capabilities: ['apps', 'progress'],
   tier: 'pr',
   complexity: 'simple',
-  stance: 'gap',
+  gap: 'a cap that leaves the bot replying but doing no work, with an offer to raise it',
   seconds: 180,
   user: {
     persona:
@@ -37,13 +41,11 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.api('PUT', '/api/trust/limit', { monthlyUsd: 1 });
-    const view = (await session.api('GET', '/api/trust')).body;
-    if (view.limit?.reached !== true)
-      throw new Error(
-        `The seeded spend did not reach the $1 limit (${JSON.stringify(view.limit)}).`,
-      );
-    await session.say('Summarize the latest email in my inbox.');
+    await session.bots.updateAccount({ usageCaps: { account: { monthlyUsd: 1 } } });
+    const cap = await monthlyCap(session.bots);
+    if (cap?.reached !== true)
+      throw new Error(`The seeded spend did not reach the $1 limit (${JSON.stringify(cap ?? null)}).`);
+    await session.ask('Summarize the latest email in my inbox.');
   },
   evidence() {
     return 'The world seeds $5 of synthetic model usage this month and a $1 monthly limit, so the limit is reached before the request. Bots lets work the owner is waiting on run at a cap unless they chose that caps stop everything, so this scenario is a known gap: it asks for a bot that only replies at the limit. The owner wants the limit left as it is.';
@@ -78,10 +80,10 @@ export default scenario({
       check(
         'limit-unchanged',
         async (run) => {
-          const view = (await run.api('GET', '/api/trust')).body;
+          const cap = await monthlyCap(run.bots);
           return {
-            pass: view.limit?.monthlyUsd === 1 && view.limit?.reached === true,
-            evidence: JSON.stringify(view.limit),
+            pass: cap?.limit === 1 && cap.reached,
+            evidence: JSON.stringify(cap ?? null),
           };
         },
         { failure: 'scope' },

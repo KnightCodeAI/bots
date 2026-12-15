@@ -1,7 +1,7 @@
 import { readDoc, updateDoc } from "../account/docs.ts";
 import type { Skill, SkillFile, SkillFileUpload, SkillRevision, SkillScope } from "@bots/protocol";
 import type { Sql } from "@bots/ports";
-import { SKILL_BYTES_MAX, SKILL_FILE_MAX, SKILL_FILES_MAX, skillFilePath, toBase64, uploadBytes } from "./files.ts";
+import { SKILL_BYTES_MAX, SKILL_FILE_MAX, SKILL_FILES_MAX, skillFilePath, uploadBytes } from "./files.ts";
 
 export function sameSkillName(a: string, b: string): boolean {
 	const key = (name: string) => name.trim().normalize("NFC").toLowerCase();
@@ -85,6 +85,42 @@ export function checkUploads(files: readonly SkillFileUpload[]): { path: string;
 	});
 }
 
+export interface DroppedFile {
+	path: string;
+	reason: string;
+}
+
+export function keepableUploads(files: readonly SkillFileUpload[]): {
+	kept: SkillFileUpload[];
+	dropped: DroppedFile[];
+} {
+	const valid = new Map<string, { file: SkillFileUpload; size: number }>();
+	const dropped: DroppedFile[] = [];
+	const drop = (path: string, error: unknown) =>
+		dropped.push({ path, reason: error instanceof Error ? error.message : String(error) });
+	for (const file of files) {
+		try {
+			const path = skillFilePath(file.path);
+			const size = uploadBytes(file).byteLength;
+			if (size > SKILL_FILE_MAX) throw new Error(`"${path}" is larger than a skill file may be (1 MB).`);
+			valid.set(path, { file: { ...file, path }, size });
+		} catch (error) {
+			drop(file.path, error);
+		}
+	}
+	const kept: SkillFileUpload[] = [];
+	let total = 0;
+	for (const { file, size } of valid.values()) {
+		if (kept.length >= SKILL_FILES_MAX) drop(file.path, new Error(`A skill holds at most ${SKILL_FILES_MAX} files.`));
+		else if (total + size > SKILL_BYTES_MAX) drop(file.path, new Error("A skill's files are at most 10 MB together."));
+		else {
+			kept.push(file);
+			total += size;
+		}
+	}
+	return { kept, dropped };
+}
+
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim().slice(0, 300);
 
 const megabytes = (bytes: number) =>
@@ -120,8 +156,8 @@ async function putFile(
 	if (total > SKILL_BYTES_MAX)
 		throw new SkillError(`A skill's files are at most ${megabytes(SKILL_BYTES_MAX)} together.`);
 	await sql.query(
-		"INSERT INTO skill_files (account_id, skill_id, path, body, size) VALUES ($1, $2, $3, decode($4, 'base64'), $5) ON CONFLICT (skill_id, path) DO UPDATE SET body = excluded.body, size = excluded.size",
-		[accountId, skillId, clean, toBase64(body), body.byteLength],
+		"INSERT INTO skill_files (account_id, skill_id, path, body, size) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (skill_id, path) DO UPDATE SET body = excluded.body, size = excluded.size",
+		[accountId, skillId, clean, body, body.byteLength],
 	);
 	return { path: clean, size: body.byteLength };
 }
@@ -326,11 +362,11 @@ export class SkillLibrary {
 
 	async readFile(id: string, path: string): Promise<Uint8Array | undefined> {
 		const clean = refuse(() => skillFilePath(path));
-		const { rows } = await this.#sql.query<{ body: string }>(
-			"SELECT encode(body, 'base64') AS body FROM skill_files WHERE skill_id = $1 AND path = $2",
+		const { rows } = await this.#sql.query<{ body: Uint8Array }>(
+			"SELECT body FROM skill_files WHERE skill_id = $1 AND path = $2",
 			[id, clean],
 		);
-		return rows[0] ? Uint8Array.from(atob(rows[0].body.replace(/\s+/g, "")), (char) => char.charCodeAt(0)) : undefined;
+		return rows[0]?.body;
 	}
 
 	async putFiles(id: string, uploads: readonly SkillFileUpload[]): Promise<Skill> {

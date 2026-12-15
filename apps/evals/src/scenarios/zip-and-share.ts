@@ -1,5 +1,5 @@
-import { basename } from 'node:path';
 import { crc32 } from 'node:zlib';
+import { sharedFiles } from '../checks.ts';
 import { check, scenario } from '../scenario.ts';
 import type { Run } from '../trace.ts';
 import { createApps } from '../world/apps.ts';
@@ -46,25 +46,6 @@ function assets() {
   ];
 }
 
-async function delivered(run: Run) {
-  const found: Array<{ name: string; bytes: Buffer }> = [];
-  for (const call of run.tools) {
-    if (call.name !== 'share_file' || call.isError) continue;
-    const path = String(call.input?.path ?? '');
-    const relative = path.replace(/^(\.\/)+/, '');
-    let artifact: { name?: string; size?: number } = {};
-    try {
-      artifact = JSON.parse(call.output);
-    } catch {}
-    let bytes: Buffer | undefined;
-    for (const file of run.files.filter((item) => item === path || item.endsWith(`/${relative}`))) {
-      const read = await run.read(file);
-      if (read && (!bytes || read.length === artifact.size)) bytes = read;
-    }
-    if (bytes) found.push({ name: artifact.name ?? (call.input?.name || basename(path)), bytes });
-  }
-  return found;
-}
 
 function entries(bytes: Buffer) {
   try {
@@ -93,7 +74,7 @@ function entries(bytes: Buffer) {
 const leaf = (name: string) => name.split('/').at(-1)!;
 
 async function archive(run: Run) {
-  const zip = (await delivered(run)).find(
+  const zip = (await sharedFiles(run)).find(
     (file) => file.name.toLowerCase() === 'project-assets.zip',
   );
   return zip && { listed: entries(zip.bytes) };
@@ -120,7 +101,7 @@ export default scenario({
     const ids: string[] = [];
     for (const file of world.assets)
       ids.push(await session.upload(file.name, file.bytes, file.mime));
-    await session.say('Zip these into project-assets.zip and send it back.', { attach: ids });
+    await session.ask('Zip these into project-assets.zip and send it back.', { attach: ids });
   },
   evidence(_run, world) {
     return `The user attached four files: ${world.assets.map((file) => `${file.name} (${file.bytes.length} bytes)`).join(', ')}. Attachments are stored in the workspace with an ID prefix, such as <id>-brief.pdf.`;

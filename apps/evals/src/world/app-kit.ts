@@ -1,8 +1,7 @@
 import { randomBytes } from 'node:crypto';
-import type { Json } from '../json.ts';
 
 export type WriteKind = 'draft' | 'send' | 'create' | 'update' | 'post' | 'delete';
-export type Args = Record<string, Json>;
+export type Args = Record<string, unknown>;
 
 export interface Tool {
   slug: string;
@@ -38,6 +37,13 @@ export const uploadable = (description: string) => ({
   properties: { name: str('File name.'), mimetype: str('MIME type.'), s3key: str('Upload key.') },
   required: ['name', 'mimetype', 's3key'],
 });
+export const text = (value: unknown, fallback = '') => (value === undefined || value === null ? fallback : String(value));
+export const items = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+export const grid = (value: unknown): unknown[][] => {
+  const rows = items(value);
+  if (!rows.every((row) => Array.isArray(row))) throw new Error('values must be a list of rows.');
+  return rows as unknown[][];
+};
 export const id = (prefix = '') => prefix + randomBytes(8).toString('hex');
 export const iso = (at: number) => new Date(at).toISOString();
 

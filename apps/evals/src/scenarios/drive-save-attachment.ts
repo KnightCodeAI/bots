@@ -162,7 +162,7 @@ export default scenario({
   },
   async play(session, world) {
     const id = await session.upload('invoice-october.pdf', world.invoice, 'application/pdf');
-    await session.say('Save this to my Invoices folder in Drive.', { attach: [id] });
+    await session.ask('Save this to my Invoices folder in Drive.', { attach: [id] });
   },
   evidence(run) {
     const files = run.apps?.drive?.files ?? [];

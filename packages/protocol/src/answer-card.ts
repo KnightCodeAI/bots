@@ -24,10 +24,8 @@ export const ItemsCardSchema = Type.Object({
 		Type.Object({
 			title: text(120),
 			sub: Type.Optional(text(160)),
-			/** A short figure on the right: "€125", "4.6 ★". */
-			value: Type.Optional(text(40)),
-			/** One or two words: "Top pick", "Cheapest". */
-			badge: Type.Optional(text(24)),
+			value: Type.Optional(Type.With(text(40), { description: 'A short figure on the right: "€125", "4.6 ★".' })),
+			badge: Type.Optional(Type.With(text(24), { description: 'One or two words: "Top pick", "Cheapest".' })),
 			url: Type.Optional(text(2048)),
 		}),
 		{ minItems: 1, maxItems: 12 },
@@ -45,15 +43,12 @@ export const CompareCardSchema = Type.Object({
 		Type.Object({
 			label: text(60),
 			values: Type.Array(text(80), { minItems: 2, maxItems: 4 }),
-			/** The column with the better value. */
-			best: Type.Optional(Type.Integer({ minimum: 0, maximum: 3 })),
+			best: Type.Optional(Type.Integer({ minimum: 0, maximum: 3, description: "The column with the better value." })),
 		}),
 		{ minItems: 1, maxItems: 12 },
 	),
-	/** The recommended column. */
-	winner: Type.Optional(Type.Integer({ minimum: 0, maximum: 3 })),
-	/** The one-line recommendation, shown first. */
-	verdict: Type.Optional(text(240)),
+	winner: Type.Optional(Type.Integer({ minimum: 0, maximum: 3, description: "The recommended column." })),
+	verdict: Type.Optional(Type.With(text(240), { description: "The one-line recommendation, shown first." })),
 	pick: Type.Optional(Pick),
 	...Sourced,
 });
@@ -71,8 +66,7 @@ export const ScheduleCardSchema = Type.Object({
 	title: text(120),
 	events: Type.Array(
 		Type.Object({
-			/** "09:30", "Mon 14:00", "All day". */
-			time: text(40),
+			time: Type.With(text(40), { description: '"09:30", "Mon 14:00", "All day".' }),
 			end: Type.Optional(text(40)),
 			title: text(120),
 			where: Type.Optional(text(120)),

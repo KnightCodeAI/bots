@@ -1,3 +1,4 @@
+import { useEscapeLayer } from "../../framework/escape.ts";
 import type { Bot, CapLimits, CapState, UsageCaps as Caps, UsageRow } from "@bots/protocol";
 import { useId, useRef, useState } from "react";
 import { BotAvatarView } from "../../primitives/avatar/BotAvatarView.tsx";
@@ -345,6 +346,7 @@ function CapEditor({
 	const [problem, setProblem] = useState<string>();
 	const [invalid, setInvalid] = useState<Field[]>([]);
 	const [saving, setSaving] = useState(false);
+	useEscapeLayer(onClose);
 	const first = useRef<HTMLInputElement>(null);
 	const inputs = useRef<Partial<Record<Field, HTMLInputElement | null>>>({});
 	const problemId = useId();
@@ -413,16 +415,7 @@ function CapEditor({
 		);
 	};
 	return (
-		<div
-			id={id}
-			className="kb-cap-editor"
-			role="group"
-			aria-label={`${possessive(name)} caps`}
-			data-own-escape=""
-			onKeyDown={(event) => {
-				if (event.key === "Escape") onClose();
-			}}
-		>
+		<div id={id} className="kb-cap-editor" role="group" aria-label={`${possessive(name)} caps`}>
 			<div className="kb-cap-editor__grid">
 				<span />
 				<span className="kb-cap-editor__col">Per day</span>

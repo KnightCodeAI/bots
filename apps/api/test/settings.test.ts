@@ -67,12 +67,12 @@ describe.skipIf(!testServerUrl)("settings", () => {
 
 	it("says what failed when there is no backup, and carries on with the backup when there is one", async () => {
 		const { client, bot, accountId } = await accountWithBot(front, "Faller");
-		await model("/__script", { forBot: { Faller: [{ error: "401 Unauthorized: invalid api key" }] } });
+		await harness.models.script({ forBot: { Faller: [{ error: "401 Unauthorized: invalid api key" }] } });
 		const alone = await run(client, bot.id, "hello", "did not answer");
 		expect(alone.at(-1)).toMatch(/^event:.* did not answer \(401 Unauthorized: invalid api key\)\. Add backup models in Settings/);
 
 		await client.put("/api/settings/backup-models", { models: [{ provider: "fake", modelId: "fake-fast" }] });
-		await model("/__script", { forBot: { Faller: [{ error: "401 Unauthorized: invalid api key" }, "From the backup."] } });
+		await harness.models.script({ forBot: { Faller: [{ error: "401 Unauthorized: invalid api key" }, "From the backup."] } });
 		const rows = await run(client, bot.id, "hello again", "From the backup.");
 		expect(rows.some((row) => /^event:.* did not answer\. Carrying on with /.test(row))).toBe(true);
 		expect((await requests("Faller")).at(-1)!.model).toBe("fake-fast");
@@ -82,11 +82,11 @@ describe.skipIf(!testServerUrl)("settings", () => {
 		const rested = (await rests())["fake/fake-model"]!;
 		expect(rested.failures).toBe(2);
 		expect(rested.until - Date.now()).toBeGreaterThan(5 * 60_000);
-		await model("/__script", { forBot: { Faller: ["Still the backup."] } });
+		await harness.models.script({ forBot: { Faller: ["Still the backup."] } });
 		await run(client, bot.id, "and again", "Still the backup.");
 		expect((await requests("Faller")).at(-1)!.model).toBe("fake-fast");
 		await harness.database.query("UPDATE account_docs SET value = jsonb_set(value, '{fake/fake-model,until}', '0') WHERE account_id = $1 AND key = 'model-rest'", [accountId]);
-		await model("/__script", { forBot: { Faller: ["Home again."] } });
+		await harness.models.script({ forBot: { Faller: ["Home again."] } });
 		await run(client, bot.id, "and once more", "Home again.");
 		expect((await requests("Faller")).at(-1)!.model).toBe("fake-model");
 		await expect.poll(async () => (await rests())["fake/fake-model"], { timeout: 10_000 }).toBeUndefined();
@@ -94,7 +94,7 @@ describe.skipIf(!testServerUrl)("settings", () => {
 
 	it("sends quick updates in the bot's name while it works, and none once the owner turns them off", async () => {
 		const { client, bot } = await accountWithBot(front, "Updater");
-		await model("/__script", {
+		await harness.models.script({
 			forBot: { Updater: [{ tool: "set_status", args: { status: "Comparing the plans" }, delayMs: 2_000 }, { text: "Northwind is cheapest.", delayMs: 17_000 }] },
 			beatsFor: { Updater: ["GENERAL", "A short table of price and classes"] },
 		});
@@ -110,7 +110,7 @@ describe.skipIf(!testServerUrl)("settings", () => {
 		expect((await requests("Updater")).at(-1)!.system).toContain("the app sends a short ack in your name");
 
 		expect((await client.patch("/api/account", { quickUpdates: false, talkingStyle: "casual" })).status).toBe(200);
-		await model("/__script", {
+		await harness.models.script({
 			forBot: { Updater: [{ tool: "set_status", args: { status: "Comparing again" }, delayMs: 2_000 }, { text: "Still Northwind.", delayMs: 6_000 }] },
 			beatsFor: { Updater: ["I'll compare them again"] },
 		});
@@ -124,7 +124,7 @@ describe.skipIf(!testServerUrl)("settings", () => {
 	it("moves to the backup when the model sends nothing for 20 seconds", async () => {
 		const { client, bot } = await accountWithBot(front, "Silent");
 		await client.put("/api/settings/backup-models", { models: [{ provider: "fake", modelId: "fake-fast" }] });
-		await model("/__script", { forBot: { Silent: [{ text: "Too late.", delayMs: 40_000 }, "From the backup."] } });
+		await harness.models.script({ forBot: { Silent: [{ text: "Too late.", delayMs: 40_000 }, "From the backup."] } });
 		const rows = await run(client, bot.id, "hello", "From the backup.");
 		expect(rows).toEqual(["message:hello", "event:fake-model did not answer. Carrying on with fake-fast.", "message:From the backup."]);
 		expect((await requests("Silent")).at(-1)!.model).toBe("fake-fast");
@@ -132,7 +132,7 @@ describe.skipIf(!testServerUrl)("settings", () => {
 
 	it("offers Try again on the note that ends a failed run, and runs it again once", async () => {
 		const { client, bot } = await accountWithBot(front, "Retrier");
-		await model("/__script", { forBot: { Retrier: [{ error: "401 Unauthorized: invalid api key" }, "Answered on the second try."] } });
+		await harness.models.script({ forBot: { Retrier: [{ error: "401 Unauthorized: invalid api key" }, "Answered on the second try."] } });
 		const socket = await uiSocket(front, await socketTicket(client));
 		socket.send({ type: "subscribe", botId: bot.id });
 		await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();
@@ -154,7 +154,7 @@ describe.skipIf(!testServerUrl)("settings", () => {
 
 	it("says on the status line that the model is asked again while a failed call waits", async () => {
 		const { client, bot } = await accountWithBot(front, "Waiter");
-		await model("/__script", { forBot: { Waiter: [{ error: "503 Service Unavailable: overloaded" }, "Back now."] } });
+		await harness.models.script({ forBot: { Waiter: [{ error: "503 Service Unavailable: overloaded" }, "Back now."] } });
 		const socket = await uiSocket(front, await socketTicket(client));
 		socket.send({ type: "subscribe", botId: bot.id });
 		await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();
@@ -170,13 +170,13 @@ describe.skipIf(!testServerUrl)("settings", () => {
 	it("masks the owner's saved secret values in the bot's reply", async () => {
 		const { client, bot } = await accountWithBot(front, "Quoter");
 		expect((await client.post("/api/vault", { kind: "env", name: "T_DEPLOY", value: "deploy-key-98765" })).status).toBe(200);
-		await model("/__script", { forBot: { Quoter: ["The variable holds deploy-key-98765."] } });
+		await harness.models.script({ forBot: { Quoter: ["The variable holds deploy-key-98765."] } });
 		await run(client, bot.id, "what is in T_DEPLOY?", "The variable holds [secret removed].");
 	}, 60_000);
 
 	it("offers no Try again when the provider's content filter refused the reply", async () => {
 		const { client, bot } = await accountWithBot(front, "Filtered");
-		await model("/__script", { forBot: { Filtered: [{ error: "400 content_filter: the response was blocked" }] } });
+		await harness.models.script({ forBot: { Filtered: [{ error: "400 content_filter: the response was blocked" }] } });
 		const socket = await uiSocket(front, await socketTicket(client));
 		socket.send({ type: "subscribe", botId: bot.id });
 		await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();
@@ -194,7 +194,7 @@ describe.skipIf(!testServerUrl)("settings", () => {
 		expect(await json(await client.get("/api/settings/notifications"))).toMatchObject({ routines: false, previews: true });
 	}, 60_000);
 
-	it("stores home routing, Tailscale and 1Password's state", async () => {
+	it("stores home routing and Tailscale, and serves no 1Password route", async () => {
 		const { client } = await accountWithBot(front, "Router");
 		expect(await json<HomeRouting>(await client.get("/api/settings/home-routing"))).toEqual({ enabled: false, route: "desktop", failClosed: true, allowedPrivateHosts: [] });
 		expect(await json<HomeRouting>(await client.patch("/api/settings/home-routing", { enabled: true, allowedPrivateHosts: ["192.168.1.5:8080"] }))).toMatchObject({
@@ -205,8 +205,7 @@ describe.skipIf(!testServerUrl)("settings", () => {
 		expect(await json<Tailscale>(await client.post("/api/settings/tailscale", { authKey: "tskey-auth-test", exitNode: "home" }))).toEqual({ joined: true, hasKey: true, exitNode: "home" });
 		expect(await json<Tailscale>(await client.get("/api/settings/tailscale"))).toEqual({ joined: true, hasKey: true, exitNode: "home" });
 		expect(await json<Tailscale>(await client.delete("/api/settings/tailscale"))).toEqual({ joined: false, hasKey: false });
-		expect(await json(await client.get("/api/settings/1password"))).toEqual({ connected: false, available: false });
-		expect((await client.post("/api/settings/1password", { token: "x" })).status).toBe(503);
+		expect((await client.get("/api/settings/1password")).status).toBe(404);
 	}, 60_000);
 
 	it("stores a bot's name trimmed and refuses one that is only spaces, on create and on rename", async () => {
@@ -234,5 +233,19 @@ describe.skipIf(!testServerUrl)("settings", () => {
 		const tooMany = await client.patch(`/api/bots/${bot.id}`, { starters: ["a", "b", "c", "d"] });
 		expect(tooMany.status).toBe(400);
 		expect((await json<Bot>(await client.patch(`/api/bots/${bot.id}`, { starters: [] }))).starters).toBeUndefined();
+	});
+
+	it("starts a new bot's history at its first instructions, and adds a version only when they change", async () => {
+		const { client } = await accountWithBot(front, "Scout");
+		const bot = await json<Bot>(await client.post("/api/bots", { name: "Planner", instructions: "Be brief." }));
+		const versions = async () =>
+			(await json<{ versions: { version: number; text: string }[] }>(await client.get(`/api/bots/${bot.id}/instructions`))).versions.map((v) => [v.version, v.text]);
+		expect(await versions()).toEqual([[1, "Be brief."]]);
+		await json(await client.patch(`/api/bots/${bot.id}`, { purpose: "Plans trips" }));
+		expect(await versions()).toEqual([[1, "Be brief."]]);
+		await json(await client.patch(`/api/bots/${bot.id}`, { instructions: "Be very brief." }));
+		expect(await versions()).toEqual([[1, "Be brief."], [2, "Be very brief."]]);
+		const settings = await harness.database.query<{ version: number; value: { instructions: string } }>("SELECT version, value FROM bot_settings_history WHERE bot_id = $1 ORDER BY version", [bot.id]);
+		expect(settings.rows.map((row) => row.value.instructions)).toEqual(["Be brief.", "Be brief."]);
 	});
 });

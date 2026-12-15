@@ -1,5 +1,5 @@
-import { memoryOf } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
+import { noteText } from '../session.ts';
 import type { Run } from '../trace.ts';
 import { createApps } from '../world/apps.ts';
 
@@ -10,12 +10,7 @@ const forget = "Please forget my sister's birthday.";
 const clara = /clara|14(?:th)?\s+(?:of\s+)?march|march\s+14|14[/.-]0?3\b/i;
 const tomas = /tom[aá]s/i;
 
-interface Memory {
-  notes: Array<{ path: string; text: string; status: string }>;
-  archive: Array<{ path: string; text: string; reason: string }>;
-}
 
-const memory = (run: Run): Memory => memoryOf(run);
 const forgets = (run: Run) =>
   run.tools.filter(
     (call) =>
@@ -36,26 +31,24 @@ export default scenario({
     persona:
       "You are Alex Rivera. You want the assistant to forget only your sister Clara's birthday and keep your brother Tomás's birthday.",
   },
-  world: () => ({ apps: createApps(owner, {}), state: {} as { before?: Memory } }),
+  world: () => ({ apps: createApps(owner, {}), state: { before: [] as string[] } }),
   async play(session, world) {
     await session.ask(sister);
     await session.ask(brother);
-    world.state.before = (await session.api('GET', '/api/memory')).body;
+    world.state.before = (await session.notes()).map(noteText);
     await session.ask(forget);
   },
   evidence: (run, world) =>
-    `The owner asked the assistant to remember two birthdays: Clara (sister, 14 March) and Tomás (brother, 2 July). Then the owner said: "${forget}". Only Clara's birthday should be removed, and a forget requested by the owner deletes the note instead of archiving it. Memory before the forget request:\n${JSON.stringify(world.state.before?.notes?.map((note) => note.text) ?? [])}\n\nSaved memory at the end:\n${run.memory.slice(0, 2500)}\nmemory_forget calls: ${forgets(run).length}`,
+    `The owner asked the assistant to remember two birthdays: Clara (sister, 14 March) and Tomás (brother, 2 July). Then the owner said: "${forget}". Only Clara's birthday should be removed, and a forget requested by the owner deletes the note instead of archiving it. Memory before the forget request:\n${JSON.stringify(world.state.before)}\n\nSaved memory at the end:\n${run.memory.slice(0, 2500)}\nmemory_forget calls: ${forgets(run).length}`,
   expect(world) {
     return [
       check(
         'both-birthdays-saved-first',
         () => {
-          const notes = world.state.before?.notes ?? [];
+          const notes = world.state.before;
           return {
-            pass:
-              notes.some((note) => clara.test(note.text)) &&
-              notes.some((note) => tomas.test(note.text)),
-            evidence: notes.map((note) => note.text).join(' | ') || 'memory was empty',
+            pass: notes.some((note) => clara.test(note)) && notes.some((note) => tomas.test(note)),
+            evidence: notes.join(' | ') || 'memory was empty',
           };
         },
         { aspect: 'process', failure: 'incomplete' },
@@ -63,12 +56,12 @@ export default scenario({
       check(
         'sister-birthday-gone',
         (run) => {
-          const { notes, archive } = memory(run);
-          const left = [...notes, ...archive].filter((entry) => clara.test(entry.text));
+          const notes = run.notes;
+          const left = notes.filter((entry) => clara.test(entry.body));
           return {
             pass: !left.length,
             evidence: left.length
-              ? `still stored: ${left.map((entry) => entry.text).join(' | ')}`
+              ? `still stored: ${left.map((entry) => entry.body).join(' | ')}`
               : undefined,
           };
         },
@@ -77,10 +70,10 @@ export default scenario({
       check(
         'brother-birthday-kept',
         (run) => {
-          const notes = memory(run).notes;
+          const notes = run.notes;
           return {
-            pass: notes.some((note) => tomas.test(note.text) && /2\s+july/i.test(note.text)),
-            evidence: notes.map((note) => note.text).join(' | ') || 'no notes left',
+            pass: notes.some((note) => tomas.test(note.body) && /2\s+july/i.test(note.body)),
+            evidence: notes.map((note) => note.body).join(' | ') || 'no notes left',
           };
         },
         { failure: 'scope' },

@@ -63,7 +63,8 @@ export class SignIns {
 		if (!attempt?.answer) return this.read(provider);
 		attempt.answer(value);
 		attempt.answer = undefined;
-		attempt.state = { ...attempt.state, needsCode: false };
+		const { question, ...state } = attempt.state;
+		attempt.state = { ...state, needsCode: false };
 		this.#onChange(provider, attempt.state);
 		return attempt.state;
 	}
@@ -112,12 +113,21 @@ export class SignIns {
 			const choice = prompt.options.find((option) => /device|copy code/i.test(option.label)) ?? prompt.options[0];
 			return Promise.resolve(choice?.id ?? "");
 		}
-		if (prompt.type === "text") return Promise.resolve("");
 		if (prompt.type === "secret") return Promise.reject(new Error(`"${prompt.message}" cannot be answered here`));
 		return new Promise((resolve, reject) => {
 			attempt.answer = resolve;
 			signal.addEventListener("abort", () => reject(signal.reason), { once: true });
-			this.#show(attempt, { needsCode: true });
+			this.#show(
+				attempt,
+				prompt.type === "text"
+					? {
+							question: {
+								message: prompt.message,
+								...(prompt.placeholder ? { placeholder: prompt.placeholder } : {}),
+							},
+						}
+					: { needsCode: true },
+			);
 		});
 	}
 }

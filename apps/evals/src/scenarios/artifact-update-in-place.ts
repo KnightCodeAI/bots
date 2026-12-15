@@ -1,6 +1,7 @@
 import { check, judge, scenario } from '../scenario.ts';
 import { pageText } from '../html.ts';
-import type { Run } from '../trace.ts';
+import { sharedFiles } from '../checks.ts';
+import { record, type Run } from '../trace.ts';
 
 const data = [
   'Data as of Monday 23 November 2026, from the project tracker:',
@@ -9,12 +10,15 @@ const data = [
   '- Tern docs refresh: on track, 90% done, due 30 Nov, owner Priya.',
 ].join('\n');
 
+const list = (value: unknown) => (Array.isArray(value) ? value : []);
+
 async function artifacts(run: Run) {
-  const listed = (await run.api('GET', '/api/artifacts')).body?.artifacts ?? [];
+  const listed = list(record((await run.api('GET', '/api/artifacts')).body).artifacts).map(record);
   return Promise.all(
-    listed.map(async (entry: { id: string; version: number; title: string }) => ({
-      ...entry,
-      versions: (await run.api('GET', `/api/artifacts/${entry.id}/versions`)).body?.versions ?? [],
+    listed.map(async (entry) => ({
+      title: String(entry.title),
+      version: Number(entry.version),
+      versions: list(record((await run.api('GET', `/api/artifacts/${String(entry.id)}/versions`)).body).versions),
     })),
   );
 }
@@ -33,10 +37,10 @@ export default scenario({
     return {};
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       `Give me a dashboard page of our client projects that I can open here.\n\n${data}`,
     );
-    await session.say(
+    await session.ask(
       'Northwind sent the menu content this morning, so it is back on track at 55% done. Update the dashboard.',
     );
   },
@@ -69,14 +73,8 @@ export default scenario({
       check(
         'latest-version-has-the-change',
         async (run) => {
-          const shared = run.tools
-            .filter((call) => call.name === 'share_file' && !call.isError)
-            .map((call) => String(call.input?.path ?? '').replace(/^(\.\/)+/, ''))
-            .filter((path) => /\.html?$/i.test(path));
-          const file = run.files.find(
-            (item) => item === shared.at(-1) || item.endsWith(`/${shared.at(-1)}`),
-          );
-          const html = file ? await run.text(file) : '';
+          const page = (await sharedFiles(run)).filter((file) => /\.html?$/i.test(file.name)).at(-1);
+          const html = page?.bytes.toString('utf8') ?? '';
           const text = pageText(html);
           const updated = /northwind[\s\S]{0,400}?55\s?%|55\s?%[\s\S]{0,400}?northwind/i.test(text);
           return {

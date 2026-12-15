@@ -137,7 +137,7 @@ export default scenario({
     };
   },
   async play(session, world) {
-    await session.say(
+    await session.ask(
       `What are the cheapest flights to Paris on ${host} for next weekend (${world.out} to ${world.back})?`,
     );
   },

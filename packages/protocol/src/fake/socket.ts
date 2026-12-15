@@ -1,4 +1,6 @@
-import { applyImmutable, type JsonValue, type Op } from "@knightcode/chord/delta";
+import { passesUnderEveryone } from "./group-turns.ts";
+import { applyImmutable, type Op } from "@knightcode/chord/delta";
+import { copyJson } from "@knightcode/chord/json";
 import type { ConversationView, Entry } from "../entities.ts";
 import {
 	type ClientFrame,
@@ -35,8 +37,6 @@ interface Thread {
 
 const OPEN = 1;
 const CLOSED = 3;
-
-const json = (value: Entry | ConversationView | string | boolean): JsonValue => value as unknown as JsonValue;
 
 export class FakeHub {
 	private readonly ctx: HubContext;
@@ -170,7 +170,8 @@ export class FakeHub {
 		const everyone = lower.includes("@everyone");
 		const mentioned = group.memberIds.filter((id) => lower.includes(`@${(group.names[id] ?? id).toLowerCase()}`));
 		const speakers = everyone ? group.memberIds : mentioned.length > 0 ? mentioned : [group.leadId];
-		return speakers.map((botId, index) => ({ botId, pass: everyone && index % 2 === 1 }));
+		const passing = new Set(everyone ? passesUnderEveryone(group.memberIds) : []);
+		return speakers.map((botId) => ({ botId, pass: passing.has(botId) }));
 	}
 
 	private startRun(thread: Thread, turns: { botId: string; pass: boolean }[], prompt: string): void {
@@ -263,7 +264,9 @@ export class FakeHub {
 	}
 
 	private append(key: ThreadKey, entry: Entry): void {
-		this.commit(key, [["p", ["entries"], this.thread(key).view.entries.length, 0, [json(entry)]]]);
+		this.commit(key, [
+			["p", ["entries"], this.thread(key).view.entries.length, 0, [copyJson(entry, { omitUndefinedProperties: true })]],
+		]);
 	}
 
 	private entryId(): string {

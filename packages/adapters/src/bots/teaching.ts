@@ -1,20 +1,10 @@
-import { draftFromDemonstration, type TeachEvent, Teaching } from "@bots/core/skills";
+import { draftFromDemonstration, SkillError, type TeachEvent, Teaching } from "@bots/core/skills";
 import { addCard } from "@bots/core/threads";
 import { parseComputerName } from "@bots/core/computers";
 import type { SkillDraft } from "@bots/protocol";
 import { type BotActionsConfig, cardsChanged } from "./actions.ts";
 import { type BotComputersConfig, computerBrowser, computerDesktop } from "./computers.ts";
 import { type BotMemoryConfig, helperOf } from "./memory.ts";
-
-const recording = new Map<string, Promise<void>>();
-const SETTLE_MS = 15_000;
-
-export function noteTeachingWork(botId: string, work: Promise<void>): void {
-	recording.set(botId, work);
-	void work.finally(() => {
-		if (recording.get(botId) === work) recording.delete(botId);
-	});
-}
 
 export async function stopTeaching(
 	config: BotMemoryConfig & Pick<BotActionsConfig, "pool">,
@@ -24,8 +14,6 @@ export async function stopTeaching(
 ): Promise<SkillDraft> {
 	const helper = await helperOf(config, accountId, botId);
 	if (!helper) throw new Error("The bot has no model to draft with.");
-	const pending = recording.get(botId);
-	if (pending) await Promise.race([pending, new Promise((resolve) => setTimeout(resolve, SETTLE_MS))]);
 	const shown = await config.database.account(accountId, (sql) => new Teaching(sql, accountId, botId).stop(sessionId));
 	const draft = await draftFromDemonstration(shown, helper);
 	await config.database.account(accountId, (sql) =>
@@ -35,22 +23,55 @@ export async function stopTeaching(
 	return draft;
 }
 
-export async function recordTeaching(
+export async function teachingSessionOf(
 	computers: BotComputersConfig,
 	computer: string,
 	botId: string,
-	events: TeachEvent[],
-	typing: string,
+): Promise<string | undefined> {
+	const { accountId } = parseComputerName(computer);
+	return computers.database.account(accountId, (sql) => new Teaching(sql, accountId, botId).recording());
+}
+
+export async function recordTeachingSteps(
+	computers: BotComputersConfig,
+	computer: string,
+	botId: string,
+	sessionId: string,
+	take: () => { events: TeachEvent[]; typing: string } | undefined,
+): Promise<number[]> {
+	const { accountId } = parseComputerName(computer);
+	return computers.database
+		.account(accountId, async (sql) => {
+			const session = new Teaching(sql, accountId, botId);
+			const indices: number[] = [];
+			for (let batch = take(); batch; batch = take()) {
+				for (const event of batch.events) {
+					const index = await session.recordStep(sessionId, event);
+					if (index !== undefined) indices.push(index);
+				}
+				await session.setTyping(sessionId, batch.typing);
+			}
+			return indices;
+		})
+		.catch((error: unknown) => {
+			if (error instanceof SkillError) return [];
+			throw error;
+		});
+}
+
+export async function captureTeachingSteps(
+	computers: BotComputersConfig,
+	computer: string,
+	botId: string,
+	sessionId: string,
+	indices: number[],
 ): Promise<void> {
 	const { accountId } = parseComputerName(computer);
-	const teaching = <T>(work: (session: Teaching) => Promise<T>) =>
-		computers.database.account(accountId, (sql) => work(new Teaching(sql, accountId, botId)));
-	const sessionId = await teaching((session) => session.recording());
-	if (!sessionId) return;
-	for (const event of events) {
+	for (const index of indices) {
 		const shot = await computerDesktop(computers, computer, botId, { action: "screenshot", always: true });
 		const page = await computerBrowser(computers, computer, botId, { action: "snapshot" });
-		await teaching((session) => session.recordStep(sessionId, event, shot.image?.data, page.snapshot));
+		await computers.database.account(accountId, (sql) =>
+			new Teaching(sql, accountId, botId).attachCapture(sessionId, index, shot.image?.data, page.snapshot),
+		);
 	}
-	await teaching((session) => session.setTyping(sessionId, typing));
 }

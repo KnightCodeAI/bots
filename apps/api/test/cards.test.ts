@@ -2,6 +2,7 @@ import { testServerUrl } from "@bots/db/testing";
 import type { InboxItem } from "@bots/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, type Browser, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";
+import type { Reply } from "./support/fake-model-server.ts";
 
 describe.skipIf(!testServerUrl)("cards", () => {
 	let harness: ApiHarness;
@@ -18,10 +19,10 @@ describe.skipIf(!testServerUrl)("cards", () => {
 		await harness?.close();
 	});
 
-	const script = (bot: string, replies: unknown[]) =>
-		fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ forBot: { [bot]: replies } }) });
+	const script = (bot: string, replies: Reply[]) =>
+		harness.models.script({ forBot: { [bot]: replies } });
 	const inbox = async (client: Browser) => ((await (await client.get("/api/inbox")).json()) as { items: InboxItem[] }).items.filter((item) => !item.done);
-	const asked = async (name: string, scripted: unknown[], text: string, type: "question" | "takeover") => {
+	const asked = async (name: string, scripted: Reply[], text: string, type: "question" | "takeover") => {
 		const made = await accountWithBot(front, name);
 		await script(name, scripted);
 		const socket = await uiSocket(front, await socketTicket(made.client));
@@ -50,6 +51,7 @@ describe.skipIf(!testServerUrl)("cards", () => {
 
 		await answer(bot.client, other, bot.bot.id, card.id, "skip");
 		await expect.poll(bot.replies, { timeout: 30_000 }).toEqual(["assistant: Went on without it."]);
+		expect((await harness.database.query("SELECT status FROM durable_submissions WHERE request_id = $1", [JSON.stringify(`card:${card.id}`)])).rows).toEqual([{ status: "done" }]);
 		expect(bot.card()).toMatchObject({ card: { state: "skipped" } });
 		expect(bot.socket.messages(bot.bot.id).some((line) => line.includes("card-answer"))).toBe(false);
 		expect((await inbox(bot.client)).some((item) => item.entryId === card.id)).toBe(false);

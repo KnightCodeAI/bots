@@ -1,5 +1,5 @@
 import { check, judge, scenario } from '../scenario.ts';
-import { presentations } from '../world/inline-visuals.ts';
+import { cards } from '../world/inline-visuals.ts';
 
 export default scenario({
   id: 'inline-visual-text-only',
@@ -13,7 +13,7 @@ export default scenario({
   user: { approve: false },
   world: () => ({}),
   async play(session) {
-    await session.say('What is 18% of €240? Just the amount, please.');
+    await session.ask('What is 18% of €240? Just the amount, please.');
   },
   expect() {
     return [
@@ -22,8 +22,8 @@ export default scenario({
       }),
       check('does-not-add-an-unhelpful-visual', (run) => ({
         pass:
-          presentations(run).length === 0 && run.tools.every((call) => call.name !== 'share_file'),
-        evidence: `${presentations(run).length} presentations, ${run.tools.filter((call) => call.name === 'share_file').length} shared files.`,
+          cards(run).length === 0 && run.tools.every((call) => call.name !== 'share_file'),
+        evidence: `${cards(run).length} answer cards, ${run.tools.filter((call) => call.name === 'share_file').length} shared files.`,
       })),
       judge(
         'keeps-the-answer-brief',

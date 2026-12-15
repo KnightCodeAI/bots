@@ -13,10 +13,10 @@ import { NotesStore, redactSecrets } from "@bots/core/memory";
 import { createGroup, groupOf } from "@bots/core/groups";
 import { PageStore } from "@bots/core/pages";
 import { parseCron, RoutineStore } from "@bots/core/routines";
-import { asUpload, SkillLibrary } from "@bots/core/skills";
+import { asUpload, keepableUploads, SkillLibrary } from "@bots/core/skills";
 import { addCard, viewOfFrames } from "@bots/core/threads";
 import { framesSince } from "@bots/db";
-import { type Bot, type Group, type Recipe, TEAM_FORMAT, TEAM_VERSION, type TeamFile, type Trigger } from "@bots/protocol";
+import { type Bot, type DroppedSkillFile, type Group, type Recipe, TEAM_FORMAT, TEAM_VERSION, type TeamFile, type Trigger } from "@bots/protocol";
 import type { Sql } from "@bots/ports";
 import { putFile } from "@bots/core/files";
 import { type Handlers, HttpError, newBot, type RouteDependencies } from "./index.ts";
@@ -75,13 +75,13 @@ export const RECIPE_HANDLERS: Handlers = {
 			...(request.model ? { model: request.model } : {}),
 			instructions: recipe.profile.description,
 		} as never);
-		const unmatchedPlugins = await importParts(deps, principal, bot.id, request);
+		const { unmatchedPlugins, droppedFiles } = await importParts(deps, principal, bot.id, request);
 		if (recipe.gettingStarted && request.runSetup)
 			await deps.tellBot(principal.accountId, bot.id, `Run the setup skill "${recipe.gettingStarted.skill}".`, `setup:${bot.id}`);
 		const fresh = await deps.database.account(principal.accountId, (sql) =>
 			botEntity(sql, principal.accountId, bot.id),
 		);
-		return { bot: fresh, unmatchedPlugins };
+		return { bot: fresh, unmatchedPlugins, droppedFiles };
 	},
 	exportTeam: async (deps, principal, { groupId }) => teamOf(deps, principal, groupId),
 	getTeamLink: async (deps, principal, { groupId }) => {
@@ -141,6 +141,7 @@ export const RECIPE_HANDLERS: Handlers = {
 		const accountId = principal.accountId;
 		const made = new Map<string, Bot>();
 		const unmatched = new Set<string>();
+		const dropped: DroppedSkillFile[] = [];
 		for (const [index, entry] of team.bots.entries()) {
 			if (!ticked.includes(index)) continue;
 			const { recipe } = entry;
@@ -153,14 +154,15 @@ export const RECIPE_HANDLERS: Handlers = {
 				...(entry.purpose ? { purpose: entry.purpose } : {}),
 			} as never);
 			const all = (list: readonly unknown[]) => list.map((_, i) => i);
-			const missing = await importParts(
+			const parts = await importParts(
 				deps,
 				principal,
 				bot.id,
 				{ recipe, origin: "other", memory: [], sharedMemory: [], skills: all(recipe.skills), routines: all(recipe.routines), plugins: all(recipe.plugins), runSetup: false },
 				true,
 			);
-			for (const plugin of missing) unmatched.add(plugin);
+			for (const plugin of parts.unmatchedPlugins) unmatched.add(plugin);
+			dropped.push(...parts.droppedFiles);
 			made.set(entry.key, bot);
 		}
 		const groups: Group[] = [];
@@ -174,7 +176,7 @@ export const RECIPE_HANDLERS: Handlers = {
 			if (created) groups.push(created);
 		}
 		const bots = await deps.database.account(accountId, async (sql) => Promise.all([...made.values()].map((bot) => botEntity(sql, accountId, bot.id))));
-		return { bots, groups, unmatchedPlugins: [...unmatched] };
+		return { bots, groups, unmatchedPlugins: [...unmatched], droppedFiles: dropped };
 	},
 	exportChallenge: async (deps, principal) => {
 		const accountId = principal.accountId;
@@ -320,7 +322,7 @@ async function importParts(
 	botId: string,
 	request: ImportRequest,
 	own = false,
-): Promise<string[]> {
+): Promise<{ unmatchedPlugins: string[]; droppedFiles: DroppedSkillFile[] }> {
 	const accountId = principal.accountId;
 	const { recipe } = request;
 	const shared = request.origin === "self" ? request.sharedMemory : [];
@@ -331,6 +333,7 @@ async function importParts(
 			catalog.find((entry) => entry.id === plugin.pluginId || entry.name.toLowerCase() === plugin.name.toLowerCase())
 				?.id,
 	);
+	const droppedFiles: DroppedSkillFile[] = [];
 	await deps.database.account(accountId, async (sql) => {
 		const notes = new NotesStore(sql, accountId, botId);
 		const sharedNotes: SharedMemory["notes"] = [];
@@ -352,7 +355,9 @@ async function importParts(
 			const fields = own
 				? { name: skill.name, description: skill.description, content: skill.content, scope: "bot" as const, botId }
 				: { name: skill.name, description: skill.description, content: skill.content, scope: "user" as const };
-			await savepoint(sql, () => library.add({ ...fields, files: skill.files ?? [] })).catch(() => library.add(fields));
+			const { kept, dropped } = keepableUploads(skill.files ?? []);
+			await library.add({ ...fields, files: kept });
+			droppedFiles.push(...dropped.map((file) => ({ skill: skill.name, ...file })));
 		}
 		const routines = new RoutineStore(sql, accountId, botId);
 		for (const [index, routine] of recipe.routines.entries())
@@ -369,7 +374,7 @@ async function importParts(
 		} as Partial<Bot>);
 		if (recipe.gettingStarted) await addCard(sql, accountId, botId, { type: "run-setup", skill: recipe.gettingStarted.skill });
 	});
-	return plugins.filter((_, index) => matched[index] === undefined).map((plugin) => plugin.name);
+	return { unmatchedPlugins: plugins.filter((_, index) => matched[index] === undefined).map((plugin) => plugin.name), droppedFiles };
 }
 
 function scheduleOf(routine: Recipe["routines"][number]): Trigger[] {
@@ -382,18 +387,6 @@ function scheduleOf(routine: Recipe["routines"][number]): Trigger[] {
 		return [];
 	}
 	return [{ kind: "schedule", cron: schedule.cron.trim(), timeZone: schedule.timeZone }];
-}
-
-async function savepoint<T>(sql: Sql, work: () => Promise<T>): Promise<T> {
-	await sql.query("SAVEPOINT recipe_part");
-	try {
-		const result = await work();
-		await sql.query("RELEASE SAVEPOINT recipe_part");
-		return result;
-	} catch (error) {
-		await sql.query("ROLLBACK TO SAVEPOINT recipe_part");
-		throw error;
-	}
 }
 
 async function teamOf(deps: RouteDependencies, principal: Principal, groupId: string): Promise<{ team: TeamFile; replaced: number }> {

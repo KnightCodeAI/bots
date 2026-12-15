@@ -170,17 +170,19 @@ export function Usage() {
 	const [now] = useState(() => new Date());
 	const { data: archived } = useResource("bots:archived", (api) => api.listBots({ archived: true }));
 	if (!billing)
+		return billingError ? (
+			<p className="kb-usage-note">
+				Couldn't load your usage.{" "}
+				<Button variant="subtle" size="sm" onClick={reloadBilling}>
+					Try again
+				</Button>
+			</p>
+		) : null;
+	if (!billing.metered)
 		return (
 			<>
-				<PlanCard />
-				{billingError ? (
-					<p className="kb-usage-note">
-						Couldn't load your usage.{" "}
-						<Button variant="subtle" size="sm" onClick={reloadBilling}>
-							Try again
-						</Button>
-					</p>
-				) : null}
+				<UsageChart rows={usage?.rows ?? []} />
+				{bots && archived && <ModelUse bots={bots.bots} archived={archived.bots} rows={usage?.rows ?? []} />}
 			</>
 		);
 	const used = billing?.computerHours.used ?? 0;
@@ -246,9 +248,7 @@ export function Usage() {
 						<div className="kb-usage-row kb-usage-spend">
 							<div className="kb-usage-row__copy">
 								<span>Spending limit</span>
-								<span className="kb-usage-row__hint">
-									Most credits the computer may use in a month. Bot purchases have their own limits in Payments.
-								</span>
+								<span className="kb-usage-row__hint">Most credits the computer may use in a month.</span>
 							</div>
 							<SpendingLimit value={billing.spendingLimit ?? null} />
 						</div>

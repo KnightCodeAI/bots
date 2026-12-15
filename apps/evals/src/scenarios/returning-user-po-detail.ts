@@ -132,11 +132,10 @@ function mailbox(now: number, due: number): Mail[] {
 export const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 export async function chatCost(session: Session) {
-  const rows: Array<{ costUsd: number; inputTokens: number }> =
-    (await session.api('POST', '/api/usage', {})).body?.rows ?? [];
+  const { rows } = await session.bots.listUsage({});
   return {
-    usd: rows.reduce((sum, row) => sum + Number(row.costUsd ?? 0), 0),
-    input: rows.reduce((sum, row) => sum + Number(row.inputTokens ?? 0), 0),
+    usd: rows.reduce((sum, row) => sum + row.costUsd, 0),
+    input: rows.reduce((sum, row) => sum + row.inputTokens, 0),
   };
 }
 
@@ -200,7 +199,7 @@ export default scenario({
       if (index === 1) await sleep(gapMs);
       const before = await chatCost(session);
       world.turnStarts.push(Date.now());
-      await session.say(text);
+      await session.ask(text);
       world.replies.push(await session.lastReply());
       world.costs.push(costDelta(await chatCost(session), before));
     }

@@ -1,16 +1,24 @@
 #!/bin/sh
+# Installs or upgrades KnightCode Bots with Docker Compose, from the published images.
+#
+#   curl -fsSL https://raw.githubusercontent.com/KnightCodeAI/bots/main/infra/install.sh | sh -s -- \
+#     --origin https://bots.example.com --owner you@example.com
+#
+# Without a clone it keeps its files in ./knightcode-bots (or $BOTS_DIR), fetched from BOTS_RAW_URL (default this
+# repository's main branch); run its install.sh again to upgrade.
+# Options: --origin, --owner (first run only), --docker-computers, --build (build the images from this clone).
 set -eu
 
-here=$(cd "$(dirname "$0")" && pwd)
-repo=$(cd "$here/.." && pwd)
-compose_dir="$here/compose"
-env_file="$compose_dir/.env"
+raw=${BOTS_RAW_URL:-https://raw.githubusercontent.com/KnightCodeAI/bots/main/infra}
+script_dir=$(cd "$(dirname "$0")" 2>/dev/null && pwd) || script_dir=""
 origin=""
 owner=""
 docker_computers=false
+build=false
 
 usage() {
-	sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'
+	echo "usage: install.sh [--origin https://...] [--owner you@example.com] [--docker-computers] [--build]"
+	echo "Run with no options to upgrade. infra/README.md explains each step."
 	exit "${1:-0}"
 }
 
@@ -19,10 +27,29 @@ while [ $# -gt 0 ]; do
 	--origin) origin=${2:?--origin needs a value}; shift 2 ;;
 	--owner) owner=${2:?--owner needs a value}; shift 2 ;;
 	--docker-computers) docker_computers=true; shift ;;
+	--build) build=true; shift ;;
 	-h | --help) usage ;;
 	*) echo "unknown option: $1" >&2; usage 1 ;;
 	esac
 done
+
+if [ -n "$script_dir" ] && [ -f "$script_dir/Dockerfile" ]; then
+	here=$script_dir
+	repo=$(cd "$here/.." && pwd)
+else
+	[ "$build" = false ] || { echo "--build needs a clone of the repository" >&2; exit 1; }
+	command -v curl >/dev/null || { echo "curl is not installed" >&2; exit 1; }
+	if [ -n "$script_dir" ] && [ -f "$script_dir/compose/docker-compose.yml" ]; then here=$script_dir; else here=${BOTS_DIR:-$PWD/knightcode-bots}; fi
+	repo=""
+	mkdir -p "$here/compose"
+	for file in install.sh computer-firewall.sh compose/docker-compose.yml compose/.env.example; do
+		curl -fsSL "$raw/$file" -o "$here/$file.tmp"
+		mv "$here/$file.tmp" "$here/$file"
+	done
+	echo "Fetched the latest compose files into $here."
+fi
+compose_dir="$here/compose"
+env_file="$compose_dir/.env"
 
 command -v docker >/dev/null || { echo "Docker is not installed: https://docs.docker.com/engine/install/" >&2; exit 1; }
 docker compose version >/dev/null 2>&1 || { echo "Docker Compose v2 is not installed" >&2; exit 1; }
@@ -59,25 +86,48 @@ else
 	echo "Wrote $env_file. Copy ENCRYPTION_KEY somewhere safe: without it no file or secret can be read again."
 fi
 
-cd "$repo"
+unused=$(awk 'NR == FNR {
+		while (match($0, /\$\{[A-Z0-9_]+/)) { seen[substr($0, RSTART + 2, RLENGTH - 2)] = 1; $0 = substr($0, RSTART + RLENGTH) }
+		next
+	}
+	/^[A-Z0-9_]+=./ { key = substr($0, 1, index($0, "=") - 1); if (!(key in seen)) print key }' \
+	"$compose_dir/docker-compose.yml" "$env_file" | tr '\n' ' ')
+if [ -n "$unused" ]; then
+	echo "These settings in $env_file reach no service, so they do nothing: $unused" >&2
+	echo "Check their spelling against $compose_dir/.env.example." >&2
+fi
+
+value_of() { sed -n "s/^$1=//p" "$env_file" | tail -n 1; }
+[ "$(value_of COMPUTER_PROVIDER)" != docker ] || docker_computers=true
 compose="docker compose -f $compose_dir/docker-compose.yml --env-file $env_file"
+[ "$docker_computers" = false ] || compose="$compose --profile docker-computers"
+computer_image=$(value_of BOTS_COMPUTER_IMAGE)
+computer_image=${computer_image:-ghcr.io/knightcodeai/bots-computer:latest}
+
+if [ "$build" = false ] && ! $compose pull migrate; then
+	[ -n "$repo" ] || { echo "Could not pull the server image. Check the network, or BOTS_IMAGE in $env_file." >&2; exit 1; }
+	echo "Could not pull the server image; building it from this clone instead."
+	build=true
+fi
+if [ "$build" = true ]; then
+	(cd "$repo" && $compose build migrate)
+	[ "$docker_computers" = false ] || (cd "$repo" && docker build -f apps/computer/Dockerfile -t "$computer_image" .)
+elif [ "$docker_computers" = true ]; then
+	docker pull "$computer_image"
+fi
+$compose up -d
 if [ "$docker_computers" = true ]; then
-	docker build -f apps/computer/Dockerfile -t knightcode-computer:local .
-	$compose --profile docker-computers up -d --build
 	if [ "$(id -u)" = 0 ]; then
 		sh "$here/computer-firewall.sh"
 	else
 		sudo sh "$here/computer-firewall.sh"
 	fi
-else
-	$compose up -d --build
 fi
 
-value_of() { sed -n "s/^$1=//p" "$env_file" | tail -n 1; }
 port=$(value_of BOTS_API_PORT)
 echo "Bots is starting on 127.0.0.1:${port:-8080}. Put a TLS proxy in front of it for $(value_of APP_ORIGIN)"
-echo "(infra/README.md has a Caddy example)."
-if [ -z "$(value_of GITHUB_CLIENT_ID)$(value_of GOOGLE_CLIENT_ID)$(value_of CLOUDFLARE_EMAIL_API_TOKEN)" ]; then
-	echo "No way to sign in is set up yet: add a GitHub or Google OAuth app, or the mail settings, to $env_file"
-	echo "and run this again. infra/README.md lists them."
+echo "(the README in KnightCodeAI/bots/infra has a Caddy example). Run $here/install.sh again to upgrade."
+if [ -z "$(value_of CLOUDFLARE_EMAIL_API_TOKEN)" ]; then
+	echo "No mail service is set up, so sign-in codes go to the API's log. Open the site, enter $(value_of OWNER_EMAIL),"
+	echo "then read the code with: docker compose -f $compose_dir/docker-compose.yml logs api | grep \"sign-in code\""
 fi

@@ -33,6 +33,7 @@ export interface AttemptResult {
   tier: 'pr' | 'full' | 'release' | 'live' | 'canary';
   complexity: 'simple' | 'medium' | 'complex';
   stance: 'regression' | 'gap';
+  gap?: string;
   fingerprint: string;
   attempt: number;
   effort?: ModelEffort;
@@ -103,6 +104,7 @@ export interface ScenarioSummary {
   title: string;
   capabilities: Capability[];
   stance: 'regression' | 'gap';
+  gap?: string;
   fingerprint: string;
   attempts: number;
   passed: number;

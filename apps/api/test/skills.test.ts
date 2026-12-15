@@ -8,6 +8,7 @@ import type { Routine, Skill, SkillRevision } from "@bots/protocol";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, type Browser, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";
+import type { FakeScript } from "./support/fake-model-server.ts";
 
 const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
 const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
@@ -217,7 +218,7 @@ describe.skipIf(!testServerUrl)("skills", () => {
 	it("proposes a skill from a bot's recent work only while the owner leaves that on, and saves it when they do", async () => {
 		const { client, bot, accountId } = await accountWithBot(front, "Learner");
 		const models = harness.models.url.replace(/\/v1$/, "");
-		const script = (body: unknown) => fetch(`${models}/__script`, { method: "POST", body: JSON.stringify(body) });
+		const script = (body: FakeScript) => harness.models.script(body);
 		const steps = Array.from({ length: 10 }, (_, i) => ({ tool: "set_status", args: { status: `step ${i + 1}` } }));
 		const proposal = { proposal: { action: "create", name: "Train booking", description: "Use when booking a train", content: "1. Search.\n2. Take the default seat.", why: "The owner asked not to be asked about seats." } };
 		const cards = async () =>

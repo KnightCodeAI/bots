@@ -116,7 +116,7 @@ export function speakerLine(name: string, markdown: string): string {
 	return `**${name}:**${block ? "\n" : " "}${markdown.trimStart()}`;
 }
 
-export function toWhatsApp(markdown: string): string {
+export function toStarMarks(markdown: string): string {
 	return markdown
 		.replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1 ($2)")
 		.replace(/\*\*([^*]+)\*\*/g, "*$1*")

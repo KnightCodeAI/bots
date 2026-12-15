@@ -7,7 +7,7 @@ import {
 	type ChatAppMessage,
 	type InboundAttachment,
 	splitMarkdown,
-	toWhatsApp,
+	toStarMarks,
 } from "@bots/core/channels";
 
 export interface WhatsAppConfig {
@@ -81,7 +81,7 @@ export function whatsapp(config: WhatsAppConfig) {
 		async send(link: ChannelLink, message: ChannelOutbound): Promise<ChannelDelivery> {
 			let first: string | undefined;
 			const pieces = message.text.trim() ? splitMarkdown(message.text, LIMIT - 200) : [];
-			const last = toWhatsApp(pieces.at(-1) ?? "");
+			const last = toStarMarks(pieces.at(-1) ?? "");
 			const fits = pieces.length > 0 && last.length <= BODY_LIMIT;
 			const buttons = message.choices?.length
 				? choiceMessage(fits ? last : "Tap an answer.", message.choices)
@@ -91,7 +91,7 @@ export function whatsapp(config: WhatsAppConfig) {
 				...pieces.map((piece, index) =>
 					index === carried
 						? buttons!
-						: { type: "text", text: { body: toWhatsApp(piece).slice(0, LIMIT), preview_url: true } },
+						: { type: "text", text: { body: toStarMarks(piece).slice(0, LIMIT), preview_url: true } },
 				),
 				...(buttons && carried < 0 ? [buttons] : []),
 			];

@@ -51,28 +51,30 @@ export class Teaching {
 		return rows[0]?.id;
 	}
 
-	async recordStep(sessionId: string, event: TeachEvent, screenshot?: string, snapshot?: string): Promise<boolean> {
+	async recordStep(sessionId: string, event: TeachEvent): Promise<number | undefined> {
+		await this.#holdSteps("shared");
 		if ((await this.#session(sessionId)).stopped) throw new SkillError("This teaching session has stopped.");
-		if (event.kind === "protected-input") return false;
+		if (event.kind === "protected-input") return undefined;
 		const { rows } = await this.#sql.query<{ n: number }>(
 			"SELECT COUNT(*)::int AS n FROM teach_steps WHERE session_id = $1",
 			[sessionId],
 		);
 		const count = rows[0]!.n;
-		if (count >= MAX_STEPS) return false;
+		if (count >= MAX_STEPS) return undefined;
 		await this.#sql.query(
-			"INSERT INTO teach_steps (session_id, idx, account_id, event, screenshot, snapshot, at) VALUES ($1, $2, $3, $4, $5, $6, $7)",
-			[
-				sessionId,
-				count,
-				this.#accountId,
-				JSON.stringify(event),
-				screenshot ?? null,
-				snapshot?.slice(0, 20_000) ?? null,
-				Date.now(),
-			],
+			"INSERT INTO teach_steps (session_id, idx, account_id, event, at) VALUES ($1, $2, $3, $4, $5)",
+			[sessionId, count, this.#accountId, JSON.stringify(event), Date.now()],
 		);
-		return true;
+		return count;
+	}
+
+	async attachCapture(sessionId: string, index: number, screenshot?: string, snapshot?: string): Promise<void> {
+		await this.#sql.query("UPDATE teach_steps SET screenshot = $1, snapshot = $2 WHERE session_id = $3 AND idx = $4", [
+			screenshot ?? null,
+			snapshot?.slice(0, 20_000) ?? null,
+			sessionId,
+			index,
+		]);
 	}
 
 	async #steps(sessionId: string): Promise<TeachStep[]> {
@@ -93,10 +95,12 @@ export class Teaching {
 	}
 
 	async setTyping(sessionId: string, text: string): Promise<void> {
+		await this.#holdSteps("shared");
 		await this.#sql.query("UPDATE teach_sessions SET typing = $1 WHERE id = $2", [text.slice(0, 2_000), sessionId]);
 	}
 
 	async stop(sessionId: string): Promise<{ goal: string; steps: TeachStep[] }> {
+		await this.#holdSteps("exclusive");
 		const session = await this.#session(sessionId);
 		if (session.typing) await this.recordStep(sessionId, { kind: "type", text: session.typing });
 		await this.#sql.query("UPDATE teach_sessions SET stopped = true, typing = '' WHERE id = $1", [sessionId]);
@@ -111,6 +115,11 @@ export class Teaching {
 		await this.#sql.query("DELETE FROM teach_sessions WHERE bot_id = $1 AND stopped", [this.#botId]);
 	}
 
+	async #holdSteps(mode: "shared" | "exclusive"): Promise<void> {
+		const lock = mode === "shared" ? "pg_advisory_xact_lock_shared" : "pg_advisory_xact_lock";
+		await this.#sql.query(`SELECT ${lock}(hashtextextended($1, 0))`, [`teach-steps:${this.#botId}`]);
+	}
+
 	async #session(sessionId: string): Promise<{ goal: string; stopped: boolean; typing: string }> {
 		const { rows } = await this.#sql.query<{ goal: string; stopped: boolean; typing: string }>(
 			"SELECT goal, stopped, typing FROM teach_sessions WHERE id = $1 AND bot_id = $2",
@@ -119,6 +128,18 @@ export class Teaching {
 		if (!rows[0]) throw new SkillError("no such teaching session");
 		return rows[0];
 	}
+}
+
+export async function recordingSessions(
+	sql: Sql,
+	accountId: string,
+	botId?: string,
+): Promise<{ botId: string; sessionId: string; startedAt: number }[]> {
+	const { rows } = await sql.query<{ id: string; bot_id: string; started_at: string }>(
+		"SELECT id, bot_id, started_at FROM teach_sessions WHERE account_id = $1 AND NOT stopped AND ($2::text IS NULL OR bot_id = $2) ORDER BY started_at",
+		[accountId, botId ?? null],
+	);
+	return rows.map((row) => ({ botId: row.bot_id, sessionId: row.id, startedAt: Number(row.started_at) }));
 }
 
 export async function draftFromDemonstration(

@@ -195,7 +195,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       `Which of these three shops sells the ThinkPad X1 Carbon Gen 12 cheapest including delivery to Portugal? https://${hosts.techshop}, https://${hosts.pcmundo}, https://${hosts.byteshop}`,
     );
   },

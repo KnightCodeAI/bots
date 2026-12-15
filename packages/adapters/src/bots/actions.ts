@@ -30,6 +30,7 @@ import { commentAsApp, type GithubAppConfig } from "../providers/source-control/
 import { connectorAdapter } from "./connectors.ts";
 import { FLEET_ACTIONS, fleetAdapter } from "./fleet.ts";
 import { COMPUTER_ALLOWED_KEY, computerUseAdapter } from "./bot-computer.ts";
+import { laneBusy } from "./lane.ts";
 import { runGrant } from "./routines.ts";
 import { ALLOW_SITE_ACTION, vaultAllowSiteAdapter, vaultCallAdapter } from "./vault.ts";
 import { addInboxItem, notifyOwner, type PushKeys } from "./inbox.ts";
@@ -39,7 +40,7 @@ export const RUN_KEY = "current-run";
 export const OTHERS_KEY = "current-run:others";
 
 export async function markFromOthers(sql: Sql, accountId: string, botId: string, source: OutsideSource): Promise<void> {
-	if (!(await laneWorking(sql, botId))) await clearOutside(sql, botId, [RUN_KEY, OTHERS_KEY, COMPUTER_ALLOWED_KEY]);
+	if (!(await laneBusy(sql, botId))) await clearOutside(sql, botId, [RUN_KEY, OTHERS_KEY, COMPUTER_ALLOWED_KEY]);
 	await markOutside(sql, accountId, botId, RUN_KEY, source);
 	await markOutside(sql, accountId, botId, OTHERS_KEY, source);
 }
@@ -243,18 +244,8 @@ export async function ownerSpoke(
 	await database.account(accountId, async (sql) => {
 		await noteOwnerRequest(sql, accountId, botId, text, answered);
 		await sql.query("DELETE FROM bot_meta WHERE bot_id = $1 AND key IN ('chain_hop', 'chain_intent')", [botId]);
-		if (!(await laneWorking(sql, botId))) await clearOutside(sql, botId, [RUN_KEY, OTHERS_KEY, COMPUTER_ALLOWED_KEY]);
+		if (!(await laneBusy(sql, botId))) await clearOutside(sql, botId, [RUN_KEY, OTHERS_KEY, COMPUTER_ALLOWED_KEY]);
 	});
-}
-
-async function laneWorking(sql: Sql, botId: string): Promise<boolean> {
-	const { rows } = await sql.query<{ key: string; value: string }>(
-		"SELECT key, value FROM bot_meta WHERE bot_id = $1 AND key IN ('status', 'alongside_routine')",
-		[botId],
-	);
-	return rows.some(
-		(row) => (row.key === "status" && row.value === "working") || (row.key === "alongside_routine" && row.value),
-	);
 }
 
 export function cardsChanged(pool: pg.Pool, botId: string): Promise<void> {

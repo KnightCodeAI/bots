@@ -78,15 +78,6 @@
       "@knightcode/chord/delta": [
         "./vendor/knightcode/packages/chord/src/delta/index.ts"
       ],
-      "@knightcode/chord/next": [
-        "./vendor/knightcode/packages/chord/src/next/index.ts"
-      ],
-      "@knightcode/chord/next/plugins": [
-        "./vendor/knightcode/packages/chord/src/next-node/plugins/index.ts"
-      ],
-      "@knightcode/chord/next/plugins/runtime": [
-        "./vendor/knightcode/packages/chord/src/next-node/plugins/runtime.ts"
-      ],
       "@test/contracts/*": [
         "./vendor/knightcode/packages/chord/test/next-node/fixtures/plugins/contracts/*.ts"
       ],
@@ -104,12 +95,6 @@
       ],
       "@example/shared/*": [
         "./vendor/knightcode/packages/chord/test/next/examples/38-watch-and-rollout/plugins/contracts/*.ts"
-      ],
-      "@knightcode/chord/next/http": [
-        "./vendor/knightcode/packages/chord/src/next-node/http/index.ts"
-      ],
-      "@knightcode/chord/next/workers": [
-        "./vendor/knightcode/packages/chord/src/next-node/workers/index.ts"
       ],
       "@knightcode/chord/output": [
         "./vendor/knightcode/packages/chord/src/output.ts"
@@ -180,8 +165,6 @@
     "infra/src/**/*",
     "infra/test/**/*",
     "infra/build.ts",
-    "apps/cli/src/**/*",
-    "apps/cli/test/**/*",
     "apps/desktop/src/main/**/*",
     "apps/desktop/src/preload/**/*",
     "apps/desktop/src/shared/**/*",

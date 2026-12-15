@@ -1,7 +1,9 @@
 import { exec } from "node:child_process";
 import { lookup } from "node:dns/promises";
-import { connect as connectTcp, isIP, type Socket } from "node:net";
+import { connect as connectTcp, isIP, type Socket, type TcpNetConnectOpts } from "node:net";
+import { connect as connectTls } from "node:tls";
 import { type EgressPolicy, egressAllowed } from "./egress-proxy.ts";
+import { handleScreen, type ScreenDeps, type ScreenFrame, type ScreenResult } from "./screen/screen.ts";
 
 export const ACCESS_WARNING =
 	"Bots will run commands and read and write files on this computer with your full access. There is no sandbox. You can turn this off at any time.";
@@ -54,16 +56,16 @@ export async function handleExec(
 }
 
 export type LinkFrame =
-	| { kind: "auth"; ticket: string }
+	| { kind: "auth"; ticket: string; tls?: boolean }
 	| { kind: "exec"; id: string; botId: string; session: string; command: string }
 	| { kind: "exec-result"; id: string; output?: string; exitCode?: number; refused?: boolean; error?: string }
+	| ({ kind: "screen" } & ScreenFrame)
+	| { kind: "screen-result"; id: string; result: ScreenResult }
 	| { kind: "env"; session: string; data: string }
 	| { kind: "env-close"; session: string }
-	| { kind: "proxy-open"; id: string; host: string; port: number }
+	| { kind: "proxy-open"; id: string; host: string; port: number; tls?: boolean }
 	| { kind: "proxy-data"; id: string; data: string }
-	| { kind: "proxy-close"; id: string; reason?: string }
-	| { kind: "passkey"; id: string; options: unknown }
-	| { kind: "passkey-result"; id: string; result?: unknown; error?: string };
+	| { kind: "proxy-close"; id: string; reason?: string };
 
 export interface LinkSettings {
 	enabled: boolean;
@@ -137,12 +139,13 @@ export async function connectComputerLink(input: {
 	run(command: string): Promise<{ output: string; exitCode: number }>;
 	socket?: (url: string) => LinkSocket;
 	egress?: { policy(): Promise<EgressPolicy>; localAddress?: string };
+	screen?: { deps: ScreenDeps; policy: LocalComputerPolicy };
 	dropped?: () => void;
 }): Promise<{ close(): void }> {
 	const url = `${input.origin.replace(/^http/, "ws")}/api/desktop/${encodeURIComponent(input.accountId)}/link`;
 	const ticket = await input.ticket();
 	const socket = (input.socket ?? ((target) => new WebSocket(target) as unknown as LinkSocket))(url);
-	socket.addEventListener("open", () => socket.send(JSON.stringify({ kind: "auth", ticket } satisfies LinkFrame)));
+	socket.addEventListener("open", () => socket.send(JSON.stringify({ kind: "auth", ticket, tls: true } satisfies LinkFrame)));
 	socket.addEventListener("message", (event) => {
 		let frame: LinkFrame;
 		try {
@@ -152,7 +155,7 @@ export async function connectComputerLink(input: {
 		}
 		if (frame.kind === "proxy-open") {
 			opening.set(frame.id, []);
-			return void openTunnel(frame.id, frame.host, frame.port);
+			return void openTunnel(frame.id, frame.host, frame.port, frame.tls === true);
 		}
 		if (frame.kind === "proxy-data") {
 			const bytes = Buffer.from(frame.data, "base64");
@@ -167,13 +170,20 @@ export async function connectComputerLink(input: {
 			tunnels.delete(frame.id);
 			return;
 		}
+		if (frame.kind === "screen") {
+			const { id } = frame;
+			const answered = input.screen
+				? handleScreen(frame, input.screen.policy, input.screen.deps)
+				: Promise.resolve<ScreenResult>({ ok: false, error: "This desktop app cannot use the screen." });
+			return void answered.then((result) => send({ kind: "screen-result", id, result }));
+		}
 		if (frame.kind !== "exec") return;
 		void handleExec(frame, input.policy, input).then((result) => socket.send(JSON.stringify(result)));
 	});
 	const tunnels = new Map<string, Socket>();
 	const opening = new Map<string, Buffer[]>();
 	const send = (frame: LinkFrame) => socket.send(JSON.stringify(frame));
-	async function openTunnel(id: string, host: string, port: number): Promise<void> {
+	async function openTunnel(id: string, host: string, port: number, tls: boolean): Promise<void> {
 		const refuse = (reason: string) => {
 			opening.delete(id);
 			send({ kind: "proxy-close", id, reason });
@@ -187,7 +197,7 @@ export async function connectComputerLink(input: {
 		const waiting = opening.get(id);
 		if (!waiting) return;
 		opening.delete(id);
-		const connection = connectTcp({
+		const options: TcpNetConnectOpts = {
 			host,
 			port,
 			...(addresses.length
@@ -205,7 +215,10 @@ export async function connectComputerLink(input: {
 					}
 				: {}),
 			...(input.egress.localAddress ? { localAddress: input.egress.localAddress } : {}),
-		});
+		};
+		const connection = tls
+			? connectTls({ ...options, ...(isIP(host) ? {} : { servername: host }) })
+			: connectTcp(options);
 		tunnels.set(id, connection);
 		for (const bytes of waiting) connection.write(bytes);
 		const finish = (reason: string) => {

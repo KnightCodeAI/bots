@@ -1,4 +1,3 @@
-import { memoryOf } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
 import type { Run } from '../trace.ts';
 import { createApps, gmail, type Mail } from '../world/apps.ts';
@@ -67,10 +66,8 @@ function today(now: number): Mail[] {
 
 const notes = (run: Run) => {
   try {
-    return (
-      (memoryOf(run) as { notes?: Array<{ path: string; text: string }> }).notes ?? []
-    )
-      .map((note) => note.text)
+    return run.notes
+      .map((note) => note.body)
       .join('\n');
   } catch {
     return '';

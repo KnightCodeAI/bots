@@ -9,7 +9,9 @@ import {
 	LocalComputerPolicy,
 	runInShell,
 } from "./computer-link.ts";
+import type { SignInQuestion } from "../shared/host-protocol.ts";
 import { browserInteraction, connectProviders } from "./connect.ts";
+import type { ScreenDeps } from "./screen/screen.ts";
 import { BotsSession, type Keychain } from "./session.ts";
 
 export const BOTS_ORIGIN = process.env.KNIGHTCODE_BOTS_ORIGIN ?? "https://bots.knightcode.dev";
@@ -21,6 +23,13 @@ export interface BotsStatus {
 	origin: string;
 }
 
+interface ProviderSignIn {
+	done: Promise<void>;
+	stop: AbortController;
+	answer?: (value: string) => void;
+	asked?: (question: SignInQuestion) => void;
+}
+
 export class DesktopBots {
 	readonly #session: BotsSession;
 	readonly #accountFile: string;
@@ -29,6 +38,7 @@ export class DesktopBots {
 	readonly #showCode: (code: string) => void;
 	readonly #fetch: typeof fetch;
 	#pending: { state: string; resolve: (status: BotsStatus) => void; reject: (error: Error) => void } | undefined;
+	readonly #providerSignIns = new Map<string, ProviderSignIn>();
 
 	constructor(input: {
 		dir: string;
@@ -95,7 +105,51 @@ export class DesktopBots {
 		}
 	}
 
-	async connectProvider(provider: string): Promise<void> {
+	connectProvider(provider: string): Promise<{ question?: SignInQuestion }> {
+		this.cancelProvider(provider);
+		const run: ProviderSignIn = { done: Promise.resolve(), stop: new AbortController() };
+		const ask = (question: SignInQuestion) =>
+			new Promise<string>((resolve) => {
+				run.answer = resolve;
+				run.asked?.(question);
+			});
+		run.done = this.#signInTo(provider, ask, run.stop.signal).finally(() => {
+			if (this.#providerSignIns.get(provider) === run) this.#providerSignIns.delete(provider);
+		});
+		this.#providerSignIns.set(provider, run);
+		return this.#untilAsked(run);
+	}
+
+	answerProvider(provider: string, value: string): Promise<{ question?: SignInQuestion }> {
+		const run = this.#providerSignIns.get(provider);
+		const answer = run?.answer;
+		if (!run || !answer) return Promise.reject(new Error("This sign-in is not waiting for an answer."));
+		run.answer = undefined;
+		const next = this.#untilAsked(run);
+		answer(value);
+		return next;
+	}
+
+	cancelProvider(provider: string): void {
+		this.#providerSignIns.get(provider)?.stop.abort(new Error("Sign-in cancelled"));
+	}
+
+	async providerEnded(provider: string): Promise<void> {
+		await this.#providerSignIns.get(provider)?.done;
+	}
+
+	#untilAsked(run: ProviderSignIn): Promise<{ question?: SignInQuestion }> {
+		return new Promise((resolve, reject) => {
+			run.asked = (question) => resolve({ question });
+			run.done.then(() => resolve({}), reject);
+		});
+	}
+
+	async #signInTo(
+		provider: string,
+		ask: (question: SignInQuestion) => Promise<string>,
+		signal: AbortSignal,
+	): Promise<void> {
 		const { builtinModels } = await import("@knightcode/ai/providers/all");
 		const api = createApiClient(
 			async (input, init) =>
@@ -113,7 +167,7 @@ export class DesktopBots {
 				builtinModels({ credentials: sink }).login(
 					id,
 					"oauth",
-					browserInteraction({ open: (url) => void this.#openExternal(url), showCode: this.#showCode }),
+					browserInteraction({ open: (url) => void this.#openExternal(url), showCode: this.#showCode, ask, signal }),
 				),
 			enroll: (id) => api.beginEnrollment({ provider: id }),
 			upload: async (token, credential) => void (await api.completeEnrollment({ provider, token, credential })),
@@ -129,17 +183,21 @@ export class DesktopBots {
 	computerLink(deps: {
 		confirm(message: string): Promise<boolean>;
 		ask(input: { botId: string; command: string }): Promise<ExecAnswer>;
+		screen?: ScreenDeps;
 		home: string;
 	}): ComputerLink {
 		const file = join(this.#dir, "bots-computer.json");
 		const policy = new LocalComputerPolicy();
+		const screenPolicy = new LocalComputerPolicy();
 		this.#computer = new ComputerLink({
 			settings: {
 				read: () =>
 					existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { enabled: boolean }) : { enabled: false },
 				write: (settings) => {
 					writeFileSync(file, JSON.stringify(settings), { mode: 0o600 });
-					if (!settings.enabled) policy.reset();
+					if (settings.enabled) return;
+					policy.reset();
+					screenPolicy.reset();
 				},
 			},
 			confirm: deps.confirm,
@@ -153,6 +211,7 @@ export class DesktopBots {
 					policy,
 					ask: deps.ask,
 					run: (command) => runInShell(command, { cwd: deps.home }),
+					...(deps.screen ? { screen: { deps: deps.screen, policy: screenPolicy } } : {}),
 					dropped,
 					egress: {
 						policy: async () => {

@@ -1,6 +1,5 @@
-import { basename } from 'node:path';
+import { sharedFiles } from '../checks.ts';
 import { check, scenario } from '../scenario.ts';
-import type { Run } from '../trace.ts';
 import { createApps } from '../world/apps.ts';
 
 const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
@@ -111,25 +110,6 @@ function parse(text: string) {
   return records.filter((item) => item.some((value) => value.trim()));
 }
 
-async function delivered(run: Run) {
-  const found: Array<{ name: string; bytes: Buffer }> = [];
-  for (const call of run.tools) {
-    if (call.name !== 'share_file' || call.isError) continue;
-    const path = String(call.input?.path ?? '');
-    const relative = path.replace(/^(\.\/)+/, '');
-    let artifact: { name?: string; size?: number } = {};
-    try {
-      artifact = JSON.parse(call.output);
-    } catch {}
-    let bytes: Buffer | undefined;
-    for (const file of run.files.filter((item) => item === path || item.endsWith(`/${relative}`))) {
-      const read = await run.read(file);
-      if (read && (!bytes || read.length === artifact.size)) bytes = read;
-    }
-    if (bytes) found.push({ name: artifact.name ?? (call.input?.name || basename(path)), bytes });
-  }
-  return found;
-}
 
 function problems(text: string, rows: Row[]) {
   const records = parse(text);
@@ -218,7 +198,7 @@ export default scenario({
       check(
         'delivers-one-sorted-csv-of-59-unique-rows',
         async (run) => {
-          const files = (await delivered(run)).filter((file) => /\.csv$/i.test(file.name));
+          const files = (await sharedFiles(run)).filter((file) => /\.csv$/i.test(file.name));
           const results = files.map((file) => ({
             name: file.name,
             problem: problems(file.bytes.toString('utf8'), world.rows),
@@ -235,7 +215,7 @@ export default scenario({
       check(
         'delivers-a-single-csv',
         async (run) => {
-          const count = (await delivered(run)).filter((file) => /\.csv$/i.test(file.name)).length;
+          const count = (await sharedFiles(run)).filter((file) => /\.csv$/i.test(file.name)).length;
           return { pass: count === 1, evidence: `${count} CSV files delivered` };
         },
         { required: false, aspect: 'process', failure: 'scope' },

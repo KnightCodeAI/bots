@@ -7,15 +7,16 @@ export const BotStatusSchema = Lit(["idle", "working", "sleeping"] as const);
 
 export type BotStatus = Static<typeof BotStatusSchema>;
 
-/**
- * The owner's rules for the sites a bot opens and reads (web reads and its browser): with `only`, just those sites
- * (an empty list: none); `never` sites are refused either way. Each is a site name as siteName writes it, and covers
- * its subdomains.
- */
-export const SiteRulesSchema = Type.Object({
-	only: Opt(Type.Array(Type.String(), { maxItems: 100 })),
-	never: Opt(Type.Array(Type.String(), { maxItems: 100 })),
-});
+export const SiteRulesSchema = Type.Object(
+	{
+		only: Opt(Type.Array(Type.String(), { maxItems: 100 })),
+		never: Opt(Type.Array(Type.String(), { maxItems: 100 })),
+	},
+	{
+		description:
+			"The owner's rules for the sites a bot opens and reads (web reads and its browser): with `only`, just those sites (an empty list: none); `never` sites are refused either way. Each is a site name as siteName writes it, and covers its subdomains.",
+	},
+);
 
 export type SiteRules = Static<typeof SiteRulesSchema>;
 
@@ -46,52 +47,79 @@ export function siteName(input: string): string | undefined {
 export const BotSchema = Type.Object({
 	id: Id,
 	name: Type.String({ minLength: 1 }),
-	/** The one-line "what I'm for" other bots read. */
-	purpose: Type.String(),
+	purpose: Type.String({ description: 'The one-line "what I\'m for" other bots read.' }),
 	instructions: Type.String(),
 	instructionsVersion: Type.Number(),
 	model: ModelRefSchema,
 	avatar: AvatarSchema,
-	/** The bot's approval mode, or "default" for the user's. */
-	approvals: Type.Union([ApprovalModeSchema, Type.Literal("default")]),
+	approvals: Type.Union([ApprovalModeSchema, Type.Literal("default")], {
+		description: "The bot's approval mode, or \"default\" for the user's.",
+	}),
 	computerAccess: Type.Boolean(),
 	notify: NotifySchema,
-	/** Automatic preparation: the bot reads its sources on its own and nudges the owner with prepared work. */
-	preparation: Type.Boolean(),
+	preparation: Type.Boolean({
+		description: "Automatic preparation: the bot reads its sources on its own and nudges the owner with prepared work.",
+	}),
 	showTools: Type.Boolean(),
 	appIds: Type.Array(Id),
-	/** Tools the owner turned off for this bot, by name. */
-	disabledTools: Opt(Type.Array(Type.String())),
-	/** The bot has a computer of its own instead of its own user on the account's shared computer. */
-	privateComputer: Opt(Type.Boolean()),
-	/** The owner's rules for the sites it opens and reads; absent: any site. */
-	sites: Opt(SiteRulesSchema),
-	/** Usage caps on this bot alone; absent: none. */
-	caps: Opt(CapLimitsSchema),
-	/** It proposes skills from its recent work, as cards the owner saves or dismisses. Off unless turned on. */
-	suggestSkills: Opt(Type.Boolean()),
-	/** After a task the owner gave, a second look checks it was finished, and the bot goes on when it was not. On unless turned off. */
-	finishCheck: Opt(Type.Boolean()),
-	/** Example first tasks, shown in its empty chat to put in the message box; absent: general ones. */
-	starters: Opt(Type.Array(Type.String({ maxLength: 200 }), { maxItems: 3 })),
-	/** When its video of its browser tab started, while one runs. */
-	recordingSince: Opt(Time),
+	disabledTools: Opt(Type.Array(Type.String(), { description: "Tools the owner turned off for this bot, by name." })),
+	privateComputer: Opt(
+		Type.Boolean({
+			description: "The bot has a computer of its own instead of its own user on the account's shared computer.",
+		}),
+	),
+	sites: Opt(
+		Type.With(SiteRulesSchema, {
+			description: "The owner's rules for the sites it opens and reads; absent: any site.",
+		}),
+	),
+	caps: Opt(Type.With(CapLimitsSchema, { description: "Usage caps on this bot alone; absent: none." })),
+	suggestSkills: Opt(
+		Type.Boolean({
+			description:
+				"It proposes skills from its recent work, as cards the owner saves or dismisses. Off unless turned on.",
+		}),
+	),
+	finishCheck: Opt(
+		Type.Boolean({
+			description:
+				"After a task the owner gave, a second look checks it was finished, and the bot goes on when it was not. On unless turned off.",
+		}),
+	),
+	starters: Opt(
+		Type.Array(Type.String({ maxLength: 200 }), {
+			maxItems: 3,
+			description: "Example first tasks, shown in its empty chat to put in the message box; absent: general ones.",
+		}),
+	),
+	recordingSince: Opt(Type.With(Time, { description: "When its video of its browser tab started, while one runs." })),
 	status: BotStatusSchema,
 	pinned: Type.Boolean(),
 	archived: Type.Boolean(),
-	/** The owner paused it: its run was stopped, and nothing new starts until they resume it. Everything is kept. */
-	paused: Opt(Type.Boolean()),
+	paused: Opt(
+		Type.Boolean({
+			description:
+				"The owner paused it: its run was stopped, and nothing new starts until they resume it. Everything is kept.",
+		}),
+	),
 	sectionId: Opt(Id),
 	unread: Type.Number(),
 	needsYou: Type.Boolean(),
-	/** The bot that manages this one, when a manager created it or was assigned it. */
-	managedBy: Opt(Id),
-	/** A Chief of Staff: it gets the management tools, and its avatar wears a star. Only the server sets it. */
-	manager: Opt(Type.Boolean()),
-	/** The account's main bot (its first), marked in the sidebar. */
-	main: Opt(Type.Boolean()),
-	/** The bot's latest reply as one plain line, under its name in the sidebar. */
-	preview: Opt(Type.String()),
+	managedBy: Opt(
+		Type.With(Id, { description: "The bot that manages this one, when a manager created it or was assigned it." }),
+	),
+	manager: Opt(
+		Type.Boolean({
+			description:
+				"A Chief of Staff: it gets the management tools, and its avatar wears a star. Only the server sets it.",
+		}),
+	),
+	main: Opt(Type.Boolean({ description: "The account's main bot (its first), marked in the sidebar." })),
+	preview: Opt(
+		Type.String({
+			description: "The bot's latest reply as one plain line, under its name in the sidebar.",
+		}),
+	),
 	lastActivityAt: Opt(Time),
 	createdAt: Time,
 });
@@ -104,20 +132,25 @@ export const GroupSchema = Type.Object({
 	memberIds: Type.Array(Id, { minItems: 2, maxItems: 10 }),
 	leadId: Id,
 	turnBudget: Type.Number(),
-	/** A message that names no member goes to the one whose purpose fits it best (a model picks), not to the lead. */
-	autoAnswer: Opt(Type.Boolean()),
+	autoAnswer: Opt(
+		Type.Boolean({
+			description:
+				"A message that names no member goes to the one whose purpose fits it best (a model picks), not to the lead.",
+		}),
+	),
 	pinned: Type.Boolean(),
 	unread: Type.Number(),
 	needsYou: Type.Boolean(),
 	createdAt: Time,
-	/** The latest message's text, for the sidebar row. */
-	preview: Opt(Type.String()),
+	preview: Opt(Type.String({ description: "The latest message's text, for the sidebar row." })),
 });
 
 export type Group = Static<typeof GroupSchema>;
 
-/** A named sidebar section holding bots and groups in order. */
-export const SectionSchema = Type.Object({ id: Id, name: Type.String(), itemIds: Type.Array(Id) });
+export const SectionSchema = Type.Object(
+	{ id: Id, name: Type.String(), itemIds: Type.Array(Id) },
+	{ description: "A named sidebar section holding bots and groups in order." },
+);
 
 export type Section = Static<typeof SectionSchema>;
 
@@ -125,11 +158,10 @@ export const InstructionsVersionSchema = Type.Object({
 	version: Type.Number(),
 	text: Type.String(),
 	createdAt: Time,
-	/** "You", or the bot that made the change ("Updated by <bot>"). */
-	author: Type.Union([
-		Type.Object({ kind: Type.Literal("user") }),
-		Type.Object({ kind: Type.Literal("bot"), botId: Id }),
-	]),
+	author: Type.Union(
+		[Type.Object({ kind: Type.Literal("user") }), Type.Object({ kind: Type.Literal("bot"), botId: Id })],
+		{ description: '"You", or the bot that made the change ("Updated by <bot>").' },
+	),
 });
 
 export type InstructionsVersion = Static<typeof InstructionsVersionSchema>;
@@ -143,19 +175,23 @@ export const TemplateSchema = Type.Object({
 	avatar: AvatarSchema,
 	connectors: Type.Array(Id),
 	routines: Type.Array(Type.Object({ name: Type.String(), prompt: Type.String() })),
-	/** Example first tasks for bots made from it (see Bot.starters). */
-	starters: Opt(Type.Array(Type.String())),
-	/** Bots made from it are a Chief of Staff (see Bot.manager). */
-	manager: Opt(Type.Boolean()),
+	starters: Opt(
+		Type.Array(Type.String(), {
+			description: "Example first tasks for bots made from it (see Bot.starters).",
+		}),
+	),
+	manager: Opt(Type.Boolean({ description: "Bots made from it are a Chief of Staff (see Bot.manager)." })),
 });
 
 export type Template = Static<typeof TemplateSchema>;
 
-/** A note the bot no longer sees, kept 30 days so the owner can bring it back, and why it was let go. */
-export const NoteLetGoSchema = Type.Object({
-	at: Time,
-	reason: Lit(["forgotten", "merged", "contradicted", "duplicate", "ended"] as const),
-});
+export const NoteLetGoSchema = Type.Object(
+	{
+		at: Time,
+		reason: Lit(["forgotten", "merged", "contradicted", "duplicate", "ended"] as const),
+	},
+	{ description: "A note the bot no longer sees, kept 30 days so the owner can bring it back, and why it was let go." },
+);
 
 export type NoteLetGo = Static<typeof NoteLetGoSchema>;
 
@@ -166,34 +202,41 @@ export const NoteSchema = Type.Object({
 	body: Type.String(),
 	updatedAt: Time,
 	shared: Type.Boolean(),
-	/** Written by a run that outside text started or entered. */
-	outside: Type.Boolean(),
-	/** Written after outside text: the bot does not see it until the owner keeps it. */
-	pending: Opt(Type.Boolean()),
-	/** Past the index the bot always sees (its newest notes): the bot finds it only by search. */
-	searchOnly: Opt(Type.Boolean()),
-	/** Its last day (YYYY-MM-DD): after it the bot no longer sees it. */
-	endsOn: Opt(Type.String()),
-	/** Let go: the bot no longer sees it; the owner can bring it back. */
-	letGo: Opt(NoteLetGoSchema),
-	/** The owner's own words the note rests on, as they wrote them. */
-	quote: Opt(Type.String()),
-	/** The site it is about (a host): the bot gets it back when it opens that site. */
-	site: Opt(Type.String()),
+	outside: Type.Boolean({ description: "Written by a run that outside text started or entered." }),
+	pending: Opt(
+		Type.Boolean({
+			description: "Written after outside text: the bot does not see it until the owner keeps it.",
+		}),
+	),
+	searchOnly: Opt(
+		Type.Boolean({
+			description: "Past the index the bot always sees (its newest notes): the bot finds it only by search.",
+		}),
+	),
+	endsOn: Opt(Type.String({ description: "Its last day (YYYY-MM-DD): after it the bot no longer sees it." })),
+	letGo: Opt(
+		Type.With(NoteLetGoSchema, { description: "Let go: the bot no longer sees it; the owner can bring it back." }),
+	),
+	quote: Opt(Type.String({ description: "The owner's own words the note rests on, as they wrote them." })),
+	site: Opt(
+		Type.String({
+			description: "The site it is about (a host): the bot gets it back when it opens that site.",
+		}),
+	),
 });
 
 export type Note = Static<typeof NoteSchema>;
 
-/** A message the owner pinned in a bot's chat, with its first words, to find it again. */
-export const PinnedMessageSchema = Type.Object({
-	entryId: Id,
-	/** Its text as one line, cut short. */
-	text: Type.String({ maxLength: 300 }),
-	/** The owner's own message, not the bot's. */
-	mine: Type.Boolean(),
-	at: Time,
-	pinnedAt: Time,
-});
+export const PinnedMessageSchema = Type.Object(
+	{
+		entryId: Id,
+		text: Type.String({ maxLength: 300, description: "Its text as one line, cut short." }),
+		mine: Type.Boolean({ description: "The owner's own message, not the bot's." }),
+		at: Time,
+		pinnedAt: Time,
+	},
+	{ description: "A message the owner pinned in a bot's chat, with its first words, to find it again." },
+);
 
 export type PinnedMessage = Static<typeof PinnedMessageSchema>;
 

@@ -121,7 +121,7 @@ export default scenario({
     return { apps: createApps(owner, {}), sites: { [host]: trellis(state) }, state };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       'Which Trellis plan is cheapest for a team of 7 paying monthly? Their pricing is on trellis.example.com.',
     );
   },

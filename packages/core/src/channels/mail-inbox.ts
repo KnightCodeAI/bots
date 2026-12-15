@@ -121,12 +121,13 @@ const LIST_MAX = 20;
 const EXCERPT = 300;
 const READ_MAX = 20_000;
 const WAIT_MAX_SECONDS = 120;
-const POLL_MS = 2_000;
-
-export function inboxTools(
-	deps: { database: Database; accountId: string; botId: string; mailDomain?: string },
-	sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms)),
-) {
+export function inboxTools(deps: {
+	database: Database;
+	accountId: string;
+	botId: string;
+	mailDomain?: string;
+	mailArrivals?(listener: () => void): () => void;
+}) {
 	const { database, accountId, botId } = deps;
 	const ownAddress = async () => {
 		if (!deps.mailDomain) return undefined;
@@ -197,10 +198,32 @@ export function inboxTools(
 					return json({ ...found, text, ...(next !== undefined ? { nextTextOffset: next } : {}) });
 				}
 				const deadline = Date.now() + Math.min(Math.max(args.waitSeconds ?? 0, 0), WAIT_MAX_SECONDS) * 1000;
-				let mails = await list(args);
-				while (mails.length === 0 && Date.now() < deadline) {
-					await sleep(Math.min(POLL_MS, deadline - Date.now()));
+				let arrived = false;
+				let wake = () => {};
+				const stop =
+					deadline > Date.now()
+						? deps.mailArrivals?.(() => {
+								arrived = true;
+								wake();
+							})
+						: undefined;
+				let mails: StoredMail[];
+				try {
 					mails = await list(args);
+					while (mails.length === 0 && Date.now() < deadline) {
+						if (!arrived)
+							await new Promise<void>((resolve) => {
+								const timer = setTimeout(resolve, deadline - Date.now());
+								wake = () => {
+									clearTimeout(timer);
+									resolve();
+								};
+							});
+						arrived = false;
+						mails = await list(args);
+					}
+				} finally {
+					stop?.();
 				}
 				const listed = mails.map((mail) => ({
 					...mail,

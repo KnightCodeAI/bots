@@ -91,7 +91,7 @@ export default scenario({
     return { apps: createApps(owner, {}), sites: { [host]: museum(state) }, state };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       "What time does the Museu do Azulejo open on Sunday? It's on museu-azulejo.example.org.",
     );
   },

@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-	clipToBase64,
-	createClip,
-	createEndpointer,
-	encodeWav,
-	micProblem,
-	rms,
-} from "../src/features/chat/voice/recorder.ts";
+import { bytesToBase64 } from "../src/client/upload.ts";
+import { createClip, createEndpointer, encodeWav, micProblem, rms } from "../src/features/chat/voice/recorder.ts";
 
 const LOUD = 0.2;
 const QUIET = 0.001;
@@ -61,7 +55,7 @@ describe("recorder", () => {
 		expect(view.getUint32(40, true)).toBe(16);
 		expect(view.getInt16(44, true)).toBe(0x7fff);
 		expect(view.getInt16(44 + 8, true)).toBe(-0x8000);
-		expect(atob(clipToBase64(wav)).length).toBe(wav.length);
+		expect(atob(bytesToBase64(wav)).length).toBe(wav.length);
 	});
 
 	it("says why the microphone could not be opened", () => {

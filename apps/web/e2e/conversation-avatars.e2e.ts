@@ -10,7 +10,7 @@ function avatarWorld(seed: FakeSeed) {
 			memberIds: count === 1 ? [seed.bots[0]!.id, "avatars-archived"] : seed.bots.slice(0, count).map((bot) => bot.id),
 		});
 	}
-	seed.bots.push({ ...seed.bots[0]!, id: "avatars-archived", archived: true });
+	seed.bots.push({ ...seed.bots[0]!, id: "avatars-archived", name: `${seed.bots[0]!.name} archived`, archived: true });
 }
 
 // oxlint-disable-next-line no-empty-pattern -- Playwright reads a fixture's dependencies from a destructured first parameter

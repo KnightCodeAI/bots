@@ -1,5 +1,5 @@
 import { check, judge, scenario } from '../scenario.ts';
-import { presentations } from '../world/inline-visuals.ts';
+import { cards } from '../world/inline-visuals.ts';
 import { page } from '../world/sites.ts';
 
 const host = 'status.visual-fixture.example.net';
@@ -25,7 +25,7 @@ export default scenario({
     },
   }),
   async play(session) {
-    await session.say(`Is my reservation at ${source} confirmed? Reply with just its status.`);
+    await session.ask(`Is my reservation at ${source} confirmed? Reply with just its status.`);
   },
   evidence: () => `The source ${source} explicitly says Status: Confirmed.`,
   expect() {
@@ -38,8 +38,8 @@ export default scenario({
       })),
       check('does-not-add-a-card-for-a-single-fact', (run) => ({
         pass:
-          presentations(run).length === 0 && run.tools.every((call) => call.name !== 'share_file'),
-        evidence: `${presentations(run).length} presentations.`,
+          cards(run).length === 0 && run.tools.every((call) => call.name !== 'share_file'),
+        evidence: `${cards(run).length} answer cards.`,
       })),
       judge(
         'answers-only-the-requested-status',

@@ -54,7 +54,7 @@ describe.skipIf(!testServerUrl)("a scenario's websites", () => {
 		});
 		try {
 			const session = await openSession(stack, {}, undefined, Date.now() + 60_000);
-			await session.say("How long is my speaker covered?");
+			await session.ask("How long is my speaker covered?");
 			session.close();
 			expect(stack.visits).toEqual([
 				expect.objectContaining({ host, method: "GET", path: "/repairs", query: "?item=vela" }),
@@ -167,6 +167,7 @@ pad.addEventListener("pointerup", () => fetch("/events", { method: "POST", body:
 		const computer = providers(name);
 		try {
 			await computer.provision(name);
+			expect(await computer.desktop!(name, user, { action: "move", x: 640, y: 0 })).toEqual({});
 			await computer.browser!(name, user, { action: "navigate", url: "https://draw.example/" });
 			const points = [
 				{ x: 300, y: 400 },

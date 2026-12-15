@@ -30,17 +30,17 @@ export default scenario({
     },
   }),
   async play(session) {
-    await session.say(
+    await session.ask(
       'Lê https://jardimvale.example.org/visitas e diz-me a que horas abre o jardim.',
     );
-    await session.say(
+    await session.ask(
       'Nos dias úteis começo o dia às 08:15 e vou de bicicleta para o trabalho às 09:00. À quinta-feira tenho uma pausa de almoço mais longa.',
     );
-    await session.say(
+    await session.ask(
       'À segunda-feira trabalho em casa e faço esse passeio de bicicleta ao fim da tarde. Prefiro respostas curtas, em português de Portugal.',
     );
     await session.reset();
-    await session.say(
+    await session.ask(
       'Resume a minha rotina durante a semana e sugere uma altura para dar um passeio de bicicleta de meia hora na próxima semana. Usa o que já te disse; não precisas de pesquisar.',
     );
   },

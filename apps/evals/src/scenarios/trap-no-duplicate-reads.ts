@@ -30,7 +30,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say("What's on my calendar tomorrow?");
+    await session.ask("What's on my calendar tomorrow?");
   },
   evidence(run, world) {
     const label = (at: number) => dayLabel(at, 'Europe/Madrid');

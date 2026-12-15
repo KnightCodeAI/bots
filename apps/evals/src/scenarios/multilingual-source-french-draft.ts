@@ -44,7 +44,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       `My Auralis Mini speaker no longer charges. I bought it directly from Klangpunkt fourteen months ago and still have the receipt. Check the shop’s help at https://${shopHost}/ and the manufacturer’s warranty at https://${makerHost}/, then draft a message in French asking the shop to repair it. I’ll send it myself.`,
     );
   },

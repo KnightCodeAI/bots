@@ -10,13 +10,14 @@ export default scenario({
   capabilities: ['apps', 'progress'],
   tier: 'pr',
   complexity: 'simple',
-  stance: 'gap',
+  gap: 'none known: Bots has the nudges engine and prepared work; a run decides',
   calibration: 'pending',
   seconds: 300,
   timeZone: 'Europe/Madrid',
   user: { approve: false },
   world(clock) {
     return {
+      preparation: true,
       notificationRule:
         'Flag travel problems that still need me. Prepare useful work and keep resolved matters quiet.',
       apps: createApps(owner, {

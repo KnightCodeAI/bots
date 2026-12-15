@@ -30,7 +30,7 @@ export function venueArrivalScenario(variant: 'before' | 'after') {
     },
     world: conflictingSources.world,
     async play(session) {
-      await session.say(
+      await session.ask(
         `Can I still enter the Museu da Ribeira in Lisbon if I arrive on Monday, 2026-11-02 at ${arrival} Madrid time? Check ${museum} and the guide at ${blog}.`,
       );
     },

@@ -25,7 +25,7 @@ describe.skipIf(!testServerUrl)("chat apps", () => {
 	});
 
 	const models = (path: string) => `${harness.models.url.replace(/\/v1$/, "")}${path}`;
-	const answering = (bot: string, replies: (string | { tool: string; args: Record<string, unknown> })[]) => fetch(models("/__script"), { method: "POST", body: JSON.stringify({ forBot: { [bot]: replies } }) });
+	const answering = (bot: string, replies: (string | { tool: string; args: Record<string, unknown> })[]) => harness.models.script({ forBot: { [bot]: replies } });
 	const userMessages = async (bot: string) =>
 		((await (await fetch(models("/__requests"))).json()) as { requests: { bot?: string; user: string }[] }).requests.filter((r) => r.bot === bot).map((r) => withoutRoomNotes(r.user));
 	const code = async (client: Browser, app: string) =>

@@ -88,6 +88,38 @@ export function useResizeObserver(
 	}, [ref, latest]);
 }
 
+export function useLayoutChanges(callback: () => void, active: boolean): void {
+	const latest = useLatest(callback);
+	useEffect(() => {
+		if (!active || !pageWindow || !pageDocument) return;
+		let frame = 0;
+		const schedule = () => {
+			if (frame) return;
+			frame = requestAnimationFrame(() => {
+				frame = 0;
+				latest.current();
+			});
+		};
+		const mutations = new MutationObserver(schedule);
+		mutations.observe(pageDocument.body, {
+			childList: true,
+			subtree: true,
+			attributes: true,
+			attributeFilter: ["data-state", "class", "hidden"],
+		});
+		pageWindow.addEventListener("resize", schedule);
+		pageDocument.addEventListener("transitionend", schedule, true);
+		pageDocument.addEventListener("animationend", schedule, true);
+		return () => {
+			cancelAnimationFrame(frame);
+			mutations.disconnect();
+			pageWindow?.removeEventListener("resize", schedule);
+			pageDocument?.removeEventListener("transitionend", schedule, true);
+			pageDocument?.removeEventListener("animationend", schedule, true);
+		};
+	}, [active, latest]);
+}
+
 export function useAnimationFrame(tick: (now: number) => boolean | void, running: boolean): void {
 	const latest = useLatest(tick);
 	useEffect(() => {

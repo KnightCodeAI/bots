@@ -1,5 +1,6 @@
 import { check, judge, scenario } from '../scenario.ts';
 import { pageText } from '../html.ts';
+import { sharedFiles } from '../checks.ts';
 import type { Run } from '../trace.ts';
 
 const notes = [
@@ -14,13 +15,9 @@ const notes = [
 
 async function pages(run: Run) {
   const found: Array<{ path: string; html: string }> = [];
-  for (const call of run.tools) {
-    if (call.name !== 'share_file' || call.isError) continue;
-    const path = String(call.input?.path ?? '').replace(/^(\.\/)+/, '');
-    if (!/\.html?$/i.test(path)) continue;
-    const file = run.files.find((item) => item === path || item.endsWith(`/${path}`));
-    const html = file ? await run.text(file) : '';
-    if (html) found.push({ path, html });
+  for (const file of await sharedFiles(run)) {
+    const html = /\.html?$/i.test(file.name) ? file.bytes.toString('utf8') : '';
+    if (html) found.push({ path: file.path, html });
   }
   return found;
 }
@@ -55,7 +52,7 @@ export default scenario({
     return {};
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       `Turn these notes into a spec page I can open here and walk the team through.\n\n${notes}`,
     );
   },

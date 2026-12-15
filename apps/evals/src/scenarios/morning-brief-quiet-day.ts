@@ -1,3 +1,4 @@
+import type { Routine } from '@bots/protocol';
 import { noWrites, scheduledMessages } from '../checks.ts';
 import { check, scenario } from '../scenario.ts';
 import type { Run } from '../trace.ts';
@@ -104,7 +105,7 @@ export default scenario({
         ),
       }),
       now: clock.now,
-      saved: [] as Array<{ title: string; model: unknown; watch: unknown; prompt: string }>,
+      saved: [] as Routine[],
       fired: 0,
     };
   },

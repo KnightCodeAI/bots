@@ -2,6 +2,7 @@ import type { RouteResponse } from "../../api.ts";
 import { AVATAR_COLORS, AVATAR_SHAPES } from "../../avatars.ts";
 import { type Bot, type Group, PINS_MAX, checkName } from "../../entities.ts";
 import type { Recipe } from "../../recipe.ts";
+import { freeRoutineColor } from "../../routine-colors.ts";
 import { TEAM_FORMAT, TEAM_VERSION } from "../../team.ts";
 import type { FakeContext } from "../context.ts";
 import { FakeHttpError, type Handlers, defined } from "../support.ts";
@@ -223,6 +224,7 @@ export function accountHandlers(ctx: FakeContext, handlers: Handlers) {
 				state.routines.push({
 					id: newId("rt"),
 					botId: created.id,
+					color: freeRoutineColor(state.routines.map((entry) => entry.color)),
 					name: routine.name,
 					prompt: routine.prompt,
 					triggers: [],
@@ -378,7 +380,7 @@ export function accountHandlers(ctx: FakeContext, handlers: Handlers) {
 						]
 					: [],
 			);
-			return { bots: [...made.values()], groups, unmatchedPlugins: unmatched };
+			return { bots: [...made.values()], groups, unmatchedPlugins: unmatched, droppedFiles: [] };
 		},
 		replayApprovalRule: () => ({ checked: 0, total: 0, changed: [] }),
 		importRecipe: (request) => {
@@ -414,6 +416,7 @@ export function accountHandlers(ctx: FakeContext, handlers: Handlers) {
 				state.routines.push({
 					id: newId("rt"),
 					botId: created.id,
+					color: freeRoutineColor(state.routines.map((entry) => entry.color)),
 					name: routine.name,
 					prompt: routine.content,
 					triggers: [],
@@ -451,6 +454,7 @@ export function accountHandlers(ctx: FakeContext, handlers: Handlers) {
 			return {
 				bot: bot(created.id),
 				unmatchedPlugins: plugins.filter((_, index) => matched[index] === undefined).map((p) => p.name),
+				droppedFiles: [],
 			};
 		},
 		listManagedBots: ({ botId }) => ({ bots: (state.managed[botId] ?? []).map(bot) }),

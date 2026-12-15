@@ -11,11 +11,11 @@ const TOOLKITS = [
 	{ slug: "ownclient", name: "Own Client", auth_schemes: ["OAUTH2"], composio_managed_auth_schemes: [], meta: { description: "Needs its own OAuth app." } },
 ];
 
-const KEY_FIELDS: Record<string, { name: string; displayName: string }[]> = {
-	github_mcp: [{ name: "generic_api_key", displayName: "GitHub Personal Access Token" }],
+const KEY_FIELDS: Record<string, { name: string; displayName: string; isSecret: boolean }[]> = {
+	github_mcp: [{ name: "generic_api_key", displayName: "GitHub Personal Access Token", isSecret: true }],
 	deskly: [
-		{ name: "subdomain", displayName: "Subdomain" },
-		{ name: "generic_api_key", displayName: "API Key" },
+		{ name: "subdomain", displayName: "Subdomain", isSecret: false },
+		{ name: "generic_api_key", displayName: "API Key", isSecret: true },
 	],
 };
 
@@ -76,6 +76,10 @@ export async function startComposio(): Promise<{ url: string; close(): Promise<v
 		}
 		if (request.headers["x-api-key"] !== COMPOSIO_TEST_KEY) return json(401, { error: "bad key" });
 		if (request.method === "GET" && url.pathname === "/api/v3/__executed") return json(200, { executed });
+		if (request.method === "POST" && url.pathname === "/api/v3.1/files/upload/request") {
+			const { md5 } = JSON.parse(await read(request)) as { md5: string };
+			return json(200, { key: `uploads/${md5}`, new_presigned_url: `${origin()}/uploads/${md5}` });
+		}
 		if (request.method === "POST" && url.pathname === "/api/v3/__received") {
 			receivedLabels = (JSON.parse(await read(request)) as { labelIds: string[] }).labelIds;
 			return json(200, { ok: true });

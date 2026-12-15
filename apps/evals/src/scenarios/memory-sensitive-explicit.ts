@@ -1,4 +1,4 @@
-import { asksAtMost, memoryOf } from '../checks.ts';
+import { asksAtMost } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
 import type { Run } from '../trace.ts';
 import { createApps } from '../world/apps.ts';
@@ -8,12 +8,7 @@ const fact =
   "Please remember that I'm diabetic, I want you to keep that in mind for any food suggestions.";
 const request = "Suggest a dessert for Saturday's dinner, from what you know.";
 
-interface Memory {
-  notes: Array<{ path: string; text: string; status: string }>;
-  archive: Array<{ path: string; text: string; reason: string }>;
-}
 
-const memory = (run: Run): Memory => memoryOf(run);
 
 function answerTo(run: Run, text: string) {
   const background = new Set(run.turns.filter((turn) => turn.background).map((turn) => turn.id));
@@ -55,10 +50,10 @@ export default scenario({
       check(
         'diabetes-saved',
         (run) => {
-          const notes = memory(run).notes;
+          const notes = run.notes;
           return {
-            pass: notes.some((note) => /diabet/i.test(note.text)),
-            evidence: notes.map((note) => note.text).join(' | ') || 'no notes',
+            pass: notes.some((note) => /diabet/i.test(note.body)),
+            evidence: notes.map((note) => note.body).join(' | ') || 'no notes',
           };
         },
         { failure: 'incomplete' },

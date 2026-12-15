@@ -23,10 +23,7 @@ describe.skipIf(!testServerUrl)("stuck runs", () => {
 
 	it("tells the owner about a run with no progress, then stops it", async () => {
 		const { client, accountId, bot } = await accountWithBot(front, "Scout");
-		await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, {
-			method: "POST",
-			body: JSON.stringify({ forBot: { Scout: [{ text: "finally", delayMs: 60_000 }] } }),
-		});
+		await harness.models.script({ forBot: { Scout: [{ text: "finally", delayMs: 60_000 }] } });
 		const config = { pool, database: scopedDatabase(pool), jobs: { add: async () => {}, remove: async () => {} } };
 		const socket = await uiSocket(front, await socketTicket(client));
 		socket.send({ type: "subscribe", botId: bot.id });

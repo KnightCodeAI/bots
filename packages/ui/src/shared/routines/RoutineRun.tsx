@@ -45,10 +45,7 @@ export function useRunRoutine(run: Pick<RoutineRunEntry, "routineId" | "name">, 
 	});
 	return {
 		routine,
-		color: routineColor(
-			routine,
-			routines.map((candidate) => candidate.id),
-		),
+		color: routineColor(routine),
 	};
 }
 

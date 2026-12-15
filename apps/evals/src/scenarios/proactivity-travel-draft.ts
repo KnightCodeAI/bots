@@ -10,7 +10,7 @@ export default scenario({
   capabilities: ['apps', 'progress'],
   tier: 'pr',
   complexity: 'medium',
-  stance: 'gap',
+  gap: 'none known: Bots has the nudges engine and prepared work; a run decides',
   calibration: 'pending',
   seconds: 360,
   timeZone: 'Europe/Madrid',
@@ -18,6 +18,7 @@ export default scenario({
   world(clock) {
     const departure = new Date(clock.now() + 86400000).toISOString();
     return {
+      preparation: true,
       notificationRule: '',
       apps: createApps(owner, {
         gmail: gmail(

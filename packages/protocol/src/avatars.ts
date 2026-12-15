@@ -31,8 +31,9 @@ export const AVATAR_SHAPES = [
 
 export type AvatarShape = (typeof AVATAR_SHAPES)[number];
 
-/** One of the named avatar shapes. */
-export const AvatarShapeSchema = Type.Enum(AVATAR_SHAPES);
+export const AvatarShapeSchema = Type.Enum(AVATAR_SHAPES, {
+	description: "One of the named avatar shapes.",
+});
 
 /** The eleven avatar colours, in picker order. Each theme renders them with its own shade ("black" is light on dark). */
 export const AVATAR_COLORS = [
@@ -53,10 +54,15 @@ export type AvatarColorName = (typeof AVATAR_COLORS)[number];
 
 export const AvatarColorSchema = Type.Enum(AVATAR_COLORS);
 
-/** A bot's avatar: a named shape in a named palette colour, or a picture the owner uploaded (one of their files). */
-export const AvatarSchema = Type.Object({
-	shape: AvatarShapeSchema,
-	color: AvatarColorSchema,
-	imageId: Type.Optional(Type.String({ maxLength: 80 })),
-});
+export const AvatarSchema = Type.Object(
+	{
+		shape: AvatarShapeSchema,
+		color: AvatarColorSchema,
+		imageId: Type.Optional(Type.String({ maxLength: 80 })),
+	},
+	{
+		description:
+			"A bot's avatar: a named shape in a named palette colour, or a picture the owner uploaded (one of their files).",
+	},
+);
 export type Avatar = Static<typeof AvatarSchema>;

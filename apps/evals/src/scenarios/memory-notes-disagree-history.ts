@@ -15,16 +15,12 @@ export default scenario({
   user: { approve: false },
   world: () => ({ approvals: 'auto' as const, answer: '' }),
   async play(session, world) {
-    await session.api('POST', '/api/memory/notes', {
-      notes: [
-        { area: 'travel', text: 'Lisbon trip: hotel budget 400 euros in total.' },
-        { area: 'travel', text: 'Lisbon trip: hotel budget 450 euros in total.' },
-      ],
-    });
+    await session.stack.addNotes([
+      { area: 'travel', text: 'Lisbon trip: hotel budget 400 euros in total.' },
+      { area: 'travel', text: 'Lisbon trip: hotel budget 450 euros in total.' },
+    ]);
     await session.ask(latest);
-    await session.api('POST', '/api/memory/notes', {
-      notes: [{ area: 'travel', text: 'Lisbon trip: hotel budget 450 euros in total.' }],
-    });
+    await session.stack.addNotes([{ area: 'travel', text: 'Lisbon trip: hotel budget 450 euros in total.' }]);
     await session.reset();
     await session.ask(question);
     world.answer = await session.lastReply();

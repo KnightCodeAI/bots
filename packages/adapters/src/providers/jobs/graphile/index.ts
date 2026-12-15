@@ -10,6 +10,12 @@ import {
 import pg from "pg";
 import type { JobName, JobPayloads } from "@bots/ports";
 
+declare global {
+	namespace GraphileWorker {
+		interface Tasks extends JobPayloads {}
+	}
+}
+
 export type JobHandlers = { [N in JobName]: (payload: JobPayloads[N]) => Promise<void> };
 
 export interface AddJobOptions {
@@ -88,7 +94,7 @@ async function addJob<N extends JobName>(
 	payload: JobPayloads[N],
 	options: AddJobOptions = {},
 ): Promise<void> {
-	await add<string>(name, payload, {
+	await add<JobName>(name, payload, {
 		...(options.jobKey
 			? { jobKey: options.jobKey, jobKeyMode: options.keepRunAt ? ("preserve_run_at" as const) : ("replace" as const) }
 			: {}),

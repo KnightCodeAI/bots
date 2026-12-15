@@ -492,13 +492,18 @@ export type SavedLogin = {
 	alsoOrigins?: readonly string[] | undefined;
 };
 
-export function signInNote(kind: "password" | "code", pageUrl: string, items: readonly SavedLogin[]): string {
+export function signInNote(
+	siteOf: SiteOf,
+	kind: "password" | "code",
+	pageUrl: string,
+	items: readonly SavedLogin[],
+): string {
 	let host = "this site";
 	try {
 		host = new URL(pageUrl).hostname.replace(/^www\./, "");
 	} catch {}
 	const logins = items.filter(
-		(item) => item.kind === "login" && originMatches(pageUrl, item.origin, item.alsoOrigins ?? []),
+		(item) => item.kind === "login" && originMatches(siteOf, pageUrl, item.origin, item.alsoOrigins ?? []),
 	);
 	const named = (item: SavedLogin) =>
 		`"${item.name}" (vault item ${item.id}${item.fields?.length ? `, fields ${item.fields.join(", ")}` : ""})`;
@@ -515,26 +520,21 @@ export function signInNote(kind: "password" | "code", pageUrl: string, items: re
 	return `This page asks to sign in, and the vault has no login for ${host}. If you must be signed in to go on, hand the owner the screen now: request_takeover with the reason "Sign in to ${host}". They sign in on your screen and hand it back, and your browser keeps the sign-in. Never ask for a password in chat.`;
 }
 
-const SHARED_HOSTS =
-	/(^|\.)(github\.io|vercel\.app|netlify\.app|herokuapp\.com|pages\.dev|workers\.dev|web\.app|firebaseapp\.com|azurewebsites\.net|cloudfront\.net|appspot\.com|blogspot\.com|onrender\.com|fly\.dev|ngrok\.io|ngrok-free\.app)$/;
+export type SiteOf = (host: string) => string;
 
-export function loginSite(host: string): string {
-	const name = host.toLowerCase().replace(/\.$/, "");
-	if (SHARED_HOSTS.test(name) || /^[\d.]+$|^\[|:/.test(name)) return name;
-	const labels = name.split(".");
-	if (labels.length <= 2) return name;
-	const twoLevel = labels.at(-1)!.length === 2 && /^(co|com|org|net|ac|gov|edu|ne|or|go)$/.test(labels.at(-2)!);
-	return labels.slice(twoLevel ? -3 : -2).join(".");
-}
-
-export function originMatches(pageUrl: string, itemOrigin: string | undefined, also: readonly string[] = []): boolean {
+export function originMatches(
+	siteOf: SiteOf,
+	pageUrl: string,
+	itemOrigin: string | undefined,
+	also: readonly string[] = [],
+): boolean {
 	if (!itemOrigin) return false;
 	try {
 		const page = new URL(pageUrl);
 		const item = new URL(itemOrigin);
 		if (also.includes(page.origin)) return true;
 		if (page.origin === item.origin) return true;
-		return page.protocol === item.protocol && loginSite(page.hostname) === loginSite(item.hostname);
+		return page.protocol === item.protocol && siteOf(page.hostname) === siteOf(item.hostname);
 	} catch {
 		return false;
 	}

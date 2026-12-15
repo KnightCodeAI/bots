@@ -1,9 +1,9 @@
-import { expect, REAL, test } from "./fixtures.ts";
+import { expect, test } from "./fixtures.ts";
 import { compareToReference } from "./reference/compare.ts";
 test("sidebar lists bots, groups, sections and needs-you markers", async ({ page }) => {
 	await page.goto("/");
 	await expect(page.getByRole("navigation")).toContainText("Reviewer");
-	await expect(page.getByTestId("needs-you")).toHaveCount(REAL ? 2 : 1);
+	await expect(page.getByTestId("needs-you")).toHaveCount(2);
 	await page.keyboard.press("Control+K");
 	await page.keyboard.type("Rev");
 	await page.keyboard.press("Enter");

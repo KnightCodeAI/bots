@@ -13,6 +13,7 @@ const routine = (fields: Partial<Routine>): Routine => ({
 	triggers: [],
 	grant: { actions: [], targets: [], limits: {} },
 	active: true,
+	color: "blue",
 	...fields,
 });
 

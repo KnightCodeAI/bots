@@ -1,14 +1,15 @@
-import { Connection, webSocketTransport } from "@knightcode/env";
+import { Connection } from "@knightcode/env";
+import { webSocketTransport } from "../../../packages/adapters/src/computers/web-socket-transport.ts";
 
 const [base, token, user] = process.argv.slice(2);
 if (!base || !token || !user) throw new Error("usage: bridge-check.ts <bridge URL> <token> <bot user>");
 
 const connection = new Connection({
-	transport: () => {
+	transport: async (daemonToken, events) => {
 		const socket = new WebSocket(`${base.replace(/^http/, "ws")}/env?user=${user}`, {
 			headers: { "x-bridge-token": token },
-		} as unknown as string[]);
-		return webSocketTransport(socket as unknown as Parameters<typeof webSocketTransport>[0]);
+		});
+		return webSocketTransport(socket, daemonToken, events);
 	},
 });
 const timer = setTimeout(() => {

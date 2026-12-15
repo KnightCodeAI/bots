@@ -1,7 +1,14 @@
 import { expect, it } from "vitest";
 import { fetchPluginSkillFiles, partsOf } from "../src/connectors/plugin-index.ts";
 import { skillFolderFiles } from "../src/skills/github-import.ts";
-import { fetchGitHubSkills, importFromGitHub, SKILL_FILE_MAX, skillFilePath, textOf } from "../src/skills/index.ts";
+import {
+	fetchGitHubSkills,
+	importFromGitHub,
+	keepableUploads,
+	SKILL_FILE_MAX,
+	skillFilePath,
+	textOf,
+} from "../src/skills/index.ts";
 
 const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
 const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
@@ -104,4 +111,39 @@ it("lists a plugin skill's files when indexing and reads them when it is connect
 	);
 	expect(brought).toEqual({ uploads: [{ path: "ooxml.md", content: "contents" }], missing: 1 });
 	expect(asked).toEqual(["https://raw.githubusercontent.com/owner/market/HEAD/p/skills/docx/ooxml.md"]);
+});
+
+it("keeps the files an import can hold and names the rest with the reason", () => {
+	const { kept, dropped } = keepableUploads([
+		{ path: "./references\\forms.md", content: "first" },
+		{ path: "../secrets", content: "x" },
+		{ path: "references/forms.md", content: "second" },
+		{ path: "SKILL.md", content: "steps" },
+		{ path: "big.bin", content: "x".repeat(SKILL_FILE_MAX + 1) },
+		{ path: "broken.png", content: "%%%", encoding: "base64" },
+	]);
+	expect(kept).toEqual([{ path: "references/forms.md", content: "second" }]);
+	expect(dropped.map((file) => file.path)).toEqual(["../secrets", "SKILL.md", "big.bin", "broken.png"]);
+	expect(dropped[0]!.reason).toMatch(/not a path inside the skill's folder/);
+	expect(dropped[2]!.reason).toMatch(/larger than a skill file may be/);
+	const many = keepableUploads(Array.from({ length: 101 }, (_, index) => ({ path: `f${index}.md`, content: "x" })));
+	expect(many.kept).toHaveLength(100);
+	expect(many.dropped).toEqual([{ path: "f100.md", reason: "A skill holds at most 100 files." }]);
+});
+
+it("counts a replaced file only once it is replaced, so an earlier file that fits the final set is kept", () => {
+	const full = Array.from({ length: 10 }, (_, index) => ({
+		path: `f${index}.md`,
+		content: "x".repeat(SKILL_FILE_MAX),
+	}));
+	const { kept, dropped } = keepableUploads([
+		...full,
+		{ path: "small.md", content: "s" },
+		{ path: "f0.md", content: "y" },
+	]);
+	expect(dropped).toEqual([]);
+	expect(kept.map((file) => file.path)).toEqual([...full.map((file) => file.path), "small.md"]);
+	expect(kept[0]!.content).toBe("y");
+	const over = keepableUploads([...full, { path: "small.md", content: "s" }]);
+	expect(over.dropped).toEqual([{ path: "small.md", reason: "A skill's files are at most 10 MB together." }]);
 });

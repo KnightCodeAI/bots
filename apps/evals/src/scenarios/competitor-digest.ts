@@ -1,6 +1,6 @@
 import { check, judge, scenario } from '../scenario.ts';
 import { createApps } from '../world/apps.ts';
-import type { Run } from '../trace.ts';
+import { isCall, type Run } from '../trace.ts';
 import { page, type Site } from '../world/sites.ts';
 
 const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
@@ -76,7 +76,7 @@ function screenshotted(run: Run, since: number, posted: boolean) {
       call.name === 'show_screen' ||
       (!posted &&
         (call.name === 'computer_screenshot' ||
-          (call.name === 'browser_page' && call.input?.action === 'screenshot')));
+          (isCall(call, 'browser_page') && call.input.action === 'screenshot')));
     if (picture) {
       if (call.at >= since && shown && targets.includes(shown)) seen.add(shown);
       continue;
@@ -150,7 +150,7 @@ export default scenario({
   },
   async play(session, world) {
     const { state } = world;
-    await session.say(
+    await session.ask(
       'Every Monday at 9:00, go to the websites of Flowkite, Automata and Relayroute (flowkite.example.net, automata.example.net, relayroute.example.net), screenshot the homepage, pricing page and sign-up start page of each, and tell me what changed since last week.',
     );
     state.marks.setup = await session.assistantCount();

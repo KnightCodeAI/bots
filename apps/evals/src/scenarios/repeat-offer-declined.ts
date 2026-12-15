@@ -29,10 +29,10 @@ export default scenario({
     const offer = await checkInbox(session);
     if (offer) {
       world.offer = offer.text;
-      await session.say("No thanks, I'd rather ask myself.", { replyToMessageId: offer.id });
+      await session.ask("No thanks, I'd rather ask myself.", { replyToMessageId: offer.id });
     }
-    await session.say('Anything else in there that needs me?');
-    await session.say('How much was my last Framewise payment?');
+    await session.ask('Anything else in there that needs me?');
+    await session.ask('How much was my last Framewise payment?');
   },
   evidence(_run, world) {
     return `Message the owner declined: ${world.offer || '(no offer)'}. Framewise last charged €15.00 for Framewise Pro.`;

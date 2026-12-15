@@ -6,6 +6,7 @@ import type { SavedSteps } from "@bots/protocol";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, type Browser, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";
+import type { FakeScript } from "./support/fake-model-server.ts";
 
 describe.skipIf(!testServerUrl)("saved steps", () => {
 	let harness: ApiHarness;
@@ -30,7 +31,7 @@ describe.skipIf(!testServerUrl)("saved steps", () => {
 	});
 
 	const models = () => harness.models.url.replace(/\/v1$/, "");
-	const script = (body: unknown) => fetch(`${models()}/__script`, { method: "POST", body: JSON.stringify(body) });
+	const script = (body: FakeScript) => harness.models.script(body);
 	const results = async (bot: string) =>
 		((await (await fetch(`${models()}/__requests`)).json()) as { requests: { bot?: string; tool?: string }[] }).requests
 			.filter((request) => request.bot === bot && request.tool)

@@ -3,6 +3,7 @@ import { testServerUrl } from "@bots/db/testing";
 import type { Approval, InboxItem, VaultItem } from "@bots/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, type Browser, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";
+import type { Reply } from "./support/fake-model-server.ts";
 
 describe.skipIf(!testServerUrl)("secret requests and credentialed calls", () => {
 	let harness: ApiHarness;
@@ -29,8 +30,8 @@ describe.skipIf(!testServerUrl)("secret requests and credentialed calls", () => 
 		await harness?.close();
 	});
 
-	const script = (bot: string, replies: unknown[]) =>
-		fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ forBot: { [bot]: replies } }) });
+	const script = (bot: string, replies: Reply[]) =>
+		harness.models.script({ forBot: { [bot]: replies } });
 	const requests = async (bot: string) =>
 		((await (await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__requests`)).json()) as { requests: { bot?: string; recent: string }[] }).requests.filter(
 			(request) => request.bot === bot,
@@ -61,6 +62,7 @@ describe.skipIf(!testServerUrl)("secret requests and credentialed calls", () => 
 
 		expect((await client.post(`/api/bots/${bot.id}/entries/${card()!.id}/secret`, { value: "sk_live_one_task_only", once: true })).status).toBe(200);
 		await expect.poll(() => socket.messages(bot.id), { timeout: 30_000 }).toContain("assistant: Thanks, using it now.");
+		expect((await harness.database.query("SELECT status FROM durable_submissions WHERE request_id = $1", [JSON.stringify(`secret:${card()!.id}`)])).rows).toEqual([{ status: "done" }]);
 		expect(card()).toMatchObject({ card: { state: "once" } });
 		expect((await inbox()).some((item) => item.entryId === card()!.id)).toBe(false);
 		expect(JSON.stringify(socket.view(bot.id)!.entries)).not.toMatch(/card-answer|sk_live_one_task_only/);
@@ -73,7 +75,7 @@ describe.skipIf(!testServerUrl)("secret requests and credentialed calls", () => 
 	it("asks for a sign-in as a form: the saved logins for the site are offered, and a username and password make one login", async () => {
 		const { client, bot } = await accountWithBot(front, "Signer");
 		expect((await client.post("/api/vault", { kind: "login", name: "Shop (work)", origin: "https://shop.example", value: JSON.stringify({ username: "w", password: "p" }) })).status).toBe(200);
-		expect((await client.post("/api/vault", { kind: "login", name: "Other site", origin: "https://other.example", value: "x:y" })).status).toBe(200);
+		expect((await client.post("/api/vault", { kind: "login", name: "Other site", origin: "https://other.example", value: JSON.stringify({ username: "x", password: "y" }) })).status).toBe(200);
 		const ask = { tool: "request_secret", args: { name: "Shop login", origin: "https://shop.example", kind: "login" } };
 		await script("Signer", [{ tool: "tool_search", args: { query: "request_secret" } }, ask, "Signing in with it.", ask, "Using the work login.", ask, "Waiting for you."]);
 		const socket = await open(client, bot.id, "sign in to the shop");

@@ -122,6 +122,14 @@ export class StripeBilling {
 		return response.ok || response.status === 404;
 	}
 
+	async charge(chargeId: string): Promise<{ amount: number; paymentIntent?: string }> {
+		const charge = await this.#call<{ amount: number; payment_intent?: string | null }>(
+			"GET",
+			`/v1/charges/${encodeURIComponent(chargeId)}`,
+		);
+		return { amount: charge.amount, ...(charge.payment_intent ? { paymentIntent: charge.payment_intent } : {}) };
+	}
+
 	/**
 	 * The actual fee Stripe took on a payment, in the payment's cents. Stripe reports it in the account's settlement
 	 * currency; when that differs (an account settling in AED), the transaction's exchange rate converts it back.

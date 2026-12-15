@@ -6,6 +6,19 @@ const WORD_MS = 40;
 type ToolReply = { tool: string; args: Record<string, unknown>; say?: string ; delayMs?: number };
 export type Reply = string | ToolReply | { calls: ToolReply[] } | { error: string; status?: number } | { text: string; delayMs: number };
 
+export type FakeScript = {
+	replies?: Reply[];
+	forBot?: Record<string, Reply[]>;
+	byBot?: Record<string, string>;
+	passInGroups?: string[];
+	memoryFor?: Record<string, string>;
+	forText?: Record<string, string>;
+	finishFor?: Record<string, string>;
+	routeFor?: Record<string, string>;
+	beatsFor?: Record<string, string[]>;
+	reset?: boolean;
+};
+
 const read = (request: IncomingMessage) =>
 	new Promise<string>((resolve) => {
 		let body = "";
@@ -31,7 +44,13 @@ function fill(args: Record<string, unknown>, previous: Message | undefined): Rec
 	);
 }
 
-export async function startFakeModelServer(port = 0): Promise<{ url: string; server: Server; close(): Promise<void> }> {
+export async function startFakeModelServer(port = 0): Promise<{
+	url: string;
+	server: Server;
+	script(body: FakeScript): Promise<void>;
+	scriptFor(bot: string, replies: Reply[]): Promise<void>;
+	close(): Promise<void>;
+}> {
 	const scripted: Reply[] = [];
 	const forBot = new Map<string, Reply[]>();
 	const memoryFor = new Map<string, string>();
@@ -199,7 +218,17 @@ export async function startFakeModelServer(port = 0): Promise<{ url: string; ser
 	});
 	await new Promise<void>((resolve) => server.listen(port, "127.0.0.1", resolve));
 	const { port: bound } = server.address() as { port: number };
-	return { url: `http://127.0.0.1:${bound}/v1`, server, close: () => new Promise<void>((resolve) => server.close(() => resolve())) };
+	const script = async (body: FakeScript): Promise<void> => {
+		const response = await fetch(`http://127.0.0.1:${bound}/__script`, { method: "POST", body: JSON.stringify(body) });
+		if (!response.ok) throw new Error(`the fake model refused the script (${response.status})`);
+	};
+	return {
+		url: `http://127.0.0.1:${bound}/v1`,
+		server,
+		script,
+		scriptFor: (bot: string, replies: Reply[]) => script({ forBot: { [bot]: replies } }),
+		close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+	};
 }
 
 if (import.meta.main) {

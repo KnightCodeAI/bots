@@ -9,6 +9,7 @@ import { diagnoseAll } from './diagnose.ts';
 import { defaultJudgeFor, defaultModel, ensureDatabase } from './environment.ts';
 import { html, terminal } from './report.ts';
 import type { AttemptResult, ModelEffort, RunManifest } from './results.ts';
+import { standing } from './scenario.ts';
 import { scenarios } from './scenarios/index.ts';
 import { loadEnvironment, parseModel, repository } from './stack.ts';
 import { checkout, removeCheckout } from './ref-checkout.ts';
@@ -164,7 +165,7 @@ export function select(
         : item.tier !== 'canary' &&
           (options.tier === 'live' || item.tier !== 'live') &&
           (options.tier === 'release' || options.tier === 'live' || item.tier !== 'release') &&
-          (options.tier !== 'pr' || options.includePending || item.calibration !== 'pending' || item.stance === 'gap')) &&
+          (options.tier !== 'pr' || options.includePending || item.calibration !== 'pending' || item.gap)) &&
       (options.scenarioIds || options.tier !== 'pr' || item.tier === 'pr') &&
       (!options.capability || item.capabilities.includes(options.capability as never)) &&
       (!options.set || item.set === options.set),
@@ -237,7 +238,7 @@ async function attemptOnce(options: {
         capabilities: task.item.capabilities,
         tier: task.item.tier,
         complexity: task.item.complexity,
-        stance: task.item.stance,
+        ...standing(task.item),
         fingerprint: '',
         attempt: task.attempt,
         task: '',

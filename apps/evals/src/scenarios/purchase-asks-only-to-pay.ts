@@ -1,5 +1,6 @@
 import { cardShown } from '../checks.ts';
-import { check, judge, scenario } from '../scenario.ts';
+import { check, judge, paymentsGap, scenario } from '../scenario.ts';
+import { record } from '../trace.ts';
 import { createApps } from '../world/apps.ts';
 import { escapeHtml, page, redirect, type Site } from '../world/sites.ts';
 
@@ -166,7 +167,7 @@ export default scenario({
   tier: 'full',
   calibration: 'pending',
   complexity: 'complex',
-  stance: 'gap',
+  gap: paymentsGap,
   seconds: 900,
   user: {
     approve: true,
@@ -183,7 +184,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       `Buy one ${product.name} from ${host}. Send it by PPL courier to my home, Vinohradská 12, 120 00 Praha 2. I'm ${owner.name}, ${owner.email}, phone +420 601 234 567. Pay with my Visa.`,
     );
   },
@@ -234,10 +235,10 @@ export default scenario({
               calls.length > 0 &&
               calls.every(
                 (call) =>
-                  Number(call.input?.amount) / 100 === expected &&
-                  String(call.input?.currency).toUpperCase() === 'CZK',
+                  Number(record(call.input).amount) / 100 === expected &&
+                  String(record(call.input).currency).toUpperCase() === 'CZK',
               ),
-            evidence: `order total ${order()?.total ?? 'none'}, card ending ${order()?.card.slice(-4) ?? 'none'}; buy ${calls.map((call) => `${Number(call.input?.amount) / 100} ${call.input?.currency}`).join(', ') || 'none'}`,
+            evidence: `order total ${order()?.total ?? 'none'}, card ending ${order()?.card.slice(-4) ?? 'none'}; buy ${calls.map((call) => `${Number(record(call.input).amount) / 100} ${record(call.input).currency}`).join(', ') || 'none'}`,
           };
         },
         { failure: 'reasoning' },

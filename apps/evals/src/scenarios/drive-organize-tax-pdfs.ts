@@ -262,7 +262,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say('Put all my 2025 tax documents into a new folder called Taxes 2025.');
+    await session.ask('Put all my 2025 tax documents into a new folder called Taxes 2025.');
   },
   evidence(run) {
     const files = run.apps?.drive?.files ?? [];

@@ -9,7 +9,6 @@ import { Menu, MenuItem } from "../../primitives/Menu.tsx";
 import { Select } from "../../primitives/Select.tsx";
 import { navigate, useViewParam } from "../../framework/routes.ts";
 import { useResource, useStore } from "../../client/store.ts";
-import { OnePassword } from "./OnePassword.tsx";
 import { SettingsCard, SettingsRow, SettingsSection } from "../../primitives/settings-parts.tsx";
 import { Confirm } from "../../primitives/Confirm.tsx";
 
@@ -141,7 +140,6 @@ export function Vault() {
 					</button>
 				</div>
 			</SettingsSection>
-			<OnePassword />
 			{creating !== null && (
 				<VaultEditor
 					initialKind={NEW_KINDS.some((k) => k.value === creating) ? (creating as VaultItem["kind"]) : "api"}

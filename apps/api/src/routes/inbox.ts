@@ -42,7 +42,7 @@ export const INBOX_HANDLERS: Handlers = {
 		const { since, items } = await inInbox(deps, principal, async (inbox, sql) => {
 			const now = Date.now();
 			const seen = await touch(sql, principal.accountId, now);
-			const since = seen === now ? now - AWAY_MS : seen;
+			const since = seen ?? now - AWAY_MS;
 			return { since, items: await inbox.since(since) };
 		});
 		if (items.length === 0) return { catchUp: null };

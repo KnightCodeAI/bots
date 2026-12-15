@@ -21,15 +21,14 @@ export const CHANNEL_ROUTES = [
 		Obj({ code: Type.String(), expiresAt: Type.Number() }),
 	),
 	route("linkSlackDms", "POST", "/api/channels/slack/dms", None, ChannelLinkSchema),
-	/** A code to link a chat in Discord, WhatsApp, Teams, Google Chat or iMessage for all the account's bots. */
 	route(
 		"createChatAppCode",
 		"POST",
 		"/api/channels/apps/:app/code",
 		Obj({ app: ChatAppIdSchema }),
 		Obj({ code: Type.String(), expiresAt: Type.Number() }),
+		"A code to link a chat in Discord, WhatsApp, Teams, Google Chat or iMessage for all the account's bots.",
 	),
-	/** The owner's iMessage line, a Photon project or BlueBubbles on their Mac: checked, kept, and its webhook registered. */
 	route(
 		"connectIMessage",
 		"PUT",
@@ -41,19 +40,22 @@ export const CHANNEL_ROUTES = [
 			password: Opt(Type.String({ minLength: 1, maxLength: 500 })),
 		}),
 		Obj({ webhookUrl: Type.String() }),
+		"The owner's iMessage line, a Photon project or BlueBubbles on their Mac: checked, kept, and its webhook registered.",
 	),
 	route("disconnectIMessage", "DELETE", "/api/channels/imessage", None, Ok),
 	route(
 		"updateChannelLink",
 		"PATCH",
 		"/api/channels/links/:id",
-		/** `botId` pins the conversation to a bot; null shares it with every bot again. */
-		Obj({
-			id: Id,
-			botId: Opt(Type.Union([Id, Type.Null()])),
-			mode: Opt(ChannelLinkSchema.properties.mode),
-			rules: Opt(Type.String()),
-		}),
+		Type.With(
+			Obj({
+				id: Id,
+				botId: Opt(Type.Union([Id, Type.Null()])),
+				mode: Opt(ChannelLinkSchema.properties.mode),
+				rules: Opt(Type.String()),
+			}),
+			{ description: "`botId` pins the conversation to a bot; null shares it with every bot again." },
+		),
 		ChannelLinkSchema,
 	),
 	route("deleteChannelLink", "DELETE", "/api/channels/links/:id", Obj({ id: Id }), Ok),
@@ -61,8 +63,14 @@ export const CHANNEL_ROUTES = [
 	route("getBilling", "GET", "/api/billing", None, BillingSchema),
 	route("subscribe", "POST", "/api/billing/subscribe", None, Url),
 	route("cancelSubscription", "POST", "/api/billing/cancel", None, BillingSchema),
-	/** Dollars, at least 5. */
-	route("topUp", "POST", "/api/billing/top-up", Obj({ amount: Type.Number({ minimum: 5 }) }), Url),
+	route(
+		"topUp",
+		"POST",
+		"/api/billing/top-up",
+		Obj({ amount: Type.Number({ minimum: 5 }) }),
+		Url,
+		"Dollars, at least 5.",
+	),
 	route(
 		"setSpendingLimit",
 		"PUT",

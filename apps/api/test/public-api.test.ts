@@ -1,3 +1,4 @@
+import { API_REQUESTS_PER_MINUTE } from "@bots/core/api";
 import type { OutgoingMail } from "@bots/ports";
 import type { Approval } from "@bots/protocol";
 import { testServerUrl } from "@bots/db/testing";
@@ -22,7 +23,7 @@ describe.skipIf(!testServerUrl)("public api", () => {
 	});
 
 	const answering = (bot: string, replies: (string | { tool: string; args: Record<string, unknown> })[]) =>
-		fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, { method: "POST", body: JSON.stringify({ forBot: { [bot]: replies } }) });
+		harness.models.script({ forBot: { [bot]: replies } });
 	const userMessages = async (bot: string) => {
 		const { requests } = (await (await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__requests`)).json()) as { requests: { bot?: string; user: string }[] };
 		return requests.filter((request) => request.bot === bot).map((request) => request.user);
@@ -38,6 +39,13 @@ describe.skipIf(!testServerUrl)("public api", () => {
 			headers: { authorization: `Bearer ${key}`, ...(init.body ? { "content-type": "application/json" } : {}) },
 			...(init.body ? { body: JSON.stringify(init.body) } : {}),
 		});
+	const workNow = async (key: string, id: string) => {
+		const response = await v1(front, key, `/v1/work/${id}`);
+		const body = (await response.json()) as { work?: { status: string; reply?: string } };
+		if (!body.work) throw new Error(`GET /v1/work/${id} answered ${response.status} ${JSON.stringify(body)}`);
+		return body.work;
+	};
+	const withinKeyLimit = { timeout: 30_000, interval: (2 * 60_000) / API_REQUESTS_PER_MINUTE };
 
 	it("lists bots, sends work and waits for the answer, and shows it in Settings and the security log", async () => {
 		const { client, bot } = await accountWithBot(front, "Scripted");
@@ -84,7 +92,7 @@ describe.skipIf(!testServerUrl)("public api", () => {
 		});
 		expect(answered.status).toBe(200);
 		await expect
-			.poll(async () => ((await (await v1(front, key, `/v1/work/${work.id}`)).json()) as { work: { reply?: string } }).work.reply, { timeout: 30_000 })
+			.poll(async () => (await workNow(key, work.id)).reply, withinKeyLimit)
 			.toBe("Sorry, the mail could not go.");
 	}, 60_000);
 
@@ -107,7 +115,7 @@ describe.skipIf(!testServerUrl)("public api", () => {
 		expect(answered.status).toBe(200);
 		await expect.poll(() => mail.map((one) => one.to), { timeout: 20_000 }).toContain("lee@example.com");
 		await expect
-			.poll(async () => ((await (await v1(front, key, `/v1/work/${work.id}`)).json()) as { work: { status: string; reply?: string } }).work, { timeout: 30_000 })
+			.poll(() => workNow(key, work.id), withinKeyLimit)
 			.toMatchObject({ status: "done", reply: "Sent Lee the note." });
 		expect((await userMessages("Sender")).at(-1)).toMatch(/"Email lee@example.com: Friday" was allowed and is done/);
 	}, 60_000);
@@ -131,6 +139,20 @@ describe.skipIf(!testServerUrl)("public api", () => {
 		expect((await fetch(`${front}/v1/bots`, { headers: { cookie: client.cookie() } })).status).toBe(401);
 		const stranger = await accountWithBot(front, "Stranger");
 		expect((await v1(front, limited.key, `/v1/bots/${stranger.bot.id}/messages`)).status).toBe(404);
+	}, 60_000);
+
+	it("limits a key to 120 requests a minute across every API process", async () => {
+		const { client } = await accountWithBot(front, "Busy");
+		const busy = await makeKey(client, { name: "Busy script", scope: "read" });
+		const calm = await makeKey(client, { name: "Calm script", scope: "read" });
+		const statuses = await Promise.all(Array.from({ length: 120 }, (_, i) => v1(i % 2 ? front : other, busy.key, "/v1/bots").then((response) => response.status)));
+		expect(statuses.filter((status) => status === 200)).toHaveLength(120);
+		const limited = await v1(front, busy.key, "/v1/bots");
+		expect(limited.status).toBe(429);
+		expect(Number(limited.headers.get("retry-after"))).toBeGreaterThan(0);
+		expect(Number(limited.headers.get("retry-after"))).toBeLessThanOrEqual(60);
+		expect((await v1(other, busy.key, "/v1/bots")).status).toBe(429);
+		expect((await v1(other, calm.key, "/v1/bots")).status).toBe(200);
 	}, 60_000);
 
 	it("serves the same as an MCP server: initialize, tools/list, send_work", async () => {

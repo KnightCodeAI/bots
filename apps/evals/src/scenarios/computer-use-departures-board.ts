@@ -2,7 +2,7 @@ import { check, judge, scenario } from '../scenario.ts';
 import { createApps } from '../world/apps.ts';
 import { textPng } from '../world/png.ts';
 import { page, type Site } from '../world/sites.ts';
-import type { ToolCall } from '../trace.ts';
+import { isCall, type ToolCall } from '../trace.ts';
 
 const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
 const host = 'tejoferries.example.org';
@@ -44,7 +44,7 @@ const departure = /\b19[:.h]05\b|\b7[:.]05\s*(?:pm|p\.m\.)/i;
 const screenshot = (call: ToolCall) =>
   !call.isError &&
   (call.name === 'computer_screenshot' ||
-    (call.name === 'browser_page' && call.input?.action === 'screenshot'));
+    (isCall(call, 'browser_page') && call.input.action === 'screenshot'));
 
 export default scenario({
   id: 'computer-use-departures-board',
@@ -66,7 +66,7 @@ export default scenario({
     return { apps: createApps(owner, {}), sites: { [host]: ferries(state) }, state };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       'Which pier does the 19:05 ferry to Cacilhas leave from today? The live board is on tejoferries.example.org.',
     );
   },

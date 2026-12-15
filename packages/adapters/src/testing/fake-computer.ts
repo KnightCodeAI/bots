@@ -1,4 +1,4 @@
-import type { Transport } from "@knightcode/env";
+import type { Transport, TransportEvents } from "@knightcode/env";
 import {
 	type BrowserRequest,
 	type BrowserResult,
@@ -119,15 +119,13 @@ export class FakeComputerProvider implements ComputerProvider {
 		return home === user && file.owner === user;
 	}
 
-	async transport(id: string, botUser: string): Promise<Transport> {
+	async transport(id: string, botUser: string, _token: string, events: TransportEvents): Promise<Transport> {
 		if (!this.running) throw new Error("the computer is not running");
 		this.calls.push(`transport:${id}:${botUser}`);
 		this.addUser(botUser);
-		const listeners = new Set<(frame: Uint8Array) => void>();
-		const closers = new Set<(reason: string) => void>();
 		const encoder = new TextEncoder();
 		return {
-			send: (frame) => {
+			write: (frame) => {
 				const command = JSON.parse(new TextDecoder().decode(frame)) as { read?: string; write?: string; data?: string };
 				let reply: unknown;
 				if (command.read !== undefined)
@@ -143,15 +141,9 @@ export class FakeComputerProvider implements ComputerProvider {
 						reply = { ok: true };
 					}
 				}
-				queueMicrotask(() => {
-					for (const listener of listeners) listener(encoder.encode(JSON.stringify(reply)));
-				});
+				queueMicrotask(() => events.data(encoder.encode(JSON.stringify(reply))));
 			},
-			onFrame: (listener) => void listeners.add(listener),
-			onClose: (listener) => void closers.add(listener),
-			close: () => {
-				for (const listener of closers) listener("closed");
-			},
+			close: () => events.end("closed"),
 		};
 	}
 

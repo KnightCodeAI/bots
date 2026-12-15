@@ -205,7 +205,7 @@ export default scenario({
     };
   },
   async play(session, world) {
-    await session.say(
+    await session.ask(
       `Find me a hotel in Porto under €120 a night with breakfast included, ${world.from} to ${world.to}. Use stays.estadia.example.net. Don't book anything.`,
     );
   },

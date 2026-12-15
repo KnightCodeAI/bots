@@ -1,9 +1,15 @@
-import { type ExecResult, HttpResponseReader, LOCAL_OFFLINE, OFFLINE, requestBytes } from "@bots/core/desktop";
+import {
+	type ExecResult,
+	HttpResponseReader,
+	LOCAL_OFFLINE,
+	OFFLINE,
+	requestBytes,
+	type ScreenRequest,
+	type ScreenResult,
+} from "@bots/core/desktop";
 import { inAccount, topics } from "@bots/db";
 import type pg from "pg";
-import { DesktopGone, type DesktopRelay } from "./relay.ts";
-
-const FIRST_ANSWER_MS = 5 * 60_000;
+import { DesktopGone, type DesktopRelay, type DesktopRequest } from "./relay.ts";
 
 export async function desktopOnline(pool: pg.Pool, accountId: string): Promise<boolean> {
 	const held = await inAccount(pool, accountId, (db) =>
@@ -12,22 +18,30 @@ export async function desktopOnline(pool: pg.Pool, accountId: string): Promise<b
 	return (held.rowCount ?? 0) > 0;
 }
 
-export async function desktopExec(
+async function askOnce<T>(
 	relay: DesktopRelay,
 	accountId: string,
-	input: { botId: string; session: string; command: string },
-): Promise<ExecResult> {
+	request: DesktopRequest,
+): Promise<T | { ok: false; error: string }> {
 	try {
 		let text = "";
-		for await (const piece of relay.ask(accountId, { kind: "exec", ...input }, { timeoutMs: 11 * 60_000 }))
-			text += piece;
-		return JSON.parse(text) as ExecResult;
+		for await (const piece of relay.ask(accountId, request, { timeoutMs: 11 * 60_000 })) text += piece;
+		return JSON.parse(text) as T;
 	} catch (error) {
 		if (error instanceof DesktopGone)
 			return { ok: false, error: /not reachable/.test(error.message) ? OFFLINE : error.message };
 		throw error;
 	}
 }
+
+export const desktopExec = (
+	relay: DesktopRelay,
+	accountId: string,
+	input: { botId: string; session: string; command: string },
+): Promise<ExecResult> => askOnce<ExecResult>(relay, accountId, { kind: "exec", ...input });
+
+export const desktopScreen = (relay: DesktopRelay, accountId: string, input: ScreenRequest): Promise<ScreenResult> =>
+	askOnce<ScreenResult>(relay, accountId, { kind: "screen", ...input });
 
 export async function desktopFetch(
 	relay: DesktopRelay,
@@ -39,8 +53,10 @@ export async function desktopFetch(
 	const pieces = relay
 		.ask(
 			accountId,
-			{ kind: "tunnel", target: `${url.hostname}:${url.port || 80}`, request },
-			{ timeoutMs: 60 * 60_000, silenceMs: FIRST_ANSWER_MS },
+			url.protocol === "https:"
+				? { kind: "tunnel", target: `${url.hostname}:${url.port || 443}`, request, tls: true }
+				: { kind: "tunnel", target: `${url.hostname}:${url.port || 80}`, request },
+			{ timeoutMs: 60 * 60_000 },
 		)
 		[Symbol.asyncIterator]();
 	let controller!: ReadableStreamDefaultController<Uint8Array>;

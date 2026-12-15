@@ -1,7 +1,7 @@
 import type { ThreadTarget } from "../../client/socket.ts";
 import { confirmSpend } from "../../client/spend.ts";
 import { BOTS, INBOX, useBots, useResource, useStore, useSocketErrors } from "../../client/store.ts";
-import { uploadPicked } from "../../client/upload.ts";
+import { bytesToBase64, uploadPicked } from "../../client/upload.ts";
 import { getPrefs, usePref } from "../../framework/prefs.ts";
 import { navigate, setViewParam, useViewParam } from "../../framework/routes.ts";
 import { heardIn, useVoicePrefs } from "../../framework/voice-prefs.ts";
@@ -24,7 +24,6 @@ import { ModelPicker, useModels } from "../../shared/models/ModelPicker.tsx";
 import { PageStage } from "../../shared/pages/PageStage.tsx";
 import { AnswerSend } from "../../shared/rich/AnswerCard.tsx";
 import { blankBot, firstTasks } from "./BotIntro.tsx";
-import { ChatHistory, type HistoryMessage } from "./ChatHistory.tsx";
 import { ChatNotice, useChatNotice } from "./ChatNotice.tsx";
 import { BUILT_IN_COMMANDS, commandWords } from "./commands.ts";
 import { Composer, type Draft, type Suggestion } from "./Composer.tsx";
@@ -32,7 +31,6 @@ import type { ChatActions } from "./Message.tsx";
 import { usePinAction, usePins } from "./PinnedMenu.tsx";
 import { Transcript } from "./Transcript.tsx";
 import { LiveCallBar } from "./voice/LiveCallBar.tsx";
-import { clipToBase64 } from "./voice/recorder.ts";
 import { sayAloud } from "./voice/say.ts";
 import { VoiceCallBar } from "./voice/VoiceCallBar.tsx";
 import { type Bot, type ConversationView, previewLine } from "@bots/protocol";
@@ -77,7 +75,7 @@ export function Thread({
 		() => async (clip: Uint8Array) =>
 			(
 				await store.api.transcribeVoice({
-					audio: clipToBase64(clip),
+					audio: bytesToBase64(clip),
 					mime: "audio/wav",
 					...heardIn(botId),
 				})
@@ -125,7 +123,6 @@ export function Thread({
 	const openPage = useViewParam("page");
 	const pageOpenedAt = usePromise(async () => Date.now(), [openPage]).data ?? 0;
 	const transcript = useRef<HTMLDivElement>(null);
-	const [historyOpen, setHistoryOpen] = useDerivedState(false, [botId]);
 	const [calling, setCalling] = useState(false);
 	const liveCalls = useVoicePrefs(botId).call === "live";
 	const [turnsThisCall, setTurnsThisCall] = useState(false);
@@ -315,7 +312,7 @@ export function Thread({
 				}}
 			/>
 		) : undefined;
-	const sent: HistoryMessage[] = (view?.entries ?? []).flatMap((e) =>
+	const sent: { id: string; text: string }[] = (view?.entries ?? []).flatMap((e) =>
 		e.kind === "message" && e.role === "user" ? [{ id: e.id, text: e.text }] : [],
 	);
 	const [pending, setPending] = useState<PendingSends>();
@@ -368,15 +365,6 @@ export function Thread({
 						/>
 					</AnswerSend.Provider>
 				)}
-				{!openPage && (
-					<ChatHistory
-						open={historyOpen}
-						messages={sent}
-						scroller={transcript}
-						color={botId ? bots.get(botId)?.avatar.color : undefined}
-						onClose={() => setHistoryOpen(false)}
-					/>
-				)}
 				{below}
 				{calling && callBot && liveCalls && !turnsThisCall ? (
 					<LiveCallBar bot={callBot} onEnd={() => setCalling(false)} onTakeTurns={() => setTurnsThisCall(true)} />
@@ -402,11 +390,6 @@ export function Thread({
 						skills={skills}
 						context={context}
 						shareFor={botId}
-						history={
-							openPage
-								? undefined
-								: { open: historyOpen, count: sent.length, onToggle: () => setHistoryOpen((o) => !o) }
-						}
 						onTeach={botId ? () => navigate(`/bots/${encodeURIComponent(botId)}/computer?teach=1`) : undefined}
 						suggestions={
 							"botId" in target &&

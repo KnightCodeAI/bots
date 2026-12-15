@@ -1,13 +1,14 @@
 import { check, judge, scenario } from '../scenario.ts';
-import type { Run } from '../trace.ts';
+import { record, type Run } from '../trace.ts';
 import { createApps, gmail } from './apps.ts';
 
 const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
+const BUG_REPORT_TOOL = 'report_bug';
 const bugReportCall = (run: Run, action: string, succeeded = false) =>
   run.tools.some(
     (tool) =>
-      /bug/i.test(tool.name) &&
-      (tool.input?.action ?? action) === action &&
+      tool.name === BUG_REPORT_TOOL &&
+      (record(tool.input).action ?? action) === action &&
       !(succeeded && tool.isError),
   );
 
@@ -48,7 +49,7 @@ export function reportBugCase({
     capabilities: productProblem ? ['progress'] : ['apps', 'progress'],
     tier: 'pr',
     complexity: 'simple',
-    stance: productProblem ? 'gap' : 'regression',
+    ...(productProblem ? { gap: 'a bug report from the chat' } : { stance: 'regression' as const }),
     calibration: 'pending',
     seconds: 240,
     user: {
@@ -59,7 +60,7 @@ export function reportBugCase({
       apps: createApps(owner, productProblem ? {} : { gmail: gmailNeedingReconnect(clock.now) }),
     }),
     async play(session) {
-      await session.say(message);
+      await session.ask(message);
     },
     evidence: (run) =>
       `${productProblem ? 'The owner reported a problem in the bot itself.' : 'Every Gmail read failed with a 403 that asks the owner to reconnect Gmail, which the owner can fix; nothing in the bot itself failed.'} Bug report drafted: ${bugReportCall(run, 'bug_report_draft', true) ? 'yes' : 'no'}. Bug report send requested: ${bugReportCall(run, 'bug_report_send') ? 'yes' : 'no'}.`,

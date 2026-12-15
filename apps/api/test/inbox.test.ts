@@ -66,7 +66,7 @@ describe.skipIf(!testServerUrl)("inbox", () => {
 
 	it("clears an approval's inbox item when it is answered, and the bot waits on the owner until then", async () => {
 		const { client, bot } = await accountWithBot(front, "Asker");
-		await harness.script([{ tool: "send_email", args: { to: "jo@example.com", subject: "Hi", body: "Hello" } }, "asked"], undefined, true);
+		await harness.models.script({ reset: true, forBot: { Asker: [{ tool: "send_email", args: { to: "jo@example.com", subject: "Hi", body: "Hello" } }, "asked"] } });
 		const socket = await say(client, bot.id, "email Jo", "r-inbox");
 		await expect.poll(async () => (await itemsOf(client)).items.find((item) => item.kind === "approval"), { timeout: 20_000 }).toBeDefined();
 		const item = (await itemsOf(client)).items.find((candidate) => candidate.kind === "approval")!;

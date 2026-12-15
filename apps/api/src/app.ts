@@ -143,7 +143,6 @@ export function createApp(dependencies: AppDependencies): Hono {
 	);
 	if (routes) app.use("*", async (c, next) => (isSandboxRequest(new URL(c.req.url), routes.connectorRoutes.sandboxOrigin) ? servePanel(c, routes) : next()));
 	app.get("/healthz", (c) => c.json({ ok: true }));
-	app.get("/health", (c) => c.json({ ok: true }));
 	app.get("/readyz", async (c) => {
 		const ready = await readiness(dependencies);
 		return c.json(ready, ready.ok ? 200 : 503);
@@ -258,11 +257,18 @@ function mountAuth(app: Hono, routes: Routes): void {
 			);
 		});
 	}
+	app.get("/auth/options", (c) =>
+		c.json({
+			github: Boolean(routes.oauth.github.clientId),
+			google: Boolean(routes.oauth.google.clientId),
+			mail: Boolean(routes.sendMail),
+		}),
+	);
 	app.post("/auth/email", async (c) => {
 		const { email } = (await c.req.json().catch(() => ({}))) as { email?: unknown };
 		if (typeof email !== "string") return c.json({ error: "bad_request" }, 400);
 		try {
-			await sendEmailCode(routes.database, routes.sessionSecret, routes.sendMail, email, routes.oauth.signups);
+			await sendEmailCode(routes.database, routes.sessionSecret, routes.sendMail ?? codeToLog, email, routes.oauth.signups);
 		} catch (error) {
 			if (error instanceof TooManyCodes) return c.json({ error: "too_many_codes" }, 429);
 			if (error instanceof SignupsClosed) return c.json({ error: "signups_closed" }, 403);
@@ -448,6 +454,7 @@ function mountHooks(app: Hono, routes: Routes): void {
 		const billing = stripeBillingFor(stripe);
 		const result = await billingChanges(JSON.parse(body) as StripeEvent, {
 			fee: (intent) => (billing ? billing.fee(intent) : Promise.reject(new Error("billing is not set up"))),
+			charge: (id) => (billing ? billing.charge(id) : Promise.reject(new Error("billing is not set up"))),
 		});
 		if (result && !(await routes.database.system("stripe: deleted?", (sql) => isDeleted(sql, result.accountId))))
 			await routes.database.account(result.accountId, (sql) => applyBilling(sql, result.accountId, result.changes));
@@ -481,6 +488,10 @@ function mountHooks(app: Hono, routes: Routes): void {
 		return c.json({ ok: true, delivered: await receiveMail(channels.routing, mail) });
 	});
 }
+
+const codeToLog: SendMail = async ({ to, subject }) => {
+	console.log(`No mail service is set up, so the sign-in code goes here instead. For ${to}: ${subject}`);
+};
 
 function redirect(c: Context, to: { location: string; cookies: string[] }, status: 302 | 303 = 302): Response {
 	const headers = new Headers({ location: to.location });

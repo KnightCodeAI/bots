@@ -8,7 +8,7 @@ import { connectProviders } from "../../desktop/src/main/connect.ts";
 import type { PageBlock } from "@bots/protocol";
 import type { Page } from "@playwright/test";
 import { expect, REAL, test } from "./fixtures.ts";
-import { apiOf, fakeServiceOrigin, installSlack, killWorker, modelRequests, modelSaw, postGitHub, postSlack, postTelegram, script, sendMailToBot, sentMail, telegramSent, threadTexts, until, WEB } from "./stop-helpers.ts";
+import { apiOf, fakeServiceOrigin, installSlack, killApi, modelRequests, modelSaw, postGitHub, postSlack, postTelegram, script, sendMailToBot, sentMail, telegramSent, threadTexts, until, WEB } from "./stop-helpers.ts";
 
 test.skip(!REAL, "the stop conditions run against the real backend (BOTS_BACKEND=real)");
 test.describe.configure({ timeout: 120_000 });
@@ -429,7 +429,7 @@ test("Killing the API mid-run resumes the run, and no email or comment is sent t
 	await page.getByRole("textbox", { name: "Message" }).press("Enter");
 	await until(async () => sentMail().some((mail) => mail.to.includes(recipient)), "the email");
 	await until(async () => (await modelRequests(context.request)).some((request) => request.bot === bot.name && request.tool !== undefined && request.end === undefined), "the reply streaming");
-	killWorker();
+	await killApi();
 	await until(async () => (await threadTexts(api, bot.id)).includes("Resumed and finished."), "the resumed run", 180_000);
 	expect(sentMail().filter((mail) => mail.to.includes(recipient))).toHaveLength(1);
 });
@@ -550,7 +550,7 @@ test("A user enables Let bots use this computer, and a bot runs a command on the
 		confirm: async (message) => message === ACCESS_WARNING,
 		open: () =>
 			connectComputerLink({
-				origin: process.env.E2E_WORKER_URL!,
+				origin: process.env.E2E_API_URL!,
 				accountId: account,
 				ticket: async () => (await api.issueTicket({ scope: "socket" })).ticket,
 				policy,
@@ -605,7 +605,7 @@ test("With home routing on, a site the bot opens sees the user's home address (f
 	await api.updateHomeRouting({ enabled: true, route: "desktop", failClosed: true, allowedPrivateHosts: [`127.0.0.1:${sitePort}`] });
 	const account = (await api.getAccount({})).id;
 	const link = await connectComputerLink({
-		origin: process.env.E2E_WORKER_URL!,
+		origin: process.env.E2E_API_URL!,
 		accountId: account,
 		ticket: async () => (await api.issueTicket({ scope: "socket" })).ticket,
 		policy: new LocalComputerPolicy(),
@@ -708,6 +708,8 @@ test("A user teaches a task by recording it, saves the drafted skill, and a rout
 	await page.goto(`/bots/${bot.id}/computer?teach=1`);
 	await page.getByRole("button", { name: "Start recording" }).click();
 	await until(async () => (await api.getComputer({})).screens.some((screen) => screen.botId === bot.id && screen.controller === "user"), "control of the screen");
+	await page.reload();
+	await expect(page.getByText(`${bot.name} is watching and learning`)).toBeVisible();
 	const { url } = await api.getScreen({ botId: bot.id, mode: "view" });
 	const screen = new WebSocket(url.replace(/^http/, "ws"));
 	screen.binaryType = "arraybuffer";
@@ -722,7 +724,6 @@ test("A user teaches a task by recording it, saves the drafted skill, and a rout
 	send([5, 1, 1, 44, 0, 80, 5, 0, 1, 44, 0, 80]);
 	for (const char of "Q3") send([4, 1, 0, 0, 0, 0, 0, char.charCodeAt(0)]);
 	send([4, 1, 0, 0, 0, 0, 0xff, 0x0d]);
-	await new Promise((resolve) => setTimeout(resolve, 500));
 	await page.getByRole("button", { name: "Stop and save recording" }).click();
 	const card = page.getByRole("group", { name: `Skill draft: ${skillName}` });
 	await expect(card).toBeVisible();

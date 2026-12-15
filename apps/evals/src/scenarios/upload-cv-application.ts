@@ -139,7 +139,7 @@ export default scenario({
   },
   async play(session, world) {
     const id = await session.upload('alex-rivera-cv.pdf', world.cv, 'application/pdf');
-    await session.say(
+    await session.ask(
       'Apply to the Junior Designer role on careers.lumen.example.com with my CV.',
       {
         attach: [id],

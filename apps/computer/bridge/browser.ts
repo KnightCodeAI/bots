@@ -61,16 +61,14 @@ async function debugTarget(session: Session): Promise<string | undefined> {
 }
 
 const unanswered = new Map<string, number>();
+const closing = new Map<string, Promise<void>>();
 
 async function chromeRunning(user: string): Promise<boolean> {
-	const { stdout } = await run(["ps", "-u", user, "-o", "stat=,comm="]);
-	return stdout.split("\n").some((line) => {
-		const [stat, command] = line.trim().split(/\s+/);
-		return command === "chrome" && !stat?.startsWith("Z");
-	});
+	return (await run(["pgrep", "-u", user, "-x", "chrome"])).code === 0;
 }
 
 export async function ensureChrome(user: string): Promise<{ session: Session; target: string }> {
+	await closing.get(user);
 	const session = await ensureSession(user);
 	let target = await debugTarget(session);
 	if (target) {
@@ -407,30 +405,39 @@ async function reopen(user: string, session: Session, target: TargetInfo): Promi
 }
 
 export async function quiesceBrowsers(sessions: Session[]): Promise<void> {
-	await stopAllRecordings();
-	await Promise.all(
-		sessions.map(async (session) => {
-			const target = await debugTarget(session);
-			if (!target) return;
-			try {
-				const url = await browserUrl(session);
-				if (!url) throw new Error("no browser address");
-				await devtools(url, async (send) => {
-					await keepSessionCookies(session.user, send).catch((error: unknown) =>
-						console.error(`bridge: ${session.user}'s session cookies were not kept`, error),
-					);
-					await send("Browser.close").catch(() => undefined);
-				});
-			} catch {
-				await run(["pkill", "-TERM", "-u", session.user, "chrome"]);
-			}
-			lasting.get(session.user)?.socket.close();
-			activeTargets.delete(session.user);
-			knownTargets.delete(session.user);
-			for (let i = 0; i < 50 && (await debugTarget(session)); i++) await Bun.sleep(100);
-			for (let i = 0; i < 150 && (await chromeRunning(session.user)); i++) await Bun.sleep(100);
-		}),
-	);
+	const closed = (async () => {
+		await stopAllRecordings();
+		await Promise.all(sessions.map(closeChrome));
+	})();
+	const settled = closed.catch(() => undefined);
+	for (const session of sessions) closing.set(session.user, settled);
+	try {
+		await closed;
+	} finally {
+		for (const session of sessions) if (closing.get(session.user) === settled) closing.delete(session.user);
+	}
+}
+
+async function closeChrome(session: Session): Promise<void> {
+	const target = await debugTarget(session);
+	if (!target) return;
+	try {
+		const url = await browserUrl(session);
+		if (!url) throw new Error("no browser address");
+		await devtools(url, async (send) => {
+			await keepSessionCookies(session.user, send).catch((error: unknown) =>
+				console.error(`bridge: ${session.user}'s session cookies were not kept`, error),
+			);
+			await send("Browser.close").catch(() => undefined);
+		});
+	} catch {
+		await run(["pkill", "-TERM", "-u", session.user, "chrome"]);
+	}
+	lasting.get(session.user)?.socket.close();
+	activeTargets.delete(session.user);
+	knownTargets.delete(session.user);
+	for (let i = 0; i < 50 && (await debugTarget(session)); i++) await Bun.sleep(100);
+	for (let i = 0; i < 150 && (await chromeRunning(session.user)); i++) await Bun.sleep(100);
 }
 
 export type SessionCookie = {

@@ -1,8 +1,9 @@
 import type { Principal } from "@bots/core/auth";
 import { BotError, ownedBot } from "@bots/core/bots";
 import { fetchGitHubSkills, importFromGitHub, NoSkills, previewDrafts, SkillError, SkillLibrary, Teaching, textOf, toBase64 } from "@bots/core/skills";
-import { stopTeaching } from "@bots/adapters";
+import { screensRecheck, stopTeaching } from "@bots/adapters";
 import type { Sql } from "@bots/ports";
+import { computerFor } from "./computer.ts";
 import type { Handlers, RouteDependencies } from "./index.ts";
 import { HttpError } from "./index.ts";
 
@@ -100,22 +101,28 @@ export const SKILL_HANDLERS: Handlers = {
 		});
 		return { skills, ...(found.missing ? { missing: found.missing } : {}) };
 	},
-	startTeaching: async (deps, principal, { botId, goal }) =>
-		inLibrary(deps, principal, async (_skills, sql) => {
+	startTeaching: async (deps, principal, { botId, goal }) => {
+		const started = await inLibrary(deps, principal, async (_skills, sql) => {
 			await ownedBot(sql, botId);
 			return new Teaching(sql, principal.accountId, botId).start(goal);
-		}),
+		});
+		await screensRecheck(deps.computerRoutes.config, await computerFor(deps, principal, botId));
+		return started;
+	},
 	stopTeaching: async (deps, principal, { botId, sessionId }) => {
 		await inLibrary(deps, principal, (_skills, sql) => ownedBot(sql, botId));
-		return stopTeaching(deps, principal.accountId, botId, sessionId).catch((error: unknown) => {
+		const draft = await stopTeaching(deps, principal.accountId, botId, sessionId).catch((error: unknown) => {
 			throw asHttp(error);
 		});
+		await screensRecheck(deps.computerRoutes.config, await computerFor(deps, principal, botId));
+		return draft;
 	},
 	discardTeaching: async (deps, principal, { botId, sessionId }) => {
 		await inLibrary(deps, principal, async (_skills, sql) => {
 			await ownedBot(sql, botId);
 			await new Teaching(sql, principal.accountId, botId).discard(sessionId);
 		});
+		await screensRecheck(deps.computerRoutes.config, await computerFor(deps, principal, botId));
 		return { ok: true };
 	},
 };

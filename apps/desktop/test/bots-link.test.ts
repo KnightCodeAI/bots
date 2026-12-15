@@ -26,8 +26,7 @@ import {
 	runInShell,
 } from "../src/main/computer-link.ts";
 import { browserInteraction, connectProviders } from "../src/main/connect.ts";
-import { egressAllowed, routeFor } from "../src/main/egress-proxy.ts";
-import { createPasskeyRelay } from "../src/main/passkey-relay.ts";
+import { egressAllowed } from "../src/main/egress-proxy.ts";
 import { BotsSession } from "../src/main/session.ts";
 
 let dir: string | undefined;
@@ -79,13 +78,18 @@ test("connecting providers to the cloud leaves the local credential store byte-i
 	expect(uploads.map((upload) => upload.token)).toEqual(["enroll-anthropic", "enroll-openai", "enroll-github-copilot"]);
 });
 
-test("a cloud sign-in runs in the browser with nothing to answer in the app", async () => {
+test("a cloud sign-in runs in the browser, and asks the owner only its text questions", async () => {
 	const opened: string[] = [];
 	const codes: string[] = [];
+	const questions: unknown[] = [];
 	const controller = new AbortController();
 	const interaction = browserInteraction({
 		open: (url) => opened.push(url),
 		showCode: (code) => codes.push(code),
+		ask: async (question) => {
+			questions.push(question);
+			return "company.ghe.com";
+		},
 		signal: controller.signal,
 	});
 	interaction.notify({ type: "auth_url", url: "https://example.com/authorize" });
@@ -97,7 +101,10 @@ test("a cloud sign-in runs in the browser with nothing to answer in the app", as
 		{ id: "device", label: "Device code" },
 	];
 	await expect(interaction.prompt({ type: "select", message: "How?", options })).resolves.toBe("browser");
-	await expect(interaction.prompt({ type: "text", message: "Enterprise domain" })).resolves.toBe("");
+	await expect(
+		interaction.prompt({ type: "text", message: "Enterprise domain", placeholder: "company.ghe.com" }),
+	).resolves.toBe("company.ghe.com");
+	expect(questions).toEqual([{ message: "Enterprise domain", placeholder: "company.ghe.com" }]);
 	await expect(interaction.prompt({ type: "secret", message: "Key" })).rejects.toThrow(/cannot be answered/);
 	const pasted = interaction.prompt({ type: "manual_code", message: "Paste the code" });
 	controller.abort(new Error("timed out"));
@@ -113,13 +120,6 @@ test("the egress proxy reaches public hosts only, unless a private host is autho
 	expect(egressAllowed("localhost", 443, ["93.184.216.34"], policy)).toBe(false);
 	expect(egressAllowed("example.com", 443, ["93.184.216.34"], policy)).toBe(true);
 	expect(egressAllowed("nas.home", 5000, ["192.168.1.10"], { authorizedHosts: ["nas.home:5000"] })).toBe(true);
-});
-
-test("with fail-closed set, a dropped link stops traffic instead of falling back", () => {
-	expect(routeFor({ homeRouting: true, linkUp: true, failClosed: true })).toBe("home");
-	expect(routeFor({ homeRouting: true, linkUp: false, failClosed: true })).toBe("blocked");
-	expect(routeFor({ homeRouting: true, linkUp: false, failClosed: false })).toBe("direct");
-	expect(routeFor({ homeRouting: false, linkUp: false, failClosed: true })).toBe("direct");
 });
 
 test("a command asks once per session, then runs under Allow on this computer", async () => {
@@ -204,7 +204,7 @@ test("a link that drops connects again by itself while access is on, and not aft
 	expect(drops).toHaveLength(3);
 });
 
-test("the session is kept only through the keychain, and passkeys relay on Windows only", async () => {
+test("the session is kept only through the keychain", async () => {
 	const root = mkdtempSync(join(tmpdir(), "kc-bots-session-"));
 	dir = root;
 	const keychain = (available: boolean) => ({
@@ -224,12 +224,45 @@ test("the session is kept only through the keychain, and passkeys relay on Windo
 	session.save("session-token");
 	expect(readFileSync(join(root, "session")).toString()).not.toContain("session-token");
 	expect(await session.ticket("socket")).toEqual({ ticket: "t-for-Bearer session-token", expiresAt: 1 });
-	expect(createPasskeyRelay("win32", { authenticate: async () => "assertion" }).available).toBe(true);
-	expect(await createPasskeyRelay("darwin", { authenticate: async () => "assertion" }).authenticate({})).toEqual({
-		ok: false,
-		reason: "unavailable",
-	});
 });
+
+test("a provider sign-in in the app stops at its question and goes on with the owner's answer", async () => {
+	const { DesktopBots } = await import("../src/main/desktop-bots.ts");
+	const root = mkdtempSync(join(tmpdir(), "kc-bots-desktop-"));
+	dir = root;
+	const bots = new DesktopBots({
+		dir: root,
+		keychain: { isEncryptionAvailable: () => true, encryptString: Buffer.from, decryptString: String } as never,
+		openExternal: async () => undefined,
+		showCode: () => undefined,
+	});
+	const asked = { question: { message: "GitHub Enterprise URL/domain (blank for github.com)", placeholder: "company.ghe.com" } };
+	expect(await bots.connectProvider("github-copilot")).toEqual(asked);
+	const ended = bots.providerEnded("github-copilot");
+	await expect(bots.answerProvider("github-copilot", "not a domain!")).rejects.toThrow(
+		"Invalid GitHub Enterprise URL/domain",
+	);
+	await expect(ended).rejects.toThrow("Invalid GitHub Enterprise URL/domain");
+	await expect(bots.providerEnded("github-copilot")).resolves.toBeUndefined();
+	expect(await bots.connectProvider("github-copilot")).toEqual(asked);
+	const cancelled = bots.providerEnded("github-copilot");
+	bots.cancelProvider("github-copilot");
+	await expect(cancelled).rejects.toThrow("Sign-in cancelled");
+	await expect(bots.answerProvider("github-copilot", "")).rejects.toThrow("not waiting for an answer");
+	await expect(bots.answerProvider("github-copilot", "")).rejects.toThrow("not waiting for an answer");
+	const reached: string[] = [];
+	vi.stubGlobal("fetch", async (url: string | URL) => {
+		reached.push(String(url));
+		throw new Error("offline");
+	});
+	try {
+		expect(await bots.connectProvider("github-copilot")).toEqual(asked);
+		await expect(bots.answerProvider("github-copilot", "company.ghe.com")).rejects.toThrow();
+		expect(reached[0]).toBe("https://company.ghe.com/login/device/code");
+	} finally {
+		vi.unstubAllGlobals();
+	}
+}, 60_000);
 
 test("signs in to KnightCode Bots through the browser, keeping the session encrypted and handing out tickets", async () => {
 	const { DesktopBots } = await import("../src/main/desktop-bots.ts");
@@ -300,7 +333,7 @@ test("the computer link signs in with a socket ticket, asks once per session, th
 	});
 	expect(opened).toBe("wss://bots.example/api/desktop/acct%201/link");
 	await new Promise((resolve) => setTimeout(resolve, 0));
-	expect(sent).toEqual([{ kind: "auth", ticket: "tk-1" }]);
+	expect(sent).toEqual([{ kind: "auth", ticket: "tk-1", tls: true }]);
 	const exec = async (id: string, command: string) => {
 		for (const listener of listeners.message ?? [])
 			listener({ data: JSON.stringify({ kind: "exec", id, botId: "b1", session: "s1", command }) });
@@ -374,6 +407,52 @@ test("home routing: the link makes a connection only to an allowed destination a
 				.map((entry) => Buffer.from(entry.data!, "base64").toString())
 				.join(""),
 		).toBe("echo:again");
+	} finally {
+		link.close();
+		server.close();
+	}
+});
+
+test("home routing: an https tunnel speaks TLS to the site with its name, never the request in the clear", async () => {
+	const received: Buffer[] = [];
+	const server = createServer((connection) =>
+		connection.on("data", (chunk) => {
+			received.push(chunk);
+			connection.end("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nplain");
+		}),
+	);
+	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+	const { port } = server.address() as AddressInfo;
+	const sent: { kind: string; id?: string; reason?: string }[] = [];
+	const listeners: ((event: { data: unknown }) => void)[] = [];
+	const link = await connectComputerLink({
+		origin: "https://bots.example",
+		accountId: "a1",
+		ticket: async () => "tk",
+		policy: new LocalComputerPolicy(),
+		ask: async () => "deny",
+		run: async () => ({ output: "", exitCode: 0 }),
+		socket: () => ({
+			send: (data) => void sent.push(JSON.parse(data)),
+			close: () => {},
+			addEventListener: (type: string, listener: (event: { data: unknown }) => void) =>
+				void (type === "message" && listeners.push(listener)),
+		}),
+		egress: { policy: async () => ({ authorizedHosts: [`two-addresses.test:${port}`] }) },
+	});
+	const frame = (value: unknown) => {
+		for (const listener of listeners) listener({ data: JSON.stringify(value) });
+	};
+	try {
+		frame({ kind: "proxy-open", id: "s1", host: "two-addresses.test", port, tls: true });
+		frame({ kind: "proxy-data", id: "s1", data: Buffer.from("GET /secret HTTP/1.1\r\n\r\n").toString("base64") });
+		await expect.poll(() => sent.find((entry) => entry.id === "s1")?.kind, { timeout: 5_000 }).toBe("proxy-close");
+		const hello = Buffer.concat(received);
+		expect(hello[0]).toBe(0x16);
+		expect(hello.includes("two-addresses.test")).toBe(true);
+		expect(hello.includes("/secret")).toBe(false);
+		expect(sent.find((entry) => entry.id === "s1")?.reason).not.toBe("end");
+		expect(sent.filter((entry) => entry.id === "s1" && entry.kind === "proxy-data")).toEqual([]);
 	} finally {
 		link.close();
 		server.close();

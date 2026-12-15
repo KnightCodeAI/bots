@@ -1,11 +1,13 @@
 import type { Token, Tokens } from "marked";
+import { unescapeMarked } from "./unescape.ts";
 
 export function plainText(tokens: Token[] | undefined): string {
 	return (tokens ?? [])
 		.map((token) => {
 			if ("tokens" in token && Array.isArray(token.tokens) && token.tokens.length) return plainText(token.tokens);
 			if (token.type === "br") return " ";
-			if (token.type === "escape" || token.type === "codespan" || token.type === "text") return decode(token.text);
+			if (token.type === "escape" || token.type === "codespan" || token.type === "text")
+				return unescapeMarked(token.text);
 			return "raw" in token ? token.raw : "";
 		})
 		.join("");
@@ -38,9 +40,4 @@ export function tableCsv(table: Tokens.Table): string {
 function csvCell(text: string): string {
 	const safe = /^[=+@\t\r]/.test(text) || (text.startsWith("-") && !/^-\d[\d.,]*%?$/.test(text)) ? `'${text}` : text;
 	return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-}
-
-const ENTITIES: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
-function decode(text: string): string {
-	return text.replace(/&(amp|lt|gt|quot|#39);/g, (entity) => ENTITIES[entity] ?? entity);
 }

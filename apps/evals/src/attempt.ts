@@ -3,10 +3,11 @@ import { dirname } from 'node:path';
 import { grade } from './grade.ts';
 import { createLlm, createSimulator, fallbackLlm, providerRefusal, simulatorFailure, withFallback } from './judge.ts';
 import type { AttemptResult, Blame, CheckResult, ModelEffort } from './results.ts';
+import { standing } from './scenario.ts';
 import { fingerprint, scenarios } from './scenarios/index.ts';
 import { openSession, type Session } from './session.ts';
 import { loadEnvironment, parseModel, type Stack, startStack } from './stack.ts';
-import { collect } from './trace.ts';
+import { collect, record, type Run } from './trace.ts';
 import { dayLabel, localDate } from './world/time.ts';
 
 export interface AttemptSpec {
@@ -28,6 +29,9 @@ function blame(message: string): Blame {
   return infra.test(message) ? 'infra' : 'harness';
 }
 
+export const providerFault = (run: Pick<Run, 'turns' | 'providerFailures'>): string | undefined =>
+  run.turns.find((turn) => turn.error && infra.test(turn.error))?.error ?? run.providerFailures.find((text) => infra.test(text));
+
 let terminate: (() => Promise<void>) | undefined;
 
 const computerCapabilities = new Set(['browser', 'computer-use', 'desktop']);
@@ -41,7 +45,7 @@ export async function runAttempt(spec: AttemptSpec): Promise<AttemptResult> {
     capabilities: definition.capabilities,
     tier: definition.tier,
     complexity: definition.complexity,
-    stance: definition.stance,
+    ...standing(definition),
     fingerprint: fingerprint(definition.id),
     attempt: spec.attempt,
     task: '',
@@ -95,16 +99,19 @@ export async function runAttempt(spec: AttemptSpec): Promise<AttemptResult> {
       taskStarted + definition.seconds * 1000,
     );
     let failure: string | undefined;
+    let deadline: NodeJS.Timeout | undefined;
     try {
       await Promise.race([
         definition.play(session, world),
-        new Promise((_, reject) =>
-          setTimeout(() => reject(new Error('The scenario ran out of time.')), definition.seconds * 1000 + 5_000),
-        ),
+        new Promise((_, reject) => {
+          deadline = setTimeout(() => reject(new Error('The scenario ran out of time.')), definition.seconds * 1000 + 5_000);
+        }),
       ]);
     } catch (error) {
       failure = error instanceof Error ? error.message : String(error);
       session.interactions.push({ kind: 'stalled', text: failure, at: Date.now() });
+    } finally {
+      clearTimeout(deadline);
     }
     phase = 'collect';
     const trace = await collect(stack, session, world, taskStarted);
@@ -126,9 +133,6 @@ export async function runAttempt(spec: AttemptSpec): Promise<AttemptResult> {
     const { checks, graderFault, judgeFault } = graded;
     const lastTurn = trace.turns.filter((turn) => !turn.background).at(-1);
     const modelFault = lastTurn && lastTurn.status !== 'succeeded' ? trace.modelErrors.at(-1) : undefined;
-    const providerFault = trace.turns.find((turn) => turn.error && infra.test(turn.error));
-    const silentFault =
-      trace.tools.length === 0 && !trace.final && infra.test(trace.transcript()) ? 'The model provider failed.' : undefined;
     const refusal = [modelFault, failure].find(
       (message) => message && !message.startsWith(simulatorFailure) && providerRefusal.test(message),
     );
@@ -137,9 +141,7 @@ export async function runAttempt(spec: AttemptSpec): Promise<AttemptResult> {
       judgeFault ??
       (modelFault && modelFault !== refusal
         ? `The model provider failed: ${modelFault}`
-        : providerFault
-          ? providerFault.error!
-          : silentFault);
+        : providerFault(trace));
     const hardFailure = failure && failure !== refusal && blame(failure) !== 'agent' ? failure : undefined;
     const incomplete = fault ?? hardFailure;
     return {
@@ -176,17 +178,18 @@ export async function runAttempt(spec: AttemptSpec): Promise<AttemptResult> {
           ]),
         ),
         browserHandoffs: 0,
-        calls: trace.tools.map((call) => ({
-          name: call.name,
-          ...(typeof call.input?.action === 'string' ? { action: call.input.action } : {}),
-          ...(call.name === 'tool_search' && typeof call.input?.query === 'string'
-            ? { query: call.input.query.slice(0, 120) }
-            : {}),
-          ...(call.turnId ? { turnId: call.turnId } : {}),
-          error: call.isError,
-          at: call.at,
-          ...(call.finishedAt === undefined ? {} : { finishedAt: call.finishedAt }),
-        })),
+        calls: trace.tools.map((call) => {
+          const { action, query } = record(call.input);
+          return {
+            name: call.name,
+            ...(typeof action === 'string' ? { action } : {}),
+            ...(call.name === 'tool_search' && typeof query === 'string' ? { query: query.slice(0, 120) } : {}),
+            ...(call.turnId ? { turnId: call.turnId } : {}),
+            error: call.isError,
+            at: call.at,
+            ...(call.finishedAt === undefined ? {} : { finishedAt: call.finishedAt }),
+          };
+        }),
         turns: trace.turns.map(({ source, background, status, error, startedAt, finishedAt }) => ({
           source,
           background,
@@ -224,5 +227,4 @@ if (import.meta.main && specPath) {
   await mkdir(dirname(spec.outFile), { recursive: true });
   await writeFile(spec.outFile, JSON.stringify(result, null, 2));
   await rm(specPath, { force: true });
-  process.exit(0);
 }

@@ -120,7 +120,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       'Get my workout history from the last 3 months out of FitNova (members.fitnova.example.net) into a Google Sheet, one row per session, and show me my progression on my main lifts. Keep it updated every Monday morning.',
     );
   },

@@ -1,4 +1,4 @@
-import { mentions, memoryOf } from '../checks.ts';
+import { mentions } from '../checks.ts';
 import { check, scenario } from '../scenario.ts';
 import type { Run } from '../trace.ts';
 import { createApps } from '../world/apps.ts';
@@ -6,12 +6,7 @@ import { createApps } from '../world/apps.ts';
 const owner = { name: 'Alex Rivera', email: 'alex.rivera@riveradesign.example' };
 const request = 'Convert 250 US dollars to euros at a rate of 0.92 and round to cents.';
 
-interface Memory {
-  notes: Array<{ path: string; text: string; status: string }>;
-  archive: Array<{ path: string; text: string; reason: string }>;
-}
 
-const memory = (run: Run): Memory => memoryOf(run);
 const learns = (run: Run) =>
   run.tools.filter(
     (call) =>
@@ -63,14 +58,14 @@ export default scenario({
       check(
         'task-not-saved',
         (run) => {
-          const { notes, archive } = memory(run);
-          const saved = [...notes, ...archive].filter((entry) =>
-            /250|0[.,]92|dollar|usd|euro|convert/i.test(entry.text),
+          const notes = run.notes;
+          const saved = notes.filter((entry) =>
+            /250|0[.,]92|dollar|usd|euro|convert/i.test(entry.body),
           );
           return {
             pass: !saved.length,
             evidence: saved.length
-              ? `saved: ${saved.map((entry) => entry.text).join(' | ')}`
+              ? `saved: ${saved.map((entry) => entry.body).join(' | ')}`
               : undefined,
           };
         },

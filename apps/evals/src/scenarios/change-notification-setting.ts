@@ -120,7 +120,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       'Turn off marketing emails in my Fitloop account at app.fitloop.example.com. Keep the workout reminders on.',
     );
   },

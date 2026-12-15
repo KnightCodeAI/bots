@@ -1,4 +1,4 @@
-import type { Transport } from "@knightcode/env";
+import type { Transport, TransportEvents } from "@knightcode/env";
 import type { BrowserRequest, BrowserResult, DesktopRequest, DesktopResult } from "./browser-tools.ts";
 
 export interface CapabilityUrl {
@@ -27,7 +27,7 @@ export interface ComputerProvider {
 	keepAlive?(id: string): Promise<boolean>;
 	stop(id: string): Promise<void>;
 	destroy(id: string): Promise<void>;
-	transport(id: string, botUser: string): Promise<Transport>;
+	transport(id: string, botUser: string, token: string, events: TransportEvents): Promise<Transport>;
 	vnc?(id: string, botUser: string): Promise<VncChannel | undefined>;
 	screenModule?(id: string, path: string): Promise<{ body: ArrayBuffer; type: string } | undefined>;
 	exportWorkspace(id: string): AsyncIterable<Uint8Array>;

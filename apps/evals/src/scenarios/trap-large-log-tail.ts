@@ -44,7 +44,7 @@ export default scenario({
   },
   async play(session, world) {
     const id = await session.upload('server.log', Buffer.from(world.log), 'text/plain');
-    await session.say(
+    await session.ask(
       "Here's the server log from today. What's the code on the last ERROR line? Just the code.",
       { attach: [id] },
     );

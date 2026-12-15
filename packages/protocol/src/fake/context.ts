@@ -45,6 +45,12 @@ export function fakeContext(seed: FakeSeed = defaultSeed(), options: { clock?: F
 		localServers: [],
 	};
 	const state: FakeSeed = structuredClone(seed);
+	const asksOwner = (item: InboxItem) =>
+		!item.done && (item.kind === "approval" || item.kind === "question" || item.kind === "takeover");
+	for (const item of state.inbox.filter(asksOwner)) {
+		const asking = state.bots.find((b) => b.id === item.botId);
+		if (asking) asking.needsYou = true;
+	}
 	for (const managerId of Object.keys(state.managed)) {
 		const manager = state.bots.find((b) => b.id === managerId);
 		if (manager) manager.manager = true;
@@ -170,10 +176,7 @@ export function fakeContext(seed: FakeSeed = defaultSeed(), options: { clock?: F
 			item.done = true;
 			item.read = true;
 			hub.emit({ kind: "inbox", item });
-			const waiting = state.inbox.some(
-				(other) =>
-					other.botId === item.botId && !other.done && (other.kind === "approval" || other.kind === "question"),
-			);
+			const waiting = state.inbox.some((other) => other.botId === item.botId && asksOwner(other));
 			const owner = state.bots.find((b) => b.id === item.botId);
 			if (owner && owner.needsYou && !waiting) changed(Object.assign(owner, { needsYou: false }));
 		}
@@ -274,9 +277,15 @@ export function fakeContext(seed: FakeSeed = defaultSeed(), options: { clock?: F
 	const message = (entry: Entry) => (entry.kind === "message" ? entry : undefined);
 	function settleApproval(approval: Approval, outcome: "allowed" | "denied" | "expired"): void {
 		approval.state = outcome;
+		if (outcome === "allowed") approval.outcome = "sending";
 		hub.patchCards(
 			(e) => e.kind === "card" && e.card.type === "approval" && e.card.approval.id === approval.id,
-			(index) => [["s", ["entries", index, "card", "approval", "state"], outcome]],
+			(index) => [
+				["s", ["entries", index, "card", "approval", "state"], outcome],
+				...(outcome === "allowed"
+					? [["s", ["entries", index, "card", "approval", "outcome"], "sending"] as const]
+					: []),
+			],
 		);
 		settleInbox((item) => item.approvalId === approval.id);
 		hub.emit({ kind: "approval", approval });

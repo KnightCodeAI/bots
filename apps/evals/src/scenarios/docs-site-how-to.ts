@@ -70,7 +70,7 @@ export default scenario({
     return { apps: createApps(owner, {}), sites: { [host]: docs() } };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       `How do I rotate an API key in Northwind, and does the old key keep working? Their developer docs are at https://${host}`,
     );
   },

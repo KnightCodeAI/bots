@@ -7,6 +7,7 @@ import { Confirm } from "../../primitives/Confirm.tsx";
 import { Input } from "../../primitives/Input.tsx";
 import { useResource, useStore } from "../../client/store.ts";
 import { signInWindow } from "./sign-in-window.ts";
+import { KeyInputs, useKeyFields } from "./KeyFields.tsx";
 import { useEventListener, pageWindow } from "../../framework/hooks.ts";
 
 export function AppAccounts({ entry, onChange }: { entry: CatalogEntry; onChange: () => void }) {
@@ -109,25 +110,17 @@ export function AppAccounts({ entry, onChange }: { entry: CatalogEntry; onChange
 
 function AddAccount({ entry, onCancel, onAdded }: { entry: CatalogEntry; onCancel: () => void; onAdded: () => void }) {
 	const store = useStore();
-	const [apiKey, setApiKey] = useState("");
-	const needsKey = entry.auth === "api_key";
+	const keys = useKeyFields(entry);
+	const needsKey = keys.needed;
 	return (
 		<div className="kb-app-account__add">
-			{needsKey && (
-				<Input
-					aria-label="API key of the other account"
-					type="password"
-					placeholder="API key"
-					value={apiKey}
-					onChange={(e) => setApiKey(e.target.value)}
-				/>
-			)}
+			<KeyInputs entry={entry} keys={keys} of="the other account" />
 			<NameForm
 				label="Name of the other account"
 				initial=""
 				placeholder="Personal"
 				submit={needsKey ? "Add account" : "Sign in"}
-				disabled={needsKey && !apiKey.trim()}
+				disabled={!keys.ready}
 				onCancel={onCancel}
 				onSubmit={async (label) => {
 					const signIn = needsKey ? undefined : signInWindow();
@@ -135,7 +128,7 @@ function AddAccount({ entry, onCancel, onAdded }: { entry: CatalogEntry; onCance
 						const result = await store.api.addAppAccount({
 							appId: entry.id,
 							label,
-							...(needsKey ? { apiKey: apiKey.trim() } : {}),
+							...keys.body(),
 						});
 						if (!result.authorizeUrl) signIn?.close();
 						else if (!signIn?.go(result.authorizeUrl)) window.location.assign(result.authorizeUrl);

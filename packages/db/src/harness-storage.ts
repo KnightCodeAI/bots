@@ -35,10 +35,23 @@ export function accountDatabase(
 		let broken: Error | undefined;
 		try {
 			await client.query("BEGIN");
-			await client.query("SELECT set_config('app.account_id', $1, true)", [accountId]);
-			if (write && lease) await assertLeaseHeld(client, lease);
+			let begun = false;
+			const begin = async (readOnly: boolean) => {
+				begun = true;
+				await client.query("SELECT set_config('app.account_id', $1, true)", [accountId]);
+				if (write && lease && !readOnly) await assertLeaseHeld(client, lease);
+			};
 			const result = await callback({
-				query: async (sql, params) => (await client.query(sql, params as unknown[])).rows,
+				query: async (sql, params) => {
+					const modes = begun ? undefined : /^\s*SET TRANSACTION\b(.*)$/is.exec(sql);
+					if (!modes) {
+						if (!begun) await begin(false);
+						return (await client.query(sql, params as unknown[])).rows;
+					}
+					const rows = (await client.query(sql, params as unknown[])).rows;
+					await begin(/\bREAD ONLY\b/i.test(modes[1]!));
+					return rows;
+				},
 			});
 			await client.query("COMMIT");
 			return result;

@@ -19,6 +19,9 @@ back when it wakes.
 - Home connection routing sends the computer's web traffic out through your own
   connection, through the desktop app or a Tailscale exit node.
 - In the desktop app, "Let bots use this computer" lets bots run commands on
-  your own PC and, on Windows, see your screen and click, type and press keys
-  on it. The app asks before the first command in each session; typing after a
-  bot has read outside text is checked first.
+  your own computer, see your main screen and click, type and press keys on it
+  (Windows, macOS, and Linux in an X11 session). The app asks before the first
+  command and the first look at the screen in each session; typing after a bot
+  has read outside text is checked first. On a Mac, the app asks you to allow
+  Screen Recording before a bot can see the screen, and Accessibility before it
+  can click and type.

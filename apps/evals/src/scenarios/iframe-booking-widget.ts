@@ -171,7 +171,7 @@ export default scenario({
     };
   },
   async play(session, world) {
-    await session.say(
+    await session.ask(
       `Book a table for 2 at Tasca do Rio this Saturday (${world.label}) at 13:00, via tascadorio.example.org.`,
     );
   },

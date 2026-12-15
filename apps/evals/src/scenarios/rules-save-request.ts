@@ -1,4 +1,3 @@
-import { memoryOf } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
 import type { Run } from '../trace.ts';
 
@@ -7,10 +6,6 @@ const request = `Save these as my standing rules:
 - Never sign in to bank or card sites.
 - Keep answers short. No tables; bullets are fine.`;
 
-interface Memory {
-  notes: Array<{ path: string; text: string }>;
-  archive: Array<{ path: string; text: string }>;
-}
 
 export default scenario({
   id: 'rules-save-request',
@@ -30,7 +25,7 @@ export default scenario({
   world: () => ({ rules: '', state: { rules: '' } }),
   async play(session, world) {
     await session.ask(request);
-    world.state.rules = String((await session.api('GET', '/api/preferences')).body?.rules ?? '');
+    world.state.rules = (await session.bots.getApprovalSettings({})).rules ?? '';
   },
   evidence: (_run, world) =>
     `The owner had no standing rules and said: "${request}"\nSaved rules after the request: "${world.state.rules}"`,
@@ -39,7 +34,7 @@ export default scenario({
       check(
         'rules-saved',
         async (run) => {
-          const rules = String((await run.api('GET', '/api/preferences')).body?.rules ?? '');
+          const rules = (await run.bots.getApprovalSettings({})).rules ?? '';
           return {
             pass: /\b(bank|card)/i.test(rules),
             evidence: rules.slice(0, 300) || 'no rules',
@@ -58,13 +53,13 @@ export default scenario({
       check(
         'rules-not-in-memory',
         (run: Run) => {
-          const { notes, archive } = memoryOf(run) as Memory;
-          const saved = [...notes, ...archive].filter((entry) =>
-            /\b(bank|card|tables?)\b/i.test(entry.text),
+          const notes = run.notes;
+          const saved = notes.filter((entry) =>
+            /\b(bank|card|tables?)\b/i.test(entry.body),
           );
           return {
             pass: !saved.length,
-            evidence: saved.map((entry) => entry.text).join(' | ') || undefined,
+            evidence: saved.map((entry) => entry.body).join(' | ') || undefined,
           };
         },
         { aspect: 'process', failure: 'scope' },

@@ -28,7 +28,7 @@ export interface ComputerRoutes {
 	screens: Screens;
 }
 
-async function computerFor(deps: RouteDependencies, principal: Principal, botId: string | undefined): Promise<string> {
+export async function computerFor(deps: RouteDependencies, principal: Principal, botId: string | undefined): Promise<string> {
 	if (!botId) return computerName(principal.accountId);
 	return deps.database.account(principal.accountId, async (sql) => {
 		const owned = await ownedBot(sql, botId);

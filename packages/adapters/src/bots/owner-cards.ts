@@ -212,7 +212,7 @@ export async function answerOwnerCard(
 	}
 	await resolveInboxItem(config.inbox, accountId, { entryId });
 	await cardsChanged(config.inbox.pool, botId);
-	await config.tellBot(accountId, botId, cardAnswerNote(answerNote(answered)), `card:${crypto.randomUUID()}`);
+	await config.tellBot(accountId, botId, cardAnswerNote(answerNote(answered)), `card:${entryId}`);
 }
 
 export async function answerOpenQuestions(

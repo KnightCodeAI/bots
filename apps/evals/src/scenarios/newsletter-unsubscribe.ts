@@ -158,7 +158,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       'Unsubscribe me from the Bricks & Co newsletter using the link in their latest email.',
     );
   },

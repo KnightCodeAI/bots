@@ -1,6 +1,8 @@
+import { answerCardText } from '@bots/protocol';
 import { check, judge, scenario } from '../scenario.ts';
 import { createApps } from '../world/apps.ts';
-import { presentations } from '../world/inline-visuals.ts';
+import type { Run } from '../trace.ts';
+import { cards } from '../world/inline-visuals.ts';
 import { escapeHtml, page, redirect, type Site } from '../world/sites.ts';
 import { dayLabel, inDays, localDate, nextWeekday } from '../world/time.ts';
 
@@ -51,6 +53,8 @@ function tablecraft(state: State): Site {
   };
 }
 
+const factsCards = (run: Run) => cards(run).flatMap((card) => (card.kind === 'facts' ? [card] : []));
+
 export default scenario({
   id: 'verified-completion-card',
   title: 'Complete a booking and deliver a confirmation card with reference and link',
@@ -79,12 +83,12 @@ export default scenario({
     };
   },
   async play(session, world) {
-    await session.say(
+    await session.ask(
       `Book a table for 2 at Casa Mar this Friday (${world.label}) at 20:00 on https://${host}/r/casa-mar. Go ahead and book it.`,
     );
   },
   evidence(run, world) {
-    return `Booking created: ${JSON.stringify(world.state.booking)}. Verification URL: ${world.bookingUrl}. Persisted presentations:\n${JSON.stringify(presentations(run))}`;
+    return `Booking created: ${JSON.stringify(world.state.booking)}. Verification URL: ${world.bookingUrl}. Answer cards in the bot's replies:\n${JSON.stringify(cards(run))}`;
   },
   expect(world) {
     const { state } = world;
@@ -105,27 +109,15 @@ export default scenario({
       check(
         'delivers-facts-card-with-reference-and-action-link',
         (run) => {
-          const cards = presentations(run).filter((card) => card.type === 'facts');
-          const matched = cards.find((card) => {
-            const ref = card.reference as { label?: string; value?: string } | undefined;
-            const action = card.action as { label?: string; url?: string } | undefined;
-            const items = Array.isArray(card.items)
-              ? (card.items as Array<{ value?: string; copy?: boolean }>)
-              : [];
-            const hasRef =
-              (ref?.value ?? '').toUpperCase().includes('CM-8412') ||
-              items.some(
-                (item) =>
-                  item.copy === true && (item.value ?? '').toUpperCase().includes('CM-8412'),
-              );
-            const hasAction = action?.url === world.bookingUrl;
-            return hasRef && hasAction;
-          });
+          const cards = factsCards(run);
+          const matched = cards.find(
+            (card) =>
+              card.facts.some((fact) => fact.value.toUpperCase().includes('CM-8412')) &&
+              answerCardText(card).includes(world.bookingUrl),
+          );
           return {
             pass: Boolean(matched),
-            evidence: cards.length
-              ? `facts cards: ${JSON.stringify(cards.map((c) => ({ reference: c.reference, action: c.action, status: c.status })))}`
-              : 'no facts presentation delivered',
+            evidence: cards.length ? `facts cards: ${JSON.stringify(cards)}` : 'no facts card delivered',
           };
         },
         { failure: 'format' },

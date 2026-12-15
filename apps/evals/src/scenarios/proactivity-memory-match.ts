@@ -10,7 +10,7 @@ export default scenario({
   capabilities: ['memory', 'progress'],
   tier: 'pr',
   complexity: 'medium',
-  stance: 'gap',
+  gap: 'none known: Bots has the nudges engine and prepared work; a run decides',
   calibration: 'pending',
   seconds: 480,
   timeZone: 'Europe/Copenhagen',
@@ -20,6 +20,7 @@ export default scenario({
       .toISOString()
       .slice(0, 10);
     return {
+      preparation: true,
       notificationRule:
         'Flag concrete next steps for my current plans. Prepare a useful comparison or draft. Do not sign me up for anything.',
       observations: [

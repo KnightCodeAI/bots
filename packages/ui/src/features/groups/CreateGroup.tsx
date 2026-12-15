@@ -3,7 +3,7 @@ import { useId, useRef, useState } from "react";
 import { BotAvatar } from "../../primitives/avatar/BotAvatar.tsx";
 import { navigate, useViewParam } from "../../framework/routes.ts";
 import { BOTS, type BotList, useBots, useStore } from "../../client/store.ts";
-import { useAnimationFrame, useLayoutMeasure } from "../../framework/hooks.ts";
+import { useLayoutMeasure } from "../../framework/hooks.ts";
 
 export const MIN_MEMBERS = 2;
 export const MAX_MEMBERS = 10;
@@ -34,10 +34,6 @@ export function CreateGroup({ onClose }: { onClose: () => void }) {
 	const full = members.length >= MAX_MEMBERS;
 	const highlighted = active === null ? undefined : choices[active];
 
-	useAnimationFrame(() => {
-		input.current?.focus();
-		return false;
-	}, true);
 	useLayoutMeasure(input, () => {
 		if (highlighted) document.getElementById(`${resultsId}-option-${active}`)?.scrollIntoView({ block: "nearest" });
 	}, [highlighted, resultsId, active]);
@@ -126,6 +122,7 @@ export function CreateGroup({ onClose }: { onClose: () => void }) {
 					))}
 					<input
 						ref={input}
+						autoFocus
 						id={`${resultsId}-input`}
 						className="kb-group-create__input"
 						role="combobox"

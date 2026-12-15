@@ -37,12 +37,3 @@ export function egressAllowed(host: string, port: number, addresses: string[], p
 	return all.length > 0 && all.every((address) => !isPrivateAddress(address));
 }
 
-export function routeFor(input: {
-	homeRouting: boolean;
-	linkUp: boolean;
-	failClosed: boolean;
-}): "home" | "direct" | "blocked" {
-	if (!input.homeRouting) return "direct";
-	if (input.linkUp) return "home";
-	return input.failClosed ? "blocked" : "direct";
-}

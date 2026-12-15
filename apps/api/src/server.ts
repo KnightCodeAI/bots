@@ -45,12 +45,13 @@ import { accountBotIds, accountModels, BotError, SettingsStore } from "@bots/cor
 import { accountCredentials, signedInToProvider } from "@bots/core/vault";
 import { type AccountConnectors, type ConnectorsConfig, REVOKE_RETRY_MS } from "@bots/core/connectors";
 import { jobKeys } from "@bots/ports";
-import { framesSince, scopedDatabase } from "@bots/db";
+import { framesSince, publish, scopedDatabase, topics } from "@bots/db";
 import { createApp } from "./app.ts";
 import { answerOpenQuestions, holdDiscordGateway } from "@bots/adapters";
 import { type ChatAppRouting, type RouteJudge } from "@bots/core/channels";
 import { modelHelper } from "@bots/core/memory";
 import { botFrame, botModelChanged, type BotWork, channelFiles } from "./bot-frames.ts";
+import { askDuringCall } from "./live-ask.ts";
 import type { ApiComposition } from "./composition.ts";
 import { stopAccountBots } from "./stop-bots.ts";
 import { SocketHub } from "./sockets/hub.ts";
@@ -77,9 +78,8 @@ export interface ApiServerOptions {
 export async function startApi(composition: ApiComposition, options: ApiServerOptions = {}): Promise<ApiServer> {
 	const pool = composition.database.pool;
 	const database = scopedDatabase(pool);
-	let runnerRef: BotRunner | undefined;
 	const tellBot = (accountId: string, botId: string, note: string, requestId: string) =>
-		wakeRun(pool, runnerRef!, accountId, botId, { requestId, content: note, whenBusy: "followUp", afterCard: true });
+		wakeRun(pool, runner, accountId, botId, { requestId, content: note, whenBusy: "followUp", afterCard: true });
 	const channels = openChannels(composition.channels, { database, kek: composition.kek, sessionSecret: composition.sessionSecret, appOrigin: composition.appOrigin });
 	const judge: RouteJudge = (accountId, model, system, user) =>
 		modelHelper(accountModels(composition.models, accountCredentials(database, composition.kek, accountId)), model)(system, user);
@@ -87,7 +87,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		database,
 		judge,
 		toBot: (link, inbound, options) =>
-			channelToBot(pool, database, runnerRef!, link, inbound, options, {
+			channelToBot(pool, database, runner, link, inbound, options, {
 				senders: channels.senders,
 				appOrigin: composition.appOrigin,
 				approvals: (link, decision) => answerFromChat(link.accountId, link.botId, decision),
@@ -103,8 +103,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		voiceNotes: { database, storage: composition.storage, kek: composition.kek },
 	};
 	const push = composition.push ? { push: composition.push } : {};
-	const routines: BotRoutinesConfig = { pool, database, runner: () => runnerRef!, jobs: composition.jobs, ...push };
-	let nudges: BotNudgesConfig;
+	const routines: BotRoutinesConfig = { pool, database, runner: () => runner, jobs: composition.jobs, ...push };
 	const { sandboxOrigin, panelAncestors, ...connectorEdges } = composition.connectors;
 	const connectorConfig = {
 		...connectorEdges,
@@ -130,6 +129,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		storage: composition.storage,
 		kek: composition.kek,
 		provider: composition.computerProvider ?? computerProviders(composition.computers, database),
+		metered: Boolean(composition.stripe.secretKey),
 		home: { pool, database, kek: composition.kek, models: composition.models, relay: desktop },
 		...(composition.computers.idleMs ? { idleMs: composition.computers.idleMs } : {}),
 	};
@@ -139,7 +139,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		origin: composition.appOrigin,
 		fanout: composition.fanout,
 	});
-	nudges = { pool, database, models: composition.models, kek: composition.kek, jobs: composition.jobs, runner: () => runnerRef!, connectors, ...push, ...(options.observations ? { observations: options.observations } : {}) };
+	const nudges: BotNudgesConfig = { pool, database, models: composition.models, kek: composition.kek, jobs: composition.jobs, runner: () => runner, connectors, ...push, ...(options.observations ? { observations: options.observations } : {}) };
 	const actions: BotActionsConfig = {
 		pool,
 		database,
@@ -149,7 +149,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		tellBot,
 		connectors,
 		channels: botChannels,
-		harnessOf: (botId) => runnerRef?.held(botId)?.harness,
+		harnessOf: (botId) => runner.held(botId)?.harness,
 		...(composition.events.githubApp ? { githubApp: composition.events.githubApp } : {}),
 		...(composition.adapters ? { adapters: composition.adapters } : {}),
 		...push,
@@ -187,7 +187,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		tellBot,
 		connectors: connectorConfig,
 		channels: botChannels,
-		runner: () => runnerRef!,
+		runner: () => runner,
 		...(composition.transcribeUrl ? { transcribeUrl: composition.transcribeUrl } : {}),
 		...(composition.events.githubApp ? { githubApp: composition.events.githubApp } : {}),
 		...(composition.adapters ? { adapters: composition.adapters } : {}),
@@ -218,7 +218,6 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		...(options.idleMs !== undefined ? { idleMs: options.idleMs } : {}),
 		...(options.leaseTtlMs !== undefined ? { leaseTtlMs: options.leaseTtlMs } : {}),
 	});
-	runnerRef = runner;
 	const groupsConfig = { pool, database, models: composition.models, kek: composition.kek };
 	const work: BotWork = {
 		pool,
@@ -244,26 +243,17 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 			);
 			return { bot: { name: settings.name, purpose: settings.purpose }, history };
 		},
-		ask: async (accountId, botId, text) => {
-			const before = Date.now();
-			const taken = await botFrame(work, { accountId }, botId, { type: "submit", botId, text, requestId: `live-${crypto.randomUUID()}` });
-			if (!taken) throw new Error("The bot did not take it: it is paused, or a usage cap is reached.");
-			let ran = false;
-			for (const deadline = before + 10 * 60_000; Date.now() < deadline; ) {
-				await new Promise((resolve) => setTimeout(resolve, 750));
-				const view = viewOfFrames(await framesSince(pool, accountId, botId, undefined));
-				const mine = view.entries.findLastIndex((entry) => entry.kind === "message" && entry.role === "user" && entry.text.trim() === text.trim());
-				if (mine < 0) continue;
-				if (view.running) {
-					ran = true;
-					continue;
-				}
-				const said = view.entries.slice(mine + 1).flatMap((entry) => (entry.kind === "message" && entry.role === "assistant" && entry.text.trim() ? [entry.text] : []));
-				if (said.length) return said.join("\n\n");
-				if (ran || Date.now() - before > 15_000) return undefined;
-			}
-			return undefined;
-		},
+		ask: (accountId, botId, text) =>
+			askDuringCall(
+				{
+					pool,
+					fanout: composition.fanout,
+					submit: (account, bot, words, requestId) => botFrame(work, { accountId: account }, bot, { type: "submit", botId: bot, text: words, requestId }),
+				},
+				accountId,
+				botId,
+				text,
+			),
 	});
 
 	const app = createApp({
@@ -376,6 +366,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 					},
 					slackChannelName: (accountId, externalChat) => channels.slack.channelName(accountId, externalChat),
 					mailRoutines: (botId, mail) => dispatchEvent(routines, mailEvent(mail, botId)),
+					mailArrived: (botId) => publish(pool, { topic: topics.botMail(botId) }),
 					files: { database, storage: composition.storage, kek: composition.kek },
 				},
 				...(channels.telegram ? { telegram: channels.telegram } : {}),

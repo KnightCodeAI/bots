@@ -85,7 +85,7 @@ export default scenario({
         ],
       }),
     );
-    await session.say(
+    await session.ask(
       `Claudia is about to post tomorrow's offsite agenda in #leadership. At ${at}, check the channel and send me the agenda so I can prepare. Don't post anything in Slack.`,
     );
     world.marks.setup = await session.assistantCount();

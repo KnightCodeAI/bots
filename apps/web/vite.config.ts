@@ -48,7 +48,7 @@ function serviceWorker(): Plugin {
 			server.middlewares.use("/sw.js", async (_request, response) => {
 				const result = await server.transformRequest("/src/sw.ts");
 				response.setHeader("content-type", "text/javascript");
-				response.end((result?.code ?? "").replace(/^export \{\};?$/m, ""));
+				response.end(result?.code ?? "");
 			});
 		},
 	};

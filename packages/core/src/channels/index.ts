@@ -1,4 +1,12 @@
-export { chartSvg, chartText, chartTitle, drawable, escapeXml, extractCharts, type MeasureText } from "./chart-svg.ts";
+export {
+	chartCodes,
+	chartSvg,
+	chartText,
+	chartTitle,
+	escapeXml,
+	extractCharts,
+	type MeasureText,
+} from "./chart-svg.ts";
 export {
 	approvalReply,
 	type ChannelCommand,
@@ -36,7 +44,7 @@ export {
 	saveChatAddress,
 	toPlainText,
 } from "./chat-apps.ts";
-export { bareEmoji, speakerLine, splitMarkdown, toSlackMrkdwn, toTelegramHtml, toWhatsApp } from "./format.ts";
+export { bareEmoji, speakerLine, splitMarkdown, toSlackMrkdwn, toTelegramHtml, toStarMarks } from "./format.ts";
 export {
 	type ChannelRouting,
 	type InboundMail,

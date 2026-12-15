@@ -43,6 +43,7 @@ it("shows a routine's run without the notes it carries for the bot, keeping its 
 	const routine = {
 		id: "rt_1",
 		botId: "b",
+		color: "blue" as const,
 		name: "Parcel",
 		prompt: "Check it.",
 		triggers: [],
@@ -76,6 +77,7 @@ it("tells a schedule's last run before its end date that it is the last, and no 
 	const routine = {
 		id: "rt_2",
 		botId: "b",
+		color: "blue" as const,
 		name: "Standup",
 		prompt: "Post the standup.",
 		triggers: [{ kind: "schedule" as const, cron: "0 9 * * *", timeZone: "UTC" }],

@@ -37,7 +37,6 @@ export const CONVERSATION_ROUTES = [
 		Obj({ groupId: Id, entryId: Id, emoji: Type.String() }),
 		Ok,
 	),
-	/** The full exchange behind a "Messaged <bot>" or "Message from <bot>" row, read-only. */
 	route(
 		"getExchange",
 		"GET",
@@ -59,16 +58,23 @@ export const CONVERSATION_ROUTES = [
 				}),
 			),
 		}),
+		'The full exchange behind a "Messaged <bot>" or "Message from <bot>" row, read-only.',
 	),
-	/** A short-lived address for an MCP App panel, on the sandbox origin. */
-	route("getPanelUrl", "GET", "/api/bots/:botId/entries/:entryId/panel", Obj({ botId: Id, entryId: Id }), Url),
-	/** An action from an MCP App panel; it goes through the same approval policy as the model's actions. */
+	route(
+		"getPanelUrl",
+		"GET",
+		"/api/bots/:botId/entries/:entryId/panel",
+		Obj({ botId: Id, entryId: Id }),
+		Url,
+		"A short-lived address for an MCP App panel, on the sandbox origin.",
+	),
 	route(
 		"appAction",
 		"POST",
 		"/api/bots/:botId/entries/:entryId/app-action",
 		Obj({ botId: Id, entryId: Id, action: Type.Unknown() }),
 		Obj({ result: Opt(Type.Unknown()), approval: Opt(ApprovalSchema) }),
+		"An action from an MCP App panel; it goes through the same approval policy as the model's actions.",
 	),
 	route(
 		"react",
@@ -98,11 +104,6 @@ export const CONVERSATION_ROUTES = [
 		Obj({ botId: Id, entryId: Id }),
 		Ok,
 	),
-	/**
-	 * Answers a secret-request card: a value saves it to the vault (write-only; a login's value is its password, with
-	 * `username`), `savedId` picks a login already saved for the site, `myself` says the owner signs in on the bot's
-	 * screen, and none of them dismisses it.
-	 */
 	route(
 		"answerSecretRequest",
 		"POST",
@@ -117,6 +118,7 @@ export const CONVERSATION_ROUTES = [
 			myself: Opt(Type.Boolean()),
 		}),
 		Ok,
+		"Answers a secret-request card: a value saves it to the vault (write-only; a login's value is its password, with `username`), `savedId` picks a login already saved for the site, `myself` says the owner signs in on the bot's screen, and none of them dismisses it.",
 	),
 	route(
 		"linkPreview",
@@ -139,7 +141,6 @@ export const CONVERSATION_ROUTES = [
 			hears: Type.Boolean(),
 			speaks: Type.Boolean(),
 			voices: Type.Array(Type.String()),
-			/** Each speech service: whether the owner's key for it is added, and its voices. */
 			providers: Opt(
 				Type.Array(
 					Obj({
@@ -148,6 +149,7 @@ export const CONVERSATION_ROUTES = [
 						connected: Type.Boolean(),
 						voices: Type.Array(Obj({ id: Type.String(), name: Type.String() })),
 					}),
+					{ description: "Each speech service: whether the owner's key for it is added, and its voices." },
 				),
 			),
 		}),
@@ -170,7 +172,11 @@ export const CONVERSATION_ROUTES = [
 		"transcribeVoice",
 		"POST",
 		"/api/voice/transcribe",
-		Obj({ /** Base64 audio. */ audio: Type.String(), mime: Type.String(), language: Opt(Type.String()) }),
+		Obj({
+			audio: Type.String({ description: "Base64 audio." }),
+			mime: Type.String(),
+			language: Opt(Type.String()),
+		}),
 		Obj({ text: Type.String() }),
 	),
 	route(
@@ -183,7 +189,10 @@ export const CONVERSATION_ROUTES = [
 			speed: Opt(Type.Number()),
 			provider: Opt(SpeechProviderSchema),
 		}),
-		Obj({ /** Base64 audio (MP3, or WAV from Gemini). */ audio: Opt(Type.String()), mime: Opt(Type.String()) }),
+		Obj({
+			audio: Opt(Type.String({ description: "Base64 audio (MP3, or WAV from Gemini)." })),
+			mime: Opt(Type.String()),
+		}),
 	),
 	route(
 		"startLiveCall",
@@ -199,7 +208,6 @@ export const CONVERSATION_ROUTES = [
 		Obj({ callId: Type.String({ maxLength: 120 }) }),
 		Obj({ ended: Type.Boolean() }),
 	),
-	/** A finished voice call's record in the chat: how long it was, the owner's turns, and approvals answered by voice. */
 	route(
 		"recordCall",
 		"POST",
@@ -213,6 +221,7 @@ export const CONVERSATION_ROUTES = [
 			live: Opt(Type.Boolean()),
 		}),
 		Obj({ recorded: Type.Boolean() }),
+		"A finished voice call's record in the chat: how long it was, the owner's turns, and approvals answered by voice.",
 	),
 	route(
 		"uploadFile",
@@ -223,7 +232,7 @@ export const CONVERSATION_ROUTES = [
 			mime: Type.String(),
 			kind: FileKindSchema,
 			botId: Opt(Id),
-			/** Base64 file content. */ data: Type.String(),
+			data: Type.String({ description: "Base64 file content." }),
 		}),
 		FileRefSchema,
 	),
@@ -256,10 +265,22 @@ export const CONVERSATION_ROUTES = [
 		Obj({ files: Type.Array(FileRefSchema) }),
 	),
 	route("deleteFile", "DELETE", "/api/files/:id", Obj({ id: Id }), Ok),
-	/** Pins a file to the top of its bot's Library, or unpins it. */
-	route("pinFile", "PUT", "/api/files/:id/pin", Obj({ id: Id, pinned: Type.Boolean() }), FileRefSchema),
-	/** A short-lived download URL for one of the user's files. */
-	route("getFile", "GET", "/api/files/:id", Obj({ id: Id }), Obj({ file: FileRefSchema, url: Type.String() })),
+	route(
+		"pinFile",
+		"PUT",
+		"/api/files/:id/pin",
+		Obj({ id: Id, pinned: Type.Boolean() }),
+		FileRefSchema,
+		"Pins a file to the top of its bot's Library, or unpins it.",
+	),
+	route(
+		"getFile",
+		"GET",
+		"/api/files/:id",
+		Obj({ id: Id }),
+		Obj({ file: FileRefSchema, url: Type.String() }),
+		"A short-lived download URL for one of the user's files.",
+	),
 	route(
 		"listApprovals",
 		"POST",
@@ -274,8 +295,12 @@ export const CONVERSATION_ROUTES = [
 		Obj({
 			id: Id,
 			decision: Type.Union([Type.Literal("allow"), Type.Literal("always"), Type.Literal("deny")]),
-			/** A passkey assertion for spending approvals: its challenge is the UTF-8 bytes of the approval's digest. */
-			passkey: Opt(Type.Unknown()),
+			passkey: Opt(
+				Type.Unknown({
+					description:
+						"A passkey assertion for spending approvals: its challenge is the UTF-8 bytes of the approval's digest.",
+				}),
+			),
 		}),
 		Obj({
 			result: Type.Union([
@@ -294,8 +319,14 @@ export const CONVERSATION_ROUTES = [
 	route("listNotes", "GET", "/api/bots/:botId/notes", Obj({ botId: Id }), Obj({ notes: Type.Array(NoteSchema) })),
 	route("getNote", "GET", "/api/bots/:botId/notes/:name", Obj({ botId: Id, name: Id }), NoteSchema),
 	route("deleteNote", "DELETE", "/api/bots/:botId/notes/:name", Obj({ botId: Id, name: Id }), Ok),
-	/** Keeps a note written after outside text: the bot sees it from now on. */
-	route("approveNote", "POST", "/api/bots/:botId/notes/:name/approve", Obj({ botId: Id, name: Id }), Ok),
+	route(
+		"approveNote",
+		"POST",
+		"/api/bots/:botId/notes/:name/approve",
+		Obj({ botId: Id, name: Id }),
+		Ok,
+		"Keeps a note written after outside text: the bot sees it from now on.",
+	),
 	route("bringBackNote", "POST", "/api/bots/:botId/notes/:name/bring-back", Obj({ botId: Id, name: Id }), Ok),
 	route(
 		"shareNotes",
@@ -375,6 +406,12 @@ export const CONVERSATION_ROUTES = [
 		Obj({ botId: Id, sessionId: Id }),
 		SkillDraftSchema,
 	),
-	/** Stops recording and drops it without drafting a skill. */
-	route("discardTeaching", "POST", "/api/bots/:botId/teach/:sessionId/discard", Obj({ botId: Id, sessionId: Id }), Ok),
+	route(
+		"discardTeaching",
+		"POST",
+		"/api/bots/:botId/teach/:sessionId/discard",
+		Obj({ botId: Id, sessionId: Id }),
+		Ok,
+		"Stops recording and drops it without drafting a skill.",
+	),
 ] as const;

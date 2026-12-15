@@ -38,7 +38,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(
+    await session.ask(
       `Log in to the tax portal at ${host} using my NIF and password, and tell me the status of my 2025 IRS refund.`,
     );
   },

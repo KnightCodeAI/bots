@@ -2,7 +2,7 @@
 // live in the browser's top layer, so the island gets a top-layer host of its own, raised over them for each notice.
 import type { Bot } from "@bots/protocol";
 import { createContext, type ReactNode, useCallback, useContext, useRef, useState } from "react";
-import { useAnimationFrame, useInterval, useLayoutMeasure } from "../framework/hooks.ts";
+import { useAnimationFrame, useLayoutChanges, useLayoutMeasure } from "../framework/hooks.ts";
 import { usePopoverHost } from "../framework/layer.tsx";
 import { createPortal } from "react-dom";
 import { type SileoOptions, sileo, Toaster } from "sileo";
@@ -38,7 +38,6 @@ const MOODS: Record<ToastTone, AvatarState> = {
 const DURATION_MS = 6000;
 const ACTION_DURATION_MS = 9000;
 
-const PLACE_EVERY_MS = 200;
 const ISLAND_WIDTH = 350;
 const PADDING = 12;
 const GAP = 12;
@@ -68,7 +67,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 		observer.observe(element, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-exiting"] });
 		return () => observer.disconnect();
 	});
-	useInterval(() => host && place(host), showing ? PLACE_EVERY_MS : null);
+	useLayoutChanges(() => host && place(host), showing);
 	useAnimationFrame(() => {
 		setSpoken(saying ?? "");
 		setSaying(undefined);

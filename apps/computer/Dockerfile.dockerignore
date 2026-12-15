@@ -4,6 +4,7 @@
 vendor/knightcode/packages/env/daemon/target
 !packages/core/src/computers/abuse.ts
 !packages/core/src/computers/screen-assets.ts
+!packages/core/src/files/limits.ts
 !apps/computer/bridge
 !apps/computer/desktop
 !apps/computer/netguard

@@ -173,7 +173,7 @@ export const SCREENS: Record<string, ScreenRoute> = {
 		path: "/bots/finley",
 		interact: async (page) => {
 			await page.getByRole("button", { name: "New bot" }).hover();
-			await page.waitForTimeout(700);
+			await page.locator('[data-ref="tooltip"]').waitFor({ state: "visible" });
 		},
 		refs: { "icon-button-hover": '[data-ref="sidebar-new"]', tooltip: '[data-ref="tooltip"]:visible' },
 	},
@@ -291,7 +291,7 @@ export async function openScreen(
 	await open(page, route, theme, width, height);
 	if (route.interact) {
 		await route.interact(page, measurement);
-		await page.waitForTimeout(400);
+		await settled(page);
 	}
 }
 
@@ -314,18 +314,22 @@ async function open(page: Page, route: ScreenRoute, theme: Theme, width: number,
 		await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 	});
 	await page.waitForFunction(() => [...document.images].every((image) => image.complete));
-	for (let attempt = 0; attempt < 10; attempt++) {
-		const atTop = await page.evaluate(async () => {
-			const transcript = document.querySelector('[data-ref="transcript"]');
-			if (!transcript) return true;
-			transcript.scrollTo(0, 0);
-			await new Promise((resolve) => setTimeout(resolve, 150));
-			return transcript.scrollTop === 0;
-		});
-		if (atTop) break;
-	}
+	await settled(page);
+	await page.evaluate(() => document.querySelector('[data-ref="transcript"]')?.scrollTo(0, 0));
+	await page.waitForFunction(() => (document.querySelector('[data-ref="transcript"]')?.scrollTop ?? 0) === 0);
 	await page.mouse.move(width - 1, height - 1);
-	await page.waitForTimeout(250);
+	await settled(page);
+}
+
+function settled(page: Page): Promise<unknown> {
+	return page.evaluate(() =>
+		Promise.all(
+			document
+				.getAnimations()
+				.filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
+				.map((animation) => animation.finished.catch(() => undefined)),
+		),
+	);
 }
 
 async function compareElement(

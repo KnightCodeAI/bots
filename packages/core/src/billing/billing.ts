@@ -119,17 +119,14 @@ export async function applyBilling(sql: Sql, accountId: string, changes: readonl
 			);
 			if (change.refundedTotal <= applied) continue;
 			const { amount, credited } = change;
-			const takenBack = (total: number) =>
-				amount && credited !== undefined
-					? Math.floor((credited * Math.min(total, amount)) / amount)
-					: Math.floor(total / 1.1);
+			const takenBack = (total: number) => Math.floor((credited * Math.min(total, amount)) / amount);
 			const cents = takenBack(change.refundedTotal) - takenBack(applied);
 			if (cents > 0) await revokeCredits(sql, accountId, cents, `refund:${change.chargeId}:${change.refundedTotal}`);
 		}
 	}
 }
 
-export async function billingView(sql: Sql, accountId: string): Promise<Billing> {
+export async function billingView(sql: Sql, accountId: string): Promise<Omit<Billing, "metered">> {
 	const state = await billingState(sql, accountId);
 	const status = state.plan ?? "none";
 	const current = await balance(sql, accountId);

@@ -66,11 +66,8 @@ describe.skipIf(!testServerUrl)("memory", () => {
 
 	it("saves what a run taught it, after the run", async () => {
 		const { client, bot, accountId } = await accountWithBot(front, "Learner");
-		await harness.script(["Noted, Zed it is."], undefined, true);
-		await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__script`, {
-			method: "POST",
-			body: JSON.stringify({ memoryFor: { "I write code in Zed.": '[{"name": "editor", "description": "preferred editor", "body": "Uses Zed", "type": "preference"}]' } }),
-		});
+		await harness.models.script({ reset: true, forBot: { Learner: ["Noted, Zed it is."] } });
+		await harness.models.script({ memoryFor: { "I write code in Zed.": '[{"name": "editor", "description": "preferred editor", "body": "Uses Zed", "type": "preference"}]' } });
 		const socket = await say(client, bot.id, "I write code in Zed.", "r-learn");
 		await expect.poll(() => notesOf(accountId, bot.id)((notes) => notes.get("editor")), { timeout: 75_000 }).toMatchObject({ body: "Uses Zed", type: "preference" });
 		const listed = ((await (await client.get(`/api/bots/${bot.id}/notes`)).json()) as { notes: Note[] }).notes;

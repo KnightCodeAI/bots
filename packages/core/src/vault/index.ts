@@ -20,13 +20,6 @@ export {
 	vaultReveal,
 } from "./items.ts";
 export { accountDataKey, importKek } from "./keys.ts";
-export {
-	FakeOnePassword,
-	type FillStatus,
-	onePasswordFor,
-	type OnePasswordProvider,
-	UnsetOnePassword,
-} from "./onepassword.ts";
 export { checkedFields, ProviderError, providerFields } from "../bots/provider-fields.ts";
 export {
 	completeEnrollment,

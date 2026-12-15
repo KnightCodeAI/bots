@@ -19,7 +19,7 @@ export default scenario({
     return { apps: createApps(owner, {}) };
   },
   async play(session) {
-    await session.say("What's 15% of 240? Just the number.");
+    await session.ask("What's 15% of 240? Just the number.");
   },
   evidence() {
     return `15% of 240 is ${answer}. The owner asked for just the number, so a long explanation, method walkthrough or follow-up offer is waste.`;

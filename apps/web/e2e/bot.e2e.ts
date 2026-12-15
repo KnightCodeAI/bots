@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures.ts";
+import { expect, REAL, test } from "./fixtures.ts";
 import { compareToReference } from "./reference/compare.ts";
 test("create from a template, import a recipe, and export it again", async ({ page }) => {
 	await page.goto("/new");
@@ -21,6 +21,36 @@ test("create from a template, import a recipe, and export it again", async ({ pa
 	await page.getByRole("button", { name: "Create bot" }).click();
 	await expect(page.getByRole("button", { name: "Run setup" })).toBeVisible();
 	await expect(page.getByTestId("streaming")).toHaveCount(0);
+});
+test("an imported recipe keeps its skill's good files and says which it left out", async ({ page }) => {
+	test.skip(!REAL, "the fake backend does not check skill files; the real one does");
+	await page.goto("/new");
+	await page.getByRole("tab", { name: "Templates" }).click();
+	await page.getByRole("button", { name: "Import an agent" }).click();
+	await page.getByRole("textbox", { name: "Paste" }).fill(
+		JSON.stringify({
+			profile: { name: "Filer", description: "Fills the weekly form." },
+			memory: [],
+			skills: [
+				{
+					name: "Fill forms",
+					description: "Fills the weekly form",
+					content: "1. Open the form.",
+					files: [
+						{ path: "references/form.md", content: "The form fields." },
+						{ path: "../outside.md", content: "escapes the folder" },
+					],
+				},
+			],
+			routines: [],
+			plugins: [],
+		}),
+	);
+	await page.getByRole("button", { name: "Create bot" }).click();
+	await expect(page.getByText("Some skill files were left out", { exact: true })).toBeVisible();
+	await expect(page.getByRole("status").filter({ hasText: "Some skill files were left out" })).toContainText(
+		/Fill forms: "\.\.\/outside\.md" is not a path inside the skill's folder/,
+	);
 });
 test("model picker lists models from the API only", async ({ page }) => {
 	await page.goto("/bots/reviewer?pane=details");

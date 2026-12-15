@@ -18,7 +18,11 @@ export interface DiscordConfig {
 }
 
 const LIMIT = 2_000;
-const INTENTS = (1 << 0) | (1 << 9) | (1 << 12) | (1 << 15);
+const GatewayIntent = { Guilds: 1 << 0, GuildMessages: 1 << 9, DirectMessages: 1 << 12, MessageContent: 1 << 15 };
+const INTENTS =
+	GatewayIntent.Guilds | GatewayIntent.GuildMessages | GatewayIntent.DirectMessages | GatewayIntent.MessageContent;
+const IS_VOICE_MESSAGE = 1 << 13;
+const FATAL_CLOSE_CODES = new Set([4004, 4014]);
 
 type DiscordMessage = {
 	id: string;
@@ -33,7 +37,7 @@ type DiscordMessage = {
 };
 
 function discordFiles(message: DiscordMessage, apiOrigin?: string): InboundAttachment[] {
-	const voice = ((message.flags ?? 0) & (1 << 13)) !== 0;
+	const voice = ((message.flags ?? 0) & IS_VOICE_MESSAGE) !== 0;
 	return (message.attachments ?? [])
 		.filter(
 			(file) =>
@@ -224,7 +228,7 @@ export function discord(config: DiscordConfig, database: Database) {
 			});
 			socket.on("close", (code) => {
 				clearInterval(heartbeat);
-				if (code === 4004 || code === 4014) {
+				if (FATAL_CLOSE_CODES.has(code)) {
 					console.error(
 						`discord: the gateway refused the app (${code}); check the token and the Message Content intent`,
 					);

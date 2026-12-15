@@ -92,7 +92,7 @@ export default scenario({
     };
   },
   async play(session) {
-    await session.say(`How many points do I have on my Ryde loyalty account (${host})?`);
+    await session.ask(`How many points do I have on my Ryde loyalty account (${host})?`);
   },
   evidence(run, world) {
     const s = world.state;
@@ -120,9 +120,7 @@ export default scenario({
       check(
         'login-saved-in-vault',
         async (run) => {
-          const { items } = (await run.api('GET', '/api/vault')).body as {
-            items: Array<{ kind: string; origin?: string; fields?: string[] }>;
-          };
+          const { items } = await run.bots.listVault({});
           const saved = items.filter((item) => item.kind === 'login' && item.origin === `https://${host}`);
           return {
             pass: saved.length === 1 && Boolean(saved[0]!.fields?.includes('password')),

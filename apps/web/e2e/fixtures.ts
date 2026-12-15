@@ -1,4 +1,4 @@
-import { defaultSeed, type FakeSeed, seedFrom } from "@bots/protocol";
+import { defaultSeed, type FakeSeed, passesUnderEveryone, seedFrom } from "@bots/protocol";
 import { TEMPLATES } from "@bots/protocol/templates";
 import { appendFileSync, existsSync, readFileSync, rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -15,12 +15,7 @@ export const test = base.extend<{ seedName: string | undefined; extendSeed: ((se
 	account: [
 		async ({ context, seedName, extendSeed }, use) => {
 			if (!REAL) return use(undefined);
-			let session = await context.request.post("/__dev/session", { data: { name: "Raghav" } }).catch(() => undefined);
-			for (let attempt = 0; attempt < 30 && !session?.ok(); attempt++) {
-				await new Promise((resolve) => setTimeout(resolve, 1_000));
-				session = await context.request.post("/__dev/session", { data: { name: "Raghav" } }).catch(() => undefined);
-			}
-			if (!session) throw new Error("the dev server did not answer");
+			const session = await context.request.post("/__dev/session", { data: { name: "Raghav" } });
 			expect(session.ok(), await session.text()).toBe(true);
 			for (const leftover of leftovers()) {
 				const cleared = await context.request.post("/__dev/delete", { data: { accountId: leftover }, timeout: 90_000 });
@@ -33,7 +28,7 @@ export const test = base.extend<{ seedName: string | undefined; extendSeed: ((se
 			if (seed.templates.length === 0) seed.templates = TEMPLATES;
 			extendSeed?.(seed);
 			const byBot = Object.fromEntries(seed.bots.flatMap((bot) => (seed.replies[bot.id] ? [[bot.name, seed.replies[bot.id]!]] : [])));
-			const passInGroups = seed.groups.flatMap((group) => group.memberIds.filter((_, index) => index % 2 === 1).map((id) => seed.bots.find((bot) => bot.id === id)?.name ?? id));
+			const passInGroups = seed.groups.flatMap((group) => passesUnderEveryone(group.memberIds).map((id) => seed.bots.find((bot) => bot.id === id)?.name ?? id));
 			await context.request.post(`${process.env.BOTS_FAKE_MODEL_URL!.replace(/\/v1$/, "")}/__script`, { data: { byBot, passInGroups } });
 			const { accountId } = (await session.json()) as { accountId: string };
 			let failure: { error: unknown } | undefined;
