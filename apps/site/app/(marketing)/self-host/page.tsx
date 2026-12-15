@@ -9,7 +9,7 @@ import { PAGES } from "@/seo/pages";
 export const metadata = pageMetadata(PAGES.selfHost);
 
 
-const INSTALL = `curl -fsSL https://raw.githubusercontent.com/KnightCodeAI/bots/main/infra/install.sh | sh -s -- \\
+const INSTALL = `curl -fsSL https://raw.githubusercontent.com/KnightCodeAI/heygofer/main/infra/install.sh | sh -s -- \\
   --origin https://gofer.example.com --owner you@example.com`;
 
 const link = "font-medium text-ink underline decoration-1 underline-offset-[0.2em] hover:decoration-2 focus-visible:outline-[3px] focus-visible:outline-ink";

@@ -38,7 +38,7 @@ you directly either way, so nothing on the model side is marked up.
 
 ## Where to start
 
-- The code: [github.com/KnightCodeAI/bots](https://github.com/KnightCodeAI/bots)
+- The code: [github.com/KnightCodeAI/heygofer](https://github.com/KnightCodeAI/heygofer)
 - Running it yourself: [the self-hosting guide](/docs/self-host)
 - What changed lately: [the changelog](/changelog)
 `,
@@ -57,7 +57,7 @@ You need a server you can reach over SSH, a domain name you can point at it, and
 On the server, run the installer with your own address and email:
 
 \`\`\`sh
-curl -fsSL https://raw.githubusercontent.com/KnightCodeAI/bots/main/infra/install.sh | sh -s -- \\
+curl -fsSL https://raw.githubusercontent.com/KnightCodeAI/heygofer/main/infra/install.sh | sh -s -- \\
   --origin https://gofer.example.com --owner you@example.com
 \`\`\`
 
