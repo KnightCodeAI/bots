@@ -27,8 +27,10 @@ COPY --from=build /repo/packages/db/prisma.config.ts packages/db/prisma.config.t
 COPY --from=build /repo/packages/db/package.json packages/db/package.json
 COPY --from=build /repo/node_modules node_modules
 RUN cd packages/db && node /app/node_modules/prisma/build/index.js --version >/dev/null
+ARG BOTS_VERSION=dev
 ENV NODE_ENV=production \
-	BOTS_DB_DIR=/app/packages/db/
+	BOTS_DB_DIR=/app/packages/db/ \
+	BOTS_VERSION=$BOTS_VERSION
 EXPOSE 8080 8081
 USER node
 CMD ["node", "apps/api/dist/main.js"]

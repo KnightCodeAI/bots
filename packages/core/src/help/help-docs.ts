@@ -1,6 +1,22 @@
 import type { HelpDocs } from "./help-tool.ts";
 
 export const HELP_DOCS: HelpDocs = {
+	account: `# Your account
+
+Settings > General holds your profile, how bots talk to you, the chat
+preferences and your sign-ins.
+
+- Sign-in: a one-time email code, GitHub or Google, or a passkey. Add a
+  passkey to sign in, and confirm spending, with your device.
+- Where you're signed in lists every device; sign one out, or all but this one.
+- Talking style and quick updates set how every bot writes to you; your
+  instructions to a bot still win.
+- Export everything downloads your bots, chats, memory, pages and files as one
+  archive. Import data in the same place brings an export's bots and skills
+  into this account; chats, files and pages stay in the export file.
+- Delete account deletes your bots, their computer and everything they made.
+  It cannot be undone.
+`,
 	api: `# API and agents
 
 Scripts and other agents reach your bots with an
@@ -50,6 +66,9 @@ Model use is billed by your own AI providers. HeyGofer charges for the
 bot's computer time and connected-app calls, from your credit balance. Set a
 monthly spending limit in Settings > Usage & billing; work that would go past
 it stops and tells you. A bot asks you before it buys anything on a website.
+
+A server you run yourself charges nothing unless it is given a Stripe key: there is no plan, no credits and no
+spending limit, and Settings > Usage & billing shows only what your bots used.
 `,
 	channels: `# Chat apps and email
 
@@ -75,8 +94,8 @@ desktop apps.
   of your own, use BlueBubbles instead: give its address and password, and turn
   on its Private API so a bot can react with a tapback.
 - In your direct chat with a bot, reply yes or no to answer the approval it is
-  waiting on; /status, /stop,
-  /pause, /resume, /usage and /memory answer at once. Rooms never answer cards.
+  waiting on; /status, /stop, /pause, /resume, /usage and /memory answer at
+  once. Rooms never answer cards.
 - Mail and messages from other people are outside text: they can steer a bot,
   but never widen what it may do.
 `,
@@ -105,9 +124,12 @@ back when it wakes.
 - Home connection routing sends the computer's web traffic out through your own
   connection, through the desktop app or a Tailscale exit node.
 - In the desktop app, "Let bots use this computer" lets bots run commands on
-  your own PC and, on Windows, see your screen and click, type and press keys
-  on it. The app asks before the first command in each session; typing after a
-  bot has read outside text is checked first.
+  your own computer, see your main screen and click, type and press keys on it
+  (Windows, macOS, and Linux in an X11 session). The app asks before the first
+  command and the first look at the screen in each session; typing after a bot
+  has read outside text is checked first. On a Mac, the app asks you to allow
+  Screen Recording before a bot can see the screen, and Accessibility before it
+  can click and type.
 `,
 	connectors: `# Connected apps
 
@@ -140,6 +162,26 @@ you; each bot chooses which of them it uses, and asks before using a new one.
 - Some apps sign in through a service that holds their tokens; the connect
   screen says so.
 `,
+	desktop: `# The desktop app
+
+The desktop app is the web app in its own window, plus what only your own
+computer can do. Download it for Windows, macOS or Linux from the latest
+release at github.com/KnightCodeAI/heygofer/releases.
+
+- Let bots use this computer (Settings > Computer): bots run commands on your
+  computer, see your main screen and click, type and press keys on it
+  (Windows, macOS, and Linux in an X11 session). Commands run with your full
+  access; there is no sandbox. The app asks before the first command and the
+  first look at the screen in each session.
+- Apps bots stay out of: bots stop before acting in these and ask you to do
+  that step. Terminals, system settings, password managers and the app itself
+  are always on the list.
+- Local models on this computer (Settings > AI providers), which bots reach
+  while the app is open.
+- Home connection routing sends a bot computer's web traffic out through your
+  own connection, through the app or a Tailscale exit node.
+- Subscription sign-ins that open only on your own computer.
+`,
 	"getting-started": `# Getting started
 
 A bot is an assistant with its own chat, memory, files and computer. Create one
@@ -147,7 +189,7 @@ from the sidebar's New bot button, start from blank or a template, and give it a
 name and instructions.
 
 - Your bots run on your own AI provider accounts. Connect them in Settings >
-  General.
+  AI providers.
 - Talk to a bot in its chat. It keeps working when you close the app; you get a
   notification when it needs you.
 - Connect apps (mail, calendar, code, files) from Connect apps so a bot can use
@@ -176,12 +218,18 @@ or choose Add Member and search for another bot. Changes save immediately.
 Groups need 2 to 10 bots. If you remove the lead, the first remaining member
 becomes the lead.
 `,
-	recordings: `# Recordings
+	import: `# Bringing an assistant over
 
-Send a bot a recording (audio or video, up to 25 MB) and ask for the notes: it
-transcribes it with your own AI provider (an OpenAI or Groq key, or an
-audio-reading model through OpenRouter) and writes a summary, the decisions and
-who does what.
+New bot > Templates > Import an agent makes a bot from an assistant you already use.
+
+- Copy prompt, send it to the assistant you are leaving, and paste its answer:
+  its instructions, what it remembers about you, its routines and skills.
+- Coming from OpenClaw or Hermes: choose its folder, or a zip of it. It is read
+  on your device.
+- A recipe or a team file (or a team's link) makes the bots it describes.
+- Pick what to bring before the bot is made. Apps that are not in the catalog
+  yet are named, so you can add them yourself.
+- To bring memory into a bot you already have, use Import in its Library.
 `,
 	memory: `# Memory
 
@@ -200,6 +248,30 @@ before answering. Notes older than a day show their age.
   history.
 - To bring memory from another assistant, use Import in the Library and paste
   its answer.
+`,
+	models: `# AI providers and models
+
+Bots run on the AI provider accounts you connect in Settings > AI providers.
+The provider bills you directly; nothing is added to model costs. A connection
+belongs to your account, so all your bots use it, and disconnecting it stops
+them all at once.
+
+- Subscription sign-ins use a plan you already have, such as Claude or
+  ChatGPT, and are kept fresh for you. Some open only in the desktop app.
+- API keys bill per use on the provider's own account. Keys are kept in your
+  vault and never shown again.
+- The first provider you connect sets the model for new bots (Settings >
+  General). Each bot can have its own model and thinking effort in its
+  settings, or beside Send when "Model in the message box" is on.
+- Local models: a server on your own computer (Ollama, LM Studio, llama.cpp or
+  vLLM), reached through the desktop app, which has to be open there. Choose
+  which of its models bots may use; pick ones that support tool calling.
+- Backup models: when a bot's model does not answer, it carries on with the
+  first backup that does, and the chat says so. Without one, a failed model
+  stops the bot until you step in.
+- Model for using the computer: while a bot works its computer's screen, it
+  runs on this model (one that reads screenshots well), then goes back to its
+  own.
 `,
 	nudges: `# Nudges
 
@@ -239,6 +311,13 @@ files, widgets and buttons.
 - A button runs a routine, or an app action after your approval.
 - Pages keep their versions; you can edit any page, and a bot edits only the
   pages it made.
+`,
+	recordings: `# Recordings
+
+Send a bot a recording (audio or video, up to 25 MB) and ask for the notes: it
+transcribes it with your own AI provider (an OpenAI or Groq key, or an
+audio-reading model through OpenRouter) and writes a summary, the decisions and
+who does what.
 `,
 	routines: `# Routines
 
@@ -285,5 +364,37 @@ description sits in the bot's prompt until it is used.
 - Add skills from GitHub (a repository or a folder in one) or Upload a folder or
   .zip with SKILL.md: their files come with them. Hidden and secret-looking files
   are left out, and nothing runs until a bot runs it on its computer.
+`,
+	vault: `# Vault
+
+The vault keeps the secrets your bots use, in Settings > Vault. A bot never
+sees a stored value, and a value is never shown again after you save it.
+Nothing is saved until you add it or a bot asks you for one.
+
+- API key: sent only to its site, as a bearer token, a named header or basic
+  auth. The bot calls the site and the key is added on the way out.
+- Login: a username, a password and any other fields, filled only into pages
+  on that site's origin. Add a field named "one-time code" with the site's
+  authenticator key and the bot fills two-step codes too.
+- Variable: put into a bot's own shell on its computer, where its commands can
+  read it. Use it only for tools that need an environment variable.
+- When a bot needs a credential, it asks with a card: what you type there goes
+  straight to the vault, not into the chat.
+- Text from outside (mail, web pages, other people) can never make a bot send
+  a secret somewhere else.
+`,
+	voice: `# Voice
+
+- Dictation: the microphone in the message box turns what you say into text.
+- Calls: with the message box empty, the wave button starts a call with the
+  bot. It listens, answers out loud and shows what it says. A bot's Advanced
+  tab chooses Take turns, or Live (OpenAI), which talks back as you speak and
+  uses your own OpenAI key.
+- Settings > Voice sets the voice, speed and language for all bots; a bot can
+  pick its own voice in its Advanced tab. Your computer's own voice needs no
+  key; add an OpenAI, ElevenLabs, Deepgram or Cartesia key there to use their
+  voices. Each key is checked with the service before it is kept.
+- Recordings you send are transcribed with your own AI provider (see
+  Recordings).
 `,
 };

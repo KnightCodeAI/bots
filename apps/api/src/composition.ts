@@ -38,6 +38,7 @@ export interface ApiComposition {
 	fanout: Fanout;
 	jobs: JobAdder;
 	expectedMigrations: string[];
+	version?: string;
 	sessionSecret: string;
 	appOrigin: string;
 	desktopOrigin: string;
@@ -81,6 +82,7 @@ export async function composeApi(env: Readonly<Record<string, string | undefined
 		fanout,
 		jobs,
 		expectedMigrations: migrationFolders(databasePackageDir(env)),
+		...(env.BOTS_VERSION?.trim() ? { version: env.BOTS_VERSION.trim() } : {}),
 		sessionSecret,
 		appOrigin,
 		desktopOrigin: env.DESKTOP_ORIGIN?.trim() || "app://desktop",

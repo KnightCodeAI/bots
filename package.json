@@ -17,6 +17,8 @@
     "check:markdown": "node --experimental-strip-types --no-warnings scripts/checks/markdown-files.ts",
     "check:skills": "node --experimental-strip-types scripts/sync-agent-skills.ts --check",
     "sync:skills": "node --experimental-strip-types scripts/sync-agent-skills.ts",
+    "check:help": "node --experimental-strip-types scripts/sync-help-docs.ts --check",
+    "sync:help": "node --experimental-strip-types scripts/sync-help-docs.ts",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx}\"",
     "test": "bun run --sequential --filter './apps/*' --filter './packages/*' --if-present --no-exit-on-error test",

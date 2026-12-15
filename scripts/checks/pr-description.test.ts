@@ -46,7 +46,7 @@ test("a screen change needs an uploaded video, and a local path does not count",
 	);
 	assert.deepEqual(
 		checkDescription(
-			body(output, "[journey](https://github.com/KnightCodeAI/bots/releases/download/evidence/pr-journey.webm)"),
+			body(output, "[journey](https://github.com/KnightCodeAI/heygofer/releases/download/evidence/pr-journey.webm)"),
 			changed,
 		),
 		[],
