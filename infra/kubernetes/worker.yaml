@@ -1,0 +1,27 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  labels: { app.kubernetes.io/name: heygofer, app.kubernetes.io/component: worker }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: heygofer, app.kubernetes.io/component: worker }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: heygofer, app.kubernetes.io/component: worker }
+    spec:
+      terminationGracePeriodSeconds: 60
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: worker
+          image: ghcr.io/knightcodeai/bots
+          command: ["node", "apps/worker/dist/main.js"]
+          envFrom: [{ configMapRef: { name: heygofer-settings } }, { secretRef: { name: heygofer-secrets } }]
+          env: [{ name: WORKER_HEALTH_PORT, value: "8081" }]
+          ports: [{ name: health, containerPort: 8081 }]
+          livenessProbe: { httpGet: { path: /healthz, port: health }, initialDelaySeconds: 30, periodSeconds: 20, failureThreshold: 6 }
+          resources: { requests: { cpu: 250m, memory: 512Mi }, limits: { memory: 1Gi } }
+          securityContext: { readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]

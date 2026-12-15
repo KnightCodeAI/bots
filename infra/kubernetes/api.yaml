@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  labels: { app.kubernetes.io/name: heygofer, app.kubernetes.io/component: api }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app.kubernetes.io/name: heygofer, app.kubernetes.io/component: api }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: heygofer, app.kubernetes.io/component: api }
+    spec:
+      terminationGracePeriodSeconds: 60
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, seccompProfile: { type: RuntimeDefault } }
+      initContainers:
+        - name: migrate
+          image: ghcr.io/knightcodeai/bots
+          command: ["node", "infra/dist/migrate.js"]
+          envFrom: [{ configMapRef: { name: heygofer-settings } }, { secretRef: { name: heygofer-secrets } }]
+          securityContext: { readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      containers:
+        - name: api
+          image: ghcr.io/knightcodeai/bots
+          command: ["node", "apps/api/dist/main.js"]
+          envFrom: [{ configMapRef: { name: heygofer-settings } }, { secretRef: { name: heygofer-secrets } }]
+          env:
+            - { name: PORT, value: "8080" }
+            - { name: BOTS_WEB_ROOT, value: /app/apps/web/dist }
+          ports: [{ name: http, containerPort: 8080 }]
+          readinessProbe: { httpGet: { path: /readyz, port: http }, periodSeconds: 10 }
+          livenessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 20, failureThreshold: 6 }
+          resources: { requests: { cpu: 250m, memory: 512Mi }, limits: { memory: 1Gi } }
+          securityContext: { readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+spec:
+  selector: { app.kubernetes.io/name: heygofer, app.kubernetes.io/component: api }
+  ports: [{ name: http, port: 80, targetPort: http }]
