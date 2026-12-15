@@ -15,8 +15,8 @@ describe("healthz", () => {
 	});
 
 	it("names the release it runs", async () => {
-		const app = createApp({ pool: { query: () => Promise.reject(new Error("unused")) }, expectedMigrations: [], version: "v1.0.0" });
-		expect(await (await app.request("/healthz")).json()).toEqual({ ok: true, version: "v1.0.0" });
+		const app = createApp({ pool: { query: () => Promise.reject(new Error("unused")) }, expectedMigrations: [], version: "v0.1.0" });
+		expect(await (await app.request("/healthz")).json()).toEqual({ ok: true, version: "v0.1.0" });
 	});
 
 	it("answers 404 with the API's error shape for anything else", async () => {

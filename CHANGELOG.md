@@ -6,7 +6,7 @@ What each release changed, for the people who run it. Releases are tagged `v<ver
 
 ## [Unreleased]
 
-The first release, 1.0.0.
+The first release, 0.1.0.
 
 ### Added
 

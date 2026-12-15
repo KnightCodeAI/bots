@@ -1,6 +1,6 @@
 name: images
 
-# Every merge to main publishes `<commit>` and `edge`. A release tag (v1.0.0) publishes `v1.0.0` and `latest`, the
+# Every merge to main publishes `<commit>` and `edge`. A release tag (v0.1.0) publishes `v0.1.0` and `latest`, the
 # tag installs and the Railway template follow; infra/README.md says how to pin one.
 on:
   push:
