@@ -301,8 +301,10 @@ export async function deliverReplies(database: Database, config: BotChannelsConf
 				record?.status === "unanswered" &&
 				MODEL_FAILURES.has(record.reason) &&
 				row.link.channel !== "email" &&
-				row.link.mode !== "listen"
+				row.link.mode !== "listen" &&
+				!delivered.has(`${row.link.channel}:${row.link.externalChat}:failed`)
 			) {
+				delivered.add(`${row.link.channel}:${row.link.externalChat}:failed`);
 				const name = await database.account(
 					accountId,
 					async (sql) => (await new SettingsStore(sql, accountId, botId).read()).name,
