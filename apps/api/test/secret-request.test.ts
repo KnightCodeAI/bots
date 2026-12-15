@@ -1,6 +1,6 @@
 import { createServer, type Server } from "node:http";
-import { testServerUrl } from "@bots/db/testing";
-import type { Approval, InboxItem, VaultItem } from "@bots/protocol";
+import { testServerUrl } from "@heygofer/db/testing";
+import type { Approval, InboxItem, VaultItem } from "@heygofer/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, type Browser, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";
 import type { Reply } from "./support/fake-model-server.ts";

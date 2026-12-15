@@ -12,13 +12,13 @@ import {
 	gateContext,
 	rearmBot,
 	runNudges,
-} from "@bots/adapters";
-import type { JobHandlers } from "@bots/adapters/providers/jobs/graphile";
-import { getAction } from "@bots/core/actions";
-import { deliverAction } from "@bots/core/approvals";
-import { type AccountConnectors, indexPlugins, REVOKE_RETRY_MS } from "@bots/core/connectors";
-import { isDeleted } from "@bots/core/auth";
-import { jobKeys } from "@bots/ports";
+} from "@heygofer/adapters";
+import type { JobHandlers } from "@heygofer/adapters/providers/jobs/graphile";
+import { getAction } from "@heygofer/core/actions";
+import { deliverAction } from "@heygofer/core/approvals";
+import { type AccountConnectors, indexPlugins, REVOKE_RETRY_MS } from "@heygofer/core/connectors";
+import { isDeleted } from "@heygofer/core/auth";
+import { jobKeys } from "@heygofer/ports";
 
 export const CRONTAB = "17 4 * * * plugin-index";
 

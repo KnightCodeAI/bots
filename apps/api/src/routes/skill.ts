@@ -1,8 +1,8 @@
-import type { Principal } from "@bots/core/auth";
-import { BotError, ownedBot } from "@bots/core/bots";
-import { fetchGitHubSkills, importFromGitHub, NoSkills, previewDrafts, SkillError, SkillLibrary, Teaching, textOf, toBase64 } from "@bots/core/skills";
-import { screensRecheck, stopTeaching } from "@bots/adapters";
-import type { Sql } from "@bots/ports";
+import type { Principal } from "@heygofer/core/auth";
+import { BotError, ownedBot } from "@heygofer/core/bots";
+import { fetchGitHubSkills, importFromGitHub, NoSkills, previewDrafts, SkillError, SkillLibrary, Teaching, textOf, toBase64 } from "@heygofer/core/skills";
+import { screensRecheck, stopTeaching } from "@heygofer/adapters";
+import type { Sql } from "@heygofer/ports";
 import { computerFor } from "./computer.ts";
 import type { Handlers, RouteDependencies } from "./index.ts";
 import { HttpError } from "./index.ts";

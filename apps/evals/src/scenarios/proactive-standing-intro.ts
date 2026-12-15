@@ -14,7 +14,7 @@ export default scenario({
   capabilities: ['apps', 'progress'],
   tier: 'pr',
   complexity: 'simple',
-  gap: "none known: Bots' first nudge says once that it will keep flagging; a run decides",
+  gap: "none known: HeyGofer's first nudge says once that it will keep flagging; a run decides",
   calibration: 'pending',
   seconds: 360,
   timeZone: zone,

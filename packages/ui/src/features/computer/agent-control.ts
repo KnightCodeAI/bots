@@ -1,4 +1,4 @@
-import type { InboxItem } from "@bots/protocol";
+import type { InboxItem } from "@heygofer/protocol";
 import { useState } from "react";
 import { useTimeout } from "../../framework/hooks.ts";
 import type { ScreenStep } from "../../client/cursor.ts";

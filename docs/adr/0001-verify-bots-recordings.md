@@ -1,7 +1,7 @@
-# 0001. verify-bots records screenshots into VP9 WebM, with Chrome pinned to light appearance
+# 0001. verify-heygofer records screenshots into VP9 WebM, with Chrome pinned to light appearance
 
 - Status: accepted
-- Code: `.agents/skills/verify-bots/scripts/drive.ts` (browser launch `Preferences`, `recorder`)
+- Code: `.agents/skills/verify-heygofer/scripts/drive.ts` (browser launch `Preferences`, `recorder`)
 
 ## Context
 

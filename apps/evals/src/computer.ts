@@ -4,8 +4,8 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { promisify } from "node:util";
-import { DockerComputerProvider } from "@bots/adapters/providers/computer/docker";
-import type { ComputerProvider } from "@bots/core/computers";
+import { DockerComputerProvider } from "@heygofer/adapters/providers/computer/docker";
+import type { ComputerProvider } from "@heygofer/core/computers";
 import { connectComputerLink, LocalComputerPolicy } from "../../desktop/src/main/computer-link.ts";
 import { repository } from "./stack.ts";
 

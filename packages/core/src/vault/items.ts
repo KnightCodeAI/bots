@@ -1,5 +1,5 @@
-import type { VaultItem } from "@bots/protocol";
-import type { Sql } from "@bots/ports";
+import type { VaultItem } from "@heygofer/protocol";
+import type { Sql } from "@heygofer/ports";
 import { recordSecurityEvent } from "../account/audit.ts";
 import { open, seal } from "./envelope.ts";
 import { accountDataKey } from "./keys.ts";

@@ -1,4 +1,4 @@
-import { originMatches } from "@bots/core/computers";
+import { originMatches } from "@heygofer/core/computers";
 import { describe, expect, it } from "vitest";
 import { loginSite } from "../src/providers/public-suffix/tldts/index.ts";
 

@@ -3,8 +3,8 @@ import path from "node:path";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { type FakeSeed, PAGE_CSP, pageDocument, parse, ProtocolError, type Route, ROUTES, type RouteName, type RouteRequest } from "@bots/protocol";
-import { deleteAccountRows, markDeleted, revokeIntegrations } from "@bots/core/account";
+import { type FakeSeed, PAGE_CSP, pageDocument, parse, ProtocolError, type Route, ROUTES, type RouteName, type RouteRequest } from "@heygofer/protocol";
+import { deleteAccountRows, markDeleted, revokeIntegrations } from "@heygofer/core/account";
 import {
 	addInboxItem,
 	beginPasskey,
@@ -12,16 +12,16 @@ import {
 	nudgeAppEvent,
 	publicOnlyFetch,
 	revokeBilling,
-} from "@bots/adapters";
-import { stripeBillingFor } from "@bots/adapters/providers/payment-wallet/stripe";
-import { applyBilling, billingChanges, type StripeEvent, verifyStripeSignature } from "@bots/core/billing";
-import { BotError } from "@bots/core/bots";
-import { isDeleted } from "@bots/core/auth";
-import { isSandboxRequest, panelKey, panelResponse, readPanelToken } from "@bots/core/connectors";
-import type { Database, IntegrationProvider, ObjectStorage } from "@bots/ports";
-import { guardedFetch } from "@bots/core/web";
-import { deleteAccountObjects, getFile } from "@bots/core/files";
-import { pageMarkdown, sharedPage } from "@bots/core/pages";
+} from "@heygofer/adapters";
+import { stripeBillingFor } from "@heygofer/adapters/providers/payment-wallet/stripe";
+import { applyBilling, billingChanges, type StripeEvent, verifyStripeSignature } from "@heygofer/core/billing";
+import { BotError } from "@heygofer/core/bots";
+import { isDeleted } from "@heygofer/core/auth";
+import { isSandboxRequest, panelKey, panelResponse, readPanelToken } from "@heygofer/core/connectors";
+import type { Database, IntegrationProvider, ObjectStorage } from "@heygofer/ports";
+import { guardedFetch } from "@heygofer/core/web";
+import { deleteAccountObjects, getFile } from "@heygofer/core/files";
+import { pageMarkdown, sharedPage } from "@heygofer/core/pages";
 import {
 	CLEAR_SESSION_COOKIE,
 	sha256,
@@ -45,7 +45,7 @@ import {
 	TooManyCodes,
 	verifyEmailCode,
 	verifyTicket,
-} from "@bots/core/auth";
+} from "@heygofer/core/auth";
 import {
 	type ChannelRouting,
 	type ChatAppMessage,
@@ -63,7 +63,7 @@ import {
 	telegramMessages,
 	verifySlack,
 	verifyInboundMail,
-} from "@bots/core/channels";
+} from "@heygofer/core/channels";
 import {
 	appDelivery,
 	asOutsideText,
@@ -79,9 +79,9 @@ import {
 	type TriggerEvent,
 	webhookEvent,
 	webhookSkip,
-} from "@bots/core/routines";
-import type { AccountConnectors } from "@bots/core/connectors";
-import { migrationsAtHead } from "@bots/db";
+} from "@heygofer/core/routines";
+import type { AccountConnectors } from "@heygofer/core/connectors";
+import { migrationsAtHead } from "@heygofer/db";
 import type pg from "pg";
 import { mountPublicApi } from "./public-api.ts";
 import { sharedTeam } from "./team-links.ts";
@@ -292,7 +292,7 @@ function mountAuth(app: Hono, routes: Routes): void {
 				Date.now() + 5 * 60_000,
 			]),
 		);
-		return new Response(null, { status: 302, headers: { location: `knightcode-bots://signin?code=${code}&state=${state}` } });
+		return new Response(null, { status: 302, headers: { location: `heygofer://signin?code=${code}&state=${state}` } });
 	});
 	app.post("/auth/desktop/exchange", async (c) => {
 		const { code, state } = (await c.req.json().catch(() => ({}))) as { code?: unknown; state?: unknown };
@@ -585,7 +585,7 @@ async function serverSignedIn(c: Context, routes: Routes): Promise<Response> {
 	const principal = await readSession(routes.database, credentials(c));
 	const back = (appId: string | undefined, problem?: string) =>
 		c.redirect(`${routes.appOrigin}/connectors${appId ? `/${encodeURIComponent(appId)}` : ""}${problem ? `?problem=${encodeURIComponent(problem)}` : ""}`, 302);
-	if (!principal) return back(undefined, "Sign in to KnightCode Bots, then connect the app again.");
+	if (!principal) return back(undefined, "Sign in to HeyGofer, then connect the app again.");
 	const state = c.req.query("state");
 	const code = c.req.query("code");
 	if (!state || !code) return back(undefined, c.req.query("error_description") ?? c.req.query("error") ?? "The sign-in was cancelled.");

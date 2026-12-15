@@ -1,4 +1,4 @@
-import type { Database, Sql } from "@bots/ports";
+import type { Database, Sql } from "@heygofer/ports";
 import { markOnboarding } from "../account/account.ts";
 import { sha256 } from "../auth/util.ts";
 import type { ChannelId, InboundMessage } from "./contract.ts";
@@ -20,11 +20,10 @@ export const isChatApp = (channel: string): channel is ChatAppId => channel in C
 
 export const CHAT_APP_HOW: Record<ChatAppId, string> = {
 	discord:
-		"Send it in a direct message to the KnightCode Bots app on Discord, or mention the app with it in a server channel.",
-	whatsapp: "Send it on WhatsApp to the KnightCode Bots number.",
-	teams:
-		"Send it to the KnightCode Bots app in Microsoft Teams, or mention the app with it in a team channel or group chat.",
-	googlechat: "Send it to the KnightCode Bots app in Google Chat, or mention the app with it in a space.",
+		"Send it in a direct message to the HeyGofer app on Discord, or mention the app with it in a server channel.",
+	whatsapp: "Send it on WhatsApp to the HeyGofer number.",
+	teams: "Send it to the HeyGofer app in Microsoft Teams, or mention the app with it in a team channel or group chat.",
+	googlechat: "Send it to the HeyGofer app in Google Chat, or mention the app with it in a space.",
 	imessage:
 		"Send it by iMessage to your line: the number Photon gave you, or the Apple ID your Mac's BlueBubbles server is signed in with.",
 };
@@ -67,7 +66,7 @@ export async function chatAppMessages(
 			const link = await routeChat(database, routing.judge, stored, message.text);
 			if (!link) {
 				await routing
-					.notice(message.channel, message.externalChat, "Make a bot in KnightCode Bots first.")
+					.notice(message.channel, message.externalChat, "Make a bot in HeyGofer first.")
 					.catch((error: unknown) => console.error(`${message.channel}: notice`, error));
 				continue;
 			}
@@ -89,7 +88,7 @@ export async function chatAppMessages(
 			.notice(
 				message.channel,
 				message.externalChat,
-				!linked ? `Send the link code shown in KnightCode Bots, Settings, Chat apps.` : linkedText(linked),
+				!linked ? `Send the link code shown in HeyGofer, Settings, Chat apps.` : linkedText(linked),
 			)
 			.catch((error: unknown) => console.error(`${message.channel}: notice`, error));
 	}

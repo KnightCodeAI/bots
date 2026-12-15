@@ -1,5 +1,5 @@
-import { type Page, type PageBlock, PageSchema, type PageSummary, parse, ProtocolError } from "@bots/protocol";
-import type { Sql } from "@bots/ports";
+import { type Page, type PageBlock, PageSchema, type PageSummary, parse, ProtocolError } from "@heygofer/protocol";
+import type { Sql } from "@heygofer/ports";
 import { randomToken } from "../auth/util.ts";
 
 export const PAGE_TOOL_DESCRIPTION = `Create or replace a page the owner opens from the chat and the Pages library (a document, report, tracker or dashboard). Use it whenever they ask for a page or anything they will look at again; never paste a page into chat.

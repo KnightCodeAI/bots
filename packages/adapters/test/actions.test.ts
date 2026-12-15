@@ -1,4 +1,10 @@
-import { type ActionIntent, getAction, recordAction, type WriteAdapter, deliverWithRetries } from "@bots/core/actions";
+import {
+	type ActionIntent,
+	getAction,
+	recordAction,
+	type WriteAdapter,
+	deliverWithRetries,
+} from "@heygofer/core/actions";
 import {
 	answerApproval,
 	consumeApproval,
@@ -17,12 +23,12 @@ import {
 	pendingApprovalFor,
 	type ReviewContext,
 	updateApprovalSettings,
-} from "@bots/core/approvals";
-import { noteBotSaid, noteOwnerRequest, noteRoutineRequest, ownerWords, SettingsStore } from "@bots/core/bots";
-import type { Grant, Rule } from "@bots/protocol";
-import type { Database, Sql } from "@bots/ports";
-import { scopedDatabase } from "@bots/db";
-import { createTestDatabase, type TestDatabase, testServerUrl } from "@bots/db/testing";
+} from "@heygofer/core/approvals";
+import { noteBotSaid, noteOwnerRequest, noteRoutineRequest, ownerWords, SettingsStore } from "@heygofer/core/bots";
+import type { Grant, Rule } from "@heygofer/protocol";
+import type { Database, Sql } from "@heygofer/ports";
+import { scopedDatabase } from "@heygofer/db";
+import { createTestDatabase, type TestDatabase, testServerUrl } from "@heygofer/db/testing";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 

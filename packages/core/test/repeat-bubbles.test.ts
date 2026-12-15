@@ -1,4 +1,4 @@
-import type { Entry } from "@bots/protocol";
+import type { Entry } from "@heygofer/protocol";
 import { describe, expect, it } from "vitest";
 import { withoutRepeatedLines } from "../src/threads/repeat-bubbles.ts";
 

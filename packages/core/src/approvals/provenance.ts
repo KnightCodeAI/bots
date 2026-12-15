@@ -1,4 +1,4 @@
-import type { Sql } from "@bots/ports";
+import type { Sql } from "@heygofer/ports";
 
 export type OutsideSource = "email" | "webhook" | "channel" | "web" | "bot";
 

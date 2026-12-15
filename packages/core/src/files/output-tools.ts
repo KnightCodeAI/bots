@@ -1,5 +1,5 @@
 import type { ImageApi, ImageModel as AnyImageModel, Models } from "@knightcode/ai";
-import type { FileRef } from "@bots/protocol";
+import type { FileRef } from "@heygofer/protocol";
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import { arr, obj, opt, str } from "@knightcode/schema";
 import { type FileStore, putFile } from "./files.ts";

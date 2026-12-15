@@ -11,9 +11,9 @@ import {
 	transcribeFile,
 	wakeBot,
 	wakeRun,
-} from "@bots/adapters";
-import type { Principal } from "@bots/core/auth";
-import { capName, capResets, reachedCap } from "@bots/core/billing";
+} from "@heygofer/adapters";
+import type { Principal } from "@heygofer/core/auth";
+import { capName, capResets, reachedCap } from "@heygofer/core/billing";
 import {
 	accountModels,
 	botModel,
@@ -23,14 +23,14 @@ import {
 	ownedBot,
 	pausedText,
 	SettingsStore,
-} from "@bots/core/bots";
-import { type FileStore, withAttachedFiles } from "@bots/core/files";
-import { accountCredentials } from "@bots/core/vault";
-import { addHostEntry, hostEntry, viewOfFrames, withReplyContext } from "@bots/core/threads";
-import { framesSince } from "@bots/db";
-import type { Database } from "@bots/ports";
-import type { Bot, ClientFrame, RoutineRunEntry } from "@bots/protocol";
-import { RoutineStore } from "@bots/core/routines";
+} from "@heygofer/core/bots";
+import { type FileStore, withAttachedFiles } from "@heygofer/core/files";
+import { accountCredentials } from "@heygofer/core/vault";
+import { addHostEntry, hostEntry, viewOfFrames, withReplyContext } from "@heygofer/core/threads";
+import { framesSince } from "@heygofer/db";
+import type { Database } from "@heygofer/ports";
+import type { Bot, ClientFrame, RoutineRunEntry } from "@heygofer/protocol";
+import { RoutineStore } from "@heygofer/core/routines";
 import type pg from "pg";
 
 export interface BotWork {

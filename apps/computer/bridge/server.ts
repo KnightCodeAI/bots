@@ -33,7 +33,7 @@ const EXCLUDES = [
 function prepare(): void {
 	writeFileSync("/etc/netguard.conf", netguardConfig());
 	const hosts = readFileSync("/etc/hosts", "utf8");
-	if (!hosts.includes("# knightcode-bots blocklist")) appendFileSync("/etc/hosts", `\n# knightcode-bots blocklist\n${hostsBlock()}`);
+	if (!hosts.includes("# heygofer blocklist")) appendFileSync("/etc/hosts", `\n# heygofer blocklist\n${hostsBlock()}`);
 	mkdirSync("/home/shared", { recursive: true });
 }
 

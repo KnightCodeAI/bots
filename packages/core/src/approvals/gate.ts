@@ -1,6 +1,6 @@
 import type { Models } from "@knightcode/ai";
-import type { Approval, ApprovalSettings, ApprovalWhy, Grant, ModelRef } from "@bots/protocol";
-import type { Database, Sql } from "@bots/ports";
+import type { Approval, ApprovalSettings, ApprovalWhy, Grant, ModelRef } from "@heygofer/protocol";
+import type { Database, Sql } from "@heygofer/ports";
 import {
 	type ActionIntent,
 	type ActionState,

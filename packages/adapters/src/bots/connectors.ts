@@ -1,7 +1,14 @@
 import type { ToolRegistration } from "@knightcode/durable";
-import type { WriteAdapter } from "@bots/core/actions";
-import { approvalSettings, type Explained, explainAction, gate, markOutside, ruleMatches } from "@bots/core/approvals";
-import { type BotSettings, SettingsStore } from "@bots/core/bots";
+import type { WriteAdapter } from "@heygofer/core/actions";
+import {
+	approvalSettings,
+	type Explained,
+	explainAction,
+	gate,
+	markOutside,
+	ruleMatches,
+} from "@heygofer/core/approvals";
+import { type BotSettings, SettingsStore } from "@heygofer/core/bots";
 import {
 	AccountConnectors,
 	ADD_SERVER_ACTION,
@@ -20,13 +27,13 @@ import {
 	shownResult,
 	toolName,
 	useAppTool,
-} from "@bots/core/connectors";
-import { getFile } from "@bots/core/files";
-import { learnWritingStyle, sentEmailsFrom, WRITING_STYLE_NOTE } from "@bots/core/memory";
-import { readDoc, updateDoc } from "@bots/core/account";
-import { addCard, cardAnswerNote } from "@bots/core/threads";
-import { accountCredentials } from "@bots/core/vault";
-import { publish, topics } from "@bots/db";
+} from "@heygofer/core/connectors";
+import { getFile } from "@heygofer/core/files";
+import { learnWritingStyle, sentEmailsFrom, WRITING_STYLE_NOTE } from "@heygofer/core/memory";
+import { readDoc, updateDoc } from "@heygofer/core/account";
+import { addCard, cardAnswerNote } from "@heygofer/core/threads";
+import { accountCredentials } from "@heygofer/core/vault";
+import { publish, topics } from "@heygofer/db";
 import type pg from "pg";
 import { type BotActionsConfig, cardsChanged, gateContext, RUN_KEY } from "./actions.ts";
 import { accountHelper, type BotMemoryConfig, emptyShared, SHARED_MEMORY, type SharedMemory } from "./memory.ts";

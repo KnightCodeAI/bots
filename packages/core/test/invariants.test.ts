@@ -1,4 +1,4 @@
-import type { CapState, Grant } from "@bots/protocol";
+import type { CapState, Grant } from "@heygofer/protocol";
 import { describe, expect, it } from "vitest";
 import type { ActionIntent } from "../src/actions/actions.ts";
 import { withinGrant } from "../src/approvals/grants.ts";

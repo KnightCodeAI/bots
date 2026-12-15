@@ -1,4 +1,4 @@
-import { asSystem } from "@bots/db";
+import { asSystem } from "@heygofer/db";
 import type pg from "pg";
 import type { BotRunner } from "./runner.ts";
 

@@ -1,4 +1,4 @@
-import type { Bot, SavedSteps } from "@bots/protocol";
+import type { Bot, SavedSteps } from "@heygofer/protocol";
 import { useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Play, Trash2 } from "../../primitives/icons/index.ts";
 import { formatStamp } from "../../framework/time.ts";

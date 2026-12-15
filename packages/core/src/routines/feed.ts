@@ -1,5 +1,5 @@
-import type { Routine } from "@bots/protocol";
-import type { Sql } from "@bots/ports";
+import type { Routine } from "@heygofer/protocol";
+import type { Sql } from "@heygofer/ports";
 import { randomToken, sha256 } from "../auth/util.ts";
 import { routineCalendar } from "./store.ts";
 
@@ -88,10 +88,10 @@ export function routineFeed(input: {
 	const lines = [
 		"BEGIN:VCALENDAR",
 		"VERSION:2.0",
-		"PRODID:-//KnightCode//Bots routines//EN",
+		"PRODID:-//HeyGofer//Routines//EN",
 		"CALSCALE:GREGORIAN",
 		"METHOD:PUBLISH",
-		"X-WR-CALNAME:Bots routines",
+		"X-WR-CALNAME:HeyGofer routines",
 		"REFRESH-INTERVAL;VALUE=DURATION:PT1H",
 		"X-PUBLISHED-TTL:PT1H",
 	];

@@ -1,7 +1,7 @@
-import { memoryTools, NotesStore, sharedText } from "@bots/core/memory";
-import { scopedDatabase } from "@bots/db";
-import { testServerUrl } from "@bots/db/testing";
-import type { Note, OpenWorkItem } from "@bots/protocol";
+import { memoryTools, NotesStore, sharedText } from "@heygofer/core/memory";
+import { scopedDatabase } from "@heygofer/db";
+import { testServerUrl } from "@heygofer/db/testing";
+import type { Note, OpenWorkItem } from "@heygofer/protocol";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";

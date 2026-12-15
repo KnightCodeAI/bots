@@ -1,7 +1,7 @@
-import type { RunningBot } from "@bots/adapters";
+import type { RunningBot } from "@heygofer/adapters";
 import type { AssistantMessage, ToolResultMessage } from "@knightcode/ai";
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
-import { type AnswerCard, type ApiClient, type Entry, type FileRef, parseAnswerCard, type Run as BotRun } from "@bots/protocol";
+import { type AnswerCard, type ApiClient, type Entry, type FileRef, parseAnswerCard, type Run as BotRun } from "@heygofer/protocol";
 import { AssistantEntry, CompactionEntry, type EntryId, ToolResultEntry, UserEntry } from "@knightcode/durable";
 import type { EditToolInput, WriteToolInput } from "@knightcode/durable/tools";
 import type { Interaction, Session } from "./session.ts";

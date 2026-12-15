@@ -25,7 +25,7 @@ sw.addEventListener("push", (event) => {
 		}
 	} catch {}
 	event.waitUntil(
-		sw.registration.showNotification(payload.title ?? "KnightCode Bots", {
+		sw.registration.showNotification(payload.title ?? "HeyGofer", {
 			body: payload.body,
 			tag: payload.tag,
 			icon: "/icon-192.png",

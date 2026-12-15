@@ -2,7 +2,7 @@
 
 The desktop app is the web app in its own window, plus what only your own
 computer can do. Download it for Windows, macOS or Linux from the latest
-release at github.com/KnightCodeAI/bots/releases.
+release at github.com/KnightCodeAI/heygofer/releases.
 
 - Let bots use this computer (Settings > Computer): bots run commands on your
   computer, see your main screen and click, type and press keys on it

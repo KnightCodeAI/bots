@@ -21,7 +21,7 @@ import { electronScreen } from "./screen/electron.ts";
 import { squirrelEvent } from "./squirrel.ts";
 
 const ORIGIN = "app://desktop";
-const LINK_SCHEME = "knightcode-bots";
+const LINK_SCHEME = "heygofer";
 const RENDERER_DIR = resolve(__dirname, "renderer");
 const DEV_URL = process.env.BOTS_DESKTOP_DEV_URL;
 const SOCKETS = BOTS_ORIGIN.replace(/^http/, "ws");
@@ -148,7 +148,7 @@ function createWindow(): void {
 		height: 840,
 		minWidth: 900,
 		minHeight: 600,
-		title: "KnightCode Bots",
+		title: "HeyGofer",
 		show: false,
 		backgroundColor: "#121212",
 		webPreferences: {

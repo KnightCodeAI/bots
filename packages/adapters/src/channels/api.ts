@@ -1,6 +1,6 @@
-import { apiTaskHeard } from "@bots/core/api";
-import type { ChannelSender } from "@bots/core/channels";
-import type { Database } from "@bots/ports";
+import { apiTaskHeard } from "@heygofer/core/api";
+import type { ChannelSender } from "@heygofer/core/channels";
+import type { Database } from "@heygofer/ports";
 
 export function apiSender(database: Database): ChannelSender {
 	return {

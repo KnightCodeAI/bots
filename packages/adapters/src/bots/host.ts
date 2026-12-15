@@ -27,8 +27,8 @@ import {
 	storeWake,
 } from "./routines.ts";
 import { reviewSkills } from "./skill-review.ts";
-import { isOutside, noteChecker } from "@bots/core/approvals";
-import { planCovered, recordUsage, usageByModel } from "@bots/core/billing";
+import { isOutside, noteChecker } from "@heygofer/core/approvals";
+import { planCovered, recordUsage, usageByModel } from "@heygofer/core/billing";
 import {
 	type ModelsConfig,
 	botModel,
@@ -39,16 +39,16 @@ import {
 	quickToAnswer,
 	setBotStatus,
 	setMeta,
-} from "@bots/core/bots";
-import type { ConnectorsConfig } from "@bots/core/connectors";
-import { refreshRoutineWidgets } from "@bots/core/pages";
-import { stepLines } from "@bots/core/skills";
-import { LiveView, type ViewExtras, addHostEntry } from "@bots/core/threads";
-import { accountCredentials, scrub, vaultDelete } from "@bots/core/vault";
-import type { WebAccess } from "@bots/core/web";
-import { type Fanout, appendAccountEvent, appendFrame, latestFrameVersion, publish, topics } from "@bots/db";
-import type { ObjectStorage } from "@bots/ports";
-import { type ServerFrame, encodeFrame, previewLine } from "@bots/protocol";
+} from "@heygofer/core/bots";
+import type { ConnectorsConfig } from "@heygofer/core/connectors";
+import { refreshRoutineWidgets } from "@heygofer/core/pages";
+import { stepLines } from "@heygofer/core/skills";
+import { LiveView, type ViewExtras, addHostEntry } from "@heygofer/core/threads";
+import { accountCredentials, scrub, vaultDelete } from "@heygofer/core/vault";
+import type { WebAccess } from "@heygofer/core/web";
+import { type Fanout, appendAccountEvent, appendFrame, latestFrameVersion, publish, topics } from "@heygofer/db";
+import type { ObjectStorage } from "@heygofer/ports";
+import { type ServerFrame, encodeFrame, previewLine } from "@heygofer/protocol";
 import { type Wake, createRegistry } from "@knightcode/durable";
 import pg from "pg";
 

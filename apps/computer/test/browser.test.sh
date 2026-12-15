@@ -6,7 +6,7 @@ native() { (cd "$1" && (pwd -W 2>/dev/null || pwd)); }
 here="$(cd "$(dirname "$0")" && pwd)"
 app="$(native "$here/../..")"
 repo="$(native "$here/../../..")"
-image="${KB_COMPUTER_IMAGE:-knightcode-bots-computer:test}"
+image="${KB_COMPUTER_IMAGE:-heygofer-computer:test}"
 name="kb-browser-test-$$"
 token="$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 user="bot_00000000000000c3"

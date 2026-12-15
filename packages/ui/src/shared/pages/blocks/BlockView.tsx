@@ -1,4 +1,4 @@
-import type { PageBlock } from "@bots/protocol";
+import type { PageBlock } from "@heygofer/protocol";
 import { ButtonBlock } from "./ButtonBlock.tsx";
 import { ChartBlock } from "./ChartBlock.tsx";
 import { FileBlock } from "./FileBlock.tsx";

@@ -1,7 +1,7 @@
-import type { RunInputSettled } from "@bots/adapters";
-import { viewOfFrames } from "@bots/core/threads";
-import { type Fanout, framesSince, type Signal, topics } from "@bots/db";
-import type { Entry } from "@bots/protocol";
+import type { RunInputSettled } from "@heygofer/adapters";
+import { viewOfFrames } from "@heygofer/core/threads";
+import { type Fanout, framesSince, type Signal, topics } from "@heygofer/db";
+import type { Entry } from "@heygofer/protocol";
 import type pg from "pg";
 
 export const LIVE_ASK_MAX_MS = 10 * 60_000;

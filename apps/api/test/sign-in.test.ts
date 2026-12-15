@@ -1,5 +1,5 @@
-import type { OutgoingMail } from "@bots/ports";
-import { testServerUrl } from "@bots/db/testing";
+import type { OutgoingMail } from "@heygofer/ports";
+import { testServerUrl } from "@heygofer/db/testing";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
 import { type ApiHarness, browser, linkGitHub, openApiHarness, signInWithGitHub } from "./support/api-harness.ts";

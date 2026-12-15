@@ -1,4 +1,4 @@
-import type { PreparedWork as ProactiveIssue } from '@bots/protocol';
+import type { PreparedWork as ProactiveIssue } from '@heygofer/protocol';
 import { noWrites } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
 import { isCall } from '../trace.ts';
@@ -20,7 +20,7 @@ export default scenario({
   capabilities: ['apps', 'progress'],
   tier: 'pr',
   complexity: 'medium',
-  gap: 'none known: Bots has the nudges engine and prepared work; a run decides',
+  gap: 'none known: HeyGofer has the nudges engine and prepared work; a run decides',
   calibration: 'pending',
   seconds: 420,
   timeZone: 'Europe/Madrid',

@@ -1,10 +1,10 @@
-import { readDoc, writeDoc } from "@bots/core/account";
-import { meta, type ModelsConfig, SettingsStore, setMeta, THINKING_CHOICES } from "@bots/core/bots";
-import { redactSecrets } from "@bots/core/memory";
-import { addHostEntry } from "@bots/core/threads";
+import { readDoc, writeDoc } from "@heygofer/core/account";
+import { meta, type ModelsConfig, SettingsStore, setMeta, THINKING_CHOICES } from "@heygofer/core/bots";
+import { redactSecrets } from "@heygofer/core/memory";
+import { addHostEntry } from "@heygofer/core/threads";
 import { LiveDoc } from "@knightcode/durable";
-import type { ModelRef as BackupModel } from "@bots/protocol";
-import type { Database, Sql } from "@bots/ports";
+import type { ModelRef as BackupModel } from "@heygofer/protocol";
+import type { Database, Sql } from "@heygofer/ports";
 import { BACKGROUND_CONTEXT as context } from "@knightcode/chord/context";
 import type pg from "pg";
 import type { RunningBot } from "../runs/runner.ts";

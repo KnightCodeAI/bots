@@ -1,5 +1,5 @@
-import type { ModelRef } from "@bots/protocol";
-import type { Database, Sql } from "@bots/ports";
+import type { ModelRef } from "@heygofer/protocol";
+import type { Database, Sql } from "@heygofer/ports";
 import { describe, expect, it } from "vitest";
 import { speakerLine } from "../src/channels/format.ts";
 import {

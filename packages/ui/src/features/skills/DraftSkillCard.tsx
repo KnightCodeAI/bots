@@ -1,4 +1,4 @@
-import type { Card, SkillDraft } from "@bots/protocol";
+import type { Card, SkillDraft } from "@heygofer/protocol";
 import { Sparkles } from "../../primitives/icons/index.ts";
 import { useState } from "react";
 import { Button } from "../../primitives/Button.tsx";

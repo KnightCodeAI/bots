@@ -1,5 +1,5 @@
-import { runNudges } from "@bots/adapters";
-import type { PreparedWork } from "@bots/protocol";
+import { runNudges } from "@heygofer/adapters";
+import type { PreparedWork } from "@heygofer/protocol";
 import type { Session } from "./session.ts";
 
 export async function heartbeat(session: Session, timeoutMs = 300_000): Promise<string | undefined> {

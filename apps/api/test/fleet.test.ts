@@ -6,14 +6,14 @@ import {
 	offeredToolNames,
 	ownerPresence,
 	receiveBotMessage,
-} from "@bots/adapters";
-import { base64url } from "@bots/core/auth";
-import { FLEET_TOOL_NAMES, fleetTools } from "@bots/core/groups";
-import { setPushTransport } from "@bots/core/inbox";
-import { hostEntries } from "@bots/core/threads";
-import { scopedDatabase } from "@bots/db";
-import { testServerUrl } from "@bots/db/testing";
-import type { Approval, Bot, Card } from "@bots/protocol";
+} from "@heygofer/adapters";
+import { base64url } from "@heygofer/core/auth";
+import { FLEET_TOOL_NAMES, fleetTools } from "@heygofer/core/groups";
+import { setPushTransport } from "@heygofer/core/inbox";
+import { hostEntries } from "@heygofer/core/threads";
+import { scopedDatabase } from "@heygofer/db";
+import { testServerUrl } from "@heygofer/db/testing";
+import type { Approval, Bot, Card } from "@heygofer/protocol";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, type Browser, openApiHarness, postMail, rawMail, socketTicket, uiSocket } from "./support/api-harness.ts";

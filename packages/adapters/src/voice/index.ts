@@ -1,5 +1,5 @@
 import type { CredentialStore } from "@knightcode/ai";
-import { speakable } from "@bots/core/voice";
+import { speakable } from "@heygofer/core/voice";
 import { hearingProvider, transcribeAudio } from "./transcribe.ts";
 import { OPENAI_VOICES, SPEECH_PROVIDERS, type SpeechProviderId, speechProviders } from "./providers.ts";
 

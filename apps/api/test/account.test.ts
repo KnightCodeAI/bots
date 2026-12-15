@@ -1,6 +1,6 @@
-import { FakeComputerProvider } from "@bots/adapters/testing";
-import { testServerUrl } from "@bots/db/testing";
-import type { SearchHit } from "@bots/protocol";
+import { FakeComputerProvider } from "@heygofer/adapters/testing";
+import { testServerUrl } from "@heygofer/db/testing";
+import type { SearchHit } from "@heygofer/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, browser, openApiHarness } from "./support/api-harness.ts";
 import { testPasskey } from "./support/passkey.ts";

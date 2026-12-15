@@ -1,5 +1,5 @@
-import type { Trigger } from "@bots/protocol";
-import type { Sql } from "@bots/ports";
+import type { Trigger } from "@heygofer/protocol";
+import type { Sql } from "@heygofer/ports";
 import { randomToken, sha256 } from "../auth/util.ts";
 import { sameSignature } from "../auth/util.ts";
 import { asOutsideText, type TriggerEvent, type TriggerMatch } from "./triggers.ts";

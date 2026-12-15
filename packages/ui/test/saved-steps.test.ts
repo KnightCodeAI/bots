@@ -1,4 +1,4 @@
-import type { SavedSteps } from "@bots/protocol";
+import type { SavedSteps } from "@heygofer/protocol";
 import { describe, expect, it } from "vitest";
 import { replayLine, replayMessage, shownStep } from "../src/features/computer/SavedStepsDock.tsx";
 

@@ -1,4 +1,4 @@
-import type { Routine } from "@bots/protocol";
+import type { Routine } from "@heygofer/protocol";
 import { expect, it } from "vitest";
 import { routineCalendar } from "../src/routines/store.ts";
 

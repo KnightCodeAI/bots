@@ -1,7 +1,7 @@
 {
-  "name": "bots",
+  "name": "heygofer",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
     "check-types": "tsc --noEmit && tsc -p tsconfig.scripts.json && tsc -p apps/computer/tsconfig.json",
@@ -24,7 +24,7 @@
     "test": "bun run --sequential --filter './apps/*' --filter './packages/*' --if-present --no-exit-on-error test",
     "test:engine": "bun run --sequential --filter './vendor/knightcode/packages/*' --if-present --no-exit-on-error test",
     "hydrate:model-data": "bun run --filter '@knightcode/ai' hydrate-model-data",
-    "generate:db": "bun run --filter '@bots/db' generate",
+    "generate:db": "bun run --filter '@heygofer/db' generate",
     "evals": "node --experimental-strip-types apps/evals/src/cli.ts",
     "prepare": "husky"
   },

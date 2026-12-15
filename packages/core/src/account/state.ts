@@ -1,5 +1,5 @@
-import type { Account, Section } from "@bots/protocol";
-import type { Sql } from "@bots/ports";
+import type { Account, Section } from "@heygofer/protocol";
+import type { Sql } from "@heygofer/ports";
 import { readDoc, updateDoc } from "./docs.ts";
 
 export type BotFlags = {

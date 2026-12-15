@@ -1,5 +1,5 @@
-import { applyBilling, grantCredits, setCountry } from "@bots/core/billing";
-import { scopedDatabase } from "@bots/db";
+import { applyBilling, grantCredits, setCountry } from "@heygofer/core/billing";
+import { scopedDatabase } from "@heygofer/db";
 import pg from "pg";
 
 const accountId = process.argv[2];

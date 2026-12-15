@@ -1,5 +1,5 @@
 import { isDeleted } from "../auth/accounts.ts";
-import type { Sql } from "@bots/ports";
+import type { Sql } from "@heygofer/ports";
 import type { Connection, ConnectorsConfig } from "./account.ts";
 
 const syncing = new Map<string, { again: boolean; done: Promise<boolean> }>();

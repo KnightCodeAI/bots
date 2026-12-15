@@ -1,5 +1,5 @@
-import type { Card, Entry } from "@bots/protocol";
-import type { Sql } from "@bots/ports";
+import type { Card, Entry } from "@heygofer/protocol";
+import type { Sql } from "@heygofer/ports";
 
 export async function hostEntries(sql: Sql, botId: string): Promise<Entry[]> {
 	const { rows } = await sql.query<{ entry: Entry }>(

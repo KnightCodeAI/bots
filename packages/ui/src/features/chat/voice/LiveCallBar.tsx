@@ -1,5 +1,5 @@
-import type { Bot } from "@bots/protocol";
-import { ApiError } from "@bots/protocol";
+import type { Bot } from "@heygofer/protocol";
+import { ApiError } from "@heygofer/protocol";
 import { useRef, useState } from "react";
 import { BotAvatar } from "../../../primitives/avatar/BotAvatar.tsx";
 import { Mic, MicOff, PhoneCall } from "../../../primitives/icons/index.ts";

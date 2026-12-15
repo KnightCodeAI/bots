@@ -1,9 +1,9 @@
 {
-	"name": "@bots/desktop",
-	"productName": "KnightCode Bots",
+	"name": "@heygofer/desktop",
+	"productName": "HeyGofer",
 	"version": "0.1.0",
 	"private": true,
-	"description": "The Bots desktop app, its own app apart from the KnightCode desktop app: one window on Bots, signed in through the browser, with the computer link and provider sign-ins in the main process",
+	"description": "The HeyGofer desktop app, its own app apart from the KnightCode desktop app: one window on HeyGofer, signed in through the browser, with the computer link and provider sign-ins in the main process",
 	"type": "module",
 	"main": "dist/main.cjs",
 	"scripts": {
@@ -18,8 +18,8 @@
 	},
 	"dependencies": {
 		"@knightcode/ai": "workspace:*",
-		"@bots/protocol": "workspace:*",
-		"@bots/ui": "workspace:*",
+		"@heygofer/protocol": "workspace:*",
+		"@heygofer/ui": "workspace:*",
 		"react": "19.2.4",
 		"react-dom": "19.2.4"
 	},

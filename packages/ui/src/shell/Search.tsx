@@ -1,4 +1,4 @@
-import type { SearchHit } from "@bots/protocol";
+import type { SearchHit } from "@heygofer/protocol";
 import { useMemo } from "react";
 import { useBots, useStore } from "../client/store.ts";
 import type { Route } from "../framework/routes.ts";

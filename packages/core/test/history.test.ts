@@ -1,4 +1,4 @@
-import type { ConversationView } from "@bots/protocol";
+import type { ConversationView } from "@heygofer/protocol";
 import { expect, it } from "vitest";
 import { sinceCleared } from "../src/threads/index.ts";
 

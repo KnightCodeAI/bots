@@ -1,4 +1,4 @@
-import type { SkillDraft, SkillFile, SkillFileUpload } from "@bots/protocol";
+import type { SkillDraft, SkillFile, SkillFileUpload } from "@heygofer/protocol";
 import { type FetchPolicy, guardedFetch } from "../web/guarded-fetch.ts";
 import { SKILL_BYTES_MAX, SKILL_FILE_MAX, SKILL_FILES_MAX, skillFilePath, textOf, toBase64 } from "./files.ts";
 
@@ -113,8 +113,7 @@ async function openRepository(
 	fetcher?: Fetch,
 	policy: FetchPolicy = { allowPrivate: [] },
 ): Promise<Repository> {
-	const get: Fetch =
-		fetcher ?? ((target) => guardedFetch(target, { headers: { "user-agent": "knightcode-bots" } }, policy));
+	const get: Fetch = fetcher ?? ((target) => guardedFetch(target, { headers: { "user-agent": "heygofer" } }, policy));
 	const { owner, repo, ref, path } = parseGitHubUrl(url);
 	const branch =
 		ref ??

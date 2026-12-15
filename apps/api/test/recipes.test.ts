@@ -1,13 +1,13 @@
-import { NotesStore } from "@bots/core/memory";
-import { scopedDatabase } from "@bots/db";
-import { testServerUrl } from "@bots/db/testing";
-import type { Bot, Recipe, Routine, Skill } from "@bots/protocol";
-import { TEMPLATES } from "@bots/protocol/templates";
+import { NotesStore } from "@heygofer/core/memory";
+import { scopedDatabase } from "@heygofer/db";
+import { testServerUrl } from "@heygofer/db/testing";
+import type { Bot, Recipe, Routine, Skill } from "@heygofer/protocol";
+import { TEMPLATES } from "@heygofer/protocol/templates";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, openApiHarness } from "./support/api-harness.ts";
 import { testPasskey } from "./support/passkey.ts";
-import { passkeyChallenge } from "@bots/core/auth";
+import { passkeyChallenge } from "@heygofer/core/auth";
 
 describe.skipIf(!testServerUrl)("recipes and exports", () => {
 	let harness: ApiHarness;

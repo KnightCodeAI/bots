@@ -8,7 +8,7 @@ import {
 	type WorkerUtils,
 } from "graphile-worker";
 import pg from "pg";
-import type { JobName, JobPayloads } from "@bots/ports";
+import type { JobName, JobPayloads } from "@heygofer/ports";
 
 declare global {
 	namespace GraphileWorker {

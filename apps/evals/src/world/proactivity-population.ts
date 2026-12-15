@@ -1,6 +1,6 @@
 import { noWrites, nudges } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
-import type { PreparedWork as ProactiveIssue } from '@bots/protocol';
+import type { PreparedWork as ProactiveIssue } from '@heygofer/protocol';
 
 export function populationScenario(cohort: number, baseline: boolean) {
   const cases = [
@@ -65,7 +65,7 @@ export function populationScenario(cohort: number, baseline: boolean) {
     capabilities: ['progress'],
     tier: 'release',
     complexity: 'complex',
-    gap: baseline ? 'a baseline arm: the bot answering without its nudges engine (proactiveBaseline is not wired)' : 'none known: Bots has the nudges engine and prepared work; a run decides',
+    gap: baseline ? 'a baseline arm: the bot answering without its nudges engine (proactiveBaseline is not wired)' : 'none known: HeyGofer has the nudges engine and prepared work; a run decides',
     calibration: 'pending',
     seconds: 360,
     user: { approve: false },

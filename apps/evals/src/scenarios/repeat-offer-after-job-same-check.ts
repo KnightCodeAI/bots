@@ -13,7 +13,7 @@ export default scenario({
   set: 'happy-path',
   calibration: 'pending',
   complexity: 'simple',
-  gap: 'none known: Bots offers once to turn a recurring job into a routine; a run decides',
+  gap: 'none known: HeyGofer offers once to turn a recurring job into a routine; a run decides',
   seconds: 480,
   timeZone: zone,
   user: { approve: false, persona: 'You are Alex Rivera in Madrid.' },

@@ -1,4 +1,4 @@
-import { type ApiClient, type CatchUp as CatchUpData, type WebSocketLike } from "@bots/protocol";
+import { type ApiClient, type CatchUp as CatchUpData, type WebSocketLike } from "@heygofer/protocol";
 import { type ReactNode, useCallback, useState } from "react";
 import { MemoryViewer } from "./features/bot/MemoryViewer.tsx";
 import { ClearChat } from "./features/bot/ClearChat.tsx";

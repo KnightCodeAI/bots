@@ -1,4 +1,4 @@
-import type { Bot, ConversationView, Entry, Routine } from "@bots/protocol";
+import type { Bot, ConversationView, Entry, Routine } from "@heygofer/protocol";
 import { type CSSProperties, useMemo, useState } from "react";
 import { BotAvatar } from "../primitives/avatar/BotAvatar.tsx";
 import { Thread } from "../features/chat/Thread.tsx";

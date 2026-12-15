@@ -1,4 +1,4 @@
-import { safeEqual } from "@bots/core/auth";
+import { safeEqual } from "@heygofer/core/auth";
 import {
 	type ChannelDelivery,
 	bareEmoji,
@@ -9,7 +9,7 @@ import {
 	type InboundMessage,
 	splitMarkdown,
 	toTelegramHtml,
-} from "@bots/core/channels";
+} from "@heygofer/core/channels";
 
 export interface TelegramConfig {
 	token: string;

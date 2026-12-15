@@ -1,4 +1,4 @@
-import type { Entry } from "@bots/protocol";
+import type { Entry } from "@heygofer/protocol";
 import { expect, it } from "vitest";
 import { chatMarkdown, exportFileName } from "../src/features/chat/export-markdown.ts";
 

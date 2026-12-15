@@ -14,7 +14,7 @@ The `/delete-comment` skill moves decision comments here.
 
 ### .agents
 
-- [0001. verify-bots records screenshots into VP9 WebM, with Chrome pinned to light appearance](0001-verify-bots-recordings.md)
+- [0001. verify-heygofer records screenshots into VP9 WebM, with Chrome pinned to light appearance](0001-verify-heygofer-recordings.md)
 
 ### adapters
 

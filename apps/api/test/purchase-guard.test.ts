@@ -1,8 +1,8 @@
-import { CHECKOUT_SITE, FakeComputerProvider } from "@bots/adapters/testing";
-import { grantCredits } from "@bots/core/billing";
-import { scopedDatabase } from "@bots/db";
-import { testServerUrl } from "@bots/db/testing";
-import type { Approval } from "@bots/protocol";
+import { CHECKOUT_SITE, FakeComputerProvider } from "@heygofer/adapters/testing";
+import { grantCredits } from "@heygofer/core/billing";
+import { scopedDatabase } from "@heygofer/db";
+import { testServerUrl } from "@heygofer/db/testing";
+import type { Approval } from "@heygofer/protocol";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";

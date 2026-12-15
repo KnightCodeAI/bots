@@ -1,4 +1,4 @@
-import type { CatchUp as CatchUpData, InboxItem } from "@bots/protocol";
+import type { CatchUp as CatchUpData, InboxItem } from "@heygofer/protocol";
 import { Button } from "../../primitives/Button.tsx";
 import { navigate } from "../../framework/routes.ts";
 import { useBots } from "../../client/store.ts";

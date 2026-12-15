@@ -145,7 +145,7 @@ export const CONNECTOR_ROUTES = [
 				}),
 			),
 		}),
-		"Servers the public MCP registry lists for the owner's search words (only those KnightCode can connect to).",
+		"Servers the public MCP registry lists for the owner's search words (only those HeyGofer can connect to).",
 	),
 	route(
 		"testServer",

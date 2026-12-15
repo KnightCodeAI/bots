@@ -1,8 +1,8 @@
-import { setBotFlags } from "@bots/core/bots";
-import { addHostEntry } from "@bots/core/threads";
-import { appendAccountEvent } from "@bots/db";
-import type { Bot } from "@bots/protocol";
-import type { Database } from "@bots/ports";
+import { setBotFlags } from "@heygofer/core/bots";
+import { addHostEntry } from "@heygofer/core/threads";
+import { appendAccountEvent } from "@heygofer/db";
+import type { Bot } from "@heygofer/protocol";
+import type { Database } from "@heygofer/ports";
 import type pg from "pg";
 import type { BotRunner } from "../runs/runner.ts";
 import { wakeBot, wakeRun } from "../runs/wake.ts";

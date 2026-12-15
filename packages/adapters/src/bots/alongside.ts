@@ -1,10 +1,10 @@
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
-import { meta, setMeta } from "@bots/core/bots";
-import { RoutineStore, settleRunItems, takeRunVerdict } from "@bots/core/routines";
-import { addHostEntry, hostEntry, isQuiet, statusOf, viewOfFrames } from "@bots/core/threads";
-import { framesSince } from "@bots/db";
-import type { Database, Sql } from "@bots/ports";
-import type { RoutineRunEntry } from "@bots/protocol";
+import { meta, setMeta } from "@heygofer/core/bots";
+import { RoutineStore, settleRunItems, takeRunVerdict } from "@heygofer/core/routines";
+import { addHostEntry, hostEntry, isQuiet, statusOf, viewOfFrames } from "@heygofer/core/threads";
+import { framesSince } from "@heygofer/db";
+import type { Database, Sql } from "@heygofer/ports";
+import type { RoutineRunEntry } from "@heygofer/protocol";
 import type { Extension, SubmissionId } from "@knightcode/durable";
 import type pg from "pg";
 import type { BotRunner, RunningBot } from "../runs/runner.ts";
@@ -66,7 +66,7 @@ export async function startAlongside(
 		...(recent.length ? [`The chat's latest messages, for context:\n${recent.join("\n")}`] : []),
 	].join("\n\n");
 	const model = await config.database.account(accountId, async (sql) => {
-		const { botModel } = await import("@bots/core/bots");
+		const { botModel } = await import("@heygofer/core/bots");
 		return botModel(sql, botId);
 	});
 	const conversation = await harness.createConversation(

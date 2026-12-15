@@ -1,4 +1,4 @@
-import type { VaultItem } from "@bots/protocol";
+import type { VaultItem } from "@heygofer/protocol";
 import { afterEach, expect, it } from "vitest";
 import { loginField, loginFields } from "../src/vault/items.ts";
 import { encodings, SCRUBBED, scrub, vaultTools } from "../src/vault/tools.ts";

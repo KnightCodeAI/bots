@@ -1,4 +1,4 @@
-import { ComposioClient } from "@bots/adapters/providers/integration/composio";
+import { ComposioClient } from "@heygofer/adapters/providers/integration/composio";
 import { COMPOSIO_TEST_KEY, startComposio } from "./composio-emulator.ts";
 
 const TOOL = ["slug", "name", "description", "toolkit.slug", "input_parameters", "tags[]", "version"];

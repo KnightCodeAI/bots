@@ -1,6 +1,6 @@
 # Coding tasks (parked)
 
-Taken out on 2026-12-10 to keep Bots small while the core features are made solid. The code is in git history:
+Taken out on 2026-12-10 to keep HeyGofer small while the core features are made solid. The code is in git history:
 restore from commit `5dbfc929` (the last `main` that had it).
 
 The GitHub App stays: bots still comment on GitHub, and GitHub events still start routines. Its install page moved
@@ -39,5 +39,5 @@ still clears the table. Coding cards already in a chat now draw nothing.
 
 ## Before bringing it back
 
-- Decide whether Bots should run coding at all, or hand coding work to KnightCode itself.
+- Decide whether HeyGofer should run coding at all, or hand coding work to KnightCode itself.
 - Rebuild the computer image with the CLI again, and run one task end to end on staging.

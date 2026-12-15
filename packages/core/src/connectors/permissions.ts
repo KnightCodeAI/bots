@@ -1,4 +1,4 @@
-import { type ConnectorPermissions, destroysByName, type PermissionLevel } from "@bots/protocol";
+import { type ConnectorPermissions, destroysByName, type PermissionLevel } from "@heygofer/protocol";
 
 export const DEFAULT_PERMISSIONS: ConnectorPermissions = { reads: "auto", writes: "approval", tools: {} };
 

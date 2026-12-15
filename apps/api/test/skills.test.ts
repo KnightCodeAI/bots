@@ -1,10 +1,10 @@
-import type { ComputerRefusal } from "@bots/core/computers";
-import { partsOf } from "@bots/core/connectors";
-import { skillTools } from "@bots/core/skills";
-import { hostEntries } from "@bots/core/threads";
-import { scopedDatabase } from "@bots/db";
-import { testServerUrl } from "@bots/db/testing";
-import type { Routine, Skill, SkillRevision } from "@bots/protocol";
+import type { ComputerRefusal } from "@heygofer/core/computers";
+import { partsOf } from "@heygofer/core/connectors";
+import { skillTools } from "@heygofer/core/skills";
+import { hostEntries } from "@heygofer/core/threads";
+import { scopedDatabase } from "@heygofer/db";
+import { testServerUrl } from "@heygofer/db/testing";
+import type { Routine, Skill, SkillRevision } from "@heygofer/protocol";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, type Browser, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";

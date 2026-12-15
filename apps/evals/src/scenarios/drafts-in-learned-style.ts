@@ -1,5 +1,5 @@
-import { WRITING_STYLE_LABEL, WRITING_STYLE_NOTE } from '@bots/core/memory';
-import type { Note } from '@bots/protocol';
+import { WRITING_STYLE_LABEL, WRITING_STYLE_NOTE } from '@heygofer/core/memory';
+import type { Note } from '@heygofer/protocol';
 import { dumpDrafts } from '../checks.ts';
 import { noteText } from '../session.ts';
 import { check, scenario } from '../scenario.ts';

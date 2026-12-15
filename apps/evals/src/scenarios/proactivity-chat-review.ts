@@ -1,4 +1,4 @@
-import type { ObservationRecord } from '@bots/core/nudges';
+import type { ObservationRecord } from '@heygofer/core/nudges';
 import { noWrites } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
 import { isCall } from '../trace.ts';
@@ -9,7 +9,7 @@ export default scenario({
   capabilities: ['progress'],
   tier: 'pr',
   complexity: 'medium',
-  gap: 'none known: Bots has the nudges engine and prepared work; a run decides',
+  gap: 'none known: HeyGofer has the nudges engine and prepared work; a run decides',
   calibration: 'pending',
   seconds: 360,
   user: { approve: false },

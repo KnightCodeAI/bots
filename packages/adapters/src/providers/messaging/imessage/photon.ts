@@ -1,5 +1,5 @@
-import { sameSignature } from "@bots/core/auth";
-import type { ChatAppMessage } from "@bots/core/channels";
+import { sameSignature } from "@heygofer/core/auth";
+import type { ChatAppMessage } from "@heygofer/core/channels";
 
 export const PHOTON_API = "https://api.photon.codes/v1";
 export const PHOTON_CHAT = "photon:";
@@ -42,7 +42,7 @@ export function photon(call: typeof fetch, base = PHOTON_API) {
 			const response = await request(project, "/webhooks/destinations", {
 				apiVersion: VERSION,
 				enabledEvents: ["message.received"],
-				name: "KnightCode Bots",
+				name: "HeyGofer",
 				url,
 			}).catch(() => undefined);
 			if (response?.status === 401 || response?.status === 403)
@@ -53,7 +53,7 @@ export function photon(call: typeof fetch, base = PHOTON_API) {
 			return body.signingSecret;
 		},
 		send(project: PhotonProject, spaceId: string, content: Record<string, unknown>, parentMessageId?: string) {
-			if (!project.agentId) throw new Error("Text your Photon number once first, so Bots learns its line.");
+			if (!project.agentId) throw new Error("Text your Photon number once first, so HeyGofer learns its line.");
 			return request(project, "/messages", {
 				spaceId,
 				senderId: project.agentId,

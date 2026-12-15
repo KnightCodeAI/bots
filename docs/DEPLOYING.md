@@ -1,6 +1,6 @@
-# Deploying KnightCode Bots
+# Deploying HeyGofer
 
-KnightCode Bots runs as two Node processes built from one image (`infra/Dockerfile`): `bots-api` (the HTTP API,
+HeyGofer runs as two Node processes built from one image (`infra/Dockerfile`): `bots-api` (the HTTP API,
 the sockets and the web app, `apps/web/dist`) and `bots-worker` (jobs, alarms and bots woken by them), on
 PostgreSQL and an S3-compatible bucket. The hosted service runs on Railway; self-hosters use the same image with
 `docker compose` (`infra/README.md`). Users' computers run on E2B (or Docker through the computer supervisor when
@@ -21,10 +21,10 @@ meaning in `infra/compose/.env.example`. The hosted service also sets:
 | --- | --- |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | GitHub OAuth app for sign-in |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth client for sign-in |
-| `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_APP_WEBHOOK_SECRET` | The KnightCode Bots GitHub App (its key as GitHub issues it, PKCS#1, or PKCS#8) |
+| `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_APP_WEBHOOK_SECRET` | The HeyGofer GitHub App (its key as GitHub issues it, PKCS#1, or PKCS#8) |
 | `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_SIGNING_SECRET` | The distributed Slack app |
-| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` | The KnightCode Bots Telegram bot |
-| `DISCORD_BOT_TOKEN` | The KnightCode Bots Discord app (enable the Message Content intent); one API process holds its gateway |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` | The HeyGofer Telegram bot |
+| `DISCORD_BOT_TOKEN` | The HeyGofer Discord app (enable the Message Content intent); one API process holds its gateway |
 | `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` | The WhatsApp Cloud API number; its webhook is `/hooks/whatsapp` |
 | `TEAMS_APP_ID`, `TEAMS_APP_PASSWORD` (`TEAMS_TENANT_ID` for a single-tenant app) | The Azure Bot for Microsoft Teams; its messaging endpoint is `/hooks/teams` |
 | `GOOGLE_CHAT_AUDIENCE`, `GOOGLE_CHAT_SERVICE_ACCOUNT` (`GOOGLE_CHAT_PROJECT_NUMBER` for an app built as a Workspace add-on) | The Google Chat app: its project number (or, for an add-on, its endpoint address), and its service account's key file (JSON); its endpoint is `/hooks/googlechat` |
@@ -45,7 +45,7 @@ The app's domain is a CNAME to the `api` service's Railway domain (its Networkin
 `knightcode.dev` zone. MCP App panels are served from a sibling name, `sandbox-<app host>` (for `bots.knightcode.dev`,
 `sandbox-bots.knightcode.dev`): add it to the `api` service as a second custom domain with its own CNAME, or set
 `SANDBOX_ORIGIN` to another origin that reaches `api`. Without it an app's panel never loads. The desktop app talks to
-`https://bots.knightcode.dev` unless started with `KNIGHTCODE_BOTS_ORIGIN` set.
+`https://bots.knightcode.dev` unless started with `HEYGOFER_ORIGIN` set.
 
 Mail goes through Cloudflare. Outbound: Email Sending enabled for `MAIL_DOMAIN` (`wrangler email sending enable
 <domain>`), which adds its own `cf-bounce` MX, SPF and DKIM records and `_dmarc`. Inbound: the forwarding Worker in

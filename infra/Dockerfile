@@ -10,7 +10,7 @@ RUN bun install --frozen-lockfile --ignore-scripts
 # for a folder from an earlier layer, so the folder is first made again in this one.
 RUN cd vendor/knightcode/packages/ai/src/providers && cp -r data data.tmp && rm -rf data && mv data.tmp data && cd /repo \
 	&& bun run hydrate:model-data
-RUN bun run --filter '@bots/db' generate
+RUN bun run --filter '@heygofer/db' generate
 RUN node infra/build.ts
 RUN cd apps/web && bun run build
 

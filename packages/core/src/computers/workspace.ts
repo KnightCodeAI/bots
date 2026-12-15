@@ -1,4 +1,4 @@
-import type { Database, ObjectStorage } from "@bots/ports";
+import type { Database, ObjectStorage } from "@heygofer/ports";
 import { type ArchiveManifest, openArchive, sealArchive } from "../vault/archive.ts";
 import { accountDataKey } from "../vault/keys.ts";
 

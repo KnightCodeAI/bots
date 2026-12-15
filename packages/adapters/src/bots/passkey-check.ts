@@ -1,5 +1,5 @@
-import { challengeMatches, passkeyChallenge } from "@bots/core/auth";
-import type { Database } from "@bots/ports";
+import { challengeMatches, passkeyChallenge } from "@heygofer/core/auth";
+import type { Database } from "@heygofer/ports";
 import { verifyPasskeyAssertion } from "../providers/passkey/webauthn/index.ts";
 
 export async function verifyPasskey(

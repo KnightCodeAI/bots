@@ -1,5 +1,5 @@
-import { isReminder, type Routine, type RoutineChain, type RoutineWatch, type Trigger } from "@bots/protocol";
-import type { Database, Sql } from "@bots/ports";
+import { isReminder, type Routine, type RoutineChain, type RoutineWatch, type Trigger } from "@heygofer/protocol";
+import type { Database, Sql } from "@heygofer/ports";
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import { arr, bool, lit, obj, opt, str, union } from "@knightcode/schema";
 import { listGroups } from "../groups/groups.ts";

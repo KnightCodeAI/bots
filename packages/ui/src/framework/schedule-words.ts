@@ -1,4 +1,4 @@
-import type { Trigger } from "@bots/protocol";
+import type { Trigger } from "@heygofer/protocol";
 
 const DAY_NAMES = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
 

@@ -1,5 +1,5 @@
-import type { ConversationView, Entry, Group } from "@bots/protocol";
-import type { Sql } from "@bots/ports";
+import type { ConversationView, Entry, Group } from "@heygofer/protocol";
+import type { Sql } from "@heygofer/ports";
 import { AccountState, type GroupFlags } from "../account/state.ts";
 import { splitAttachments } from "../threads/reply-context.ts";
 import { GROUP_EVENT } from "./turns.ts";

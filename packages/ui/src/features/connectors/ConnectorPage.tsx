@@ -1,4 +1,4 @@
-import type { CatalogEntry } from "@bots/protocol";
+import type { CatalogEntry } from "@heygofer/protocol";
 import { ChevronLeft, CircleAlert, CircleCheck, KeyRound, Sparkles, X } from "../../primitives/icons/index.ts";
 import { useState } from "react";
 import { formatAge } from "../../framework/time.ts";

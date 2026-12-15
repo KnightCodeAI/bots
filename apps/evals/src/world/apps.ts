@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
-import type { IntegrationProvider, IntegrationTool } from '@bots/ports';
-import type { CatalogEntry } from '@bots/protocol';
-import { DEFAULT_PERMISSIONS } from '@bots/core/connectors';
+import type { IntegrationProvider, IntegrationTool } from '@heygofer/ports';
+import type { CatalogEntry } from '@heygofer/protocol';
+import { DEFAULT_PERMISSIONS } from '@heygofer/core/connectors';
 import { bool, grid, id, iso, items, list, num, obj, readUploads, str, text, uploadable, type Args, type Tool, type WriteKind } from './app-kit.ts';
 import type { docs, drive } from './drive.ts';
 import { computeTab } from './formulas.ts';

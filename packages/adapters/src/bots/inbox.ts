@@ -1,5 +1,5 @@
-import { AccountState } from "@bots/core/account";
-import { isArchived, SettingsStore } from "@bots/core/bots";
+import { AccountState } from "@heygofer/core/account";
+import { isArchived, SettingsStore } from "@heygofer/core/bots";
 import {
 	activeUntil,
 	hold,
@@ -15,11 +15,11 @@ import {
 	sendPush,
 	subscriptions,
 	takeHeld,
-} from "@bots/core/inbox";
-import { isQuietTime, preparationState } from "@bots/core/nudges";
-import { appendAccountEvent } from "@bots/db";
-import type { InboxItem } from "@bots/protocol";
-import { type Database, jobKeys } from "@bots/ports";
+} from "@heygofer/core/inbox";
+import { isQuietTime, preparationState } from "@heygofer/core/nudges";
+import { appendAccountEvent } from "@heygofer/db";
+import type { InboxItem } from "@heygofer/protocol";
+import { type Database, jobKeys } from "@heygofer/ports";
 import type pg from "pg";
 import type { JobAdder } from "../providers/jobs/graphile/index.ts";
 

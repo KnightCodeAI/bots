@@ -1,14 +1,14 @@
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { migrateJobQueue, openJobAdder, startWorker } from "@bots/adapters/providers/jobs/graphile";
-import { RUNTIME_ROLE, scopedDatabase } from "@bots/db";
-import type { WriteAdapter } from "@bots/core/actions";
-import { gate } from "@bots/core/approvals";
-import { gateContext } from "@bots/adapters";
-import { createTestDatabase, type TestDatabase, testServerUrl } from "@bots/db/testing";
+import { migrateJobQueue, openJobAdder, startWorker } from "@heygofer/adapters/providers/jobs/graphile";
+import { RUNTIME_ROLE, scopedDatabase } from "@heygofer/db";
+import type { WriteAdapter } from "@heygofer/core/actions";
+import { gate } from "@heygofer/core/approvals";
+import { gateContext } from "@heygofer/adapters";
+import { createTestDatabase, type TestDatabase, testServerUrl } from "@heygofer/db/testing";
 import { createHealthApp } from "../src/health.ts";
 import { CRONTAB, jobHandlers } from "../src/jobs.ts";
-import { pluginParts } from "@bots/core/connectors";
+import { pluginParts } from "@heygofer/core/connectors";
 import { parseCrontab } from "graphile-worker";
 
 describe.skipIf(!testServerUrl)("jobs", () => {

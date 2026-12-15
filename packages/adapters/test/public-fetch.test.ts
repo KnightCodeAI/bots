@@ -1,6 +1,6 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { guardedFetch } from "@bots/core/web";
+import { guardedFetch } from "@heygofer/core/web";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { addressCheckedLookup, publicOnlyFetch } from "../src/network/public-fetch.ts";
 

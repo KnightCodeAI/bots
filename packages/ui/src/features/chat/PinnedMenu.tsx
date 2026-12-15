@@ -1,4 +1,4 @@
-import type { PinnedMessage } from "@bots/protocol";
+import type { PinnedMessage } from "@heygofer/protocol";
 import { Pin } from "../../primitives/icons/index.ts";
 import { Menu, MenuItem } from "../../primitives/Menu.tsx";
 import { setViewParam } from "../../framework/routes.ts";

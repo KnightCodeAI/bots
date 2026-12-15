@@ -1,5 +1,5 @@
 // own figures, paid to them). A card in the spirit of bklit ui's stat cards (https://github.com/bklit/bklit-ui, MIT):
-import type { UsageRow } from "@bots/protocol";
+import type { UsageRow } from "@heygofer/protocol";
 import { type KeyboardEvent, type RefObject, useRef, useState } from "react";
 import { SettingsSection } from "../../primitives/settings-parts.tsx";
 import { useAnimationFrame, useLayoutMeasure, useResizeObserver } from "../../framework/hooks.ts";

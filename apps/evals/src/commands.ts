@@ -25,7 +25,7 @@ import { listRuns, loadRun, resultsRoot, saveRun } from './store.ts';
 import { storyCard, type StoryNotes } from './story.ts';
 import { slackMessage } from './writeup.ts';
 
-const help = `Bots capability evals (bun run evals <command>)
+const help = `HeyGofer capability evals (bun run evals <command>)
 
   Start here
     doctor [--fix]             check Docker, the database, the model catalog and the keys; --fix starts a disposable
@@ -35,7 +35,7 @@ const help = `Bots capability evals (bun run evals <command>)
     decisions --model <provider/name>  the action reviewer alone, on synthetic cases
                                (--kind review,rules,site,computer,note,reply, --source bots|reference,
                                 --holdout only|without, --case a,b, --repeat 3, --budget 2, --label name)
-    gaps                       the reference decision cases Bots does not decide yet (no model)
+    gaps                       the reference decision cases HeyGofer does not decide yet (no model)
 
   Compare
     models <a> <b> [...]       run the same suite on several models, compare them and draw a chart
@@ -165,7 +165,7 @@ async function matrix(args: Args, kind: 'model' | 'ref') {
   for (const note of comparisonNotes(runs)) console.log(`${note}\n`);
   await writeFile(join(base.root, `${prefix}.compare.txt`), table);
   const chart = join(base.root, `${prefix}.compare.html`);
-  await writeFile(chart, comparisonChart(runs, `Bots capability evals: ${items.join(' vs ')}`));
+  await writeFile(chart, comparisonChart(runs, `HeyGofer capability evals: ${items.join(' vs ')}`));
   console.log(`Saved ${chart}\nDetails: bun run evals report <label>`);
   if (has(args, 'open')) open(chart);
 }

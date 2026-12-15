@@ -1,4 +1,4 @@
-import { hostsBlock, netguardConfig } from "@bots/core/computers";
+import { hostsBlock, netguardConfig } from "@heygofer/core/computers";
 import { expect, it } from "vitest";
 import { chromeFlags } from "../../apps/computer/desktop/chrome-flags.ts";
 

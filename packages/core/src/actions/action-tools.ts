@@ -52,7 +52,7 @@ export function githubCommentTool(gate: Gate) {
 	return defineTool({
 		name: "comment_on_github",
 		description:
-			"Comment on a GitHub pull request or issue as the KnightCode Bots app. The owner's approval rules and the routine's grant apply.",
+			"Comment on a GitHub pull request or issue as the HeyGofer app. The owner's approval rules and the routine's grant apply.",
 		deferred: true,
 		parameters: obj({ repo: str(), number: num(), body: str() }),
 		execute: async (args) => {

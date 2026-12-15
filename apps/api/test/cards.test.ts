@@ -1,5 +1,5 @@
-import { testServerUrl } from "@bots/db/testing";
-import type { InboxItem } from "@bots/protocol";
+import { testServerUrl } from "@heygofer/db/testing";
+import type { InboxItem } from "@heygofer/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, type Browser, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";
 import type { Reply } from "./support/fake-model-server.ts";

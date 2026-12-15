@@ -1,4 +1,4 @@
-import type { Trigger } from "@bots/protocol";
+import type { Trigger } from "@heygofer/protocol";
 import { Input } from "../../primitives/Input.tsx";
 import { Select } from "../../primitives/Select.tsx";
 import { dayOf } from "./RoutineEditor.tsx";

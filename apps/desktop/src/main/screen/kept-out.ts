@@ -1,5 +1,5 @@
 export const KEPT_OUT_APPS: readonly (readonly [RegExp, string])[] = [
-	[/^(knightcode|knightcode bots|knightcode-bots|heygofer|electron)$/, "the KnightCode app"],
+	[/^(knightcode|knightcode bots|knightcode-bots|heygofer|electron)$/, "the HeyGofer app"],
 	[
 		/^(cmd|powershell|powershell_ise|pwsh|windowsterminal|wt|conhost|openconsole|wsl|wslhost|bash|zsh|fish|sh|mintty|wezterm|wezterm-gui|alacritty|terminal|iterm|iterm2|warp|kitty|ghostty|hyper|tabby|rio|xterm|uxterm|urxvt|rxvt|gnome-terminal|gnome-terminal-server|konsole|tilix|terminator|xfce4-terminal|lxterminal|mate-terminal|qterminal|terminology|foot|sakura|guake|yakuake|ptyxis|kgx)$/,
 		"a terminal",

@@ -1,4 +1,4 @@
-import type { Page } from "@bots/protocol";
+import type { Page } from "@heygofer/protocol";
 import { ChevronLeft, Download, History, Pin, PinOff } from "../../primitives/icons/index.ts";
 import { useState } from "react";
 import { BotAvatar } from "../../primitives/avatar/BotAvatar.tsx";

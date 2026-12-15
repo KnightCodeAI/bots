@@ -1,7 +1,7 @@
-import { readDoc, writeDoc } from "@bots/core/account";
-import { type ModelsConfig, meta, setMeta, THINKING_CHOICES } from "@bots/core/bots";
-import type { ModelRef } from "@bots/protocol";
-import type { Database, Sql } from "@bots/ports";
+import { readDoc, writeDoc } from "@heygofer/core/account";
+import { type ModelsConfig, meta, setMeta, THINKING_CHOICES } from "@heygofer/core/bots";
+import type { ModelRef } from "@heygofer/protocol";
+import type { Database, Sql } from "@heygofer/ports";
 import { BACKGROUND_CONTEXT as context } from "@knightcode/chord/context";
 import type pg from "pg";
 import { accountModelsWithLocal } from "../desktop/local-models.ts";

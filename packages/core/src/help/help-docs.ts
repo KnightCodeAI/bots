@@ -62,7 +62,7 @@ action, once.
 `,
 	billing: `# Usage and billing
 
-Model use is billed by your own AI providers. KnightCode Bots charges for the
+Model use is billed by your own AI providers. HeyGofer charges for the
 bot's computer time and connected-app calls, from your credit balance. Set a
 monthly spending limit in Settings > Usage & billing; work that would go past
 it stops and tells you. A bot asks you before it buys anything on a website.
@@ -82,7 +82,7 @@ Telegram and Slack; the conversation is the same thread you see in the web and
 desktop apps.
 
 - Telegram: in Settings, Chat apps, pick a bot and send the code shown to the
-  KnightCode Bots Telegram bot.
+  HeyGofer Telegram bot.
 - Slack: Add to Slack installs the app in your workspace; Link DMs sends your
   direct messages with it to one bot.
 - Discord, WhatsApp, Microsoft Teams and Google Chat link the same way: in
@@ -133,7 +133,7 @@ back when it wakes.
 `,
 	connectors: `# Connected apps
 
-Connect apps lists every app bots can use: the makers' own servers, KnightCode
+Connect apps lists every app bots can use: the makers' own servers, HeyGofer
 plugins and a long tail of other apps, as one catalog. Connections belong to
 you; each bot chooses which of them it uses, and asks before using a new one.
 
@@ -166,7 +166,7 @@ you; each bot chooses which of them it uses, and asks before using a new one.
 
 The desktop app is the web app in its own window, plus what only your own
 computer can do. Download it for Windows, macOS or Linux from the latest
-release at github.com/KnightCodeAI/bots/releases.
+release at github.com/KnightCodeAI/heygofer/releases.
 
 - Let bots use this computer (Settings > Computer): bots run commands on your
   computer, see your main screen and click, type and press keys on it

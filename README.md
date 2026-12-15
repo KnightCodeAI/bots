@@ -1,4 +1,4 @@
-# KnightCode Bots
+# HeyGofer
 
 AI teammates that work for you across your apps, each on its own computer, and ask before anything that matters.
 
@@ -87,7 +87,7 @@ Every bot can answer questions about the product from the help pages in [`docs/h
 On a Linux server with Docker:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/KnightCodeAI/bots/main/infra/install.sh | sh -s -- \
+curl -fsSL https://raw.githubusercontent.com/KnightCodeAI/heygofer/main/infra/install.sh | sh -s -- \
   --origin https://bots.example.com --owner you@example.com
 ```
 
@@ -101,7 +101,7 @@ Or on Railway: [![Deploy on Railway](https://railway.com/button.svg)](https://ra
 
 ## Desktop app
 
-Download it for Windows, macOS or Linux from the [latest release](https://github.com/KnightCodeAI/bots/releases/latest).
+Download it for Windows, macOS or Linux from the [latest release](https://github.com/KnightCodeAI/heygofer/releases/latest).
 It adds local models, subscription sign-ins, and bots that work on your own computer and screen. The installers are not
 signed yet: on Windows choose "More info", then "Run anyway"; on macOS right-click the app and choose Open.
 [`apps/desktop/README.md`](./apps/desktop/README.md) says how to point it at your own server.
@@ -109,7 +109,7 @@ signed yet: on Windows choose "More info", then "Run anyway"; on macOS right-cli
 ## Develop
 
 ```bash
-git clone --recurse-submodules https://github.com/KnightCodeAI/bots.git
+git clone --recurse-submodules https://github.com/KnightCodeAI/heygofer.git
 cd bots
 bun install
 bun run hydrate:model-data   # the model catalog is generated, not committed
@@ -129,3 +129,10 @@ Already cloned without `--recurse-submodules`: `git submodule update --init`.
   `KnightCodeAI/knightcode` repository at a pinned commit. Engine changes are made there first, then the pin moves.
 
 `AGENTS.md` has the development rules, `docs/DEPLOYING.md` how the hosted service is deployed and released.
+
+## License
+
+Copyright (c) 2026 Raghav Seth. HeyGofer is free software under the GNU Affero General Public License, version 3
+(`LICENSE`): you may use, change and share it, and if you run a changed copy as a service for others, you must offer
+them its source. The KnightCode engine in `vendor/knightcode` is a separate work under its own MIT license
+(`vendor/knightcode/LICENSE`).

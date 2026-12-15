@@ -1,12 +1,12 @@
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
-import type { Grant } from "@bots/protocol";
+import type { Grant } from "@heygofer/protocol";
 import { type AgentChange, ConversationBusy, type InputEntry, LiveDoc, type UserInput } from "@knightcode/durable";
-import { type Fanout, inAccount, publish, topics } from "@bots/db";
-import { isPaused } from "@bots/core/bots";
-import { addHostEntry, type RoutineRunShown } from "@bots/core/threads";
-import type { OutsideSource } from "@bots/core/approvals";
-import type { RoutineRunSpec } from "@bots/core/routines";
-import type { Sql } from "@bots/ports";
+import { type Fanout, inAccount, publish, topics } from "@heygofer/db";
+import { isPaused } from "@heygofer/core/bots";
+import { addHostEntry, type RoutineRunShown } from "@heygofer/core/threads";
+import type { OutsideSource } from "@heygofer/core/approvals";
+import type { RoutineRunSpec } from "@heygofer/core/routines";
+import type { Sql } from "@heygofer/ports";
 import type pg from "pg";
 import type { BotRunner, RunningBot } from "./runner.ts";
 

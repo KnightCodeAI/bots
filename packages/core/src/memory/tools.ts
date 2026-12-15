@@ -1,4 +1,4 @@
-import type { Database } from "@bots/ports";
+import type { Database } from "@heygofer/ports";
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import { lit, num, obj, opt, str, union } from "@knightcode/schema";
 import { type NoteInput, noteEndDate, NotesStore, siteOf, type StoredNote } from "./notes.ts";

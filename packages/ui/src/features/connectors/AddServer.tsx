@@ -1,4 +1,4 @@
-import type { ServerAuth } from "@bots/protocol";
+import type { ServerAuth } from "@heygofer/protocol";
 import { CircleAlert, CircleCheck, KeyRound } from "../../primitives/icons/index.ts";
 import { StatusBadge } from "../../primitives/Feedback.tsx";
 import { useState } from "react";

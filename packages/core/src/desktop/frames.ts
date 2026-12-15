@@ -1,8 +1,8 @@
 export const OFFLINE =
-	"The owner's computer is offline: the KnightCode desktop app is closed, the computer is asleep, or the owner has not let bots use it.";
+	"The owner's computer is offline: the HeyGofer desktop app is closed, the computer is asleep, or the owner has not let bots use it.";
 
 export const LOCAL_OFFLINE =
-	"Your computer is not reachable: open the KnightCode desktop app on the computer that runs this model, signed in to this account.";
+	"Your computer is not reachable: open the HeyGofer desktop app on the computer that runs this model, signed in to this account.";
 
 export type ScreenAction =
 	| { kind: "click"; x: number; y: number; button?: "left" | "right"; double?: boolean }

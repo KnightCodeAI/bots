@@ -1,6 +1,6 @@
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
-import { isOutside } from "@bots/core/approvals";
-import { meta, SettingsStore, setMeta } from "@bots/core/bots";
+import { isOutside } from "@heygofer/core/approvals";
+import { meta, SettingsStore, setMeta } from "@heygofer/core/bots";
 import {
 	continueNote,
 	FINISH_CHECK_MAX,
@@ -13,8 +13,8 @@ import {
 	parseFinishVerdict,
 	ROUTINE_RUN_ENTRY,
 	worthChecking,
-} from "@bots/core/threads";
-import { stepLines } from "@bots/core/skills";
+} from "@heygofer/core/threads";
+import { stepLines } from "@heygofer/core/skills";
 import { AssistantEntry, UserEntry } from "@knightcode/durable";
 import type pg from "pg";
 import type { BotRunner, RunningBot } from "../runs/runner.ts";

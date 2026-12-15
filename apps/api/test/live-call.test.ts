@@ -1,4 +1,4 @@
-import { testServerUrl } from "@bots/db/testing";
+import { testServerUrl } from "@heygofer/db/testing";
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

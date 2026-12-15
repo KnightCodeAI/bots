@@ -15,7 +15,7 @@ in the main process.
 
 - The main process keeps the long-lived session, encrypted with the OS keychain through Electron's `safeStorage`; if
   the keychain is unavailable the session is not stored at all, never in the clear.
-- The renderer gets only short-lived, scoped tickets (`socket`, `screen`, `api`) over IPC and talks to the Bots API
+- The renderer gets only short-lived, scoped tickets (`socket`, `screen`, `api`) over IPC and talks to the HeyGofer API
   directly with them.
 - The preload exposes exactly one function, `window.botsHost.call(method, params)`, for the methods in
   `HOST_METHODS`; no `ipcRenderer`, no Node.

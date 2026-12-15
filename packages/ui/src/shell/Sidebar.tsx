@@ -1,4 +1,4 @@
-import { type Bot, type Group, previewLine, type Section } from "@bots/protocol";
+import { type Bot, type Group, previewLine, type Section } from "@heygofer/protocol";
 import {
 	Archive,
 	ArrowUp,
@@ -961,7 +961,7 @@ function Footer({ collapsed }: { collapsed: boolean }) {
 	const used = billing?.computerHours.used ?? 0;
 	const included = billing?.computerHours.included ?? 0;
 	const percent = included ? Math.min(100, Math.round((used / included) * 100)) : 0;
-	const planLabel = billing?.plan === "trial" ? "Trial" : billing?.plan === "active" ? "Bots plan" : "No plan";
+	const planLabel = billing?.plan === "trial" ? "Trial" : billing?.plan === "active" ? "HeyGofer plan" : "No plan";
 	const [mobile, setMobile] = useState(false);
 	const web = usePlatform() === "web";
 	return (
@@ -1036,7 +1036,7 @@ function Footer({ collapsed }: { collapsed: boolean }) {
 							What's new
 						</MenuItem>
 						<MenuItem icon={<Smartphone size={14} />} onSelect={() => setMobile(true)}>
-							Get Bots for mobile
+							Get HeyGofer for mobile
 						</MenuItem>
 					</MenuSub>
 					{web && <MenuSeparator />}

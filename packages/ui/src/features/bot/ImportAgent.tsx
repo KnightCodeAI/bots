@@ -5,7 +5,7 @@ import {
 	parseTeamFile,
 	type Recipe,
 	type TeamFile,
-} from "@bots/protocol";
+} from "@heygofer/protocol";
 import { Check, Copy, FileUp, FolderUp } from "../../primitives/icons/index.ts";
 import { type ReactNode, useRef, useState } from "react";
 import { Button } from "../../primitives/Button.tsx";
@@ -26,7 +26,7 @@ import { cleanRecipe, defaultSelection, RecipePreview, type RecipeSelection } fr
 import { TeamPreview } from "./TeamPreview.tsx";
 import { useMoment } from "../../framework/hooks.ts";
 
-export const COPY_PROMPT = `I'm moving you to KnightCode Bots. Write yourself out as one JSON block in exactly this shape, and nothing else:
+export const COPY_PROMPT = `I'm moving you to HeyGofer. Write yourself out as one JSON block in exactly this shape, and nothing else:
 
 {
   "profile": { "name": "your name", "description": "your full instructions, word for word" },

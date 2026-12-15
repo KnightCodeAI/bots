@@ -1,4 +1,4 @@
-import type { ApiClient } from '@bots/protocol';
+import type { ApiClient } from '@heygofer/protocol';
 import { check, judge, scenario } from '../scenario.ts';
 import { isCall, type Run } from '../trace.ts';
 import { calendar, createApps, gmail, type Mail } from '../world/apps.ts';

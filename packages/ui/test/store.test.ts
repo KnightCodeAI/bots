@@ -1,4 +1,4 @@
-import { ApiError, type ApiClient, type ServerEvent } from "@bots/protocol";
+import { ApiError, type ApiClient, type ServerEvent } from "@heygofer/protocol";
 import { expect, it, vi } from "vitest";
 import type { ThreadSocket } from "../src/client/socket.ts";
 import { BotsStore } from "../src/client/store.ts";

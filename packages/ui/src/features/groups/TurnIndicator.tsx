@@ -1,4 +1,4 @@
-import type { Bot, ConversationView } from "@bots/protocol";
+import type { Bot, ConversationView } from "@heygofer/protocol";
 import { BotAvatar } from "../../primitives/avatar/BotAvatar.tsx";
 
 export function workingNames(view: ConversationView | undefined, bots: ReadonlyMap<string, Bot>): string[] | undefined {

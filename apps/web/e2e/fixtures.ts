@@ -1,5 +1,5 @@
-import { defaultSeed, type FakeSeed, passesUnderEveryone, seedFrom } from "@bots/protocol";
-import { TEMPLATES } from "@bots/protocol/templates";
+import { defaultSeed, type FakeSeed, passesUnderEveryone, seedFrom } from "@heygofer/protocol";
+import { TEMPLATES } from "@heygofer/protocol/templates";
 import { appendFileSync, existsSync, readFileSync, rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { test as base, expect, type Page } from "@playwright/test";

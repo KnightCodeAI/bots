@@ -12,7 +12,7 @@ token, and may run for up to two hours while many runs share one sign-in.
 
 The run gets every input through its environment; nothing secret is written into the repository, the clone uses a
 token limited to the repository, and the token file is removed at the end. A CLI extension re-registers each provider
-so refreshing asks Bots for a fresh access token instead of using a refresh token, which never leaves the server; the
+so refreshing asks HeyGofer for a fresh access token instead of using a refresh token, which never leaves the server; the
 server refreshes under the credential store's lock and hands out a credential with at least ten minutes left. The run
 token is signed and stateless, scoped to its providers and run, and the host also checks the run is still going, so a
 finished run's token is useless at once. A finished run never moves again: the move is one conditional update.

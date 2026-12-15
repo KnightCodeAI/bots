@@ -1,10 +1,10 @@
-import { beginPasskey, finishPasskey } from "@bots/adapters";
-import { SettingsStore } from "@bots/core/bots";
-import { PageStore } from "@bots/core/pages";
-import { SkillLibrary } from "@bots/core/skills";
-import { viewOfFrames } from "@bots/core/threads";
-import { framesSince } from "@bots/db";
-import type { SearchHit } from "@bots/protocol";
+import { beginPasskey, finishPasskey } from "@heygofer/adapters";
+import { SettingsStore } from "@heygofer/core/bots";
+import { PageStore } from "@heygofer/core/pages";
+import { SkillLibrary } from "@heygofer/core/skills";
+import { viewOfFrames } from "@heygofer/core/threads";
+import { framesSince } from "@heygofer/db";
+import type { SearchHit } from "@heygofer/protocol";
 import { type Handlers, HttpError } from "./index.ts";
 
 export const ACCOUNT_HANDLERS: Handlers = {

@@ -7,7 +7,7 @@ import type {
 	DesktopResult,
 	SnapshotHandle,
 	VncChannel,
-} from "@bots/core/computers";
+} from "@heygofer/core/computers";
 import { type WebSocketLike, webSocketTransport } from "./web-socket-transport.ts";
 
 export const BRIDGE_PORT = 8080;

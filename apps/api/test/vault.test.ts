@@ -1,7 +1,7 @@
 import type { AuthInteraction } from "@knightcode/ai";
 import { defaultModelPerProvider } from "@knightcode/ai/default-models";
-import { scopedDatabase } from "@bots/db";
-import { testServerUrl } from "@bots/db/testing";
+import { scopedDatabase } from "@heygofer/db";
+import { testServerUrl } from "@heygofer/db/testing";
 import {
 	accountCredentials,
 	importKek,
@@ -14,8 +14,8 @@ import {
 	vaultMaskValues,
 	vaultPut,
 	vaultReveal,
-} from "@bots/core/vault";
-import type { ProviderConnection, SecurityEvent, VaultItem } from "@bots/protocol";
+} from "@heygofer/core/vault";
+import type { ProviderConnection, SecurityEvent, VaultItem } from "@heygofer/protocol";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { type ApiHarness, browser, openApiHarness } from "./support/api-harness.ts";
 

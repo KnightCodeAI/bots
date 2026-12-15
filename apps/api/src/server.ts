@@ -30,26 +30,26 @@ import {
 	webSignIns,
 	voice,
 	LiveCalls,
-} from "@bots/adapters";
+} from "@heygofer/adapters";
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
-import { recordSecurityEvent } from "@bots/core/account";
-import { answerClientApproval, botApprovals } from "@bots/core/approvals";
-import { COMPUTER_DENIED_NOTE, viewOfFrames } from "@bots/core/threads";
-import { groupOf } from "@bots/core/groups";
-import { withAttachedFiles } from "@bots/core/files";
-import { mailEvent } from "@bots/core/routines";
-import { sessionLive, verifyTicket } from "@bots/core/auth";
-import type { FakeSeed } from "@bots/protocol";
+import { recordSecurityEvent } from "@heygofer/core/account";
+import { answerClientApproval, botApprovals } from "@heygofer/core/approvals";
+import { COMPUTER_DENIED_NOTE, viewOfFrames } from "@heygofer/core/threads";
+import { groupOf } from "@heygofer/core/groups";
+import { withAttachedFiles } from "@heygofer/core/files";
+import { mailEvent } from "@heygofer/core/routines";
+import { sessionLive, verifyTicket } from "@heygofer/core/auth";
+import type { FakeSeed } from "@heygofer/protocol";
 import { importSeed } from "./dev-seed.ts";
-import { accountBotIds, accountModels, BotError, SettingsStore } from "@bots/core/bots";
-import { accountCredentials, signedInToProvider } from "@bots/core/vault";
-import { type AccountConnectors, type ConnectorsConfig, REVOKE_RETRY_MS } from "@bots/core/connectors";
-import { jobKeys } from "@bots/ports";
-import { framesSince, publish, scopedDatabase, topics } from "@bots/db";
+import { accountBotIds, accountModels, BotError, SettingsStore } from "@heygofer/core/bots";
+import { accountCredentials, signedInToProvider } from "@heygofer/core/vault";
+import { type AccountConnectors, type ConnectorsConfig, REVOKE_RETRY_MS } from "@heygofer/core/connectors";
+import { jobKeys } from "@heygofer/ports";
+import { framesSince, publish, scopedDatabase, topics } from "@heygofer/db";
 import { createApp } from "./app.ts";
-import { answerOpenQuestions, holdDiscordGateway } from "@bots/adapters";
-import { type ChatAppRouting, type RouteJudge } from "@bots/core/channels";
-import { modelHelper } from "@bots/core/memory";
+import { answerOpenQuestions, holdDiscordGateway } from "@heygofer/adapters";
+import { type ChatAppRouting, type RouteJudge } from "@heygofer/core/channels";
+import { modelHelper } from "@heygofer/core/memory";
 import { botFrame, botModelChanged, type BotWork, channelFiles } from "./bot-frames.ts";
 import { askDuringCall } from "./live-ask.ts";
 import type { ApiComposition } from "./composition.ts";
@@ -159,10 +159,10 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		const pending = await database.account(accountId, (sql) => botApprovals(sql, botId, "pending"));
 		if (pending.length === 0) return undefined;
 		const where = `${composition.appOrigin}/bots/${encodeURIComponent(botId)}`;
-		if (pending.length > 1) return `${pending.length} cards wait for you; answer them in KnightCode Bots: ${where}`;
+		if (pending.length > 1) return `${pending.length} cards wait for you; answer them in HeyGofer: ${where}`;
 		const approval = pending[0]!;
 		if (approval.action.spend !== undefined || approval.why?.kind === "spend")
-			return `"${approval.action.title}" is a purchase: confirm it with your passkey in KnightCode Bots: ${where}`;
+			return `"${approval.action.title}" is a purchase: confirm it with your passkey in HeyGofer: ${where}`;
 		const { result } = await answerClientApproval(gateContext(actions, accountId, botId), approval.id, decision);
 		if (decision === "deny" && approval.action.tool === "computer.use") await tellBot(accountId, botId, COMPUTER_DENIED_NOTE, `computer-denied:${approval.id}`);
 		await resolveInboxItem({ pool, database, jobs: composition.jobs, ...push }, accountId, { approvalId: approval.id });
@@ -343,7 +343,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 			...(channels.mail.sender
 				? {
 						sendMail: async (message: { to: string; subject: string; text: string }) => {
-							await channels.mail.sender!.send({ ...message, from: `KnightCode Bots <signin@${channels.mail.domain}>` });
+							await channels.mail.sender!.send({ ...message, from: `HeyGofer <signin@${channels.mail.domain}>` });
 						},
 					}
 				: {}),

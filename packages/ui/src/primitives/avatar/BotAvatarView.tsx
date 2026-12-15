@@ -1,4 +1,4 @@
-import type { AvatarColorName, AvatarShape } from "@bots/protocol";
+import type { AvatarColorName, AvatarShape } from "@heygofer/protocol";
 import { useId, useRef } from "react";
 import { useResolvedTheme } from "../../framework/theme.ts";
 import { avatarColors } from "../../framework/tokens/tokens.ts";

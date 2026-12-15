@@ -80,7 +80,7 @@ jobs:
 
       - name: Verify the ad hoc signature
         if: matrix.platform == 'darwin'
-        run: codesign --verify --deep --strict --verbose=2 "apps/desktop/out/KnightCode Bots-darwin-${{ matrix.arch }}/KnightCode Bots.app"
+        run: codesign --verify --deep --strict --verbose=2 "apps/desktop/out/HeyGofer-darwin-${{ matrix.arch }}/HeyGofer.app"
 
       # The packaged app on the in-memory backend: passes once its window loads the app.
       - name: Start the packaged app
@@ -88,12 +88,12 @@ jobs:
         timeout-minutes: 3
         working-directory: apps/desktop/out
         env:
-          KNIGHTCODE_BOTS_FAKE: "1"
+          HEYGOFER_FAKE: "1"
         run: |
           case "${{ matrix.platform }}" in
-            win32) ./"KnightCode Bots-win32-x64/knightcode-bots.exe" --remote-debugging-port=9555 & ;;
-            darwin) "./KnightCode Bots-darwin-${{ matrix.arch }}/KnightCode Bots.app/Contents/MacOS/knightcode-bots" --remote-debugging-port=9555 & ;;
-            linux) xvfb-run -a "./KnightCode Bots-linux-x64/knightcode-bots" --no-sandbox --remote-debugging-port=9555 & ;;
+            win32) ./"HeyGofer-win32-x64/heygofer.exe" --remote-debugging-port=9555 & ;;
+            darwin) "./HeyGofer-darwin-${{ matrix.arch }}/HeyGofer.app/Contents/MacOS/heygofer" --remote-debugging-port=9555 & ;;
+            linux) xvfb-run -a "./HeyGofer-linux-x64/heygofer" --no-sandbox --remote-debugging-port=9555 & ;;
           esac
           for _ in $(seq 1 60); do
             if curl -fs http://127.0.0.1:9555/json/list | grep -q '"url": "app://desktop/'; then

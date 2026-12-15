@@ -8,9 +8,9 @@ import {
 	openFanout,
 	type Database,
 	UNBOUND_LOGIN_WARNING,
-} from "@bots/db";
-import { openJobAdder, type JobAdder } from "@bots/adapters/providers/jobs/graphile";
-import { type StripeSettings, stripeSettingsFrom } from "@bots/adapters/providers/payment-wallet/stripe";
+} from "@heygofer/db";
+import { openJobAdder, type JobAdder } from "@heygofer/adapters/providers/jobs/graphile";
+import { type StripeSettings, stripeSettingsFrom } from "@heygofer/adapters/providers/payment-wallet/stripe";
 import {
 	type ChannelSettings,
 	channelSettingsFrom,
@@ -24,13 +24,13 @@ import {
 	objectStorageFrom,
 	type PushKeys,
 	pushKeysFrom,
-} from "@bots/adapters";
-import type { OAuthConfig, Signups } from "@bots/core/auth";
-import { type ModelsConfig, modelsConfigFrom } from "@bots/core/bots";
-import { devVaultOrigins, importKek } from "@bots/core/vault";
-import type { ObjectStorage } from "@bots/ports";
-import type { WriteAdapter } from "@bots/core/actions";
-import type { ComputerProvider } from "@bots/core/computers";
+} from "@heygofer/adapters";
+import type { OAuthConfig, Signups } from "@heygofer/core/auth";
+import { type ModelsConfig, modelsConfigFrom } from "@heygofer/core/bots";
+import { devVaultOrigins, importKek } from "@heygofer/core/vault";
+import type { ObjectStorage } from "@heygofer/ports";
+import type { WriteAdapter } from "@heygofer/core/actions";
+import type { ComputerProvider } from "@heygofer/core/computers";
 
 export interface ApiComposition {
 	port: number;

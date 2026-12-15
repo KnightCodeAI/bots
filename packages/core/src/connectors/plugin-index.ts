@@ -1,5 +1,5 @@
-import type { CatalogEntry, SkillFile, SkillFileUpload } from "@bots/protocol";
-import type { Database, Sql } from "@bots/ports";
+import type { CatalogEntry, SkillFile, SkillFileUpload } from "@heygofer/protocol";
+import type { Database, Sql } from "@heygofer/ports";
 import { SKILL_FILE_MAX } from "../skills/files.ts";
 import { asUpload, parseSkillFile, skillFolderFiles } from "../skills/github-import.ts";
 import { DEFAULT_PERMISSIONS } from "./permissions.ts";
@@ -73,7 +73,7 @@ type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
 
 async function repoFiles(repo: string, fetcher: Fetcher): Promise<{ path: string; size: number }[]> {
 	const response = await fetcher(`https://api.github.com/repos/${repo}/git/trees/HEAD?recursive=1`, {
-		headers: { accept: "application/vnd.github+json", "user-agent": "knightcode-bots" },
+		headers: { accept: "application/vnd.github+json", "user-agent": "heygofer" },
 	}).catch(() => undefined);
 	if (!response?.ok) return [];
 	const listing = (await response.json().catch(() => ({}))) as {

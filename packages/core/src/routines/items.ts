@@ -1,4 +1,4 @@
-import type { Sql } from "@bots/ports";
+import type { Sql } from "@heygofer/ports";
 import { meta, setMeta } from "../bots/bots.ts";
 import { redactSecrets } from "../memory/redact.ts";
 

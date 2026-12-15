@@ -1,4 +1,4 @@
-import { parseRecipe, type Recipe, type SkillFileUpload } from "@bots/protocol";
+import { parseRecipe, type Recipe, type SkillFileUpload } from "@heygofer/protocol";
 
 export interface AccountExport {
 	recipes: Recipe[];
@@ -27,10 +27,10 @@ export function readAccountExport(text: string): AccountExport {
 	try {
 		data = JSON.parse(text) as typeof data;
 	} catch {
-		throw new Error("That is not a KnightCode Bots export: it is not JSON.");
+		throw new Error("That is not a HeyGofer export: it is not JSON.");
 	}
 	if (!data || typeof data !== "object" || !Array.isArray(data.recipes))
-		throw new Error("That is not a KnightCode Bots export: it has no bots in it.");
+		throw new Error("That is not a HeyGofer export: it has no bots in it.");
 	const recipes: Recipe[] = [];
 	for (const recipe of data.recipes) {
 		try {

@@ -1,4 +1,4 @@
-import type { FileKind, FileRef } from "@bots/protocol";
+import type { FileKind, FileRef } from "@heygofer/protocol";
 import { openBytes, sealBytes } from "../vault/envelope.ts";
 import { accountDataKey } from "../vault/keys.ts";
 import { type FileStore, putFile } from "./files.ts";

@@ -1,4 +1,4 @@
-import type { Channels, ChatAppId } from "@bots/protocol";
+import type { Channels, ChatAppId } from "@heygofer/protocol";
 import { useState } from "react";
 import { formatTime } from "../../framework/time.ts";
 import { Button } from "../../primitives/Button.tsx";

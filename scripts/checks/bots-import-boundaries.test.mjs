@@ -12,14 +12,14 @@ const MAX_FILES_PER_FOLDER = 40;
 const MAX_LINES_PER_FILE = 1000;
 
 const PACKAGES = {
-	"@bots/protocol": "packages/protocol",
-	"@bots/core": "packages/core",
-	"@bots/ports": "packages/ports",
-	"@bots/adapters": "packages/adapters",
-	"@bots/db": "packages/db",
-	"@bots/ui": "packages/ui",
-	"@bots/api": "apps/api",
-	"@bots/worker": "apps/worker",
+	"@heygofer/protocol": "packages/protocol",
+	"@heygofer/core": "packages/core",
+	"@heygofer/ports": "packages/ports",
+	"@heygofer/adapters": "packages/adapters",
+	"@heygofer/db": "packages/db",
+	"@heygofer/ui": "packages/ui",
+	"@heygofer/api": "apps/api",
+	"@heygofer/worker": "apps/worker",
 };
 
 const ENGINE_LIBRARIES = [
@@ -51,19 +51,19 @@ const packageOf = (file) =>
 const scopedName = (specifier) =>
 	specifier.startsWith("@") ? specifier.split("/").slice(0, 2).join("/") : specifier.split("/")[0];
 const isBuiltin = (specifier) => specifier.startsWith("node:") || builtinModules.includes(scopedName(specifier));
-const isWorkspace = (specifier) => specifier.startsWith("@knightcode/") || specifier.startsWith("@bots/");
+const isWorkspace = (specifier) => specifier.startsWith("@knightcode/") || specifier.startsWith("@heygofer/");
 const isVendor = (specifier) => !specifier.startsWith(".") && !isBuiltin(specifier) && !isWorkspace(specifier);
 
 const MAY_IMPORT = {
 	"packages/protocol": { "@knightcode/schema": true, "@knightcode/chord": true },
 	"packages/core": {
-		"@bots/protocol": true,
-		"@bots/ports": false,
+		"@heygofer/protocol": true,
+		"@heygofer/ports": false,
 		"@knightcode/schema": true,
 		...Object.fromEntries(ENGINE_LIBRARIES.map((name) => [name, true])),
 	},
-	"packages/ports": { "@bots/protocol": true },
-	"packages/db": { "@bots/protocol": true, "@bots/ports": false, "@knightcode/durable": true },
+	"packages/ports": { "@heygofer/protocol": true },
+	"packages/db": { "@heygofer/protocol": true, "@heygofer/ports": false, "@knightcode/durable": true },
 };
 const ANYTHING = new Set(["packages/adapters", "apps/api", "apps/worker", "infra"]);
 const VENDOR_ALLOWED_OUTSIDE_PROVIDERS = {
@@ -117,7 +117,7 @@ function violationOf(file, pkg, { specifier, type }) {
 	if (pkg !== "infra" && pkg !== "apps/api" && pkg !== "apps/worker" && /process\.env/.test("")) return undefined;
 	if (isWorkspace(specifier)) {
 		const name = scopedName(specifier);
-		if (name === "@bots/ui" && !test) return "server code never imports the UI package";
+		if (name === "@heygofer/ui" && !test) return "server code never imports the UI package";
 		if (ANYTHING.has(pkg)) return undefined;
 		const rules = MAY_IMPORT[pkg];
 		if (!rules || !(name in rules)) return `${pkg} may not import ${name}`;
@@ -140,8 +140,8 @@ function violationOf(file, pkg, { specifier, type }) {
 			? undefined
 			: `vendor SDK ${vendor} outside adapters/src/providers/`;
 	}
-	if (pkg === "packages/core") return `@bots/core imports no vendor package (${vendor})`;
-	if (pkg === "packages/ports") return `@bots/ports imports no vendor package (${vendor})`;
+	if (pkg === "packages/core") return `@heygofer/core imports no vendor package (${vendor})`;
+	if (pkg === "packages/ports") return `@heygofer/ports imports no vendor package (${vendor})`;
 	return (VENDOR_ALLOWED_OUTSIDE_PROVIDERS[pkg] ?? []).includes(vendor)
 		? undefined
 		: `vendor SDK ${vendor} outside adapters/src/providers/`;
@@ -151,7 +151,7 @@ function crossProviderViolation(file, specifier) {
 	const own = /^packages\/adapters\/src\/providers\/([^/]+\/[^/]+)\//.exec(file)?.[1];
 	if (!own) return undefined;
 	const target =
-		/^@bots\/adapters\/providers\/([^/]+\/[^/]+)/.exec(specifier)?.[1] ?? relativeProvider(file, specifier);
+		/^@heygofer\/adapters\/providers\/([^/]+\/[^/]+)/.exec(specifier)?.[1] ?? relativeProvider(file, specifier);
 	if (!target) return undefined;
 	if (own === target) return undefined;
 	return `a provider imports no other provider's folder (${target})`;
@@ -207,7 +207,7 @@ function trackedSources() {
 
 const key = ({ file, specifier, reason }) => `${file} | ${specifier} | ${reason}`;
 
-test("the Bots server packages keep their layering", () => {
+test("the HeyGofer server packages keep their layering", () => {
 	assert.deepEqual(
 		findViolations(trackedSources()).map(key),
 		[],
@@ -217,7 +217,7 @@ test("the Bots server packages keep their layering", () => {
 
 const rule = (file, text) => findViolations({ [file]: text }).map((violation) => violation.reason);
 
-test("@bots/core may import the engine libraries at runtime, through portable entry points only", () => {
+test("@heygofer/core may import the engine libraries at runtime, through portable entry points only", () => {
 	assert.deepEqual(rule("packages/core/src/runs/a.ts", 'import { defineTool } from "@knightcode/durable";'), []);
 	assert.deepEqual(rule("packages/core/src/runs/a.ts", 'import { diffRevisions } from "@knightcode/chord/delta";'), []);
 	assert.deepEqual(rule("packages/core/src/runs/a.ts", 'import { McpClient } from "@knightcode/mcp";'), []);
@@ -238,18 +238,18 @@ test("@bots/core may import the engine libraries at runtime, through portable en
 	);
 });
 
-test("@bots/core imports @bots/ports as types only, and nothing server-side", () => {
-	assert.deepEqual(rule("packages/core/src/a.ts", 'import type { JobName } from "@bots/ports";'), []);
-	assert.deepEqual(rule("packages/core/src/a.ts", 'import { type JobName } from "@bots/ports";'), []);
-	assert.match(rule("packages/core/src/a.ts", 'import { JOB_NAMES } from "@bots/ports";')[0] ?? "", /only as types/);
-	assert.match(rule("packages/core/src/a.ts", 'import { openDatabase } from "@bots/db";')[0] ?? "", /may not import/);
+test("@heygofer/core imports @heygofer/ports as types only, and nothing server-side", () => {
+	assert.deepEqual(rule("packages/core/src/a.ts", 'import type { JobName } from "@heygofer/ports";'), []);
+	assert.deepEqual(rule("packages/core/src/a.ts", 'import { type JobName } from "@heygofer/ports";'), []);
+	assert.match(rule("packages/core/src/a.ts", 'import { JOB_NAMES } from "@heygofer/ports";')[0] ?? "", /only as types/);
+	assert.match(rule("packages/core/src/a.ts", 'import { openDatabase } from "@heygofer/db";')[0] ?? "", /may not import/);
 	assert.match(
 		rule("packages/core/src/a.ts", 'import { S3Client } from "@aws-sdk/client-s3";')[0] ?? "",
 		/no vendor package/,
 	);
 });
 
-test("@bots/db imports durable's Postgres storage and nothing else of it", () => {
+test("@heygofer/db imports durable's Postgres storage and nothing else of it", () => {
 	assert.deepEqual(
 		rule("packages/db/src/a.ts", 'import { PostgresStorage } from "@knightcode/durable/storage/postgres";'),
 		[],
@@ -283,7 +283,7 @@ test("vendor SDKs stay in their own provider folder", () => {
 	assert.match(
 		rule(
 			"packages/adapters/src/providers/email/smtp/index.ts",
-			'import { x } from "@bots/adapters/providers/email/resend";',
+			'import { x } from "@heygofer/adapters/providers/email/resend";',
 		)[0] ?? "",
 		/other provider/,
 	);
@@ -299,7 +299,7 @@ test("only composition roots read process.env; comments and strings do not count
 });
 
 test("server code never imports the UI package, and type-only imports are told apart", () => {
-	assert.match(rule("apps/api/src/a.ts", 'import { App } from "@bots/ui";')[0] ?? "", /UI package/);
+	assert.match(rule("apps/api/src/a.ts", 'import { App } from "@heygofer/ui";')[0] ?? "", /UI package/);
 	assert.deepEqual(
 		extractImports(
 			'import type { A } from "a"; import { type B, type C } from "b"; import { D, type E } from "c"; export * from "d";',

@@ -1,17 +1,17 @@
 #!/bin/sh
-# Installs or upgrades KnightCode Bots with Docker Compose, from the published images.
+# Installs or upgrades HeyGofer with Docker Compose, from the published images.
 #
-#   curl -fsSL https://raw.githubusercontent.com/KnightCodeAI/bots/main/infra/install.sh | sh -s -- \
+#   curl -fsSL https://raw.githubusercontent.com/KnightCodeAI/heygofer/main/infra/install.sh | sh -s -- \
 #     --origin https://bots.example.com --owner you@example.com
 #
-# Without a clone it keeps its files in ./knightcode-bots (or $BOTS_DIR), fetched from the release its image runs
+# Without a clone it keeps its files in ./heygofer (or $BOTS_DIR), fetched from the release its image runs
 # (the newest release for `latest`, the pinned one for a `v*` tag, main for anything else) or from BOTS_RAW_URL; run its
 # install.sh again to upgrade.
 # Options: --origin, --owner (first run only), --docker-computers, --prepare-only (write the .env and stop, to edit it
 # before the first start), --build (build the images from this clone).
 set -eu
 
-repository=KnightCodeAI/bots
+repository=KnightCodeAI/heygofer
 script_dir=$(cd "$(dirname "$0")" 2>/dev/null && pwd) || script_dir=""
 origin=""
 owner=""
@@ -43,7 +43,7 @@ if [ -n "$script_dir" ] && [ -f "$script_dir/Dockerfile" ]; then
 else
 	[ "$build" = false ] || { echo "--build needs a clone of the repository" >&2; exit 1; }
 	command -v curl >/dev/null || { echo "curl is not installed" >&2; exit 1; }
-	if [ -n "$script_dir" ] && [ -f "$script_dir/compose/docker-compose.yml" ]; then here=$script_dir; else here=${BOTS_DIR:-$PWD/knightcode-bots}; fi
+	if [ -n "$script_dir" ] && [ -f "$script_dir/compose/docker-compose.yml" ]; then here=$script_dir; else here=${BOTS_DIR:-$PWD/heygofer}; fi
 	repo=""
 	mkdir -p "$here/compose"
 	pinned=$(sed -n 's/^BOTS_IMAGE=//p' "$here/compose/.env" 2>/dev/null | tail -n 1)
@@ -146,8 +146,8 @@ if [ "$docker_computers" = true ]; then
 fi
 
 port=$(value_of BOTS_API_PORT)
-echo "Bots is starting on 127.0.0.1:${port:-8080}. Put a TLS proxy in front of it for $(value_of APP_ORIGIN)"
-echo "(the README in KnightCodeAI/bots/infra has a Caddy example). Run $here/install.sh again to upgrade."
+echo "HeyGofer is starting on 127.0.0.1:${port:-8080}. Put a TLS proxy in front of it for $(value_of APP_ORIGIN)"
+echo "(the README in KnightCodeAI/heygofer/infra has a Caddy example). Run $here/install.sh again to upgrade."
 if [ -z "$(value_of CLOUDFLARE_EMAIL_API_TOKEN)" ]; then
 	echo "No mail service is set up, so sign-in codes go to the API's log. Open the site, enter $(value_of OWNER_EMAIL),"
 	echo "then read the code with: docker compose -f $compose_dir/docker-compose.yml logs api | grep \"sign-in code\""

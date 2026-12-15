@@ -1,8 +1,8 @@
-import type { Bot, RouteName, RouteRequest, RouteResponse, SignInState } from "@bots/protocol";
-import { onboarding, readAccount, updateAccount, AccountState, listSecurityEvents, recordSecurityEvent } from "@bots/core/account";
-import { type BotInboxConfig, type BotsVoice, type LiveCalls, resolveInboxItem, setPaused } from "@bots/adapters";
-import { claimHandle, issueTicket, listDevices, type Principal, signOutDevices } from "@bots/core/auth";
-import { ApiKeyError, createApiKey, listApiKeys, listApiTasks, revokeApiKey } from "@bots/core/api";
+import type { Bot, RouteName, RouteRequest, RouteResponse, SignInState } from "@heygofer/protocol";
+import { onboarding, readAccount, updateAccount, AccountState, listSecurityEvents, recordSecurityEvent } from "@heygofer/core/account";
+import { type BotInboxConfig, type BotsVoice, type LiveCalls, resolveInboxItem, setPaused } from "@heygofer/adapters";
+import { claimHandle, issueTicket, listDevices, type Principal, signOutDevices } from "@heygofer/core/auth";
+import { ApiKeyError, createApiKey, listApiKeys, listApiTasks, revokeApiKey } from "@heygofer/core/api";
 import {
 	BotError,
 	botEntity,
@@ -20,7 +20,7 @@ import {
 	ownedBot,
 	setBotFlags,
 	updateBot,
-} from "@bots/core/bots";
+} from "@heygofer/core/bots";
 import {
 	type AccountCredentials,
 	beginEnrollment,
@@ -36,11 +36,11 @@ import {
 	VaultInputError,
 	vaultList,
 	vaultPut,
-} from "@bots/core/vault";
-import { listGroups } from "@bots/core/groups";
-import { RoutineStore } from "@bots/core/routines";
-import { COMPUTER_DENIED_NOTE, historyPage, routineConversation, sinceCleared, viewOfFrames } from "@bots/core/threads";
-import { answerClientApproval, approvalSettings, botApprovals, clientApproval, type GateContext, getApproval, replayRule, updateApprovalSettings } from "@bots/core/approvals";
+} from "@heygofer/core/vault";
+import { listGroups } from "@heygofer/core/groups";
+import { RoutineStore } from "@heygofer/core/routines";
+import { COMPUTER_DENIED_NOTE, historyPage, routineConversation, sinceCleared, viewOfFrames } from "@heygofer/core/threads";
+import { answerClientApproval, approvalSettings, botApprovals, clientApproval, type GateContext, getApproval, replayRule, updateApprovalSettings } from "@heygofer/core/approvals";
 import {
 	deleteFile,
 	fileRef,
@@ -53,10 +53,10 @@ import {
 	putUploadPart,
 	startUpload,
 	UploadError,
-} from "@bots/core/files";
-import { appendAccountEvent, framesSince } from "@bots/db";
-import type { Database, Sql } from "@bots/ports";
-import { TEMPLATES } from "@bots/protocol/templates";
+} from "@heygofer/core/files";
+import { appendAccountEvent, framesSince } from "@heygofer/db";
+import type { Database, Sql } from "@heygofer/ports";
+import { TEMPLATES } from "@heygofer/protocol/templates";
 import type pg from "pg";
 import { CHANNEL_HANDLERS, type ChannelRoutes } from "./channel.ts";
 import { GROUP_HANDLERS } from "./group.ts";
@@ -72,10 +72,10 @@ import { ROUTINE_HANDLERS, type RoutineRoutes } from "./routine.ts";
 import { CONNECTOR_HANDLERS, type ConnectorRoutes } from "./connector.ts";
 import { RECIPE_HANDLERS } from "./recipe.ts";
 import { VOICE_HANDLERS } from "./voice.ts";
-import { accountModelsWithLocal, botCreated, type BotNudgesConfig, type DesktopRelay, type LocalModelsConfig, preparationChanged } from "@bots/adapters";
+import { accountModelsWithLocal, botCreated, type BotNudgesConfig, type DesktopRelay, type LocalModelsConfig, preparationChanged } from "@heygofer/adapters";
 import { ACCOUNT_HANDLERS } from "./account.ts";
 import { THREAD_HANDLERS } from "./thread.ts";
-import type { BrowserResult } from "@bots/core/computers";
+import type { BrowserResult } from "@heygofer/core/computers";
 import { SETTINGS_HANDLERS } from "./settings.ts";
 
 export const localModelsConfig = (deps: RouteDependencies): LocalModelsConfig => ({

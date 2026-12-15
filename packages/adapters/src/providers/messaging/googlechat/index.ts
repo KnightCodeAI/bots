@@ -8,8 +8,8 @@ import {
 	type InboundAttachment,
 	splitMarkdown,
 	toStarMarks,
-} from "@bots/core/channels";
-import type { Database } from "@bots/ports";
+} from "@heygofer/core/channels";
+import type { Database } from "@heygofer/ports";
 import { bearerToken, cachedToken, verifyJwt } from "../../../channels/jwt.ts";
 
 export interface GoogleChatConfig {

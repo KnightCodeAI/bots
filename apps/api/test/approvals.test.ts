@@ -1,6 +1,6 @@
-import { type ActionRecord, actionsTool, recentActions, type WriteAdapter } from "@bots/core/actions";
-import { testServerUrl } from "@bots/db/testing";
-import type { Approval, ApprovalSettings, SecurityEvent } from "@bots/protocol";
+import { type ActionRecord, actionsTool, recentActions, type WriteAdapter } from "@heygofer/core/actions";
+import { testServerUrl } from "@heygofer/db/testing";
+import type { Approval, ApprovalSettings, SecurityEvent } from "@heygofer/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";
 

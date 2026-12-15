@@ -1,5 +1,5 @@
-import type { NotificationChoices } from "@bots/protocol";
-import type { Sql } from "@bots/ports";
+import type { NotificationChoices } from "@heygofer/protocol";
+import type { Sql } from "@heygofer/ports";
 import { readDoc, writeDoc } from "../account/docs.ts";
 import type { PushPayload, PushSubscription } from "./web-push.ts";
 
@@ -99,7 +99,7 @@ export async function takeHeld(sql: Sql): Promise<PushPayload | undefined> {
 	}
 	const bots = new Set(rows.map((row) => row.title));
 	return {
-		title: "KnightCode Bots",
+		title: "HeyGofer",
 		body: `${rows.length} updates from ${bots.size === 1 ? [...bots][0] : `${bots.size} bots`}`,
 		path: "/inbox",
 		tag: "held",

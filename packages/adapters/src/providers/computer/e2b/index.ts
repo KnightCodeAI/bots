@@ -1,6 +1,6 @@
 import { WebSocket } from "ws";
 import { BRIDGE_PORT, type BridgeSocket, BridgedComputerProvider } from "../../../computers/bridged.ts";
-import type { SnapshotHandle } from "@bots/core/computers";
+import type { SnapshotHandle } from "@heygofer/core/computers";
 
 const SANDBOX_TIMEOUT_S = 10 * 60;
 const KEEP_AWAKE_MS = 60_000;

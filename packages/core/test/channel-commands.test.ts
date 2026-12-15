@@ -27,7 +27,7 @@ it("says whether the bot works, what waits for the owner and where, and its open
 	});
 	expect(busy.split("\n")).toEqual([
 		"Ava is working.",
-		"2 cards wait for you in KnightCode Bots: https://x/bots/b",
+		"2 cards wait for you in HeyGofer: https://x/bots/b",
 		"Open work:",
 		"- one",
 		"- two",
@@ -92,12 +92,12 @@ it("tells a direct chat it can answer an approval with yes or no, and a room onl
 	const link = (mode: string) =>
 		({ channel: "telegram", externalChat: "1", accountId: "a", botId: "b", mode }) as never;
 	expect(waitingNotice(link("direct"), "Email dana", "https://x/bots/b", "approval")).toBe(
-		"Email dana\nReply yes or no here, or answer in KnightCode Bots: https://x/bots/b",
+		"Email dana\nReply yes or no here, or answer in HeyGofer: https://x/bots/b",
 	);
 	expect(waitingNotice(link("direct"), "Buy a lamp", "https://x/bots/b")).toBe(
-		"Buy a lamp\nAnswer in KnightCode Bots: https://x/bots/b",
+		"Buy a lamp\nAnswer in HeyGofer: https://x/bots/b",
 	);
 	expect(waitingNotice(link("listen"), "Email dana", "w", "approval")).toBe(
-		"Waiting for the owner's answer in KnightCode Bots.",
+		"Waiting for the owner's answer in HeyGofer.",
 	);
 });

@@ -1,5 +1,5 @@
-import type { Routine, Trigger } from "@bots/protocol";
-import type { Sql } from "@bots/ports";
+import type { Routine, Trigger } from "@heygofer/protocol";
+import type { Sql } from "@heygofer/ports";
 
 export interface TriggerEvent {
 	kind: Trigger["kind"];

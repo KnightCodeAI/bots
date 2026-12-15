@@ -1,4 +1,4 @@
-// The look of who has the bot's screen, drawn on one WebGL canvas over it. Written for Bots from the reference's measured
+// The look of who has the bot's screen, drawn on one WebGL canvas over it. Written for HeyGofer from the reference's measured
 // behaviour (its timings, sizes and rates), not from its code. Four parts, drawn in this order:
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 export type ControlMode = "agent" | "asking" | "user" | "watching";

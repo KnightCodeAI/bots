@@ -1,4 +1,4 @@
-import type { SkillFileUpload } from "@bots/protocol";
+import type { SkillFileUpload } from "@heygofer/protocol";
 import { Download } from "../../primitives/icons/index.ts";
 import { useMemo, useState } from "react";
 import { Button } from "../../primitives/Button.tsx";

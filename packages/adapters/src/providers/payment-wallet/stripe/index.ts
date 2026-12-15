@@ -1,4 +1,4 @@
-import { MIN_TOP_UP_CENTS, PLAN } from "@bots/core/billing";
+import { MIN_TOP_UP_CENTS, PLAN } from "@heygofer/core/billing";
 
 export interface StripeSettings {
 	secretKey?: string;

@@ -1,4 +1,4 @@
-import type { Entry, RoutineRunEntry } from "@bots/protocol";
+import type { Entry, RoutineRunEntry } from "@heygofer/protocol";
 
 export type Place = "single" | "first" | "middle" | "last";
 

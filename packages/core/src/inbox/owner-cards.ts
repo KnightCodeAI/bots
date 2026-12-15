@@ -1,5 +1,5 @@
-import type { Card } from "@bots/protocol";
-import type { Database } from "@bots/ports";
+import type { Card } from "@heygofer/protocol";
+import type { Database } from "@heygofer/ports";
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import { arr, bool, obj, opt, str } from "@knightcode/schema";
 import { END_TURN } from "../actions/action-tools.ts";

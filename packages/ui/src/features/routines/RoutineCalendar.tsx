@@ -8,7 +8,7 @@ import {
 	type RoutineRunEntry,
 	type Run,
 	type Trigger,
-} from "@bots/protocol";
+} from "@heygofer/protocol";
 import { type CSSProperties, type ReactNode, type RefObject, useMemo, useRef, useState } from "react";
 import { BotAvatar } from "../../primitives/avatar/BotAvatar.tsx";
 import { RunSource } from "../../shared/routines/RoutineRun.tsx";

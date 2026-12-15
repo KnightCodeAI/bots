@@ -1,6 +1,6 @@
 ---
 name: record-evidence
-description: "Record a video of what a change does in the Bots web app, for the PR's Video section. Use when a change is visible to a user (a new screen, a flow, an animation, a fix you can see), when asked to record or film the app, or when filling a PR's Video section."
+description: "Record a video of what a change does in the HeyGofer web app, for the PR's Video section. Use when a change is visible to a user (a new screen, a flow, an animation, a fix you can see), when asked to record or film the app, or when filling a PR's Video section."
 ---
 
 # Record evidence
@@ -10,18 +10,18 @@ between. Record when a reviewer would otherwise have to run the app to believe t
 open on the page the change is on and stop when the new behaviour has shown. A tour of the app as it already was is
 noise.
 
-The recorder is part of the `verify-bots` driver, so read that skill first: the same `start`, the same commands, the
+The recorder is part of the `verify-heygofer` driver, so read that skill first: the same `start`, the same commands, the
 same `stop`. The first time, install its encoder: `bunx playwright install ffmpeg` in `apps/web`.
 
 ## Record
 
 ```sh
-node .agents/skills/verify-bots/scripts/drive.ts start --path bots/analyst
-node .agents/skills/verify-bots/scripts/drive.ts record start .verify/evidence/pr/journey.webm
-node .agents/skills/verify-bots/scripts/drive.ts click --role button --name "Connect apps"
-node .agents/skills/verify-bots/scripts/drive.ts fill --role searchbox --value "git"
-node .agents/skills/verify-bots/scripts/drive.ts record stop
-node .agents/skills/verify-bots/scripts/drive.ts stop
+node .agents/skills/verify-heygofer/scripts/drive.ts start --path bots/analyst
+node .agents/skills/verify-heygofer/scripts/drive.ts record start .verify/evidence/pr/journey.webm
+node .agents/skills/verify-heygofer/scripts/drive.ts click --role button --name "Connect apps"
+node .agents/skills/verify-heygofer/scripts/drive.ts fill --role searchbox --value "git"
+node .agents/skills/verify-heygofer/scripts/drive.ts record stop
+node .agents/skills/verify-heygofer/scripts/drive.ts stop
 ```
 
 Start on the changed page (`start --path`), so the video does not open on the home screen. While recording, the

@@ -1,5 +1,5 @@
-import type { Approval } from "@bots/protocol";
-import type { WriteAdapter } from "@bots/core/actions";
+import type { Approval } from "@heygofer/protocol";
+import type { WriteAdapter } from "@heygofer/core/actions";
 import {
 	APPROVAL_TTL_MS,
 	approvalSettings,
@@ -12,16 +12,16 @@ import {
 	type OutsideSource,
 	RULES_ACTION,
 	updateApprovalSettings,
-} from "@bots/core/approvals";
-import { accountModels, botModel, meta, type ModelsConfig, noteOwnerRequest } from "@bots/core/bots";
-import type { PostFiles } from "@bots/core/files";
-import { chatsWaitingAfterCard } from "@bots/core/channels";
-import { PURCHASE_ACTION, PURCHASE_PASS_MS } from "@bots/core/computers";
-import { addHostEntry, cardAnswerNote, hostEntries, type ViewExtras } from "@bots/core/threads";
-import type { ConnectorsConfig } from "@bots/core/connectors";
-import { accountCredentials } from "@bots/core/vault";
-import { appendAccountEvent, publish, topics } from "@bots/db";
-import { type Database, jobKeys, type Sql } from "@bots/ports";
+} from "@heygofer/core/approvals";
+import { accountModels, botModel, meta, type ModelsConfig, noteOwnerRequest } from "@heygofer/core/bots";
+import type { PostFiles } from "@heygofer/core/files";
+import { chatsWaitingAfterCard } from "@heygofer/core/channels";
+import { PURCHASE_ACTION, PURCHASE_PASS_MS } from "@heygofer/core/computers";
+import { addHostEntry, cardAnswerNote, hostEntries, type ViewExtras } from "@heygofer/core/threads";
+import type { ConnectorsConfig } from "@heygofer/core/connectors";
+import { accountCredentials } from "@heygofer/core/vault";
+import { appendAccountEvent, publish, topics } from "@heygofer/db";
+import { type Database, jobKeys, type Sql } from "@heygofer/ports";
 import type { JobAdder } from "../providers/jobs/graphile/index.ts";
 import type { Harness } from "@knightcode/durable";
 import type pg from "pg";

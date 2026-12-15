@@ -264,7 +264,7 @@ test("a provider sign-in in the app stops at its question and goes on with the o
 	}
 }, 60_000);
 
-test("signs in to KnightCode Bots through the browser, keeping the session encrypted and handing out tickets", async () => {
+test("signs in to HeyGofer through the browser, keeping the session encrypted and handing out tickets", async () => {
 	const { DesktopBots } = await import("../src/main/desktop-bots.ts");
 	const root = mkdtempSync(join(tmpdir(), "kc-bots-desktop-"));
 	dir = root;
@@ -291,9 +291,9 @@ test("signs in to KnightCode Bots through the browser, keeping the session encry
 	const signedIn = bots.signIn();
 	const state = new URL(opened[0]!).searchParams.get("state")!;
 	expect(opened[0]).toMatch(/\/auth\/desktop\?state=/);
-	await bots.complete("knightcode-bots://signin?code=stolen&state=not-ours");
+	await bots.complete("heygofer://signin?code=stolen&state=not-ours");
 	expect(calls).toEqual([]);
-	await bots.complete(`knightcode-bots://signin?code=good&state=${state}`);
+	await bots.complete(`heygofer://signin?code=good&state=${state}`);
 	expect(await signedIn).toMatchObject({ signedIn: true, accountId: "acc-1" });
 	expect(readFileSync(join(root, "bots-session")).toString()).not.toContain("desktop-session");
 	expect(await bots.ticket("api")).toEqual({ ticket: "api-ticket", expiresAt: 1 });

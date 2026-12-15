@@ -1,7 +1,7 @@
-import { draftFromDemonstration, SkillError, type TeachEvent, Teaching } from "@bots/core/skills";
-import { addCard } from "@bots/core/threads";
-import { parseComputerName } from "@bots/core/computers";
-import type { SkillDraft } from "@bots/protocol";
+import { draftFromDemonstration, SkillError, type TeachEvent, Teaching } from "@heygofer/core/skills";
+import { addCard } from "@heygofer/core/threads";
+import { parseComputerName } from "@heygofer/core/computers";
+import type { SkillDraft } from "@heygofer/protocol";
 import { type BotActionsConfig, cardsChanged } from "./actions.ts";
 import { type BotComputersConfig, computerBrowser, computerDesktop } from "./computers.ts";
 import { type BotMemoryConfig, helperOf } from "./memory.ts";

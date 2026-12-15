@@ -1,9 +1,9 @@
-import { meta, ownerSpokeAt, setMeta } from "@bots/core/bots";
-import { blockedAdvice, noteSignIn, otherRoutesHint } from "@bots/core/computers";
-import { answeredCard, answerNote, ownerCardTools } from "@bots/core/inbox";
-import { cardAnswerNote, hostEntries, patchCard } from "@bots/core/threads";
-import type { Card } from "@bots/protocol";
-import type { Database } from "@bots/ports";
+import { meta, ownerSpokeAt, setMeta } from "@heygofer/core/bots";
+import { blockedAdvice, noteSignIn, otherRoutesHint } from "@heygofer/core/computers";
+import { answeredCard, answerNote, ownerCardTools } from "@heygofer/core/inbox";
+import { cardAnswerNote, hostEntries, patchCard } from "@heygofer/core/threads";
+import type { Card } from "@heygofer/protocol";
+import type { Database } from "@heygofer/ports";
 import type { ToolRegistration } from "@knightcode/durable";
 import { type BotActionsConfig, cardsChanged } from "./actions.ts";
 import { botComputerName, LAST_PAGE_KEY } from "./bot-computer.ts";

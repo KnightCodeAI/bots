@@ -1,4 +1,4 @@
-import type { PageBlock } from "@bots/protocol";
+import type { PageBlock } from "@heygofer/protocol";
 import { useResource } from "../../../client/store.ts";
 
 export function ImageBlock({ block }: { block: Extract<PageBlock, { type: "image" }> }) {

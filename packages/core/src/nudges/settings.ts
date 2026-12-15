@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import type { PreparationSettings } from "@bots/protocol";
-import type { Sql } from "@bots/ports";
+import type { PreparationSettings } from "@heygofer/protocol";
+import type { Sql } from "@heygofer/ports";
 import { readAccount } from "../account/account.ts";
 import { readDoc, updateDoc } from "../account/docs.ts";
 import { approvalSettings } from "../approvals/settings.ts";

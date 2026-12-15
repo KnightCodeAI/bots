@@ -8,10 +8,10 @@ command line called. Settings, API & agents now shows MCP and HTTP only.
 
 ## What it did
 
-`knightcode-bots`, run with `node --experimental-strip-types apps/cli/src/main.ts`:
+`heygofer`, run with `node --experimental-strip-types apps/cli/src/main.ts`:
 
-- `login <key> [--url <origin>]` saved an API key in `~/.knightcode/bots.json` (or read `KNIGHTCODE_BOTS_KEY` and
-  `KNIGHTCODE_BOTS_URL`).
+- `login <key> [--url <origin>]` saved an API key in `~/.knightcode/bots.json` (or read `HEYGOFER_KEY` and
+  `HEYGOFER_URL`).
 - `run <bot> "<work>" --wait` sent work to a bot and printed its answer; `list`, `chat <bot>` and `work <id>` read
   bots, a chat and a piece of work.
 

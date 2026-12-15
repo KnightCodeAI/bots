@@ -1,4 +1,4 @@
-name: knightcode-bots
+name: heygofer
 
 x-bots: &bots
   image: ${BOTS_IMAGE:-ghcr.io/knightcodeai/bots:latest}

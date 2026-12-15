@@ -1,4 +1,4 @@
-import { AVATAR_COLORS, AVATAR_SHAPES } from "@bots/protocol";
+import { AVATAR_COLORS, AVATAR_SHAPES } from "@heygofer/protocol";
 import {
 	Badge,
 	BotAvatarView,
@@ -18,8 +18,8 @@ import {
 	ToastProvider,
 	Toggle,
 	useToast,
-} from "@bots/ui";
-import { Plus, Search, Settings } from "@bots/ui/icons";
+} from "@heygofer/ui";
+import { Plus, Search, Settings } from "@heygofer/ui/icons";
 import { type ReactNode, useState } from "react";
 import { ControlsGallery } from "./gallery-controls.tsx";
 

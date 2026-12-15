@@ -1,5 +1,5 @@
 import type { Models } from "@knightcode/ai";
-import type { ModelRef } from "@bots/protocol";
+import type { ModelRef } from "@heygofer/protocol";
 import type { ContextView } from "@knightcode/durable";
 import type { StoredNote } from "./notes.ts";
 import type { NoteHit } from "./search.ts";

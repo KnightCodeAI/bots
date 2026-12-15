@@ -1,4 +1,4 @@
-import { CATALOG_CATEGORIES, type CatalogCategory, type CatalogEntry } from "@bots/protocol";
+import { CATALOG_CATEGORIES, type CatalogCategory, type CatalogEntry } from "@heygofer/protocol";
 import { ArrowUpRight, ChevronRight, CircleAlert, Plus } from "../../primitives/icons/index.ts";
 import { useState } from "react";
 import { BotAvatarView } from "../../primitives/avatar/BotAvatarView.tsx";

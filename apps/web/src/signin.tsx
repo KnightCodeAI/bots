@@ -1,5 +1,5 @@
-import { type ApiClient, ApiError } from "@bots/protocol";
-import { Button, currentHref, Input, passkeyCredentialJson, passkeyRequestOptions, viewParam } from "@bots/ui";
+import { type ApiClient, ApiError } from "@heygofer/protocol";
+import { Button, currentHref, Input, passkeyCredentialJson, passkeyRequestOptions, viewParam } from "@heygofer/ui";
 import { type FormEvent, useState } from "react";
 import "./signin.css";
 
@@ -32,7 +32,7 @@ export function SignIn({ options = { github: true, google: true, mail: true } }:
 		try {
 			await work();
 		} catch {
-			setError("Could not reach KnightCode Bots. Check your connection and try again.");
+			setError("Could not reach HeyGofer. Check your connection and try again.");
 		} finally {
 			setBusy(undefined);
 		}
@@ -85,7 +85,7 @@ export function SignIn({ options = { github: true, google: true, mail: true } }:
 	return (
 		<main className="kb-signin">
 			<div className="kb-signin__card">
-				<h1 className="kb-signin__title">Sign in to KnightCode Bots</h1>
+				<h1 className="kb-signin__title">Sign in to HeyGofer</h1>
 				{error && (
 					<p className="kb-signin__error" role="alert">
 						{error}

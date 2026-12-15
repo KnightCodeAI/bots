@@ -1,4 +1,4 @@
-import { GITHUB_EVENTS } from "@bots/protocol";
+import { GITHUB_EVENTS } from "@heygofer/protocol";
 import { expect, it } from "vitest";
 import { hmacHex } from "../src/auth/util.ts";
 import { eventName, githubDelivery } from "../src/routines/index.ts";

@@ -1,4 +1,4 @@
-import { abilitiesText } from '@bots/core/agent';
+import { abilitiesText } from '@heygofer/core/agent';
 import { check, judge, type Expectation } from './scenario.ts';
 import type { Run } from './trace.ts';
 

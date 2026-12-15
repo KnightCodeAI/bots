@@ -1,7 +1,7 @@
 import { serve } from "@hono/node-server";
-import { createBotRunner, registerSignInFlows, startRecovery } from "@bots/adapters";
-import { startWorker } from "@bots/adapters/providers/jobs/graphile";
-import { loginIsBound, UNBOUND_LOGIN_WARNING } from "@bots/db";
+import { createBotRunner, registerSignInFlows, startRecovery } from "@heygofer/adapters";
+import { startWorker } from "@heygofer/adapters/providers/jobs/graphile";
+import { loginIsBound, UNBOUND_LOGIN_WARNING } from "@heygofer/db";
 import { composeWorker } from "./composition.ts";
 import { createHealthApp } from "./health.ts";
 import { CRONTAB, jobHandlers } from "./jobs.ts";

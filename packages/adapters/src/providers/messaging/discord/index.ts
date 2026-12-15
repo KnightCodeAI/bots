@@ -7,8 +7,8 @@ import {
 	chatAddress,
 	type InboundAttachment,
 	splitMarkdown,
-} from "@bots/core/channels";
-import type { Database } from "@bots/ports";
+} from "@heygofer/core/channels";
+import type { Database } from "@heygofer/ports";
 import WebSocket from "ws";
 
 export interface DiscordConfig {
@@ -206,7 +206,7 @@ export function discord(config: DiscordConfig, database: Database) {
 										d: {
 											token: config.token,
 											intents: INTENTS,
-											properties: { os: "linux", browser: "knightcode-bots", device: "knightcode-bots" },
+											properties: { os: "linux", browser: "heygofer", device: "heygofer" },
 										},
 									},
 						),

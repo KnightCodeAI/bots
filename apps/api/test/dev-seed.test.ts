@@ -1,5 +1,5 @@
-import { testServerUrl } from "@bots/db/testing";
-import { defaultSeed, type FakeSeed } from "@bots/protocol";
+import { testServerUrl } from "@heygofer/db/testing";
+import { defaultSeed, type FakeSeed } from "@heygofer/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type ApiHarness, openApiHarness } from "./support/api-harness.ts";
 

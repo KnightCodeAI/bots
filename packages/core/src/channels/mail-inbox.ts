@@ -1,5 +1,5 @@
 import { defineTool } from "@knightcode/durable";
-import type { Database, Sql } from "@bots/ports";
+import type { Database, Sql } from "@heygofer/ports";
 import { arr, num, obj, opt, str } from "@knightcode/schema";
 import { botAddress } from "./mail-addresses.ts";
 

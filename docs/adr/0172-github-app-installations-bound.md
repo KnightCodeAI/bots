@@ -5,7 +5,7 @@
 
 ## Context
 
-GitHub events reach Bots through one GitHub App; a delivery names a GitHub user and an installation, not an account.
+GitHub events reach HeyGofer through one GitHub App; a delivery names a GitHub user and an installation, not an account.
 
 ## Decision
 

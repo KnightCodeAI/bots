@@ -1,5 +1,5 @@
-import { type ApprovalSettings, type Rule, ruleText } from "@bots/protocol";
-import type { Sql } from "@bots/ports";
+import { type ApprovalSettings, type Rule, ruleText } from "@heygofer/protocol";
+import type { Sql } from "@heygofer/ports";
 import { markOnboarding } from "../account/account.ts";
 import { recordSecurityEvent } from "../account/audit.ts";
 import { readDoc, updateDoc } from "../account/docs.ts";

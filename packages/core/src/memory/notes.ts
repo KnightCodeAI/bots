@@ -1,5 +1,5 @@
-import type { Note, NoteLetGo } from "@bots/protocol";
-import type { Sql } from "@bots/ports";
+import type { Note, NoteLetGo } from "@heygofer/protocol";
+import type { Sql } from "@heygofer/ports";
 import { SettingsStore } from "../bots/settings.ts";
 import { Inbox } from "../inbox/inbox.ts";
 import { redactSecrets } from "./redact.ts";

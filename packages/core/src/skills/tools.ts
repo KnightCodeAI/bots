@@ -1,6 +1,6 @@
-import { isReminder, type Skill } from "@bots/protocol";
+import { isReminder, type Skill } from "@heygofer/protocol";
 import type { ExecutionEnv } from "@knightcode/durable/env";
-import type { Database } from "@bots/ports";
+import type { Database } from "@heygofer/ports";
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import { arr, obj, opt, str } from "@knightcode/schema";
 import { END_TURN } from "../actions/action-tools.ts";

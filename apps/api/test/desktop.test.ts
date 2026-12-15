@@ -6,11 +6,11 @@ import {
 	desktopScreen,
 	failureDetail,
 	type DesktopRelay,
-} from "@bots/adapters";
-import { OFFLINE } from "@bots/core/desktop";
-import { type Fanout, openFanout } from "@bots/db";
-import { testServerUrl } from "@bots/db/testing";
-import type { HomeRouting, LocalModels } from "@bots/protocol";
+} from "@heygofer/adapters";
+import { OFFLINE } from "@heygofer/core/desktop";
+import { type Fanout, openFanout } from "@heygofer/db";
+import { testServerUrl } from "@heygofer/db/testing";
+import type { HomeRouting, LocalModels } from "@heygofer/protocol";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
@@ -95,7 +95,7 @@ describe.skipIf(!testServerUrl)("desktop", () => {
 		const asked = await client.get(`/auth/desktop?state=${state}`);
 		expect(asked.status).toBe(302);
 		const location = new URL(asked.headers.get("location")!);
-		expect(location.protocol).toBe("knightcode-bots:");
+		expect(location.protocol).toBe("heygofer:");
 		expect(location.host).toBe("signin");
 		const code = location.searchParams.get("code")!;
 		const app = browser(front);
@@ -241,7 +241,7 @@ describe.skipIf(!testServerUrl)("desktop", () => {
 		socket.send({ type: "submit", botId: bot.id, text: "still there?", requestId: "r-2" });
 		await expect.poll(() => rows().some((row) => row.includes("Your computer is not reachable")), { timeout: 30_000 }).toBe(true);
 		expect(rows().at(-1)).toBe(
-			"event:llama3.1:8b (Ollama) did not answer (Ollama: Your computer is not reachable: open the KnightCode desktop app on the computer that runs this model, signed in to this account). Add backup models in Settings, AI providers, so your bots can carry on when this happens.",
+			"event:llama3.1:8b (Ollama) did not answer (Ollama: Your computer is not reachable: open the HeyGofer desktop app on the computer that runs this model, signed in to this account). Add backup models in Settings, AI providers, so your bots can carry on when this happens.",
 		);
 		socket.ws.close();
 

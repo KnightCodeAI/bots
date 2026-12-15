@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ACCESS_WARNING, ComputerLink, connectComputerLink, LocalComputerPolicy, runInShell } from "../../desktop/src/main/computer-link.ts";
 import { connectProviders } from "../../desktop/src/main/connect.ts";
-import type { PageBlock } from "@bots/protocol";
+import type { PageBlock } from "@heygofer/protocol";
 import type { Page } from "@playwright/test";
 import { expect, REAL, test } from "./fixtures.ts";
 import { apiOf, fakeServiceOrigin, installSlack, killApi, modelRequests, modelSaw, postGitHub, postSlack, postTelegram, script, sendMailToBot, sentMail, telegramSent, threadTexts, until, WEB } from "./stop-helpers.ts";
@@ -13,7 +13,7 @@ import { apiOf, fakeServiceOrigin, installSlack, killApi, modelRequests, modelSa
 test.skip(!REAL, "the stop conditions run against the real backend (BOTS_BACKEND=real)");
 test.describe.configure({ timeout: 120_000 });
 
-test("A KnightCode desktop user signs up, connects their providers with Connect to KnightCode Bots, and the CLI on the same machine stays signed in (the account is the fixture's fresh sign-up)", async ({ context }) => {
+test("A KnightCode desktop user signs up, connects their providers with Connect to HeyGofer, and the CLI on the same machine stays signed in (the account is the fixture's fresh sign-up)", async ({ context }) => {
 	const api = apiOf(context.request);
 	const home = mkdtempSync(join(tmpdir(), "kc-cli-"));
 	const local = join(home, "auth.json");

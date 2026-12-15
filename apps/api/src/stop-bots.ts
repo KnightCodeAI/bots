@@ -1,5 +1,5 @@
-import { type BotRunner, wakeRun } from "@bots/adapters";
-import { inAccount, LeaseHeldError, topics, withLease } from "@bots/db";
+import { type BotRunner, wakeRun } from "@heygofer/adapters";
+import { inAccount, LeaseHeldError, topics, withLease } from "@heygofer/db";
 import type pg from "pg";
 
 const DEADLINE_MS = 60_000;

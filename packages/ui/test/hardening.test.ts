@@ -1,4 +1,4 @@
-import { type ConversationView, createFakeBackend, type Recipe } from "@bots/protocol";
+import { type ConversationView, createFakeBackend, type Recipe } from "@heygofer/protocol";
 import { describe, expect, it } from "vitest";
 import { cleanRecipe, defaultSelection } from "../src/features/bot/RecipePreview.tsx";
 import { PANEL_SANDBOX } from "../src/features/chat/McpAppFrame.tsx";

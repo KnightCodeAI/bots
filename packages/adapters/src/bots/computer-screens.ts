@@ -15,8 +15,8 @@ import {
 	verifyScreenToken,
 	ViewOnlyFilter,
 	type VncChannel,
-} from "@bots/core/computers";
-import type { Fanout } from "@bots/db";
+} from "@heygofer/core/computers";
+import type { Fanout } from "@heygofer/db";
 import {
 	acquireComputer,
 	type BotComputersConfig,
@@ -27,7 +27,7 @@ import {
 	heartbeatHold,
 	releaseHold,
 } from "./computers.ts";
-import type { TeachEvent } from "@bots/core/skills";
+import type { TeachEvent } from "@heygofer/core/skills";
 import { captureTeachingSteps, recordTeachingSteps, teachingSessionOf } from "./teaching.ts";
 
 export interface ScreensConfig {

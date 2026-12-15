@@ -1,5 +1,5 @@
-import { meta } from "@bots/core/bots";
-import type { Sql } from "@bots/ports";
+import { meta } from "@heygofer/core/bots";
+import type { Sql } from "@heygofer/ports";
 
 export const ALONGSIDE = "alongside_routine";
 

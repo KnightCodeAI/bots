@@ -1,4 +1,4 @@
-import type { Bot, FileRef, PageSummary } from "@bots/protocol";
+import type { Bot, FileRef, PageSummary } from "@heygofer/protocol";
 import {
 	FileText,
 	Lock,

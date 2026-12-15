@@ -8,7 +8,7 @@ import {
 	type RoutineColor,
 	type RoutineWatch,
 	type Trigger,
-} from "@bots/protocol";
+} from "@heygofer/protocol";
 import { type CSSProperties, useRef, useState, type Ref, useImperativeHandle } from "react";
 import { createPortal } from "react-dom";
 import { ModelPicker } from "../../shared/models/ModelPicker.tsx";

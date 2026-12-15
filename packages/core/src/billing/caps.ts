@@ -1,5 +1,5 @@
-import type { CapLimits, CapState } from "@bots/protocol";
-import type { Sql } from "@bots/ports";
+import type { CapLimits, CapState } from "@heygofer/protocol";
+import type { Sql } from "@heygofer/ports";
 import { CAP_FIELDS, capLimits } from "../account/cap-limits.ts";
 import { AccountState } from "../account/state.ts";
 import { SettingsStore } from "../bots/settings.ts";

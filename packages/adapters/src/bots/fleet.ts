@@ -1,6 +1,6 @@
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
-import type { WriteAdapter } from "@bots/core/actions";
-import { gate, isOutside } from "@bots/core/approvals";
+import type { WriteAdapter } from "@heygofer/core/actions";
+import { gate, isOutside } from "@heygofer/core/approvals";
 import {
 	botEntity,
 	botModel,
@@ -10,7 +10,7 @@ import {
 	meta,
 	nameTaken,
 	SettingsStore,
-} from "@bots/core/bots";
+} from "@heygofer/core/bots";
 import {
 	createGroup,
 	FLEET_TOOL_NAMES,
@@ -21,12 +21,12 @@ import {
 	MAX_MEMBERS,
 	MIN_MEMBERS,
 	updateGroup,
-} from "@bots/core/groups";
-import { indexRoutine, RoutineStore } from "@bots/core/routines";
-import { addHostEntry } from "@bots/core/threads";
-import { AccountState } from "@bots/core/account";
-import { appendAccountEvent, publish, topics } from "@bots/db";
-import type { Sql } from "@bots/ports";
+} from "@heygofer/core/groups";
+import { indexRoutine, RoutineStore } from "@heygofer/core/routines";
+import { addHostEntry } from "@heygofer/core/threads";
+import { AccountState } from "@heygofer/core/account";
+import { appendAccountEvent, publish, topics } from "@heygofer/db";
+import type { Sql } from "@heygofer/ports";
 import { AgentDoc, type ToolRegistration } from "@knightcode/durable";
 import type { RunningBot } from "../runs/runner.ts";
 import { type BotInput, queueInput } from "../runs/wake.ts";

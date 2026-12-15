@@ -1,6 +1,6 @@
 import { createServer, type Server } from "node:http";
-import { hmacHex } from "@bots/core/auth";
-import { slackChoice } from "@bots/core/channels";
+import { hmacHex } from "@heygofer/core/auth";
+import { slackChoice } from "@heygofer/core/channels";
 import { afterEach, describe, expect, it } from "vitest";
 import { slack } from "../src/providers/messaging/slack/index.ts";
 import { whatsapp } from "../src/providers/messaging/whatsapp/index.ts";

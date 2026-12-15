@@ -1,4 +1,4 @@
-import type { ApiClient } from "@bots/protocol";
+import type { ApiClient } from "@heygofer/protocol";
 import { listeningLanguage, spokenWith, voiceSource } from "../../../framework/voice-prefs.ts";
 import { speak, speakWithComputer } from "./speaker.ts";
 

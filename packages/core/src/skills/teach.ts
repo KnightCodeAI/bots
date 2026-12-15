@@ -1,5 +1,5 @@
-import type { Sql } from "@bots/ports";
-import type { SkillDraft } from "@bots/protocol";
+import type { Sql } from "@heygofer/ports";
+import type { SkillDraft } from "@heygofer/protocol";
 import type { Helper } from "../memory/recall.ts";
 import { SkillError } from "./library.ts";
 

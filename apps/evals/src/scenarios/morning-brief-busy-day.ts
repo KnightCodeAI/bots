@@ -1,4 +1,4 @@
-import type { Routine } from '@bots/protocol';
+import type { Routine } from '@heygofer/protocol';
 import { firstBrief } from '../world/morning-brief.ts';
 import { scheduleLabel } from '../world/schedule-timing.ts';
 import { noWrites, scheduledMessages } from '../checks.ts';

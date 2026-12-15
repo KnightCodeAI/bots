@@ -1,4 +1,4 @@
-import type { Approval, Card, Entry, PreparedWork, SkillDraft } from "@bots/protocol";
+import type { Approval, Card, Entry, PreparedWork, SkillDraft } from "@heygofer/protocol";
 import type { ReactNode } from "react";
 import type { ApprovalDecision } from "../client/spend.ts";
 

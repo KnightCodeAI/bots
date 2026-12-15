@@ -1,4 +1,4 @@
-import { bubbles, type Entry } from "@bots/protocol";
+import { bubbles, type Entry } from "@heygofer/protocol";
 import {
 	Copy,
 	MoreHorizontal,

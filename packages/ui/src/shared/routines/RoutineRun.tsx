@@ -1,4 +1,4 @@
-import type { CatalogEntry, Routine, RoutineColor, RoutineRunEntry, RoutineRunSource } from "@bots/protocol";
+import type { CatalogEntry, Routine, RoutineColor, RoutineRunEntry, RoutineRunSource } from "@heygofer/protocol";
 import { type CSSProperties, type ReactNode, useState } from "react";
 import { AppTile } from "../../primitives/browser.tsx";
 import {

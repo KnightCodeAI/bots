@@ -1,12 +1,12 @@
-import type { OutgoingMail } from "@bots/ports";
-import { hmacHex } from "@bots/core/auth";
-import { emailSender, NEW_RECIPIENTS_PER_DAY, sendMail } from "@bots/core/channels";
-import { scopedDatabase } from "@bots/db";
+import type { OutgoingMail } from "@heygofer/ports";
+import { hmacHex } from "@heygofer/core/auth";
+import { emailSender, NEW_RECIPIENTS_PER_DAY, sendMail } from "@heygofer/core/channels";
+import { scopedDatabase } from "@heygofer/db";
 import pg from "pg";
-import { withoutRoomNotes } from "@bots/core/threads";
-import { NotesStore } from "@bots/core/memory";
-import { testServerUrl } from "@bots/db/testing";
-import type { Approval, Bot, Channels } from "@bots/protocol";
+import { withoutRoomNotes } from "@heygofer/core/threads";
+import { NotesStore } from "@heygofer/core/memory";
+import { testServerUrl } from "@heygofer/db/testing";
+import type { Approval, Bot, Channels } from "@heygofer/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, type Browser, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";
 import { PHOTO_REFUSING_CHAT, startTelegram, TELEGRAM_TEST_SECRET, TELEGRAM_TEST_TOKEN } from "./support/telegram-emulator.ts";
@@ -238,7 +238,7 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		await postTelegramUpdate(front, 558, "Mail Dana");
 		await expect.poll(async () => (await telegramSent(558)).find((m) => m.text.startsWith("Email dana@example.com")), { timeout: 20_000 }).toBeDefined();
 		const notice = (await telegramSent(558)).find((m) => m.text.startsWith("Email dana@example.com"))!;
-		expect(notice.text).toMatch(new RegExp(`\\nReply yes or no here, or answer in KnightCode Bots: https?://\\S+/bots/${bot.id}$`));
+		expect(notice.text).toMatch(new RegExp(`\\nReply yes or no here, or answer in HeyGofer: https?://\\S+/bots/${bot.id}$`));
 		const [approval] = ((await (await client.post("/api/approvals", { botId: bot.id })).json()) as { approvals: Approval[] }).approvals;
 		const answered = await fetch(`${other}/api/approvals/${approval!.id}`, { method: "POST", headers: { cookie: client.cookie(), origin: other, "content-type": "application/json" }, body: JSON.stringify({ decision: "allow" }) });
 		expect(answered.status).toBe(200);
@@ -283,7 +283,7 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		await postTelegramUpdate(front, 559, "Book me a trip");
 		await expect.poll(async () => (await telegramSent(559)).find((m) => m.text.startsWith("Which city?")), { timeout: 20_000 }).toBeDefined();
 		const notice = (await telegramSent(559)).find((m) => m.text.startsWith("Which city?"))!;
-		expect(notice.text).toMatch(new RegExp(`\\nReply here, or answer in KnightCode Bots: https?://\\S+/bots/${bot.id}$`));
+		expect(notice.text).toMatch(new RegExp(`\\nReply here, or answer in HeyGofer: https?://\\S+/bots/${bot.id}$`));
 		const entryId = await harness.database
 			.query<{ id: string }>("SELECT id FROM host_entries WHERE bot_id = $1 AND entry->'card'->>'type' = 'question'", [bot.id])
 			.then((result) => result.rows[0]!.id);

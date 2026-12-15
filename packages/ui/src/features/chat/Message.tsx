@@ -1,4 +1,4 @@
-import { type Bot, type Entry, type RoutineRunEntry, previewLine } from "@bots/protocol";
+import { type Bot, type Entry, type RoutineRunEntry, previewLine } from "@heygofer/protocol";
 import { BotAvatarView } from "../../primitives/avatar/BotAvatarView.tsx";
 import { Button } from "../../primitives/Button.tsx";
 import { navigate } from "../../framework/routes.ts";

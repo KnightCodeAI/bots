@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { assertLeaseHeld, type Fanout, type HeldLease, inAccount, publish, type Signal, topics } from "@bots/db";
+import { assertLeaseHeld, type Fanout, type HeldLease, inAccount, publish, type Signal, topics } from "@heygofer/db";
 import type pg from "pg";
-import type { ScreenRequest } from "@bots/core/desktop";
+import type { ScreenRequest } from "@heygofer/core/desktop";
 
 export type DesktopRequest =
 	| { kind: "exec"; botId: string; session: string; command: string }

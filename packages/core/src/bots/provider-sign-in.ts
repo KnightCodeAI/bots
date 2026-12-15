@@ -1,5 +1,5 @@
 import type { AuthInteraction, AuthPrompt } from "@knightcode/ai";
-import type { SignInState } from "@bots/protocol";
+import type { SignInState } from "@heygofer/protocol";
 
 const WEB_SIGN_INS = new Set(["anthropic", "openai-codex", "github-copilot", "xai", "kimi-coding", "meta", "radius"]);
 const SIGN_IN_TIMEOUT_MS = 10 * 60_000;

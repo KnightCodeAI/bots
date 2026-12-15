@@ -1,5 +1,5 @@
-import type { InboxItem, InboxKind, Task } from "@bots/protocol";
-import type { Sql } from "@bots/ports";
+import type { InboxItem, InboxKind, Task } from "@heygofer/protocol";
+import type { Sql } from "@heygofer/ports";
 
 export const APPROVAL_TTL_MS = 24 * 60 * 60_000;
 

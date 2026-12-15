@@ -1,4 +1,4 @@
-import type { Sql } from "@bots/ports";
+import type { Sql } from "@heygofer/ports";
 
 export const DEFAULT_MAIL_DOMAIN = "bots.knightcode.dev";
 

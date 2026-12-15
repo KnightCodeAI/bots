@@ -1,4 +1,4 @@
-import { ApiError, type Bot, type Notify, SITE_RULES_MAX, type SiteRules, siteName } from "@bots/protocol";
+import { ApiError, type Bot, type Notify, SITE_RULES_MAX, type SiteRules, siteName } from "@heygofer/protocol";
 import { type ReactNode, useState } from "react";
 import { X } from "../../primitives/icons/index.ts";
 import { Button } from "../../primitives/Button.tsx";
