@@ -6,7 +6,8 @@ import { bubbleOf, inkOf } from "@/components/brand/crew";
 import { Art } from "@/components/brand/illustrations";
 import { CallToAction, Section } from "@/components/content/blocks";
 import { JobCard } from "@/components/jobs/job-card";
-import { addressed, appLabel, areaId, areaLabel, asked, botOf, findJob, JOBS, jobParams, jobSeo } from "@/content/jobs";
+import { teamPath } from "@/content/teams";
+import { addressed, appLabel, areaLabel, asked, botOf, findJob, JOBS, jobParams, jobSeo } from "@/content/jobs";
 import { PLAN } from "@/content/pricing";
 import { APP_URL } from "@/lib/site";
 import { pageMetadata } from "@/seo/metadata";
@@ -38,7 +39,7 @@ export default async function JobPage({ params }: Params) {
         <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:gap-16">
           <div>
             <a
-              href={`/jobs#${areaId(job.area)}`}
+              href={teamPath(job.area)}
               className={`inline-flex min-h-9 items-center rounded-full bg-white px-3.5 text-sm font-semibold text-ink-soft shadow-[0_0_0_1px_rgb(27_27_24/0.08)] hover:text-ink ${focusRing}`}
             >
               {areaLabel(job.area)} gofer

@@ -11,7 +11,8 @@ import { compareParams, COMPETITORS } from "@/content/compare/registry";
 import { POSTS, postParams } from "@/content/blog";
 import { DOCS, docParams, docSource } from "@/content/docs";
 import { INTEGRATIONS, integrationParams } from "@/content/integrations";
-import { JOBS, jobParams } from "@/content/jobs";
+import { AREAS, JOBS, jobParams } from "@/content/jobs";
+import { TEAMS, teamParams } from "@/content/teams";
 import { allPages, indexedPages, type PageSeo, PAGES } from "@/seo/pages";
 
 const appDir = join(import.meta.dirname, "..", "app");
@@ -103,6 +104,14 @@ describe("page metadata", () => {
     expect(source).toMatch(/export const generateStaticParams = postParams;/);
     expect(postParams().map((params) => params.slug)).toEqual(POSTS.map((post) => post.slug));
     expect(pages.filter((page) => page.path.startsWith("/blog/"))).toHaveLength(POSTS.length);
+  });
+
+  test("every kind of work has a team page, and the teams route builds exactly those", () => {
+    const source = readFileSync(join(appDir, "(marketing)", "teams", "[id]", "page.tsx"), "utf8");
+    expect(source).toMatch(/export const generateStaticParams = teamParams;/);
+    expect(TEAMS.map((team) => team.area).sort()).toEqual([...AREAS].sort());
+    expect(teamParams().map((params) => params.id)).toEqual(TEAMS.map((team) => team.id));
+    expect(pages.filter((page) => page.path.startsWith("/teams/"))).toHaveLength(TEAMS.length);
   });
 
   test("every app a ready-made gofer uses has an integration page", () => {

@@ -2,6 +2,7 @@ import { CallToAction } from "@/components/content/blocks";
 import { ContentPage } from "@/components/content/content-page";
 import { JobCard } from "@/components/jobs/job-card";
 import { AREAS, areaId, areaLabel, JOBS } from "@/content/jobs";
+import { teamPath } from "@/content/teams";
 import { pageMetadata } from "@/seo/metadata";
 import { PAGES } from "@/seo/pages";
 
@@ -36,7 +37,9 @@ export default function JobsPage() {
               <h2 id={areaId(area)} className="display text-[clamp(1.8rem,3.6vw,2.6rem)] leading-[1.05] text-ink">
                 {area}
               </h2>
-              <span className="text-[15px] text-ink-mute">{jobs.length} gofers</span>
+              <a href={teamPath(area)} className="text-[15px] font-medium text-ink-soft underline decoration-1 underline-offset-[0.2em] hover:text-ink">
+                {jobs.length} gofers for {areaLabel(area).toLowerCase()}
+              </a>
             </div>
             <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {jobs.map((job) => (

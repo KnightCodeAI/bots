@@ -3,6 +3,7 @@ import { altSeo, COMPETITORS, vsSeo } from "@/content/compare/registry";
 import { DOCS, docSeo } from "@/content/docs";
 import { INTEGRATIONS, integrationSeo } from "@/content/integrations";
 import { JOBS, jobSeo } from "@/content/jobs";
+import { TEAMS, teamSeo } from "@/content/teams";
 
 export type PageSeo = {
   path: "/" | `/${string}`;
@@ -152,6 +153,7 @@ export const allPages = (): PageSeo[] => [
   ...COMPETITORS.map(altSeo),
   ...DOCS.map(docSeo),
   ...POSTS.map(postSeo),
+  ...TEAMS.map(teamSeo),
 ];
 
 export const indexedPages = (): PageSeo[] => allPages().filter((page) => page.indexed !== false);
