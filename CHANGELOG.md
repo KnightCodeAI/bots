@@ -6,6 +6,16 @@ What each release changed, for the people who run it. Releases are tagged `v<ver
 
 ## [Unreleased]
 
+### Added
+
+- The desktop app can use any HeyGofer server: Account > Change server..., checked before it switches.
+- The Windows desktop app updates itself from the latest release (Account > Check for Updates...). macOS and Linux
+  updates wait for signed builds.
+- `infra/compose/docker-compose.standalone.yml` for server panels (Coolify, Dokploy, Portainer and the like): one
+  file, secrets made on first start, any of them overridable from the panel.
+- `infra/cloud-init/user-data.yaml` for a new server with no SSH: it installs HeyGofer and Caddy on first boot.
+- `infra/kubernetes`, a kustomize example for a cluster.
+
 ## [0.1.0] - 2026-12-15
 
 The first release.
