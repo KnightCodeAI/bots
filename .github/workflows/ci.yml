@@ -83,6 +83,9 @@ jobs:
       - name: Check the agent skills copy
         run: bun run check:skills
 
+      - name: Check the in-app help matches docs/help
+        run: bun run check:help
+
       - name: Check that Markdown stays in docs/ and the skills
         run: bun run check:markdown
 
@@ -321,6 +324,7 @@ jobs:
           bun run check:boundaries
           bun run check:structure
           bun run check:skills
+          bun run check:help
           bun run check:verification-docs
           bun run check:agent-context
           bun run check:pr-description
