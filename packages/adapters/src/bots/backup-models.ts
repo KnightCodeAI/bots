@@ -1,5 +1,6 @@
 import { readDoc, writeDoc } from "@heygofer/core/account";
 import { meta, type ModelsConfig, SettingsStore, setMeta, THINKING_CHOICES } from "@heygofer/core/bots";
+import { moveReplies, pendingReplies } from "@heygofer/core/channels";
 import { redactSecrets } from "@heygofer/core/memory";
 import { addHostEntry } from "@heygofer/core/threads";
 import { LiveDoc } from "@knightcode/durable";
@@ -148,8 +149,22 @@ export async function fallBack(config: FallBackConfig, bot: RunningBot): Promise
 		context,
 	);
 	await cardsChanged(config.pool, botId);
-	await root.submit({ type: "continue", requestId: `backup:${String(failure.taskId)}` }, context);
+	const waiting = await unansweredReplies(database, bot);
+	const resumed = await root.submit({ type: "continue", requestId: `backup:${String(failure.taskId)}` }, context);
+	await database.account(accountId, (sql) => moveReplies(sql, botId, waiting, String(resumed.id)));
 	return true;
+}
+
+export const MODEL_FAILURES: ReadonlySet<string> = new Set(["model_error", "no_model"]);
+
+async function unansweredReplies(database: Database, bot: RunningBot): Promise<string[]> {
+	const rows = await database.account(bot.accountId, (sql) => pendingReplies(sql, bot.botId));
+	const failed: string[] = [];
+	for (const row of rows) {
+		const record = await (await bot.harness.submission(row.submissionId as never, context))?.status(context);
+		if (record?.status === "unanswered" && MODEL_FAILURES.has(record.reason)) failed.push(row.requestId);
+	}
+	return failed;
 }
 
 const REFUSED = /content filter blocked this reply|does not serve this region/;

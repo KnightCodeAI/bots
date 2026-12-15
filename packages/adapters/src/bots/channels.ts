@@ -17,6 +17,7 @@ import {
 	channelRequestId,
 	CHANNEL_TITLES,
 	channelRules,
+	failedReplyText,
 	type InboundMessage,
 	type OutboundAudio,
 	pendingReplies,
@@ -45,6 +46,7 @@ import type { BotRunner, RunningBot } from "../runs/runner.ts";
 import { type BotInput, RECALL_TEXT_MAX, wakeBot, wakeRun } from "../runs/wake.ts";
 import { replyWithCharts } from "../channels/charts.ts";
 import { markFromOthers, ownerSpoke } from "./actions.ts";
+import { MODEL_FAILURES } from "./backup-models.ts";
 import { setPaused } from "./pause.ts";
 
 const context = BACKGROUND_CONTEXT;
@@ -266,7 +268,7 @@ export async function deliverReplies(database: Database, config: BotChannelsConf
 		const record = submission ? await submission.status(context) : undefined;
 		if (record && record.status !== "done" && record.status !== "unanswered") continue;
 		const answer =
-			record?.status === "done" && record.type === "input"
+			record?.status === "done" && (record.type === "input" || record.type === "continue")
 				? (await root.entries({ minEntryId: record.answer, maxEntryId: record.answer }, 1, undefined, context)).items[0]
 				: undefined;
 		const message = answer?.model?.[0] as { content?: { type: string; text?: string }[] } | undefined;
@@ -295,6 +297,24 @@ export async function deliverReplies(database: Database, config: BotChannelsConf
 				await config.senders.api
 					.send(row.link, { text: "", purpose: "reply" })
 					.catch((error: unknown) => console.error(`bot ${botId}: api reply`, error));
+			else if (
+				record?.status === "unanswered" &&
+				MODEL_FAILURES.has(record.reason) &&
+				row.link.channel !== "email" &&
+				row.link.mode !== "listen"
+			) {
+				const name = await database.account(
+					accountId,
+					async (sql) => (await new SettingsStore(sql, accountId, botId).read()).name,
+				);
+				await config.senders[row.link.channel]
+					.send(row.link, {
+						text: failedReplyText(name),
+						...(row.replyTo ? { replyTo: row.replyTo } : {}),
+						purpose: "refused",
+					})
+					.catch((error: unknown) => console.error(`bot ${botId}: failed-run note`, error));
+			}
 			continue;
 		}
 		const said = isQuiet(text) ? "" : text;

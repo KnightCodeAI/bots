@@ -271,8 +271,9 @@ them all at once.
   vLLM), reached through the desktop app, which has to be open there. Choose
   which of its models bots may use; pick ones that support tool calling.
 - Backup models: when a bot's model does not answer, it carries on with the
-  first backup that does, and the chat says so. Without one, a failed model
-  stops the bot until you step in.
+  first backup that does, and the chat says so. A message from a chat app gets
+  the backup's answer there too. Without one, a failed model stops the bot
+  until you step in, and the chat app is told the bot couldn't answer.
 - Model for using the computer: while a bot works its computer's screen, it
   runs on this model (one that reads screenshots well), then goes back to its
   own.

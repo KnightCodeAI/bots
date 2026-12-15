@@ -76,6 +76,8 @@ export {
 	channelRequestId,
 	CHANNEL_TITLES,
 	chatMessages,
+	failedReplyText,
+	moveReplies,
 	pendingReplies,
 	voiceNotesAnswering,
 	progressLine,
