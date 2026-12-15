@@ -67,6 +67,24 @@ describe.skipIf(!testServerUrl)("chat apps", () => {
 		]);
 	}, 60_000);
 
+	it("Discord: when the model fails, the chat gets the backup's answer, or a short note when there is no backup", async () => {
+		const { client } = await accountWithBot(front, "Failer");
+		await expect.poll(() => apps.gatewayConnections(), { timeout: 15_000 }).toBeGreaterThan(0);
+		apps.discordMessage({ id: "f0", channel_id: "c-fail", author: { id: "u-failer" }, content: await code(client, "discord") });
+		await expect.poll(() => sentTo("discord", "c-fail"), { timeout: 15_000 }).toEqual([expect.stringMatching(/^Linked/)]);
+
+		await harness.models.script({ forBot: { Failer: [{ error: "402 This request requires more credits" }] } });
+		apps.discordMessage({ id: "f1", channel_id: "c-fail", author: { id: "u-failer" }, content: "name a bakery" });
+		await expect.poll(() => sentTo("discord", "c-fail").at(-1), { timeout: 30_000 }).toBe("Failer couldn't answer just now. Try again in a moment.");
+		expect(sentTo("discord", "c-fail").join("\n")).not.toContain("credits");
+
+		await client.put("/api/settings/backup-models", { models: [{ provider: "fake", modelId: "fake-fast" }] });
+		await harness.models.script({ forBot: { Failer: [{ error: "402 This request requires more credits" }, "Wheel & Whisk."] } });
+		apps.discordMessage({ id: "f2", channel_id: "c-fail", author: { id: "u-failer" }, content: "name another bakery" });
+		await expect.poll(() => sentTo("discord", "c-fail").at(-1), { timeout: 30_000 }).toBe("Wheel & Whisk.");
+		expect(sentTo("discord", "c-fail").filter((text) => text.includes("couldn't answer"))).toHaveLength(1);
+	}, 90_000);
+
 	it("WhatsApp: answers Meta's webhook check, refuses an unsigned delivery, links by code and replies", async () => {
 		const { client } = await accountWithBot(front, "Whats");
 		await answering("Whats", ["*Sure*, done."]);

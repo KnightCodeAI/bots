@@ -373,12 +373,17 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 			const next = (delivering.get(botId) ?? Promise.resolve())
 				.then(() => placedRunInputs(database, bot.harness, accountId, botId))
 				.catch((error: unknown) => console.error(`bot ${botId}: settled inputs`, error))
-				.then(() => (channels ? deliverReplies(database, channels, bot) : undefined))
-				.catch((error: unknown) => console.error(`bot ${botId}: chat replies`, error))
 				.then(() => fallBack(fallBackConfig, bot))
 				.catch((error: unknown) => {
 					console.error(`bot ${botId}: backup model`, error);
 					return false;
+				})
+				.then(async (continued) => {
+					if (channels)
+						await deliverReplies(database, channels, bot).catch((error: unknown) =>
+							console.error(`bot ${botId}: chat replies`, error),
+						);
+					return continued;
 				})
 				.then(async (continued) => {
 					if (continued) return { continued };

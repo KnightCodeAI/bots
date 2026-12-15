@@ -122,6 +122,16 @@ export async function chatsWaitingAfterCard(sql: Sql, botId: string): Promise<bo
 	return rows.length > 0;
 }
 
+export async function moveReplies(sql: Sql, botId: string, requestIds: string[], submissionId: string): Promise<void> {
+	if (requestIds.length === 0) return;
+	await sql.query(
+		"UPDATE channel_replies SET submission_id = $1 WHERE bot_id = $2 AND request_id IN (SELECT jsonb_array_elements_text($3::jsonb))",
+		[submissionId, botId, JSON.stringify(requestIds)],
+	);
+}
+
+export const failedReplyText = (name: string) => `${name} couldn't answer just now. Try again in a moment.`;
+
 export async function replyDone(sql: Sql, botId: string, requestId: string): Promise<void> {
 	await sql.query("DELETE FROM channel_replies WHERE bot_id = $1 AND request_id = $2", [botId, requestId]);
 }
