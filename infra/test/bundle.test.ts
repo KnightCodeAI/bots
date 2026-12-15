@@ -27,7 +27,7 @@ console.log(flows.every((flow) => typeof flow?.login === "function"));
 `;
 
 it("the bundled entry points load every model provider's sign-in flow", async () => {
-	const registered = `import { registerSignInFlows } from "@bots/adapters";\nregisterSignInFlows();\n${LOAD_ALL}`;
+	const registered = `import { registerSignInFlows } from "@heygofer/adapters";\nregisterSignInFlows();\n${LOAD_ALL}`;
 	expect(await run(registered)).toBe("true");
 }, 120_000);
 

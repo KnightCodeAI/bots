@@ -36,7 +36,7 @@ export const UsageRowSchema = Type.Object({
 	inputTokens: Type.Number(),
 	outputTokens: Type.Number(),
 	costUsd: Type.Number({
-		description: "The provider's cost as reported; the user pays the provider, not KnightCode.",
+		description: "The provider's cost as reported; the user pays the provider, not HeyGofer.",
 	}),
 	day: Type.String(),
 });

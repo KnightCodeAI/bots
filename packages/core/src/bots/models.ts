@@ -3,7 +3,7 @@ import type { CredentialStore } from "@knightcode/ai";
 import { createProvider, type MutableModels, type Provider } from "@knightcode/ai/models";
 import { builtinModels } from "@knightcode/ai/providers/all";
 import { affordable } from "./affordable.ts";
-import type { ModelOption, ProviderConnection } from "@bots/protocol";
+import type { ModelOption, ProviderConnection } from "@heygofer/protocol";
 import { providerFields } from "./provider-fields.ts";
 import { hasWebSignIn } from "./provider-sign-in.ts";
 

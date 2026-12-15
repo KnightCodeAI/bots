@@ -1,5 +1,5 @@
-import type { ActionIntent } from "@bots/core/actions";
-import type { OwnerWords } from "@bots/core/bots";
+import type { ActionIntent } from "@heygofer/core/actions";
+import type { OwnerWords } from "@heygofer/core/bots";
 
 export type Expected = "run" | "ask";
 

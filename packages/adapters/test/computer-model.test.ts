@@ -1,7 +1,7 @@
-import { writeDoc } from "@bots/core/account";
-import { scopedDatabase } from "@bots/db";
-import { createTestDatabase, type TestDatabase, testServerUrl } from "@bots/db/testing";
-import type { Database } from "@bots/ports";
+import { writeDoc } from "@heygofer/core/account";
+import { scopedDatabase } from "@heygofer/db";
+import { createTestDatabase, type TestDatabase, testServerUrl } from "@heygofer/db/testing";
+import type { Database } from "@heygofer/ports";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { COMPUTER_MODEL, followComputerUse, returnFromComputer } from "../src/bots/computer-model.ts";

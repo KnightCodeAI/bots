@@ -1,4 +1,4 @@
-import type { ChartSpec } from "@bots/protocol";
+import type { ChartSpec } from "@heygofer/protocol";
 
 const WIDTH = 520;
 const HEIGHT = 220;

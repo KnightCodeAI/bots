@@ -1,4 +1,4 @@
-import type { NotificationChoices } from "@bots/protocol";
+import type { NotificationChoices } from "@heygofer/protocol";
 import { useState } from "react";
 import { Toggle } from "../../primitives/Toggle.tsx";
 import { useResource, useStore } from "../../client/store.ts";
@@ -59,7 +59,7 @@ async function currentState(): Promise<State> {
 }
 
 const HINTS: Record<Exclude<State, "unsupported">, string> = {
-	install: "Add KnightCode Bots to your Home Screen to get notifications.",
+	install: "Add HeyGofer to your Home Screen to get notifications.",
 	blocked: "Notifications are blocked for this site in your browser's settings.",
 	off: "Approvals, questions and replies, once you're away from every app.",
 	on: "Approvals, questions and replies, once you're away from every app.",

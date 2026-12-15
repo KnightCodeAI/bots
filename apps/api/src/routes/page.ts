@@ -1,10 +1,10 @@
-import type { Principal } from "@bots/core/auth";
-import { getApproval, gate } from "@bots/core/approvals";
-import { putFile } from "@bots/core/files";
-import { pageMarkdown, PageRefused, PageStore } from "@bots/core/pages";
-import { appendAccountEvent } from "@bots/db";
-import type { Approval } from "@bots/protocol";
-import type { Sql } from "@bots/ports";
+import type { Principal } from "@heygofer/core/auth";
+import { getApproval, gate } from "@heygofer/core/approvals";
+import { putFile } from "@heygofer/core/files";
+import { pageMarkdown, PageRefused, PageStore } from "@heygofer/core/pages";
+import { appendAccountEvent } from "@heygofer/db";
+import type { Approval } from "@heygofer/protocol";
+import type { Sql } from "@heygofer/ports";
 import { ROUTINE_HANDLERS } from "./routine.ts";
 import type { Handlers, RouteDependencies } from "./index.ts";
 import { HttpError } from "./index.ts";

@@ -1,8 +1,8 @@
-import { scopedDatabase } from "@bots/db";
-import { createTestDatabase, type TestDatabase, testServerUrl } from "@bots/db/testing";
+import { scopedDatabase } from "@heygofer/db";
+import { createTestDatabase, type TestDatabase, testServerUrl } from "@heygofer/db/testing";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { type Lease, SaveCoordinator } from "@bots/core/computers";
+import { type Lease, SaveCoordinator } from "@heygofer/core/computers";
 
 describe.skipIf(!testServerUrl)("save coordinator", () => {
 	let database: TestDatabase;

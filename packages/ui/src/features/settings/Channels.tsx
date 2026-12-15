@@ -1,4 +1,4 @@
-import type { Bot, ChannelLink, ModelRef } from "@bots/protocol";
+import type { Bot, ChannelLink, ModelRef } from "@heygofer/protocol";
 import { Trash2, X } from "../../primitives/icons/index.ts";
 import { useState } from "react";
 import { ModelPicker, modelKey, useModels } from "../../shared/models/ModelPicker.tsx";
@@ -58,10 +58,7 @@ export function Channels() {
 					)}
 				</SettingsCard>
 			</SettingsSection>
-			<SettingsSection
-				title="Telegram"
-				hint="Get a code and send it to the KnightCode Bots Telegram bot within 10 minutes."
-			>
+			<SettingsSection title="Telegram" hint="Get a code and send it to the HeyGofer Telegram bot within 10 minutes.">
 				<SettingsCard>
 					<SettingsRow
 						title="Link a chat"

@@ -1,5 +1,5 @@
 import { applyImmutable, type Op } from "@knightcode/chord/delta";
-import type { ConversationView } from "@bots/protocol";
+import type { ConversationView } from "@heygofer/protocol";
 
 export interface FrameText {
 	kind: "view" | "ops";

@@ -1,4 +1,4 @@
-import { accountModels, botModel, isPaused, type ModelsConfig, SettingsStore } from "@bots/core/bots";
+import { accountModels, botModel, isPaused, type ModelsConfig, SettingsStore } from "@heygofer/core/bots";
 import {
 	addressees,
 	GROUP_EVENT,
@@ -15,15 +15,15 @@ import {
 	routePrompt,
 	splitHandoff,
 	type TurnAnswer,
-} from "@bots/core/groups";
-import { reachedCap } from "@bots/core/billing";
-import { modelHelper } from "@bots/core/memory";
-import { AccountState, readDoc } from "@bots/core/account";
-import { type Reactions, splitAttachments } from "@bots/core/threads";
-import { accountCredentials } from "@bots/core/vault";
-import { appendAccountEvent, LeaseHeldError, publish, topics, withLease } from "@bots/db";
-import type { ConversationView } from "@bots/protocol";
-import type { Database } from "@bots/ports";
+} from "@heygofer/core/groups";
+import { reachedCap } from "@heygofer/core/billing";
+import { modelHelper } from "@heygofer/core/memory";
+import { AccountState, readDoc } from "@heygofer/core/account";
+import { type Reactions, splitAttachments } from "@heygofer/core/threads";
+import { accountCredentials } from "@heygofer/core/vault";
+import { appendAccountEvent, LeaseHeldError, publish, topics, withLease } from "@heygofer/db";
+import type { ConversationView } from "@heygofer/protocol";
+import type { Database } from "@heygofer/ports";
 import type pg from "pg";
 
 export interface BotGroupsConfig {

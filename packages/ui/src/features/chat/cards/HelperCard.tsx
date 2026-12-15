@@ -1,4 +1,4 @@
-import type { Card } from "@bots/protocol";
+import type { Card } from "@heygofer/protocol";
 import { CircleX } from "../../../primitives/icons/index.ts";
 import { StatusBadge } from "../../../primitives/Feedback.tsx";
 import { Markdown } from "../../../shared/rich/Markdown.tsx";

@@ -10,7 +10,7 @@ Telegram and Slack; the conversation is the same thread you see in the web and
 desktop apps.
 
 - Telegram: in Settings, Chat apps, pick a bot and send the code shown to the
-  KnightCode Bots Telegram bot.
+  HeyGofer Telegram bot.
 - Slack: Add to Slack installs the app in your workspace; Link DMs sends your
   direct messages with it to one bot.
 - Discord, WhatsApp, Microsoft Teams and Google Chat link the same way: in

@@ -1,10 +1,10 @@
 import { isIP } from "node:net";
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
-import { clearOutside, type OutsideSource } from "@bots/core/approvals";
-import { isPublicHost } from "@bots/core/web";
-import { accountAllows, reachedCap } from "@bots/core/billing";
+import { clearOutside, type OutsideSource } from "@heygofer/core/approvals";
+import { isPublicHost } from "@heygofer/core/web";
+import { accountAllows, reachedCap } from "@heygofer/core/billing";
 import { noteCap } from "./caps.ts";
-import { isArchived, isPaused, meta, noteRoutineRequest, setMeta } from "@bots/core/bots";
+import { isArchived, isPaused, meta, noteRoutineRequest, setMeta } from "@heygofer/core/bots";
 import {
 	accountRoutines,
 	chainReadBlock,
@@ -38,14 +38,14 @@ import {
 	type WatchReading,
 	watchStep,
 	wokenBy,
-} from "@bots/core/routines";
-import { Inbox } from "@bots/core/inbox";
-import { addHostEntry, routineRunShown, withoutRoomNotes } from "@bots/core/threads";
-import type { Grant, Routine, RoutineWatch } from "@bots/protocol";
-import type { Database, Sql } from "@bots/ports";
+} from "@heygofer/core/routines";
+import { Inbox } from "@heygofer/core/inbox";
+import { addHostEntry, routineRunShown, withoutRoomNotes } from "@heygofer/core/threads";
+import type { Grant, Routine, RoutineWatch } from "@heygofer/protocol";
+import type { Database, Sql } from "@heygofer/ports";
 import { type Harness, LiveDoc, type Wake } from "@knightcode/durable";
-import { appendAccountEvent, publish, topics } from "@bots/db";
-import { groupOf } from "@bots/core/groups";
+import { appendAccountEvent, publish, topics } from "@heygofer/db";
+import { groupOf } from "@heygofer/core/groups";
 import type pg from "pg";
 import type { JobAdder } from "../providers/jobs/graphile/index.ts";
 import { publicOnlyFetch } from "../network/public-fetch.ts";
@@ -93,7 +93,7 @@ async function readPublicPage(url: string): Promise<string> {
 			redirect: "manual",
 			signal,
 			headers: {
-				"user-agent": "KnightCodeBots-Watch/1.0",
+				"user-agent": "HeyGofer-Watch/1.0",
 				accept: "text/html,application/xhtml+xml,application/xml,*/*",
 			},
 		});

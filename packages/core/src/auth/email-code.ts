@@ -1,4 +1,4 @@
-import type { Database } from "@bots/ports";
+import type { Database } from "@heygofer/ports";
 import { accountForIdentity, maySignIn, type Signups, SignupsClosed } from "./accounts.ts";
 import { hmac } from "./util.ts";
 
@@ -68,7 +68,7 @@ export async function sendEmailCode(
 	if (rows.length === 0) throw new TooManyCodes();
 	await send({
 		to: address,
-		subject: `${code} is your KnightCode Bots sign-in code`,
+		subject: `${code} is your HeyGofer sign-in code`,
 		text: `Your sign-in code is ${code}. It works for 10 minutes. If you did not ask for it, ignore this email.`,
 	});
 }

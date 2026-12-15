@@ -1,4 +1,4 @@
-import type { Sql } from "@bots/ports";
+import type { Sql } from "@heygofer/ports";
 
 export async function readDoc<T>(sql: Sql, accountId: string, key: string, fallback: () => T): Promise<T> {
 	const { rows } = await sql.query<{ value: T }>("SELECT value FROM account_docs WHERE account_id = $1 AND key = $2", [

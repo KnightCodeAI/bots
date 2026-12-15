@@ -1,4 +1,4 @@
-import type { MailSender, OutgoingMail } from "@bots/ports";
+import type { MailSender, OutgoingMail } from "@heygofer/ports";
 
 export interface CloudflareMailConfig {
 	accountId: string;

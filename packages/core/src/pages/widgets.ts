@@ -1,5 +1,5 @@
-import type { PageBlock } from "@bots/protocol";
-import type { Sql } from "@bots/ports";
+import type { PageBlock } from "@heygofer/protocol";
+import type { Sql } from "@heygofer/ports";
 import { PageStore } from "./pages.ts";
 
 type Widget = Extract<PageBlock, { type: "widget" }>;

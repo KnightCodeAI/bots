@@ -1,6 +1,6 @@
-import { cardsChanged, LiveCallBusy, LiveSessionError, NoVoiceKey } from "@bots/adapters";
-import { addHostEntry } from "@bots/core/threads";
-import type { Database } from "@bots/ports";
+import { cardsChanged, LiveCallBusy, LiveSessionError, NoVoiceKey } from "@heygofer/adapters";
+import { addHostEntry } from "@heygofer/core/threads";
+import type { Database } from "@heygofer/ports";
 import { type Handlers, HttpError } from "./index.ts";
 
 const ownedBot = async (database: Database, accountId: string, botId: string) => {

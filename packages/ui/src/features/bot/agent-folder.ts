@@ -1,4 +1,4 @@
-import type { Recipe } from "@bots/protocol";
+import type { Recipe } from "@heygofer/protocol";
 import { frontmatter, isSkillFile, SKILL_FILE_MAX, skillRoots, skillsFromFiles } from "../../shared/skill-files.ts";
 
 const FILE_MAX = 1024 * 1024;

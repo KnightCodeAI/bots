@@ -1,4 +1,4 @@
-import type { Database } from "@bots/ports";
+import type { Database } from "@heygofer/ports";
 import {
 	type AccountRef,
 	accountForIdentity,
@@ -158,7 +158,7 @@ export async function completeOAuth(
 	const auth = {
 		authorization: `Bearer ${grant.access_token}`,
 		accept: "application/json",
-		"user-agent": "KnightCode Bots",
+		"user-agent": "HeyGofer",
 	};
 
 	const profileResponse = await http(endpoint.profile, { headers: auth });

@@ -1,7 +1,7 @@
-import { withoutRoomNotes } from "@bots/core/threads";
-import { hmacHex } from "@bots/core/auth";
-import { testServerUrl } from "@bots/db/testing";
-import type { Channels } from "@bots/protocol";
+import { withoutRoomNotes } from "@heygofer/core/threads";
+import { hmacHex } from "@heygofer/core/auth";
+import { testServerUrl } from "@heygofer/db/testing";
+import type { Channels } from "@heygofer/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, type Browser, openApiHarness } from "./support/api-harness.ts";
 import { ADDON_AUDIENCE, BLUEBUBBLES_PASSWORD, BOT_APP_ID, CHAT_AUDIENCE, DISCORD_BOT_ID, PHOTON_KEY, photonSigned, startChatApps } from "./support/chat-apps-emulator.ts";
@@ -258,7 +258,7 @@ describe.skipIf(!testServerUrl)("chat apps", () => {
 		await post(hook, message(await code(stranger.client, "discord"), "s1"));
 		expect(((await (await stranger.client.get("/api/channels")).json()) as Channels).links).toEqual([]);
 		await post(hook, message(await code(client, "imessage"), "i1"));
-		await expect.poll(() => sentTo("imessage", "iMessage;-;+15557654321"), { timeout: 15_000 }).toContain("Send the link code shown in KnightCode Bots, Settings, Chat apps.");
+		await expect.poll(() => sentTo("imessage", "iMessage;-;+15557654321"), { timeout: 15_000 }).toContain("Send the link code shown in HeyGofer, Settings, Chat apps.");
 		await expect.poll(() => sentTo("imessage", "iMessage;-;+15557654321"), { timeout: 15_000 }).toContainEqual(expect.stringMatching(/^Linked\. Your messages here now reach your bots/));
 		await post(hook, { type: "new-message", data: { ...message("note to self", "i2").data, isFromMe: true } });
 		await post(hook, message("Did you get the milk?", "i3"));

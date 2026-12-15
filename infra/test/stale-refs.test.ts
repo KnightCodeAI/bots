@@ -1,4 +1,4 @@
-import { browserOutput, outputText } from "@bots/core/computers";
+import { browserOutput, outputText } from "@heygofer/core/computers";
 import { expect, it } from "vitest";
 import { pageAction, type Send, STALE_REF } from "../../apps/computer/bridge/page.ts";
 

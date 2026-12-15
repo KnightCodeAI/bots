@@ -1,4 +1,4 @@
-import type { Bot, PointedElement } from "@bots/protocol";
+import type { Bot, PointedElement } from "@heygofer/protocol";
 import { useRef, useState } from "react";
 import { Button } from "../../primitives/Button.tsx";
 import { useStore } from "../../client/store.ts";

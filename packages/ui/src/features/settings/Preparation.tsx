@@ -1,4 +1,4 @@
-import type { PreparationSettings } from "@bots/protocol";
+import type { PreparationSettings } from "@heygofer/protocol";
 import { useState } from "react";
 import { Button } from "../../primitives/Button.tsx";
 import { Input } from "../../primitives/Input.tsx";

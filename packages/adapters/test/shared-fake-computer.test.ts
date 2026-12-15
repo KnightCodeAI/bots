@@ -1,5 +1,5 @@
-import { scopedDatabase } from "@bots/db";
-import { createTestDatabase, type TestDatabase, testServerUrl } from "@bots/db/testing";
+import { scopedDatabase } from "@heygofer/db";
+import { createTestDatabase, type TestDatabase, testServerUrl } from "@heygofer/db/testing";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

@@ -1,4 +1,4 @@
-import type { VaultItem } from "@bots/protocol";
+import type { VaultItem } from "@heygofer/protocol";
 import { defineTool } from "@knightcode/durable";
 import { bool, obj, opt, str, union, lit } from "@knightcode/schema";
 import { END_TURN } from "../actions/action-tools.ts";

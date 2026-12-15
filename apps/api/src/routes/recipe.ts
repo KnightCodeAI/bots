@@ -1,4 +1,4 @@
-import type { Principal } from "@bots/core/auth";
+import type { Principal } from "@heygofer/core/auth";
 import {
 	botEntity,
 	exportRecipe,
@@ -7,27 +7,27 @@ import {
 	ownedBot,
 	SettingsStore,
 	updateBot,
-} from "@bots/core/bots";
-import { getFile, listFiles } from "@bots/core/files";
-import { NotesStore, redactSecrets } from "@bots/core/memory";
-import { createGroup, groupOf } from "@bots/core/groups";
-import { PageStore } from "@bots/core/pages";
-import { parseCron, RoutineStore } from "@bots/core/routines";
-import { asUpload, keepableUploads, SkillLibrary } from "@bots/core/skills";
-import { addCard, viewOfFrames } from "@bots/core/threads";
-import { framesSince } from "@bots/db";
-import { type Bot, type DroppedSkillFile, type Group, type Recipe, TEAM_FORMAT, TEAM_VERSION, type TeamFile, type Trigger } from "@bots/protocol";
-import type { Sql } from "@bots/ports";
-import { putFile } from "@bots/core/files";
+} from "@heygofer/core/bots";
+import { getFile, listFiles } from "@heygofer/core/files";
+import { NotesStore, redactSecrets } from "@heygofer/core/memory";
+import { createGroup, groupOf } from "@heygofer/core/groups";
+import { PageStore } from "@heygofer/core/pages";
+import { parseCron, RoutineStore } from "@heygofer/core/routines";
+import { asUpload, keepableUploads, SkillLibrary } from "@heygofer/core/skills";
+import { addCard, viewOfFrames } from "@heygofer/core/threads";
+import { framesSince } from "@heygofer/db";
+import { type Bot, type DroppedSkillFile, type Group, type Recipe, TEAM_FORMAT, TEAM_VERSION, type TeamFile, type Trigger } from "@heygofer/protocol";
+import type { Sql } from "@heygofer/ports";
+import { putFile } from "@heygofer/core/files";
 import { type Handlers, HttpError, newBot, type RouteDependencies } from "./index.ts";
-import { randomToken } from "@bots/core/auth";
-import { guardedFetch } from "@bots/core/web";
-import { publicOnlyFetch } from "@bots/adapters";
-import { parseTeamFile } from "@bots/protocol";
+import { randomToken } from "@heygofer/core/auth";
+import { guardedFetch } from "@heygofer/core/web";
+import { publicOnlyFetch } from "@heygofer/adapters";
+import { parseTeamFile } from "@heygofer/protocol";
 
 import { sharedTeam } from "../team-links.ts";
-import { readDoc, recordSecurityEvent, updateDoc, writeDoc } from "@bots/core/account";
-import { emptyShared, SHARED_MEMORY, type SharedMemory, verifyPasskey } from "@bots/adapters";
+import { readDoc, recordSecurityEvent, updateDoc, writeDoc } from "@heygofer/core/account";
+import { emptyShared, SHARED_MEMORY, type SharedMemory, verifyPasskey } from "@heygofer/adapters";
 
 const EXPORT_CHALLENGE = "export_challenge";
 const EXPORT_CHALLENGE_MS = 5 * 60_000;
@@ -256,7 +256,7 @@ export const RECIPE_HANDLERS: Handlers = {
 	},
 };
 
-const EXPORT_PREFIX = "knightcode-bots-export-";
+const EXPORT_PREFIX = "heygofer-export-";
 const isAccountExport = (name: string, botId: string | undefined) => !botId && name.startsWith(EXPORT_PREFIX) && name.endsWith(".json");
 
 async function botExport(deps: RouteDependencies, principal: Principal, botId: string) {

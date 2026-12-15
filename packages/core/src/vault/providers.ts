@@ -1,7 +1,7 @@
 import type { Credential, CredentialStore } from "@knightcode/ai";
 import { defaultModelPerProvider } from "@knightcode/ai/default-models";
-import type { Account, ProviderConnection } from "@bots/protocol";
-import type { Database } from "@bots/ports";
+import type { Account, ProviderConnection } from "@heygofer/protocol";
+import type { Database } from "@heygofer/ports";
 import { markOnboarding } from "../account/account.ts";
 import { recordSecurityEvent } from "../account/audit.ts";
 import { AccountState } from "../account/state.ts";

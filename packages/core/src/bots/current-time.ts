@@ -1,4 +1,4 @@
-import type { Database } from "@bots/ports";
+import type { Database } from "@heygofer/ports";
 import { readAccount } from "../account/account.ts";
 import { meta, setMeta } from "./bots.ts";
 

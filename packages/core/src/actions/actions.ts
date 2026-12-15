@@ -1,4 +1,4 @@
-import type { Database, Sql } from "@bots/ports";
+import type { Database, Sql } from "@heygofer/ports";
 
 export interface ActionIntent {
 	tool: string;

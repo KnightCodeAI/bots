@@ -1,6 +1,6 @@
 # Meeting note-taker (parked)
 
-Taken out on 2026-12-10 to keep Bots small while the core features are made solid. The code is in git history:
+Taken out on 2026-12-10 to keep HeyGofer small while the core features are made solid. The code is in git history:
 restore from commit `5dbfc929` (the last `main` that had it).
 
 Recordings stay. A bot still transcribes an audio or video file the owner sends, with the `transcribe_file` tool

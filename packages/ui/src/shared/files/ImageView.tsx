@@ -1,4 +1,4 @@
-import type { FileRef } from "@bots/protocol";
+import type { FileRef } from "@heygofer/protocol";
 import { Download, Maximize2, X } from "../../primitives/icons/index.ts";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { useState } from "react";

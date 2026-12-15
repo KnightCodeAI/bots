@@ -1,4 +1,4 @@
-import { hmacHex, sameSignature } from "@bots/core/auth";
+import { hmacHex, sameSignature } from "@heygofer/core/auth";
 import {
 	type ChannelDelivery,
 	type ChannelLink,
@@ -8,7 +8,7 @@ import {
 	type InboundAttachment,
 	splitMarkdown,
 	toStarMarks,
-} from "@bots/core/channels";
+} from "@heygofer/core/channels";
 
 export interface WhatsAppConfig {
 	accessToken: string;

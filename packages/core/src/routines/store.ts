@@ -8,8 +8,8 @@ import {
 	type RoutineColor,
 	type RoutineWatch,
 	type Trigger,
-} from "@bots/protocol";
-import type { Sql } from "@bots/ports";
+} from "@heygofer/protocol";
+import type { Sql } from "@heygofer/ports";
 import { runCosts } from "../billing/usage.ts";
 import type { ChainRead, ChainRoutine } from "./chain.ts";
 import type { WatchState } from "./watch.ts";

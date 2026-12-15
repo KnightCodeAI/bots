@@ -1,4 +1,4 @@
-import type { Billing } from "@bots/protocol";
+import type { Billing } from "@heygofer/protocol";
 import { useRef, useState } from "react";
 import { BotAvatarView } from "../../primitives/avatar/BotAvatarView.tsx";
 import { Button } from "../../primitives/Button.tsx";

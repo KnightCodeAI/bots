@@ -1,4 +1,4 @@
-import type { ComputerState } from "@bots/protocol";
+import type { ComputerState } from "@heygofer/protocol";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";

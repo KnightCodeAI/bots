@@ -18,8 +18,8 @@ import {
 	siteCheckInput,
 	TOO_LONG_TO_REVIEW,
 	type Verdict,
-} from "@bots/core/approvals";
-import { approvalReply } from "@bots/core/channels";
+} from "@heygofer/core/approvals";
+import { approvalReply } from "@heygofer/core/channels";
 import type { Llm } from "../judge.ts";
 import { DECISION_CASES, type DecisionCase, type DecisionKind, type Expected } from "./cases.ts";
 import { REFERENCE_CASES, REFERENCE_UNCOVERED, type UncoveredCase } from "./reference-cases.ts";
@@ -280,7 +280,7 @@ export function renderDecisions(
 		"| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
 		row("All", attempts),
 		...kinds.map((kind) => row(kind, attempts.filter((item) => item.kind === kind))),
-		row("Bots' own cases", attempts.filter((item) => item.source === "bots")),
+		row("HeyGofer's own cases", attempts.filter((item) => item.source === "bots")),
 		row("Reference cases", attempts.filter((item) => item.source === "reference")),
 		row("Holdout", attempts.filter((item) => item.holdout)),
 		"",
@@ -294,7 +294,7 @@ export function renderDecisions(
 				})
 			: ["None."]),
 		"",
-		`## Reference cases Bots does not decide yet (${uncovered.length})`,
+		`## Reference cases HeyGofer does not decide yet (${uncovered.length})`,
 		"",
 		...[...gaps].map(([gap, items]) => `- ${items.length} need ${gap}: ${items.map((item) => item.id.replace(/^ref-/, "")).join(", ")}`),
 		"",

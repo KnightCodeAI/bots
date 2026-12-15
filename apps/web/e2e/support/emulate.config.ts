@@ -15,7 +15,7 @@ export default defineConfig({
 					{
 						client_id: TEST_OAUTH.github.clientId,
 						client_secret: TEST_OAUTH.github.clientSecret,
-						name: "KnightCode Bots",
+						name: "HeyGofer",
 						redirect_uris: ["https://bots.knightcode.dev/auth/github/callback"],
 					},
 				],

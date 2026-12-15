@@ -1,7 +1,7 @@
 import { generateKeyPairSync } from "node:crypto";
 import { createServer, type Server } from "node:http";
-import { testServerUrl } from "@bots/db/testing";
-import type { GitHubSettings } from "@bots/protocol";
+import { testServerUrl } from "@heygofer/db/testing";
+import type { GitHubSettings } from "@heygofer/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type ApiHarness, browser, linkGitHub, openApiHarness, signInWithGitHub } from "./support/api-harness.ts";
 

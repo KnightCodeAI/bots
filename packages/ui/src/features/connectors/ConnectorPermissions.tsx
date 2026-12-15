@@ -1,4 +1,4 @@
-import type { ConnectorPermissions as Permissions, PermissionLevel } from "@bots/protocol";
+import type { ConnectorPermissions as Permissions, PermissionLevel } from "@heygofer/protocol";
 import { Select } from "../../primitives/Select.tsx";
 
 const LEVELS: { value: PermissionLevel; label: string }[] = [

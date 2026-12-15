@@ -252,7 +252,7 @@ const VIEWPORTS: [number, number][] = [
 export async function compareToReference(page: Page, screen: string): Promise<void> {
 	test.skip(!existsSync(resolve(REFERENCE_DIR, "measurements")), "no reference captures on this machine");
 	const route = SCREENS[screen];
-	if (!route) throw new Error(`no KnightCode route for reference screen "${screen}"`);
+	if (!route) throw new Error(`no HeyGofer route for reference screen "${screen}"`);
 	for (const theme of ["dark", "light"] as const)
 		for (const [width, height] of VIEWPORTS)
 			await test.step(`${screen} ${theme} ${width}x${height}`, async () => {
@@ -287,7 +287,7 @@ export async function openScreen(
 	measurement?: Measurement,
 ): Promise<void> {
 	const route = SCREENS[screen];
-	if (!route) throw new Error(`no KnightCode route for reference screen "${screen}"`);
+	if (!route) throw new Error(`no HeyGofer route for reference screen "${screen}"`);
 	await open(page, route, theme, width, height);
 	if (route.interact) {
 		await route.interact(page, measurement);

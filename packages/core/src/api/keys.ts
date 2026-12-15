@@ -1,5 +1,5 @@
-import type { ApiKey } from "@bots/protocol";
-import type { Database, Sql } from "@bots/ports";
+import type { ApiKey } from "@heygofer/protocol";
+import type { Database, Sql } from "@heygofer/ports";
 import { randomToken, sha256 } from "../auth/util.ts";
 
 export const API_KEY_PREFIX = "kcb_";

@@ -1,6 +1,6 @@
 # Board (parked)
 
-Taken out on 2026-12-10 to keep Bots small while the core features are made solid. The code is in git history:
+Taken out on 2026-12-10 to keep HeyGofer small while the core features are made solid. The code is in git history:
 restore from commit `5dbfc929` (the last `main` that had it).
 
 ## What it did
@@ -21,7 +21,7 @@ when it was free.
 | API routes (`/api/board`) | `apps/api/src/routes/board.ts`, test `apps/api/test/board.test.ts` |
 | Protocol (`Ticket`, routes, the `board` event) | `packages/protocol/src/entities/bots.ts`, `packages/protocol/src/routes/account-and-bots.ts` |
 | Screen (More, then Board) | `packages/ui/src/features/board/` |
-| Browser check | `.agents/skills/verify-bots/features/board.md` |
+| Browser check | `.agents/skills/verify-heygofer/features/board.md` |
 
 Tickets were stored in the account's document store under the `board` key, not in a table of their own. Accounts
 that used the board still hold that document. Restoring the code brings their tickets back.

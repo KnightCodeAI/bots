@@ -1,4 +1,4 @@
-import type { LocalModelServer } from "@bots/protocol";
+import type { LocalModelServer } from "@heygofer/protocol";
 import { CircleAlert, KeyRound, Plus } from "../../primitives/icons/index.ts";
 import { StatusBadge } from "../../primitives/Feedback.tsx";
 import { useState } from "react";
@@ -24,7 +24,7 @@ export function LocalModels() {
 	return (
 		<SettingsSection
 			title="Local models"
-			hint="Models running on your own computer with Ollama, LM Studio, llama.cpp or vLLM. Bots reach them through the KnightCode desktop app, so it has to be open on that computer."
+			hint="Models running on your own computer with Ollama, LM Studio, llama.cpp or vLLM. Bots reach them through the HeyGofer desktop app, so it has to be open on that computer."
 		>
 			<SettingsCard>
 				{servers.map((server) => (

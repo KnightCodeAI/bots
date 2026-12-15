@@ -1,4 +1,4 @@
-import { KEPT_OUT_MAX, keptOutAppName } from "@bots/protocol";
+import { KEPT_OUT_MAX, keptOutAppName } from "@heygofer/protocol";
 import { useState } from "react";
 import { X } from "../../primitives/icons/index.ts";
 import { useDesktopHost } from "../../framework/platform.ts";
@@ -74,7 +74,7 @@ function KeptOutApps() {
 			<SettingsCard>
 				<SettingsRow
 					title="Always"
-					hint="Terminals and script runners, system settings and security prompts, password managers, and KnightCode itself."
+					hint="Terminals and script runners, system settings and security prompts, password managers, and HeyGofer itself."
 				/>
 				<div className="kb-set-pad kb-kept-out" data-ref="kept-out">
 					<span className="kb-set-row__title">Also these</span>

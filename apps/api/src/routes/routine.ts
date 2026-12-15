@@ -1,8 +1,8 @@
-import { listGroups } from "@bots/core/groups";
-import { type BotRoutinesConfig, dispatchEvent, fireRoutine, rearmBot, routinesChanged, wakeRun } from "@bots/adapters";
-import { accountAllows, runCosts } from "@bots/core/billing";
-import type { Principal } from "@bots/core/auth";
-import { accountBotIds, BotError, meta, ownedBot } from "@bots/core/bots";
+import { listGroups } from "@heygofer/core/groups";
+import { type BotRoutinesConfig, dispatchEvent, fireRoutine, rearmBot, routinesChanged, wakeRun } from "@heygofer/adapters";
+import { accountAllows, runCosts } from "@heygofer/core/billing";
+import type { Principal } from "@heygofer/core/auth";
+import { accountBotIds, BotError, meta, ownedBot } from "@heygofer/core/bots";
 import {
 	accountRoutines,
 	CALENDAR_SPAN_MS,
@@ -21,10 +21,10 @@ import {
 	stopFeed,
 	webhookEventOf,
 	webhookSkip,
-} from "@bots/core/routines";
-import { IDLE_MS } from "@bots/core/computers";
-import type { Sql } from "@bots/ports";
-import type { Run } from "@bots/protocol";
+} from "@heygofer/core/routines";
+import { IDLE_MS } from "@heygofer/core/computers";
+import type { Sql } from "@heygofer/ports";
+import type { Run } from "@heygofer/protocol";
 import type { Handlers, RouteDependencies } from "./index.ts";
 import { HttpError } from "./index.ts";
 

@@ -1,6 +1,6 @@
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
-import { readDoc } from "@bots/core/account";
-import { accountBotIds, accountModels, botModel, type ModelsConfig } from "@bots/core/bots";
+import { readDoc } from "@heygofer/core/account";
+import { accountBotIds, accountModels, botModel, type ModelsConfig } from "@heygofer/core/bots";
 import {
 	countRun,
 	dream,
@@ -17,12 +17,12 @@ import {
 	recallNotes,
 	redactSecrets,
 	sharedText,
-} from "@bots/core/memory";
-import { meta, setMeta } from "@bots/core/bots";
-import { ROUTINE_RUN_ENTRY, withoutRoomNotes } from "@bots/core/threads";
-import { accountCredentials } from "@bots/core/vault";
-import type { Database } from "@bots/ports";
-import type { Note } from "@bots/protocol";
+} from "@heygofer/core/memory";
+import { meta, setMeta } from "@heygofer/core/bots";
+import { ROUTINE_RUN_ENTRY, withoutRoomNotes } from "@heygofer/core/threads";
+import { accountCredentials } from "@heygofer/core/vault";
+import type { Database } from "@heygofer/ports";
+import type { Note } from "@heygofer/protocol";
 import {
 	AssistantEntry,
 	type Conversation,

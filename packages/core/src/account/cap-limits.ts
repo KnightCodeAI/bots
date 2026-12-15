@@ -1,4 +1,4 @@
-import type { CapLimits } from "@bots/protocol";
+import type { CapLimits } from "@heygofer/protocol";
 
 export const CAP_FIELDS = [
 	{ field: "dailyUsd", period: "day", unit: "usd" },

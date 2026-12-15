@@ -1,6 +1,12 @@
-import { hmac, hmacVerify, randomToken } from "@bots/core/auth";
-import type { ChannelDelivery, ChannelLink, ChannelOutbound, ChannelSender, SlackChoice } from "@bots/core/channels";
-import { bareEmoji, speakerLine, splitMarkdown, toSlackMrkdwn } from "@bots/core/channels";
+import { hmac, hmacVerify, randomToken } from "@heygofer/core/auth";
+import type {
+	ChannelDelivery,
+	ChannelLink,
+	ChannelOutbound,
+	ChannelSender,
+	SlackChoice,
+} from "@heygofer/core/channels";
+import { bareEmoji, speakerLine, splitMarkdown, toSlackMrkdwn } from "@heygofer/core/channels";
 
 export interface SlackConfig {
 	clientId?: string;

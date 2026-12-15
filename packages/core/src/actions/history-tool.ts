@@ -1,4 +1,4 @@
-import type { Sql } from "@bots/ports";
+import type { Sql } from "@heygofer/ports";
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import { num, obj, opt } from "@knightcode/schema";
 

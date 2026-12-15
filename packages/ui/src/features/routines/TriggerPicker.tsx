@@ -1,4 +1,4 @@
-import { GITHUB_EVENTS, type Trigger } from "@bots/protocol";
+import { GITHUB_EVENTS, type Trigger } from "@heygofer/protocol";
 import {
 	AtSign,
 	CalendarClock,
@@ -333,7 +333,7 @@ function AppEventFields({
 				options={[{ value: " ", label: "Choose an app" }, ...apps.map((a) => ({ value: a.id, label: a.name }))]}
 			/>
 			{trigger.appId && events?.events.length === 0 && (
-				<p className="kb-settings__hint">This app has no events KnightCode can use yet.</p>
+				<p className="kb-settings__hint">This app has no events HeyGofer can use yet.</p>
 			)}
 			{trigger.appId && events?.events.length !== 0 && (
 				<Select

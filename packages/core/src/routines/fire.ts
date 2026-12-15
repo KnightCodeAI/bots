@@ -1,5 +1,5 @@
-import { isReminder, type Routine, type Run, type RunStatus, type Trigger } from "@bots/protocol";
-import type { Sql } from "@bots/ports";
+import { isReminder, type Routine, type Run, type RunStatus, type Trigger } from "@heygofer/protocol";
+import type { Sql } from "@heygofer/ports";
 import { digestOf } from "../approvals/approvals.ts";
 import type { OutsideSource } from "../approvals/provenance.ts";
 import { meta, setMeta } from "../bots/bots.ts";

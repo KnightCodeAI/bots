@@ -1,5 +1,5 @@
 import { useEscapeLayer } from "../../framework/escape.ts";
-import type { Bot, Entry } from "@bots/protocol";
+import type { Bot, Entry } from "@heygofer/protocol";
 import { ArrowLeftRight } from "../../primitives/icons/index.ts";
 import { useMemo, useState } from "react";
 import { Button } from "../../primitives/Button.tsx";

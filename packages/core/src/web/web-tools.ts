@@ -19,7 +19,7 @@ const MAX_IMAGE_BYTES = 4_000_000;
 const MAX_BYTES = 1_000_000;
 const MAX_TEXT = 20_000;
 const TIMEOUT_MS = 15_000;
-const USER_AGENT = "KnightCodeBots/1.0 (+https://bots.knightcode.dev)";
+const USER_AGENT = "HeyGofer/1.0 (+https://bots.knightcode.dev)";
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 export const decodeEntities = (text: string) =>

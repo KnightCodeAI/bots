@@ -1,4 +1,4 @@
-import type { Card } from "@bots/protocol";
+import type { Card } from "@heygofer/protocol";
 import { ChevronsUpDown, Laptop, Monitor } from "../../../primitives/icons/index.ts";
 import { useState } from "react";
 import { Button } from "../../../primitives/Button.tsx";

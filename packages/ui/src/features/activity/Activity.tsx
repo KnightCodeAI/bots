@@ -1,4 +1,4 @@
-import type { RunStatus, SecurityEvent } from "@bots/protocol";
+import type { RunStatus, SecurityEvent } from "@heygofer/protocol";
 import {
 	AppWindow,
 	Code2,

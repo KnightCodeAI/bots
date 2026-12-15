@@ -1,4 +1,4 @@
-import { migrateJobQueue } from "@bots/adapters/providers/jobs/graphile";
+import { migrateJobQueue } from "@heygofer/adapters/providers/jobs/graphile";
 import {
 	databasePackageDir,
 	databaseUrls,
@@ -6,7 +6,7 @@ import {
 	provisionRuntimeLogin,
 	RUNTIME_ROLE,
 	SINGLE_LOGIN_WARNING,
-} from "@bots/db";
+} from "@heygofer/db";
 
 const urls = databaseUrls(process.env);
 console.info(

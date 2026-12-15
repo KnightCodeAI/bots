@@ -1,5 +1,5 @@
-import type { ConversationView } from "@bots/protocol";
-import { testServerUrl } from "@bots/db/testing";
+import type { ConversationView } from "@heygofer/protocol";
+import { testServerUrl } from "@heygofer/db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type ApiHarness, browser, openApiHarness, signInWithGitHub, uiSocket } from "./support/api-harness.ts";
 import { startFakeModelServer } from "./support/fake-model-server.ts";

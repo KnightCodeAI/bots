@@ -1,4 +1,4 @@
-import type { AvatarShape, Bot, ComputerState } from "@bots/protocol";
+import type { AvatarShape, Bot, ComputerState } from "@heygofer/protocol";
 import {
 	Crosshair,
 	Eye,

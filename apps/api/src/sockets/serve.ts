@@ -1,6 +1,6 @@
 import type { IncomingMessage, Server } from "node:http";
 import type { Duplex } from "node:stream";
-import { type DesktopLinkDeps, desktopLink, type Screens } from "@bots/adapters";
+import { type DesktopLinkDeps, desktopLink, type Screens } from "@heygofer/adapters";
 import { WebSocketServer, type WebSocket } from "ws";
 import { type BotSocketDependencies, botSocket, type ServerSocket } from "./bot-socket.ts";
 import { type UiSocketDependencies, uiSocket } from "./ui-socket.ts";

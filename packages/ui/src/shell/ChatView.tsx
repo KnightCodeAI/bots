@@ -8,7 +8,7 @@ import { RoutineHeader, RoutineSheet, openRoutineConversation } from "./RoutineC
 import { navigate, useViewParam } from "../framework/routes.ts";
 import { BotAvatar, threadState, useAvatarReaction } from "../primitives/avatar/BotAvatar.tsx";
 import { ChevronRight } from "../primitives/icons/index.ts";
-import type { Bot } from "@bots/protocol";
+import type { Bot } from "@heygofer/protocol";
 import { useMemo, useState } from "react";
 
 export interface ChatViewProps {

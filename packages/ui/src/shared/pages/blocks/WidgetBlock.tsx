@@ -1,4 +1,4 @@
-import { type ChartSpec, ChartSpecSchema, type PageBlock, parse } from "@bots/protocol";
+import { type ChartSpec, ChartSpecSchema, type PageBlock, parse } from "@heygofer/protocol";
 import { Chart } from "../../rich/Chart.tsx";
 import { formatDay } from "../../../framework/time.ts";
 import { cellText } from "./TableBlock.tsx";

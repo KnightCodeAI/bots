@@ -1,4 +1,4 @@
-import type { Run } from "@bots/protocol";
+import type { Run } from "@heygofer/protocol";
 import { formatDay } from "../../framework/time.ts";
 import { ChevronRight } from "../../primitives/icons/index.ts";
 import { useStore } from "../../client/store.ts";

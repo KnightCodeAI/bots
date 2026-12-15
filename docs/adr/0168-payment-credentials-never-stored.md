@@ -17,4 +17,4 @@ process runs it. Payments are offered only in the countries the deployment lists
 
 ## Consequences
 
-No card number is ever at rest in Bots. Caching the revealed credential would put card data in the database.
+No card number is ever at rest in HeyGofer. Caching the revealed credential would put card data in the database.

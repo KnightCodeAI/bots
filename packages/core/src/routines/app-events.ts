@@ -1,5 +1,5 @@
-import type { Trigger } from "@bots/protocol";
-import type { Sql } from "@bots/ports";
+import type { Trigger } from "@heygofer/protocol";
+import type { Sql } from "@heygofer/ports";
 import { hmacHex, sameSignature } from "../auth/util.ts";
 import type { TriggerMatch } from "./triggers.ts";
 

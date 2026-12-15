@@ -1,5 +1,5 @@
-import type { SecurityEvent } from "@bots/protocol";
-import type { Sql } from "@bots/ports";
+import type { SecurityEvent } from "@heygofer/protocol";
+import type { Sql } from "@heygofer/ports";
 
 const KEEP = 2_000;
 

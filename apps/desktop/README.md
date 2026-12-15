@@ -1,7 +1,7 @@
-# Bots desktop
+# HeyGofer desktop
 
-The Bots desktop app: its own app, separate from the KnightCode desktop app. One window on the Bots UI
-(`@bots/ui`), signed in through the system browser.
+The HeyGofer desktop app: its own app, separate from the KnightCode desktop app. One window on the HeyGofer UI
+(`@heygofer/ui`), signed in through the system browser.
 
     bun run build        # dist/: main.cjs, preload.cjs, renderer/
     bun run start        # the built app against bots.knightcode.dev
@@ -15,7 +15,7 @@ The Bots desktop app: its own app, separate from the KnightCode desktop app. One
   with CORS (`DESKTOP_ORIGIN` on the server). The window is sandboxed (context isolation, no Node), stays on that
   origin and opens web links in the browser. One instance at a time.
 - Sign-in: the browser opens `<origin>/auth/desktop`, and the server sends the app back a one-time code on a
-  `knightcode-bots://signin` link, the app's own scheme (the KnightCode app keeps `knightcode://`). The app trades the
+  `heygofer://signin` link, the app's own scheme (the KnightCode coding app keeps `knightcode://`). The app trades the
   code for a session kept with the OS keychain (`src/main/session.ts`, `desktop-bots.ts`).
 - `src/shared/host-protocol.ts` — the only calls the renderer can make into the main process (status, sign-in and
   out, short-lived tickets, provider sign-in, "Let bots use this computer"). The preload exposes just these, and
@@ -27,12 +27,12 @@ The Bots desktop app: its own app, separate from the KnightCode desktop app. One
   on Windows, `osascript` on macOS, `xdotool` and AT-SPI on Linux under X11). On a Mac it asks for Screen Recording
   and Accessibility, saying why.
 - `src/renderer/` — mounts `BotsApp` on the real backend with tickets from the main process, or the in-memory fake
-  when the main process runs with `KNIGHTCODE_BOTS_FAKE=1`.
+  when the main process runs with `HEYGOFER_FAKE=1`.
 
-Settings: `KNIGHTCODE_BOTS_ORIGIN` (the server), `BOTS_DESKTOP_USER_DATA` (another profile folder),
+Settings: `HEYGOFER_ORIGIN` (the server), `BOTS_DESKTOP_USER_DATA` (another profile folder),
 `BOTS_DESKTOP_DEV_URL` (a Vite dev server for the renderer, fake backend only).
 
-How Bots ran as a tab inside the KnightCode desktop app (its renderer files, end-to-end test and full patch) is in
+How HeyGofer ran as a tab inside the KnightCode desktop app (its renderer files, end-to-end test and full patch) is in
 this repository's history: `git log --diff-filter=D -- apps/desktop/reference` finds the commit that removed it.
 
 ## Not done yet

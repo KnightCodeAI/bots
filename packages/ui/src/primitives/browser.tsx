@@ -1,4 +1,4 @@
-import type { CatalogEntry } from "@bots/protocol";
+import type { CatalogEntry } from "@heygofer/protocol";
 import { type ReactNode, useState } from "react";
 import { ChevronDown, Search } from "./icons/index.ts";
 import { Dialog } from "./Dialog.tsx";

@@ -1,4 +1,4 @@
-import type { Avatar, Bot } from "@bots/protocol";
+import type { Avatar, Bot } from "@heygofer/protocol";
 import { type ReactElement, useRef, useState } from "react";
 import { Popover } from "../../primitives/Popover.tsx";
 import { BOTS, type BotList, type BotsStore, useStore } from "../../client/store.ts";

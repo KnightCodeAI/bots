@@ -1,5 +1,5 @@
-import type { ApiTask } from "@bots/protocol";
-import type { Sql } from "@bots/ports";
+import type { ApiTask } from "@heygofer/protocol";
+import type { Sql } from "@heygofer/ports";
 import { randomToken } from "../auth/util.ts";
 import type { ChannelOutbound } from "../channels/contract.ts";
 

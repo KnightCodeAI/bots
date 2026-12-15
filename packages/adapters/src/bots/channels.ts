@@ -1,6 +1,6 @@
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
-import type { WriteAdapter } from "@bots/core/actions";
-import { apiTaskStarted } from "@bots/core/api";
+import type { WriteAdapter } from "@heygofer/core/actions";
+import { apiTaskStarted } from "@heygofer/core/api";
 import {
 	approvalReply,
 	type ChannelCommand,
@@ -29,17 +29,17 @@ import {
 	waitingChats,
 	waitingNotice,
 	mailThread,
-} from "@bots/core/channels";
-import { isQuiet } from "@bots/core/threads";
-import { type FileStore, getFile } from "@bots/core/files";
-import { capName, capResets, reachedCap } from "@bots/core/billing";
+} from "@heygofer/core/channels";
+import { isQuiet } from "@heygofer/core/threads";
+import { type FileStore, getFile } from "@heygofer/core/files";
+import { capName, capResets, reachedCap } from "@heygofer/core/billing";
 import { noteCap } from "./caps.ts";
 import { type ChannelFilesConfig, receiveChannelFiles } from "./channel-files.ts";
-import { isPaused, meta, pausedText, SettingsStore } from "@bots/core/bots";
-import { botWaitingCount } from "@bots/core/inbox";
-import { NotesStore, OpenWork } from "@bots/core/memory";
-import { usageRows } from "@bots/core/billing";
-import type { Database } from "@bots/ports";
+import { isPaused, meta, pausedText, SettingsStore } from "@heygofer/core/bots";
+import { botWaitingCount } from "@heygofer/core/inbox";
+import { NotesStore, OpenWork } from "@heygofer/core/memory";
+import { usageRows } from "@heygofer/core/billing";
+import type { Database } from "@heygofer/ports";
 import type pg from "pg";
 import type { BotRunner, RunningBot } from "../runs/runner.ts";
 import { type BotInput, RECALL_TEXT_MAX, wakeBot, wakeRun } from "../runs/wake.ts";

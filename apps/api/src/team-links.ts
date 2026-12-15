@@ -1,4 +1,4 @@
-import type { Database } from "@bots/ports";
+import type { Database } from "@heygofer/ports";
 
 export async function sharedTeam(deps: { database: Database }, token: string): Promise<unknown> {
 	const { rows } = await deps.database.system("team link: read", (sql) =>

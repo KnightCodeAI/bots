@@ -7,9 +7,9 @@ import {
 	realtimeClock,
 	seedFrom,
 	type WebSocketLike,
-} from "@bots/protocol";
-import { TEMPLATES } from "@bots/protocol/templates";
-import { viewParam } from "@bots/ui";
+} from "@heygofer/protocol";
+import { TEMPLATES } from "@heygofer/protocol/templates";
+import { viewParam } from "@heygofer/ui";
 
 export interface Client {
 	api: ApiClient;

@@ -1,4 +1,4 @@
-import type { ScreenAction, ScreenRequest, ScreenResult } from "@bots/core/desktop";
+import type { ScreenAction, ScreenRequest, ScreenResult } from "@heygofer/core/desktop";
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import { arr, bool, lit, num, obj, opt, str, union } from "@knightcode/schema";
 
@@ -26,14 +26,14 @@ export function myScreenTools(
 		defineTool({
 			name: "my_screen",
 			description:
-				"See the owner's own computer screen (the main display) through the KnightCode desktop app, on Windows, macOS or Linux (X11), with the named controls of the window in front and where they are when the system lists them. The owner is asked before the first use; it fails when their computer is offline.",
+				"See the owner's own computer screen (the main display) through the HeyGofer desktop app, on Windows, macOS or Linux (X11), with the named controls of the window in front and where they are when the system lists them. The owner is asked before the first use; it fails when their computer is offline.",
 			deferred: true,
 			parameters: obj({}),
 			execute: () => look([]),
 		}) as ToolRegistration,
 		defineTool({
 			name: "my_screen_act",
-			description: `Act on the owner's own screen, then see it again: up to ${ACTIONS_MAX} steps in order. click (x, y in the last my_screen picture's pixels; button, double), type (text into what has focus), key (enter, tab, escape, backspace, delete, up, down, left, right, home, end, pageup, pagedown, space, f1-f12 or one letter or digit; modifiers ctrl, shift, alt, and cmd on a Mac), scroll (at x, y; amount: positive up, negative down), wait (ms). Look with my_screen first. Steps stop in front of a terminal, system settings or a security prompt, a password manager, a crypto wallet, the KnightCode app or an app the owner keeps bots out of; in a web browser or a code editor you may only look and scroll. Ask the owner to do those.`,
+			description: `Act on the owner's own screen, then see it again: up to ${ACTIONS_MAX} steps in order. click (x, y in the last my_screen picture's pixels; button, double), type (text into what has focus), key (enter, tab, escape, backspace, delete, up, down, left, right, home, end, pageup, pagedown, space, f1-f12 or one letter or digit; modifiers ctrl, shift, alt, and cmd on a Mac), scroll (at x, y; amount: positive up, negative down), wait (ms). Look with my_screen first. Steps stop in front of a terminal, system settings or a security prompt, a password manager, a crypto wallet, the HeyGofer app or an app the owner keeps bots out of; in a web browser or a code editor you may only look and scroll. Ask the owner to do those.`,
 			deferred: true,
 			parameters: obj({
 				actions: arr(

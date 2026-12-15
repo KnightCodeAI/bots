@@ -1,4 +1,4 @@
-import type { Bot, CatalogEntry, Routine } from "@bots/protocol";
+import type { Bot, CatalogEntry, Routine } from "@heygofer/protocol";
 import { type CSSProperties, type KeyboardEvent } from "react";
 import { BotAvatar } from "../../primitives/avatar/BotAvatar.tsx";
 import { AppTile } from "../../primitives/browser.tsx";

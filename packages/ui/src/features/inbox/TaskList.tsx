@@ -1,4 +1,4 @@
-import type { Bot, Task } from "@bots/protocol";
+import type { Bot, Task } from "@heygofer/protocol";
 import { useState } from "react";
 import { formatDay } from "../../framework/time.ts";
 import { Button } from "../../primitives/Button.tsx";

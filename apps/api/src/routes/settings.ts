@@ -9,13 +9,13 @@ import {
 	saveLocalServer,
 	setBackupModels,
 	setComputerModel,
-} from "@bots/adapters";
-import { readDoc, updateDoc, writeDoc } from "@bots/core/account";
-import { accountCredentials } from "@bots/core/vault";
-import { notificationChoices, setNotificationChoices } from "@bots/core/inbox";
+} from "@heygofer/adapters";
+import { readDoc, updateDoc, writeDoc } from "@heygofer/core/account";
+import { accountCredentials } from "@heygofer/core/vault";
+import { notificationChoices, setNotificationChoices } from "@heygofer/core/inbox";
 import type { Credential } from "@knightcode/ai";
-import type { HomeRouting, Tailscale } from "@bots/protocol";
-import { publish, topics } from "@bots/db";
+import type { HomeRouting, Tailscale } from "@heygofer/protocol";
+import { publish, topics } from "@heygofer/db";
 import { type Handlers, HttpError, localModelsConfig } from "./index.ts";
 
 const HOME_ROUTING = "home-routing";

@@ -1,4 +1,4 @@
-import type { Routine } from "@bots/protocol";
+import type { Routine } from "@heygofer/protocol";
 import { describe, expect, it } from "vitest";
 import { routineInput } from "../src/routines/fire.ts";
 import { filterPath, webhookEventOf, webhookMatches, webhookSkip, withoutBodyValues } from "../src/routines/webhook.ts";

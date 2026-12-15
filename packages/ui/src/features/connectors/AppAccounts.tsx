@@ -1,4 +1,4 @@
-import type { AppAccount, CatalogEntry } from "@bots/protocol";
+import type { AppAccount, CatalogEntry } from "@heygofer/protocol";
 import { useState } from "react";
 import { Plus } from "../../primitives/icons/index.ts";
 import { Badge } from "../../primitives/Badge.tsx";

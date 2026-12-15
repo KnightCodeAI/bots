@@ -2,9 +2,9 @@
 
 ## What this repository is
 
-KnightCode Bots: the hosted bot platform (web app, API, worker, computers), its desktop app and its command line.
+HeyGofer: the hosted bot platform (web app, API, worker, computers), its desktop app and its command line.
 It is private. KnightCode (the coding agent CLI and its desktop app) is a separate product in the public repository
-`KnightCodeAI/knightcode`; nothing of Bots lives there, and nothing of KnightCode's own apps lives here.
+`KnightCodeAI/knightcode`; nothing of HeyGofer lives there, and nothing of KnightCode's own apps lives here.
 
 ## Layout
 
@@ -18,7 +18,7 @@ Bun workspaces. Source runs directly under Node or Bun; there is no build step f
 | `apps/api` | The API server (Node) |
 | `apps/worker` | The background worker (Node) |
 | `apps/evals` | Evals for the bots' decisions and replies |
-| `apps/desktop` | The Bots desktop app, its own app. Holds the main-process client today; the shell is still to be built (see its README) |
+| `apps/desktop` | The HeyGofer desktop app, its own app. Holds the main-process client today; the shell is still to be built (see its README) |
 | `packages/core` | Product logic: bots, runs, connectors, vault, nudges |
 | `packages/adapters` | Implementations of the ports: providers, storage, computers, messaging |
 | `packages/ports` | Provider-neutral interfaces and the job definitions |
@@ -29,19 +29,19 @@ Bun workspaces. Source runs directly under Node or Bun; there is no build step f
 | `vendor/knightcode` | The KnightCode engine: a git submodule of the public repository at a pinned commit |
 | `.agents/skills` | The skills every contributor's agent gets. `.claude/skills` is a copy made by `bun run sync:skills`; edit only `.agents/skills` |
 
-The root `tsconfig.json` maps every `@bots/*` specifier to package source and the engine's `@knightcode/*` to
+The root `tsconfig.json` maps every `@heygofer/*` specifier to package source and the engine's `@knightcode/*` to
 `vendor/knightcode/packages/*`, so imports resolve without a build.
 
 ## The engine (`vendor/knightcode`)
 
-Bots uses these engine packages from the public repository: `ai`, `chord`, `codemode`, `durable`, `env`, `mcp`,
+HeyGofer uses these engine packages from the public repository: `ai`, `chord`, `codemode`, `durable`, `env`, `mcp`,
 `schema`, `telemetry`. They are workspaces of this repository, installed from the submodule.
 
 - Never edit files under `vendor/knightcode`. An engine change is made in the public repository as an ordinary
   change there, and once it is merged, this repository moves the pin (`cd vendor/knightcode && git fetch && git
   checkout <sha>`, then commit the submodule change with the lockfile if it changed).
 - `main` may only pin a commit that is on the public `main`; CI checks it (`bun run check:engine-pin`). While engine
-  work Bots needs is in review in the public repository, a Bots PR may pin it and run the check with
+  work HeyGofer needs is in review in the public repository, a HeyGofer PR may pin it and run the check with
   `--allow-branch <branch>`; it merges here only after the engine branch merged into public `main` (as a merge commit,
   so the pinned commit stays on `main`).
 - After cloning: `git submodule update --init`. After pulling a pin change: `git submodule update`.
@@ -89,7 +89,7 @@ below. A rule enforced by nothing that is broken again is moved up a level in th
 | A lockfile change to external packages is reviewed | `scripts/check-lockfile-commit.ts` (pre-commit) |
 | `.claude/skills` matches `.agents/skills` | `bun run check:skills` (CI) |
 | No new oxlint findings: correctness rules, no `any`, no comments (decisions in `docs/adr`; `/delete-comment`) | `bun run lint` (CI, pre-commit); `.oxlintrc.json`, baseline in `scripts/checks/lint-baseline.json` |
-| No AI attribution in commits or PRs; subjects and PR titles read `type(bots): message` | `scripts/checks/commit-message.ts` (commit-msg hook, CI) |
+| No AI attribution in commits or PRs; subjects and PR titles read `type(heygofer): message` | `scripts/checks/commit-message.ts` (commit-msg hook, CI) |
 | A PR description holds the template's sections, pasted output, and an uploaded video for a screen change | `scripts/checks/pr-description.ts` (CI, rerun on each edit) |
 | `packages/ui/src`: `framework` <- `client`, `primitives` <- `shared` <- `features/<name>` <- `shell`; a feature never imports another (its chat cards go in its `card.tsx`, a screen combining features in `shell/`) | `bun run check:structure` (CI, pre-commit) |
 | Desktop `main`, `preload` and `renderer` share code only through `shared/`, not even types | `bun run check:structure` |
@@ -97,7 +97,7 @@ below. A rule enforced by nothing that is broken again is moved up a level in th
 | UI code uses `framework/hooks.ts` and `useResource`, not raw effects or timers; React's rules pass | `bun run lint` (`bots/no-raw-effects`; `bots` and `react` rules take no baseline) |
 | Migrations already on `main` are never edited; new ones sort last | `bun run check:migrations` (CI, pre-commit) |
 | Markdown lives in `docs/`, `.agents/skills/` and a listed few files; plans and reports go in the PR | `bun run check:markdown` (CI, pre-commit) |
-| `verify-bots` cites only real commands, screens and files, and lists every UI feature folder | `bun run check:verification-docs`; CI drives the chat journey |
+| `verify-heygofer` cites only real commands, screens and files, and lists every UI feature folder | `bun run check:verification-docs`; CI drives the chat journey |
 | AGENTS.md and skill descriptions stay within budget; `CLAUDE.md` is only `@AGENTS.md` | `bun run check:agent-context` (CI) |
 | Code works on Windows (paths, shells, line endings) | `bun run lint` (`bots/windows-portable`); CI's `windows` job runs the checks and tests |
 
@@ -105,7 +105,7 @@ below. A rule enforced by nothing that is broken again is moved up a level in th
 
 Prove a change on the real artifact before opening its PR: run the feature, read the actual value, inspect the
 diff. "It compiles" and "the tests pass" are not proof of behavior. The PR's `Verification` section carries the
-evidence a reviewer checks instead of rereading the code. `verify-bots` drives the web app in a real browser; its
+evidence a reviewer checks instead of rereading the code. `verify-heygofer` drives the web app in a real browser; its
 `features/` map says how to reach and prove each feature (`maintain-verification-skill` keeps it current), and
 `record-evidence` records and uploads the video. `blast-radius` finds what a change breaks outside its diff.
 
@@ -116,7 +116,7 @@ Run from the repo root unless stated otherwise.
 - First time: `git submodule update --init`, `bun install`, `bun run hydrate:model-data`, `bun run generate:db`.
 - After code changes (not docs): `bun run check-types` (full output, no tail), `bun run lint`, and for the web app and the UI package their own `bun run typecheck`. Fix every error before committing. Fixing an old lint finding: `bun run lint:update` lowers the baseline.
 - Tests are per-package: `bun x vitest --run test/specific.test.ts` from the package root. The server suites need Postgres (`BOTS_TEST_DATABASE_URL`) and the object-store cases S3-compatible storage (`BOTS_TEST_S3_URL`); see `.github/workflows/ci.yml`.
-- `bun run test` runs every Bots workspace's suite one after another; `bun run test:engine` runs the engine packages'.
+- `bun run test` runs every HeyGofer workspace's suite one after another; `bun run test:engine` runs the engine packages'.
 - The capability evals call live models and cost money; tests never run them. `bun run evals doctor --fix`, then
   `bun run evals run --tier pr --repeat 1 --budget 5`; see `apps/evals/README.md`.
 - If you create or modify a test file, run it and iterate on test or implementation until it passes.
@@ -126,11 +126,11 @@ Run from the repo root unless stated otherwise.
 ## Dependency and Install Security
 
 - Treat dependency and `bun.lock` changes as reviewed code. Direct external deps stay pinned to exact versions (`.npmrc` sets `save-exact=true`). Newly resolved versions must be two days old: `bunfig.toml` sets `minimumReleaseAge`, the setting bun enforces, and `.npmrc` keeps `min-release-age=2` for npm, which bun does not read. The gate only filters resolution; bun installs what `bun.lock` already records without rechecking it, frozen installs included, so reviewing the lockfile diff stays the control for those entries.
-- When updating `undici`, first read its release notes for the target version and check for changes that affect Bots.
+- When updating `undici`, first read its release notes for the target version and check for changes that affect HeyGofer.
 - Install with `bun install`; CI-style with `bun install --frozen-lockfile`.
 - `bunfig.toml` pins `linker = "hoisted"` on purpose: the engine's tests assume one physical copy of each dependency. Do not change it.
 - New deps with lifecycle scripts require review; never add one silently.
-- Pre-commit blocks `bun.lock` commits that change external packages unless `KNIGHTCODE_ALLOW_LOCKFILE_CHANGE=1`. Don't bypass unless the user wants the lockfile change committed.
+- Pre-commit blocks `bun.lock` commits that change external packages unless `HEYGOFER_ALLOW_LOCKFILE_CHANGE=1`. Don't bypass unless the user wants the lockfile change committed.
 
 ## Git
 
@@ -142,8 +142,8 @@ outside your own changes will stomp on other sessions' work. Follow these rules:
 - Before committing, run `git status` and verify you are only staging your files.
 - Never run `git reset --hard`, `git checkout .`, `git clean -fd`, `git stash`, or `git commit --no-verify`.
 - If a rebase or merge conflicts in a file you did not modify, abort and ask the user. Never force push.
-- This repository is private and must stay so. Never push Bots code to the public `KnightCodeAI/knightcode`
-  repository, and never copy Bots code into it.
+- This repository is private and must stay so. Never push HeyGofer code to the public `KnightCodeAI/knightcode`
+  repository, and never copy HeyGofer code into it.
 
 ## Deploying
 

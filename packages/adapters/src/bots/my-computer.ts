@@ -1,5 +1,5 @@
-import { redactSecrets } from "@bots/core/memory";
-import type { ExecResult } from "@bots/core/desktop";
+import { redactSecrets } from "@heygofer/core/memory";
+import type { ExecResult } from "@heygofer/core/desktop";
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import { obj, str } from "@knightcode/schema";
 
@@ -8,7 +8,7 @@ export function myComputerTool(exec: (session: string, command: string) => Promi
 	return defineTool({
 		name: "run_on_my_computer",
 		description:
-			"Run a shell command on the owner's own computer through the KnightCode desktop app. The owner is asked before the first command; it fails when the computer is offline.",
+			"Run a shell command on the owner's own computer through the HeyGofer desktop app. The owner is asked before the first command; it fails when the computer is offline.",
 		deferred: true,
 		parameters: obj({ command: str() }),
 		execute: async (args) => {

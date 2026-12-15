@@ -1,5 +1,5 @@
 import { check, judge, scenario } from '../scenario.ts';
-import type { AnswerCard } from '@bots/protocol';
+import type { AnswerCard } from '@heygofer/protocol';
 import { answerCards, type Run } from '../trace.ts';
 import { textPng } from './png.ts';
 import { page, type Site } from './sites.ts';
@@ -44,7 +44,7 @@ export function inlineVisualScenario(definition: Case) {
     gap:
       definition.type === 'seats' || definition.type === 'diagram'
         ? `an answer card for a ${definition.type === 'seats' ? 'seat map' : 'diagram'}`
-        : 'none known: Bots has answer cards and image attachments; a run decides',
+        : 'none known: HeyGofer has answer cards and image attachments; a run decides',
     seconds: 420,
     timeZone: 'Europe/Lisbon',
     user: { approve: false },

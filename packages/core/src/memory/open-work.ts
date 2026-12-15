@@ -1,5 +1,5 @@
-import type { OpenWorkItem } from "@bots/protocol";
-import type { Sql } from "@bots/ports";
+import type { OpenWorkItem } from "@heygofer/protocol";
+import type { Sql } from "@heygofer/ports";
 
 export class OpenWork {
 	readonly #sql: Sql;

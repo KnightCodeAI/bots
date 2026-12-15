@@ -6,8 +6,8 @@ import {
 	requestBytes,
 	type ScreenRequest,
 	type ScreenResult,
-} from "@bots/core/desktop";
-import { inAccount, topics } from "@bots/db";
+} from "@heygofer/core/desktop";
+import { inAccount, topics } from "@heygofer/db";
 import type pg from "pg";
 import { DesktopGone, type DesktopRelay, type DesktopRequest } from "./relay.ts";
 

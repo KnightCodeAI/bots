@@ -1,5 +1,5 @@
-import type { SignedInDevice } from "@bots/protocol";
-import type { Database, Sql } from "@bots/ports";
+import type { SignedInDevice } from "@heygofer/protocol";
+import type { Database, Sql } from "@heygofer/ports";
 import { accountById } from "./accounts.ts";
 import { cookie, randomToken, sha256 } from "./util.ts";
 

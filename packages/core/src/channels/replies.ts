@@ -1,5 +1,5 @@
 import type { AssistantMessage } from "@knightcode/ai";
-import type { Sql } from "@bots/ports";
+import type { Sql } from "@heygofer/ports";
 import { isQuiet, LISTEN_NOTE, ROOM_RULES_NOTE, TEXTING_NOTE } from "../threads/live-view.ts";
 import type { ChannelLink, InboundMessage } from "./contract.ts";
 
@@ -192,12 +192,12 @@ export function waitingNotice(
 	where: string,
 	typed: boolean | "approval" = false,
 ): string {
-	if (link.mode !== "direct") return "Waiting for the owner's answer in KnightCode Bots.";
+	if (link.mode !== "direct") return "Waiting for the owner's answer in HeyGofer.";
 	if (link.channel === "api")
 		return `${title}
-Waiting for the owner's answer in KnightCode Bots: ${where}`;
+Waiting for the owner's answer in HeyGofer: ${where}`;
 	const how = typed === "approval" ? "Reply yes or no here, or answer" : typed ? "Reply here, or answer" : "Answer";
-	return `${title}\n${how} in KnightCode Bots: ${where}`;
+	return `${title}\n${how} in HeyGofer: ${where}`;
 }
 
 const PROGRESS_MAX = 300;

@@ -1,4 +1,4 @@
-import type { ComputerState } from "@bots/protocol";
+import type { ComputerState } from "@heygofer/protocol";
 import { BOTS, type BotList, type BotsStore, computerKey } from "../../client/store.ts";
 
 export type Recording = NonNullable<ComputerState["recordings"]>[number];

@@ -1,4 +1,4 @@
-import type { ConversationView, Entry } from "@bots/protocol";
+import type { ConversationView, Entry } from "@heygofer/protocol";
 import { describe, expect, it } from "vitest";
 import {
 	answeringInRoutine,

@@ -1,4 +1,4 @@
-import type { Sql } from "@bots/ports";
+import type { Sql } from "@heygofer/ports";
 import { expect, it } from "vitest";
 import { readKeptResult, RESULT_KEEP_MS, RESULT_SHOWN, shownResult } from "../src/connectors/index.ts";
 

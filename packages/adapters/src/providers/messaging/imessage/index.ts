@@ -1,4 +1,4 @@
-import { randomToken, sha256 } from "@bots/core/auth";
+import { randomToken, sha256 } from "@heygofer/core/auth";
 import {
 	type ChannelDelivery,
 	bareEmoji,
@@ -9,7 +9,7 @@ import {
 	type InboundAttachment,
 	splitMarkdown,
 	toPlainText,
-} from "@bots/core/channels";
+} from "@heygofer/core/channels";
 import type { CredentialStore } from "@knightcode/ai";
 import { compile, obj, opt, str, type Static, union } from "@knightcode/schema";
 import { PHOTON_CHAT, photon, photonInbound, photonSigned } from "./photon.ts";

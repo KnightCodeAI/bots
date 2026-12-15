@@ -1,4 +1,4 @@
-import type { Card, PreparedWork } from "@bots/protocol";
+import type { Card, PreparedWork } from "@heygofer/protocol";
 import type { PreparedActions } from "../../../shared/cards.ts";
 import { useState } from "react";
 import { Sparkles } from "../../../primitives/icons/index.ts";

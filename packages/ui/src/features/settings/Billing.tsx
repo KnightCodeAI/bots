@@ -45,7 +45,7 @@ export function Billing() {
 					<SettingsRow
 						title={
 							plan === "active"
-								? "KnightCode Bots · $10 a month"
+								? "HeyGofer · $10 a month"
 								: plan === "trial"
 									? "Free trial"
 									: plan === "lapsed"

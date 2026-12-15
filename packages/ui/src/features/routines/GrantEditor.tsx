@@ -1,4 +1,4 @@
-import type { Grant } from "@bots/protocol";
+import type { Grant } from "@heygofer/protocol";
 import { Input } from "../../primitives/Input.tsx";
 import { Checkbox } from "../../primitives/Checkbox.tsx";
 import { useId } from "react";

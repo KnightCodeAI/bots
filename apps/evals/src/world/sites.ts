@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { resolveOverHttps } from "@bots/core/web";
+import { resolveOverHttps } from "@heygofer/core/web";
 
 export interface Visit {
 	host: string;

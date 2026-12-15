@@ -1,4 +1,4 @@
-import type { Bot, Notify } from "@bots/protocol";
+import type { Bot, Notify } from "@heygofer/protocol";
 import { type ReactNode, useState } from "react";
 import { BotSettings, type SettingsPage } from "../features/bot/BotSettings.tsx";
 import { ChevronLeft, ChevronRight } from "../primitives/icons/index.ts";

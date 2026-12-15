@@ -1,4 +1,4 @@
-import type { Account, ModelOption, ModelRef } from "@bots/protocol";
+import type { Account, ModelOption, ModelRef } from "@heygofer/protocol";
 import { ChevronDown, Monitor, Plus, Star, UserRound } from "../../primitives/icons/index.ts";
 import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
 import { cx } from "../../primitives/cx.ts";

@@ -1,4 +1,4 @@
-import type { ScreenRequest, ScreenResult } from "@bots/core/desktop";
+import type { ScreenRequest, ScreenResult } from "@heygofer/core/desktop";
 import { expect, it } from "vitest";
 import { myScreenTools } from "../src/bots/my-screen.ts";
 

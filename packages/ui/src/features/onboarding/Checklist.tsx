@@ -1,4 +1,4 @@
-import type { Onboarding } from "@bots/protocol";
+import type { Onboarding } from "@heygofer/protocol";
 import { ChevronRight } from "../../primitives/icons/index.ts";
 import { Button } from "../../primitives/Button.tsx";
 import { navigate, type Route } from "../../framework/routes.ts";

@@ -1,4 +1,4 @@
-import type { Routine } from "@bots/protocol";
+import type { Routine } from "@heygofer/protocol";
 import { describe, expect, it } from "vitest";
 import { mailEvent } from "../src/routines/email-trigger.ts";
 import { mentions, routineMatches } from "../src/routines/fire.ts";

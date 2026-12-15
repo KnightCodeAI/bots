@@ -1,4 +1,4 @@
-import { type ApprovalSettings, type Rule, ruleApplies, ruleText } from "@bots/protocol";
+import { type ApprovalSettings, type Rule, ruleApplies, ruleText } from "@heygofer/protocol";
 import { Plus, X } from "../../primitives/icons/index.ts";
 import { useState } from "react";
 import { ModelPicker, useModels } from "../../shared/models/ModelPicker.tsx";

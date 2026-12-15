@@ -14,7 +14,7 @@ import {
 	S3Client,
 	UploadPartCommand,
 } from "@aws-sdk/client-s3";
-import type { ObjectStorage } from "@bots/ports";
+import type { ObjectStorage } from "@heygofer/ports";
 
 export interface S3Config {
 	bucket: string;

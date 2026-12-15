@@ -1,4 +1,4 @@
-# Running Bots yourself
+# Running HeyGofer yourself
 
 One Linux server with Docker runs everything: Postgres, an S3-compatible bucket (SeaweedFS), `migrate`, `api` and
 `worker` from one image, and with Docker computers the `supervisor`. Railway is in `railway/README.md`.
@@ -12,16 +12,16 @@ curl -fsSL https://raw.githubusercontent.com/KnightCodeAI/bots/main/infra/instal
   --origin https://bots.example.com --owner you@example.com
 ```
 
-It needs no clone: it fetches the compose files into `./knightcode-bots` (or `$BOTS_DIR`), writes
-`knightcode-bots/compose/.env` with random secrets, pulls the published images (`ghcr.io/knightcodeai/bots`, for amd64
+It needs no clone: it fetches the compose files into `./heygofer` (or `$BOTS_DIR`), writes
+`heygofer/compose/.env` with random secrets, pulls the published images (`ghcr.io/knightcodeai/bots`, for amd64
 and arm64, built from `main` on every merge) and starts the stack. Sign-ups are closed: only the owner's address can
 make an account. Copy `ENCRYPTION_KEY` from the `.env` somewhere other than this server.
 
-To upgrade, run `knightcode-bots/install.sh` again: it keeps the `.env`, fetches the latest compose files, pulls the
+To upgrade, run `heygofer/install.sh` again: it keeps the `.env`, fetches the latest compose files, pulls the
 latest image and restarts. `BOTS_IMAGE` in the `.env` pins one build instead (`ghcr.io/knightcodeai/bots:<commit>`).
 
 From a clone, run `infra/install.sh` with the same options; it keeps its files in `infra/compose`, the paths the rest
-of this page uses (without a clone, read `knightcode-bots/compose`). `--build` builds the images from the clone instead
+of this page uses (without a clone, read `heygofer/compose`). `--build` builds the images from the clone instead
 of pulling them, as it also does when the pull fails.
 
 Every server setting lives in that `.env`, never in the app. `compose/.env.example` lists them all by area (the
@@ -74,11 +74,11 @@ wraps every account's key; the database and files are unreadable without it). Fr
 compose="docker compose -f infra/compose/docker-compose.yml --env-file infra/compose/.env"
 $compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d bots -Fc' > bots-$(date +%F).dump
 $compose stop storage
-docker run --rm -v knightcode-bots_storage-data:/data -v "$PWD":/backup alpine tar czf /backup/storage-$(date +%F).tgz -C /data .
+docker run --rm -v heygofer_storage-data:/data -v "$PWD":/backup alpine tar czf /backup/storage-$(date +%F).tgz -C /data .
 $compose start storage
 ```
 
-The database dump is consistent while Bots runs. The bucket copy stops `storage` for a moment, so file reads and
+The database dump is consistent while HeyGofer runs. The bucket copy stops `storage` for a moment, so file reads and
 computer saves fail meanwhile: run it at a quiet time.
 
 ## Restore
@@ -90,7 +90,7 @@ $compose up -d postgres storage
 $compose run --rm migrate
 $compose exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d bots --clean --if-exists --no-owner' < bots-<date>.dump
 $compose stop storage
-docker run --rm -v knightcode-bots_storage-data:/data -v "$PWD":/backup alpine sh -c 'tar xzf /backup/storage-<date>.tgz -C /data'
+docker run --rm -v heygofer_storage-data:/data -v "$PWD":/backup alpine sh -c 'tar xzf /backup/storage-<date>.tgz -C /data'
 $compose up -d
 ```
 

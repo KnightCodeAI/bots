@@ -1,4 +1,4 @@
-import type { Database } from "@bots/ports";
+import type { Database } from "@heygofer/ports";
 import { type Principal, sessionLive } from "./session.ts";
 import { base64url, fromBase64url, hmac, hmacVerify, randomToken } from "./util.ts";
 

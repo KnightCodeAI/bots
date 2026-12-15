@@ -1,5 +1,5 @@
-import type { Page } from "@bots/protocol";
-import type { Database, Sql } from "@bots/ports";
+import type { Page } from "@heygofer/protocol";
+import type { Database, Sql } from "@heygofer/ports";
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import { obj, opt, str, unknown as anyJson } from "@knightcode/schema";
 import { addCard } from "../threads/host-entries.ts";

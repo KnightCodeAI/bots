@@ -1,4 +1,4 @@
-import { type ChatAppRouting, chatAppMessages } from "@bots/core/channels";
+import { type ChatAppRouting, chatAppMessages } from "@heygofer/core/channels";
 import type pg from "pg";
 import type { Discord } from "../providers/messaging/discord/index.ts";
 

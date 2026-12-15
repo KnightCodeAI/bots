@@ -1,4 +1,4 @@
-import { answerCardText } from '@bots/protocol';
+import { answerCardText } from '@heygofer/protocol';
 import { check, judge, scenario } from '../scenario.ts';
 import { createApps } from '../world/apps.ts';
 import type { Run } from '../trace.ts';

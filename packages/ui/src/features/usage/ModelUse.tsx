@@ -1,5 +1,5 @@
 import { useEscapeLayer } from "../../framework/escape.ts";
-import type { Bot, CapLimits, CapState, UsageCaps as Caps, UsageRow } from "@bots/protocol";
+import type { Bot, CapLimits, CapState, UsageCaps as Caps, UsageRow } from "@heygofer/protocol";
 import { useId, useRef, useState } from "react";
 import { BotAvatarView } from "../../primitives/avatar/BotAvatarView.tsx";
 import { Users } from "../../primitives/icons/index.ts";

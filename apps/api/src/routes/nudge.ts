@@ -1,6 +1,6 @@
-import { ownedBot } from "@bots/core/bots";
-import { preparationSettings, spentThisMonth, updatePreparationSettings } from "@bots/core/nudges";
-import { controlPrepared, getPrepared, preparedView } from "@bots/adapters";
+import { ownedBot } from "@heygofer/core/bots";
+import { preparationSettings, spentThisMonth, updatePreparationSettings } from "@heygofer/core/nudges";
+import { controlPrepared, getPrepared, preparedView } from "@heygofer/adapters";
 import type { Handlers } from "./index.ts";
 import { HttpError } from "./index.ts";
 

@@ -5,8 +5,8 @@ import {
 	defaultSeed,
 	realtimeClock,
 	type WebSocketLike,
-} from "@bots/protocol";
-import { TEMPLATES } from "@bots/protocol/templates";
+} from "@heygofer/protocol";
+import { TEMPLATES } from "@heygofer/protocol/templates";
 import { useEffect, useState } from "react";
 import type { Host } from "../shared/host-protocol.ts";
 

@@ -7,9 +7,9 @@ import {
 	type Screens,
 	setComputerControl,
 	startMaintenance,
-} from "@bots/adapters";
-import type { Principal } from "@bots/core/auth";
-import { ownedBot, SettingsStore } from "@bots/core/bots";
+} from "@heygofer/adapters";
+import type { Principal } from "@heygofer/core/auth";
+import { ownedBot, SettingsStore } from "@heygofer/core/bots";
 import {
 	botUserFor,
 	computerMeta,
@@ -18,8 +18,8 @@ import {
 	parseComputerName,
 	setComputerMeta,
 	signedInSites,
-} from "@bots/core/computers";
-import { appendAccountEvent } from "@bots/db";
+} from "@heygofer/core/computers";
+import { appendAccountEvent } from "@heygofer/db";
 import type { Handlers, RouteDependencies } from "./index.ts";
 import { HttpError } from "./index.ts";
 

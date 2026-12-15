@@ -1,7 +1,7 @@
 import { getPrefs } from "../framework/prefs.ts";
 import { playReplySound, watching } from "../framework/reply-sound.ts";
-import type { ApiClient, Bot, ConversationView, Group, Section, ServerEvent, WebSocketLike } from "@bots/protocol";
-import { ApiError } from "@bots/protocol";
+import type { ApiClient, Bot, ConversationView, Group, Section, ServerEvent, WebSocketLike } from "@heygofer/protocol";
+import { ApiError } from "@heygofer/protocol";
 import {
 	createContext,
 	useCallback,

@@ -1,5 +1,5 @@
-import type { CatalogEntry } from "@bots/protocol";
-import type { Database, IntegrationProvider, Sql } from "@bots/ports";
+import type { CatalogEntry } from "@heygofer/protocol";
+import type { Database, IntegrationProvider, Sql } from "@heygofer/ports";
 import type { ConnectorsConfig } from "./account.ts";
 
 export const CATALOG_CACHE = "integration-catalog";

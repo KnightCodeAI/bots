@@ -1,4 +1,4 @@
-import type { RoutineChain } from "@bots/protocol";
+import type { RoutineChain } from "@heygofer/protocol";
 
 export const MAX_CHAIN_LINKS = 5;
 export const MAX_CHAIN_HOPS = 3;

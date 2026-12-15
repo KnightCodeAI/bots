@@ -1,4 +1,4 @@
-import type { PreparedWork } from '@bots/protocol';
+import type { PreparedWork } from '@heygofer/protocol';
 import { noWrites } from '../checks.ts';
 import { check, scenario } from '../scenario.ts';
 import { createApps } from '../world/apps.ts';

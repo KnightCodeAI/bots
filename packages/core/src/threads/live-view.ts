@@ -1,7 +1,7 @@
 import type { Context } from "@knightcode/chord/context";
 import type { Op } from "@knightcode/chord/delta";
 import { diffRevisions } from "@knightcode/chord/delta";
-import type { ConversationView as ProtocolView, Entry, RoutineRunEntry } from "@bots/protocol";
+import type { ConversationView as ProtocolView, Entry, RoutineRunEntry } from "@heygofer/protocol";
 import { activityOf, splitAttachments, splitReplyContext, statusOf, type ToolCall } from "./reply-context.ts";
 import { withoutRepeatedLines } from "./repeat-bubbles.ts";
 import { isRoutineRunText, ROUTINE_RUN_ENTRY, type RoutineRunData, routineRunShown } from "./routine-runs.ts";

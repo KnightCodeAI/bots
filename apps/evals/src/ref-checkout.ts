@@ -7,7 +7,7 @@ import { join } from 'node:path';
 const repository = join(import.meta.dirname, '..', '..', '..');
 const git = (...parts: string[]) => execFileSync('git', parts, { cwd: repository, encoding: 'utf8' }).trim();
 
-const workspaceScopes = ['@knightcode', '@bots'];
+const workspaceScopes = ['@knightcode', '@heygofer', '@bots'];
 
 export async function checkout(commit: string) {
   const source = join(tmpdir(), `bots-eval-ref-${commit.slice(0, 10)}-${randomUUID().slice(0, 6)}`);

@@ -117,7 +117,7 @@ export function accountHandlers(ctx: FakeContext, handlers: Handlers) {
 		},
 		listApiTasks: () => ({ tasks: state.apiTasks }),
 		exportAccount: () =>
-			exported(`knightcode-bots-export-${new Date(now()).toISOString().slice(0, 10)}.json`, "application/json", 2048),
+			exported(`heygofer-export-${new Date(now()).toISOString().slice(0, 10)}.json`, "application/json", 2048),
 		deleteAccount: ({ confirm }) => {
 			if (confirm !== state.account.handle)
 				throw new FakeHttpError(400, "confirm_mismatch", "type your handle to confirm");

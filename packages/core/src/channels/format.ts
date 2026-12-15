@@ -1,4 +1,4 @@
-import { bubbles } from "@bots/protocol";
+import { bubbles } from "@heygofer/protocol";
 
 const FENCE = /^```/;
 

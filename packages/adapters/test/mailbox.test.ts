@@ -6,13 +6,13 @@ import {
 	keepMail,
 	type ChannelOutbound,
 	type ChannelSenders,
-} from "@bots/core/channels";
-import { type Fanout, openFanout, publish, scopedDatabase, topics } from "@bots/db";
-import { createTestDatabase, type TestDatabase, testServerUrl } from "@bots/db/testing";
-import type { Database } from "@bots/ports";
+} from "@heygofer/core/channels";
+import { type Fanout, openFanout, publish, scopedDatabase, topics } from "@heygofer/db";
+import { createTestDatabase, type TestDatabase, testServerUrl } from "@heygofer/db/testing";
+import type { Database } from "@heygofer/ports";
 import { emailWriteAdapter } from "../src/bots/channels.ts";
-import { getFile } from "@bots/core/files";
-import { importKek } from "@bots/core/vault";
+import { getFile } from "@heygofer/core/files";
+import { importKek } from "@heygofer/core/vault";
 import { memoryObjectStorage } from "../src/testing/object-storage.ts";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

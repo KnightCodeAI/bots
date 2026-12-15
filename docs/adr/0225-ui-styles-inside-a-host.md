@@ -5,7 +5,7 @@
 
 ## Context
 
-`@bots/ui` renders in the web page and inside the desktop app, whose preflight CSS resets browser defaults.
+`@heygofer/ui` renders in the web page and inside the desktop app, whose preflight CSS resets browser defaults.
 
 ## Decision
 

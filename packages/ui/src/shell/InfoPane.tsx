@@ -1,6 +1,6 @@
 import { ModelPicker } from "../shared/models/ModelPicker.tsx";
 import { giveAllBots } from "../shared/models/all-bots-model.ts";
-import { ApiError, type Bot } from "@bots/protocol";
+import { ApiError, type Bot } from "@heygofer/protocol";
 import { useToast } from "../primitives/Toast.tsx";
 import { Pencil, Share, X } from "../primitives/icons/index.ts";
 import { BotAvatar } from "../primitives/avatar/BotAvatar.tsx";

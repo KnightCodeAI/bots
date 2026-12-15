@@ -1,5 +1,5 @@
 import type { Credential, CredentialStore } from "@knightcode/ai";
-import type { ServerAuth, ServerHealth } from "@bots/protocol";
+import type { ServerAuth, ServerHealth } from "@heygofer/protocol";
 import { McpAuthRequiredError } from "@knightcode/mcp";
 import {
 	adaptOAuthProvider,
@@ -9,7 +9,7 @@ import {
 	McpOAuthProvider,
 	type McpOAuthState,
 } from "@knightcode/mcp/oauth";
-import type { Database, Sql } from "@bots/ports";
+import type { Database, Sql } from "@heygofer/ports";
 import { readDoc, updateDoc } from "../account/docs.ts";
 import { type FetchPolicy, guardedFetch, guardedFetcher } from "../web/guarded-fetch.ts";
 import { connectMcp, type McpConnection } from "./mcp.ts";
@@ -17,7 +17,7 @@ import { importGraphql, introspection } from "./graphql.ts";
 import { importOpenApi, type OpenApiOperation, openApiRequest } from "./openapi.ts";
 import { mcpAppOf, PANEL_HTML_MAX, type ToolApp } from "./mcp-apps.ts";
 import type { CallToolResult } from "@knightcode/mcp";
-import { destroysByName } from "@bots/protocol";
+import { destroysByName } from "@heygofer/protocol";
 
 const renewals = new Map<string, ReturnType<typeof adaptOAuthProvider>>();
 const RENEWALS_MAX = 500;
@@ -407,7 +407,7 @@ export class McpServers {
 		return new RotationSafeProvider({
 			serverUrl: config.url,
 			redirectUrl: this.#deps.redirectUrl,
-			clientMetadata: { client_name: "KnightCode Bots", client_uri: new URL(this.#deps.redirectUrl).origin },
+			clientMetadata: { client_name: "HeyGofer", client_uri: new URL(this.#deps.redirectUrl).origin },
 			...(config.clientId
 				? { clientId: config.clientId, ...(secret.clientSecret ? { clientSecret: secret.clientSecret } : {}) }
 				: {}),

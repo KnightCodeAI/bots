@@ -1,4 +1,4 @@
-import { ApiError, type SkillDraft } from "@bots/protocol";
+import { ApiError, type SkillDraft } from "@heygofer/protocol";
 import { useState } from "react";
 import { Button } from "../../primitives/Button.tsx";
 import { Dialog } from "../../primitives/Dialog.tsx";

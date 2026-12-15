@@ -6,12 +6,12 @@ import {
 	isOutside,
 	markOutside,
 	siteChecker,
-} from "@bots/core/approvals";
-import { END_TURN, type WriteAdapter } from "@bots/core/actions";
-import { botEntity, meta, SettingsStore, setMeta, TAB_RECORDING_KEY } from "@bots/core/bots";
+} from "@heygofer/core/approvals";
+import { END_TURN, type WriteAdapter } from "@heygofer/core/actions";
+import { botEntity, meta, SettingsStore, setMeta, TAB_RECORDING_KEY } from "@heygofer/core/bots";
 
 export const LAST_PAGE_KEY = "last_page";
-import { NotesStore } from "@bots/core/memory";
+import { NotesStore } from "@heygofer/core/memory";
 import {
 	botUserFor,
 	type BrowserResult,
@@ -31,18 +31,18 @@ import {
 	waitOutCheck,
 	savedStepsTool,
 	StepRecorder,
-} from "@bots/core/computers";
-import { botOutput, SHARE_FILE_MAX, shareFileTool } from "@bots/core/files";
+} from "@heygofer/core/computers";
+import { botOutput, SHARE_FILE_MAX, shareFileTool } from "@heygofer/core/files";
 import { loadQuickJSWasm } from "@knightcode/codemode";
 import { InlineCodemodeSandbox } from "@knightcode/codemode/portable";
-import { addHostEntry, ASKED_OWNER, COMPUTER_ALLOWED_NOTE } from "@bots/core/threads";
-import { AUTHENTICATOR_FIELD, classifyLoginFailure, vaultEnvironment } from "@bots/core/vault";
-import { appendAccountEvent } from "@bots/db";
+import { addHostEntry, ASKED_OWNER, COMPUTER_ALLOWED_NOTE } from "@heygofer/core/threads";
+import { AUTHENTICATOR_FIELD, classifyLoginFailure, vaultEnvironment } from "@heygofer/core/vault";
+import { appendAccountEvent } from "@heygofer/db";
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import type { ToolRegistration } from "@knightcode/durable";
 import { createBashTool, createEditTool, createReadTool, createWriteTool } from "@knightcode/durable/tools";
 import { Connection, RemoteExecutionEnv } from "@knightcode/env";
-import type { Database, ObjectStorage } from "@bots/ports";
+import type { Database, ObjectStorage } from "@heygofer/ports";
 import { type BotActionsConfig, cardsChanged, gateContext, OTHERS_KEY, postFiles, RUN_KEY } from "./actions.ts";
 import {
 	acquireComputer,

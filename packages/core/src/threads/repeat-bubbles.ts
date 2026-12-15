@@ -1,4 +1,4 @@
-import type { Entry } from "@bots/protocol";
+import type { Entry } from "@heygofer/protocol";
 
 export const REPEAT_WINDOW_MS = 10 * 60_000;
 

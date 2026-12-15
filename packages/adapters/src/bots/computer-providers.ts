@@ -1,7 +1,7 @@
-import { readAccount } from "@bots/core/account";
-import { randomToken } from "@bots/core/auth";
-import { type ComputerProvider, computerMeta, parseComputerName, setComputerMeta } from "@bots/core/computers";
-import type { Database } from "@bots/ports";
+import { readAccount } from "@heygofer/core/account";
+import { randomToken } from "@heygofer/core/auth";
+import { type ComputerProvider, computerMeta, parseComputerName, setComputerMeta } from "@heygofer/core/computers";
+import type { Database } from "@heygofer/ports";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DockerComputerProvider } from "../providers/computer/docker/index.ts";

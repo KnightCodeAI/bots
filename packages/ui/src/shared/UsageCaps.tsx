@@ -1,4 +1,4 @@
-import type { CapLimits } from "@bots/protocol";
+import type { CapLimits } from "@heygofer/protocol";
 import { useState } from "react";
 import { Input } from "../primitives/Input.tsx";
 import { useDerivedState } from "../framework/hooks.ts";

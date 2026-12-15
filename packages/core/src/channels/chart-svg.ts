@@ -1,4 +1,4 @@
-import type { ChartSpec } from "@bots/protocol";
+import type { ChartSpec } from "@heygofer/protocol";
 
 const KINDS = ["line", "bar", "area", "pie"];
 const LABELS_MAX = 60;

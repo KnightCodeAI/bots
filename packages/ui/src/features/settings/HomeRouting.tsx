@@ -1,4 +1,4 @@
-import type { HomeRouting as Routing } from "@bots/protocol";
+import type { HomeRouting as Routing } from "@heygofer/protocol";
 import { X } from "../../primitives/icons/index.ts";
 import { useState } from "react";
 import { Input } from "../../primitives/Input.tsx";

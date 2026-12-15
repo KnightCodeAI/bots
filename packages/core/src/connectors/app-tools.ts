@@ -1,5 +1,5 @@
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
-import type { IntegrationProvider, IntegrationTool } from "@bots/ports";
+import type { IntegrationProvider, IntegrationTool } from "@heygofer/ports";
 import type { ActionIntent } from "../actions/actions.ts";
 import { gateMessage, type GateResult, gateResult } from "../actions/action-tools.ts";
 import type { AccountConnectors } from "./account.ts";

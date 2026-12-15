@@ -1,8 +1,8 @@
-import { addCard, decodeEntities, hostEntries } from "@bots/core/threads";
-import { vaultList } from "@bots/core/vault";
-import { scopedDatabase } from "@bots/db";
-import { testServerUrl } from "@bots/db/testing";
-import { type Bot, type Card, type ConversationView, type Group, type InboxItem, type PinnedMessage, PINS_MAX } from "@bots/protocol";
+import { addCard, decodeEntities, hostEntries } from "@heygofer/core/threads";
+import { vaultList } from "@heygofer/core/vault";
+import { scopedDatabase } from "@heygofer/db";
+import { testServerUrl } from "@heygofer/db/testing";
+import { type Bot, type Card, type ConversationView, type Group, type InboxItem, type PinnedMessage, PINS_MAX } from "@heygofer/protocol";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";

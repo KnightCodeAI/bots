@@ -7,7 +7,7 @@ export function helpTool(docs: HelpDocs) {
 	const topics = Object.keys(docs).sort();
 	return defineTool({
 		name: "help",
-		description: `How KnightCode Bots works, for questions about the product itself. Topics: ${topics.join(", ")}.`,
+		description: `How HeyGofer works, for questions about the product itself. Topics: ${topics.join(", ")}.`,
 		deferred: true,
 		parameters: obj({ topic: opt(str()) }),
 		execute: async ({ topic }) => {

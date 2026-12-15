@@ -87,7 +87,7 @@ export function statusText(input: {
 	const lines = [`${input.name} is ${input.paused ? "paused" : input.working ? "working" : "idle"}.`];
 	if (input.waiting > 0)
 		lines.push(
-			`${input.waiting === 1 ? "1 card waits" : `${input.waiting} cards wait`} for you in KnightCode Bots: ${input.where}`,
+			`${input.waiting === 1 ? "1 card waits" : `${input.waiting} cards wait`} for you in HeyGofer: ${input.where}`,
 		);
 	if (input.openWork.length > 0) {
 		lines.push("Open work:");

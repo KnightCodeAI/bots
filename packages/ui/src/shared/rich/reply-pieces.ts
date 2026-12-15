@@ -1,4 +1,4 @@
-import { type AnswerCard, BUBBLE_BREAK, bubbles, parseAnswerCard } from "@bots/protocol";
+import { type AnswerCard, BUBBLE_BREAK, bubbles, parseAnswerCard } from "@heygofer/protocol";
 
 export type ReplyPiece = { text: string } | { card: AnswerCard } | { table: string };
 

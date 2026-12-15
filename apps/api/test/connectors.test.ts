@@ -1,16 +1,16 @@
 import { createServer, get } from "node:http";
 import type { AddressInfo } from "node:net";
-import type { Approval, CatalogEntry } from "@bots/protocol";
-import { testServerUrl } from "@bots/db/testing";
-import { scopedDatabase } from "@bots/db";
-import { NotesStore } from "@bots/core/memory";
+import type { Approval, CatalogEntry } from "@heygofer/protocol";
+import { testServerUrl } from "@heygofer/db/testing";
+import { scopedDatabase } from "@heygofer/db";
+import { NotesStore } from "@heygofer/core/memory";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, type Browser, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";
 import { COMPOSIO_TEST_KEY, startComposio } from "./support/composio-emulator.ts";
 import { MCP_TEST_TOKEN, PANEL_HTML, startMcpServer } from "./support/mcp-emulator.ts";
 import { startOAuthMcpServer } from "./support/mcp-oauth-emulator.ts";
-import { ComposioClient } from "@bots/adapters/providers/integration/composio";
+import { ComposioClient } from "@heygofer/adapters/providers/integration/composio";
 
 describe.skipIf(!testServerUrl)("connectors", () => {
 	let harness: ApiHarness;
@@ -312,7 +312,7 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		expect(page.searchParams.get("client_id")).toBe("client-1");
 		expect(page.searchParams.get("code_challenge_method")).toBe("S256");
 		expect(page.searchParams.get("redirect_uri")).toBe(`${harness.origin}/api/mcp/callback`);
-		expect(oauth.seen.register?.client_name).toBe("KnightCode Bots");
+		expect(oauth.seen.register?.client_name).toBe("HeyGofer");
 		expect(started.entry.connection?.status).toBe("reconnect");
 
 		const back = async (state: string, code: string) => (await client.get(`/api/mcp/callback?state=${encodeURIComponent(state)}&code=${code}`)).headers.get("location") ?? "";

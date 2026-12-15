@@ -1,4 +1,4 @@
-import { defaultSeed } from "@bots/protocol";
+import { defaultSeed } from "@heygofer/protocol";
 import { expect, REAL, shownView, test } from "./fixtures.ts";
 import { compareToReference } from "./reference/compare.ts";
 test("take control, release, maintenance and teach", async ({ page }) => {

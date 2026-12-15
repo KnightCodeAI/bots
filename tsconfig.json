@@ -121,31 +121,31 @@
       "@knightcode/schema/formats": [
         "./vendor/knightcode/packages/schema/src/formats/index.ts"
       ],
-      "@bots/protocol": [
+      "@heygofer/protocol": [
         "./packages/protocol/src/index.ts"
       ],
-      "@bots/adapters": [
+      "@heygofer/adapters": [
         "./packages/adapters/src/index.ts"
       ],
-      "@bots/adapters/providers/*": [
+      "@heygofer/adapters/providers/*": [
         "./packages/adapters/src/providers/*/index.ts"
       ],
-      "@bots/core": [
+      "@heygofer/core": [
         "./packages/core/src/index.ts"
       ],
-      "@bots/core/*": [
+      "@heygofer/core/*": [
         "./packages/core/src/*/index.ts"
       ],
-      "@bots/core/node/*": [
+      "@heygofer/core/node/*": [
         "./packages/core/src/node/*.ts"
       ],
-      "@bots/db": [
+      "@heygofer/db": [
         "./packages/db/src/index.ts"
       ],
-      "@bots/db/testing": [
+      "@heygofer/db/testing": [
         "./packages/db/src/testing/postgres.ts"
       ],
-      "@bots/ports": [
+      "@heygofer/ports": [
         "./packages/ports/src/index.ts"
       ],
       "typebox": [

@@ -1,5 +1,5 @@
 import type { Models } from "@knightcode/ai";
-import type { FileRef } from "@bots/protocol";
+import type { FileRef } from "@heygofer/protocol";
 import type { ToolRegistration } from "@knightcode/durable";
 import { expect, it } from "vitest";
 import { imageTool, shareFileTool } from "../src/files/index.ts";

@@ -1,4 +1,4 @@
-import type { Principal } from "@bots/core/auth";
+import type { Principal } from "@heygofer/core/auth";
 import {
 	billingState,
 	billingView,
@@ -7,12 +7,12 @@ import {
 	capStates,
 	setSpendingLimit,
 	usageRows,
-} from "@bots/core/billing";
-import { budgetChanged } from "@bots/adapters";
-import { computerName } from "@bots/core/computers";
-import type { JobAdder } from "@bots/adapters/providers/jobs/graphile";
-import { type StripeSettings, stripeBillingFor, TopUpTooSmall } from "@bots/adapters/providers/payment-wallet/stripe";
-import type { Sql } from "@bots/ports";
+} from "@heygofer/core/billing";
+import { budgetChanged } from "@heygofer/adapters";
+import { computerName } from "@heygofer/core/computers";
+import type { JobAdder } from "@heygofer/adapters/providers/jobs/graphile";
+import { type StripeSettings, stripeBillingFor, TopUpTooSmall } from "@heygofer/adapters/providers/payment-wallet/stripe";
+import type { Sql } from "@heygofer/ports";
 import type { Handlers, RouteDependencies } from "./index.ts";
 import { HttpError } from "./index.ts";
 

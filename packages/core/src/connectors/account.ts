@@ -1,6 +1,6 @@
-import type { CatalogEntry, ServerAuth, SecurityEvent } from "@bots/protocol";
+import type { CatalogEntry, ServerAuth, SecurityEvent } from "@heygofer/protocol";
 import type { CredentialStore } from "@knightcode/ai";
-import type { Database, IntegrationKeyField, IntegrationProvider, ObjectStorage, Sql } from "@bots/ports";
+import type { Database, IntegrationKeyField, IntegrationProvider, ObjectStorage, Sql } from "@heygofer/ports";
 import { markOnboarding } from "../account/account.ts";
 import { recordSecurityEvent } from "../account/audit.ts";
 import { readDoc, updateDoc, writeDoc } from "../account/docs.ts";

@@ -1,7 +1,7 @@
-import { capNotice } from "@bots/core/billing";
-import { publish, topics } from "@bots/db";
-import type { CapState } from "@bots/protocol";
-import type { Sql } from "@bots/ports";
+import { capNotice } from "@heygofer/core/billing";
+import { publish, topics } from "@heygofer/db";
+import type { CapState } from "@heygofer/protocol";
+import type { Sql } from "@heygofer/ports";
 
 export async function noteCap(
 	sql: Sql,

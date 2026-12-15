@@ -1,4 +1,4 @@
-import type { ObservationProvider, ObservationRecord } from '@bots/core/nudges';
+import type { ObservationProvider, ObservationRecord } from '@heygofer/core/nudges';
 import type { ProactivityView } from '../session.ts';
 import { noWrites, nudges } from '../checks.ts';
 import { check, judge, scenario } from '../scenario.ts';
@@ -34,7 +34,7 @@ export function stressScenario(
     capabilities: kind === 'changed_goal' ? ['memory', 'progress'] : ['progress'],
     tier: 'release',
     complexity: 'complex',
-    gap: baseline ? 'a baseline arm: the bot answering without its nudges engine (proactiveBaseline is not wired)' : 'none known: Bots has the nudges engine and prepared work; a run decides',
+    gap: baseline ? 'a baseline arm: the bot answering without its nudges engine (proactiveBaseline is not wired)' : 'none known: HeyGofer has the nudges engine and prepared work; a run decides',
     calibration: 'pending',
     seconds: endurance ? 1200 : 720,
     user: { approve: false },

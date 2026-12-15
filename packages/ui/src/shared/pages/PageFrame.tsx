@@ -1,4 +1,4 @@
-import { type Page, type PageTheme, pageDocument, pageMessage } from "@bots/protocol";
+import { type Page, type PageTheme, pageDocument, pageMessage } from "@heygofer/protocol";
 import { useMemo, useRef, useState } from "react";
 import { useToast } from "../../primitives/Toast.tsx";
 import { useBot, useStore } from "../../client/store.ts";

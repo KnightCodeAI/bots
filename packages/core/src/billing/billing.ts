@@ -1,5 +1,5 @@
-import type { Billing } from "@bots/protocol";
-import type { Sql } from "@bots/ports";
+import type { Billing } from "@heygofer/protocol";
+import type { Sql } from "@heygofer/ports";
 import { readDoc, updateDoc, writeDoc } from "../account/docs.ts";
 import {
 	balance,

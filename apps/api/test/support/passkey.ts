@@ -1,4 +1,4 @@
-import { base64url, fromBase64url } from "@bots/core/auth";
+import { base64url, fromBase64url } from "@heygofer/core/auth";
 
 const FLAG_USER_PRESENT = 0x01;
 const FLAG_USER_VERIFIED = 0x04;

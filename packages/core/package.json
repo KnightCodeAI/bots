@@ -1,8 +1,8 @@
 {
-	"name": "@bots/core",
+	"name": "@heygofer/core",
 	"version": "0.1.0",
 	"private": true,
-	"description": "KnightCode Bots' domain logic, one topic folder each; no vendor SDK, no Node-only API, no process.env",
+	"description": "HeyGofer' domain logic, one topic folder each; no vendor SDK, no Node-only API, no process.env",
 	"type": "module",
 	"main": "./src/index.ts",
 	"types": "./src/index.ts",
@@ -38,8 +38,8 @@
 	},
 	"dependencies": {
 		"@knightcode/ai": "workspace:*",
-		"@bots/ports": "workspace:*",
-		"@bots/protocol": "workspace:*",
+		"@heygofer/ports": "workspace:*",
+		"@heygofer/protocol": "workspace:*",
 		"@knightcode/chord": "workspace:*",
 		"@knightcode/durable": "workspace:*",
 		"@knightcode/schema": "workspace:*"

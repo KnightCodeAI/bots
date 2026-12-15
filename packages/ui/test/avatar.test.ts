@@ -1,4 +1,4 @@
-import { AVATAR_SHAPES, type ComputerState, type ConversationView } from "@bots/protocol";
+import { AVATAR_SHAPES, type ComputerState, type ConversationView } from "@heygofer/protocol";
 import { expect, it } from "vitest";
 import { botState, computerState, threadState } from "../src/primitives/avatar/BotAvatar.tsx";
 import { SHAPE_BODIES } from "../src/primitives/avatar/BotAvatarView.tsx";

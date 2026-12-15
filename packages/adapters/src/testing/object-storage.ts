@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { ObjectStorage } from "@bots/ports";
+import type { ObjectStorage } from "@heygofer/ports";
 import { expect, it } from "vitest";
 import { createS3ObjectStorage } from "../providers/object-storage/s3/index.ts";
 

@@ -1,4 +1,4 @@
-import { ApiError, type Skill, type SkillFileUpload } from "@bots/protocol";
+import { ApiError, type Skill, type SkillFileUpload } from "@heygofer/protocol";
 import {
 	File as FileIcon,
 	FileCode2,

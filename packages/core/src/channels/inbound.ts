@@ -1,4 +1,4 @@
-import type { Database } from "@bots/ports";
+import type { Database } from "@heygofer/ports";
 import { markOnboarding } from "../account/account.ts";
 import { mailOwner } from "./mail-addresses.ts";
 import { type FileStore, putFile } from "../files/files.ts";
@@ -32,7 +32,7 @@ export interface ChannelRouting {
 
 export function linkedText(linked: StoredLink, room: "chat" | "channel" = "chat"): string {
 	return linked.mode === "mentions"
-		? `Linked. Mention me or name one of your bots here ("Ada, ...") to reach it. To have them follow the whole ${room}, choose Listen in KnightCode Bots, Settings, Chat apps.`
+		? `Linked. Mention me or name one of your bots here ("Ada, ...") to reach it. To have them follow the whole ${room}, choose Listen in HeyGofer, Settings, Chat apps.`
 		: 'Linked. Your messages here now reach your bots: name one ("Ada, ...") to reach it, or each message goes to the bot it is for.';
 }
 
@@ -60,7 +60,7 @@ export async function telegramMessages(routing: ChannelRouting, messages: Inboun
 			if (!(await namedInRoom(database, stored, message))) continue;
 			const link = await routeChat(database, routing.judge, stored, message.text);
 			if (!link) {
-				await routing.telegramNotice(message.externalChat, "Make a bot in KnightCode Bots first.");
+				await routing.telegramNotice(message.externalChat, "Make a bot in HeyGofer first.");
 				continue;
 			}
 			const outside =
@@ -79,7 +79,7 @@ export async function telegramMessages(routing: ChannelRouting, messages: Inboun
 			});
 		await routing.telegramNotice(
 			message.externalChat,
-			!linked ? "Send the link code shown in KnightCode Bots, Settings, Chat apps." : linkedText(linked),
+			!linked ? "Send the link code shown in HeyGofer, Settings, Chat apps." : linkedText(linked),
 		);
 	}
 }

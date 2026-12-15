@@ -1,4 +1,4 @@
-import type { Skill } from "@bots/protocol";
+import type { Skill } from "@heygofer/protocol";
 import { useState } from "react";
 import { formatStamp } from "../../framework/time.ts";
 import { Button } from "../../primitives/Button.tsx";

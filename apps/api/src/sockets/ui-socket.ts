@@ -1,5 +1,5 @@
-import { type ClientFrame, type ConversationView, decodeFrame, encodeFrame, ProtocolError, type ServerEvent, type ServerFrame } from "@bots/protocol";
-import { accountEventsSince, framesSince, latestAccountEvent, topics } from "@bots/db";
+import { type ClientFrame, type ConversationView, decodeFrame, encodeFrame, ProtocolError, type ServerEvent, type ServerFrame } from "@heygofer/protocol";
+import { accountEventsSince, framesSince, latestAccountEvent, topics } from "@heygofer/db";
 import type pg from "pg";
 import type { ServerSocket, SocketPrincipal } from "./bot-socket.ts";
 import type { HubSocket, SocketHub } from "./hub.ts";

@@ -1,6 +1,6 @@
-import "@bots/ui/styles.css";
-import { type Account, ApiError } from "@bots/protocol";
-import { adoptAddress, BotsApp } from "@bots/ui";
+import "@heygofer/ui/styles.css";
+import { type Account, ApiError } from "@heygofer/protocol";
+import { adoptAddress, BotsApp } from "@heygofer/ui";
 import { type ReactNode, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createClient } from "./client.ts";

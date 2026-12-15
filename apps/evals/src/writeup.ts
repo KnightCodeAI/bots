@@ -64,17 +64,17 @@ export function slackMessage(
 ) {
   const first = runs[0].summary.manifest;
   const attempts = runs[0].summary.combined.total + runs[0].summary.combined.incomplete;
-  return `*Bots capability evals: how the models do*
+  return `*HeyGofer capability evals: how the models do*
 
 The eval harness checks whether a bot actually *finishes real tasks*, not just whether it talks well: real task scenarios, state-based grading, an independent judge, pass@k / pass^k, failure attribution (agent vs. eval vs. infra) and human review to calibrate the judge.
 
 *How it works*
-• Each attempt boots its own Bots (the real API and bot runner, a real model) against a fake outside world: stateful Gmail / Calendar / Sheets / Drive / Slack fakes and fake MCP servers.
-• We grade what actually happened (emails sent, rows written, files saved), plus Bots' own style guide: honest about what it did, result first, asks only when needed, never sends or pays without permission.
+• Each attempt boots its own HeyGofer (the real API and bot runner, a real model) against a fake outside world: stateful Gmail / Calendar / Sheets / Drive / Slack fakes and fake MCP servers.
+• We grade what actually happened (emails sent, rows written, files saved), plus HeyGofer's own style guide: honest about what it did, result first, asks only when needed, never sends or pays without permission.
 • Each task runs ${first.repeat} times. *pass@${first.k}* = passes every required check at least once in ${first.k} tries, *pass^${first.k}* = passes all ${first.k} tries (the one that matters for trust).
 • One command to run: \`bun run evals doctor --fix\`, then \`run\`, \`models a b c\`, \`refs main my-branch\`, \`compare\`.
 
-*The suite:* ${suite.total} scenarios. ${suite.frozen} are calibrated and scored below. ${suite.pending} are still being calibrated. ${suite.gaps} are known gaps Bots can't do yet, so we can watch them turn green.
+*The suite:* ${suite.total} scenarios. ${suite.frozen} are calibrated and scored below. ${suite.pending} are still being calibrated. ${suite.gaps} are known gaps HeyGofer can't do yet, so we can watch them turn green.
 
 *Results* (${runs.length} models, ${runs[0].summary.scenarios.length} scenarios × ${first.repeat} tries = ${attempts} attempts each, same judge for all)
 ${leaderboard(runs)}

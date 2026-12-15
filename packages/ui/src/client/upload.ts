@@ -1,4 +1,4 @@
-import type { ApiClient, FileKind, FileRef } from "@bots/protocol";
+import type { ApiClient, FileKind, FileRef } from "@heygofer/protocol";
 
 export const ONE_REQUEST_MAX = 4 * 1024 * 1024;
 const TRIES = 3;

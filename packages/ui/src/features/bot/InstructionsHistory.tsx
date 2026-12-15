@@ -1,4 +1,4 @@
-import type { Bot } from "@bots/protocol";
+import type { Bot } from "@heygofer/protocol";
 import { Button } from "../../primitives/Button.tsx";
 import { BOTS, type BotList, useBots, useResource, useStore } from "../../client/store.ts";
 import { formatDay } from "../../framework/time.ts";

@@ -4,8 +4,8 @@ import { engineReads } from "./engine-reads.ts";
 import type { Evidence, Proposal, Snapshot } from "./schema.ts";
 import { type PreparationState, ownerTimes } from "./settings.ts";
 import type { Observations } from "./sources.ts";
-import type { Database, Sql } from "@bots/ports";
-import type { PreparedWork } from "@bots/protocol";
+import type { Database, Sql } from "@heygofer/ports";
+import type { PreparedWork } from "@heygofer/protocol";
 export { releaseCheck } from "./engine-shared.ts";
 
 export interface EngineDeps {

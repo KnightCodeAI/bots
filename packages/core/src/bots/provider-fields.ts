@@ -1,4 +1,4 @@
-import type { ProviderField } from "@bots/protocol";
+import type { ProviderField } from "@heygofer/protocol";
 
 const ACCOUNT: ProviderField = { name: "CLOUDFLARE_ACCOUNT_ID", label: "Account ID" };
 

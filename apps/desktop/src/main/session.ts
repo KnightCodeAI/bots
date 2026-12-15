@@ -46,7 +46,7 @@ export class BotsSession {
 
 	async ticket(scope: "socket" | "screen" | "api"): Promise<{ ticket: string; expiresAt: number }> {
 		const token = this.#token();
-		if (!token) throw new Error("Not signed in to KnightCode Bots.");
+		if (!token) throw new Error("Not signed in to HeyGofer.");
 		const response = await this.#fetch(`${this.#origin}/api/tickets`, {
 			method: "POST",
 			headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
@@ -54,9 +54,9 @@ export class BotsSession {
 		});
 		if (response.status === 401) {
 			this.signOut();
-			throw new Error("The KnightCode Bots session ended; sign in again.");
+			throw new Error("The HeyGofer session ended; sign in again.");
 		}
-		if (!response.ok) throw new Error(`KnightCode Bots answered ${response.status}`);
+		if (!response.ok) throw new Error(`HeyGofer answered ${response.status}`);
 		return (await response.json()) as { ticket: string; expiresAt: number };
 	}
 }

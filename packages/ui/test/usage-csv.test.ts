@@ -1,4 +1,4 @@
-import type { UsageRow } from "@bots/protocol";
+import type { UsageRow } from "@heygofer/protocol";
 import { describe, expect, it } from "vitest";
 import { routineNamer, usageCsv } from "../src/features/usage/usage-csv.ts";
 

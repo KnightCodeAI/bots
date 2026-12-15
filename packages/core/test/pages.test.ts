@@ -1,4 +1,4 @@
-import type { PageBlock } from "@bots/protocol";
+import type { PageBlock } from "@heygofer/protocol";
 import { expect, it } from "vitest";
 import { PageRefused, validateBlocks } from "../src/pages/pages.ts";
 import { refreshPage, refreshWidget } from "../src/pages/widgets.ts";

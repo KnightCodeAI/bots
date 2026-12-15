@@ -1,7 +1,7 @@
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { testServerUrl } from "@bots/db/testing";
+import { testServerUrl } from "@heygofer/db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startFakeModelServer } from "../../api/test/support/fake-model-server.ts";
 import { runAttempt } from "../src/attempt.ts";
@@ -114,7 +114,7 @@ describe.skipIf(!testServerUrl)("the eval harness", () => {
 		expect(result.status).toBe("pass");
 	});
 
-	it("reads and changes the bot's chat, notes, routines, caps and settings through Bots' own routes", async () => {
+	it("reads and changes the bot's chat, notes, routines, caps and settings through HeyGofer's own routes", async () => {
 		await control({ reset: true, forBot: { Assistant: ["Noted."] } });
 		const stack = await startStack({ model: parseModel(model), world: { seedUsageUsd: 5 } });
 		const session = await openSession(stack, {}, undefined, Date.now() + 120_000);

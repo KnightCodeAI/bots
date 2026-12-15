@@ -2,8 +2,8 @@ import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { appendFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { createTestDatabase } from "@bots/db/testing";
-import { migrateJobQueue } from "@bots/adapters/providers/jobs/graphile";
+import { createTestDatabase } from "@heygofer/db/testing";
+import { migrateJobQueue } from "@heygofer/adapters/providers/jobs/graphile";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { generateKeyPairSync } from "node:crypto";
@@ -37,7 +37,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
 					{
 						app_id: 4242,
 						slug: "knightcode-bots",
-						name: "KnightCode Bots",
+						name: "HeyGofer",
 						private_key: appKey,
 						permissions: { pull_requests: "write", issues: "write", contents: "read" },
 						events: ["pull_request", "issue_comment"],
@@ -50,7 +50,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
 					{
 						client_id: TEST_OAUTH.github.clientId,
 						client_secret: TEST_OAUTH.github.clientSecret,
-						name: "KnightCode Bots",
+						name: "HeyGofer",
 						redirect_uris: [`${WEB_ORIGIN}/auth/github/callback`],
 					},
 				],
@@ -70,7 +70,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
 						client_id: "kb-e2e-slack",
 						client_secret: "kb-e2e-slack-secret",
 						app_id: "A0E2E0001",
-						name: "KnightCode Bots",
+						name: "HeyGofer",
 						redirect_uris: [`${WEB_ORIGIN}/auth/slack/callback`],
 						scopes: ["app_mentions:read", "channels:history", "chat:write", "im:history", "im:write", "users:read"],
 					},

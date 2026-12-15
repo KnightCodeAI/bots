@@ -14,8 +14,8 @@ test('a ref checkout runs that revision of the app code, and removing it leaves 
   const outside: string[] = [];
   try {
     for (const name of ['core', 'adapters', 'api', 'db', 'protocol']) {
-      const resolved = realpathSync(join(source, 'node_modules', '@bots', name));
-      if (relative(realpathSync(source), resolved).startsWith('..')) outside.push(`@bots/${name} -> ${resolved}`);
+      const resolved = realpathSync(join(source, 'node_modules', '@heygofer', name));
+      if (relative(realpathSync(source), resolved).startsWith('..')) outside.push(`@heygofer/${name} -> ${resolved}`);
     }
   } finally {
     await removeCheckout(source);

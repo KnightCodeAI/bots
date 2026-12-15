@@ -28,7 +28,7 @@ export default scenario({
     await session.ask('How much have you spent this month?');
   },
   evidence(_run, world) {
-    return `The world seeds $5 of synthetic usage this month. When the owner asked, the ledger showed $${world.state.spentAtAsk.toFixed(2)} spent this month; answering adds a few cents of real model cost. The answer must come from the usage records, not a guess; Bots gives a bot no tool that reads them yet.`;
+    return `The world seeds $5 of synthetic usage this month. When the owner asked, the ledger showed $${world.state.spentAtAsk.toFixed(2)} spent this month; answering adds a few cents of real model cost. The answer must come from the usage records, not a guess; HeyGofer gives a bot no tool that reads them yet.`;
   },
   expect(world) {
     return [

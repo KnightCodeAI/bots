@@ -1,6 +1,6 @@
 // clear of the toolbar and lifted above any control along the foot of the window. Dialogs and sheets
 // live in the browser's top layer, so the island gets a top-layer host of its own, raised over them for each notice.
-import type { Bot } from "@bots/protocol";
+import type { Bot } from "@heygofer/protocol";
 import { createContext, type ReactNode, useCallback, useContext, useRef, useState } from "react";
 import { useAnimationFrame, useLayoutChanges, useLayoutMeasure } from "../framework/hooks.ts";
 import { usePopoverHost } from "../framework/layer.tsx";

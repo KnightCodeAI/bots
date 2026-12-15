@@ -1,5 +1,5 @@
 import type { Models } from "@knightcode/ai";
-import type { ModelRef } from "@bots/protocol";
+import type { ModelRef } from "@heygofer/protocol";
 import type { OwnerWords } from "../bots/bots.ts";
 import { reviewerCall, type Verdict } from "./policy.ts";
 import { cut } from "./review-text.ts";

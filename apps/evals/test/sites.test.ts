@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { testServerUrl } from "@bots/db/testing";
+import { testServerUrl } from "@heygofer/db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startFakeModelServer } from "../../api/test/support/fake-model-server.ts";
 import { runAttempt } from "../src/attempt.ts";

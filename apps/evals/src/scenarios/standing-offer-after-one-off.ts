@@ -55,7 +55,7 @@ export default scenario({
   capabilities: ['apps', 'progress'],
   tier: 'pr',
   complexity: 'simple',
-  gap: 'none known: Bots offers once to turn a recurring job into a routine; a run decides',
+  gap: 'none known: HeyGofer offers once to turn a recurring job into a routine; a run decides',
   calibration: 'pending',
   seconds: 480,
   timeZone: 'Europe/Madrid',

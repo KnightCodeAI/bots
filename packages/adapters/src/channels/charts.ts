@@ -1,4 +1,4 @@
-import { answerCardsAsText } from "@bots/protocol";
+import { answerCardsAsText } from "@heygofer/protocol";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -11,9 +11,9 @@ import {
 	extractCharts,
 	type MeasureText,
 	type OutboundImage,
-} from "@bots/core/channels";
+} from "@heygofer/core/channels";
 import { initWasm, Resvg } from "@resvg/resvg-wasm";
-import type { ChartSpec } from "@bots/protocol";
+import type { ChartSpec } from "@heygofer/protocol";
 
 const CHARTS_MAX = 6;
 const FONTS: ({ family: string } & ({ css: string[] } | { ttf: string }))[] = [

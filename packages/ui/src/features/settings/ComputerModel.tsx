@@ -1,4 +1,4 @@
-import type { ModelRef } from "@bots/protocol";
+import type { ModelRef } from "@heygofer/protocol";
 import { X } from "../../primitives/icons/index.ts";
 import { ModelPicker, modelKey, THINKING_LABELS, useModels } from "../../shared/models/ModelPicker.tsx";
 import { Select } from "../../primitives/Select.tsx";

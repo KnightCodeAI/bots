@@ -1,5 +1,5 @@
-import { type Account, KEPT_OUT_MAX, keptOutAppName, type Onboarding } from "@bots/protocol";
-import type { Sql } from "@bots/ports";
+import { type Account, KEPT_OUT_MAX, keptOutAppName, type Onboarding } from "@heygofer/protocol";
+import type { Sql } from "@heygofer/ports";
 import { capLimits } from "./cap-limits.ts";
 import { readDoc, updateDoc, writeDoc } from "./docs.ts";
 import { AccountState, type Profile } from "./state.ts";

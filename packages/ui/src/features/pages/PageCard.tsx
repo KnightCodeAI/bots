@@ -1,4 +1,4 @@
-import type { Card } from "@bots/protocol";
+import type { Card } from "@heygofer/protocol";
 import { PageFrame } from "../../shared/pages/PageFrame.tsx";
 import { setViewParam } from "../../framework/routes.ts";
 import { useResource } from "../../client/store.ts";

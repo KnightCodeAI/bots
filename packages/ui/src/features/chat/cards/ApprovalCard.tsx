@@ -1,4 +1,4 @@
-import type { Approval } from "@bots/protocol";
+import type { Approval } from "@heygofer/protocol";
 import {
 	Blocks,
 	ChevronsUpDown,

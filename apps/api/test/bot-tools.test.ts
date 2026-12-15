@@ -1,5 +1,5 @@
-import { testServerUrl } from "@bots/db/testing";
-import type { Bot } from "@bots/protocol";
+import { testServerUrl } from "@heygofer/db/testing";
+import type { Bot } from "@heygofer/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWithBot, type ApiHarness, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";
 

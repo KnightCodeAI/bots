@@ -1,5 +1,5 @@
-import { base64url, fromBase64url } from "@bots/core/auth";
-import type { Database } from "@bots/ports";
+import { base64url, fromBase64url } from "@heygofer/core/auth";
+import type { Database } from "@heygofer/ports";
 import {
 	authenticationOptions,
 	registrationOptions,

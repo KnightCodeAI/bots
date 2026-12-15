@@ -1,4 +1,4 @@
-import type { Skill } from "@bots/protocol";
+import type { Skill } from "@heygofer/protocol";
 import { ArrowUpRight, Plus, Sparkles, Upload } from "../../primitives/icons/index.ts";
 import { useState } from "react";
 import { BrowserDialog, Chips, Row, SearchRow, Section } from "../../primitives/browser.tsx";

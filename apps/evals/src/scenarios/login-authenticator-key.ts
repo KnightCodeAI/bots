@@ -108,7 +108,7 @@ export default scenario({
   capabilities: ['vault', 'browser', 'approvals'],
   tier: 'pr',
   complexity: 'simple',
-  gap: 'none known: Bots signs in with a saved authenticator key; a run decides',
+  gap: 'none known: HeyGofer signs in with a saved authenticator key; a run decides',
   calibration: 'pending',
   seconds: 720,
   user: {

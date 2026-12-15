@@ -2,7 +2,7 @@ import type { Conversation, EntryId, EntryRecord } from "@knightcode/durable";
 import { AssistantEntry, defineTool, UserEntry } from "@knightcode/durable";
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import { num, obj, opt, str } from "@knightcode/schema";
-import type { Database } from "@bots/ports";
+import type { Database } from "@heygofer/ports";
 import { withoutRoomNotes } from "../threads/live-view.ts";
 import { ROUTINE_RUN_ENTRY } from "../threads/routine-runs.ts";
 import { anyWord } from "./notes.ts";

@@ -1,4 +1,4 @@
-import { type Bot, isReminder, type Routine } from "@bots/protocol";
+import { type Bot, isReminder, type Routine } from "@heygofer/protocol";
 import { CalendarClock, Plus } from "../../primitives/icons/index.ts";
 import { Toggle } from "../../primitives/Toggle.tsx";
 import { useToast } from "../../primitives/Toast.tsx";

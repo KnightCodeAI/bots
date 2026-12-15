@@ -1,4 +1,4 @@
-import type { SignInState } from "@bots/protocol";
+import type { SignInState } from "@heygofer/protocol";
 import { createContext, useContext } from "react";
 
 export type Platform = "web" | "desktop";

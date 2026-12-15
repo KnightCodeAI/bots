@@ -1,4 +1,4 @@
-import type { Trigger } from "@bots/protocol";
+import type { Trigger } from "@heygofer/protocol";
 import { mailHeaders, mailText } from "../channels/mail.ts";
 import { asOutsideText, type TriggerEvent, type TriggerMatch } from "./triggers.ts";
 

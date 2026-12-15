@@ -1,4 +1,4 @@
-import { parseRecipe, type Recipe } from "@bots/protocol";
+import { parseRecipe, type Recipe } from "@heygofer/protocol";
 
 export interface PlanItem<T> {
 	item: T;

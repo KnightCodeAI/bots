@@ -1,5 +1,12 @@
 import type { Models } from "@knightcode/ai";
-import { type ApprovalMode, type ApprovalWhy, type Grant, type ModelRef, type Rule, ruleApplies } from "@bots/protocol";
+import {
+	type ApprovalMode,
+	type ApprovalWhy,
+	type Grant,
+	type ModelRef,
+	type Rule,
+	ruleApplies,
+} from "@heygofer/protocol";
 import type { ActionIntent } from "../actions/actions.ts";
 import type { OwnerWords } from "../bots/bots.ts";
 import { withinGrant } from "./grants.ts";

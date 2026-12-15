@@ -1,8 +1,8 @@
 import { applyImmutable, type Op } from "@knightcode/chord/delta";
-import { botNudges, fireDue, nudgeAppEvent, runNudges } from "@bots/adapters";
-import { setRoutineClock } from "@bots/core/routines";
-import type { ObservationProvider } from "@bots/core/nudges";
-import type { ApiClient, Approval, ConversationView, Entry, Note, PreparedWork, RouteRequest, SourceCoverage } from "@bots/protocol";
+import { botNudges, fireDue, nudgeAppEvent, runNudges } from "@heygofer/adapters";
+import { setRoutineClock } from "@heygofer/core/routines";
+import type { ObservationProvider } from "@heygofer/core/nudges";
+import type { ApiClient, Approval, ConversationView, Entry, Note, PreparedWork, RouteRequest, SourceCoverage } from "@heygofer/protocol";
 import type { Simulator } from "./judge.ts";
 import type { UserScript } from "./scenario.ts";
 import type { Stack } from "./stack.ts";
