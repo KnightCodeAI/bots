@@ -22,11 +22,11 @@ jobs:
       fail-fast: true
       matrix:
         include:
-          - { target: win32-x64, runner: windows-2022, platform: win32, arch: x64, smoke: true }
-          - { target: darwin-arm64, runner: macos-15, platform: darwin, arch: arm64, smoke: true }
-          # Cross-built on Apple silicon: no free Intel runner to start it on.
-          - { target: darwin-x64, runner: macos-15, platform: darwin, arch: x64, smoke: false }
-          - { target: linux-x64, runner: ubuntu-22.04, platform: linux, arch: x64, smoke: true }
+          - { target: win32-x64, runner: windows-2022, platform: win32, archs: x64 }
+          # Both Mac builds on one runner: hosted macOS runners are scarce, and a job no runner picks up within 15
+          # minutes is cancelled ("not acquired by Runner of type hosted"). x64 is cross-built and only arm64 started.
+          - { target: darwin, runner: macos-15, platform: darwin, archs: arm64 x64 }
+          - { target: linux-x64, runner: ubuntu-22.04, platform: linux, archs: x64 }
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
@@ -76,15 +76,21 @@ jobs:
         run: |
           node --experimental-strip-types scripts/build.ts
           node --experimental-strip-types scripts/link-electron.ts
-          bun x electron-forge make --platform=${{ matrix.platform }} --arch=${{ matrix.arch }}
+          mkdir -p out/installers
+          for arch in ${{ matrix.archs }}; do
+            bun x electron-forge make --platform=${{ matrix.platform }} --arch="$arch"
+            cp -R out/make/. out/installers/
+          done
 
       - name: Verify the ad hoc signature
         if: matrix.platform == 'darwin'
-        run: codesign --verify --deep --strict --verbose=2 "apps/desktop/out/HeyGofer-darwin-${{ matrix.arch }}/HeyGofer.app"
+        run: |
+          for arch in ${{ matrix.archs }}; do
+            codesign --verify --deep --strict --verbose=2 "apps/desktop/out/HeyGofer-darwin-$arch/HeyGofer.app"
+          done
 
       # The packaged app on the in-memory backend: passes once its window loads the app.
       - name: Start the packaged app
-        if: matrix.smoke
         timeout-minutes: 3
         working-directory: apps/desktop/out
         env:
@@ -92,7 +98,7 @@ jobs:
         run: |
           case "${{ matrix.platform }}" in
             win32) ./"HeyGofer-win32-x64/heygofer.exe" --remote-debugging-port=9555 & ;;
-            darwin) "./HeyGofer-darwin-${{ matrix.arch }}/HeyGofer.app/Contents/MacOS/heygofer" --remote-debugging-port=9555 & ;;
+            darwin) "./HeyGofer-darwin-arm64/HeyGofer.app/Contents/MacOS/heygofer" --remote-debugging-port=9555 & ;;
             linux) xvfb-run -a "./HeyGofer-linux-x64/heygofer" --no-sandbox --remote-debugging-port=9555 & ;;
           esac
           for _ in $(seq 1 60); do
@@ -109,7 +115,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: desktop-${{ matrix.target }}
-          path: apps/desktop/out/make/
+          path: apps/desktop/out/installers/
           if-no-files-found: error
           retention-days: 7
 
