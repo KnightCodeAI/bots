@@ -35,6 +35,24 @@ Settings: `HEYGOFER_ORIGIN` (the server), `BOTS_DESKTOP_USER_DATA` (another prof
 How HeyGofer ran as a tab inside the KnightCode desktop app (its renderer files, end-to-end test and full patch) is in
 this repository's history: `git log --diff-filter=D -- apps/desktop/reference` finds the commit that removed it.
 
+## Installers
+
+`bun run make` builds the app and makes this platform's installers in `out/make/` with Electron Forge
+(`forge.config.ts`): a Squirrel `Setup.exe` on Windows (installs per user, adds Start menu and desktop shortcuts), a zip
+of the ad hoc signed app on macOS, and a `.deb` and a zip on Linux. The icons come from `apps/web/public`
+(`scripts/icons.ts`). Fuses turn off running as Node, `NODE_OPTIONS` and the inspector, and load the app only from its
+checked asar.
+
+The `desktop` workflow makes them for Windows x64, macOS arm64 and x64, and Linux x64 when a release is published,
+starts each (but macOS x64) on the in-memory backend until its window loads, and attaches them to the release with
+`SHA256SUMS`. `apps/desktop/package.json`'s version must match the release tag.
+
+They are unsigned: Windows SmartScreen warns on first run ("More info", then "Run anyway"), and macOS opens the app
+only after right-click, Open (or `xattr -dr com.apple.quarantine "HeyGofer.app"`). A self-hosted server is
+reached by starting the app with `HEYGOFER_ORIGIN=https://bots.example.com`; that server's `DESKTOP_ORIGIN`
+stays `app://desktop`.
+
 ## Not done yet
 
-Packaging (installers, code signing) and automatic updates.
+Code signing (a Windows certificate, an Apple Developer ID and notarization), automatic updates, and choosing a server
+in the app.
