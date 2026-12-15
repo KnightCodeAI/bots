@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Face } from "@/components/brand/bots";
 import { BOTS, type SiteBot } from "@/components/brand/crew";
 import { Art, type ArtName } from "@/components/brand/illustrations";
-import { APP_URL } from "@/lib/site";
+import { APP_URL, START } from "@/lib/site";
 
 export const TONES = {
   lilac: "#e4dbff",
@@ -117,7 +117,7 @@ export function CallToAction({ title, body }: { title: string; body: string }) {
           href={APP_URL}
           className="sticker-edge mt-9 inline-flex min-h-12 items-center rounded-full bg-marker px-7 text-[17px] font-semibold text-ink transition-[rotate,scale] duration-200 hover:-rotate-2 active:scale-[0.98] focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-marker"
         >
-          Get your gofer
+          {START}
         </a>
       </div>
     </section>

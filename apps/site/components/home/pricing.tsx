@@ -3,7 +3,7 @@
 import { BOTS, Face } from "@/components/brand/bots";
 import { Wordmark } from "@/components/brand/wordmark";
 import { PLAN } from "@/content/pricing";
-import { APP_URL } from "@/lib/site";
+import { APP_URL, START } from "@/lib/site";
 
 const INCLUDED = [
   [`${PLAN.includedHours} hours`, "a month on its own computer"],
@@ -86,7 +86,7 @@ export function PlanCard({ className }: { className?: string }) {
           href={APP_URL}
           className="sticker-edge inline-flex min-h-12 items-center rounded-full bg-marker px-7 text-[17px] font-semibold whitespace-nowrap text-ink transition-[rotate,scale] duration-200 hover:-rotate-2 active:scale-[0.98] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
-          Get your gofer
+          {START}
         </a>
         <span className="text-sm text-ink-mute">{PLAN.trialDays}-day free trial with {PLAN.trialHours} computer hours</span>
       </div>

@@ -2,7 +2,7 @@ import { BOTS } from "@/components/brand/crew";
 import { Icon } from "@/components/brand/icons";
 import { ToneCard } from "@/components/content/blocks";
 import { ContentPage } from "@/components/content/content-page";
-import { APP_URL, SITE } from "@/lib/site";
+import { APP_URL, LAUNCHED, SITE } from "@/lib/site";
 import { pageMetadata } from "@/seo/metadata";
 import { PAGES } from "@/seo/pages";
 
@@ -41,11 +41,16 @@ export default function ContactPage() {
       <div className="mt-16 grid gap-4 sm:grid-cols-2">
         <ToneCard tone="sky" bot={BOTS.gofer} title="Help with your account">
           Tell us the email you sign in with and what happened. If something went wrong in a chat, the bot&rsquo;s name and
-          roughly when it happened help a lot. Billing, approvals and connected apps all live in{" "}
-          <a href={APP_URL} className={link}>
-            the app&rsquo;s settings
-          </a>
-          , too.
+          roughly when it happened help a lot.
+          {LAUNCHED && (
+            <>
+              {" "}Billing, approvals and connected apps all live in{" "}
+              <a href={APP_URL} className={link}>
+                the app&rsquo;s settings
+              </a>
+              , too.
+            </>
+          )}
           <div>
             <EmailButton subject="Help with my account" />
           </div>

@@ -6,7 +6,7 @@ import { BOTS, Face, inkOf, type SiteBot } from "@/components/brand/bots";
 import { Icon, type IconName } from "@/components/brand/icons";
 import { ProductDemo } from "@/components/home/product-demo";
 import { AppLogo, type ChatLogo } from "@/components/brand/chat-app-logos";
-import { APP_URL } from "@/lib/site";
+import { APP_URL, START } from "@/lib/site";
 
 const STICKERS: { bot: SiteBot; tilt: number; size: number; at: readonly [left: number, top: number] }[] = [
   { bot: BOTS.gofer, tilt: -8, size: 92, at: [5, 6] },
@@ -400,7 +400,7 @@ export function Hero() {
             href={APP_URL}
             className="sticker-edge inline-flex items-center rounded-full bg-ink px-7 py-3.5 text-lg font-semibold text-paper transition-[rotate,scale] duration-200 hover:-rotate-2 hover:scale-[1.03] focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-ink active:scale-95"
           >
-            Get your gofer
+            {START}
           </a>
           <p className="inline-flex items-center gap-1.5 text-sm text-ink-soft">
             <Icon name="moon" className="size-4 text-grape" />
