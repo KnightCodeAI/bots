@@ -8,17 +8,29 @@ One Linux server with Docker runs everything: Postgres, an S3-compatible bucket 
 On the server, with Docker installed:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/KnightCodeAI/bots/main/infra/install.sh | sh -s -- \
+curl -fsSL https://raw.githubusercontent.com/KnightCodeAI/heygofer/main/infra/install.sh | sh -s -- \
   --origin https://bots.example.com --owner you@example.com
 ```
 
-It needs no clone: it fetches the compose files into `./heygofer` (or `$BOTS_DIR`), writes
-`heygofer/compose/.env` with random secrets, pulls the published images (`ghcr.io/knightcodeai/bots`, for amd64
-and arm64, built from `main` on every merge) and starts the stack. Sign-ups are closed: only the owner's address can
-make an account. Copy `ENCRYPTION_KEY` from the `.env` somewhere other than this server.
+It needs no clone: it fetches the compose files of the newest release into `./heygofer` (or `$BOTS_DIR`),
+writes `heygofer/compose/.env` with random secrets, pulls the published images (`ghcr.io/knightcodeai/bots`, for
+amd64 and arm64) and starts the stack. Sign-ups are closed: only the owner's address can make an account. Copy
+`ENCRYPTION_KEY` from the `.env` somewhere other than this server. To change settings before the first start, add
+`--prepare-only`: it writes the `.env` and stops; edit it, then run `heygofer/install.sh`.
 
-To upgrade, run `heygofer/install.sh` again: it keeps the `.env`, fetches the latest compose files, pulls the
-latest image and restarts. `BOTS_IMAGE` in the `.env` pins one build instead (`ghcr.io/knightcodeai/bots:<commit>`).
+Images and their tags:
+
+| Tag | What it runs |
+| --- | --- |
+| `latest` (the default) | The newest release; `CHANGELOG.md` says what each one changed |
+| `v0.1.0` | That release, and nothing newer |
+| `edge` | `main`, rebuilt on every merge: newest, least tested |
+| `<commit>` | One build of `main` |
+
+To upgrade, run `heygofer/install.sh` again: it keeps the `.env`, fetches the compose files of the release the
+image runs, pulls the image and restarts. Read the release's upgrade notes in `CHANGELOG.md` first. To stay on one
+release, set `BOTS_IMAGE=ghcr.io/knightcodeai/bots:v0.1.0` in the `.env` (and `BOTS_COMPUTER_IMAGE` likewise with
+Docker computers). `curl 127.0.0.1:8080/healthz` names the release that runs.
 
 From a clone, run `infra/install.sh` with the same options; it keeps its files in `infra/compose`, the paths the rest
 of this page uses (without a clone, read `heygofer/compose`). `--build` builds the images from the clone instead

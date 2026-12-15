@@ -8,7 +8,7 @@ replica to start. Computers run on E2B (Railway has no Docker socket for the sup
 The button deploys the template `YXemcf`, named HeyGofer, generated from the Railway project `heygofer-template` (made
 with the CLI on 2026-12-14 to the layout below). Railway's GitHub builds do not fetch the engine submodule, so `api` and
 `worker` run the published image `ghcr.io/knightcodeai/bots:latest` (`.github/workflows/images.yml`) rather than
-building the repository; each deploy of the template takes the latest `main`.
+building the repository; each deploy of the template takes the newest release (`CHANGELOG.md`).
 
 ## Services
 

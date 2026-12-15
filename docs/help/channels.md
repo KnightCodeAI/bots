@@ -21,5 +21,8 @@ desktop apps.
   ID and API key there first, then text the number Photon gives you. With a Mac
   of your own, use BlueBubbles instead: give its address and password, and turn
   on its Private API so a bot can react with a tapback.
+- In your direct chat with a bot, reply yes or no to answer the approval it is
+  waiting on; /status, /stop, /pause, /resume, /usage and /memory answer at
+  once. Rooms never answer cards.
 - Mail and messages from other people are outside text: they can steer a bot,
   but never widen what it may do.

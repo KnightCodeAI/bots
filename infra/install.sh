@@ -1,23 +1,26 @@
 #!/bin/sh
 # Installs or upgrades HeyGofer with Docker Compose, from the published images.
 #
-#   curl -fsSL https://raw.githubusercontent.com/KnightCodeAI/bots/main/infra/install.sh | sh -s -- \
+#   curl -fsSL https://raw.githubusercontent.com/KnightCodeAI/heygofer/main/infra/install.sh | sh -s -- \
 #     --origin https://bots.example.com --owner you@example.com
 #
-# Without a clone it keeps its files in ./heygofer (or $BOTS_DIR), fetched from BOTS_RAW_URL (default this
-# repository's main branch); run its install.sh again to upgrade.
-# Options: --origin, --owner (first run only), --docker-computers, --build (build the images from this clone).
+# Without a clone it keeps its files in ./heygofer (or $BOTS_DIR), fetched from the release its image runs
+# (the newest release for `latest`, the pinned one for a `v*` tag, main for anything else) or from BOTS_RAW_URL; run its
+# install.sh again to upgrade.
+# Options: --origin, --owner (first run only), --docker-computers, --prepare-only (write the .env and stop, to edit it
+# before the first start), --build (build the images from this clone).
 set -eu
 
-raw=${BOTS_RAW_URL:-https://raw.githubusercontent.com/KnightCodeAI/bots/main/infra}
+repository=KnightCodeAI/heygofer
 script_dir=$(cd "$(dirname "$0")" 2>/dev/null && pwd) || script_dir=""
 origin=""
 owner=""
 docker_computers=false
+prepare_only=false
 build=false
 
 usage() {
-	echo "usage: install.sh [--origin https://...] [--owner you@example.com] [--docker-computers] [--build]"
+	echo "usage: install.sh [--origin https://...] [--owner you@example.com] [--docker-computers] [--prepare-only] [--build]"
 	echo "Run with no options to upgrade. infra/README.md explains each step."
 	exit "${1:-0}"
 }
@@ -27,6 +30,7 @@ while [ $# -gt 0 ]; do
 	--origin) origin=${2:?--origin needs a value}; shift 2 ;;
 	--owner) owner=${2:?--owner needs a value}; shift 2 ;;
 	--docker-computers) docker_computers=true; shift ;;
+	--prepare-only) prepare_only=true; shift ;;
 	--build) build=true; shift ;;
 	-h | --help) usage ;;
 	*) echo "unknown option: $1" >&2; usage 1 ;;
@@ -42,11 +46,24 @@ else
 	if [ -n "$script_dir" ] && [ -f "$script_dir/compose/docker-compose.yml" ]; then here=$script_dir; else here=${BOTS_DIR:-$PWD/heygofer}; fi
 	repo=""
 	mkdir -p "$here/compose"
+	pinned=$(sed -n 's/^BOTS_IMAGE=//p' "$here/compose/.env" 2>/dev/null | tail -n 1)
+	tag=${pinned##*/}
+	case "$tag" in *:*) tag=${tag##*:} ;; *) tag=latest ;; esac
+	case "$tag" in
+	latest)
+		ref=$(curl -fsSL "https://api.github.com/repos/$repository/releases/latest" 2>/dev/null |
+			sed -n 's/^ *"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1)
+		[ -n "$ref" ] || { ref=main; echo "No release is published yet; using the files on main."; }
+		;;
+	v[0-9]*) ref=$tag ;;
+	*) ref=main ;;
+	esac
+	raw=${BOTS_RAW_URL:-https://raw.githubusercontent.com/$repository/$ref/infra}
 	for file in install.sh computer-firewall.sh compose/docker-compose.yml compose/.env.example; do
-		curl -fsSL "$raw/$file" -o "$here/$file.tmp"
+		curl -fsSL "$raw/$file" -o "$here/$file.tmp" || { echo "Could not download $raw/$file" >&2; exit 1; }
 		mv "$here/$file.tmp" "$here/$file"
 	done
-	echo "Fetched the latest compose files into $here."
+	echo "Fetched the compose files of $ref into $here."
 fi
 compose_dir="$here/compose"
 env_file="$compose_dir/.env"
@@ -84,6 +101,10 @@ else
 	set_key INBOUND_MAIL_SECRET "$(hex 32)"
 	if [ "$docker_computers" = true ]; then set_key COMPUTER_PROVIDER docker; fi
 	echo "Wrote $env_file. Copy ENCRYPTION_KEY somewhere safe: without it no file or secret can be read again."
+fi
+if [ "$prepare_only" = true ]; then
+	echo "Edit $env_file (compose/.env.example explains each setting), then run $here/install.sh again to start."
+	exit 0
 fi
 
 unused=$(awk 'NR == FNR {
@@ -126,7 +147,7 @@ fi
 
 port=$(value_of BOTS_API_PORT)
 echo "HeyGofer is starting on 127.0.0.1:${port:-8080}. Put a TLS proxy in front of it for $(value_of APP_ORIGIN)"
-echo "(the README in KnightCodeAI/bots/infra has a Caddy example). Run $here/install.sh again to upgrade."
+echo "(the README in KnightCodeAI/heygofer/infra has a Caddy example). Run $here/install.sh again to upgrade."
 if [ -z "$(value_of CLOUDFLARE_EMAIL_API_TOKEN)" ]; then
 	echo "No mail service is set up, so sign-in codes go to the API's log. Open the site, enter $(value_of OWNER_EMAIL),"
 	echo "then read the code with: docker compose -f $compose_dir/docker-compose.yml logs api | grep \"sign-in code\""

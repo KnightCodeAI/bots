@@ -8,7 +8,7 @@ matters. Private repository.
 On a Linux server with Docker (`infra/README.md` has the rest):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/KnightCodeAI/bots/main/infra/install.sh | sh -s -- \
+curl -fsSL https://raw.githubusercontent.com/KnightCodeAI/heygofer/main/infra/install.sh | sh -s -- \
   --origin https://bots.example.com --owner you@example.com
 ```
 
@@ -17,7 +17,7 @@ Or on Railway: [![Deploy on Railway](https://railway.com/button.svg)](https://ra
 ## Getting started
 
 ```bash
-git clone --recurse-submodules https://github.com/KnightCodeAI/bots.git
+git clone --recurse-submodules https://github.com/KnightCodeAI/heygofer.git
 cd bots
 bun install
 bun run hydrate:model-data   # the model catalog is generated, not committed

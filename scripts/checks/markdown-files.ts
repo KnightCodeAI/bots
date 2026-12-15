@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 const FOLDERS = ["docs/", ".agents/skills/", ".claude/skills/"];
 const FILES = new Set([
 	"AGENTS.md",
+	"CHANGELOG.md",
 	"CLAUDE.md",
 	"README.md",
 	"THIRD-PARTY-NOTICES.md",

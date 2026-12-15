@@ -259,6 +259,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 	const app = createApp({
 		pool,
 		expectedMigrations: composition.expectedMigrations,
+		...(composition.version ? { version: composition.version } : {}),
 		routes: {
 			pool,
 			database,
