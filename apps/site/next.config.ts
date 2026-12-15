@@ -6,6 +6,10 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   agentRules: false,
   devIndicators: false,
+  redirects: async () => [
+    { source: "/vs", destination: "/compare", permanent: true },
+    { source: "/alternatives", destination: "/compare", permanent: true },
+  ],
   experimental: { agentUpgrade: false },
   turbopack: {
     rules: {

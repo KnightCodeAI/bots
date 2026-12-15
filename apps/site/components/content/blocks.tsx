@@ -123,3 +123,14 @@ export function CallToAction({ title, body }: { title: string; body: string }) {
     </section>
   );
 }
+
+export function CodeBlock({ label, children }: { label: string; children: string }) {
+  return (
+    <figure className="overflow-hidden rounded-[24px] bg-ink">
+      <figcaption className="border-b border-paper/10 px-5 py-3 text-sm font-medium text-paper/60">{label}</figcaption>
+      <pre className="overflow-x-auto px-5 py-4 text-[14px] leading-relaxed text-paper">
+        <code>{children}</code>
+      </pre>
+    </figure>
+  );
+}

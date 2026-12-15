@@ -30,7 +30,7 @@ export const VS: VsContent = {
   ),
   table: [
     { label: "Best for", left: "A free personal app on your own computer", right: "An always-on helper you text from your chat apps" },
-    { label: "Code", left: "Source available, PolyForm Noncommercial", right: "Open source", winner: "right" },
+    { label: "Code", left: "Source available, PolyForm Noncommercial", right: "Open source, AGPL-3.0", winner: "right" },
     { label: "Work use", left: "Needs a paid license", right: "No separate license", winner: "right" },
     { label: "Free option", left: "The full app on your own computer", right: "Self-host on your own server", winner: "left" },
     {

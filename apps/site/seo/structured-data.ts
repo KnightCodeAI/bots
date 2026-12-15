@@ -10,7 +10,7 @@ export const organization: Node = {
   "@id": organizationId,
   name: SITE.name,
   url: SITE.url,
-  logo: `${SITE.url}/icon.png`,
+  logo: `${SITE.url}/logo.png`,
   email: SITE.supportEmail,
 };
 

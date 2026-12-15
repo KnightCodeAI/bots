@@ -1,4 +1,5 @@
 import { LegalPage, type LegalSection } from "@/components/content/legal-page";
+import { SUBPROCESSORS } from "@/content/subprocessors";
 import { SITE } from "@/lib/site";
 import { pageMetadata } from "@/seo/metadata";
 import { PAGES } from "@/seo/pages";
@@ -95,28 +96,15 @@ const SECTIONS: LegalSection[] = [
       <>
         <p>We use these providers to run HeyGofer. Each one gets only what it needs for its part of the service:</p>
         <ul>
-          <li>
-            <strong>Railway:</strong> hosting, the database and file storage.
-          </li>
-          <li>
-            <strong>E2B:</strong> the cloud computers your bots work on.
-          </li>
-          <li>
-            <strong>Cloudflare:</strong> sending and receiving your bots&rsquo; email.
-          </li>
-          <li>
-            <strong>Composio:</strong> connections to many of the apps in the catalog.
-          </li>
-          <li>
-            <strong>Exa:</strong> web search, when a bot looks something up.
-          </li>
-          <li>
-            <strong>Google and GitHub:</strong> signing in, if you choose to sign in with them.
-          </li>
-          <li>
-            <strong>Our payment provider:</strong> taking payment for your plan and credits.
-          </li>
+          {SUBPROCESSORS.map((processor) => (
+            <li key={processor.name}>
+              <strong>{processor.name}:</strong> {processor.purpose.charAt(0).toLowerCase() + processor.purpose.slice(1)}.
+            </li>
+          ))}
         </ul>
+        <p>
+          The <a href="/subprocessors">subprocessors page</a> lists what each one receives and when.
+        </p>
         <p>
           These providers may store data outside your country, including in the United States. Where the law requires it, we
           rely on appropriate safeguards for those transfers.

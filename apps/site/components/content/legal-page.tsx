@@ -9,6 +9,7 @@ const TABS = [
   ["Privacy", "/privacy"],
   ["Terms", "/terms"],
   ["Refunds", "/refunds"],
+  ["Subprocessors", "/subprocessors"],
 ] as const;
 
 const slug = (title: string) =>
@@ -36,7 +37,7 @@ export function LegalPage({
   return (
     <ContentPage heading={heading} lede={lede} updated={LEGAL_UPDATED}>
       <nav aria-label="Legal pages" className="-mt-2 mb-12">
-        <ul className="inline-flex gap-1 rounded-full bg-white p-1 shadow-[0_0_0_1px_rgb(27_27_24/0.06)]">
+        <ul className="inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-white p-1 shadow-[0_0_0_1px_rgb(27_27_24/0.06)]">
           {TABS.map(([label, href]) => (
             <li key={href}>
               <a
@@ -44,7 +45,7 @@ export function LegalPage({
                 aria-current={href === page.path ? "page" : undefined}
                 className={`inline-flex min-h-10 items-center rounded-full px-4 text-[15px] font-medium text-ink-soft hover:text-ink aria-[current=page]:bg-ink aria-[current=page]:text-paper ${focusRing}`}
               >
-                {label}
+                <span className="whitespace-nowrap">{label}</span>
               </a>
             </li>
           ))}

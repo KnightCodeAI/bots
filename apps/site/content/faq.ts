@@ -28,6 +28,10 @@ export const FAQ = [
     "Mail, calendar, code, files and a long list of others, plus any MCP server or API you add yourself. Each bot uses only the apps you turn on for it.",
   ],
   [
+    "Is HeyGofer open source?",
+    "Yes. The code is public under the GNU AGPL, version 3, and you can run it on your own server for free. The hosted plan runs the same code, for when you would rather not run a server.",
+  ],
+  [
     "Where can I message it?",
     "In the web and desktop apps, by email, and from Slack, Telegram, WhatsApp, Discord, Microsoft Teams or Google Chat. iMessage works through Photon with no Mac needed, or through BlueBubbles on your own Mac.",
   ],

@@ -30,7 +30,7 @@ export const VS: VsContent = {
   ),
   table: [
     { label: "Best for", left: "People who already use Claude Code or Codex", right: "People who want to text a helper from their chat apps" },
-    { label: "Source code", left: "Open source, Apache 2.0", right: "Open source", winner: "tie" },
+    { label: "Source code", left: "Open source, Apache 2.0", right: "Open source, AGPL-3.0", winner: "tie" },
     {
       label: "Chat apps",
       left: "Its own desktop and phone apps; Telegram and iMessage coming soon",

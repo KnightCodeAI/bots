@@ -32,7 +32,7 @@ export const VS: VsContent = {
   ),
   table: [
     { label: "Best for", left: "Self-hosters and teams who want every feature", right: "One person who wants it hosted in their chat apps" },
-    { label: "Source code", left: "Open source, Apache-2.0", right: "Open source", winner: "tie" },
+    { label: "Source code", left: "Open source, Apache-2.0", right: "Open source, AGPL-3.0", winner: "tie" },
     { label: "Hosted price", left: "$15 a month, $5 of computer time included", right: `$${PLAN.price} a month, ${PLAN.includedHours} computer hours included`, winner: "right" },
     {
       label: "Chat apps on the hosted plan",

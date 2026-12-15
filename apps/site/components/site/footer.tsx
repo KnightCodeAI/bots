@@ -3,7 +3,8 @@
 import { useSyncExternalStore } from "react";
 import { BOTS, Face, type SiteBot } from "@/components/brand/bots";
 import { Wordmark } from "@/components/brand/wordmark";
-import { APP_URL } from "@/lib/site";
+import { COMPETITORS, vsPath } from "@/content/compare/registry";
+import { APP_URL, SITE } from "@/lib/site";
 
 const LETTERS: { letter: string; bot?: SiteBot; top: number }[] = [
   { letter: "g", bot: BOTS.social, top: 0.42 },
@@ -29,30 +30,35 @@ export function Footer() {
     {
       title: "Product",
       links: [
-        ["Features", "/#capabilities"],
         ["Jobs", "/jobs"],
         ["Integrations", "/integrations"],
+        ["Voice", "/voice"],
         ["Pricing", "/pricing"],
         ["Security", "/security"],
+        ["Download", "/download"],
         ["Try the demo", "/demo"],
       ],
     },
     {
-      title: "HeyGofer",
+      title: "Resources",
       links: [
-        ["About", "/about"],
-        ["Contact", "/contact"],
-        ["Get your gofer", APP_URL],
-        ["Sign in", APP_URL],
+        ["Docs", "/docs"],
+        ["Self-host", "/self-host"],
+        ["Blog", "/blog"],
+        ["Changelog", "/changelog"],
+        ["GitHub", SITE.github],
       ],
     },
     {
       title: "Compare",
+      links: [...COMPETITORS.map((competitor) => [`vs ${competitor.name}`, vsPath(competitor.slug)] as const), ["All comparisons", "/compare"] as const],
+    },
+    {
+      title: "Company",
       links: [
-        ["All comparisons", "/compare"],
-        ["Grok Bot vs HeyGofer", "/vs/grok-bot"],
-        ["Grok Bot alternatives", "/alternatives/grok-bot"],
-        ["Rakazo vs HeyGofer", "/vs/rakazo"],
+        ["About", "/about"],
+        ["Contact", "/contact"],
+        ["Sign in", APP_URL],
       ],
     },
     {
@@ -61,6 +67,7 @@ export function Footer() {
         ["Privacy", "/privacy"],
         ["Terms", "/terms"],
         ["Refunds", "/refunds"],
+        ["Subprocessors", "/subprocessors"],
       ],
     },
   ];
@@ -68,8 +75,8 @@ export function Footer() {
   return (
     <footer className="overflow-hidden px-4 pt-8 sm:px-8">
       <div className="mx-auto max-w-6xl">
-        <div className="grid grid-cols-2 gap-x-6 gap-y-8 border-t border-ink/10 pt-10 sm:grid-cols-4 lg:grid-cols-[minmax(0,1fr)_auto_auto_auto_auto] lg:gap-16">
-          <div className="col-span-2 max-w-xs sm:col-span-4 lg:col-span-1">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-8 border-t border-ink/10 pt-10 sm:grid-cols-3 lg:grid-cols-[minmax(0,1fr)_auto_auto_auto_auto_auto] lg:gap-12">
+          <div className="col-span-2 max-w-xs sm:col-span-3 lg:col-span-1">
             <a href="/" aria-label="HeyGofer home" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg text-ink focus-visible:outline-[3px] focus-visible:outline-ink">
               <Wordmark mark={30} className="text-2xl" />
             </a>

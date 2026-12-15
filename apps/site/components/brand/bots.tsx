@@ -54,5 +54,12 @@ export function Face({
 }
 
 export function GoferMark({ size, className }: { size: number; className?: string }) {
-  return <Face bot={BOTS.gofer} size={size} className={className} />;
+  return (
+    <svg viewBox="0 0 100 100" width={size} height={size} aria-hidden="true" className={className}>
+      <rect width="100" height="100" rx="23" fill="#00ba69" />
+      <path d="M50 16C67 16 80 20.5 80 32C80 55 71.5 74 54 80.5L35 90L38.5 78.5C26 71.5 20 54 20 32C20 20.5 33 16 50 16Z" fill="#fafaf7" />
+      <rect x="44" y="34" width="8.5" height="20" rx="4.25" fill="#1b1b18" />
+      <rect x="60" y="34" width="8.5" height="20" rx="4.25" fill="#1b1b18" />
+    </svg>
+  );
 }

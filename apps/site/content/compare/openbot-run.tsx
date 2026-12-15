@@ -31,7 +31,7 @@ export const VS: VsContent = {
   table: [
     { label: "Best for", left: "Developers running many coding agents", right: "Errands you hand off from your chat apps" },
     { label: "Approvals", left: "Agents act with full access, no per-action confirmations", right: "Three approval modes, asked before actions you choose", winner: "right" },
-    { label: "Code", left: "Source available, PolyForm Noncommercial", right: "Open source", winner: "right" },
+    { label: "Code", left: "Source available, PolyForm Noncommercial", right: "Open source, AGPL-3.0", winner: "right" },
     { label: "Work use", left: "Needs a license, from €10 a month", right: "No separate license", winner: "right" },
     {
       label: "Chat apps",

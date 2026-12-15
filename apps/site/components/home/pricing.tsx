@@ -23,7 +23,12 @@ export function Pricing() {
           Try it free for {PLAN.trialDays} days. Cancel any time, and your gofer&rsquo;s history stays yours.{" "}
           <a href="/pricing" className="font-medium text-ink underline decoration-1 underline-offset-[0.2em] hover:decoration-2 focus-visible:outline-[3px] focus-visible:outline-ink">
             Pricing details
+          </a>{" "}
+          or{" "}
+          <a href="/self-host" className="font-medium text-ink underline decoration-1 underline-offset-[0.2em] hover:decoration-2 focus-visible:outline-[3px] focus-visible:outline-ink">
+            run it yourself, free
           </a>
+          .
         </p>
         <PlanCards className="mt-12" />
       </div>

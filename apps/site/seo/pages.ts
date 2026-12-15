@@ -1,4 +1,6 @@
+import { POSTS, postSeo } from "@/content/blog";
 import { altSeo, COMPETITORS, vsSeo } from "@/content/compare/registry";
+import { DOCS, docSeo } from "@/content/docs";
 import { INTEGRATIONS, integrationSeo } from "@/content/integrations";
 import { JOBS, jobSeo } from "@/content/jobs";
 
@@ -56,6 +58,52 @@ export const PAGES = {
     description:
       "HeyGofer compared with Grok Bot, Rakazo, Dusk Bot, MausBot and both OpenBots, from public sources, with where each one is the better choice.",
   },
+  selfHost: {
+    path: "/self-host",
+    name: "Self-host",
+    title: "Self-host HeyGofer: open source AI assistant",
+    description:
+      "Run HeyGofer on your own server with one command, or deploy it to Railway. Open source under the AGPL, with your data and keys on your side.",
+  },
+  download: {
+    path: "/download",
+    name: "Download",
+    title: "Get HeyGofer for web, phone and desktop",
+    description:
+      "Use HeyGofer in your browser, add it to your phone's home screen, text it from your chat apps, or build the desktop app for your own computer.",
+  },
+  voice: {
+    path: "/voice",
+    name: "Voice",
+    title: "Voice: call your AI helper and hear it talk",
+    description:
+      "Call your gofer, send it voice notes and have replies read aloud, with voices from OpenAI, ElevenLabs, Deepgram, Cartesia and more.",
+  },
+  docs: {
+    path: "/docs",
+    name: "Docs",
+    title: "HeyGofer docs",
+    description:
+      "How HeyGofer works: approvals, connected apps, chat apps, the computer, memory, skills, routines and running HeyGofer on your own server.",
+  },
+  blog: {
+    path: "/blog",
+    name: "Blog",
+    title: "The HeyGofer blog",
+    description: "Posts on how HeyGofer works, how to self-host an AI assistant, and what we are building next, from the people who make it.",
+  },
+  changelog: {
+    path: "/changelog",
+    name: "Changelog",
+    title: "Changelog: what's new in HeyGofer",
+    description: "Every change to HeyGofer, newest first: new features, fixes and improvements to your gofers, the app and self-hosting.",
+  },
+  subprocessors: {
+    path: "/subprocessors",
+    name: "Subprocessors",
+    title: "Subprocessors",
+    description: "The companies that help run the hosted HeyGofer service, what data each one receives, and when they receive it.",
+  },
   about: {
     path: "/about",
     name: "About",
@@ -102,6 +150,8 @@ export const allPages = (): PageSeo[] => [
   ...INTEGRATIONS.map(integrationSeo),
   ...COMPETITORS.map(vsSeo),
   ...COMPETITORS.map(altSeo),
+  ...DOCS.map(docSeo),
+  ...POSTS.map(postSeo),
 ];
 
 export const indexedPages = (): PageSeo[] => allPages().filter((page) => page.indexed !== false);

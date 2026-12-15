@@ -243,6 +243,53 @@ body::before {
   outline-offset: 2px;
 }
 
+.prose code {
+  border-radius: 6px;
+  background: var(--color-paper-deep);
+  padding: 0.1em 0.35em;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 0.88em;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+.prose pre {
+  overflow-x: auto;
+  border-radius: 16px;
+  background: var(--color-ink);
+  padding: 1em 1.2em;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.prose pre code {
+  background: none;
+  padding: 0;
+  color: var(--color-paper);
+  overflow-wrap: normal;
+}
+
+.prose table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.prose th,
+.prose td {
+  border-bottom: 1px solid rgb(27 27 24 / 0.1);
+  padding: 0.5em 0.9em 0.5em 0;
+  min-width: 9rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.prose th {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
 html {
   scroll-padding-top: 5.5rem;
 }

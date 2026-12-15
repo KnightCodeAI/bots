@@ -142,6 +142,15 @@ export default function PricingPage() {
         </p>
       </Section>
 
+      <Section id="self-host" title="Or run it yourself, free." lede="HeyGofer is open source under the AGPL. On your own server you pay only for the server, your AI provider and, if you use them, cloud computers.">
+        <a
+          href="/self-host"
+          className="inline-flex min-h-12 items-center rounded-full bg-ink px-6 text-[16px] font-semibold text-paper focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink"
+        >
+          How to self-host
+        </a>
+      </Section>
+
       <FaqSection id="questions" title="Pricing, answered." lede="What you pay for, what you don't, and what happens if you stop." items={QUESTIONS} bot={BOTS.analyst} />
 
       <CallToAction title={`Try it free for ${PLAN.trialDays} days.`} body="Text your gofer an errand today. If it isn't for you, cancel before the trial ends and pay nothing." />

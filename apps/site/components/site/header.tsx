@@ -2,21 +2,24 @@
 
 import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
+import { ConnectorLogo } from "@/components/brand/connector-logo";
 import { Icon } from "@/components/brand/icons";
 import { Wordmark } from "@/components/brand/wordmark";
-import { APP_URL } from "@/lib/site";
+import { APP_URL, SITE } from "@/lib/site";
 
 const LINKS = [
-  ["Features", "/#capabilities"],
   ["Jobs", "/jobs"],
   ["Integrations", "/integrations"],
   ["Pricing", "/pricing"],
   ["Security", "/security"],
+  ["Docs", "/docs"],
 ] as const;
 
 const MORE = [
+  ["Self-host", "/self-host"],
+  ["Blog", "/blog"],
+  ["Changelog", "/changelog"],
   ["About", "/about"],
-  ["Contact", "/contact"],
 ] as const;
 
 const onScroll = (notify: () => void) => {
@@ -65,6 +68,14 @@ export function Header() {
         </nav>
 
         <div className="flex items-center gap-1 sm:gap-3">
+          <a
+            href={SITE.github}
+            aria-label="HeyGofer on GitHub, open source"
+            className={`hidden min-h-11 items-center gap-2 rounded-full px-3 text-[15px] font-medium whitespace-nowrap text-ink-soft hover:text-ink md:inline-flex ${focusRing}`}
+          >
+            <ConnectorLogo id="github" className="size-5" />
+            Open source
+          </a>
           <a
             href={APP_URL}
             className={`hidden min-h-11 items-center rounded-full px-3 text-[15px] font-medium whitespace-nowrap text-ink-soft hover:text-ink sm:inline-flex ${focusRing}`}
@@ -119,6 +130,12 @@ export function Header() {
                 </a>
               </li>
             ))}
+            <li>
+              <a href={SITE.github} onClick={closeMenu} className={`flex min-h-12 items-center gap-2.5 rounded-2xl px-3 text-[17px] font-medium hover:bg-paper-deep ${focusRing}`}>
+                <ConnectorLogo id="github" className="size-5" />
+                Open source on GitHub
+              </a>
+            </li>
             <li className="mt-2 border-t border-ink/8 pt-2">
               <a href={APP_URL} className={`flex min-h-12 items-center rounded-2xl px-3 text-[17px] font-medium hover:bg-paper-deep ${focusRing}`}>
                 Sign in

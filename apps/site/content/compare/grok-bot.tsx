@@ -37,7 +37,7 @@ export const VS: VsContent = {
   ),
   table: [
     { label: "Best for", left: "Companies on X's plans that need meetings and admin", right: "One person who wants their own helper in their chat apps" },
-    { label: "Source code", left: "Not published", right: "Open source", winner: "right" },
+    { label: "Source code", left: "Not published", right: "Open source, AGPL-3.0", winner: "right" },
     { label: "Host it yourself", left: "No. It runs only on xAI's computers, in the US", right: "Yes, with Docker on your own server", winner: "right" },
     {
       label: "AI model",

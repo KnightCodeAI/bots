@@ -31,7 +31,7 @@ export const VS: VsContent = {
   ),
   table: [
     { label: "Best for", left: "Companies running their own agents", right: "One person who wants a helper in their chat apps" },
-    { label: "Code", left: "MIT app; CopilotKit Intelligence licensed separately", right: "Open source", winner: "right" },
+    { label: "Code", left: "MIT app; CopilotKit Intelligence licensed separately", right: "Open source, AGPL-3.0", winner: "right" },
     { label: "Self-hosting", left: "Your laptop, or Kubernetes with Helm on AWS, Azure or Google Cloud", right: "One script with Docker Compose on one server", winner: "tie" },
     {
       label: "Where you talk to it",

@@ -17,7 +17,7 @@ export default function IntegrationsPage() {
   return (
     <ContentPage
       heading="Works with the apps you already use."
-      lede="Connect an app once, then choose which gofers may use it and what they may do there. Here are the ones our ready-made gofers start with, and you can add your own."
+      lede="Connect an app once, then choose which gofers may use it and what they may do there. These are ready to connect, and you can add your own."
     >
       <nav aria-label="App categories">
         <ul className="flex flex-wrap gap-2">

@@ -8,6 +8,8 @@ import { fullTitle, pageMetadata } from "@/seo/metadata";
 import { COMPARISONS } from "@/content/compare/content";
 import { LISTINGS } from "@/content/compare/listings";
 import { compareParams, COMPETITORS } from "@/content/compare/registry";
+import { POSTS, postParams } from "@/content/blog";
+import { DOCS, docParams, docSource } from "@/content/docs";
 import { INTEGRATIONS, integrationParams } from "@/content/integrations";
 import { JOBS, jobParams } from "@/content/jobs";
 import { allPages, indexedPages, type PageSeo, PAGES } from "@/seo/pages";
@@ -83,6 +85,24 @@ describe("page metadata", () => {
     expect(compareParams().map((params) => params.slug)).toEqual(COMPETITORS.map((competitor) => competitor.slug));
     expect(Object.keys(COMPARISONS).sort()).toEqual(COMPETITORS.map((competitor) => competitor.slug).sort());
     expect(Object.keys(LISTINGS).sort()).toEqual(COMPETITORS.map((competitor) => competitor.slug).sort());
+  });
+
+  test("every help page has a docs page titled by its heading, and the docs route builds exactly those", () => {
+    const helpDir = join(import.meta.dirname, "..", "..", "..", "docs", "help");
+    const help = readdirSync(helpDir).map((file) => `docs/help/${file}`);
+    expect(DOCS.map((doc) => doc.source).filter((source) => source.startsWith("docs/help/")).sort()).toEqual(help.sort());
+    for (const doc of DOCS) expect(docSource(doc).split("\n")[0], doc.source).toBe(`# ${doc.title}`);
+    const source = readFileSync(join(appDir, "(marketing)", "docs", "[slug]", "page.tsx"), "utf8");
+    expect(source).toMatch(/export const generateStaticParams = docParams;/);
+    expect(docParams().map((params) => params.slug)).toEqual(DOCS.map((doc) => doc.slug));
+    expect(pages.filter((page) => page.path.startsWith("/docs/"))).toHaveLength(DOCS.length);
+  });
+
+  test("every blog post has its own page, and the blog route builds exactly those", () => {
+    const source = readFileSync(join(appDir, "(marketing)", "blog", "[slug]", "page.tsx"), "utf8");
+    expect(source).toMatch(/export const generateStaticParams = postParams;/);
+    expect(postParams().map((params) => params.slug)).toEqual(POSTS.map((post) => post.slug));
+    expect(pages.filter((page) => page.path.startsWith("/blog/"))).toHaveLength(POSTS.length);
   });
 
   test("every app a ready-made gofer uses has an integration page", () => {
