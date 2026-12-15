@@ -71,7 +71,7 @@ export const PAGES = {
     name: "Download",
     title: "Get HeyGofer for web, phone and desktop",
     description:
-      "Use HeyGofer in your browser, add it to your phone's home screen, text it from your chat apps, or build the desktop app for your own computer.",
+      "Use HeyGofer in your browser, add it to your phone's home screen, text it from your chat apps, or install the desktop app on Windows, macOS or Linux.",
   },
   voice: {
     path: "/voice",

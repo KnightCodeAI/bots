@@ -1,5 +1,5 @@
 import { BOTS } from "@/components/brand/crew";
-import { CodeBlock, Section, ToneCard } from "@/components/content/blocks";
+import { Section, ToneCard } from "@/components/content/blocks";
 import { ContentPage } from "@/components/content/content-page";
 import { APP_URL, SITE } from "@/lib/site";
 import { pageMetadata } from "@/seo/metadata";
@@ -7,9 +7,13 @@ import { PAGES } from "@/seo/pages";
 
 export const metadata = pageMetadata(PAGES.download);
 
-const BUILD = `git clone --recurse-submodules ${SITE.github}.git heygofer
-cd heygofer && bun install && bun run hydrate:model-data
-cd apps/desktop && bun run build && bun run start`;
+const RELEASES = `${SITE.github}/releases/latest`;
+
+const INSTALLERS = [
+  ["Windows", "Setup.exe for 64-bit Windows"],
+  ["macOS", "Apple silicon and Intel"],
+  ["Linux", ".deb package or zip, x64"],
+] as const;
 
 const link = "font-medium text-ink underline decoration-1 underline-offset-[0.2em] hover:decoration-2 focus-visible:outline-[3px] focus-visible:outline-ink";
 
@@ -40,14 +44,28 @@ export default function DownloadPage() {
         title="The desktop app."
         lede="The desktop app is for when you want your gofer to work on your own computer: run commands there, see and use your screen on Windows, macOS or Linux, and reach AI models running on your machine. It asks before its first command and first look at the screen in each session."
       >
-        <p className="mb-6 max-w-2xl text-[17px] leading-relaxed text-ink-soft">
-          There is no signed installer yet. Until there is, build it from the{" "}
-          <a href={SITE.github} className={link}>
-            open source repository
-          </a>{" "}
-          with Git and Bun:
+        <ul className="grid gap-4 sm:grid-cols-3">
+          {INSTALLERS.map(([system, file]) => (
+            <li key={system}>
+              <a
+                href={RELEASES}
+                className="flex h-full flex-col rounded-[24px] bg-white p-6 shadow-[0_0_0_1px_rgb(27_27_24/0.06)] transition-shadow hover:shadow-[0_0_0_1px_rgb(27_27_24/0.16)] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink"
+              >
+                <span className="text-lg font-semibold text-ink">{system}</span>
+                <span className="mt-1 text-[15px] text-ink-soft">{file}</span>
+                <span className="mt-4 text-[15px] font-semibold text-ink">Download &rarr;</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-6 max-w-2xl text-[16px] leading-relaxed text-ink-soft">
+          The installers are not signed yet. On Windows, SmartScreen warns the first time: choose More info, then Run anyway. On
+          a Mac, right-click the app and choose Open. Each release lists its files&rsquo; checksums, and you can also{" "}
+          <a href={`${SITE.github}/tree/main/apps/desktop`} className={link}>
+            build it from the source
+          </a>
+          .
         </p>
-        <CodeBlock label="On your computer">{BUILD}</CodeBlock>
       </Section>
     </ContentPage>
   );
