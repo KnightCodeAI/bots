@@ -15,15 +15,20 @@ import {
 	shell,
 } from "electron";
 import { HOST_CHANNEL } from "../shared/host-protocol.ts";
-import { BOTS_ORIGIN, DesktopBots, isBotsSignInLink } from "./desktop-bots.ts";
+import { DesktopBots, isBotsSignInLink } from "./desktop-bots.ts";
 import { handleHost } from "./host.ts";
 import { electronScreen } from "./screen/electron.ts";
+import { askForServer } from "./server-window.ts";
+import { HOSTED_ORIGIN, saveServer, serverOrigin } from "./server.ts";
 import { squirrelEvent } from "./squirrel.ts";
+
+if (process.env.BOTS_DESKTOP_USER_DATA) app.setPath("userData", resolve(process.env.BOTS_DESKTOP_USER_DATA));
 
 const ORIGIN = "app://desktop";
 const LINK_SCHEME = "heygofer";
 const RENDERER_DIR = resolve(__dirname, "renderer");
 const DEV_URL = process.env.BOTS_DESKTOP_DEV_URL;
+const BOTS_ORIGIN = serverOrigin(process.env, app.getPath("userData"));
 const SOCKETS = BOTS_ORIGIN.replace(/^http/, "ws");
 const CSP = [
 	"default-src 'self'",
@@ -40,8 +45,6 @@ protocol.registerSchemesAsPrivileged([
 	{ scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
 ]);
 
-if (process.env.BOTS_DESKTOP_USER_DATA) app.setPath("userData", resolve(process.env.BOTS_DESKTOP_USER_DATA));
-
 const installing = squirrelEvent(LINK_SCHEME);
 if (!installing && !app.requestSingleInstanceLock()) app.quit();
 
@@ -57,10 +60,14 @@ let window: BrowserWindow | undefined;
 const bots = new DesktopBots({
 	dir: app.getPath("userData"),
 	keychain: safeStorage,
+	origin: BOTS_ORIGIN,
 	openExternal: (url) => shell.openExternal(url),
 	showCode: (code) => {
 		clipboard.writeText(code);
-		void dialog.showMessageBox({ message: `Enter this code in your browser: ${code}`, detail: "It is on your clipboard." });
+		void dialog.showMessageBox({
+			message: `Enter this code in your browser: ${code}`,
+			detail: "It is on your clipboard.",
+		});
 	},
 });
 
@@ -176,6 +183,15 @@ function createWindow(): void {
 	void window.loadURL(DEV_URL ?? `${ORIGIN}/`);
 }
 
+async function changeServer(): Promise<void> {
+	const chosen = await askForServer(window, BOTS_ORIGIN, HOSTED_ORIGIN);
+	if (!chosen || chosen === BOTS_ORIGIN) return;
+	bots.signOut();
+	saveServer(app.getPath("userData"), chosen);
+	app.relaunch();
+	app.exit(0);
+}
+
 function buildMenu(): void {
 	const template: MenuItemConstructorOptions[] = [
 		...(process.platform === "darwin" ? [{ role: "appMenu" as const }] : []),
@@ -197,6 +213,13 @@ function buildMenu(): void {
 		{
 			label: "Account",
 			submenu: [
+				{ label: `Server: ${new URL(BOTS_ORIGIN).host}`, enabled: false },
+				{
+					label: "Change server…",
+					enabled: !process.env.HEYGOFER_ORIGIN,
+					click: () => void changeServer(),
+				},
+				{ type: "separator" },
 				{
 					label: "Sign out",
 					click: () => {

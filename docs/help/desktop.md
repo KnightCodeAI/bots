@@ -17,3 +17,5 @@ release at github.com/KnightCodeAI/heygofer/releases.
 - Home connection routing sends a bot computer's web traffic out through your
   own connection, through the app or a Tailscale exit node.
 - Subscription sign-ins that open only on your own computer.
+- A server of your own: Account > Change server… takes its address, then the
+  app restarts on it and you sign in there.
