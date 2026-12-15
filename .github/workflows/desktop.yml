@@ -1,11 +1,13 @@
 # The desktop app's installers, unsigned until there are signing certificates: built for each platform when a release
 # is published (docs/DEPLOYING.md, Releasing), each started once to prove it opens its window, then attached to the
-# release. Run by hand (no release) to only build and test them.
+# release. A pull request that changes the app, or a run by hand, only builds and tests them.
 name: desktop
 
 on:
   release:
     types: [published]
+  pull_request:
+    paths: [apps/desktop/**, .github/workflows/desktop.yml, bun.lock]
   workflow_dispatch:
 
 concurrency:
