@@ -30,7 +30,7 @@ const config: ForgeConfig = {
 		asar: true,
 		name: "HeyGofer",
 		executableName: "heygofer",
-		appBundleId: "dev.knightcode.bots",
+		appBundleId: "app.heygofer.desktop",
 		win32metadata: { CompanyName: "KnightCode", ProductName: "HeyGofer" },
 		icon,
 		ignore: (path: string) => path !== "" && path !== "/package.json" && !/^\/dist(\/|$)/.test(path),
