@@ -101,10 +101,11 @@ Or on Railway: [![Deploy on Railway](https://railway.com/button.svg)](https://ra
 
 ## Desktop app
 
-Download it for Windows, macOS or Linux from the [latest release](https://github.com/KnightCodeAI/heygofer/releases/latest).
-It adds local models, subscription sign-ins, and bots that work on your own computer and screen. The installers are not
-signed yet: on Windows choose "More info", then "Run anyway"; on macOS right-click the app and choose Open.
-[`apps/desktop/README.md`](./apps/desktop/README.md) says how to point it at your own server.
+Download it for Windows, macOS or Linux from the
+[latest release](https://github.com/KnightCodeAI/heygofer/releases/latest). It adds local models, subscription
+sign-ins, and bots that work on your own computer and screen. The installers are not signed yet: on Windows choose
+"More info", then "Run anyway"; on macOS right-click the app and choose Open. To use your own server, choose Account,
+Change server… in the app.
 
 ## Develop
 

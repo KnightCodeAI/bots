@@ -48,11 +48,15 @@ starts each (but macOS x64) on the in-memory backend until its window loads, and
 `SHA256SUMS`. `apps/desktop/package.json`'s version must match the release tag.
 
 They are unsigned: Windows SmartScreen warns on first run ("More info", then "Run anyway"), and macOS opens the app
-only after right-click, Open (or `xattr -dr com.apple.quarantine "HeyGofer.app"`). A self-hosted server is
-reached by starting the app with `HEYGOFER_ORIGIN=https://bots.example.com`; that server's `DESKTOP_ORIGIN`
-stays `app://desktop`.
+only after right-click, Open (or `xattr -dr com.apple.quarantine "HeyGofer.app"`).
+
+## Server
+
+The app talks to `https://bots.knightcode.dev` until Account, Change server… names another: an `https://` address
+(or `http://localhost`) where `/healthz` answers. It signs out, saves the address in the profile folder (`server`)
+and restarts on it; "Use bots.knightcode.dev" goes back. `HEYGOFER_ORIGIN` overrides the saved choice and turns the
+menu item off. The server's `DESKTOP_ORIGIN` stays `app://desktop`.
 
 ## Not done yet
 
-Code signing (a Windows certificate, an Apple Developer ID and notarization), automatic updates, and choosing a server
-in the app.
+Code signing (a Windows certificate, an Apple Developer ID and notarization) and automatic updates.

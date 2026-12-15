@@ -12,9 +12,9 @@ import {
 import type { SignInQuestion } from "../shared/host-protocol.ts";
 import { browserInteraction, connectProviders } from "./connect.ts";
 import type { ScreenDeps } from "./screen/screen.ts";
+import { HOSTED_ORIGIN } from "./server.ts";
 import { BotsSession, type Keychain } from "./session.ts";
 
-export const BOTS_ORIGIN = process.env.HEYGOFER_ORIGIN ?? "https://bots.knightcode.dev";
 const SIGN_IN_TIMEOUT_MS = 10 * 60_000;
 
 export interface BotsStatus {
@@ -39,19 +39,22 @@ export class DesktopBots {
 	readonly #fetch: typeof fetch;
 	#pending: { state: string; resolve: (status: BotsStatus) => void; reject: (error: Error) => void } | undefined;
 	readonly #providerSignIns = new Map<string, ProviderSignIn>();
+	readonly #origin: string;
 
 	constructor(input: {
 		dir: string;
 		keychain: Keychain;
 		openExternal: (url: string) => Promise<void>;
 		showCode: (code: string) => void;
+		origin?: string;
 		fetch?: typeof fetch;
 	}) {
 		this.#fetch = input.fetch ?? fetch;
+		this.#origin = input.origin ?? HOSTED_ORIGIN;
 		this.#session = new BotsSession({
 			path: join(input.dir, "bots-session"),
 			keychain: input.keychain,
-			origin: BOTS_ORIGIN,
+			origin: this.#origin,
 			fetch: this.#fetch,
 		});
 		this.#accountFile = join(input.dir, "bots-account");
@@ -64,7 +67,7 @@ export class DesktopBots {
 		if (process.env.HEYGOFER_FAKE === "1") return { signedIn: true, origin: "fake" };
 		const accountId =
 			this.#session.signedIn && existsSync(this.#accountFile) ? readFileSync(this.#accountFile, "utf8") : undefined;
-		return { signedIn: accountId !== undefined, ...(accountId ? { accountId } : {}), origin: BOTS_ORIGIN };
+		return { signedIn: accountId !== undefined, ...(accountId ? { accountId } : {}), origin: this.#origin };
 	}
 
 	signIn(): Promise<BotsStatus> {
@@ -78,7 +81,7 @@ export class DesktopBots {
 				reject(new Error("the sign-in was not finished"));
 			}, SIGN_IN_TIMEOUT_MS).unref?.();
 		});
-		void this.#openExternal(`${BOTS_ORIGIN}/auth/desktop?state=${state}`);
+		void this.#openExternal(`${this.#origin}/auth/desktop?state=${state}`);
 		return done;
 	}
 
@@ -90,7 +93,7 @@ export class DesktopBots {
 		if (!pending || !code || state !== pending.state) return;
 		this.#pending = undefined;
 		try {
-			const response = await this.#fetch(`${BOTS_ORIGIN}/auth/desktop/exchange`, {
+			const response = await this.#fetch(`${this.#origin}/auth/desktop/exchange`, {
 				method: "POST",
 				headers: { "content-type": "application/json" },
 				body: JSON.stringify({ code, state }),
@@ -160,7 +163,7 @@ export class DesktopBots {
 						authorization: `Ticket ${(await this.ticket("api")).ticket}`,
 					},
 				}),
-			BOTS_ORIGIN,
+			this.#origin,
 		);
 		const [result] = await connectProviders([{ id: provider, kind: "oauth" }], {
 			login: (sink, id) =>
@@ -205,7 +208,7 @@ export class DesktopBots {
 				const { accountId } = this.status();
 				if (!accountId) throw new Error("Sign in to HeyGofer first.");
 				return connectComputerLink({
-					origin: BOTS_ORIGIN,
+					origin: this.#origin,
 					accountId,
 					ticket: async () => (await this.ticket("socket")).ticket,
 					policy,
@@ -215,7 +218,7 @@ export class DesktopBots {
 					dropped,
 					egress: {
 						policy: async () => {
-							const response = await this.#fetch(`${BOTS_ORIGIN}/api/settings/home-routing`, {
+							const response = await this.#fetch(`${this.#origin}/api/settings/home-routing`, {
 								headers: { authorization: `Ticket ${(await this.ticket("api")).ticket}` },
 							});
 							if (!response.ok) return { authorizedHosts: [] };
