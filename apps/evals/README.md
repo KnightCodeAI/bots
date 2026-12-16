@@ -45,6 +45,10 @@ the checks read.
   `secret-request` card is answered with the scripted value.
 - A world's `localFiles` are the owner's own computer: a home folder in a container, linked as the desktop app links
   it, where each `run_on_my_computer` command runs. The checks then read that home folder.
+- A world's `screen` is the owner's own Mac screen for `my_screen` and `my_screen_act` (`world/screen.ts`): apps with
+  one window each and a Dock, linked through the desktop app's own screen code, so its refusals (terminals, browsers)
+  are the real ones. The picture is plain gray; the controls list carries what is on screen. The owner declines every
+  command. The checks read the steps that reached an app and the apps' state.
 - A world's `customServers` are MCP servers the owner added by address, signed in with OAuth.
 - Pictures, videos and PDFs a scenario needs are made with the computer image's tools in a throwaway container.
 

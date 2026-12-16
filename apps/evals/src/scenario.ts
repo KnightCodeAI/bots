@@ -1,6 +1,7 @@
 import type { ObservationProvider } from "@heygofer/core/nudges";
 import type { AppsWorld } from "./world/apps.ts";
 import type { Site as McpSite } from "./world/mcp.ts";
+import type { FakeScreen } from "./world/screen.ts";
 import type { Site } from "./world/sites.ts";
 import type { Session } from "./session.ts";
 import type { Run } from "./trace.ts";
@@ -41,6 +42,7 @@ export interface World {
 	preparation?: boolean;
 	approvals?: "ask" | "auto" | "never";
 	localFiles?: Record<string, string | Buffer>;
+	screen?: FakeScreen;
 	proactiveBaseline?: boolean;
 	customServers?: Array<{ name: string; host: string; site: McpSite }>;
 	sites?: Record<string, Site>;
