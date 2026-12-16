@@ -307,3 +307,51 @@ html {
   background-image: radial-gradient(rgb(27 27 24 / 0.13) 1px, transparent 1.4px);
   background-size: 22px 22px;
 }
+
+.app-list > li > * {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 12px;
+  border-radius: 12px;
+  padding: 6px 10px;
+  font-size: 15px;
+  color: var(--color-ink-soft);
+}
+
+.app-list a {
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+.app-list a:hover {
+  background: #fff;
+}
+
+.app-list a:focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 1px;
+}
+
+.app-list > li > * > span:first-child {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(27 27 24 / 0.08);
+}
+
+.app-list > li > * > span:first-child > * {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+
+.app-list > li > * > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
