@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { chartPng, cmapRanges, replyWithCharts, textWidth } from "../src/channels/charts.ts";
 import { slack } from "../src/providers/messaging/slack/index.ts";
+import { shaperFor } from "../src/channels/shaped-text.ts";
 
 const bar = {
 	kind: "bar" as const,
@@ -54,6 +55,19 @@ it("draws a chart in every script a bundled font shapes, with real glyphs rather
 	expect(Buffer.from(vowel!).equals(Buffer.from((await chartPng({ ...bar, title: "सर" }))!))).toBe(false);
 	expect(await chartPng({ ...bar, title: "মাসিক বিক্রি" })).toBeUndefined();
 	expect(await chartPng({ ...bar, title: "売上 매출" })).toBeUndefined();
+});
+
+it("shapes Devanagari after Latin text as Devanagari, with conjuncts narrower than their parts", async () => {
+	const devanagari = createRequire(import.meta.url).resolve(
+		"@expo-google-fonts/noto-sans-devanagari/400Regular/NotoSansDevanagari_400Regular.ttf",
+	);
+	const shaper = await shaperFor(devanagari);
+	expect(shaper.width("क्ष", 16)).toBeLessThan(shaper.width("क", 16) + shaper.width("्", 16) + shaper.width("ष", 16));
+	expect(shaper.width("Q1 बिक्री", 16)).toBeCloseTo(shaper.width("Q1 ", 16) + shaper.width("बिक्री", 16), 3);
+	const mixed = shaper.outline('<text x="0" y="20" font-size="16">Q1 बिक्री</text>');
+	const alone = shaper.outline('<text x="0" y="20" font-size="16">बिक्री</text>');
+	const paths = (svg: string) => [...svg.matchAll(/ d="([^"]*)"/g)].map((match) => match[1]);
+	expect(paths(mixed).slice(-paths(alone).length)).toEqual(paths(alone));
 });
 
 it("reads which characters a whole font holds from its cmap", async () => {

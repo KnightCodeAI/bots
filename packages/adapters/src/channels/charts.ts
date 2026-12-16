@@ -118,7 +118,11 @@ interface ChartFont {
 
 function shaper(file: string): Promise<Shaper> {
 	let made = shapers.get(file);
-	if (!made) shapers.set(file, (made = shaperFor(file)));
+	if (!made) {
+		made = shaperFor(file);
+		shapers.set(file, made);
+		made.catch(() => shapers.delete(file));
+	}
 	return made;
 }
 
@@ -164,7 +168,7 @@ export async function chartPng(spec: ChartSpec): Promise<Uint8Array | undefined>
 	if (!font) return undefined;
 	const svg = chartSvg(spec, measurer(font), font.defaultFontFamily);
 	const resvg = new Resvg(font.shaper ? font.shaper.outline(svg) : svg, {
-		font,
+		font: font.shaper ? { ...font, fontBuffers: [] } : font,
 		fitTo: { mode: "zoom", value: 2 },
 	});
 	try {
