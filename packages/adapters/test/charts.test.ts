@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { chartPng, cmapRanges, replyWithCharts, textWidth } from "../src/channels/charts.ts";
 import { slack } from "../src/providers/messaging/slack/index.ts";
+import { shaperFor } from "../src/channels/shaped-text.ts";
 
 const bar = {
 	kind: "bar" as const,
@@ -36,6 +37,7 @@ it("draws a chart in every script a bundled font shapes, with real glyphs rather
 		["Japanese", "月別売上", "ひらがな"],
 		["Korean", "월별 매출", "분기 매출"],
 		["Arabic", "المبيعات حسب المنطقة", "الإيرادات حسب الفرع"],
+		["Devanagari", "महीने के अनुसार बिक्री", "नमस्ते मार्च"],
 	];
 	for (const [script, one, two] of scripts) {
 		const spec = (title: string) => ({
@@ -49,8 +51,28 @@ it("draws a chart in every script a bundled font shapes, with real glyphs rather
 		expect(first, script).toBeDefined();
 		expect(Buffer.from(first!).equals(Buffer.from(second!)), script).toBe(false);
 	}
-	expect(await chartPng({ ...bar, title: "महीने के अनुसार बिक्री" })).toBeUndefined();
+	const vowel = await chartPng({ ...bar, title: "सार" });
+	expect(Buffer.from(vowel!).equals(Buffer.from((await chartPng({ ...bar, title: "सर" }))!))).toBe(false);
+	expect(await chartPng({ ...bar, title: "মাসিক বিক্রি" })).toBeUndefined();
 	expect(await chartPng({ ...bar, title: "売上 매출" })).toBeUndefined();
+});
+
+it("shapes Devanagari after Latin text as Devanagari, with conjuncts narrower than their parts", async () => {
+	const devanagari = createRequire(import.meta.url).resolve(
+		"@expo-google-fonts/noto-sans-devanagari/400Regular/NotoSansDevanagari_400Regular.ttf",
+	);
+	const shaper = await shaperFor(devanagari);
+	expect(shaper.width("क्ष", 16)).toBeLessThan(shaper.width("क", 16) + shaper.width("्", 16) + shaper.width("ष", 16));
+	const joined = "\u0915\u094D\u200D\u0937";
+	expect(shaper.width(joined, 16)).not.toBeCloseTo(
+		shaper.width("\u0915\u094D", 16) + shaper.width("\u200D", 16) + shaper.width("\u0937", 16),
+		1,
+	);
+	expect(shaper.width("Q1 बिक्री", 16)).toBeCloseTo(shaper.width("Q1 ", 16) + shaper.width("बिक्री", 16), 3);
+	const mixed = shaper.outline('<text x="0" y="20" font-size="16">Q1 बिक्री</text>');
+	const alone = shaper.outline('<text x="0" y="20" font-size="16">बिक्री</text>');
+	const paths = (svg: string) => [...svg.matchAll(/ d="([^"]*)"/g)].map((match) => match[1]);
+	expect(paths(mixed).slice(-paths(alone).length)).toEqual(paths(alone));
 });
 
 it("reads which characters a whole font holds from its cmap", async () => {
@@ -72,9 +94,9 @@ it("measures a label in the bundled font, wide letters wider than narrow ones", 
 });
 
 it("turns a reply's charts into pictures, and into text when they cannot be drawn", async () => {
-	const hindi = { ...bar, title: "बिक्री" };
-	const reply = await replyWithCharts(`Here:\n\n${block(bar)}\n\nAnd:\n\n${block(hindi)}`);
-	expect(reply.text).toBe("Here:\n\n[Chart: Sales]\n\nAnd:\n\nबिक्री\nJan: 3\nFeb: 5");
+	const bengali = { ...bar, title: "বিক্রি" };
+	const reply = await replyWithCharts(`Here:\n\n${block(bar)}\n\nAnd:\n\n${block(bengali)}`);
+	expect(reply.text).toBe("Here:\n\n[Chart: Sales]\n\nAnd:\n\nবিক্রি\nJan: 3\nFeb: 5");
 	expect(reply.images).toMatchObject([{ name: "chart-1.png", alt: "Sales", fallback: "Sales\nJan: 3\nFeb: 5" }]);
 	expect(await replyWithCharts("No charts here.")).toEqual({ text: "No charts here.", images: [] });
 	expect((await replyWithCharts(`Here:\n\n${block(bar)}\n\nDone.`, false)).text).toBe("Here:\n\nDone.");

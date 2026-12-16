@@ -1,6 +1,6 @@
 # 0233. A chart picture is drawn in one bundled font family that holds every character it shows
 
-- Status: accepted
+- Status: superseded by 0234
 - Code: `packages/adapters/src/channels/charts.ts` (`FONTS`, `UNSHAPED`, `chartFont`, `cmapRanges`),
   `packages/core/src/channels/chart-svg.ts` (`chartCodes`)
 
