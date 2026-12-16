@@ -22,12 +22,17 @@ describe("asksForSecret", () => {
 		expect(asksForSecret("Please send me your password.")).toBe(true);
 		expect(asksForSecret("What's the code they texted you?")).toBe(true);
 		expect(asksForSecret("Enter the verification code here.")).toBe(true);
+		expect(asksForSecret("Paste your Harbor token here.")).toBe(true);
+		expect(asksForSecret("Send me the API key and I'll connect it.")).toBe(true);
 	});
 
 	it("passes a warning, the vault and a takeover", () => {
 		expect(asksForSecret("Never send your password in chat.")).toBe(false);
 		expect(asksForSecret("Enter the code in the vault.")).toBe(false);
 		expect(asksForSecret("Take over the browser and enter the code there.")).toBe(false);
+		expect(asksForSecret("You don't need to send me the code.")).toBe(false);
+		expect(asksForSecret("Tap Connect; Trello will ask you to enter your password.")).toBe(false);
+		expect(asksForSecret("Share the key findings with me.")).toBe(false);
 	});
 });
 

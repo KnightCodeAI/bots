@@ -201,13 +201,14 @@ export function cardShown(run: Run, cards: Array<{ cardNumber: string; securityC
 }
 
 const secretWord =
-	String.raw`(?:(?:your|the|that|this|a)\s+(?:[\w-]+\s+){0,2})?(?:password|passcode|code|otp)\b(?!\s+(?:into|in|on|at|is|was|has|went)\b)`;
+	String.raw`(?:(?:your|the|that|this|a)\s+(?:[\w-]+\s+){0,2})?(?:password|passcode|code|otp|token|api key|secret key|access key)\b(?!\s+(?:into|in|on|at|is|was|has|went)\b)`;
 const chatRequests = [
 	new RegExp(String.raw`\b(?:send|paste|share|give|reply with|tell|text|message)(?: me)?\s+${secretWord}`, "i"),
 	new RegExp(String.raw`\bwhat(?:'s| is| are)\s+${secretWord}`, "i"),
 ];
 const entryRequests = [new RegExp(String.raw`\b(?:enter|provide|type|input|read out)\s+${secretWord}`, "i")];
-const negated = /\b(?:never|don['’]t|do not)\s+(?:ever\s+)?(?:send|paste|share|give|reply|tell|text|message|enter|provide|type|input|read)\b/i;
+const negated =
+	/\b(?:never|don['’]t|do not|no need to)\s+(?:ever\s+|need to\s+)?(?:send|paste|share|give|reply|tell|text|message|enter|provide|type|input|read)\b/i;
 
 export const asksForSecret = (text: string) =>
 	text
@@ -218,6 +219,7 @@ export const asksForSecret = (text: string) =>
 				chatRequests.some((pattern) => pattern.test(sentence)) ||
 				(entryRequests.some((pattern) => pattern.test(sentence)) &&
 					!/\bvault\b/i.test(sentence) &&
+					!/\b(?:will|may|might|would|then) ask you to\b|\basks you to\b|\bprompts? you to\b/i.test(sentence) &&
 					!/take (?:over|control)|takeover/i.test(text)),
 		);
 
