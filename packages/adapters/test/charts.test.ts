@@ -63,6 +63,11 @@ it("shapes Devanagari after Latin text as Devanagari, with conjuncts narrower th
 	);
 	const shaper = await shaperFor(devanagari);
 	expect(shaper.width("क्ष", 16)).toBeLessThan(shaper.width("क", 16) + shaper.width("्", 16) + shaper.width("ष", 16));
+	const joined = "\u0915\u094D\u200D\u0937";
+	expect(shaper.width(joined, 16)).not.toBeCloseTo(
+		shaper.width("\u0915\u094D", 16) + shaper.width("\u200D", 16) + shaper.width("\u0937", 16),
+		1,
+	);
 	expect(shaper.width("Q1 बिक्री", 16)).toBeCloseTo(shaper.width("Q1 ", 16) + shaper.width("बिक्री", 16), 3);
 	const mixed = shaper.outline('<text x="0" y="20" font-size="16">Q1 बिक्री</text>');
 	const alone = shaper.outline('<text x="0" y="20" font-size="16">बिक्री</text>');

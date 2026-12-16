@@ -12,7 +12,7 @@ interface Glyph {
 }
 
 const XML: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&apos;": "'" };
-const SCRIPT_RUNS = /\p{Script_Extensions=Devanagari}+|\P{Script_Extensions=Devanagari}+/gu;
+const SCRIPT_RUNS = /[\p{scx=Deva}][\p{scx=Deva}\p{sc=Zinh}]*|[^\p{scx=Deva}]+/gu;
 const round = (value: number) => Math.round(value * 100) / 100;
 
 export async function shaperFor(file: string): Promise<Shaper> {
