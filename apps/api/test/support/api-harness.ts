@@ -4,7 +4,7 @@ import { applyImmutable, type Op } from "@knightcode/chord/delta";
 import type { ConversationView } from "@heygofer/protocol";
 import { openDatabase, openFanout, type Fanout } from "@heygofer/db";
 import { createTestDatabase, type TestDatabase } from "@heygofer/db/testing";
-import { migrateJobQueue, openJobAdder, type JobAdder } from "@heygofer/adapters/providers/jobs/graphile";
+import { jobQueueTemplateVariant, migrateJobQueue, openJobAdder, type JobAdder } from "@heygofer/adapters/providers/jobs/graphile";
 import { memoryObjectStorage } from "@heygofer/adapters/testing";
 import { hmacHex } from "@heygofer/core/auth";
 import { importKek } from "@heygofer/core/vault";
@@ -56,7 +56,7 @@ export interface ApiHarness {
 
 export async function openApiHarness(): Promise<ApiHarness> {
 	const created = await createTestDatabase({
-		variant: "jobs",
+		variant: jobQueueTemplateVariant(),
 		prepare: (url) => migrateJobQueue(url, "bots_app"),
 	});
 	const owner = new pg.Pool({ connectionString: created.ownerUrl, max: 2 });

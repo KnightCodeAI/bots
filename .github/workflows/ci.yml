@@ -191,7 +191,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --tmpfs /var/lib/postgresql/data:rw,size=1g
+          --tmpfs /var/lib/postgresql/data:rw,size=2g
           --health-cmd "pg_isready -U bots_owner"
           --health-interval 2s
           --health-timeout 5s
@@ -269,7 +269,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --tmpfs /var/lib/postgresql/data:rw,size=1g
+          --tmpfs /var/lib/postgresql/data:rw,size=2g
           --health-cmd "pg_isready -U bots_owner"
           --health-interval 2s
           --health-timeout 5s
@@ -329,7 +329,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --tmpfs /var/lib/postgresql/data:rw,size=1g
+          --tmpfs /var/lib/postgresql/data:rw,size=2g
           --health-cmd "pg_isready -U bots_owner"
           --health-interval 2s
           --health-timeout 5s
@@ -422,8 +422,10 @@ jobs:
 
       - name: Install Chromium
         working-directory: apps/web
+        env:
+          CACHE_HIT: ${{ steps.playwright-cache.outputs.cache-hit }}
         run: |
-          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" = "true" ]; then
+          if [ "$CACHE_HIT" = "true" ]; then
             bunx playwright install-deps chromium
           else
             bunx playwright install --with-deps chromium
@@ -574,20 +576,4 @@ jobs:
           bun run check-types
 
       - name: Test
-        run: |
-          (
-            bun run --sequential --filter '@heygofer/core' --filter '@heygofer/ui' \
-              --filter '@heygofer/protocol' --filter '@heygofer/desktop' --filter '@heygofer/site' \
-              --no-exit-on-error test
-          ) &
-          p1=$!
-          (
-            bun run --sequential --filter '@heygofer/adapters' --filter '@heygofer/api' \
-              --filter '@heygofer/db' --filter '@heygofer/evals' --filter '@heygofer/worker' \
-              --no-exit-on-error test
-          ) &
-          p2=$!
-          s1=0; s2=0
-          wait "$p1" || s1=$?
-          wait "$p2" || s2=$?
-          exit $(( s1 || s2 ))
+        run: bun run test

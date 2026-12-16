@@ -8,7 +8,7 @@ import { computerProviders, computerSettingsFrom, connectorSettingsFrom, publicO
 import { type BrowserRequest, type BrowserResult, botUserFor, computerName } from "@heygofer/core/computers";
 import { applyBilling, grantCredits, recordUsage } from "@heygofer/core/billing";
 import { memoryObjectStorage } from "@heygofer/adapters/testing";
-import { migrateJobQueue, openJobAdder } from "@heygofer/adapters/providers/jobs/graphile";
+import { jobQueueTemplateVariant, migrateJobQueue, openJobAdder } from "@heygofer/adapters/providers/jobs/graphile";
 import type { ObservationProvider } from "@heygofer/core/nudges";
 import { NotesStore } from "@heygofer/core/memory";
 import { importKek } from "@heygofer/core/vault";
@@ -104,7 +104,7 @@ export async function startStack(options: {
 	const remote = world.apps?.remote ?? [];
 	const servers = [...remote, ...(world.customServers ?? [])];
 	const database: TestDatabase = await createTestDatabase({
-		variant: "jobs",
+		variant: jobQueueTemplateVariant(),
 		prepare: (url) => migrateJobQueue(url, "bots_app"),
 	});
 	const owner = new pg.Pool({ connectionString: database.ownerUrl, max: 2 });

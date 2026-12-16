@@ -17,7 +17,7 @@ export interface TestDatabaseOptions {
 }
 
 const DROP_WAIT_MS = 2_000;
-const VARIANT_PATTERN = /^[a-z0-9_]+$/;
+const VARIANT_PATTERN = /^[a-z0-9_]{1,36}$/;
 
 let cachedMigrationHash: string | undefined;
 

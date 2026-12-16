@@ -30,7 +30,7 @@ import {
 	type RunningBot,
 	wakeRun,
 } from "../src/runs/index.ts";
-import { migrateJobQueue, openJobAdder } from "../src/providers/jobs/graphile/index.ts";
+import { jobQueueTemplateVariant, migrateJobQueue, openJobAdder } from "../src/providers/jobs/graphile/index.ts";
 import { armBotAlarm } from "../src/runs/alarm.ts";
 
 const context = BACKGROUND_CONTEXT;
@@ -60,7 +60,7 @@ describe.skipIf(!testServerUrl)("bot runtime", () => {
 
 	beforeAll(async () => {
 		database = await createTestDatabase({
-			variant: "jobs",
+			variant: jobQueueTemplateVariant(),
 			prepare: (url) => migrateJobQueue(url, "bots_app"),
 		});
 	}, 120_000);
