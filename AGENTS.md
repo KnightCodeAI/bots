@@ -8,8 +8,8 @@ It is private. KnightCode (the coding agent CLI and its desktop app) is a separa
 
 ## Layout
 
-Bun workspaces. Source runs under Node or Bun with no build step; the API and worker need Node (Bun skips the
-connector address check).
+Bun workspaces. Source runs unbuilt under Node or Bun; the API and worker need Node (Bun skips the address
+check).
 
 | Path | What it is |
 | --- | --- |
