@@ -49,7 +49,7 @@ export interface Session {
 	};
 	fireSchedules(options?: { scheduled?: boolean }): Promise<number>;
 	event(summary: string, sources?: string[]): Promise<string>;
-	waitForTurn(turnId: string): Promise<void>;
+	waitForTurn(turnId: string, settled?: boolean): Promise<void>;
 	settle(): Promise<void>;
 	reset(): Promise<void>;
 	assistantCount(options?: { runs?: boolean }): Promise<number>;
@@ -352,13 +352,13 @@ export async function openSession(
 		return after && after !== before ? after : undefined;
 	}
 
-	async function waitForTurn(id: string) {
+	async function waitForTurn(id: string, settled = true) {
 		while (Date.now() < deadline) {
 			const found = (await client.bots.listRuns({ botId })).runs.find((item) => item.id === id);
 			const status = found?.status ?? (await checkStatus(id));
 			if (!status) throw new Error("The observed turn does not exist.");
 			if (status !== "running" && status !== "queued") {
-				await settle();
+				if (settled) await settle();
 				return;
 			}
 			await sleep(1_000);
