@@ -8,7 +8,7 @@ import { computerProviders, computerSettingsFrom, connectorSettingsFrom, publicO
 import { type BrowserRequest, type BrowserResult, botUserFor, computerName } from "@heygofer/core/computers";
 import { applyBilling, grantCredits, recordUsage } from "@heygofer/core/billing";
 import { memoryObjectStorage } from "@heygofer/adapters/testing";
-import { migrateJobQueue, openJobAdder } from "@heygofer/adapters/providers/jobs/graphile";
+import { jobQueueTemplateVariant, migrateJobQueue, openJobAdder } from "@heygofer/adapters/providers/jobs/graphile";
 import type { ObservationProvider } from "@heygofer/core/nudges";
 import { NotesStore } from "@heygofer/core/memory";
 import { importKek } from "@heygofer/core/vault";
@@ -103,14 +103,16 @@ export async function startStack(options: {
 	if (model.endpoint) throw new Error("The bot's model runs as the product runs it; only --judge and --persona take an @endpoint.");
 	const remote = world.apps?.remote ?? [];
 	const servers = [...remote, ...(world.customServers ?? [])];
-	const database: TestDatabase = await createTestDatabase();
+	const database: TestDatabase = await createTestDatabase({
+		variant: jobQueueTemplateVariant(),
+		prepare: (url) => migrateJobQueue(url, "bots_app"),
+	});
 	const owner = new pg.Pool({ connectionString: database.ownerUrl, max: 2 });
 	const closers: (() => Promise<unknown>)[] = [() => database.drop(), () => owner.end()];
 	const close = async () => {
 		for (const closer of closers.splice(0).reverse()) await closer().catch(() => undefined);
 	};
 	try {
-		await migrateJobQueue(database.ownerUrl, "bots_app");
 		const origin = await freeOrigin();
 		const sites = await serveSites(world.sites ?? {});
 		closers.push(() => sites.close());

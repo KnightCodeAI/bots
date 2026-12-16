@@ -102,4 +102,4 @@ async function addJob<N extends JobName>(
 		...(options.queue ? { queueName: options.queue } : {}),
 	});
 }
-export { migrateJobQueue } from "./migrate.ts";
+export { jobQueueTemplateVariant, migrateJobQueue } from "./migrate.ts";

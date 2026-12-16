@@ -1,6 +1,6 @@
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { migrateJobQueue, openJobAdder, startWorker } from "@heygofer/adapters/providers/jobs/graphile";
+import { jobQueueTemplateVariant, migrateJobQueue, openJobAdder, startWorker } from "@heygofer/adapters/providers/jobs/graphile";
 import { RUNTIME_ROLE, scopedDatabase } from "@heygofer/db";
 import type { WriteAdapter } from "@heygofer/core/actions";
 import { gate } from "@heygofer/core/approvals";
@@ -15,8 +15,10 @@ describe.skipIf(!testServerUrl)("jobs", () => {
 	let database: TestDatabase;
 
 	beforeAll(async () => {
-		database = await createTestDatabase();
-		await migrateJobQueue(database.ownerUrl, RUNTIME_ROLE);
+		database = await createTestDatabase({
+			variant: jobQueueTemplateVariant(),
+			prepare: (url) => migrateJobQueue(url, RUNTIME_ROLE),
+		});
 	}, 120_000);
 
 	afterAll(async () => {
