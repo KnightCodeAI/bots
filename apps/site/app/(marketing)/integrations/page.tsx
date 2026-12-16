@@ -1,8 +1,10 @@
 import { BOTS } from "@/components/brand/crew";
 import { CallToAction, Section, ToneCard } from "@/components/content/blocks";
 import { ContentPage } from "@/components/content/content-page";
+import { AllApps } from "@/components/integrations/all-apps";
 import { AppTile } from "@/components/integrations/app-tile";
 import { ConnectSteps } from "@/components/integrations/connect-steps";
+import { APP_COUNT } from "@/content/apps";
 import { CATEGORIES, categoryId, INTEGRATIONS } from "@/content/integrations";
 import { pageMetadata } from "@/seo/metadata";
 import { PAGES } from "@/seo/pages";
@@ -17,7 +19,7 @@ export default function IntegrationsPage() {
   return (
     <ContentPage
       heading="Works with the apps you already use."
-      lede="Connect an app once, then choose which gofers may use it and what they may do there. These are ready to connect, and you can add your own."
+      lede={`Connect an app once, then choose which gofers may use it and what they may do there. ${APP_COUNT} apps are ready to connect, and you can add your own.`}
     >
       <nav aria-label="App categories">
         <ul className="flex flex-wrap gap-2">
@@ -28,6 +30,11 @@ export default function IntegrationsPage() {
               </a>
             </li>
           ))}
+          <li>
+            <a href="#every-app" className={chip}>
+              Every app
+            </a>
+          </li>
           <li>
             <a href="#your-own" className={chip}>
               Your own
@@ -50,6 +57,10 @@ export default function IntegrationsPage() {
           </ul>
         </section>
       ))}
+
+      <Section id="every-app" title={`Every app, all ${APP_COUNT}.`} lede="Search for yours. Apps with a page have set-up notes and ready-made gofers that use them.">
+        <AllApps id="app-list" />
+      </Section>
 
       <Section id="your-own" title="Or bring your own." lede="If an app isn't listed, connect it yourself. Each operation it offers becomes a tool your gofer can use.">
         <div className="grid gap-4 lg:grid-cols-3">

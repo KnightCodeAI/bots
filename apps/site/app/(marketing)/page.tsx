@@ -1,3 +1,4 @@
+import { Apps } from "@/components/home/apps";
 import { Capabilities } from "@/components/home/capabilities";
 import { Closing } from "@/components/home/closing";
 import { Faq } from "@/components/home/faq";
@@ -20,6 +21,7 @@ export default function Home() {
       <main>
         <Hero />
         <Capabilities />
+        <Apps />
         <Jobs />
         <Pricing />
         <OpenSource />
