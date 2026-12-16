@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Code: `packages/adapters/src/channels/charts.ts` (`FONTS`, `UNSHAPED`, `chartFont`, `cmapRanges`),
+  `packages/adapters/src/channels/shaped-text.ts` (`shaperFor`),
   `packages/core/src/channels/chart-svg.ts` (`chartCodes`)
 
 ## Context
@@ -17,16 +18,20 @@ its "ा", where Chromium draws the same font correctly.
 
 - Each chart is drawn in the first family of `FONTS` that holds every character it can show (`chartCodes`: its title,
   labels, series names, digits and the punctuation the drawing adds), and only that family's files that hold some of
-  them are loaded: Libre Franklin, then Noto Sans (Greek), Noto Sans Arabic, Noto Sans SC (Chinese, Japanese kana and
-  kanji) and Noto Sans KR (Hangul).
+  them are loaded: Libre Franklin, then Noto Sans (Greek), Noto Sans Arabic, Noto Sans Devanagari, Noto Sans SC
+  (Chinese, Japanese kana and kanji) and Noto Sans KR (Hangul).
 - Families split by Unicode range (the `@fontsource` packages) are used only for scripts whose shaping keeps one glyph
   per character, so resvg's fallback between their files works. Arabic comes as one whole font file, whose `cmap` says
   what it holds.
-- Indic scripts (`UNSHAPED`) count as held by no font, so such a chart is sent as text, as before.
+- A `shaped` family (Noto Sans Devanagari) is not drawn by resvg's text engine: HarfBuzz (`harfbuzzjs`) shapes each
+  `<text>` of the chart, which becomes the glyph outlines as SVG paths, and HarfBuzz's advances measure labels. Other
+  Indic scripts (`UNSHAPED`) count as held by no font, so such a chart is sent as text.
+- `harfbuzzjs` is imported only when a shaped chart is drawn, and the server bundle leaves it external
+  (`infra/bundle.ts`): it reads `harfbuzz.wasm` from beside its own file at import, which a bundled copy cannot find.
 - A chart that needs two families, such as Chinese and Korean together, is sent as text.
 
 ## Consequences
 
 Japanese is drawn with Chinese glyph shapes for the kanji the two share. Adding a script means adding a family whose
-one file, or whose files without complex shaping, cover it; drawing Devanagari needs a shaper other than resvg's, for
-example shaping with HarfBuzz and drawing the glyph outlines as paths.
+one file, or whose files without complex shaping, cover it; another Indic script is drawn by adding its whole font file
+as a `shaped` family. A shaped chart's title is drawn in the regular weight, since only that weight is bundled.

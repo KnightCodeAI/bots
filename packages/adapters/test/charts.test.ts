@@ -36,6 +36,7 @@ it("draws a chart in every script a bundled font shapes, with real glyphs rather
 		["Japanese", "月別売上", "ひらがな"],
 		["Korean", "월별 매출", "분기 매출"],
 		["Arabic", "المبيعات حسب المنطقة", "الإيرادات حسب الفرع"],
+		["Devanagari", "महीने के अनुसार बिक्री", "नमस्ते मार्च"],
 	];
 	for (const [script, one, two] of scripts) {
 		const spec = (title: string) => ({
@@ -49,7 +50,9 @@ it("draws a chart in every script a bundled font shapes, with real glyphs rather
 		expect(first, script).toBeDefined();
 		expect(Buffer.from(first!).equals(Buffer.from(second!)), script).toBe(false);
 	}
-	expect(await chartPng({ ...bar, title: "महीने के अनुसार बिक्री" })).toBeUndefined();
+	const vowel = await chartPng({ ...bar, title: "सार" });
+	expect(Buffer.from(vowel!).equals(Buffer.from((await chartPng({ ...bar, title: "सर" }))!))).toBe(false);
+	expect(await chartPng({ ...bar, title: "মাসিক বিক্রি" })).toBeUndefined();
 	expect(await chartPng({ ...bar, title: "売上 매출" })).toBeUndefined();
 });
 
@@ -72,9 +75,9 @@ it("measures a label in the bundled font, wide letters wider than narrow ones", 
 });
 
 it("turns a reply's charts into pictures, and into text when they cannot be drawn", async () => {
-	const hindi = { ...bar, title: "बिक्री" };
-	const reply = await replyWithCharts(`Here:\n\n${block(bar)}\n\nAnd:\n\n${block(hindi)}`);
-	expect(reply.text).toBe("Here:\n\n[Chart: Sales]\n\nAnd:\n\nबिक्री\nJan: 3\nFeb: 5");
+	const bengali = { ...bar, title: "বিক্রি" };
+	const reply = await replyWithCharts(`Here:\n\n${block(bar)}\n\nAnd:\n\n${block(bengali)}`);
+	expect(reply.text).toBe("Here:\n\n[Chart: Sales]\n\nAnd:\n\nবিক্রি\nJan: 3\nFeb: 5");
 	expect(reply.images).toMatchObject([{ name: "chart-1.png", alt: "Sales", fallback: "Sales\nJan: 3\nFeb: 5" }]);
 	expect(await replyWithCharts("No charts here.")).toEqual({ text: "No charts here.", images: [] });
 	expect((await replyWithCharts(`Here:\n\n${block(bar)}\n\nDone.`, false)).text).toBe("Here:\n\nDone.");

@@ -73,7 +73,7 @@ const VENDOR_ALLOWED_OUTSIDE_PROVIDERS = {
 	"apps/worker": ["hono", "@hono/node-server", "pg"],
 	infra: [],
 };
-const ADAPTERS_SHARED_VENDORS = ["pg", "undici", "@resvg/resvg-wasm", "yaml"];
+const ADAPTERS_SHARED_VENDORS = ["pg", "undici", "@resvg/resvg-wasm", "harfbuzzjs", "yaml"];
 
 const TOKEN = new RegExp(
 	[
