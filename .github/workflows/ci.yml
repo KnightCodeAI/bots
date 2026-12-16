@@ -184,7 +184,7 @@ jobs:
       contents: read
     services:
       postgres:
-        image: postgres:17
+        image: mirror.gcr.io/library/postgres:17
         env:
           POSTGRES_USER: bots_owner
           POSTGRES_PASSWORD: bots_owner
@@ -197,7 +197,7 @@ jobs:
           --health-timeout 5s
           --health-retries 15
       storage:
-        image: chrislusf/seaweedfs:4.54@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15
+        image: mirror.gcr.io/chrislusf/seaweedfs:4.54@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15
         env:
           AWS_ACCESS_KEY_ID: bots_test
           AWS_SECRET_ACCESS_KEY: bots_test_secret
@@ -262,7 +262,7 @@ jobs:
         shard: [1, 2, 3]
     services:
       postgres:
-        image: postgres:17
+        image: mirror.gcr.io/library/postgres:17
         env:
           POSTGRES_USER: bots_owner
           POSTGRES_PASSWORD: bots_owner
@@ -322,7 +322,7 @@ jobs:
       contents: read
     services:
       postgres:
-        image: postgres:17
+        image: mirror.gcr.io/library/postgres:17
         env:
           POSTGRES_USER: bots_owner
           POSTGRES_PASSWORD: bots_owner
