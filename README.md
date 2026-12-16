@@ -1,5 +1,7 @@
 # HeyGofer
 
+[![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to)
+
 AI teammates that work for you across your apps, each on its own computer, and ask before anything that matters.
 
 Give each bot a job. It has its own chat, memory, skills, routines and a computer with a browser, and runs on the AI
@@ -96,7 +98,7 @@ file store, the API and the worker. Add `--docker-computers` to run the bots' co
 E2B otherwise), or `--prepare-only` to edit the `.env` before the first start. [`infra/README.md`](./infra/README.md)
 covers the proxy, sign-in, upgrades, backups and restores; [`CHANGELOG.md`](./CHANGELOG.md) what each release changed.
 
-Or on Railway: [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/YXemcf)
+Or on Railway: [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/heygofer)
 ([setup guide](./infra/railway/README.md)).
 
 ## Desktop app
