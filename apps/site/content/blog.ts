@@ -174,4 +174,4 @@ export const postPath = (post: Post) => `/blog/${post.slug}` as const;
 
 export const postHtml = (post: Post) => marked.parse(post.body, { async: false });
 
-export const postSeo = (post: Post): PageSeo => ({ path: postPath(post), name: post.title, title: post.title, description: post.description });
+export const postSeo = (post: Post): PageSeo => ({ path: postPath(post), name: post.title, title: post.title, description: post.description, modified: post.date });

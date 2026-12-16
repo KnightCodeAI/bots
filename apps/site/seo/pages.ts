@@ -13,6 +13,7 @@ export type PageSeo = {
   description: string;
   share?: { title: string; description: string };
   indexed?: false;
+  modified?: string;
 };
 
 export const PAGES = {
@@ -84,14 +85,14 @@ export const PAGES = {
   docs: {
     path: "/docs",
     name: "Docs",
-    title: "HeyGofer docs",
+    title: "HeyGofer docs: how your AI helper works",
     description:
       "How HeyGofer works: approvals, connected apps, chat apps, the computer, memory, skills, routines and running HeyGofer on your own server.",
   },
   blog: {
     path: "/blog",
     name: "Blog",
-    title: "The HeyGofer blog",
+    title: "The HeyGofer blog: building an open source AI helper",
     description: "Posts on how HeyGofer works, how to self-host an AI assistant, and what we are building next, from the people who make it.",
   },
   changelog: {

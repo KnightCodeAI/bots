@@ -12,6 +12,7 @@ export const organization: Node = {
   url: SITE.url,
   logo: `${SITE.url}/logo.png`,
   email: SITE.supportEmail,
+  sameAs: [SITE.github],
 };
 
 export const website: Node = {
@@ -28,11 +29,11 @@ export const product: Node = {
   url: SITE.url,
   description: SITE.summary,
   applicationCategory: "BusinessApplication",
-  operatingSystem: "Web",
+  operatingSystem: "Web, Windows, macOS, Linux",
   publisher: { "@id": organizationId },
   offers: {
     "@type": "Offer",
-    url: `${SITE.url}/#pricing`,
+    url: `${SITE.url}/pricing`,
     price: PLAN.price,
     priceCurrency: PLAN.currency,
     priceSpecification: {
