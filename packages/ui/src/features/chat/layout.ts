@@ -46,7 +46,7 @@ export function layoutEntries(all: readonly Entry[], timeZone?: string): Row[] {
 		}
 		if (entry.kind === "routine-run") {
 			const quiet = entry.status === "quiet";
-			const same = last?.kind === "entry" && last.runs?.[0] && sameRoutine(last.runs[0], entry);
+			const same = last?.kind === "entry" && last.runs?.[0]?.routineId === entry.routineId;
 			if (quiet && same) last.runs!.push(entry);
 			else rows.push({ kind: "entry", key: entry.id, entry, place: "single", ...(quiet ? { runs: [entry] } : {}) });
 			continue;
@@ -58,8 +58,6 @@ export function layoutEntries(all: readonly Entry[], timeZone?: string): Row[] {
 	}
 	return rows;
 }
-
-const sameRoutine = (a: RoutineRunEntry, b: RoutineRunEntry) => a.routineId === b.routineId;
 
 function sameSpeaker(a: Entry, b: Entry): boolean {
 	return a.kind === "message" && b.kind === "message" && a.role === b.role && a.botId === b.botId;

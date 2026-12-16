@@ -250,6 +250,18 @@ describe("a routine's run in the chat", () => {
 		expect(shown[2]).toMatchObject({ role: "assistant", text: "Sent." });
 	});
 
+	it("keeps an owner's message that reads like a run a message, and skips a run entry with no data", async () => {
+		const { project } = await import("../src/threads/live-view.ts");
+		const entries = [
+			user(1, "knightcode.user", 'Routine "Inbox triage" is running now: Sort new mail.'),
+			answer(2, "On it."),
+			user(3, "bots.routine-run", 'Routine "Broken" is running now: Nothing.', null as never),
+		];
+		const shown = project(view(entries), entries as never).entries;
+		expect(shown.map((entry) => entry.kind)).toEqual(["message", "message"]);
+		expect(shown[0]).toMatchObject({ role: "user", text: 'Routine "Inbox triage" is running now: Sort new mail.' });
+	});
+
 	it("says running while it works, and failed when the bot said its task could not be done", async () => {
 		const { project } = await import("../src/threads/live-view.ts");
 		const start = user(1, "bots.routine-run", 'Routine "Standup" is running now: Post the plan.', {

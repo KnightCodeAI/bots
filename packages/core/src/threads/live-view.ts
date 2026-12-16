@@ -137,13 +137,15 @@ export function project(
 		const shown = splitReplyContext(attached.text);
 		const text = fromUser ? withoutRoomNotes(shown.text) : textOf(message);
 		if (runInput) {
+			const data = entry.data as Partial<RoutineRunData> | undefined;
+			if (!data?.routineId || !data.name || !data.source || !data.title) continue;
 			answeringBot = false;
 			scoped = undefined;
 			const row: RoutineRunEntry = {
 				kind: "routine-run",
 				id: String(entry.id),
 				createdAt: message.timestamp ?? 0,
-				...routineRunShown(text, entry.data as RoutineRunData),
+				...routineRunShown(text, data as RoutineRunData),
 				status: "done",
 				messages: [],
 			};
