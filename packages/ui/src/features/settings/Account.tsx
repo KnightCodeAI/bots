@@ -12,7 +12,7 @@ import { useToast } from "../../primitives/Toast.tsx";
 import { BOTS, useResource, useStore } from "../../client/store.ts";
 import { getThemePreference, setThemePreference, type ThemePreference } from "../../framework/theme.ts";
 import { formatDay } from "../../framework/time.ts";
-import { usePlatform } from "../../framework/platform.ts";
+import { useDesktopHost, usePlatform } from "../../framework/platform.ts";
 import { type Prefs, setPref, usePref } from "../../framework/prefs.ts";
 import { Toggle } from "../../primitives/Toggle.tsx";
 import { viewParam } from "../../framework/routes.ts";
@@ -49,6 +49,14 @@ export function Account() {
 	const [theme, setTheme] = useState<ThemePreference>(getThemePreference);
 	const [deleting, setDeleting] = useState(false);
 	const web = usePlatform() === "web";
+	const desktop = useDesktopHost();
+	const onWeb = (step: string) => {
+		desktop?.openOnWeb("/settings/account");
+		toast({
+			text: "Continue in your browser",
+			detail: `${step} in Settings there: passkeys work in your browser, not in the app.${account?.email ? ` Sign in as ${account.email}.` : ""}`,
+		});
+	};
 	const [linkError] = useState(() => {
 		return viewParam("link_error") ? viewParam("link") : null;
 	});
@@ -57,6 +65,7 @@ export function Account() {
 	const zone = account?.timeZone ?? "UTC";
 	const zones = ZONES.includes(zone) ? ZONES : [zone, ...ZONES];
 	const exportData = async () => {
+		if (desktop) return onWeb("Export your data");
 		try {
 			const { challenge } = await store.api.exportChallenge({});
 			let passkey: unknown;
@@ -104,6 +113,7 @@ export function Account() {
 		}
 	};
 	const addPasskey = async () => {
+		if (desktop) return onWeb("Add the passkey");
 		const { options } = await store.api.beginPasskey({});
 		const credential = (await navigator.credentials
 			?.create({ publicKey: passkeyCreationOptions(options) })

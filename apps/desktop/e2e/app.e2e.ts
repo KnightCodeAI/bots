@@ -58,3 +58,30 @@ test("offers the browser sign-in when signed out, and its sandbox reaches only t
 	expect(sandbox.status).toEqual({ signedIn: false, origin: "http://127.0.0.1:9" });
 	expect(sandbox.scope).toContain("Unknown ticket scope");
 });
+
+test("sends passkey steps to the browser instead of asking the window, whose origin no passkey belongs to", async () => {
+	const app = await launch({ HEYGOFER_FAKE: "1" });
+	const page = await app.firstWindow();
+	await expect(page.getByText("Reviewer", { exact: true }).first()).toBeVisible({ timeout: 20_000 });
+	await app.evaluate(({ shell }) => {
+		const opened: string[] = [];
+		(globalThis as unknown as { opened: string[] }).opened = opened;
+		shell.openExternal = async (url: string) => void opened.push(url);
+	});
+	await page.evaluate(() => {
+		const asked = { count: 0 };
+		(window as unknown as { asked: typeof asked }).asked = asked;
+		Object.defineProperty(navigator, "credentials", { value: { create: async () => (asked.count++, null) } });
+	});
+	await page.keyboard.press("Control+k");
+	await page.keyboard.type("Settings: General");
+	await page.keyboard.press("Enter");
+	await page.getByRole("button", { name: "Add a passkey" }).click();
+	await expect(page.getByText(/^Add the passkey in Settings there/)).toBeVisible();
+	expect(await page.evaluate(() => (window as unknown as { asked: { count: number } }).asked.count)).toBe(0);
+	await page.getByRole("button", { name: "Export", exact: true }).click();
+	await expect(page.getByText(/^Export your data in Settings there/)).toBeVisible();
+	await page.evaluate(() => window.open("https://heygofer.example/settings/account"));
+	await expect.poll(() => app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened)).toEqual(["https://heygofer.example/settings/account"]);
+	await page.screenshot({ path: join(appDir, "test-results", "passkey-in-browser.png") });
+});

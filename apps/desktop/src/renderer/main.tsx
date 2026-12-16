@@ -26,6 +26,14 @@ const desktop: DesktopHost = {
 		enabled: async () => (await host().call("bots/computer", {})).enabled,
 		set: async (enabled) => (await host().call("bots/setComputer", { enabled })).enabled,
 	},
+	openOnWeb: (path) =>
+		void host()
+			.call("bots/status", {})
+			.then(({ origin }) => {
+				if (origin === "fake") return;
+				const page = new URL(path, origin);
+				if (page.origin === new URL(origin).origin) window.open(page.href);
+			}),
 };
 
 function App() {
