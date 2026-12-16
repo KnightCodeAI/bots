@@ -11,7 +11,8 @@ let port = 0;
 let hits = 0;
 
 beforeAll(async () => {
-	server = createServer((_request, response) => {
+	server = createServer((request, response) => {
+		if (request.url === "/redirect") return response.writeHead(307, { location: `http://127.0.0.1:${port}/` }).end();
 		hits++;
 		response.end("reached");
 	});
@@ -55,10 +56,19 @@ catch (error) { console.log(error.message); }`;
 	let output = "";
 	child.stdout.on("data", (chunk: Buffer) => (output += chunk.toString()));
 	child.stderr.on("data", (chunk: Buffer) => (output += chunk.toString()));
-	await new Promise((resolve) => child.on("close", resolve));
-	expect(output).toMatch(/Bun/);
+	const code = await new Promise((resolve) => child.on("close", resolve));
+	expect(output.trim()).toBe("Bun's fetch ignores the address check; run connectors and site access under Node");
+	expect(code).toBe(0);
 	expect(hits).toBe(0);
 }, 30_000);
+
+it("refuses a private address written as an IP, and one a redirect leads to", async () => {
+	hits = 0;
+	await expect(publicOnlyFetch()(new URL(`http://127.0.0.1:${port}/`), {})).rejects.toThrow();
+	const named = publicOnlyFetch(["rebind.example"], async () => [{ address: "127.0.0.1", family: 4 }]);
+	await expect(named(new URL(`http://rebind.example:${port}/redirect`), {})).rejects.toThrow();
+	expect(hits).toBe(0);
+});
 
 it("reaches an allowed private host, and names the refused address", async () => {
 	const transport = publicOnlyFetch([`127.0.0.1:${port}`]);
