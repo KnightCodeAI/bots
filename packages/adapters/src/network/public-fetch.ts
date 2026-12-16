@@ -43,6 +43,10 @@ export function publicOnlyFetch(
 	const hostnames = allowPrivate.map((host) => host.replace(/:\d+$/, "").replace(/^\[|\]$/g, ""));
 	const dispatcher = new Agent({ connect: { lookup: addressCheckedLookup(resolve, hostnames) } });
 	return (url, init) => {
+		if (process.versions.bun)
+			return Promise.reject(
+				new Error("Bun's fetch ignores the address check; run connectors and site access under Node"),
+			);
 		const options = { ...init, dispatcher };
 		return fetch(url, options);
 	};

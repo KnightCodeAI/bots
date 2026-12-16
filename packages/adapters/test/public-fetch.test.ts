@@ -1,4 +1,6 @@
+import { spawn } from "node:child_process";
 import { createServer, type Server } from "node:http";
+import { fileURLToPath } from "node:url";
 import type { AddressInfo } from "node:net";
 import { guardedFetch } from "@heygofer/core/web";
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -42,6 +44,21 @@ it("refuses a name that resolves to a public address when checked and to a priva
 	expect(await open.text()).toBe("reached");
 	expect(hits).toBe(1);
 });
+
+it("refuses a private address under Bun too", async () => {
+	hits = 0;
+	const source = new URL("../src/network/public-fetch.ts", import.meta.url).href;
+	const script = `const { publicOnlyFetch } = await import(${JSON.stringify(source)});
+try { await publicOnlyFetch()(new URL("http://127.0.0.1:${port}/"), {}); console.log("fetched"); }
+catch (error) { console.log(error.message); }`;
+	const child = spawn("bun", ["--eval", script], { cwd: fileURLToPath(new URL("..", import.meta.url)) });
+	let output = "";
+	child.stdout.on("data", (chunk: Buffer) => (output += chunk.toString()));
+	child.stderr.on("data", (chunk: Buffer) => (output += chunk.toString()));
+	await new Promise((resolve) => child.on("close", resolve));
+	expect(output).toMatch(/Bun/);
+	expect(hits).toBe(0);
+}, 30_000);
 
 it("reaches an allowed private host, and names the refused address", async () => {
 	const transport = publicOnlyFetch([`127.0.0.1:${port}`]);
