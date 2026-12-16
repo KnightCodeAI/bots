@@ -87,7 +87,7 @@ export async function runAttempt(spec: AttemptSpec): Promise<AttemptResult> {
       world,
       timeZone,
       ...(spec.effort ? { effort: spec.effort } : {}),
-      computer: definition.capabilities.some((capability) => computerCapabilities.has(capability)),
+      computer: !world.screen && definition.capabilities.some((capability) => computerCapabilities.has(capability)),
       hermetic: definition.tier !== 'live',
     });
     phase = 'play';

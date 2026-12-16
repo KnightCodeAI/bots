@@ -18,7 +18,7 @@ import { type ApiClient, createApiClient } from "@heygofer/protocol";
 import pg from "pg";
 import type { ApiComposition } from "../../api/src/composition.ts";
 import { type ApiServer, startApi } from "../../api/src/server.ts";
-import { ensureSupervisor, evalComputers, hostAddress, ownerComputer } from "./computer.ts";
+import { ensureSupervisor, evalComputers, hostAddress, ownerComputer, ownerScreen } from "./computer.ts";
 import type { World } from "./scenario.ts";
 import { chromePolicy, startFixtureProxy } from "./world/fixture-proxy.ts";
 import { serveSites, siteWebAccess, type Visit } from "./world/sites.ts";
@@ -211,16 +211,15 @@ export async function startStack(options: {
 			await scopedDatabase(opened.pool).account(accountId, (sql) =>
 				recordUsage(sql, accountId, [{ botId: bot.id, model: "evals/seeded", input: 0, output: 0, cost: world.seedUsageUsd! }]),
 			);
+		if (world.screen && world.localFiles) throw new Error("A world has local files or a screen, not both.");
+		const ticket = async () => ((await ok("POST", "/api/tickets", { scope: "socket" })) as { ticket: string }).ticket;
 		const home = world.localFiles
-			? await ownerComputer({
-					origin: base,
-					accountId,
-					ticket: async () => ((await ok("POST", "/api/tickets", { scope: "socket" })) as { ticket: string }).ticket,
-					files: world.localFiles,
-				})
+			? await ownerComputer({ origin: base, accountId, ticket, files: world.localFiles })
 			: undefined;
-		if (home) {
-			closers.push(() => home.close());
+		const screen = world.screen ? await ownerScreen({ origin: base, accountId, ticket, screen: world.screen }) : undefined;
+		if (home) closers.push(() => home.close());
+		if (screen) closers.push(async () => screen.close());
+		if (home || screen) {
 			const linked = async () =>
 				(await owner.query("SELECT 1 FROM leases WHERE key = $1 AND expires_at > clock_timestamp()", [`desktop:${accountId}`])).rowCount;
 			for (let attempt = 0; attempt < 100 && !(await linked()); attempt++) await new Promise((resolve) => setTimeout(resolve, 100));

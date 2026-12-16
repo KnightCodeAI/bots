@@ -14,12 +14,18 @@ import {
 } from "@heygofer/core/channels";
 import { initWasm, Resvg } from "@resvg/resvg-wasm";
 import type { ChartSpec } from "@heygofer/protocol";
+import { type Shaper, shaperFor } from "./shaped-text.ts";
 
 const CHARTS_MAX = 6;
-const FONTS: ({ family: string } & ({ css: string[] } | { ttf: string }))[] = [
+const FONTS: ({ family: string; shaped?: boolean } & ({ css: string[] } | { ttf: string }))[] = [
 	{ family: "Libre Franklin", css: ["@fontsource/libre-franklin/400.css", "@fontsource/libre-franklin/600.css"] },
 	{ family: "Noto Sans", css: ["@fontsource/noto-sans/400.css"] },
 	{ family: "Noto Sans Arabic", ttf: "@expo-google-fonts/noto-sans-arabic/400Regular/NotoSansArabic_400Regular.ttf" },
+	{
+		family: "Noto Sans Devanagari",
+		ttf: "@expo-google-fonts/noto-sans-devanagari/400Regular/NotoSansDevanagari_400Regular.ttf",
+		shaped: true,
+	},
 	{ family: "Noto Sans SC", css: ["@fontsource/noto-sans-sc/400.css"] },
 	{ family: "Noto Sans KR", css: ["@fontsource/noto-sans-kr/400.css"] },
 ];
@@ -33,11 +39,13 @@ interface Face {
 	family: string;
 	file: string;
 	ranges: [number, number][];
+	shaped?: boolean;
 }
 
 const resolve = createRequire(import.meta.url).resolve;
 let ready: Promise<Face[]> | undefined;
 const bytes = new Map<string, Promise<Uint8Array>>();
+const shapers = new Map<string, Promise<Shaper>>();
 
 const range = (part: string): [number, number] => {
 	const [low, high = low] = part.trim().replace(/^U\+/i, "").split("-");
@@ -65,7 +73,12 @@ async function readFaces(): Promise<Face[]> {
 	for (const font of FONTS) {
 		if ("ttf" in font) {
 			const file = resolve(font.ttf);
-			faces.push({ family: font.family, file, ranges: cmapRanges(await fontBytes(file)) });
+			faces.push({
+				family: font.family,
+				file,
+				ranges: cmapRanges(await fontBytes(file)),
+				...(font.shaped ? { shaped: true } : {}),
+			});
 			continue;
 		}
 		for (const sheet of font.css) {
@@ -94,11 +107,26 @@ const load = () =>
 	})());
 
 const within = (ranges: [number, number][], code: number) => ranges.some(([low, high]) => code >= low && code <= high);
-const covers = (face: Face, code: number) => !within(UNSHAPED, code) && within(face.ranges, code);
+const covers = (face: Face, code: number) => (face.shaped || !within(UNSHAPED, code)) && within(face.ranges, code);
 
-async function chartFont(
-	spec: ChartSpec,
-): Promise<{ fontBuffers: Uint8Array[]; defaultFontFamily: string; sansSerifFamily: string } | undefined> {
+interface ChartFont {
+	fontBuffers: Uint8Array[];
+	defaultFontFamily: string;
+	sansSerifFamily: string;
+	shaper?: Shaper;
+}
+
+function shaper(file: string): Promise<Shaper> {
+	let made = shapers.get(file);
+	if (!made) {
+		made = shaperFor(file);
+		shapers.set(file, made);
+		made.catch(() => shapers.delete(file));
+	}
+	return made;
+}
+
+async function chartFont(spec: ChartSpec): Promise<ChartFont | undefined> {
 	const faces = await load();
 	const codes = chartCodes(spec);
 	for (const { family } of FONTS) {
@@ -109,14 +137,16 @@ async function chartFont(
 			fontBuffers: await Promise.all(used.map((face) => fontBytes(face.file))),
 			defaultFontFamily: family,
 			sansSerifFamily: family,
+			...(used[0]?.shaped ? { shaper: await shaper(used[0].file) } : {}),
 		};
 	}
 	return undefined;
 }
 
 const measurer =
-	(font: { defaultFontFamily: string }): MeasureText =>
+	(font: ChartFont): MeasureText =>
 	(text, fontSize) => {
+		if (font.shaper) return font.shaper.width(text, fontSize);
 		const probe = new Resvg(
 			`<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1" font-family="${escapeXml(font.defaultFontFamily)}"><text font-size="${fontSize}">${escapeXml(text)}</text></svg>`,
 			{ font },
@@ -136,8 +166,9 @@ export async function textWidth(spec: ChartSpec): Promise<MeasureText | undefine
 export async function chartPng(spec: ChartSpec): Promise<Uint8Array | undefined> {
 	const font = await chartFont(spec);
 	if (!font) return undefined;
-	const resvg = new Resvg(chartSvg(spec, measurer(font), font.defaultFontFamily), {
-		font,
+	const svg = chartSvg(spec, measurer(font), font.defaultFontFamily);
+	const resvg = new Resvg(font.shaper ? font.shaper.outline(svg) : svg, {
+		font: font.shaper ? { ...font, fontBuffers: [] } : font,
 		fitTo: { mode: "zoom", value: 2 },
 	});
 	try {

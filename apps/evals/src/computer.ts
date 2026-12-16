@@ -8,6 +8,7 @@ import { DockerComputerProvider } from "@heygofer/adapters/providers/computer/do
 import type { ComputerProvider } from "@heygofer/core/computers";
 import { connectComputerLink, LocalComputerPolicy } from "../../desktop/src/main/computer-link.ts";
 import { repository } from "./stack.ts";
+import type { FakeScreen } from "./world/screen.ts";
 
 const run = promisify(execFile);
 
@@ -206,6 +207,26 @@ export async function ownerComputer(options: {
 			await rm(home, { recursive: true, force: true });
 		},
 	};
+}
+
+export async function ownerScreen(options: {
+	origin: string;
+	accountId: string;
+	ticket(): Promise<string>;
+	screen: FakeScreen;
+}) {
+	return connectComputerLink({
+		origin: options.origin,
+		accountId: options.accountId,
+		ticket: options.ticket,
+		policy: new LocalComputerPolicy(),
+		ask: async ({ command }) => {
+			options.screen.commands.push(command);
+			return "deny";
+		},
+		run: async () => ({ output: "", exitCode: 1 }),
+		screen: { deps: options.screen.deps, policy: new LocalComputerPolicy() },
+	});
 }
 
 export async function readPdf(bytes: Buffer): Promise<{ pages?: number; text: string }> {

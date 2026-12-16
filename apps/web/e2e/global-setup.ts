@@ -149,7 +149,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
 	let stopping = false;
 	const children: Record<"api" | "worker", ChildProcess | undefined> = { api: undefined, worker: undefined };
 	const start = (role: "api" | "worker") => {
-		const child = spawn(process.platform === "win32" ? "bun.exe" : "bun", [`apps/${role}/src/main.ts`], {
+		const child = spawn(process.execPath, ["--experimental-strip-types", `apps/${role}/src/main.ts`], {
 			cwd: repo,
 			stdio: ["ignore", "pipe", "pipe"],
 			env: { ...process.env, ...env },

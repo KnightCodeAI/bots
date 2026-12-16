@@ -30,14 +30,11 @@ const SOURCE_NAMES: Record<RoutineRunSource, string> = {
 
 const paint = (color: RoutineColor) => ({ "--kb-routine": `var(--kb-routine-${color})` }) as CSSProperties;
 
-export function useRunRoutine(run: Pick<RoutineRunEntry, "routineId" | "name">, botId: string | undefined) {
+export function useRunRoutine(run: Pick<RoutineRunEntry, "routineId">) {
 	const store = useStore();
 	const { data } = useResource("routines:all", (api) => api.listRoutines({}));
-	const routines = data?.routines ?? [];
-	const routine =
-		routines.find((candidate) => candidate.id === run.routineId) ??
-		routines.find((candidate) => candidate.name === run.name && (!botId || candidate.botId === botId));
-	const missing = data !== undefined && run.routineId !== undefined && routine === undefined;
+	const routine = data?.routines.find((candidate) => candidate.id === run.routineId);
+	const missing = run.routineId !== undefined && data !== undefined && routine === undefined;
 	useResource(missing ? `routine-list-for:${run.routineId}` : null, async (api) => {
 		const list = await api.listRoutines({});
 		store.set("routines:all", () => list);
@@ -105,19 +102,17 @@ export function RoutineMark({ routine, size = 14 }: { routine: Pick<Routine, "tr
 
 export function RoutineRunRow({
 	runs,
-	botId,
 	onOpen,
 	replies = 0,
 }: {
 	runs: readonly RoutineRunEntry[];
-	botId?: string;
 	onOpen?: (routineId: string, entryId?: string) => void;
 	replies?: number;
 }) {
 	const first = runs[0]!;
-	const { routine, color } = useRunRoutine(first, botId);
+	const { color } = useRunRoutine(first);
 	const [open, setOpen] = useState(false);
-	const routineId = routine?.id ?? first.routineId;
+	const routineId = first.routineId;
 	const openConversation = onOpen && routineId ? () => onOpen(routineId, runs.at(-1)!.id) : undefined;
 	if (runs.length > 1)
 		return (
@@ -183,18 +178,16 @@ export function RoutineRunRow({
 
 export function RunConversationLink({
 	run,
-	botId,
 	replies,
 	onOpen,
 }: {
 	run: RoutineRunEntry;
-	botId?: string;
 	replies: number;
 	onOpen: (routineId: string, entryId?: string) => void;
 }) {
-	const { routine, color } = useRunRoutine(run, botId);
-	const routineId = routine?.id ?? run.routineId;
-	if (!routineId || replies === 0) return null;
+	const { color } = useRunRoutine(run);
+	const routineId = run.routineId;
+	if (replies === 0 || !routineId) return null;
 	return (
 		<div className="kb-run-open-row" style={paint(color)}>
 			<OpenConversation name={run.name} replies={replies} onOpen={() => onOpen(routineId, run.id)} />

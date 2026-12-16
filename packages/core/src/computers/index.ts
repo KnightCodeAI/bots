@@ -32,7 +32,14 @@ export {
 	purchaseRefusal,
 	purchaseStep,
 } from "./purchase-guard.ts";
-export { BROWSER_RUN_STEPS, browserRunTool, type BrowserRunTools, findRef } from "./browser-run.ts";
+export {
+	BROWSER_RUN_STEPS,
+	browserRunTool,
+	type BrowserRunTools,
+	findRef,
+	type PageFunction,
+	type ProgramSandbox,
+} from "./browser-run.ts";
 export {
 	findSaved,
 	metaSavedSteps,

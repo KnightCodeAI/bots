@@ -40,24 +40,18 @@ describe("a routine's conversation", () => {
 		said("short", 21, "assistant", brief.id),
 		said("other", 30, "user"),
 		run("run2", 40),
-		run("old", 5, { routineId: undefined }),
+		run("twin", 5, { routineId: "rt_twin" }),
 	];
 
-	it("holds the routine's runs (an old one by its name) and what was said in it, and the chat leaves those messages out", () => {
-		expect(routineEntries(entries, [], brief).map((entry) => entry.id)).toEqual([
-			"old",
-			"run1",
-			"shorter",
-			"short",
-			"run2",
-		]);
-		expect(chatOnly(entries).map((entry) => entry.id)).toEqual(["hello", "run1", "other", "run2", "old"]);
+	it("holds the routine's runs (not another routine's of the same name) and what was said in it, and the chat leaves those messages out", () => {
+		expect(routineEntries(entries, [], brief).map((entry) => entry.id)).toEqual(["run1", "shorter", "short", "run2"]);
+		expect(chatOnly(entries).map((entry) => entry.id)).toEqual(["hello", "run1", "other", "run2", "twin"]);
 	});
 
 	it("merges runs read from history with the live chat, each once, the live copy winning", () => {
 		const earlier = [run("run0", 2), run("run1", 10, { status: "running", messages: [] })];
 		const merged = routineEntries(entries, earlier, brief);
-		expect(merged.map((entry) => entry.id)).toEqual(["run0", "old", "run1", "shorter", "short", "run2"]);
+		expect(merged.map((entry) => entry.id)).toEqual(["run0", "run1", "shorter", "short", "run2"]);
 		expect(merged.find((entry) => entry.id === "run1")).toMatchObject({ status: "done" });
 	});
 
