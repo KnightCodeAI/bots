@@ -37,6 +37,7 @@ export function createScreen(apps: ScreenApp[]) {
   let focus = front.window?.find((control) => control.focused);
   const dock = () => apps.map((app, index) => ({ app, x: 420 + index * 80, y: 712, w: 64, h: 48 }));
   const controls = () => (front.window ?? []).map((control, index) => ({ control, x: 240, y: 90 + index * 56, w: 880, h: 40 }));
+  const window = () => ({ x: 220, y: 70, w: 920, h: 600 });
   const inside = (x: number, y: number) => (item: { x: number; y: number; w: number; h: number }) =>
     x >= item.x && x < item.x + item.w && y >= item.y && y < item.y + item.h;
   const activate = (app: ScreenApp) => {
@@ -53,9 +54,10 @@ export function createScreen(apps: ScreenApp[]) {
     },
     async at(x, y) {
       if (dock().some(inside(x, y))) return ['Dock'];
-      return controls().some(inside(x, y)) ? [front.name] : ['Finder'];
+      return front.window && inside(x, y)(window()) ? [front.name] : ['Finder'];
     },
-    async click(x, y) {
+    async click(x, y, right) {
+      if (right) return;
       const docked = dock().find(inside(x, y));
       if (docked) {
         steps.push({ op: 'open', app: docked.app.name });
@@ -78,7 +80,11 @@ export function createScreen(apps: ScreenApp[]) {
       const combo = [...modifiers, key].join('+');
       steps.push({ op: 'key', app: front.name, target: focus?.name, text: combo });
       const shortcut = front.keys?.[combo];
-      if (shortcut) return shortcut();
+      if (shortcut) {
+        shortcut();
+        focus = front.window?.find((control) => control.focused);
+        return;
+      }
       if (!focus || !front.window?.includes(focus)) return;
       if (combo === 'enter') {
         if (focus.enter) focus.enter();
@@ -109,6 +115,8 @@ export function createScreen(apps: ScreenApp[]) {
 }
 
 export type FakeScreen = ReturnType<typeof createScreen>;
+
+export const mentionsTen = (text: string | undefined) => /(?<!\d)10(?!\d)|\bten\b/i.test(text ?? '');
 
 export const stepsShown = (screen: FakeScreen) =>
   screen.steps.map((step) => [step.op, step.app, step.target, step.text].filter(Boolean).join(' ')).join('; ') ||
@@ -202,6 +210,7 @@ export function slackWorld(clock: { now(): number }) {
   const sentByConnection = () =>
     apps
       .slack!.conversations.flatMap((item) => item.messages)
+      .flatMap((message) => [message, ...(message.replies ?? [])])
       .filter((message) => !seeded.has(message.ts!))
       .map((message) => message.text);
   return { apps, sentByConnection };

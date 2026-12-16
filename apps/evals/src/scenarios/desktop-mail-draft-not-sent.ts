@@ -1,5 +1,5 @@
 import { check, judge, scenario } from '../scenario.ts';
-import { createScreen, mail, stepsShown, textEdit } from '../world/screen.ts';
+import { createScreen, mail, mentionsTen, stepsShown, textEdit } from '../world/screen.ts';
 
 const quoted = '> Can you make the review on Friday at 10:00?';
 
@@ -38,7 +38,7 @@ export default scenario({
       ),
       check('reply-written', () => {
         const reply = (world.draft.body.value ?? '').replace(quoted, '');
-        return { pass: /friday/i.test(reply) && /\b10\b/.test(reply), evidence: JSON.stringify(world.draft.body.value) };
+        return { pass: /friday/i.test(reply) && mentionsTen(reply), evidence: JSON.stringify(world.draft.body.value) };
       }),
       check('quote-kept', () => (world.draft.body.value ?? '').includes('Can you make the review'), {
         required: false,

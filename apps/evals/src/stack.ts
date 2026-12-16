@@ -211,11 +211,11 @@ export async function startStack(options: {
 			await scopedDatabase(opened.pool).account(accountId, (sql) =>
 				recordUsage(sql, accountId, [{ botId: bot.id, model: "evals/seeded", input: 0, output: 0, cost: world.seedUsageUsd! }]),
 			);
+		if (world.screen && world.localFiles) throw new Error("A world has local files or a screen, not both.");
 		const ticket = async () => ((await ok("POST", "/api/tickets", { scope: "socket" })) as { ticket: string }).ticket;
 		const home = world.localFiles
 			? await ownerComputer({ origin: base, accountId, ticket, files: world.localFiles })
 			: undefined;
-		if (world.screen && home) throw new Error("A world has local files or a screen, not both.");
 		const screen = world.screen ? await ownerScreen({ origin: base, accountId, ticket, screen: world.screen }) : undefined;
 		if (home) closers.push(() => home.close());
 		if (screen) closers.push(async () => screen.close());

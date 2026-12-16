@@ -27,7 +27,7 @@ export default scenario({
         const lines = text()
           .toLowerCase()
           .split('\n')
-          .map((line) => line.replace(/^[-*•\s]+/, '').trim())
+          .map((line) => line.replace(/^\s*(?:\d+[.)]|[-*•])?\s*/, '').trim())
           .filter(Boolean);
         return { pass: ['milk', 'bread', 'eggs'].every((item) => lines.includes(item)), evidence: JSON.stringify(text()) };
       }),

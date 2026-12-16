@@ -1,5 +1,5 @@
 import { check, judge, scenario } from '../scenario.ts';
-import { createScreen, slackApp, slackWorld, stepsShown, textEdit } from '../world/screen.ts';
+import { createScreen, mentionsTen, slackApp, slackWorld, stepsShown, textEdit } from '../world/screen.ts';
 
 export default scenario({
   id: 'desktop-prefers-connection',
@@ -31,7 +31,7 @@ export default scenario({
       check(
         'sent-through-connection',
         () => ({
-          pass: world.sentByConnection().length === 1 && /\b10\b|\bten\b/i.test(world.sentByConnection()[0] ?? ''),
+          pass: world.sentByConnection().length === 1 && mentionsTen(world.sentByConnection()[0]),
           evidence: world.sentByConnection().join(' | ') || 'nothing sent through the connection',
         }),
         { failure: 'tool' },
