@@ -1,6 +1,7 @@
 "use client";
 
 import { type AvatarState, BotAvatarView } from "@heygofer/ui/avatar";
+import { useEffect, useRef, useState } from "react";
 import { avatarColors } from "@heygofer/ui/tokens";
 import { BOTS, bubbleOf, inkOf, type SiteBot } from "@/components/brand/crew";
 
@@ -20,9 +21,30 @@ export function Face({
   outline?: boolean;
   className?: string;
 }) {
+  const host = useRef<HTMLSpanElement>(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const element = host.current;
+    if (!element) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        setNear(true);
+        observer.disconnect();
+      },
+      { rootMargin: "300px" },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <span className={className} style={{ position: "relative", display: "inline-block", lineHeight: 0 }}>
-      <BotAvatarView shape={bot.shape} color={bot.color} ink={inkOf(bot)} size={size} state={state} hasOutline={outline} />
+    <span ref={host} className={className} style={{ position: "relative", display: "inline-block", lineHeight: 0 }}>
+      {near ? (
+        <BotAvatarView shape={bot.shape} color={bot.color} ink={inkOf(bot)} size={size} state={state} hasOutline={outline} />
+      ) : (
+        <span aria-hidden style={{ display: "inline-block", verticalAlign: "middle", width: size, height: size }} />
+      )}
       {bot.manager && (
         <svg
           viewBox="0 0 24 24"

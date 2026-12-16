@@ -1,8 +1,7 @@
-"use client";
-
 import Image, { type StaticImageData } from "next/image";
 import type { ReactNode } from "react";
-import { BOTS, Face } from "@/components/brand/bots";
+import { Face } from "@/components/brand/bots";
+import { BOTS } from "@/components/brand/crew";
 import { AppLogo, type ChatLogo } from "@/components/brand/chat-app-logos";
 import booking from "@/assets/shots/booking.webp";
 import call from "@/assets/shots/call.webp";

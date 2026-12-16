@@ -1,6 +1,5 @@
-"use client";
-
-import { BOTS, Face } from "@/components/brand/bots";
+import { Face } from "@/components/brand/bots";
+import { BOTS } from "@/components/brand/crew";
 import { APP_URL, START } from "@/lib/site";
 
 const CREW = [BOTS.inbox, BOTS.reviewer, BOTS.gofer, BOTS.designer, BOTS.researcher];
