@@ -10,14 +10,13 @@ const ATTRIBUTION = [
 	new RegExp(`(generated|written) (with|by|using) \\W*\\[?(${AGENTS}|an? ai)\\b`, "i"),
 	/\u{1F916}/u,
 ];
-const SUBJECT = /^(feat|fix|docs|refactor|chore|test)\(heygofer\): \S/;
-const LEGACY_SUBJECT = /^(feat|fix|docs|refactor|chore|test)\(bots\): \S/;
+const SUBJECT = /^(feat|fix|docs|refactor|chore|test)\([a-z0-9]+(-[a-z0-9]+)*\): \S/;
 const GENERATED_SUBJECT = /^(Merge |Revert ")/;
 const AUTOSQUASH_SUBJECT = /^(fixup|squash|amend)! /;
 /** Below this line git appends the diff of `git commit -v`; it is not part of the message. */
 const SCISSORS = /^# -+ >8 -+$/m;
 
-type Source = { label: string; text: string; subject: boolean; autosquash?: boolean; history?: boolean };
+type Source = { label: string; text: string; subject: boolean; autosquash?: boolean };
 
 const args = process.argv.slice(2);
 const sources: Source[] = [];
@@ -25,7 +24,7 @@ if (args[0] === "--range") {
 	const log = execFileSync("git", ["log", "--format=%H%x00%B%x01", args[1]], { encoding: "utf8" });
 	for (const entry of log.split("\x01")) {
 		const [sha, body] = entry.trim().split("\x00");
-		if (sha) sources.push({ label: `commit ${sha.slice(0, 10)}`, text: body ?? "", subject: true, history: true });
+		if (sha) sources.push({ label: `commit ${sha.slice(0, 10)}`, text: body ?? "", subject: true });
 	}
 } else if (args[0] === "--body-env") {
 	sources.push({ label: "PR description", text: process.env[args[1]] ?? "", subject: false });
@@ -41,20 +40,17 @@ if (args[0] === "--range") {
 }
 
 const failures: string[] = [];
-for (const { label, text, subject, autosquash, history } of sources) {
+for (const { label, text, subject, autosquash } of sources) {
 	for (const line of text.split("\n"))
 		if (ATTRIBUTION.some((pattern) => pattern.test(line)))
 			failures.push(
 				`${label}: "${line.trim()}" is AI attribution, which this repository does not use. Remove the line.`,
 			);
 	const first = text.split("\n")[0]?.trim() ?? "";
-	const accepted =
-		GENERATED_SUBJECT.test(first) ||
-		(autosquash === true && AUTOSQUASH_SUBJECT.test(first)) ||
-		(history === true && LEGACY_SUBJECT.test(first));
+	const accepted = GENERATED_SUBJECT.test(first) || (autosquash === true && AUTOSQUASH_SUBJECT.test(first));
 	if (subject && !accepted && !SUBJECT.test(first))
 		failures.push(
-			`${label}: "${first}" must read \`type(heygofer): message\`, type one of feat, fix, docs, refactor, chore, test.`,
+			`${label}: "${first}" must read \`type(area): message\`, type one of feat, fix, docs, refactor, chore, test, area the part changed in lowercase kebab-case, such as api, web, ui, core, ci or evals.`,
 		);
 }
 if (failures.length > 0) {
