@@ -138,9 +138,10 @@ export function project(
 		const text = fromUser ? withoutRoomNotes(shown.text) : textOf(message);
 		if (runInput) {
 			const data = entry.data as Partial<RoutineRunData> | undefined;
-			if (!data?.routineId || !data.name || !data.source || !data.title) continue;
 			answeringBot = false;
 			scoped = undefined;
+			run = undefined;
+			if (!data?.routineId || !data.name || !data.source || !data.title) continue;
 			const row: RoutineRunEntry = {
 				kind: "routine-run",
 				id: String(entry.id),

@@ -262,6 +262,24 @@ describe("a routine's run in the chat", () => {
 		expect(shown[0]).toMatchObject({ role: "user", text: 'Routine "Inbox triage" is running now: Sort new mail.' });
 	});
 
+	it("does not hang a skipped run's answer on the run before it", async () => {
+		const { project } = await import("../src/threads/live-view.ts");
+		const entries = [
+			user(1, "bots.routine-run", 'Routine "Standup" is running now: Post the plan.', {
+				routineId: "rt_s",
+				name: "Standup",
+				source: "schedule",
+				title: "Ran on its schedule",
+			}),
+			answer(2, "Posted the plan."),
+			user(3, "bots.routine-run", 'Routine "Broken" is running now: Nothing.', null as never),
+			answer(4, "Nothing to do."),
+		];
+		const shown = project(view(entries), entries as never).entries;
+		expect(shown[0]).toMatchObject({ kind: "routine-run", messages: [{ text: "Posted the plan." }] });
+		expect(shown.slice(1)).toMatchObject([{ kind: "message", role: "assistant", text: "Nothing to do." }]);
+	});
+
 	it("says running while it works, and failed when the bot said its task could not be done", async () => {
 		const { project } = await import("../src/threads/live-view.ts");
 		const start = user(1, "bots.routine-run", 'Routine "Standup" is running now: Post the plan.', {

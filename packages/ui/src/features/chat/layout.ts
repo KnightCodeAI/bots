@@ -46,7 +46,8 @@ export function layoutEntries(all: readonly Entry[], timeZone?: string): Row[] {
 		}
 		if (entry.kind === "routine-run") {
 			const quiet = entry.status === "quiet";
-			const same = last?.kind === "entry" && last.runs?.[0]?.routineId === entry.routineId;
+			const same =
+				last?.kind === "entry" && entry.routineId !== undefined && last.runs?.[0]?.routineId === entry.routineId;
 			if (quiet && same) last.runs!.push(entry);
 			else rows.push({ kind: "entry", key: entry.id, entry, place: "single", ...(quiet ? { runs: [entry] } : {}) });
 			continue;
