@@ -16,14 +16,17 @@ export function isPublicHost(hostname: string): boolean {
 			a >= 224
 		);
 	}
-	if (host.includes(":"))
+	if (host.includes(":")) {
+		if (!URL.canParse(`http://[${host}]`)) return false;
+		const v6 = new URL(`http://[${host}]`).hostname.slice(1, -1);
 		return !(
-			host === "::1" ||
-			host === "::" ||
-			/^f[cd]/.test(host) ||
-			/^fe[89ab]/.test(host) ||
-			host.startsWith("::ffff:")
+			v6.startsWith("::") ||
+			/^f[c-f]/.test(v6) ||
+			v6.startsWith("64:ff9b:") ||
+			v6.startsWith("2002:") ||
+			/^2001:0?:/.test(v6)
 		);
+	}
 	return host.includes(".");
 }
 
