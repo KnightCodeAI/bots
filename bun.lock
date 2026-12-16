@@ -154,6 +154,7 @@
       "devDependencies": {
         "@types/ws": "8.18.2",
         "ws": "8.21.3",
+        "yaml": "2.9.0",
       },
     },
     "packages/adapters": {

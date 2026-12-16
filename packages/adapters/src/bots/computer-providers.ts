@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DockerComputerProvider } from "../providers/computer/docker/index.ts";
 import { type E2BHandle, E2BComputerProvider } from "../providers/computer/e2b/index.ts";
-import { DEFAULT_E2B_TEMPLATE } from "../providers/computer/e2b/template.ts";
+import { computerImageFor, type ManagedTemplate, managedTemplateName } from "../providers/computer/e2b/template.ts";
 import { FakeComputerProvider } from "../testing/fake-computer.ts";
 
 function sharedFake(fake: FakeComputerProvider, file: string, database: Database): ComputerProvider {
@@ -43,6 +43,7 @@ function sharedFake(fake: FakeComputerProvider, file: string, database: Database
 export interface ComputerSettings {
 	provider: "e2b" | "docker" | "fake";
 	e2b: { apiKey?: string; template: string; apiUrl?: string };
+	managedTemplate?: ManagedTemplate;
 	supervisor?: { url: string; token: string };
 	idleMs?: number;
 	fakeStateDir?: string;
@@ -54,18 +55,31 @@ export function computerSettingsFrom(env: Readonly<Record<string, string | undef
 	const apiUrl = env.E2B_API_URL?.trim();
 	const supervisorUrl = env.COMPUTER_SUPERVISOR_URL?.trim();
 	const supervisorToken = env.COMPUTER_SUPERVISOR_TOKEN?.trim();
+	const provider =
+		env.COMPUTER_PROVIDER?.trim() === "docker"
+			? "docker"
+			: env.COMPUTER_PROVIDER?.trim() === "fake" && env.BOTS_DEV_SEED === "1"
+				? "fake"
+				: "e2b";
+	const pinned = env.E2B_TEMPLATE?.trim();
+	const template = pinned || managedTemplateName(env.BOTS_VERSION);
 	return {
-		provider:
-			env.COMPUTER_PROVIDER?.trim() === "docker"
-				? "docker"
-				: env.COMPUTER_PROVIDER?.trim() === "fake" && env.BOTS_DEV_SEED === "1"
-					? "fake"
-					: "e2b",
+		provider,
 		e2b: {
-			template: env.E2B_TEMPLATE?.trim() || DEFAULT_E2B_TEMPLATE,
+			template,
 			...(apiKey ? { apiKey } : {}),
 			...(apiUrl ? { apiUrl } : {}),
 		},
+		...(provider === "e2b" && apiKey && !pinned
+			? {
+					managedTemplate: {
+						apiKey,
+						name: template,
+						image: computerImageFor(env.BOTS_VERSION),
+						...(apiUrl ? { apiUrl } : {}),
+					},
+				}
+			: {}),
 		...(supervisorUrl && supervisorToken
 			? { supervisor: { url: supervisorUrl.replace(/\/$/, ""), token: supervisorToken } }
 			: {}),

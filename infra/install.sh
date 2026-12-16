@@ -143,17 +143,6 @@ if [ -z "$(value_of VAPID_PUBLIC_KEY)" ] || [ -z "$(value_of VAPID_PRIVATE_KEY)"
 	set_key VAPID_PRIVATE_KEY "${keys##* }"
 	echo "Made a Web Push key pair (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY): browsers and the desktop app get notifications."
 fi
-if [ "$docker_computers" = false ] && [ -n "$(value_of E2B_API_KEY)" ]; then
-	wanted=$(in_image node infra/dist/e2b-template.js --print)
-	pinned_computer=$(value_of BOTS_COMPUTER_IMAGE)
-	[ -z "$pinned_computer" ] || wanted="${wanted%% *} $pinned_computer"
-	team=$(printf %s "$(value_of E2B_API_KEY)" | cksum | cut -d ' ' -f 1)
-	if [ "$(cat "$compose_dir/.e2b-template" 2>/dev/null)" != "$team $wanted" ]; then
-		echo "Building the E2B template ${wanted%% *} from ${wanted#* } in your E2B team (a few minutes)."
-		in_image node infra/dist/e2b-template.js "${wanted#* }"
-		echo "$team $wanted" >"$compose_dir/.e2b-template"
-	fi
-fi
 $compose up -d
 if [ "$docker_computers" = true ]; then
 	if [ "$(id -u)" = 0 ]; then
@@ -166,7 +155,10 @@ fi
 port=$(value_of BOTS_API_PORT)
 echo "HeyGofer is starting on 127.0.0.1:${port:-8080}. Put a TLS proxy in front of it for $(value_of APP_ORIGIN)"
 echo "(the README in KnightCodeAI/heygofer/infra has a Caddy example). Run $here/install.sh again to upgrade."
-if [ "$docker_computers" = false ] && [ -z "$(value_of E2B_API_KEY)" ]; then
+if [ "$docker_computers" = false ] && [ -n "$(value_of E2B_API_KEY)" ] && [ -z "$(value_of E2B_TEMPLATE)" ]; then
+	echo "The worker builds this version's E2B template in your E2B team when it first starts (a few minutes; until"
+	echo "then bots have no computers). Follow it with: docker compose -f $compose_dir/docker-compose.yml logs -f worker"
+elif [ "$docker_computers" = false ] && [ -z "$(value_of E2B_API_KEY)" ]; then
 	echo "Bots have no computers yet: set E2B_API_KEY in $env_file and run $here/install.sh again, or run it with"
 	echo "--docker-computers to run them on this server."
 fi

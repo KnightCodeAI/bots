@@ -1,7 +1,13 @@
 import { WebSocket } from "ws";
 import { BRIDGE_PORT, type BridgeSocket, BridgedComputerProvider } from "../../../computers/bridged.ts";
 import type { SnapshotHandle } from "@heygofer/core/computers";
-export { buildE2BTemplate, computerImageFor, DEFAULT_E2B_TEMPLATE } from "./template.ts";
+export {
+	buildE2BTemplate,
+	computerImageFor,
+	ensureE2BTemplate,
+	type ManagedTemplate,
+	managedTemplateName,
+} from "./template.ts";
 
 const SANDBOX_TIMEOUT_S = 10 * 60;
 const KEEP_AWAKE_MS = 60_000;

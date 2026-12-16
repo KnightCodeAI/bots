@@ -42,4 +42,3 @@ apps/desktop/test-results/
 .verify/
 
 infra/kubernetes/secrets.env
-infra/compose/.e2b-template

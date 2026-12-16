@@ -58,7 +58,7 @@ export function Channels() {
 					) : (
 						<SettingsRow
 							title="No address yet"
-							hint="Choose your handle in Settings, Account: your address is your handle at the bots' mail domain."
+							hint="Reload HeyGofer to choose your handle: your address is your handle at the bots' mail domain."
 						/>
 					)}
 				</SettingsCard>

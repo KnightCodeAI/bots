@@ -131,19 +131,25 @@ still chat, but anything that needs the computer (the browser, the terminal, the
 up.
 
 E2B: make a key at [e2b.dev](https://e2b.dev/dashboard), set `E2B_API_KEY` in the `.env` and run `install.sh` again.
-It builds the computer template (`E2B_TEMPLATE`, default `knightcode-computer`) in your E2B team from the computer image
-of the release the server runs, in a minute or two, and builds it again after each upgrade. To build it by hand:
+When the worker starts, it builds the computer template `heygofer-computer-<version>` in your E2B team from the
+computer image of the release it runs, unless that template is already there. This takes a few minutes, in the
+background; computers start once it is ready, and the worker's log says so. An upgrade builds the new version's
+template the same way. It works the same in every setup here (Compose, the panel file, Railway, Kubernetes).
+
+To start computers from a template of your own instead, set `E2B_TEMPLATE`: the server then builds nothing. To build
+one by hand from a computer image (the release's, unless you name another):
 
 ```sh
-docker compose -f infra/compose/docker-compose.yml --env-file infra/compose/.env run --rm --no-deps api   node infra/dist/e2b-template.js
+docker compose -f infra/compose/docker-compose.yml --env-file infra/compose/.env \
+  run --rm --no-deps api node infra/dist/e2b-template.js [image]
 ```
 
-To run them on this server instead, install with `--docker-computers`: it pulls the
-computer image (`ghcr.io/knightcodeai/bots-computer`, amd64 only), starts the supervisor (the only service with the Docker socket) and runs `computer-firewall.sh` as root.
-Each computer is a container on a network of its own; the firewall drops its new connections to private and link-local
-addresses, to this host and to mail ports. Run `computer-firewall.sh` again after a reboot, or save its rules with the
-distribution's iptables persistence. Docker's default address pools hold about 30 networks; for more computers, widen
-`default-address-pools` in `/etc/docker/daemon.json`.
+To run them on this server instead, install with `--docker-computers`: it pulls the computer image
+(`ghcr.io/knightcodeai/bots-computer`, amd64 only), starts the supervisor (the only service with the Docker socket) and
+runs `computer-firewall.sh` as root. Each computer is a container on a network of its own; the firewall drops its new
+connections to private and link-local addresses, to this host and to mail ports. Run `computer-firewall.sh` again
+after a reboot, or save its rules with the distribution's iptables persistence. Docker's default address pools hold
+about 30 networks; for more computers, widen `default-address-pools` in `/etc/docker/daemon.json`.
 
 ## What each feature needs
 
@@ -152,7 +158,8 @@ in the app (Settings, AI providers). The rest need a setting in the `.env`, then
 
 | Feature | What it needs |
 | --- | --- |
-| Chat on the web and in the desktop app, memory, skills, pages, group chats, approvals, the vault, voice, routines on a schedule or a webhook, your own MCP servers and APIs | Nothing more |
+| Chat on the web and in the desktop app, memory, skills, pages, group chats, approvals, the vault | Nothing more |
+| Voice, routines on a schedule or a webhook, your own MCP servers and APIs | Nothing more |
 | The bots' computers (browser, terminal, files) | `E2B_API_KEY`, or `--docker-computers` (Computers) |
 | Notifications in browsers and the desktop app | Nothing: `install.sh` makes the key pair |
 | The desktop app | Nothing: in the app, Account, Change server…, then your `APP_ORIGIN` |
@@ -162,7 +169,8 @@ in the app (Settings, AI providers). The rest need a setting in the `.env`, then
 | Telegram, Slack, Discord, WhatsApp, Teams, Google Chat | That app's keys (Chat apps) |
 | iMessage | Nothing on the server: each account connects its own Photon project in Settings, Chat apps |
 | Repositories, and routines on GitHub events | A GitHub App (GitHub) |
-| The connected apps catalog (Gmail, Linear, Notion and more) | `COMPOSIO_API_KEY` from [composio.dev](https://composio.dev); `COMPOSIO_WEBHOOK_SECRET` and the webhook `<APP_ORIGIN>/hooks/composio` for routines on their events |
+| The connected apps catalog (Gmail, Linear, Notion and more) | `COMPOSIO_API_KEY` from composio.dev |
+| Routines on those apps' events | `COMPOSIO_WEBHOOK_SECRET`, and the webhook `<APP_ORIGIN>/hooks/composio` |
 | Web search | Nothing; `EXA_API_KEY` lifts the free rate limit |
 | Billing | Off: a self-hosted server charges nothing |
 
@@ -199,7 +207,8 @@ Settings, Chat apps.
   `TELEGRAM_WEBHOOK_SECRET` (`openssl rand -hex 32`), then point the bot at the server:
 
   ```sh
-  curl "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/setWebhook"     -d url=https://bots.example.com/hooks/telegram -d secret_token=<TELEGRAM_WEBHOOK_SECRET>
+  curl "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/setWebhook" \
+    -d url=https://bots.example.com/hooks/telegram -d secret_token=<TELEGRAM_WEBHOOK_SECRET>
   ```
 
 - Slack: create the app from the manifest [`slack-app.yml`](slack-app.yml) (its first lines say how), then set
