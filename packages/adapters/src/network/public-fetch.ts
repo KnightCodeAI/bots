@@ -1,7 +1,7 @@
 import { lookup as dnsLookup } from "node:dns";
-import type { LookupFunction } from "node:net";
+import { isIP, type LookupFunction } from "node:net";
 import { isPublicHost } from "@heygofer/core/web";
-import { Agent } from "undici";
+import { Agent, buildConnector, fetch as undiciFetch } from "undici";
 
 type Resolved = { address: string; family: number };
 export type ResolveHostname = (hostname: string) => Promise<Resolved[]>;
@@ -41,9 +41,23 @@ export function publicOnlyFetch(
 	resolve: ResolveHostname = systemResolve,
 ): (url: URL, init: RequestInit) => Promise<Response> {
 	const hostnames = allowPrivate.map((host) => host.replace(/:\d+$/, "").replace(/^\[|\]$/g, ""));
-	const dispatcher = new Agent({ connect: { lookup: addressCheckedLookup(resolve, hostnames) } });
+	const connector = buildConnector({ lookup: addressCheckedLookup(resolve, hostnames) });
+	const dispatcher = new Agent({
+		connect: (options, callback) => {
+			const host = options.hostname.replace(/^\[|\]$/g, "");
+			if (isIP(host) && !hostnames.includes(host) && !isPublicHost(host))
+				return callback(new PrivateAddressRefused(host, host), null);
+			connector(options, callback);
+		},
+	});
 	return (url, init) => {
-		const options = { ...init, dispatcher };
-		return fetch(url, options);
+		if (process.versions.bun)
+			return Promise.reject(
+				new Error("Bun's fetch ignores the address check; run connectors and site access under Node"),
+			);
+		return undiciFetch(url, {
+			...(init as Parameters<typeof undiciFetch>[1]),
+			dispatcher,
+		}) as unknown as Promise<Response>;
 	};
 }

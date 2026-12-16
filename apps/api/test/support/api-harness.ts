@@ -14,7 +14,7 @@ import { createEmulator, type Emulator } from "emulate";
 import pg from "pg";
 import { expect } from "vitest";
 import { WebSocket } from "ws";
-import { type ChannelSettings, type ConnectorSettings, connectorSettingsFrom, type EventSettings, type PushKeys } from "@heygofer/adapters";
+import { type ChannelSettings, type ConnectorSettings, connectorSettingsFrom, type EventSettings, publicOnlyFetch, type PushKeys } from "@heygofer/adapters";
 import type { ApiComposition } from "../../src/composition.ts";
 import { type ApiServer, startApi } from "../../src/server.ts";
 import { FAKE_MODELS, type Reply, startFakeModelServer } from "./fake-model-server.ts";
@@ -113,7 +113,11 @@ export async function openApiHarness(): Promise<ApiHarness> {
 				devRoutes: true,
 				devVaultOrigins: options.devVaultOrigins ?? [],
 				...(options.adapters ? { adapters: options.adapters } : {}),
-				connectors: { ...connectorSettingsFrom({ SANDBOX_ORIGIN: "http://sandbox.test" }, origin), ...options.connectors },
+				connectors: {
+					...connectorSettingsFrom({ SANDBOX_ORIGIN: "http://sandbox.test" }, origin),
+					...(options.connectors?.allowPrivate ? { transport: publicOnlyFetch(options.connectors.allowPrivate) } : {}),
+					...options.connectors,
+				},
 				channels: { mailDomain: "bots.knightcode.dev", slack: {}, ...options.channels },
 				events: options.events ?? {},
 				...(options.transcribeUrl ? { transcribeUrl: options.transcribeUrl } : {}),

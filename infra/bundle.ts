@@ -5,7 +5,7 @@ export const root = fileURLToPath(new URL("../", import.meta.url));
 
 // Bundling these breaks them: pg's optional native binding, ws's optional speedups, the S3 client's optional
 // credential providers. The image installs them as dependencies.
-const EXTERNAL = ["pg-native", "bufferutil", "utf-8-validate", "@aws-sdk/*", "@smithy/*"];
+const EXTERNAL = ["pg-native", "bufferutil", "utf-8-validate", "@aws-sdk/*", "@smithy/*", "harfbuzzjs"];
 
 export const bundleOptions = {
 	absWorkingDir: root,

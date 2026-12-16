@@ -232,8 +232,7 @@ export const EntrySchema = Type.Union(
 				createdAt: Time,
 				routineId: Opt(
 					Type.With(Id, {
-						description:
-							"Absent on runs from before routines were named on their runs: the screen finds the routine by its name.",
+						description: "Absent in a view saved before runs carried their routine; such a run links to no routine.",
 					}),
 				),
 				name: Type.String(),

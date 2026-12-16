@@ -250,22 +250,34 @@ describe("a routine's run in the chat", () => {
 		expect(shown[2]).toMatchObject({ role: "assistant", text: "Sent." });
 	});
 
-	it("reads a run from before runs had their own entry from its words", async () => {
+	it("keeps an owner's message that reads like a run a message, and skips a run entry with no data", async () => {
 		const { project } = await import("../src/threads/live-view.ts");
 		const entries = [
-			user(1, "knightcode.user", `Routine "Inbox triage" is running now: Sort new mail.\n\n${mail.text}`),
-			answer(2, "PASS"),
+			user(1, "knightcode.user", 'Routine "Inbox triage" is running now: Sort new mail.'),
+			answer(2, "On it."),
+			user(3, "bots.routine-run", 'Routine "Broken" is running now: Nothing.', null as never),
 		];
-		const [row] = project(view(entries), entries as never).entries;
-		expect(row).toMatchObject({
-			kind: "routine-run",
-			name: "Inbox triage",
-			source: "email",
-			title: "Received an email from ada@example.com",
-			status: "quiet",
-			messages: [],
-		});
-		expect(row).not.toHaveProperty("routineId");
+		const shown = project(view(entries), entries as never).entries;
+		expect(shown.map((entry) => entry.kind)).toEqual(["message", "message"]);
+		expect(shown[0]).toMatchObject({ role: "user", text: 'Routine "Inbox triage" is running now: Sort new mail.' });
+	});
+
+	it("does not hang a skipped run's answer on the run before it", async () => {
+		const { project } = await import("../src/threads/live-view.ts");
+		const entries = [
+			user(1, "bots.routine-run", 'Routine "Standup" is running now: Post the plan.', {
+				routineId: "rt_s",
+				name: "Standup",
+				source: "schedule",
+				title: "Ran on its schedule",
+			}),
+			answer(2, "Posted the plan."),
+			user(3, "bots.routine-run", 'Routine "Broken" is running now: Nothing.', null as never),
+			answer(4, "Nothing to do."),
+		];
+		const shown = project(view(entries), entries as never).entries;
+		expect(shown[0]).toMatchObject({ kind: "routine-run", messages: [{ text: "Posted the plan." }] });
+		expect(shown.slice(1)).toMatchObject([{ kind: "message", role: "assistant", text: "Nothing to do." }]);
 	});
 
 	it("says running while it works, and failed when the bot said its task could not be done", async () => {

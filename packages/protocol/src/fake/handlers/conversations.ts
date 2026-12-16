@@ -36,7 +36,7 @@ export function conversationHandlers(ctx: FakeContext) {
 			const view = threadView(`bot:${bot(botId).id}`);
 			const entries = view.entries.filter(
 				(entry) =>
-					(entry.kind === "routine-run" && (entry.routineId === routine.id || entry.name === routine.name)) ||
+					(entry.kind === "routine-run" && entry.routineId === routine.id) ||
 					(entry.kind === "message" && entry.routineId === routine.id),
 			);
 			const end = before ? entries.findIndex((entry) => entry.id === before) : entries.length;

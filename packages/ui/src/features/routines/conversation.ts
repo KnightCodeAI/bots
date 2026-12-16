@@ -6,8 +6,7 @@ export interface RoutineRef {
 }
 
 export function inRoutine(entry: Entry, routine: RoutineRef): boolean {
-	if (entry.kind === "routine-run")
-		return entry.routineId === routine.id || (entry.routineId === undefined && entry.name === routine.name);
+	if (entry.kind === "routine-run") return entry.routineId === routine.id;
 	return entry.kind === "message" && entry.routineId === routine.id;
 }
 

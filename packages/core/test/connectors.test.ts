@@ -1,7 +1,7 @@
 import type { CatalogEntry } from "@heygofer/protocol";
 import { afterEach, expect, it } from "vitest";
 import { type CatalogSource, curatedEntries, mergeCatalog } from "../src/connectors/catalog.ts";
-import { guardedFetch } from "../src/web/guarded-fetch.ts";
+import { guardedFetch, isPublicHost } from "../src/web/guarded-fetch.ts";
 import { panelPolicy } from "../src/connectors/mcp-apps.ts";
 import { connectorGate, DEFAULT_PERMISSIONS, permissionFor } from "../src/connectors/permissions.ts";
 import { indexMarketplace, partsOf, safePath } from "../src/connectors/plugin-index.ts";
@@ -18,6 +18,28 @@ it("blocks a redirect from OAuth discovery to a private address", async () => {
 	await expect(
 		guardedFetch("https://internal.example/", {}, { allowPrivate: [], resolve: async () => ["10.0.0.5"] }),
 	).rejects.toThrow(/private/);
+});
+
+it("treats IPv6 forms that reach a private or IPv4 address as private", () => {
+	for (const host of [
+		"[64:ff9b::a00:5]",
+		"64:ff9b:1::a00:5",
+		"::a00:5",
+		"::10.0.0.5",
+		"0:0:0:0:0:ffff:a00:5",
+		"2002:a00:5::1",
+		"2001:0:4136:e378::1",
+		"fec0::1",
+		"feff::1",
+		"fe80::1",
+		"fd00::1",
+		"::1",
+		"::",
+		"not:an:address",
+	])
+		expect(isPublicHost(host), host).toBe(false);
+	for (const host of ["2606:4700:4700::1111", "[2a00:1450:4001:80b::200e]", "2001:4860:4860::8888"])
+		expect(isPublicHost(host), host).toBe(true);
 });
 
 it("does not forward a token to another origin on redirect", async () => {
