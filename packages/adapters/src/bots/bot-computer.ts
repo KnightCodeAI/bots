@@ -470,18 +470,22 @@ function tracedSandbox(botId: string, globals: PageFunction[]): ProgramSandbox {
 		console.info(`bot ${botId}: browser_run ${program} ${what} at ${Date.now() - started} ms`);
 	const box = new InlineCodemodeSandbox({
 		wasm: loadQuickJSWasm(),
-		globals: globals.map((global) => ({
-			...global,
-			execute: async (args: unknown) => {
-				const from = Date.now();
-				log(`${global.name} starts`);
-				try {
-					return await global.execute(args);
-				} finally {
-					log(`${global.name} took ${Date.now() - from} ms`);
-				}
-			},
-		})),
+		globals: globals.map((global) =>
+			global.name === "find"
+				? global
+				: {
+						...global,
+						execute: async (args: unknown) => {
+							const from = Date.now();
+							log(`${global.name} starts`);
+							try {
+								return await global.execute(args);
+							} finally {
+								log(`${global.name} took ${Date.now() - from} ms`);
+							}
+						},
+					},
+		),
 		memoryLimitBytes: 64 * 1024 * 1024,
 	});
 	return {
@@ -491,7 +495,7 @@ function tracedSandbox(botId: string, globals: PageFunction[]): ProgramSandbox {
 				log("threw");
 				throw error;
 			});
-			log(result.ok ? "ended" : "failed");
+			log(result.ok ? "ended" : options?.signal?.aborted ? "paused" : "failed");
 			return result;
 		},
 		close: () => box.close(),
