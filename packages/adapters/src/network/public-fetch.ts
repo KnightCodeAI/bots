@@ -1,7 +1,7 @@
 import { lookup as dnsLookup } from "node:dns";
 import type { LookupFunction } from "node:net";
 import { isPublicHost } from "@heygofer/core/web";
-import { Agent } from "undici";
+import { Agent, fetch as undiciFetch } from "undici";
 
 type Resolved = { address: string; family: number };
 export type ResolveHostname = (hostname: string) => Promise<Resolved[]>;
@@ -47,7 +47,9 @@ export function publicOnlyFetch(
 			return Promise.reject(
 				new Error("Bun's fetch ignores the address check; run connectors and site access under Node"),
 			);
-		const options = { ...init, dispatcher };
-		return fetch(url, options);
+		return undiciFetch(url, {
+			...(init as Parameters<typeof undiciFetch>[1]),
+			dispatcher,
+		}) as unknown as Promise<Response>;
 	};
 }
