@@ -465,12 +465,22 @@ export function loginRefusal(
 
 function tracedSandbox(botId: string, globals: PageFunction[]): ProgramSandbox {
 	const started = Date.now();
-	const log = (what: string) => console.info(`bot ${botId}: browser_run ${what} at ${Date.now() - started} ms`);
+	const program = crypto.randomUUID().slice(0, 8);
+	const log = (what: string) =>
+		console.info(`bot ${botId}: browser_run ${program} ${what} at ${Date.now() - started} ms`);
 	const box = new InlineCodemodeSandbox({
 		wasm: loadQuickJSWasm(),
 		globals: globals.map((global) => ({
 			...global,
-			execute: (args: unknown) => (log(global.name), global.execute(args)),
+			execute: async (args: unknown) => {
+				const from = Date.now();
+				log(`${global.name} starts`);
+				try {
+					return await global.execute(args);
+				} finally {
+					log(`${global.name} took ${Date.now() - from} ms`);
+				}
+			},
 		})),
 		memoryLimitBytes: 64 * 1024 * 1024,
 	});
@@ -481,7 +491,7 @@ function tracedSandbox(botId: string, globals: PageFunction[]): ProgramSandbox {
 				log("threw");
 				throw error;
 			});
-			log(result.ok ? "ended" : `failed (${result.error.message.slice(0, 120)})`);
+			log(result.ok ? "ended" : "failed");
 			return result;
 		},
 		close: () => box.close(),
