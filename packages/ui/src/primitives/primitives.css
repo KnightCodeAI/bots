@@ -706,6 +706,9 @@
 	filter: drop-shadow(0 6px 16px rgb(0 0 0 / 0.18));
 }
 .kb-toast-layer [data-sileo-title] {
+	max-width: calc(var(--sileo-width) - 3.5rem);
+	overflow: hidden;
+	text-overflow: ellipsis;
 	color: var(--kb-toast-ink);
 	font-size: var(--kb-font-size-md);
 	line-height: var(--kb-line-height-md);
