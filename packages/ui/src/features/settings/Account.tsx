@@ -12,7 +12,7 @@ import { useToast } from "../../primitives/Toast.tsx";
 import { BOTS, useResource, useStore } from "../../client/store.ts";
 import { getThemePreference, setThemePreference, type ThemePreference } from "../../framework/theme.ts";
 import { formatDay } from "../../framework/time.ts";
-import { usePlatform } from "../../framework/platform.ts";
+import { useDesktopHost, usePlatform } from "../../framework/platform.ts";
 import { type Prefs, setPref, usePref } from "../../framework/prefs.ts";
 import { Toggle } from "../../primitives/Toggle.tsx";
 import { viewParam } from "../../framework/routes.ts";
@@ -49,6 +49,11 @@ export function Account() {
 	const [theme, setTheme] = useState<ThemePreference>(getThemePreference);
 	const [deleting, setDeleting] = useState(false);
 	const web = usePlatform() === "web";
+	const desktop = useDesktopHost();
+	const onWeb = (text: string) => {
+		desktop?.openOnWeb("/settings/account");
+		toast({ text, detail: "Passkeys work in your browser, not in the app." });
+	};
 	const [linkError] = useState(() => {
 		return viewParam("link_error") ? viewParam("link") : null;
 	});
@@ -60,6 +65,7 @@ export function Account() {
 		try {
 			const { challenge } = await store.api.exportChallenge({});
 			let passkey: unknown;
+			if (challenge && desktop) return onWeb("Export opened in your browser");
 			if (challenge) {
 				passkey = await confirmWithPasskey(challenge);
 				if (passkey === undefined)
@@ -104,6 +110,7 @@ export function Account() {
 		}
 	};
 	const addPasskey = async () => {
+		if (desktop) return onWeb("Add your passkey in the browser");
 		const { options } = await store.api.beginPasskey({});
 		const credential = (await navigator.credentials
 			?.create({ publicKey: passkeyCreationOptions(options) })

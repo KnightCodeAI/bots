@@ -13,6 +13,7 @@ export interface DesktopHost {
 		ask: (question: NonNullable<SignInState["question"]>) => Promise<string>,
 	): Promise<void>;
 	computerAccess: { enabled(): Promise<boolean>; set(enabled: boolean): Promise<boolean> };
+	openOnWeb(path: string): void;
 }
 
 export const DesktopHostContext = createContext<DesktopHost | undefined>(undefined);
