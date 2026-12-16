@@ -57,7 +57,11 @@ const SECTIONS: LegalSection[] = [
             use to keep the service running and secure.
           </li>
         </ul>
-        <p>This website itself sets no cookies and runs no analytics or advertising trackers.</p>
+        <p>
+          This website sets no cookies and runs no advertising trackers. It counts visits with PostHog in its cookieless
+          mode: the pages you open, the site that sent you, what you click, and your browser and country. Nothing is stored
+          on your device, and we don&rsquo;t link these visits to your HeyGofer account.
+        </p>
       </>
     ),
   },
