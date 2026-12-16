@@ -59,8 +59,7 @@ export function layoutEntries(all: readonly Entry[], timeZone?: string): Row[] {
 	return rows;
 }
 
-const sameRoutine = (a: RoutineRunEntry, b: RoutineRunEntry) =>
-	a.routineId && b.routineId ? a.routineId === b.routineId : a.name === b.name;
+const sameRoutine = (a: RoutineRunEntry, b: RoutineRunEntry) => a.routineId === b.routineId;
 
 function sameSpeaker(a: Entry, b: Entry): boolean {
 	return a.kind === "message" && b.kind === "message" && a.role === b.role && a.botId === b.botId;

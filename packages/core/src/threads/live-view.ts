@@ -4,7 +4,7 @@ import { diffRevisions } from "@knightcode/chord/delta";
 import type { ConversationView as ProtocolView, Entry, RoutineRunEntry } from "@heygofer/protocol";
 import { activityOf, splitAttachments, splitReplyContext, statusOf, type ToolCall } from "./reply-context.ts";
 import { withoutRepeatedLines } from "./repeat-bubbles.ts";
-import { isRoutineRunText, ROUTINE_RUN_ENTRY, type RoutineRunData, routineRunShown } from "./routine-runs.ts";
+import { ROUTINE_RUN_ENTRY, type RoutineRunData, routineRunShown } from "./routine-runs.ts";
 import {
 	AssistantEntry,
 	ConversationTranscript,
@@ -136,14 +136,14 @@ export function project(
 		const attached = entry.kind === UserEntry.kind ? splitAttachments(textOf(message)) : { text: textOf(message) };
 		const shown = splitReplyContext(attached.text);
 		const text = fromUser ? withoutRoomNotes(shown.text) : textOf(message);
-		if (runInput || (entry.kind === UserEntry.kind && isRoutineRunText(text))) {
+		if (runInput) {
 			answeringBot = false;
 			scoped = undefined;
 			const row: RoutineRunEntry = {
 				kind: "routine-run",
 				id: String(entry.id),
 				createdAt: message.timestamp ?? 0,
-				...routineRunShown(text, runInput ? (entry.data as Partial<RoutineRunData> | undefined) : undefined),
+				...routineRunShown(text, entry.data as RoutineRunData),
 				status: "done",
 				messages: [],
 			};

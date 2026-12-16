@@ -230,12 +230,7 @@ export const EntrySchema = Type.Union(
 				kind: Type.Literal("routine-run"),
 				id: Id,
 				createdAt: Time,
-				routineId: Opt(
-					Type.With(Id, {
-						description:
-							"Absent on runs from before routines were named on their runs: the screen finds the routine by its name.",
-					}),
-				),
+				routineId: Id,
 				name: Type.String(),
 				source: Lit(ROUTINE_RUN_SOURCES),
 				appId: Opt(Type.String({ description: "The app whose event started it (its logo), for an app event." })),
