@@ -14,6 +14,10 @@ const font = async (name: string) => Buffer.from(await asset(`fonts/${name}.ttf`
 
 const avatar = async (name: string) => `data:image/png;base64,${await asset(`avatars/${name}.png`)}`;
 
+const EYED_O = `data:image/svg+xml;base64,${Buffer.from(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="#00ba69"/><rect x="27" y="22" width="13" height="27" rx="6.5" fill="#fafaf7" transform="rotate(-10 33.5 35.5)"/><rect x="50" y="22" width="13" height="27" rx="6.5" fill="#fafaf7" transform="rotate(-10 56.5 35.5)"/></svg>',
+).toString("base64")}`;
+
 const CREW = [
   { name: "inbox", size: 150, left: 18, top: 40, tilt: -10 },
   { name: "researcher", size: 136, left: 196, top: 10, tilt: 8 },
@@ -35,10 +39,13 @@ export async function shareImage({ title, kicker }: { title: string; kicker?: st
   return new ImageResponse(
     <div style={{ display: "flex", width: "100%", height: "100%", background: "#fafaf7", color: "#1b1b18", fontFamily: "Franklin" }}>
       <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: 760, padding: "64px 0 60px 72px" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <img src={faces[2]} width={64} height={64} alt="" />
-          <span style={{ fontFamily: "Caveat", fontSize: 42, color: "#5d5d55", transform: "rotate(-6deg)", marginRight: 4 }}>hey</span>
-          <span style={{ fontFamily: "Bricolage", fontSize: 48, letterSpacing: "-0.03em" }}>gofer</span>
+        <div style={{ display: "flex", alignItems: "center" }}>
+          <span style={{ fontFamily: "Caveat", fontSize: 46, color: "#5d5d55", transform: "rotate(-8deg)", marginRight: 6 }}>hey</span>
+          <span style={{ display: "flex", alignItems: "baseline", fontFamily: "Bricolage", fontSize: 56, letterSpacing: "-0.03em" }}>
+            g
+            <img src={EYED_O} width={31} height={31} alt="" style={{ margin: "0 1px", position: "relative", top: -13 }} />
+            fer
+          </span>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
           {kicker && <span style={{ fontSize: 28, color: "#5d5d55" }}>{kicker}</span>}
