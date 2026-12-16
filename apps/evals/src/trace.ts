@@ -149,6 +149,7 @@ export interface Run {
 	chatAppReplies: string[];
 	notes: Array<{ name: string; body: string }>;
 	usage: { tokens: number; modelCalls: number; costUsd: number | null };
+	prompts: Array<{ turnId: string; instruction: string }>;
 	firstReplySeconds: number | null;
 	acknowledgement: { turnsWithTools: number; acknowledged: number };
 	seconds: number;
@@ -302,7 +303,7 @@ export async function collect(stack: Stack, session: Session, world: World, star
 		if (response?.ok) home[file.name] = Buffer.from(await response.arrayBuffer());
 	}
 	const { notes } = await bots.listNotes({ botId });
-	const { tools, modelCalls, costUsd, tokens, recalls } = await transcriptOf(stack);
+	const { tools, modelCalls, costUsd, tokens, recalls, prompts } = await transcriptOf(stack);
 	const written = [
 		...new Set(
 			tools.flatMap((call) =>
@@ -365,6 +366,7 @@ export async function collect(stack: Stack, session: Session, world: World, star
 		chatAppReplies: stack.chatApp?.sent.map((message) => message.text) ?? [],
 		notes,
 		usage: { tokens, modelCalls, costUsd },
+		prompts,
 		firstReplySeconds: firstReply && asked !== undefined ? (firstReply.at - asked) / 1000 : null,
 		acknowledgement,
 		seconds: (Date.now() - started) / 1000,
@@ -403,7 +405,14 @@ export async function collect(stack: Stack, session: Session, world: World, star
 
 async function transcriptOf(
 	stack: Stack,
-): Promise<{ tools: ToolCall[]; modelCalls: number; costUsd: number | null; tokens: number; recalls: Run["recalls"] }> {
+): Promise<{
+	tools: ToolCall[];
+	modelCalls: number;
+	costUsd: number | null;
+	tokens: number;
+	recalls: Run["recalls"];
+	prompts: Run["prompts"];
+}> {
 	const observer = (
 		await stack.query("SELECT value FROM bot_meta WHERE bot_id = $1 AND key = 'observer_conversation'", [stack.botId])
 	).rows[0]?.value as string | undefined;
@@ -414,12 +423,14 @@ async function transcriptOf(
 		let costKnown = false;
 		let tokens = 0;
 		const recalls: Run["recalls"] = [];
+		const prompts: Run["prompts"] = [];
 		const conversations = [await bot.harness.root(context)];
 		if (observer) {
 			const opened = await bot.harness.conversation((JSON.parse(observer) as { id: number }).id as never, context).catch(() => undefined);
 			if (opened) conversations.push(opened);
 		}
 		for (const root of conversations) {
+		let input: string | undefined;
 		let cursor: Parameters<typeof root.entries>[2];
 		do {
 			const page = await root.entries({ minEntryId: 0 as EntryId, order: "ascending" }, 500, cursor, context);
@@ -428,6 +439,11 @@ async function transcriptOf(
 					| { content?: unknown; usage?: { totalTokens?: number; cost?: { total?: number } }; toolCallId?: string; isError?: boolean; timestamp?: number }
 					| undefined;
 				if (AssistantEntry.is(entry)) {
+					const responseId = (message as { responseId?: unknown } | undefined)?.responseId;
+					if (root !== conversations[0] && input !== undefined && typeof responseId === "string") {
+						prompts.push({ turnId: responseId, instruction: input });
+						input = undefined;
+					}
 					modelCalls++;
 					tokens += message?.usage?.totalTokens ?? 0;
 					if (typeof message?.usage?.cost?.total === "number") {
@@ -462,15 +478,16 @@ async function transcriptOf(
 						),
 					});
 				else if (root === conversations[0] && CompactionEntry.is(entry)) recalls.push({ kind: "compaction", at: Number(entry.id) });
-				else if (UserEntry.is(entry)) continue;
+				else if (UserEntry.is(entry) && root !== conversations[0])
+					input = typeof message?.content === "string" ? message.content : JSON.stringify(message?.content ?? "");
 			}
 			cursor = page.next;
 		} while (cursor);
 		}
-		return { tools: [...calls.values()], modelCalls, costUsd: costKnown ? cost : null, tokens, recalls };
+		return { tools: [...calls.values()], modelCalls, costUsd: costKnown ? cost : null, tokens, recalls, prompts };
 	};
 	const held = stack.api.runner.held(stack.botId);
 	if (held) return read(held);
 	const woke = await stack.api.runner.wake(stack.botId, stack.accountId, read);
-	return woke.where === "here" && woke.result ? woke.result : { tools: [], modelCalls: 0, costUsd: null, tokens: 0, recalls: [] };
+	return woke.where === "here" && woke.result ? woke.result : { tools: [], modelCalls: 0, costUsd: null, tokens: 0, recalls: [], prompts: [] };
 }

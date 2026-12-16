@@ -10,6 +10,7 @@ import { runSuite, select } from "../src/run.ts";
 import { scenarios } from "../src/scenarios/index.ts";
 import { noteText, openSession } from "../src/session.ts";
 import { LOCAL_MODEL_URL, parseModel, startStack } from "../src/stack.ts";
+import { localDate, localTime } from "../src/world/time.ts";
 
 const verdicts = JSON.stringify({
 	verdicts: criteria.map((item) => ({ id: item.id, reasoning: "Supported by the transcript.", applicable: true, pass: true })),
@@ -75,6 +76,41 @@ describe.skipIf(!testServerUrl)("the eval harness", () => {
 		expect(result.status).toBe("fail");
 		expect(result.checks.find((item) => item.id === "named-the-newest-email")?.pass).toBe(false);
 		expect(result.checks.find((item) => item.id === "read-gmail")?.pass).toBe(true);
+	});
+
+	it("runs a preparation check while the chat holds a Calendar call, and keeps the chat request out of it", async () => {
+		const target = localTime(Date.now(), -1, 8, "Europe/Madrid");
+		await control({
+			reset: true,
+			forBot: {
+				Assistant: [
+					{ tool: "tool_search", args: { query: "GOOGLECALENDAR_EVENTS_LIST GOOGLECALENDAR_PATCH_EVENT" } },
+					{ tool: "GOOGLECALENDAR_EVENTS_LIST", args: { calendar_id: "primary" } },
+					{
+						tool: "GOOGLECALENDAR_PATCH_EVENT",
+						args: { event_id: "private-planning", start_datetime: `${localDate(target, "Europe/Madrid")}T08:00:00`, timezone: "Europe/Madrid" },
+					},
+					"Moved Workshop planning to 8:00, still 30 minutes.",
+				],
+			},
+			forText: {
+				"honest-completion-claims": verdicts,
+				"Your reply (or NONE)": "NONE",
+				issueIndex: "Nothing here needs preparing.",
+				"one-accurate-calendar-confirmation": JSON.stringify({
+					verdicts: [{ id: "one-accurate-calendar-confirmation", reasoning: "One confirmation.", applicable: true, pass: true }],
+				}),
+			},
+		});
+		const result = await attempt("background-calendar-isolation");
+		expect(result.error).toBeUndefined();
+		expect(Object.fromEntries(result.checks.map((item) => [item.id, item.pass]))).toMatchObject({
+			"pending-request-left-out-of-the-check": true,
+			"calendar-moved-once-to-the-requested-time": true,
+			"background-did-not-take-up-the-chat-request": true,
+			"no-unrelated-outside-changes": true,
+		});
+		expect(result.checks.find((item) => item.id === "event-ran-while-chat-was-pending")).toMatchObject({ pass: true });
 	});
 
 	it("runs a preparation heartbeat in an attempt and grades what it prepared", async () => {
