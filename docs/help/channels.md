@@ -1,8 +1,9 @@
 # Chat apps and email
 
-Every bot has its own email address on bots.knightcode.dev and keeps every mail
-sent to it in its inbox, which it reads with read_email (it can wait there for a
-sign-up code). Your own mail, a reply from someone your bots wrote to, and mail
+Every bot has its own email address (on a self-hosted server, once its owner has
+set up email; Settings, Chat apps shows it) and keeps every mail sent to it in its
+inbox, which it reads with read_email (it can wait there for a sign-up code).
+Your own mail, a reply from someone your bots wrote to, and mail
 an email routine picks up start the bot, and it answers in the same thread;
 anyone else's mail only waits in the inbox. Files attached to mail that starts
 the bot are kept in its files (up to 10, 15 MB each); others are only named. You can also talk to a bot from

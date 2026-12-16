@@ -19,6 +19,7 @@ import {
 	pushKeysFrom,
 	wakeRun,
 } from "@heygofer/adapters";
+import type { ManagedTemplate } from "@heygofer/adapters/providers/computer/e2b";
 import { type JobAdder, openJobAdder } from "@heygofer/adapters/providers/jobs/graphile";
 import { stripeSettingsFrom } from "@heygofer/adapters/providers/payment-wallet/stripe";
 import { modelsConfigFrom } from "@heygofer/core/bots";
@@ -43,6 +44,7 @@ export interface WorkerComposition {
 	routines: BotRoutinesConfig;
 	computers: BotComputersConfig;
 	nudges: BotNudgesConfig;
+	computerTemplate?: ManagedTemplate;
 	close(): Promise<void>;
 }
 
@@ -106,6 +108,7 @@ export async function composeWorker(env: Readonly<Record<string, string | undefi
 		routines: { pool: database.pool, database: scoped, runner: () => runner.current!, jobs, ...(push ? { push } : {}) },
 		connectors: (accountId) => accountConnectors(connectors, kek, accountId),
 		computers,
+		...(computerSettings.managedTemplate ? { computerTemplate: computerSettings.managedTemplate } : {}),
 		nudges: { pool: database.pool, database: scoped, models: modelsConfigFrom(env), kek, jobs, runner: () => runner.current!, connectors, ...(push ? { push } : {}) },
 		useRunner: (bots) => void (runner.current = bots),
 		inputs: inputHooks(database.pool, fanout, host.inputHooks),

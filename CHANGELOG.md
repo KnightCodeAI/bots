@@ -15,6 +15,19 @@ What each release changed, for the people who run it. Releases are tagged `v<ver
   file, secrets made on first start, any of them overridable from the panel.
 - `infra/cloud-init/user-data.yaml` for a new server with no SSH: it installs HeyGofer and Caddy on first boot.
 - `infra/kubernetes`, a kustomize example for a cluster.
+- Computers on E2B work with your own E2B key, in every setup: the worker builds the release's computer template
+  (`heygofer-computer-<version>`) in your E2B team in the background when it is missing, and again for each new
+  version. Setting `E2B_TEMPLATE` starts computers from your own template and builds nothing.
+- `install.sh` and the panel Compose file make a Web Push key pair, so notifications work with no setup. Push names the
+  owner as its contact unless `VAPID_SUBJECT` is set.
+- `infra/slack-app.yml`, a Slack app manifest, and setup steps for every chat app, email and the GitHub App in
+  `infra/README.md`.
+
+### Changed
+
+- `MAIL_DOMAIN` has no default. Left empty, bots have no email address, where they showed one on `bots.knightcode.dev`
+  that never reached your server. Upgrade note: a server that sends mail must set it; it stops at start if mail
+  credentials are set without it.
 
 ## [0.1.0] - 2026-12-15
 

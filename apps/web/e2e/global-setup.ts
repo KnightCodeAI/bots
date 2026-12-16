@@ -126,6 +126,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
 		S3_REGION: "us-east-1",
 		S3_PATH_STYLE: "true",
 		S3_PREFIX: `e2e-${Date.now()}`,
+		MAIL_DOMAIN: "bots.knightcode.dev",
 		CLOUDFLARE_ACCOUNT_ID: "e2e-account",
 		CLOUDFLARE_EMAIL_API_TOKEN: "e2e-mail-token",
 		CLOUDFLARE_EMAIL_API_URL: mailUrl,

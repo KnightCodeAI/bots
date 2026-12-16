@@ -16,7 +16,8 @@ import type { Handlers, RouteDependencies } from "./index.ts";
 import { HttpError } from "./index.ts";
 
 export interface ChannelRoutes {
-	mailDomain: string;
+	mailDomain?: string;
+	telegram: boolean;
 	slackInstallUrl?(accountId: string): Promise<string>;
 	chatApps: readonly ChatAppId[];
 	imessage: {
@@ -47,6 +48,8 @@ export const CHANNEL_HANDLERS: Handlers = {
 			...listed,
 			chatApps: [...new Set([...deps.channelRoutes.chatApps, "imessage" as const])].map((id) => ({ id, name: CHAT_APPS[id], how: CHAT_APP_HOW[id] })),
 			...(imessage ? { imessage } : {}),
+			...(deps.channelRoutes.telegram ? {} : { telegramOff: true as const }),
+			...(deps.channelRoutes.slackInstallUrl ? {} : { slackOff: true as const }),
 		};
 	},
 	createChatAppCode: async (deps, principal, { app }) => {

@@ -20,7 +20,7 @@ export interface SlackConfig {
 	canRename?(accountId: string, team: string): Promise<boolean>;
 }
 
-const SCOPES =
+export const SCOPES =
 	"app_mentions:read,channels:history,channels:read,chat:write,chat:write.customize,files:write,im:history,im:write,reactions:read,reactions:write,users:read";
 const STATE_TTL_MS = 10 * 60_000;
 export const SLACK_NAME_TTL_MS = 10 * 60_000;

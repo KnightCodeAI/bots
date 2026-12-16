@@ -71,6 +71,8 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		expect((await telegramSent(777))[0]!.text).toMatch(/Send the link code/);
 		const channels = (await (await client.get("/api/channels")).json()) as Channels;
 		expect(channels.links).toMatchObject([{ id: "telegram:555", channel: "telegram", label: "Direct messages" }]);
+		expect(channels.telegramOff).toBeUndefined();
+		expect(channels.slackOff).toBe(true);
 		await postTelegramUpdate(front, 555, "hello bot", 42);
 		await expect.poll(() => userMessages("Teleg"), { timeout: 20_000 }).toContain("hello bot");
 		expect(((await (await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__seen?text=${encodeURIComponent("Answer like a text message")}`)).json()) as { count: number }).count).toBeGreaterThan(0);

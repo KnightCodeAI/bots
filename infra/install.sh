@@ -136,6 +136,13 @@ if [ "$build" = true ]; then
 elif [ "$docker_computers" = true ]; then
 	docker pull "$computer_image"
 fi
+in_image() { $compose run --rm --no-deps -T api "$@"; }
+if [ -z "$(value_of VAPID_PUBLIC_KEY)" ] || [ -z "$(value_of VAPID_PRIVATE_KEY)" ]; then
+	keys=$(in_image node -e "const c=require('crypto'),j=c.generateKeyPairSync('ec',{namedCurve:'prime256v1'}).privateKey.export({format:'jwk'}),b=(x)=>Buffer.from(x,'base64url');console.log(Buffer.concat([Buffer.from([4]),b(j.x),b(j.y)]).toString('base64url'),j.d)")
+	set_key VAPID_PUBLIC_KEY "${keys%% *}"
+	set_key VAPID_PRIVATE_KEY "${keys##* }"
+	echo "Made a Web Push key pair (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY): browsers and the desktop app get notifications."
+fi
 $compose up -d
 if [ "$docker_computers" = true ]; then
 	if [ "$(id -u)" = 0 ]; then
@@ -148,6 +155,13 @@ fi
 port=$(value_of BOTS_API_PORT)
 echo "HeyGofer is starting on 127.0.0.1:${port:-8080}. Put a TLS proxy in front of it for $(value_of APP_ORIGIN)"
 echo "(the README in KnightCodeAI/heygofer/infra has a Caddy example). Run $here/install.sh again to upgrade."
+if [ "$docker_computers" = false ] && [ -n "$(value_of E2B_API_KEY)" ] && [ -z "$(value_of E2B_TEMPLATE)" ]; then
+	echo "The worker builds this version's E2B template in your E2B team when it first starts (a few minutes; until"
+	echo "then bots have no computers). Follow it with: docker compose -f $compose_dir/docker-compose.yml logs -f worker"
+elif [ "$docker_computers" = false ] && [ -z "$(value_of E2B_API_KEY)" ]; then
+	echo "Bots have no computers yet: set E2B_API_KEY in $env_file and run $here/install.sh again, or run it with"
+	echo "--docker-computers to run them on this server."
+fi
 if [ -z "$(value_of CLOUDFLARE_EMAIL_API_TOKEN)" ]; then
 	echo "No mail service is set up, so sign-in codes go to the API's log. Open the site, enter $(value_of OWNER_EMAIL),"
 	echo "then read the code with: docker compose -f $compose_dir/docker-compose.yml logs api | grep \"sign-in code\""

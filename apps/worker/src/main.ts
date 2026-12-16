@@ -1,5 +1,6 @@
 import { serve } from "@hono/node-server";
 import { createBotRunner, registerSignInFlows, startRecovery } from "@heygofer/adapters";
+import { ensureE2BTemplate } from "@heygofer/adapters/providers/computer/e2b";
 import { startWorker } from "@heygofer/adapters/providers/jobs/graphile";
 import { loginIsBound, UNBOUND_LOGIN_WARNING } from "@heygofer/db";
 import { composeWorker } from "./composition.ts";
@@ -9,6 +10,21 @@ import { CRONTAB, jobHandlers } from "./jobs.ts";
 registerSignInFlows();
 const composition = await composeWorker(process.env);
 if (!(await loginIsBound(composition.pool).catch(() => true))) console.warn(`WARNING: ${UNBOUND_LOGIN_WARNING}`);
+if (composition.computerTemplate) {
+	const template = composition.computerTemplate;
+	void ensureE2BTemplate({ ...template, log: (line) => console.info(`e2b template: ${line}`) }).then(
+		(state) =>
+			state === "built"
+				? console.info(`e2b template ${template.name} is ready: bots can start computers`)
+				: state === "building"
+					? console.info(`e2b template ${template.name} is being built elsewhere`)
+					: undefined,
+		(error: unknown) =>
+			console.warn(
+				`WARNING: the E2B template ${template.name} could not be built, so bots have no computers until the worker restarts: ${error instanceof Error ? error.message : String(error)}`,
+			),
+	);
+}
 const counts: Record<string, number> = {};
 let running = false;
 

@@ -14,7 +14,7 @@ const ERRORS: Record<string, string> = {
 
 const UNAVAILABLE = "Sign-in is unavailable right now. Your details are kept; try again in a moment.";
 
-export type SignInOptions = { github: boolean; google: boolean; mail: boolean };
+export type SignInOptions = { github: boolean; google: boolean; mail: boolean; mailDomain?: string };
 
 export function SignIn({ options = { github: true, google: true, mail: true } }: { options?: SignInOptions | undefined }) {
 	const [email, setEmail] = useState("");
@@ -142,7 +142,7 @@ const HANDLE_RESULTS: Record<string, string> = {
 	reserved: "That handle is reserved.",
 };
 
-export function ChooseHandle({ api, suggestion }: { api: ApiClient; suggestion: string }) {
+export function ChooseHandle({ api, suggestion, mailDomain }: { api: ApiClient; suggestion: string; mailDomain?: string | undefined }) {
 	const [handle, setHandle] = useState(suggestion);
 	const [error, setError] = useState("");
 	const submit = async (event: FormEvent) => {
@@ -159,7 +159,9 @@ export function ChooseHandle({ api, suggestion }: { api: ApiClient; suggestion: 
 		<main className="kb-signin">
 			<form className="kb-signin__card" onSubmit={submit}>
 				<h1 className="kb-signin__title">Choose your handle</h1>
-				<p className="kb-signin__hint">It is part of every bot's email address, such as scout.{handle || "you"}@bots.knightcode.dev.</p>
+				<p className="kb-signin__hint">
+					{mailDomain ? `It is part of your bots' email addresses, such as ${handle || "you"}+scout@${mailDomain}.` : "It names your account, and it is yours alone on this server."}
+				</p>
 				<label htmlFor="kb-handle">Handle</label>
 				<Input id="kb-handle" value={handle} onChange={(event) => setHandle(event.target.value.toLowerCase())} />
 				{error && (
