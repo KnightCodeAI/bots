@@ -67,7 +67,7 @@ export function PlanCard({ className }: { className?: string }) {
   return (
     <article className={`rounded-[32px] bg-white p-7 shadow-[0_0_0_1px_rgb(27_27_24/0.06),0_32px_64px_-32px_rgb(27_27_24/0.35)] sm:p-10 ${className ?? ""}`}>
       <div className="text-ink">
-        <Wordmark mark={30} className="text-xl" />
+        <Wordmark className="text-xl" />
       </div>
       <p className="mt-8 flex items-baseline gap-2 text-ink">
         <span className="display text-[clamp(4.5rem,11vw,7rem)] leading-[0.85] tabular-nums">${PLAN.price}</span>
