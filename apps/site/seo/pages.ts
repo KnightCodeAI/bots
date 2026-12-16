@@ -1,6 +1,7 @@
 import { POSTS, postSeo } from "@/content/blog";
 import { altSeo, COMPETITORS, vsSeo } from "@/content/compare/registry";
 import { DOCS, docSeo } from "@/content/docs";
+import { APP_COUNT } from "@/content/apps";
 import { INTEGRATIONS, integrationSeo } from "@/content/integrations";
 import { JOBS, jobSeo } from "@/content/jobs";
 import { TEAMS, teamSeo } from "@/content/teams";
@@ -50,7 +51,7 @@ export const PAGES = {
     path: "/integrations",
     name: "Integrations",
     title: "Integrations: the apps your gofer works with",
-    description: `Gmail, Slack, GitHub, Notion, HubSpot and ${INTEGRATIONS.length - 5} more apps your gofer can use, plus any MCP server or API you add yourself.`,
+    description: `Gmail, Slack, GitHub, Notion, HubSpot and ${APP_COUNT} more apps your gofer can use, plus any MCP server or API you add yourself.`,
   },
   compare: {
     path: "/compare",
