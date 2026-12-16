@@ -4,7 +4,7 @@ import { grade } from './grade.ts';
 import { createLlm, createSimulator, fallbackLlm, providerRefusal, simulatorFailure, withFallback } from './judge.ts';
 import type { AttemptResult, Blame, CheckResult, ModelEffort } from './results.ts';
 import { standing } from './scenario.ts';
-import { fingerprint, scenarios } from './scenarios/index.ts';
+import { fingerprint, loadScenario } from './scenario-loader.ts';
 import { openSession, type Session } from './session.ts';
 import { loadEnvironment, parseModel, type Stack, startStack } from './stack.ts';
 import { collect, record, type Run } from './trace.ts';
@@ -37,7 +37,7 @@ let terminate: (() => Promise<void>) | undefined;
 const computerCapabilities = new Set(['browser', 'computer-use', 'desktop']);
 
 export async function runAttempt(spec: AttemptSpec): Promise<AttemptResult> {
-  const definition = scenarios.find((item) => item.id === spec.scenario);
+  const definition = await loadScenario(spec.scenario);
   if (!definition) throw new Error(`Unknown scenario ${spec.scenario}.`);
   const base = {
     scenario: definition.id,

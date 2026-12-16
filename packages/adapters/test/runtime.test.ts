@@ -59,8 +59,10 @@ describe.skipIf(!testServerUrl)("bot runtime", () => {
 	const processes: Process[] = [];
 
 	beforeAll(async () => {
-		database = await createTestDatabase();
-		await migrateJobQueue(database.ownerUrl, "bots_app");
+		database = await createTestDatabase({
+			variant: "jobs",
+			prepare: (url) => migrateJobQueue(url, "bots_app"),
+		});
 	}, 120_000);
 
 	afterEach(async () => {

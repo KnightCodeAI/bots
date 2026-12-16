@@ -15,8 +15,10 @@ describe.skipIf(!testServerUrl)("jobs", () => {
 	let database: TestDatabase;
 
 	beforeAll(async () => {
-		database = await createTestDatabase();
-		await migrateJobQueue(database.ownerUrl, RUNTIME_ROLE);
+		database = await createTestDatabase({
+			variant: "jobs",
+			prepare: (url) => migrateJobQueue(url, RUNTIME_ROLE),
+		});
 	}, 120_000);
 
 	afterAll(async () => {

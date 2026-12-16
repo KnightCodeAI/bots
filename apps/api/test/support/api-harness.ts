@@ -55,7 +55,10 @@ export interface ApiHarness {
 }
 
 export async function openApiHarness(): Promise<ApiHarness> {
-	const created = await createTestDatabase();
+	const created = await createTestDatabase({
+		variant: "jobs",
+		prepare: (url) => migrateJobQueue(url, "bots_app"),
+	});
 	const owner = new pg.Pool({ connectionString: created.ownerUrl, max: 2 });
 	const database: ApiHarness["database"] = {
 		...created,
@@ -66,7 +69,6 @@ export async function openApiHarness(): Promise<ApiHarness> {
 			await created.drop();
 		},
 	};
-	await migrateJobQueue(database.ownerUrl, "bots_app");
 	const models = await startFakeModelServer();
 	const probe = createServer();
 	await new Promise<void>((resolve) => probe.listen(0, "127.0.0.1", resolve));
