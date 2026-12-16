@@ -21,6 +21,8 @@ import {
 	computerTools,
 	browserRunTool,
 	clockOf,
+	type PageFunction,
+	type ProgramSandbox,
 	confirmPurchaseTool,
 	metaSavedSteps,
 	PageNames,
@@ -291,22 +293,13 @@ export async function botComputer(
 				.map((tool) => guardComputerTool(tool, allowed))
 				.map((tool) => (tool.name.startsWith("browser_") ? recordedTool(tool, recorder) : tool));
 			const byName = new Map(checked.map((tool) => [tool.name, tool]));
-			const run = browserRunTool(
-				() => ({
-					browser_navigate: byName.get("browser_navigate"),
-					browser_snapshot: byName.get("browser_snapshot"),
-					browser_act: byName.get("browser_act"),
-					browser_page: byName.get("browser_page"),
-				}),
-				(globals) =>
-					new InlineCodemodeSandbox({ wasm: loadQuickJSWasm(), globals, memoryLimitBytes: 64 * 1024 * 1024 }),
-			);
 			const browser = () => ({
 				browser_navigate: byName.get("browser_navigate"),
 				browser_snapshot: byName.get("browser_snapshot"),
 				browser_act: byName.get("browser_act"),
 				browser_page: byName.get("browser_page"),
 			});
+			const run = browserRunTool(browser, (globals) => tracedSandbox(botId, globals));
 			const saved = savedStepsTool(
 				savedSteps,
 				() => recorder,
@@ -468,4 +461,29 @@ export function loginRefusal(
 	if (verdict === "transient" && /\S/.test(words))
 		return "The site's trouble looks passing (a rate limit, an outage or a check), not a wrong login: keep the saved login and try again later.";
 	return undefined;
+}
+
+function tracedSandbox(botId: string, globals: PageFunction[]): ProgramSandbox {
+	const started = Date.now();
+	const log = (what: string) => console.info(`bot ${botId}: browser_run ${what} at ${Date.now() - started} ms`);
+	const box = new InlineCodemodeSandbox({
+		wasm: loadQuickJSWasm(),
+		globals: globals.map((global) => ({
+			...global,
+			execute: (args: unknown) => (log(global.name), global.execute(args)),
+		})),
+		memoryLimitBytes: 64 * 1024 * 1024,
+	});
+	return {
+		execute: async (script, options) => {
+			log("starts");
+			const result = await box.execute(script, options).catch((error: unknown) => {
+				log("threw");
+				throw error;
+			});
+			log(result.ok ? "ended" : `failed (${result.error.message.slice(0, 120)})`);
+			return result;
+		},
+		close: () => box.close(),
+	};
 }
