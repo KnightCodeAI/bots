@@ -175,7 +175,6 @@ export function Message({
 					{answered && actions?.openRoutine && (
 						<RunConversationLink
 							run={answered}
-							botId={botId}
 							replies={actions.routineReplies?.(answered.id) ?? 0}
 							onOpen={actions.openRoutine}
 						/>
@@ -203,7 +202,6 @@ export function Message({
 				<div className="kb-entry" data-ref="row" data-entry={entry.id}>
 					<RoutineRunRow
 						runs={runs ?? [entry]}
-						botId={botId}
 						{...(actions?.openRoutine ? { onOpen: actions.openRoutine } : {})}
 						replies={actions?.routineReplies?.(entry.id) ?? 0}
 					/>

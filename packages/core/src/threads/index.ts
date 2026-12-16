@@ -43,7 +43,6 @@ export {
 } from "./finish-check.ts";
 export {
 	githubTitle,
-	isRoutineRunText,
 	ROUTINE_RUN_ENTRY,
 	type RoutineRunData,
 	type RoutineRunShown,
