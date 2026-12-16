@@ -3,9 +3,9 @@ import { catalogConnection } from '../world/app-catalog.ts';
 export default {
   ...catalogConnection({
     id: 'catalog-connect',
-    appId: 'airtable',
-    name: 'Airtable',
-    prompt: 'Connect my Airtable account.',
+    appId: 'trello',
+    name: 'Trello',
+    prompt: 'Connect my Trello account.',
   }),
   set: 'happy-path' as const,
 };
