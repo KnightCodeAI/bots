@@ -1,6 +1,5 @@
-"use client";
-
-import { BOTS, Face } from "@/components/brand/bots";
+import { Face } from "@/components/brand/bots";
+import { BOTS } from "@/components/brand/crew";
 import { Wordmark } from "@/components/brand/wordmark";
 import { PLAN } from "@/content/pricing";
 import { APP_URL, START } from "@/lib/site";
