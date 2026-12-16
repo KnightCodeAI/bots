@@ -1029,10 +1029,10 @@ function Footer({ collapsed }: { collapsed: boolean }) {
 						Settings
 					</MenuItem>
 					<MenuSub icon={<BookOpen size={14} />} label="Support">
-						<MenuItem onSelect={() => window.open("https://knightcode.dev/docs", "_blank", "noopener")}>
+						<MenuItem onSelect={() => window.open("https://heygofer.app/docs", "_blank", "noopener")}>
 							Help center
 						</MenuItem>
-						<MenuItem onSelect={() => window.open("https://knightcode.dev/changelog", "_blank", "noopener")}>
+						<MenuItem onSelect={() => window.open("https://heygofer.app/changelog", "_blank", "noopener")}>
 							What's new
 						</MenuItem>
 						<MenuItem icon={<Smartphone size={14} />} onSelect={() => setMobile(true)}>

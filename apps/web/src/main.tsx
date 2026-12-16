@@ -18,7 +18,8 @@ if (import.meta.env.DEV && location.pathname === "/__gallery") {
 	const client = await createClient();
 	const account: Account | unknown = import.meta.env.VITE_FAKE === "1" ? undefined : await client.api.getAccount({}).catch((error: unknown) => error);
 	const signedIn = account && !(account instanceof Error) ? (account as Account) : undefined;
-	if (location.pathname === "/signin" || (account instanceof ApiError && account.status === 401)) show(<SignIn options={await fetch("/auth/options").then((response) => response.json() as Promise<SignInOptions>).catch(() => undefined)} />);
-	else if (signedIn && !signedIn.handle) show(<ChooseHandle api={client.api} suggestion={suggestHandle(signedIn.name)} />);
+	const signInOptions = () => fetch("/auth/options").then((response) => response.json() as Promise<SignInOptions>).catch(() => undefined);
+	if (location.pathname === "/signin" || (account instanceof ApiError && account.status === 401)) show(<SignIn options={await signInOptions()} />);
+	else if (signedIn && !signedIn.handle) show(<ChooseHandle api={client.api} suggestion={suggestHandle(signedIn.name)} mailDomain={(await signInOptions())?.mailDomain} />);
 	else show(<BotsApp api={client.api} connect={client.connect} platform="web" />);
 }

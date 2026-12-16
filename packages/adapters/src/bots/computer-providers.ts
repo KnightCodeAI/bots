@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DockerComputerProvider } from "../providers/computer/docker/index.ts";
 import { type E2BHandle, E2BComputerProvider } from "../providers/computer/e2b/index.ts";
+import { DEFAULT_E2B_TEMPLATE } from "../providers/computer/e2b/template.ts";
 import { FakeComputerProvider } from "../testing/fake-computer.ts";
 
 function sharedFake(fake: FakeComputerProvider, file: string, database: Database): ComputerProvider {
@@ -61,7 +62,7 @@ export function computerSettingsFrom(env: Readonly<Record<string, string | undef
 					? "fake"
 					: "e2b",
 		e2b: {
-			template: env.E2B_TEMPLATE?.trim() || "knightcode-computer",
+			template: env.E2B_TEMPLATE?.trim() || DEFAULT_E2B_TEMPLATE,
 			...(apiKey ? { apiKey } : {}),
 			...(apiUrl ? { apiUrl } : {}),
 		},

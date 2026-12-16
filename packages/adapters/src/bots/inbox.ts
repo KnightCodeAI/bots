@@ -140,6 +140,12 @@ export async function flushPushes(config: BotInboxConfig, accountId: string, now
 export function pushKeysFrom(env: Record<string, string | undefined>): PushKeys | undefined {
 	const { VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: privateKey } = env;
 	return publicKey && privateKey
-		? { publicKey, privateKey, subject: env.VAPID_SUBJECT ?? "mailto:support@knightcode.dev" }
+		? {
+				publicKey,
+				privateKey,
+				subject:
+					env.VAPID_SUBJECT?.trim() ||
+					(env.OWNER_EMAIL?.trim() ? `mailto:${env.OWNER_EMAIL.trim()}` : "mailto:support@knightcode.dev"),
+			}
 		: undefined;
 }

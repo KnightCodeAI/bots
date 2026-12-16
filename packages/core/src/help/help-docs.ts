@@ -72,8 +72,8 @@ spending limit, and Settings > Usage & billing shows only what your bots used.
 `,
 	channels: `# Chat apps and email
 
-Every bot has its own email address on bots.knightcode.dev and keeps every mail
-sent to it in its inbox, which it reads with read_email (it can wait there for a
+Every bot has its own email address (on a self-hosted server, once its owner has
+set up email; Settings, Chat apps shows it) and keeps every mail sent to it in its inbox, which it reads with read_email (it can wait there for a
 sign-up code). Your own mail, a reply from someone your bots wrote to, and mail
 an email routine picks up start the bot, and it answers in the same thread;
 anyone else's mail only waits in the inbox. Files attached to mail that starts

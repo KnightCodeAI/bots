@@ -5,7 +5,6 @@ import {
 	type ChatAppId,
 	notSetUp,
 	speakerLine,
-	DEFAULT_MAIL_DOMAIN,
 	emailSender,
 	type MailConfig,
 } from "@heygofer/core/channels";
@@ -23,7 +22,7 @@ import { type Teams, teams, type TeamsConfig } from "../providers/messaging/team
 import { type WhatsApp, whatsapp, type WhatsAppConfig } from "../providers/messaging/whatsapp/index.ts";
 
 export interface ChannelSettings {
-	mailDomain: string;
+	mailDomain?: string;
 	mail?: MailSender;
 	inboundMailSecret?: string;
 	telegram?: TelegramConfig;
@@ -44,10 +43,13 @@ export function channelSettingsFrom(env: Readonly<Record<string, string | undefi
 	const mailAccount = value("CLOUDFLARE_ACCOUNT_ID");
 	const mailToken = value("CLOUDFLARE_EMAIL_API_TOKEN");
 	const mailApi = value("CLOUDFLARE_EMAIL_API_URL");
+	const mailDomain = value("MAIL_DOMAIN")?.toLowerCase();
+	if (mailAccount && mailToken && !mailDomain)
+		throw new Error("MAIL_DOMAIN is needed to send mail: set it to the domain bots' addresses are on");
 	const defined = <T extends object>(fields: T) =>
 		Object.fromEntries(Object.entries(fields).filter(([, field]) => field !== undefined)) as T;
 	return {
-		mailDomain: value("MAIL_DOMAIN")?.toLowerCase() ?? DEFAULT_MAIL_DOMAIN,
+		...(mailDomain ? { mailDomain } : {}),
 		...(mailAccount && mailToken
 			? {
 					mail: cloudflareMail({
@@ -139,7 +141,7 @@ export interface Channels {
 	senders: ChannelSenders;
 	telegram?: Telegram;
 	slack: Slack;
-	mail: MailConfig;
+	mail?: MailConfig;
 	inboundMailSecret?: string;
 	discord?: Discord;
 	whatsapp?: WhatsApp;
@@ -174,7 +176,9 @@ export function openChannels(
 				.split(",")
 				.includes("chat:write.customize"),
 	});
-	const mail: MailConfig = { database: edges.database, sender: settings.mail, domain: settings.mailDomain };
+	const mail: MailConfig | undefined = settings.mailDomain
+		? { database: edges.database, sender: settings.mail, domain: settings.mailDomain }
+		: undefined;
 	const dc = settings.discord ? discord(settings.discord, edges.database) : undefined;
 	const wa = settings.whatsapp ? whatsapp(settings.whatsapp) : undefined;
 	const ms = settings.teams ? teams(settings.teams, edges.database) : undefined;
@@ -190,7 +194,7 @@ export function openChannels(
 		senders: {
 			telegram: said("telegram", tg?.sender ?? notSetUp("Telegram is not set up")),
 			slack: said("slack", sl.sender),
-			email: emailSender(mail),
+			email: mail ? emailSender(mail) : notSetUp("Email is not set up"),
 			api: apiSender(edges.database),
 			discord: said("discord", dc?.sender ?? notSetUp("Discord is not set up")),
 			whatsapp: said("whatsapp", wa?.sender ?? notSetUp("WhatsApp is not set up")),
@@ -211,7 +215,7 @@ export function openChannels(
 		chatApps: (Object.keys(apps) as ChatAppId[]).filter((id) => apps[id] !== undefined),
 		...(tg ? { telegram: tg } : {}),
 		slack: sl,
-		mail,
+		...(mail ? { mail } : {}),
 		...(settings.inboundMailSecret ? { inboundMailSecret: settings.inboundMailSecret } : {}),
 	};
 }

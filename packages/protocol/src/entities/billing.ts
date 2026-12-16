@@ -115,6 +115,11 @@ export const ChannelsSchema = Type.Object({
 				"The account's one mail address (its handle at the mail domain), when it has a handle. Every bot sends from it.",
 		}),
 	),
+	telegramOff: Opt(Type.Literal(true, { description: "Set when this server has no Telegram bot." })),
+	slackOff: Opt(Type.Literal(true, { description: "Set when this server has no Slack app." })),
+	emailOff: Opt(
+		Type.Literal(true, { description: "Set when this server has no mail domain, so bots have no email address." }),
+	),
 });
 
 export type Channels = Static<typeof ChannelsSchema>;

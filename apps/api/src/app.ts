@@ -263,6 +263,7 @@ function mountAuth(app: Hono, routes: Routes): void {
 			github: Boolean(routes.oauth.github.clientId),
 			google: Boolean(routes.oauth.google.clientId),
 			mail: Boolean(routes.sendMail),
+			...(routes.channelRoutes.mailDomain ? { mailDomain: routes.channelRoutes.mailDomain } : {}),
 		}),
 	);
 	app.post("/auth/email", async (c) => {

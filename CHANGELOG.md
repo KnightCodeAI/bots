@@ -15,6 +15,18 @@ What each release changed, for the people who run it. Releases are tagged `v<ver
   file, secrets made on first start, any of them overridable from the panel.
 - `infra/cloud-init/user-data.yaml` for a new server with no SSH: it installs HeyGofer and Caddy on first boot.
 - `infra/kubernetes`, a kustomize example for a cluster.
+- Computers on E2B work with your own E2B key: `install.sh` builds the computer template in your E2B team from the
+  release's computer image, and again after each upgrade (`infra/dist/e2b-template.js` by hand).
+- `install.sh` and the panel Compose file make a Web Push key pair, so notifications work with no setup. Push names the
+  owner as its contact unless `VAPID_SUBJECT` is set.
+- `infra/slack-app.yml`, a Slack app manifest, and setup steps for every chat app, email and the GitHub App in
+  `infra/README.md`.
+
+### Changed
+
+- `MAIL_DOMAIN` has no default. Left empty, bots have no email address, where they showed one on `bots.knightcode.dev`
+  that never reached your server. Upgrade note: a server that sends mail must set it; it stops at start if mail
+  credentials are set without it.
 
 ## [0.1.0] - 2026-12-15
 

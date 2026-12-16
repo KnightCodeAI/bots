@@ -136,6 +136,24 @@ if [ "$build" = true ]; then
 elif [ "$docker_computers" = true ]; then
 	docker pull "$computer_image"
 fi
+in_image() { $compose run --rm --no-deps -T api "$@"; }
+if [ -z "$(value_of VAPID_PUBLIC_KEY)" ] || [ -z "$(value_of VAPID_PRIVATE_KEY)" ]; then
+	keys=$(in_image node -e "const c=require('crypto'),j=c.generateKeyPairSync('ec',{namedCurve:'prime256v1'}).privateKey.export({format:'jwk'}),b=(x)=>Buffer.from(x,'base64url');console.log(Buffer.concat([Buffer.from([4]),b(j.x),b(j.y)]).toString('base64url'),j.d)")
+	set_key VAPID_PUBLIC_KEY "${keys%% *}"
+	set_key VAPID_PRIVATE_KEY "${keys##* }"
+	echo "Made a Web Push key pair (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY): browsers and the desktop app get notifications."
+fi
+if [ "$docker_computers" = false ] && [ -n "$(value_of E2B_API_KEY)" ]; then
+	wanted=$(in_image node infra/dist/e2b-template.js --print)
+	pinned_computer=$(value_of BOTS_COMPUTER_IMAGE)
+	[ -z "$pinned_computer" ] || wanted="${wanted%% *} $pinned_computer"
+	team=$(printf %s "$(value_of E2B_API_KEY)" | cksum | cut -d ' ' -f 1)
+	if [ "$(cat "$compose_dir/.e2b-template" 2>/dev/null)" != "$team $wanted" ]; then
+		echo "Building the E2B template ${wanted%% *} from ${wanted#* } in your E2B team (a few minutes)."
+		in_image node infra/dist/e2b-template.js "${wanted#* }"
+		echo "$team $wanted" >"$compose_dir/.e2b-template"
+	fi
+fi
 $compose up -d
 if [ "$docker_computers" = true ]; then
 	if [ "$(id -u)" = 0 ]; then
@@ -148,6 +166,10 @@ fi
 port=$(value_of BOTS_API_PORT)
 echo "HeyGofer is starting on 127.0.0.1:${port:-8080}. Put a TLS proxy in front of it for $(value_of APP_ORIGIN)"
 echo "(the README in KnightCodeAI/heygofer/infra has a Caddy example). Run $here/install.sh again to upgrade."
+if [ "$docker_computers" = false ] && [ -z "$(value_of E2B_API_KEY)" ]; then
+	echo "Bots have no computers yet: set E2B_API_KEY in $env_file and run $here/install.sh again, or run it with"
+	echo "--docker-computers to run them on this server."
+fi
 if [ -z "$(value_of CLOUDFLARE_EMAIL_API_TOKEN)" ]; then
 	echo "No mail service is set up, so sign-in codes go to the API's log. Open the site, enter $(value_of OWNER_EMAIL),"
 	echo "then read the code with: docker compose -f $compose_dir/docker-compose.yml logs api | grep \"sign-in code\""

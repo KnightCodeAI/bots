@@ -49,7 +49,7 @@ mail service set up, the code goes to the API's log instead of an inbox:
 docker compose -f infra/compose/docker-compose.yml logs api | grep "sign-in code"
 ```
 
-Once in, add a passkey under Settings, Account to skip the code next time. Other ways in, set in the `.env`:
+Once in, add a passkey under Settings, General to skip the code next time. Other ways in, set in the `.env`:
 
 - GitHub: an OAuth app with the callback `<APP_ORIGIN>/auth/github/callback`, as `GITHUB_CLIENT_ID` and
   `GITHUB_CLIENT_SECRET`. Google likewise (`GOOGLE_*`, callback `/auth/google/callback`). The sign-in page shows only
@@ -126,12 +126,110 @@ secret: install.sh makes them on the server.
 
 ## Computers
 
-E2B by default (`E2B_API_KEY`). To run them on this server instead, install with `--docker-computers`: it pulls the
+Each account's bots share a computer: E2B's cloud by default, or a container on this server. Without either, bots
+still chat, but anything that needs the computer (the browser, the terminal, their files) answers that it is not set
+up.
+
+E2B: make a key at [e2b.dev](https://e2b.dev/dashboard), set `E2B_API_KEY` in the `.env` and run `install.sh` again.
+It builds the computer template (`E2B_TEMPLATE`, default `knightcode-computer`) in your E2B team from the computer image
+of the release the server runs, in a minute or two, and builds it again after each upgrade. To build it by hand:
+
+```sh
+docker compose -f infra/compose/docker-compose.yml --env-file infra/compose/.env run --rm --no-deps api   node infra/dist/e2b-template.js
+```
+
+To run them on this server instead, install with `--docker-computers`: it pulls the
 computer image (`ghcr.io/knightcodeai/bots-computer`, amd64 only), starts the supervisor (the only service with the Docker socket) and runs `computer-firewall.sh` as root.
 Each computer is a container on a network of its own; the firewall drops its new connections to private and link-local
 addresses, to this host and to mail ports. Run `computer-firewall.sh` again after a reboot, or save its rules with the
 distribution's iptables persistence. Docker's default address pools hold about 30 networks; for more computers, widen
 `default-address-pools` in `/etc/docker/daemon.json`.
+
+## What each feature needs
+
+Most features work as soon as the owner signs in; each account adds its own AI provider keys or subscription sign-ins
+in the app (Settings, AI providers). The rest need a setting in the `.env`, then `install.sh` again:
+
+| Feature | What it needs |
+| --- | --- |
+| Chat on the web and in the desktop app, memory, skills, pages, group chats, approvals, the vault, voice, routines on a schedule or a webhook, your own MCP servers and APIs | Nothing more |
+| The bots' computers (browser, terminal, files) | `E2B_API_KEY`, or `--docker-computers` (Computers) |
+| Notifications in browsers and the desktop app | Nothing: `install.sh` makes the key pair |
+| The desktop app | Nothing: in the app, Account, Change server…, then your `APP_ORIGIN` |
+| App panels (MCP Apps) | The `sandbox-` name (Install) |
+| Sign-in with GitHub or Google | An OAuth app (Install) |
+| Sign-in codes by mail, bots' email addresses, routines on an email | Cloudflare Email (Email) |
+| Telegram, Slack, Discord, WhatsApp, Teams, Google Chat | That app's keys (Chat apps) |
+| iMessage | Nothing on the server: each account connects its own Photon project in Settings, Chat apps |
+| Repositories, and routines on GitHub events | A GitHub App (GitHub) |
+| The connected apps catalog (Gmail, Linear, Notion and more) | `COMPOSIO_API_KEY` from [composio.dev](https://composio.dev); `COMPOSIO_WEBHOOK_SECRET` and the webhook `<APP_ORIGIN>/hooks/composio` for routines on their events |
+| Web search | Nothing; `EXA_API_KEY` lifts the free rate limit |
+| Billing | Off: a self-hosted server charges nothing |
+
+Everything that another service calls (chat apps, GitHub, Composio, mail, iMessage and routine webhooks) reaches
+`APP_ORIGIN`, so that address must be reachable from the internet over HTTPS.
+
+## Email
+
+Mail goes through Cloudflare Email, on a domain whose DNS is on your Cloudflare account. Without it, sign-in codes go
+to the API's log and bots have no email address.
+
+1. Sending: in the Cloudflare dashboard, enable Email Sending for the domain (it adds its own MX, SPF, DKIM and DMARC
+   records), and make an account API token with Email Sending: Edit. Set `MAIL_DOMAIN` to the domain,
+   `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_EMAIL_API_TOKEN`. Bots' addresses are then `<handle>+<bot>@MAIL_DOMAIN`.
+2. Receiving: deploy the forwarding Worker in [`email-ingress`](email-ingress) to your account, pointing it at your
+   server, then in Email Routing add a catch-all rule on the domain that sends to that Worker:
+
+   ```sh
+   cd infra/email-ingress
+   npx wrangler secret put INBOUND_MAIL_SECRET   # the value of INBOUND_MAIL_SECRET in the .env
+   npx wrangler deploy --var HOOK_URL:https://bots.example.com/hooks/email --var MAIL_DOMAIN:mail.example.com
+   ```
+
+   A catch-all rule exists only for a zone's apex, so receiving needs `MAIL_DOMAIN` to be a zone of its own (such as
+   `example-bots.com`, not `mail.example.com`); on a subdomain only sending works.
+
+## Chat apps
+
+Each app is on once its settings are in the `.env` and `install.sh` has run; each account then links a chat from
+Settings, Chat apps.
+
+- Telegram: make a bot with [@BotFather](https://t.me/BotFather) and turn its privacy mode off (`/setprivacy`,
+  Disable), or it never sees link codes or mentions in groups. Set `TELEGRAM_BOT_TOKEN`, choose a random
+  `TELEGRAM_WEBHOOK_SECRET` (`openssl rand -hex 32`), then point the bot at the server:
+
+  ```sh
+  curl "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/setWebhook"     -d url=https://bots.example.com/hooks/telegram -d secret_token=<TELEGRAM_WEBHOOK_SECRET>
+  ```
+
+- Slack: create the app from the manifest [`slack-app.yml`](slack-app.yml) (its first lines say how), then set
+  `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET` and `SLACK_SIGNING_SECRET`.
+- Discord: at [discord.com/developers](https://discord.com/developers/applications) make an application; under Bot,
+  turn on Message Content Intent and copy the token to `DISCORD_BOT_TOKEN`. It needs no webhook: one `api` process
+  holds Discord's gateway.
+- WhatsApp: a Meta app with the WhatsApp Cloud API and a phone number. Set `WHATSAPP_ACCESS_TOKEN` (a permanent system
+  user token), `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET` (the app's secret) and a `WHATSAPP_VERIFY_TOKEN` you
+  choose; then set the webhook to `<APP_ORIGIN>/hooks/whatsapp` with that verify token and subscribe to `messages`.
+- Microsoft Teams: an Azure Bot whose messaging endpoint is `<APP_ORIGIN>/hooks/teams`, with the Teams channel on. Set
+  `TEAMS_APP_ID` and `TEAMS_APP_PASSWORD` (a client secret), and `TEAMS_TENANT_ID` for a single-tenant bot.
+- Google Chat (Google Workspace only): a Google Cloud project with the Chat API, its app's connection set to the HTTP
+  endpoint `<APP_ORIGIN>/hooks/googlechat`. Set `GOOGLE_CHAT_AUDIENCE` to the project number (for a Workspace add-on,
+  the endpoint address, and `GOOGLE_CHAT_PROJECT_NUMBER` to the project number) and `GOOGLE_CHAT_SERVICE_ACCOUNT` to a
+  service account's key file, the JSON on one line.
+
+## GitHub
+
+Bots work on repositories, and routines start on GitHub events, through a GitHub App you own. At GitHub, Settings,
+Developer settings, GitHub Apps, New GitHub App:
+
+- Webhook URL `<APP_ORIGIN>/hooks/github`, with a random secret (`GITHUB_APP_WEBHOOK_SECRET`).
+- Repository permissions: Contents and Pull requests read and write; Issues and Checks read; Metadata read.
+- Events: Pull request, Pull request review, Pull request review comment, Pull request review thread, Issue comment,
+  Issues and Check suite.
+
+Then set `GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY` (a private key it generates, the whole PEM). Accounts install it
+on their repositories from Settings, GitHub; signing in with GitHub (Install) links the installations they already
+have.
 
 ## Backup
 

@@ -113,8 +113,8 @@ describe.skipIf(!testServerUrl)("sign-in", () => {
 
 	it("on a server with no mail service, writes the owner's code to its log and shows only the sign-in it has", async () => {
 		const bare = (await harness.start({ signups: { open: false, ownerEmail: OWNER } })).base;
-		expect(await json(await fetch(`${bare}/auth/options`))).toEqual({ github: true, google: false, mail: false });
-		expect(await json(await fetch(`${open}/auth/options`))).toEqual({ github: true, google: false, mail: true });
+		expect(await json(await fetch(`${bare}/auth/options`))).toEqual({ github: true, google: false, mail: false, mailDomain: "bots.knightcode.dev" });
+		expect(await json(await fetch(`${open}/auth/options`))).toEqual({ github: true, google: false, mail: true, mailDomain: "bots.knightcode.dev" });
 		await harness.database.query("DELETE FROM email_codes WHERE email = $1", [OWNER]);
 		const logged = vi.spyOn(console, "log").mockImplementation(() => undefined);
 		const owner = browser(bare);

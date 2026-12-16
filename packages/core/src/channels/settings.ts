@@ -49,6 +49,7 @@ export async function channels(sql: Sql, accountId: string, mailDomain?: string)
 		}),
 		slackInstalled: slack.rows.length > 0,
 		...(handle && mailDomain ? { address: accountAddress(handle, mailDomain) } : {}),
+		...(mailDomain ? {} : { emailOff: true as const }),
 	};
 }
 

@@ -336,14 +336,15 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 			},
 			channelRoutes: {
 				mailDomain: composition.channels.mailDomain,
+				telegram: Boolean(channels.telegram),
 				chatApps: channels.chatApps,
 				imessage: channels.imessage,
 				...(composition.channels.slack.clientId ? { slackInstallUrl: (accountId: string) => channels.slack.installUrl(accountId) } : {}),
 			},
-			...(channels.mail.sender
+			...(channels.mail?.sender
 				? {
 						sendMail: async (message: { to: string; subject: string; text: string }) => {
-							await channels.mail.sender!.send({ ...message, from: `HeyGofer <signin@${channels.mail.domain}>` });
+							await channels.mail!.sender!.send({ ...message, from: `HeyGofer <signin@${channels.mail!.domain}>` });
 						},
 					}
 				: {}),

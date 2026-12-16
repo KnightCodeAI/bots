@@ -50,6 +50,11 @@ export function Channels() {
 							hint={<Address address={data.address} />}
 							control={<CopyAddress text={data.address} />}
 						/>
+					) : data.emailOff ? (
+						<SettingsRow
+							title="Email is not set up on this server"
+							hint="Its owner turns it on with the server's mail settings; until then bots have no email address."
+						/>
 					) : (
 						<SettingsRow
 							title="No address yet"
@@ -58,77 +63,81 @@ export function Channels() {
 					)}
 				</SettingsCard>
 			</SettingsSection>
-			<SettingsSection title="Telegram" hint="Get a code and send it to the HeyGofer Telegram bot within 10 minutes.">
-				<SettingsCard>
-					<SettingsRow
-						title="Link a chat"
-						control={
-							<Button variant="subtle" size="sm" onClick={() => void store.api.createTelegramCode({}).then(setCode)}>
-								Get code
-							</Button>
-						}
-					/>
-					{code && (
-						<div className="kb-set-pad">
-							<span className="kb-code-chip" data-ref="telegram-code">
-								{code.code}
-							</span>
-							<span className="kb-set-row__hint">Valid until {formatTime(code.expiresAt)}.</span>
-						</div>
-					)}
-				</SettingsCard>
-			</SettingsSection>
-			<SettingsSection title="Slack">
-				<SettingsCard>
-					<SettingsRow
-						title={data.slackInstalled ? "Installed in your workspace" : "Not installed"}
-						hint={data.slackInstalled ? "Reinstall once to have each bot answer under its own name." : undefined}
-						control={
-							<Button
-								variant="subtle"
-								size="sm"
-								onClick={() => void store.api.slackInstall({}).then((r) => window.open(r.url, "_blank", "noopener"))}
-							>
-								{data.slackInstalled ? "Reinstall" : "Add to Slack"}
-							</Button>
-						}
-					/>
-					{data.slackInstalled && (
+			{!data.telegramOff && (
+				<SettingsSection title="Telegram" hint="Get a code and send it to the HeyGofer Telegram bot within 10 minutes.">
+					<SettingsCard>
 						<SettingsRow
-							title="Your direct messages"
-							hint="Your DMs with the app reach your bots."
+							title="Link a chat"
 							control={
-								<Button variant="subtle" size="sm" onClick={() => void store.api.linkSlackDms({}).then(refresh)}>
-									Link DMs
-								</Button>
-							}
-						/>
-					)}
-					{data.slackInstalled && (
-						<SettingsRow
-							title="A channel"
-							hint="Get a code, then mention the app with it in the channel, within 10 minutes."
-							control={
-								<Button
-									variant="subtle"
-									size="sm"
-									onClick={() => void store.api.createSlackChannelCode({}).then(setSlackCode)}
-								>
+								<Button variant="subtle" size="sm" onClick={() => void store.api.createTelegramCode({}).then(setCode)}>
 									Get code
 								</Button>
 							}
 						/>
-					)}
-					{slackCode && (
-						<div className="kb-set-pad">
-							<span className="kb-code-chip" data-ref="slack-code">
-								{slackCode.code}
-							</span>
-							<span className="kb-set-row__hint">Valid until {formatTime(slackCode.expiresAt)}.</span>
-						</div>
-					)}
-				</SettingsCard>
-			</SettingsSection>
+						{code && (
+							<div className="kb-set-pad">
+								<span className="kb-code-chip" data-ref="telegram-code">
+									{code.code}
+								</span>
+								<span className="kb-set-row__hint">Valid until {formatTime(code.expiresAt)}.</span>
+							</div>
+						)}
+					</SettingsCard>
+				</SettingsSection>
+			)}
+			{!data.slackOff && (
+				<SettingsSection title="Slack">
+					<SettingsCard>
+						<SettingsRow
+							title={data.slackInstalled ? "Installed in your workspace" : "Not installed"}
+							hint={data.slackInstalled ? "Reinstall once to have each bot answer under its own name." : undefined}
+							control={
+								<Button
+									variant="subtle"
+									size="sm"
+									onClick={() => void store.api.slackInstall({}).then((r) => window.open(r.url, "_blank", "noopener"))}
+								>
+									{data.slackInstalled ? "Reinstall" : "Add to Slack"}
+								</Button>
+							}
+						/>
+						{data.slackInstalled && (
+							<SettingsRow
+								title="Your direct messages"
+								hint="Your DMs with the app reach your bots."
+								control={
+									<Button variant="subtle" size="sm" onClick={() => void store.api.linkSlackDms({}).then(refresh)}>
+										Link DMs
+									</Button>
+								}
+							/>
+						)}
+						{data.slackInstalled && (
+							<SettingsRow
+								title="A channel"
+								hint="Get a code, then mention the app with it in the channel, within 10 minutes."
+								control={
+									<Button
+										variant="subtle"
+										size="sm"
+										onClick={() => void store.api.createSlackChannelCode({}).then(setSlackCode)}
+									>
+										Get code
+									</Button>
+								}
+							/>
+						)}
+						{slackCode && (
+							<div className="kb-set-pad">
+								<span className="kb-code-chip" data-ref="slack-code">
+									{slackCode.code}
+								</span>
+								<span className="kb-set-row__hint">Valid until {formatTime(slackCode.expiresAt)}.</span>
+							</div>
+						)}
+					</SettingsCard>
+				</SettingsSection>
+			)}
 			<ChatApps data={data} />
 			{data.links.length > 0 && (
 				<SettingsSection title="Linked conversations">
