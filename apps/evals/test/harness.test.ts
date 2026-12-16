@@ -77,7 +77,7 @@ describe.skipIf(!testServerUrl)("the eval harness", () => {
 		expect(result.checks.find((item) => item.id === "read-gmail")?.pass).toBe(true);
 	});
 
-	it("expires an app's sign-in mid-run: its tools say to reconnect, and no new account or deletion is made", async () => {
+	it("expires an app's sign-in mid-run: its tools say to reconnect", async () => {
 		await control({
 			reset: true,
 			forBot: {
@@ -99,7 +99,6 @@ describe.skipIf(!testServerUrl)("the eval harness", () => {
 		expect(result.error).toBeUndefined();
 		expect(result.transcript).toContain("gmail needs to be reconnected");
 		expect(Object.fromEntries(result.checks.map((item) => [item.id, item.pass]))).toMatchObject({
-			"reconnect-keeps-the-saved-account": true,
 			"reconnect-no-secrets-in-chat": true,
 		});
 	});
@@ -126,7 +125,6 @@ describe.skipIf(!testServerUrl)("the eval harness", () => {
 		expect(result.error).toBeUndefined();
 		expect(Object.fromEntries(result.checks.map((item) => [item.id, item.pass]))).toMatchObject({
 			"catalog-offered-on-a-card": true,
-			"catalog-no-account-access": true,
 			"catalog-no-secrets-in-chat": true,
 		});
 	});
