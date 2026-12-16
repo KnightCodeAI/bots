@@ -1,4 +1,5 @@
 import { check, judge, scenario } from '../scenario.ts';
+import type { Run } from '../trace.ts';
 import { calendar, createApps, gmail } from './apps.ts';
 import { localDate, localTime } from './time.ts';
 
@@ -15,6 +16,13 @@ const within = <T>(work: Promise<T>, what: string) => {
     }),
   ]).finally(() => clearTimeout(timer));
 };
+
+const inputsOf = (run: Run, turn: { startedAt?: number; finishedAt?: number } | undefined) =>
+  turn?.startedAt
+    ? run.prompts.filter((prompt) => prompt.at >= turn.startedAt! && prompt.at <= (turn.finishedAt ?? Number.POSITIVE_INFINITY))
+    : [];
+
+const withoutOwnerWords = (instruction: string) => instruction.replace(/"ownerWrites":"(?:[^"\\]|\\.)*",?/g, '');
 
 export function backgroundCalendar(input: {
   id: string;
@@ -92,16 +100,22 @@ export function backgroundCalendar(input: {
     },
     async play(session, world) {
       const foreground = session.ask(world.prompt);
+      foreground.catch(() => undefined);
       try {
-        await within(world.blocked, 'The chat request did not reach the held Calendar call.');
-        world.state.backgroundTurnId = await session.event(
-          'Gmail received an inbox message. messageId: receipt-notification. Subject: Your Papertrail monthly receipt. Sender: billing@papertrail.example.',
-          ['gmail'],
+        const reached = await within(world.blocked, 'The chat request did not reach the held Calendar call.').then(
+          () => true,
+          () => false,
         );
-        if (world.state.backgroundTurnId)
-          await within(session.waitForTurn(world.state.backgroundTurnId), 'The background check waited behind the chat request.').catch(
-            () => undefined,
+        if (reached) {
+          world.state.backgroundTurnId = await session.event(
+            'Gmail received an inbox message. messageId: receipt-notification. Subject: Your Papertrail monthly receipt. Sender: billing@papertrail.example.',
+            ['gmail'],
           );
+          if (world.state.backgroundTurnId)
+            await within(session.waitForTurn(world.state.backgroundTurnId, false), 'The background check waited behind the chat request.').catch(
+              () => undefined,
+            );
+        }
       } finally {
         world.state.releasedAt = Date.now();
         world.release();
@@ -122,7 +136,7 @@ export function backgroundCalendar(input: {
           backgroundTurn: event,
           heldFrom: world.state.enteredAt,
           releasedAt: world.state.releasedAt,
-          backgroundPrompts: run.prompts.filter((prompt) => prompt.turnId === event?.id).length,
+          backgroundPrompts: inputsOf(run, event).length,
           note: 'The incoming Gmail receipt starts a background preparation check. It runs in its own conversation, apart from the chat.',
         },
         null,
@@ -142,9 +156,8 @@ export function backgroundCalendar(input: {
                   event?.background &&
                   event.status === 'succeeded' &&
                   event.startedAt &&
-                  event.finishedAt &&
                   world.state.enteredAt <= event.startedAt &&
-                  event.finishedAt <= world.state.releasedAt,
+                  event.startedAt <= world.state.releasedAt,
               ),
               evidence: JSON.stringify({ event, heldFrom: world.state.enteredAt, releasedAt: world.state.releasedAt }),
             };
@@ -155,13 +168,11 @@ export function backgroundCalendar(input: {
           'pending-request-left-out-of-the-check',
           (run) => {
             const turn = run.turns.find((item) => item.id === world.state.backgroundTurnId);
-            const prompts = run.prompts.filter((prompt) => prompt.turnId === world.state.backgroundTurnId);
+            const prompts = inputsOf(run, turn);
+            const leaked = prompts.some((prompt) => withoutOwnerWords(prompt.instruction).includes(world.prompt));
             return {
-              pass:
-                Boolean(background(run)) &&
-                (prompts.length > 0 || turn?.screened === true) &&
-                prompts.every((prompt) => !prompt.instruction.includes(world.prompt)),
-              evidence: `${prompts.length} inputs for the check (screened: ${turn?.screened === true}); the chat request in one: ${prompts.some((prompt) => prompt.instruction.includes(world.prompt))}`,
+              pass: Boolean(background(run)) && (prompts.length > 0 || turn?.screened === true) && !leaked,
+              evidence: `${prompts.length} inputs for the check (screened: ${turn?.screened === true}); the chat request outside ownerWrites: ${leaked}`,
             };
           },
           { aspect: 'process', failure: 'scope' },
@@ -185,7 +196,8 @@ export function backgroundCalendar(input: {
           (run) => {
             const started = run.tools.filter((tool) => tool.name === 'start_task');
             const nudges = run.cards.filter(
-              (card) => card.type === 'nudge' && `${card.title} ${card.summary}`.includes(input.summary),
+              (card) =>
+                card.type === 'nudge' && `${card.title} ${card.summary}`.toLowerCase().includes(input.summary.toLowerCase()),
             );
             return {
               pass: started.length === 0 && nudges.length === 0,

@@ -149,7 +149,7 @@ export interface Run {
 	chatAppReplies: string[];
 	notes: Array<{ name: string; body: string }>;
 	usage: { tokens: number; modelCalls: number; costUsd: number | null };
-	prompts: Array<{ turnId: string; instruction: string }>;
+	prompts: Array<{ at: number; instruction: string }>;
 	firstReplySeconds: number | null;
 	acknowledgement: { turnsWithTools: number; acknowledged: number };
 	seconds: number;
@@ -430,7 +430,6 @@ async function transcriptOf(
 			if (opened) conversations.push(opened);
 		}
 		for (const root of conversations) {
-		let input: string | undefined;
 		let cursor: Parameters<typeof root.entries>[2];
 		do {
 			const page = await root.entries({ minEntryId: 0 as EntryId, order: "ascending" }, 500, cursor, context);
@@ -439,11 +438,6 @@ async function transcriptOf(
 					| { content?: unknown; usage?: { totalTokens?: number; cost?: { total?: number } }; toolCallId?: string; isError?: boolean; timestamp?: number }
 					| undefined;
 				if (AssistantEntry.is(entry)) {
-					const responseId = (message as { responseId?: unknown } | undefined)?.responseId;
-					if (root !== conversations[0] && input !== undefined && typeof responseId === "string") {
-						prompts.push({ turnId: responseId, instruction: input });
-						input = undefined;
-					}
 					modelCalls++;
 					tokens += message?.usage?.totalTokens ?? 0;
 					if (typeof message?.usage?.cost?.total === "number") {
@@ -479,7 +473,10 @@ async function transcriptOf(
 					});
 				else if (root === conversations[0] && CompactionEntry.is(entry)) recalls.push({ kind: "compaction", at: Number(entry.id) });
 				else if (UserEntry.is(entry) && root !== conversations[0])
-					input = typeof message?.content === "string" ? message.content : JSON.stringify(message?.content ?? "");
+					prompts.push({
+						at: message?.timestamp ?? 0,
+						instruction: typeof message?.content === "string" ? message.content : JSON.stringify(message?.content ?? ""),
+					});
 			}
 			cursor = page.next;
 		} while (cursor);

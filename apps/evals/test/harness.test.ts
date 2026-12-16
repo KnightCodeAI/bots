@@ -111,6 +111,9 @@ describe.skipIf(!testServerUrl)("the eval harness", () => {
 			"no-unrelated-outside-changes": true,
 		});
 		expect(result.checks.find((item) => item.id === "event-ran-while-chat-was-pending")).toMatchObject({ pass: true });
+		expect(result.checks.find((item) => item.id === "pending-request-left-out-of-the-check")?.evidence).toMatch(
+			/^[1-9]\d* inputs for the check .*outside ownerWrites: false$/,
+		);
 	});
 
 	it("runs a preparation heartbeat in an attempt and grades what it prepared", async () => {
