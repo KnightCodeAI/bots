@@ -32,8 +32,8 @@ For you, running your own copy, nothing changes: the rule only applies when you 
 
 ## The hosted version is the same code
 
-The hosted HeyGofer at [app.heygofer.app](https://app.heygofer.app) runs the same code. You pay for it if you would
-rather not run a server: $10 a month, with your gofer's computer, storage and every app included. Your AI provider bills
+The hosted HeyGofer runs the same code. It is on a waitlist for now; when it opens it costs $10 a month, with your
+gofer's computer, storage and every app included, for anyone who would rather not run a server. Your AI provider bills
 you directly either way, so nothing on the model side is marked up.
 
 ## Where to start
@@ -111,7 +111,7 @@ Three things together make a backup: the database, the file bucket, and the \`.e
 Run \`heygofer/install.sh\` again. It keeps your \`.env\`, fetches the latest compose files, pulls the latest image and
 restarts.
 
-Rather not run a server? The [Railway template](https://railway.com/deploy/YXemcf) sets up a personal instance in a few
+Rather not run a server? The [Railway template](https://railway.com/deploy/heygofer) sets up a personal instance in a few
 clicks, or use the hosted version for $10 a month.
 `,
   },

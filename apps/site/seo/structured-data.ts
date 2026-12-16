@@ -12,7 +12,7 @@ export const organization: Node = {
   url: SITE.url,
   logo: `${SITE.url}/logo.png`,
   email: SITE.supportEmail,
-  sameAs: [SITE.github],
+  sameAs: [SITE.github, "https://x.com/heygoferapp"],
 };
 
 export const website: Node = {

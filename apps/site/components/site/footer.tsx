@@ -3,6 +3,25 @@ import { FooterMark } from "@/components/site/footer-mark";
 import { COMPETITORS, vsPath } from "@/content/compare/registry";
 import { APP_URL, LAUNCHED, SITE } from "@/lib/site";
 
+const LISTINGS = [
+  {
+    href: "https://aiagentsdirectory.com/agent/heygofer",
+    src: "https://aiagentsdirectory.com/featured-badge.svg?v=2024",
+    alt: "HeyGofer - Featured on AI Agents Directory",
+    width: 200,
+    height: 50,
+    className: "h-10 w-auto",
+  },
+  {
+    href: "https://www.opensourcealternatives.to",
+    src: "https://www.opensourcealternatives.to/badge-osa.svg",
+    alt: "As seen on Open Source Alternatives",
+    width: 378,
+    height: 28,
+    className: "h-7 w-auto max-w-full object-contain",
+  },
+];
+
 const link =
   "inline-flex min-h-11 items-center rounded-lg text-[15px] text-ink-soft transition-colors hover:text-ink focus-visible:outline-[3px] focus-visible:outline-ink";
 
@@ -78,6 +97,22 @@ export function Footer() {
                 ))}
               </ul>
             </nav>
+          ))}
+        </div>
+
+        <div className="mt-10 flex flex-wrap items-center gap-x-4 gap-y-3">
+          <span className="text-sm text-ink-soft">Listed on</span>
+          {LISTINGS.map((listing) => (
+            <a
+              key={listing.href}
+              href={listing.href}
+              target="_blank"
+              rel="noopener"
+              title={listing.alt}
+              className="inline-flex min-h-11 items-center rounded-lg focus-visible:outline-[3px] focus-visible:outline-ink"
+            >
+              <img src={listing.src} alt={listing.alt} width={listing.width} height={listing.height} loading="lazy" decoding="async" className={listing.className} />
+            </a>
           ))}
         </div>
 

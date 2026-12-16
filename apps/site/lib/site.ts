@@ -17,4 +17,4 @@ export const LAUNCHED = appOrigin !== undefined;
 export const APP_URL = appOrigin ?? `mailto:${SITE.supportEmail}?subject=${encodeURIComponent("Join the HeyGofer waitlist")}`;
 
 export const START = LAUNCHED ? "Get your gofer" : "Join the waitlist";
-export const RAILWAY_DEPLOY = "https://railway.com/deploy/YXemcf";
+export const RAILWAY_DEPLOY = "https://railway.com/deploy/heygofer";

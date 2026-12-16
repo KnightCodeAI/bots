@@ -1,14 +1,15 @@
 # HeyGofer on Railway: the personal template
 
-[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/YXemcf)
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/heygofer)
 
 A personal instance: sign-ups are closed to everyone but the owner's address, nothing sleeps, and each service runs one
 replica to start. Computers run on E2B (Railway has no Docker socket for the supervisor).
 
-The button deploys the template `YXemcf`, named HeyGofer, generated from the Railway project `heygofer-template` (made
-with the CLI on 2026-12-14 to the layout below). Railway's GitHub builds do not fetch the engine submodule, so `api` and
-`worker` run the published image `ghcr.io/knightcodeai/bots:latest` (`.github/workflows/images.yml`) rather than
-building the repository; each deploy of the template takes the newest release (`CHANGELOG.md`).
+The button deploys the template `YXemcf` (its marketplace page is `/deploy/heygofer`, published 2026-12-16), named
+HeyGofer, generated from the Railway project `heygofer-template` (made with the CLI on 2026-12-14 to the layout below).
+Railway's GitHub builds do not fetch the engine submodule, so `api` and `worker` run the published image
+`ghcr.io/knightcodeai/bots:latest` (`.github/workflows/images.yml`) rather than building the repository; each deploy of
+the template takes the newest release (`CHANGELOG.md`).
 
 ## Services
 
