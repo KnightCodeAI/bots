@@ -21,6 +21,7 @@ const body = Libre_Franklin({
 const hand = Caveat({
   variable: "--font-caveat",
   subsets: ["latin"],
+  preload: false,
 });
 
 export const metadata: Metadata = {

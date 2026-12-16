@@ -16,7 +16,7 @@ const nextConfig: NextConfig = {
     { source: "/ingest/:path*", destination: "https://us.i.posthog.com/:path*" },
   ],
   headers: async () => [{ source: "/logos/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] }],
-  experimental: { agentUpgrade: false },
+  experimental: { agentUpgrade: false, inlineCss: true },
   turbopack: {
     rules: {
       "*.css": {
