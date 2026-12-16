@@ -63,10 +63,12 @@ const listed = (items: string[]) => (items.length < 2 ? items.join("") : `${item
 
 export function jobSeo(job: Job): PageSeo {
   const ready = listed(["its instructions", ...(job.connectors.length > 0 ? ["apps"] : []), ...(job.routines.length > 0 ? ["routines"] : [])]);
+  const named = /\bAI\b/.test(job.name) ? job.name : `AI ${job.name}`;
+  const long = `${named}: a ready-made helper`;
   return {
     path: jobPath(job),
     name: job.name,
-    title: /\bAI\b/.test(job.name) ? job.name : `AI ${job.name}`,
+    title: long.length <= 49 ? long : named,
     description: `${job.description} A ready-made HeyGofer helper with ${ready} set up.`,
   };
 }
