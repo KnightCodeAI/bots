@@ -77,7 +77,7 @@ export function Footer() {
       <div className="mx-auto max-w-6xl">
         <div className="grid grid-cols-2 gap-x-6 gap-y-8 border-t border-ink/10 pt-10 sm:grid-cols-3 lg:grid-cols-[minmax(0,1fr)_auto_auto_auto_auto_auto] lg:gap-12">
           <div className="col-span-2 max-w-xs sm:col-span-3 lg:col-span-1">
-            <a href="/" aria-label="HeyGofer home" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg text-ink focus-visible:outline-[3px] focus-visible:outline-ink">
+            <a href="/" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg text-ink focus-visible:outline-[3px] focus-visible:outline-ink">
               <Wordmark className="text-2xl" />
             </a>
             <p className="mt-3 text-[15px] leading-relaxed text-ink-soft">

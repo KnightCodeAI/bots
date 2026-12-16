@@ -11,10 +11,11 @@ export function EyedO({ className }: { className?: string }) {
 export function Wordmark({ className }: { className: string }) {
   return (
     <span className={`display flex items-baseline leading-none ${className}`}>
-      <span className="hand mr-[0.12em] inline-block -translate-y-[0.08em] -rotate-8 text-[0.92em] font-semibold tracking-normal text-ink-soft">hey</span>
-      g
+      <span className="sr-only">HeyGofer</span>
+      <span aria-hidden="true" className="hand mr-[0.12em] inline-block -translate-y-[0.08em] -rotate-8 text-[0.92em] font-semibold tracking-normal text-ink-soft">hey</span>
+      <span aria-hidden="true">g</span>
       <EyedO className="mx-[0.015em] inline-block size-[0.58em] shrink-0" />
-      fer
+      <span aria-hidden="true">fer</span>
     </span>
   );
 }

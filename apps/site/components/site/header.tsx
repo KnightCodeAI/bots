@@ -42,7 +42,7 @@ export function Header() {
       }`}
     >
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-8 sm:py-4">
-        <a href="/" aria-label="HeyGofer home" className={`flex min-h-11 items-center rounded-lg ${focusRing}`}>
+        <a href="/" className={`flex min-h-11 items-center rounded-lg ${focusRing}`}>
           <Wordmark className="text-[1.7rem]" />
         </a>
 

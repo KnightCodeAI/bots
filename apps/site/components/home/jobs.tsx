@@ -132,7 +132,7 @@ export function Jobs() {
 
               {picked.starters && picked.starters.length > 0 && (
                 <div className="mt-7">
-                  <p className="text-[13px] font-semibold text-ink/60">Try asking</p>
+                  <p className="text-[13px] font-semibold text-ink/70">Try asking</p>
                   <div className="mt-2.5 flex flex-col items-end gap-2">
                     {picked.starters.slice(0, 3).map((line) => (
                       <p
@@ -151,7 +151,7 @@ export function Jobs() {
                 <dl className="mt-8 grid gap-5 border-t border-ink/10 pt-6 sm:grid-cols-2">
                   {picked.routines.length > 0 && (
                     <div>
-                      <dt className="text-[13px] font-semibold text-ink/60">Runs on its own</dt>
+                      <dt className="text-[13px] font-semibold text-ink/70">Runs on its own</dt>
                       {picked.routines.map((r) => (
                         <dd key={r.name} className="mt-1 text-[15px] text-ink">
                           {r.name}
@@ -161,7 +161,7 @@ export function Jobs() {
                   )}
                   {picked.connectors.length > 0 && (
                     <div>
-                      <dt className="text-[13px] font-semibold text-ink/60">Connected apps</dt>
+                      <dt className="text-[13px] font-semibold text-ink/70">Connected apps</dt>
                       <dd className="mt-2 flex flex-wrap gap-1.5">
                         {picked.connectors.map((c) => (
                           <span key={c} className="inline-flex items-center gap-1.5 rounded-full bg-white py-1 pr-3 pl-2 text-[13px] font-medium text-ink shadow-[0_0_0_1px_rgb(27_27_24/0.06)]">

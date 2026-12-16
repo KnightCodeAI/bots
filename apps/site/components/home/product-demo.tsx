@@ -43,6 +43,7 @@ export function ProductDemo() {
         <Image
           src={macbook}
           alt=""
+          loading="eager"
           sizes="(min-width: 1220px) 1180px, 100vw"
           draggable={false}
           className="pointer-events-none h-auto w-full select-none"
