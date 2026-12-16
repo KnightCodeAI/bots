@@ -52,7 +52,10 @@ export function Account() {
 	const desktop = useDesktopHost();
 	const onWeb = (text: string) => {
 		desktop?.openOnWeb("/settings/account");
-		toast({ text, detail: "Passkeys work in your browser, not in the app." });
+		toast({
+			text,
+			detail: `Passkeys work in your browser, not in the app.${account?.email ? ` Sign in there as ${account.email}.` : ""}`,
+		});
 	};
 	const [linkError] = useState(() => {
 		return viewParam("link_error") ? viewParam("link") : null;
@@ -62,10 +65,10 @@ export function Account() {
 	const zone = account?.timeZone ?? "UTC";
 	const zones = ZONES.includes(zone) ? ZONES : [zone, ...ZONES];
 	const exportData = async () => {
+		if (desktop) return onWeb("Opening Settings in your browser: export from there");
 		try {
 			const { challenge } = await store.api.exportChallenge({});
 			let passkey: unknown;
-			if (challenge && desktop) return onWeb("Export opened in your browser");
 			if (challenge) {
 				passkey = await confirmWithPasskey(challenge);
 				if (passkey === undefined)
@@ -110,7 +113,7 @@ export function Account() {
 		}
 	};
 	const addPasskey = async () => {
-		if (desktop) return onWeb("Add your passkey in the browser");
+		if (desktop) return onWeb("Opening Settings in your browser: add the passkey there");
 		const { options } = await store.api.beginPasskey({});
 		const credential = (await navigator.credentials
 			?.create({ publicKey: passkeyCreationOptions(options) })

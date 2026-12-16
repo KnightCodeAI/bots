@@ -29,7 +29,11 @@ const desktop: DesktopHost = {
 	openOnWeb: (path) =>
 		void host()
 			.call("bots/status", {})
-			.then(({ origin }) => origin !== "fake" && window.open(new URL(path, origin).href)),
+			.then(({ origin }) => {
+				if (origin === "fake") return;
+				const page = new URL(path, origin);
+				if (page.origin === new URL(origin).origin) window.open(page.href);
+			}),
 };
 
 function App() {

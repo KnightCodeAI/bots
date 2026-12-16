@@ -77,8 +77,10 @@ test("sends passkey steps to the browser instead of asking the window, whose ori
 	await page.keyboard.type("Settings: General");
 	await page.keyboard.press("Enter");
 	await page.getByRole("button", { name: "Add a passkey" }).click();
-	await expect(page.getByText("Add your passkey in the browser", { exact: true })).toBeVisible();
+	await expect(page.getByText("Opening Settings in your browser: add the passkey there", { exact: true })).toBeVisible();
 	expect(await page.evaluate(() => (window as unknown as { asked: { count: number } }).asked.count)).toBe(0);
+	await page.getByRole("button", { name: "Export", exact: true }).click();
+	await expect(page.getByText("Opening Settings in your browser: export from there", { exact: true })).toBeVisible();
 	await page.evaluate(() => window.open("https://heygofer.example/settings/account"));
 	await expect.poll(() => app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened)).toEqual(["https://heygofer.example/settings/account"]);
 	await page.screenshot({ path: join(appDir, "test-results", "passkey-in-browser.png") });
