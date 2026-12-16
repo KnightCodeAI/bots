@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { Analytics } from "@/components/site/analytics";
 import { Bricolage_Grotesque, Caveat, Libre_Franklin } from "next/font/google";
 import { Footer } from "@/components/site/footer";
 import { Header } from "@/components/site/header";
@@ -41,6 +42,7 @@ export default function MarketingLayout({ children }: { children: ReactNode }) {
           {children}
           <Footer />
         </div>
+        <Analytics />
       </body>
     </html>
   );

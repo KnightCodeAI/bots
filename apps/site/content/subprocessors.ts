@@ -7,5 +7,6 @@ export const SUBPROCESSORS: readonly Subprocessor[] = [
   { name: "Composio", purpose: "Connections to many of the apps in the catalog", data: "The app calls a bot makes, and their results", when: "When you connect an app through it" },
   { name: "Exa", purpose: "Web search", data: "The search a bot runs", when: "When a bot searches the web" },
   { name: "Google and GitHub", purpose: "Signing in", data: "Your name, email address and account id", when: "If you choose to sign in with them" },
+  { name: "PostHog", purpose: "Counting visits to heygofer.app", data: "Pages viewed, the referring site, clicks, browser and country", when: "When you visit the website" },
   { name: "Stripe", purpose: "Taking payment for your plan and credits", data: "Billing details and payment history", when: "When you pay" },
 ];

@@ -10,6 +10,8 @@ export const SITE = {
 
 const appOrigin = process.env.NEXT_PUBLIC_APP_URL;
 
+export const POSTHOG_KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY;
+
 export const LAUNCHED = appOrigin !== undefined;
 
 export const APP_URL = appOrigin ?? `mailto:${SITE.supportEmail}?subject=${encodeURIComponent("Join the HeyGofer waitlist")}`;
