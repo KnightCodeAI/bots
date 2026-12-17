@@ -38,6 +38,7 @@ export function RoutineCard({ card }: { card: Extract<Card, { type: "routine" }>
 		} finally {
 			setBusy(false);
 			store.reload(key);
+			store.reload("routines:all");
 		}
 	};
 	const state = removed ? "Removed" : routine ? routineState(routine) : "";

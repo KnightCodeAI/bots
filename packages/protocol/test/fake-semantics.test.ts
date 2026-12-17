@@ -159,6 +159,87 @@ describe("review fixes", () => {
 		await fake.clock.runAll();
 		expect(frames[0]).toEqual({ type: "ready", accountId: fake.state.account.id });
 	});
+
+	it("commits a test-run entry matching the real backend when testing a routine", async () => {
+		const { fake, api } = client();
+		const routine = fake.state.routines[0]!;
+		await api.testRoutine({ id: routine.id });
+		const running = (await api.getHistory({ botId: routine.botId })).entries.at(-1);
+		expect(running).toMatchObject({
+			kind: "routine-run",
+			routineId: routine.id,
+			name: routine.name,
+			source: "test",
+			title: "Test run",
+			prompt: routine.prompt.trim(),
+			status: "running",
+			messages: [],
+		});
+		await fake.clock.runAll();
+		const done = (await api.getHistory({ botId: routine.botId })).entries.at(-1);
+		expect(done).toMatchObject({
+			kind: "routine-run",
+			routineId: routine.id,
+			name: routine.name,
+			source: "test",
+			title: "Test run",
+			prompt: routine.prompt.trim(),
+			status: "done",
+		});
+		expect(done?.kind === "routine-run" ? done.messages : []).toHaveLength(1);
+	});
+
+	it("commits a webhook routine-run entry matching the real backend when testing a webhook", async () => {
+		const { fake, api } = client();
+		const routine = fake.state.routines.find((candidate) => candidate.id === "rt-incident")!;
+		expect(await api.testWebhook({ id: routine.id })).toEqual({ fired: 1 });
+		const defaultRun = (await api.getHistory({ botId: routine.botId })).entries.at(-1);
+		expect(defaultRun).toMatchObject({
+			kind: "routine-run",
+			routineId: routine.id,
+			name: routine.name,
+			source: "webhook",
+			title: "Received a webhook: test",
+			prompt: routine.prompt.trim(),
+			event: JSON.stringify({ type: "test", test: true }, null, 2),
+			status: "running",
+			messages: [],
+		});
+		expect(defaultRun && "appId" in defaultRun).toBe(false);
+
+		await api.updateRoutine({
+			id: routine.id,
+			triggers: [
+				{
+					kind: "webhook",
+					id: "wh-incident",
+					eventType: "deploy.done",
+					filters: [{ path: "data.env", equals: "prod" }],
+				},
+			],
+		});
+		expect(await api.testWebhook({ id: routine.id })).toEqual({ fired: 1 });
+		const typedRun = (await api.getHistory({ botId: routine.botId })).entries.at(-1);
+		expect(typedRun).toMatchObject({
+			kind: "routine-run",
+			routineId: routine.id,
+			name: routine.name,
+			source: "webhook",
+			title: "Received a webhook: deploy.done",
+			event: JSON.stringify({ type: "deploy.done", test: true, data: { env: "prod" } }, null, 2),
+			status: "running",
+		});
+		await fake.clock.runAll();
+		const done = (await api.getHistory({ botId: routine.botId })).entries.at(-1);
+		expect(done).toMatchObject({
+			kind: "routine-run",
+			routineId: routine.id,
+			source: "webhook",
+			title: "Received a webhook: deploy.done",
+			status: "done",
+		});
+		expect(done?.kind === "routine-run" ? done.messages : []).toHaveLength(1);
+	});
 });
 
 describe("seeds", () => {

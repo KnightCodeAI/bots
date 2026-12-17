@@ -321,7 +321,7 @@ export function connectorHandlers(ctx: FakeContext, handlers: Handlers) {
 		},
 		testRoutine: ({ id }) => {
 			const routine = find(state.routines, id, "routine");
-			return startRun(routine.botId, routine.name, routine.id);
+			return startRun(routine.botId, routine.name, { id: routine.id, source: "test", title: "Test run" });
 		},
 		mintWebhook: ({ id }) => {
 			const routine = find(state.routines, id, "routine");
@@ -343,7 +343,40 @@ export function connectorHandlers(ctx: FakeContext, handlers: Handlers) {
 		testWebhook: ({ id }) => {
 			const routine = find(state.routines, id, "routine");
 			if (!routine.active) return { fired: 0, ignored: "The routine is paused or has ended." };
-			startRun(routine.botId, routine.name, routine.id);
+			const trigger =
+				routine.triggers.find(
+					(existing): existing is Extract<typeof existing, { kind: "webhook" }> =>
+						existing.kind === "webhook" && Boolean(existing.id),
+				) ??
+				routine.triggers.find(
+					(existing): existing is Extract<typeof existing, { kind: "webhook" }> => existing.kind === "webhook",
+				);
+			const body: Record<string, unknown> = { type: trigger?.eventType ?? "test", test: true };
+			for (const filter of trigger?.filters ?? []) {
+				const trimmed = filter.path.trim();
+				const normalized = trimmed.startsWith("/")
+					? trimmed
+							.slice(1)
+							.split("/")
+							.map((part) => part.replaceAll("~1", "/").replaceAll("~0", "~"))
+							.join(".")
+					: trimmed.replace(/^\$\.?/, "");
+				const parts = normalized.split(".");
+				let at = body;
+				for (const part of parts.slice(0, -1))
+					at = (at[part] = typeof at[part] === "object" && at[part] !== null ? at[part] : {}) as Record<
+						string,
+						unknown
+					>;
+				at[parts.at(-1)!] = filter.equals;
+			}
+			const type = typeof body.type === "string" && body.type.trim() ? body.type.trim().slice(0, 256) : undefined;
+			startRun(routine.botId, routine.name, {
+				id: routine.id,
+				source: "webhook",
+				title: type ? `Received a webhook: ${type}` : "Received a webhook",
+				event: JSON.stringify(body, null, 2),
+			});
 			return { fired: 1 };
 		},
 		estimateWatch: ({ trigger }) => {
