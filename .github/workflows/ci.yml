@@ -103,6 +103,7 @@ jobs:
         run: |
           bun run check:verification-docs
           bun run check:agent-context
+          bun run check:ci-tests
           bun run check:pr-description
 
       - name: Lint
@@ -520,6 +521,10 @@ jobs:
     runs-on: windows-latest
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [unit, server]
     defaults:
       run:
         shell: bash
@@ -544,18 +549,10 @@ jobs:
         with:
           node-version: 26
 
-      - name: Cache Bun packages
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.bun/install/cache
-          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
-          restore-keys: |
-            bun-${{ runner.os }}-
-
       - name: Install dependencies
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
-        run: bun install --frozen-lockfile
+        run: bun install --frozen-lockfile --cache-dir "$RUNNER_TEMP/bun-cache"
 
       - name: Hydrate model data
         run: bun run hydrate:model-data
@@ -564,6 +561,7 @@ jobs:
         run: bun run generate:db
 
       - name: Static checks
+        if: matrix.group == 'unit'
         run: |
           bun run check:boundaries
           bun run check:structure
@@ -571,9 +569,21 @@ jobs:
           bun run check:help
           bun run check:verification-docs
           bun run check:agent-context
+          bun run check:ci-tests
           bun run check:pr-description
           bun run lint
           bun run check-types
 
-      - name: Test
-        run: bun run test
+      - name: Test unit packages
+        if: matrix.group == 'unit'
+        run: >-
+          bun run --sequential --filter '@heygofer/core' --filter '@heygofer/ui'
+          --filter '@heygofer/protocol' --filter '@heygofer/desktop' --filter '@heygofer/site'
+          --no-exit-on-error test
+
+      - name: Test server packages
+        if: matrix.group == 'server'
+        run: >-
+          bun run --sequential --filter '@heygofer/adapters' --filter '@heygofer/api'
+          --filter '@heygofer/db' --filter '@heygofer/evals' --filter '@heygofer/worker'
+          --no-exit-on-error test
