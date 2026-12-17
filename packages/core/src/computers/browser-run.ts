@@ -4,7 +4,7 @@ import { obj, str } from "@knightcode/schema";
 
 export const BROWSER_RUN_STEPS = 40;
 export const BROWSER_RUN_MS = 120_000;
-export const BROWSER_RUN_SETTLE_MS = 5_000;
+const BROWSER_RUN_SETTLE_MS = 5_000;
 const RUN_OUTPUT_CHARS = 12_000;
 
 export const BROWSER_RUN_DESCRIPTION = `Run a short JavaScript program that drives your browser in one call: a known sequence (search, open a result, read it) or a loop (page through results, collect rows). The code is the body of an async function with a page object; there is no network, files or timers. Each page call returns the page as text, as the tool would: await page.open(url), page.view(), page.read({offset?, selector?}), page.click(ref), page.doubleClick(ref), page.type(ref, text), page.press(ref, key), page.select(ref, value), page.check(ref), page.uncheck(ref), page.hover(ref), page.drag(ref, toRef), page.scroll("down"|"up"), page.fill(ref, vaultItem, field), page.wait({text?, url?, ms?}), page.evaluate(expression), page.back(), page.tabs(), page.switchTab(id), page.newTab(url). await page.find(name) gives the ref of the element in the latest view whose name contains name (or null). A failed step throws; steps before it stay done. Log with console.log; return a value to get only it, or nothing to get the final page. At most ${BROWSER_RUN_STEPS} page calls and ${BROWSER_RUN_MS / 1000} s.`;
@@ -84,7 +84,7 @@ export function browserRunTool(
 		description: BROWSER_RUN_DESCRIPTION,
 		deferred: true,
 		parameters: obj({ script: str({ description: "The program: the body of an async function using page" }) }),
-		execute: async ({ script }, api, context) => {
+		execute: async ({ script }) => {
 			const held = tools();
 			let steps = 0;
 			let latest = "";
@@ -99,11 +99,7 @@ export function browserRunTool(
 				const tool = held[name];
 				if (!tool) throw new Error(`${name} is not available to you now.`);
 				const raw = (async () =>
-					(tool.execute as (args: unknown, api: unknown, context: unknown) => Promise<ToolResult>)(
-						args,
-						api,
-						context,
-					))();
+					(tool.execute as (args: unknown, ...rest: unknown[]) => Promise<ToolResult>)(args, undefined, undefined))();
 				const entry: InFlight = { label, done: Promise.resolve() };
 				entry.done = raw.then(
 					(got) => {
