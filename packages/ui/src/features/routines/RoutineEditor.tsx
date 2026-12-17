@@ -527,7 +527,11 @@ function Editor({
 					action="Delete"
 					pending="Deleting…"
 					onConfirm={() =>
-						store.api.deleteRoutine({ id: routine.id }).then(() => (store.reload(`routines:${bot.id}`), onClose()))
+						store.api.deleteRoutine({ id: routine.id }).then(() => {
+							store.reload(`routines:${bot.id}`);
+							store.reload("routines:all");
+							onClose();
+						})
 					}
 					onClose={() => setDeleting(false)}
 				>

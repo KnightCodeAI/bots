@@ -33,7 +33,7 @@ const paint = (color: RoutineColor) => ({ "--kb-routine": `var(--kb-routine-${co
 export function useRunRoutine(run: Pick<RoutineRunEntry, "routineId">) {
 	const store = useStore();
 	const { data } = useResource("routines:all", (api) => api.listRoutines({}));
-	const routine = data?.routines.find((candidate) => candidate.id === run.routineId);
+	const routine = run.routineId ? data?.routines.find((candidate) => candidate.id === run.routineId) : undefined;
 	const missing = run.routineId !== undefined && data !== undefined && routine === undefined;
 	useResource(missing ? `routine-list-for:${run.routineId}` : null, async (api) => {
 		const list = await api.listRoutines({});
@@ -110,10 +110,9 @@ export function RoutineRunRow({
 	replies?: number;
 }) {
 	const first = runs[0]!;
-	const { color } = useRunRoutine(first);
+	const { routine, color } = useRunRoutine(first);
 	const [open, setOpen] = useState(false);
-	const routineId = first.routineId;
-	const openConversation = onOpen && routineId ? () => onOpen(routineId, runs.at(-1)!.id) : undefined;
+	const openConversation = onOpen && routine ? () => onOpen(routine.id, runs.at(-1)!.id) : undefined;
 	if (runs.length > 1)
 		return (
 			<div className="kb-run-group" data-ref="routine-run-group" style={paint(color)}>
@@ -185,12 +184,11 @@ export function RunConversationLink({
 	replies: number;
 	onOpen: (routineId: string, entryId?: string) => void;
 }) {
-	const { color } = useRunRoutine(run);
-	const routineId = run.routineId;
-	if (replies === 0 || !routineId) return null;
+	const { routine, color } = useRunRoutine(run);
+	if (replies === 0 || !routine) return null;
 	return (
 		<div className="kb-run-open-row" style={paint(color)}>
-			<OpenConversation name={run.name} replies={replies} onOpen={() => onOpen(routineId, run.id)} />
+			<OpenConversation name={run.name} replies={replies} onOpen={() => onOpen(routine.id, run.id)} />
 		</div>
 	);
 }

@@ -1,5 +1,10 @@
+import { createApiClient, createFakeBackend, type Routine, type RoutineRunEntry } from "@heygofer/protocol";
+import { createElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { eventParts, runLabel } from "../src/shared/routines/RoutineRun.tsx";
+import { ThreadSocket } from "../src/client/socket.ts";
+import { BotsStore, StoreContext } from "../src/client/store.ts";
+import { eventParts, RoutineRunRow, RunConversationLink, runLabel } from "../src/shared/routines/RoutineRun.tsx";
 
 describe("a routine's run in the chat", () => {
 	it("names what started a run in a few words for its row", () => {
@@ -32,5 +37,89 @@ describe("a routine's run in the chat", () => {
 		expect(eventParts({ source: "slack", event: "mention by Ada in #deploys\nship it?" })).toEqual({
 			body: "ship it?",
 		});
+	});
+});
+
+const LIVE_ROUTINE: Routine = {
+	id: "rt_brief",
+	botId: "reviewer",
+	name: "Morning brief",
+	prompt: "Brief me.",
+	triggers: [{ kind: "schedule", cron: "0 9 * * *", timeZone: "UTC" }],
+	grant: { actions: [], targets: [], limits: {} },
+	active: true,
+	color: "teal",
+};
+
+const runEntry = (overrides: Partial<RoutineRunEntry> = {}): RoutineRunEntry => ({
+	kind: "routine-run",
+	id: "run_1",
+	createdAt: 1_700_000_000_000,
+	routineId: LIVE_ROUTINE.id,
+	name: LIVE_ROUTINE.name,
+	source: "schedule",
+	title: "Ran on its schedule",
+	prompt: "Brief me.",
+	status: "done",
+	messages: [],
+	...overrides,
+});
+
+function renderWithRoutines(routines: Routine[] | undefined, node: ReactNode): string {
+	const fake = createFakeBackend();
+	const api = createApiClient(fake.fetch, "https://bots.example");
+	const store = new BotsStore(
+		api,
+		new ThreadSocket(
+			() => fake.connect(),
+			async () => "ticket",
+		),
+	);
+	if (routines !== undefined) store.set("routines:all", () => ({ routines }));
+	return renderToStaticMarkup(createElement(StoreContext.Provider, { value: store }, node));
+}
+
+describe("Open conversation for a routine run", () => {
+	const onOpen = () => {};
+
+	it("shows the link when the routine exists and hides it once the routines list loads without it", () => {
+		const run = runEntry();
+		const present = renderWithRoutines([LIVE_ROUTINE], createElement(RunConversationLink, { run, replies: 2, onOpen }));
+		expect(present).toContain('data-ref="open-routine-conversation"');
+		expect(present).toContain("2 replies");
+
+		const deleted = renderWithRoutines([], createElement(RunConversationLink, { run, replies: 2, onOpen }));
+		expect(deleted).toBe("");
+	});
+
+	it("hides the link on a single run row and a grouped quiet run row when the routine was deleted", () => {
+		const single = runEntry();
+		expect(
+			renderWithRoutines([LIVE_ROUTINE], createElement(RoutineRunRow, { runs: [single], replies: 1, onOpen })),
+		).toContain('data-ref="open-routine-conversation"');
+
+		const singleDeleted = renderWithRoutines([], createElement(RoutineRunRow, { runs: [single], replies: 1, onOpen }));
+		expect(singleDeleted).toContain('data-ref="routine-run"');
+		expect(singleDeleted).not.toContain('data-ref="open-routine-conversation"');
+
+		const quietRuns = [
+			runEntry({ id: "run_q1", status: "quiet" }),
+			runEntry({ id: "run_q2", status: "quiet", createdAt: 1_700_000_060_000 }),
+		];
+		expect(
+			renderWithRoutines([LIVE_ROUTINE], createElement(RoutineRunRow, { runs: quietRuns, replies: 1, onOpen })),
+		).toContain('data-ref="open-routine-conversation"');
+
+		const groupDeleted = renderWithRoutines([], createElement(RoutineRunRow, { runs: quietRuns, replies: 1, onOpen }));
+		expect(groupDeleted).toContain('data-ref="routine-run-group"');
+		expect(groupDeleted).not.toContain('data-ref="open-routine-conversation"');
+	});
+
+	it("does not show the link while the routines list is still loading", () => {
+		const run = runEntry();
+		expect(renderWithRoutines(undefined, createElement(RunConversationLink, { run, replies: 2, onOpen }))).toBe("");
+		expect(
+			renderWithRoutines(undefined, createElement(RoutineRunRow, { runs: [run], replies: 2, onOpen })),
+		).not.toContain('data-ref="open-routine-conversation"');
 	});
 });

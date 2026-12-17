@@ -267,10 +267,40 @@ export function fakeContext(seed: FakeSeed = defaultSeed(), options: { clock?: F
 			startedAt: now(),
 		};
 		state.runs.unshift(run);
+		const routine = routineId ? state.routines.find((candidate) => candidate.id === routineId) : undefined;
+		const key: ThreadKey = `bot:${botId}`;
+		const entryId = routine ? newId("run-entry") : undefined;
+		if (routine && entryId) {
+			const entry: Entry = {
+				kind: "routine-run",
+				id: entryId,
+				createdAt: run.startedAt,
+				routineId: routine.id,
+				name: routine.name,
+				source: "test",
+				title: `Test run of ${routine.name}`,
+				prompt: routine.prompt,
+				status: "running",
+				messages: [],
+			};
+			hub.commit(key, [["p", ["entries"], threadView(key).entries.length, 0, [entry]]]);
+		}
 		clock.setTimeout(() => {
 			if (run.status !== "running") return;
 			run.status = "succeeded";
 			run.endedAt = now();
+			if (routine && entryId) {
+				const index = threadView(key).entries.findIndex((entry) => entry.id === entryId);
+				if (index >= 0)
+					hub.commit(key, [
+						["s", ["entries", index, "status"], "done"],
+						[
+							"s",
+							["entries", index, "messages"],
+							[{ id: newId("msg"), text: state.replies[botId] ?? DEFAULT_REPLY, createdAt: run.endedAt }],
+						],
+					]);
+			}
 		}, 1_500);
 		return run;
 	}
