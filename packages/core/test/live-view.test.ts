@@ -322,6 +322,7 @@ describe("a routine's run in the chat", () => {
 			title: 'Ran after "Morning news"',
 			prompt: "Summarise the news in one line.",
 		});
+		expect(chainedRow).not.toHaveProperty("event");
 		expect(routineRunShown(withoutRoomNotes(chainedInput.content), chainedInput.entry.data).prompt).toBe(
 			"Summarise the news in one line.",
 		);
@@ -338,6 +339,17 @@ describe("a routine's run in the chat", () => {
 			0,
 			reads,
 		);
+		const mailWithReadsEntries = [
+			user(5, mailWithReads.entry.kind, mailWithReads.content, mailWithReads.entry.data),
+			answer(6, "Flagged the invoice."),
+		];
+		const [mailWithReadsRow] = project(view(mailWithReadsEntries), mailWithReadsEntries as never).entries;
+		expect(mailWithReadsRow).toMatchObject({
+			kind: "routine-run",
+			routineId: "rt_mail",
+			prompt: "Sort new mail.",
+			event: "From: ada@example.com\nSubject: Invoice 2231\n\nIt is overdue.",
+		});
 		expect(routineRunShown(withoutRoomNotes(mailWithReads.content), mailWithReads.entry.data)).toMatchObject({
 			prompt: "Sort new mail.",
 			event: "From: ada@example.com\nSubject: Invoice 2231\n\nIt is overdue.",
