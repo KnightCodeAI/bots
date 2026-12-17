@@ -165,19 +165,21 @@ ${ROUTINE_NOTE}remembers items: when a run goes through a list (emails, posts, l
 	const watched = run.watched
 		? `\n\nThis run's watch saw a change:\n${asOutsideText(run.watched.url, run.watched.change)}\nIf the change does not matter for these instructions, say so in one short line.`
 		: "";
+	const requestId = `routine:${routine.id}:${digest}${attempt ? `:retry${attempt}` : ""}`;
 	return {
-		requestId: `routine:${routine.id}:${digest}${attempt ? `:retry${attempt}` : ""}`,
+		requestId,
 		content: `Routine "${routine.name}" is running now: ${routine.prompt}${late}${run.event ? `\n\n${run.event.text}` : ""}${watched}${reads ? `\n\n${reads}` : ""}${name}${tell}${report}${until}${checked}${items}${last}${unattended}`,
 		ownerRequest: `Routine "${routine.name}": ${routine.prompt}`.slice(0, 4000),
-		entry: { kind: ROUTINE_RUN_ENTRY, data: routineRunData(routine, run) },
+		entry: { kind: ROUTINE_RUN_ENTRY, data: routineRunData(routine, run, requestId) },
 	};
 }
 
 export function routineRunData(
 	routine: Pick<Routine, "id" | "name" | "prompt" | "triggers">,
 	run: RoutineRunSpec,
+	requestId: string,
 ): RoutineRunData {
-	const shown = { routineId: routine.id, name: routine.name, prompt: routine.prompt };
+	const shown = { routineId: routine.id, requestId, name: routine.name, prompt: routine.prompt };
 	const event = run.event;
 	if (run.test) return { ...shown, source: "test", title: "Test run" };
 	if (run.after) return { ...shown, source: "schedule", title: `Ran after "${run.after.name}"` };

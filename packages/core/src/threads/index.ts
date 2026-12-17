@@ -7,6 +7,7 @@ export {
 	COMPUTER_ALLOWED_NOTE,
 	COMPUTER_DENIED_NOTE,
 	type Delivery,
+	HANDOVER_EVENT,
 	isKept,
 	isQuiet,
 	KEPT_REPLY,

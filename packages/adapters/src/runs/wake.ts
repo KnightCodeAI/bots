@@ -3,7 +3,7 @@ import type { Grant } from "@heygofer/protocol";
 import { type AgentChange, ConversationBusy, type InputEntry, LiveDoc, type UserInput } from "@knightcode/durable";
 import { type Fanout, inAccount, publish, topics } from "@heygofer/db";
 import { isPaused } from "@heygofer/core/bots";
-import { addHostEntry, type RoutineRunShown } from "@heygofer/core/threads";
+import { addHostEntry, HANDOVER_EVENT, type RoutineRunShown } from "@heygofer/core/threads";
 import type { OutsideSource } from "@heygofer/core/approvals";
 import type { RoutineRunSpec } from "@heygofer/core/routines";
 import type { Sql } from "@heygofer/ports";
@@ -148,7 +148,7 @@ async function submitInput(
 		await inAccount(pool, bot.accountId, (db) =>
 			addHostEntry(db as Sql, bot.accountId, bot.botId, {
 				kind: "event",
-				id: `event-handover:${input.requestId}`,
+				id: `${HANDOVER_EVENT}${input.requestId}`,
 				text: handover,
 				createdAt: Date.now(),
 			}),

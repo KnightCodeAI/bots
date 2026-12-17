@@ -131,6 +131,11 @@ describe.skipIf(!testServerUrl)("routines", () => {
 		expect(said.indexOf("assistant: Finished the long job.")).toBeGreaterThan(routineAt);
 		const [handed] = (await harness.database.query<{ request_id: string | null; legacy: boolean; ended_at: string | null }>("SELECT request_id, legacy, ended_at FROM routine_runs WHERE routine_id = $1", [routine.id])).rows;
 		expect(handed).toMatchObject({ request_id: expect.stringMatching(/^routine:/), legacy: false });
+		expect(socket.view(bot.id)?.entries.find((entry) => entry.kind === "event" && entry.id.startsWith("event-handover:"))?.id).toBe(`event-handover:${handed?.request_id}`);
+		expect(socket.view(bot.id)?.entries.find((entry) => entry.kind === "routine-run" && entry.routineId === routine.id)).toMatchObject({
+			joined: true,
+			messages: [],
+		});
 		await expect.poll(async () => (await harness.database.query("SELECT 1 FROM routine_runs WHERE routine_id = $1 AND ended_at IS NOT NULL", [routine.id])).rowCount, { timeout: 10_000 }).toBe(1);
 		socket.ws.close();
 	}, 90_000);

@@ -5,6 +5,7 @@ export const ROUTINE_READS_HEADER = "[The latest reports of the routines this on
 
 export type RoutineRunData = {
 	routineId: string;
+	requestId: string;
 	name: string;
 	source: RoutineRunSource;
 	appId?: string;
