@@ -151,8 +151,6 @@ async function submitInput(
 				id: `${HANDOVER_EVENT}${input.requestId}`,
 				text: handover,
 				createdAt: Date.now(),
-				requestId: input.requestId,
-				...(input.routine ? { routineId: input.routine.routineId } : {}),
 			}),
 		);
 		await publish(pool, { topic: topics.botCards(bot.botId) });

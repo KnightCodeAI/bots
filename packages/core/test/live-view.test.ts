@@ -306,14 +306,18 @@ describe("a routine's run in the chat", () => {
 	it("names each source in a few words", async () => {
 		const { routineRunData } = await import("../src/routines/fire.ts");
 		const run = (event?: object, extra: object = {}) =>
-			routineRunData({ id: "r", name: "R", triggers: [] } as never, {
-				firedAt: 1,
-				title: "t",
-				startedBy: "routine",
-				lateMs: 0,
-				...(event ? { event: event as never } : {}),
-				...extra,
-			}).title;
+			routineRunData(
+				{ id: "r", name: "R", triggers: [] } as never,
+				{
+					firedAt: 1,
+					title: "t",
+					startedBy: "routine",
+					lateMs: 0,
+					...(event ? { event: event as never } : {}),
+					...extra,
+				},
+				"routine:r:1",
+			).title;
 		expect(run()).toBe("Ran on its schedule");
 		expect(run(undefined, { lateMs: 12 * 60_000 })).toBe("Ran on its schedule, 12 min late");
 		expect(run(undefined, { test: true })).toBe("Test run");
@@ -373,8 +377,6 @@ it("leaves a turn's answer in the chat when a routine was handed to that turn", 
 	const handover = {
 		kind: "event" as const,
 		id: "event-handover:routine:rt:1",
-		routineId: "rt",
-		requestId: "routine:rt:1",
 		text: 'Routine "Inbox sweep" waited 5 minutes behind the work under way, so it was handed to it.',
 		createdAt: 302_000,
 	};
@@ -439,8 +441,6 @@ it("joins a handover to the exact run of a 15-minute routine, not the earlier ru
 	const handover = {
 		kind: "event" as const,
 		id: "event-handover:routine:rt_1:900",
-		routineId: "rt_1",
-		requestId: "routine:rt_1:900",
 		text: 'Routine "Inbox sweep" waited 5 minutes behind the work under way, so it was handed to it.',
 		createdAt: 20 * MIN,
 	};
@@ -458,7 +458,7 @@ it("joins a handover to the exact run of a 15-minute routine, not the earlier ru
 	]);
 });
 
-it("joins a handover across same-name routines and renames using routineId and requestId", async () => {
+it("joins a handover across same-name routines and renames by its event id", async () => {
 	const { project } = await import("../src/threads/live-view.ts");
 	const MIN = 60_000;
 	const entries = [
@@ -510,8 +510,6 @@ it("joins a handover across same-name routines and renames using routineId and r
 	const handover = {
 		kind: "event" as const,
 		id: "event-handover:routine:rt_b:200",
-		routineId: "rt_b",
-		requestId: "routine:rt_b:200",
 		text: 'Routine "Work mail sweep" waited 5 minutes behind the work under way, so it was handed to it.',
 		createdAt: 9 * MIN,
 	};
@@ -529,7 +527,7 @@ it("joins a handover across same-name routines and renames using routineId and r
 	]);
 });
 
-it("does not join a handover event that carries only text without requestId and routineId", async () => {
+it("does not join a handover whose id names another run", async () => {
 	const { project } = await import("../src/threads/live-view.ts");
 	const entries = [
 		{
@@ -552,14 +550,14 @@ it("does not join a handover event that carries only text without requestId and 
 			model: [{ role: "assistant", content: [{ type: "text", text: "Sweep report." }], timestamp: 2_000 }],
 		},
 	];
-	const legacy = {
+	const other = {
 		kind: "event" as const,
-		id: "event-handover:routine:rt_1:1",
+		id: "event-handover:routine:rt_1:2",
 		text: 'Routine "Inbox sweep" waited 5 minutes behind the work under way, so it was handed to it.',
 		createdAt: 3_000,
 	};
 	const shown = project({ entries, docs: {} } as unknown as ConversationView, entries as never, false, {
-		entries: [legacy],
+		entries: [other],
 		reactions: {},
 	}).entries;
 	const run = shown.find((entry) => entry.kind === "routine-run");

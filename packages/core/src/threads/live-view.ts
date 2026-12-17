@@ -108,9 +108,7 @@ export function project(
 	let run: RoutineRunEntry | undefined;
 	let scoped: string | undefined;
 	const handed = extras.entries.flatMap((extra) =>
-		extra.kind === "event" && extra.id.startsWith(HANDOVER_EVENT) && extra.requestId && extra.routineId
-			? [{ requestId: extra.requestId, routineId: extra.routineId }]
-			: [],
+		extra.kind === "event" && extra.id.startsWith(HANDOVER_EVENT) ? [extra.id.slice(HANDOVER_EVENT.length)] : [],
 	);
 	for (const entry of all) {
 		const runInput = entry.kind === ROUTINE_RUN_ENTRY;
@@ -150,12 +148,7 @@ export function project(
 				messages: [],
 			};
 			entries.push(row);
-			const joined =
-				data.requestId !== undefined
-					? handed.findIndex(
-							(handover) => handover.requestId === data.requestId && handover.routineId === data.routineId,
-						)
-					: -1;
+			const joined = handed.findIndex((requestId) => requestId === data.requestId);
 			if (joined >= 0) {
 				handed.splice(joined, 1);
 				row.joined = true;

@@ -224,16 +224,6 @@ export const EntrySchema = Type.Union(
 						"The run this note ends failed, and the owner may try it again: offered while the note is the chat's latest.",
 				}),
 			),
-			routineId: Opt(
-				Type.With(Id, {
-					description: "The routine whose run this note belongs to, such as a handed-over run.",
-				}),
-			),
-			requestId: Opt(
-				Type.String({
-					description: "The run request id this note belongs to, so the run row joins its handover by id.",
-				}),
-			),
 		}),
 		Type.Object(
 			{

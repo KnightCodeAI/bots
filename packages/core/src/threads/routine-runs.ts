@@ -4,7 +4,7 @@ export const ROUTINE_RUN_ENTRY = "bots.routine-run";
 
 export type RoutineRunData = {
 	routineId: string;
-	requestId?: string;
+	requestId: string;
 	name: string;
 	source: RoutineRunSource;
 	appId?: string;
