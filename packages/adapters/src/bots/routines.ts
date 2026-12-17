@@ -40,7 +40,7 @@ import {
 	wokenBy,
 } from "@heygofer/core/routines";
 import { Inbox } from "@heygofer/core/inbox";
-import { addHostEntry, routineRunShown, withoutRoomNotes } from "@heygofer/core/threads";
+import { addHostEntry, routineRunShown } from "@heygofer/core/threads";
 import type { Grant, Routine, RoutineWatch } from "@heygofer/protocol";
 import type { Database, Sql } from "@heygofer/ports";
 import { type Harness, LiveDoc, type Wake } from "@knightcode/durable";
@@ -193,7 +193,7 @@ async function fireIn(
 			name: routine.name,
 			prompt: input.content,
 			grant: routine.tellOnly ? ({ ...routine.grant, tellOnly: true } as Grant) : routine.grant,
-			shown: routineRunShown(withoutRoomNotes(input.content), input.entry.data),
+			shown: routineRunShown(input.entry.data),
 		});
 		await admitted?.();
 		await store.recordRun(

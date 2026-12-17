@@ -143,7 +143,7 @@ export function project(
 				kind: "routine-run",
 				id: String(entry.id),
 				createdAt: message.timestamp ?? 0,
-				...routineRunShown(text, data as RoutineRunData),
+				...routineRunShown(data as RoutineRunData),
 				status: "done",
 				messages: [],
 			};

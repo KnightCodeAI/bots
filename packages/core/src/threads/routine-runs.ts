@@ -1,7 +1,6 @@
 import { GITHUB_EVENTS, type RoutineRunEntry, type RoutineRunSource } from "@heygofer/protocol";
 
 export const ROUTINE_RUN_ENTRY = "bots.routine-run";
-export const ROUTINE_READS_HEADER = "[The latest reports of the routines this one reads from:";
 
 export type RoutineRunData = {
 	routineId: string;
@@ -11,27 +10,14 @@ export type RoutineRunData = {
 	appId?: string;
 	title: string;
 	prompt: string;
+	event?: string;
 };
 
 export type RoutineRunShown = Pick<RoutineRunEntry, "routineId" | "name" | "source" | "title" | "prompt"> &
 	Partial<Pick<RoutineRunEntry, "appId" | "event">>;
 
-const FENCE = /^~~~ outside text from .+? \((?:data|data to work on)[^)]*\)$/;
-
-export function routineRunShown(text: string, data: RoutineRunData): RoutineRunShown {
-	const prefix = `Routine "${data.name}" is running now: ${data.prompt}`;
-	const rest = text.startsWith(prefix) ? text.slice(prefix.length) : text;
-	const at = rest.indexOf("\n\n~~~ outside text from ");
-	const raw = at >= 0 ? rest.slice(at + 2) : "";
-	const readsAt = raw.indexOf(`\n\n${ROUTINE_READS_HEADER}`);
-	const block = readsAt >= 0 ? raw.slice(0, readsAt) : raw;
-	const event = block
-		? block
-				.split("\n")
-				.filter((line) => !FENCE.test(line) && line !== "~~~")
-				.join("\n")
-				.trim()
-		: undefined;
+export function routineRunShown(data: RoutineRunData): RoutineRunShown {
+	const event = typeof data.event === "string" ? data.event.trim() : "";
 	return {
 		routineId: data.routineId,
 		name: data.name,

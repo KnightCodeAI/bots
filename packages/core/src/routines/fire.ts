@@ -174,6 +174,8 @@ ${ROUTINE_NOTE}remembers items: when a run goes through a list (emails, posts, l
 	};
 }
 
+const FENCE = /^~~~ outside text from .+? \((?:data|data to work on)[^)]*\)$/;
+
 export function routineRunData(
 	routine: Pick<Routine, "id" | "name" | "prompt" | "triggers">,
 	run: RoutineRunSpec,
@@ -183,7 +185,10 @@ export function routineRunData(
 	const event = run.event;
 	if (run.test) return { ...shown, source: "test", title: "Test run" };
 	if (run.after) return { ...shown, source: "schedule", title: `Ran after "${run.after.name}"` };
-	if (run.watched) return { ...shown, source: "schedule", title: run.watched.title };
+	if (run.watched) {
+		const change = run.watched.change.trim();
+		return { ...shown, source: "schedule", title: run.watched.title, ...(change ? { event: change } : {}) };
+	}
 	if (!event)
 		return isReminder(routine.triggers)
 			? { ...shown, source: "reminder", title: "Reminder" }
@@ -195,30 +200,36 @@ export function routineRunData(
 							? `Ran on its schedule, ${Math.round(run.lateMs / 60_000)} min late`
 							: "Ran on its schedule",
 				};
+	const eventText = event.text
+		.split("\n")
+		.filter((line) => !FENCE.test(line) && line !== "~~~")
+		.join("\n")
+		.trim();
+	const withEvent = { ...shown, ...(eventText ? { event: eventText } : {}) };
 	const fields = event.fields;
 	switch (event.kind) {
 		case "email":
-			return { ...shown, source: "email", title: `Received an email from ${fields.from ?? "someone"}` };
+			return { ...withEvent, source: "email", title: `Received an email from ${fields.from ?? "someone"}` };
 		case "webhook":
 			return {
-				...shown,
+				...withEvent,
 				source: "webhook",
 				title: fields.type ? `Received a webhook: ${fields.type}` : "Received a webhook",
 			};
 		case "slack":
-			return { ...shown, source: "slack", title: slackTitle(event.text.split("\n")[1] ?? "") };
+			return { ...withEvent, source: "slack", title: slackTitle(event.text.split("\n")[1] ?? "") };
 		case "github": {
 			const number = /#(\d+)/.exec(event.title)?.[1];
 			const repo = / in (\S+)$/.exec(event.title)?.[1] ?? event.routeKey;
 			return {
-				...shown,
+				...withEvent,
 				source: "github",
 				title: githubTitle(fields.event ?? "event", repo, number ? Number(number) : undefined),
 			};
 		}
 		default: {
 			const appId = event.routeKey.split(":")[1];
-			return { ...shown, source: "app", title: event.title, ...(appId ? { appId } : {}) };
+			return { ...withEvent, source: "app", title: event.title, ...(appId ? { appId } : {}) };
 		}
 	}
 }
