@@ -50,7 +50,6 @@ const LISTEN_NOTE_START = "(You are listening in this chat.";
 export const LISTEN_NOTE = `${LISTEN_NOTE_START} Silence is the default: answer only when you are directly needed, as when someone asks you something or names you, or when the owner's rules for this chat say to. Otherwise reply with exactly PASS and nothing is sent.)`;
 export const ROOM_RULES_NOTE = "(The owner's rules for this chat: ";
 export const HANDOVER_EVENT = "event-handover:";
-const HANDOVER_WINDOW_MS = 30 * 60_000;
 export const ROUTINE_NOTE = "(This routine ";
 const TEXTING_NOTE_START = "(The owner wrote this in a chat app.";
 export const TEXTING_NOTE = `${TEXTING_NOTE_START} Answer like a text message: a few short sentences, no headings or tables, and offer more instead of writing it all out. Something long they asked for, such as a draft or a plan, may be longer.)`;
@@ -109,9 +108,7 @@ export function project(
 	let run: RoutineRunEntry | undefined;
 	let scoped: string | undefined;
 	const handed = extras.entries.flatMap((extra) =>
-		extra.kind === "event" && extra.id.startsWith(HANDOVER_EVENT)
-			? [{ name: /^Routine "([\s\S]+?)" waited /.exec(extra.text)?.[1], at: extra.createdAt }]
-			: [],
+		extra.kind === "event" && extra.id.startsWith(HANDOVER_EVENT) ? [extra.id.slice(HANDOVER_EVENT.length)] : [],
 	);
 	for (const entry of all) {
 		const runInput = entry.kind === ROUTINE_RUN_ENTRY;
@@ -151,9 +148,7 @@ export function project(
 				messages: [],
 			};
 			entries.push(row);
-			const joined = handed.findIndex(
-				(handover) => handover.name === row.name && Math.abs(handover.at - row.createdAt) <= HANDOVER_WINDOW_MS,
-			);
+			const joined = handed.findIndex((requestId) => requestId === data.requestId);
 			if (joined >= 0) {
 				handed.splice(joined, 1);
 				row.joined = true;

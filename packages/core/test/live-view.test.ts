@@ -223,6 +223,7 @@ describe("a routine's run in the chat", () => {
 			kind: "bots.routine-run",
 			data: {
 				routineId: "rt_mail",
+				requestId: input.requestId,
 				name: "Inbox triage",
 				source: "email",
 				title: "Received an email from ada@example.com",
@@ -305,14 +306,18 @@ describe("a routine's run in the chat", () => {
 	it("names each source in a few words", async () => {
 		const { routineRunData } = await import("../src/routines/fire.ts");
 		const run = (event?: object, extra: object = {}) =>
-			routineRunData({ id: "r", name: "R", triggers: [] } as never, {
-				firedAt: 1,
-				title: "t",
-				startedBy: "routine",
-				lateMs: 0,
-				...(event ? { event: event as never } : {}),
-				...extra,
-			}).title;
+			routineRunData(
+				{ id: "r", name: "R", triggers: [] } as never,
+				{
+					firedAt: 1,
+					title: "t",
+					startedBy: "routine",
+					lateMs: 0,
+					...(event ? { event: event as never } : {}),
+					...extra,
+				},
+				"routine:r:1",
+			).title;
 		expect(run()).toBe("Ran on its schedule");
 		expect(run(undefined, { lateMs: 12 * 60_000 })).toBe("Ran on its schedule, 12 min late");
 		expect(run(undefined, { test: true })).toBe("Test run");
@@ -353,7 +358,13 @@ it("leaves a turn's answer in the chat when a routine was handed to that turn", 
 			id: 2,
 			conversationId: 1,
 			kind: "bots.routine-run",
-			data: { routineId: "rt", name: "Inbox sweep", source: "schedule", title: "Ran on its schedule" },
+			data: {
+				routineId: "rt",
+				requestId: "routine:rt:1",
+				name: "Inbox sweep",
+				source: "schedule",
+				title: "Ran on its schedule",
+			},
 			model: [{ role: "user", content: 'Routine "Inbox sweep" is running now: Sweep.', timestamp: 2_000 }],
 		},
 		{
@@ -376,6 +387,182 @@ it("leaves a turn's answer in the chat when a routine was handed to that turn", 
 	expect(shown.map((entry) => entry.kind)).toEqual(["message", "routine-run", "event", "message"]);
 	expect(shown[1]).toMatchObject({ name: "Inbox sweep", messages: [], joined: true });
 	expect(shown[3]).toMatchObject({ role: "assistant", text: "Finished the long job." });
+});
+
+it("joins a handover to the exact run of a 15-minute routine, not the earlier run in the window", async () => {
+	const { project } = await import("../src/threads/live-view.ts");
+	const MIN = 60_000;
+	const entries = [
+		{
+			id: 1,
+			conversationId: 1,
+			kind: "bots.routine-run",
+			data: {
+				routineId: "rt_1",
+				requestId: "routine:rt_1:100",
+				name: "Inbox sweep",
+				source: "schedule",
+				title: "Ran on its schedule",
+			},
+			model: [{ role: "user", content: 'Routine "Inbox sweep" is running now: Sweep.', timestamp: 1_000 }],
+		},
+		{
+			id: 2,
+			conversationId: 1,
+			kind: "knightcode.assistant",
+			model: [{ role: "assistant", content: [{ type: "text", text: "First sweep clear." }], timestamp: 2_000 }],
+		},
+		{
+			id: 3,
+			conversationId: 1,
+			kind: "knightcode.user",
+			model: [{ role: "user", content: "Do the long job", timestamp: 14 * MIN }],
+		},
+		{
+			id: 4,
+			conversationId: 1,
+			kind: "bots.routine-run",
+			data: {
+				routineId: "rt_1",
+				requestId: "routine:rt_1:900",
+				name: "Inbox sweep",
+				source: "schedule",
+				title: "Ran on its schedule",
+			},
+			model: [{ role: "user", content: 'Routine "Inbox sweep" is running now: Sweep.', timestamp: 15 * MIN }],
+		},
+		{
+			id: 5,
+			conversationId: 1,
+			kind: "knightcode.assistant",
+			model: [{ role: "assistant", content: [{ type: "text", text: "Finished the long job." }], timestamp: 21 * MIN }],
+		},
+	];
+	const handover = {
+		kind: "event" as const,
+		id: "event-handover:routine:rt_1:900",
+		text: 'Routine "Inbox sweep" waited 5 minutes behind the work under way, so it was handed to it.',
+		createdAt: 20 * MIN,
+	};
+	const shown = project({ entries, docs: {} } as unknown as ConversationView, entries as never, false, {
+		entries: [handover],
+		reactions: {},
+	}).entries;
+	const runs = shown.filter((entry) => entry.kind === "routine-run");
+	expect(runs).toHaveLength(2);
+	expect(runs[0]).toMatchObject({ id: "1", routineId: "rt_1", messages: [{ text: "First sweep clear." }] });
+	expect(runs[0]).not.toHaveProperty("joined");
+	expect(runs[1]).toMatchObject({ id: "4", routineId: "rt_1", messages: [], joined: true });
+	expect(shown.filter((entry) => entry.kind === "message" && entry.role === "assistant")).toMatchObject([
+		{ text: "Finished the long job." },
+	]);
+});
+
+it("joins a handover across same-name routines and renames by its event id", async () => {
+	const { project } = await import("../src/threads/live-view.ts");
+	const MIN = 60_000;
+	const entries = [
+		{
+			id: 1,
+			conversationId: 1,
+			kind: "bots.routine-run",
+			data: {
+				routineId: "rt_a",
+				requestId: "routine:rt_a:100",
+				name: "Inbox sweep",
+				source: "schedule",
+				title: "Ran on its schedule",
+			},
+			model: [{ role: "user", content: 'Routine "Inbox sweep" is running now: Sweep personal.', timestamp: 1_000 }],
+		},
+		{
+			id: 2,
+			conversationId: 1,
+			kind: "knightcode.assistant",
+			model: [{ role: "assistant", content: [{ type: "text", text: "Personal clear." }], timestamp: 2_000 }],
+		},
+		{
+			id: 3,
+			conversationId: 1,
+			kind: "knightcode.user",
+			model: [{ role: "user", content: "Do the long job", timestamp: 3 * MIN }],
+		},
+		{
+			id: 4,
+			conversationId: 1,
+			kind: "bots.routine-run",
+			data: {
+				routineId: "rt_b",
+				requestId: "routine:rt_b:200",
+				name: "Inbox sweep",
+				source: "schedule",
+				title: "Ran on its schedule",
+			},
+			model: [{ role: "user", content: 'Routine "Inbox sweep" is running now: Sweep work.', timestamp: 4 * MIN }],
+		},
+		{
+			id: 5,
+			conversationId: 1,
+			kind: "knightcode.assistant",
+			model: [{ role: "assistant", content: [{ type: "text", text: "Finished the long job." }], timestamp: 10 * MIN }],
+		},
+	];
+	const handover = {
+		kind: "event" as const,
+		id: "event-handover:routine:rt_b:200",
+		text: 'Routine "Work mail sweep" waited 5 minutes behind the work under way, so it was handed to it.',
+		createdAt: 9 * MIN,
+	};
+	const shown = project({ entries, docs: {} } as unknown as ConversationView, entries as never, false, {
+		entries: [handover],
+		reactions: {},
+	}).entries;
+	const runs = shown.filter((entry) => entry.kind === "routine-run");
+	expect(runs).toHaveLength(2);
+	expect(runs[0]).toMatchObject({ id: "1", routineId: "rt_a", messages: [{ text: "Personal clear." }] });
+	expect(runs[0]).not.toHaveProperty("joined");
+	expect(runs[1]).toMatchObject({ id: "4", routineId: "rt_b", messages: [], joined: true });
+	expect(shown.filter((entry) => entry.kind === "message" && entry.role === "assistant")).toMatchObject([
+		{ text: "Finished the long job." },
+	]);
+});
+
+it("does not join a handover whose id names another run", async () => {
+	const { project } = await import("../src/threads/live-view.ts");
+	const entries = [
+		{
+			id: 1,
+			conversationId: 1,
+			kind: "bots.routine-run",
+			data: {
+				routineId: "rt_1",
+				requestId: "routine:rt_1:1",
+				name: "Inbox sweep",
+				source: "schedule",
+				title: "Ran on its schedule",
+			},
+			model: [{ role: "user", content: 'Routine "Inbox sweep" is running now: Sweep.', timestamp: 1_000 }],
+		},
+		{
+			id: 2,
+			conversationId: 1,
+			kind: "knightcode.assistant",
+			model: [{ role: "assistant", content: [{ type: "text", text: "Sweep report." }], timestamp: 2_000 }],
+		},
+	];
+	const other = {
+		kind: "event" as const,
+		id: "event-handover:routine:rt_1:2",
+		text: 'Routine "Inbox sweep" waited 5 minutes behind the work under way, so it was handed to it.',
+		createdAt: 3_000,
+	};
+	const shown = project({ entries, docs: {} } as unknown as ConversationView, entries as never, false, {
+		entries: [other],
+		reactions: {},
+	}).entries;
+	const run = shown.find((entry) => entry.kind === "routine-run");
+	expect(run).toMatchObject({ messages: [{ text: "Sweep report." }] });
+	expect(run).not.toHaveProperty("joined");
 });
 
 it("names a routine's row with the run's first status, and tells every run to set one", async () => {
