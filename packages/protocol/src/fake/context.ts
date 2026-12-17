@@ -11,6 +11,7 @@ import type {
 	Onboarding,
 	Page,
 	PinnedMessage,
+	RoutineRunEntry,
 	Run,
 	SavedSteps,
 	Skill,
@@ -256,29 +257,36 @@ export function fakeContext(seed: FakeSeed = defaultSeed(), options: { clock?: F
 		return changed(Object.assign(target, fields));
 	}
 	const speechKeys = new Set<string>();
-	function startRun(botId: string, title: string, routineId?: string): Run {
+	function startRun(
+		botId: string,
+		title: string,
+		routineRun?: { id: string } & Pick<RoutineRunEntry, "source" | "title"> &
+			Partial<Pick<RoutineRunEntry, "appId" | "event">>,
+	): Run {
 		const run: Run = {
 			id: newId("run"),
 			botId,
-			routineId,
+			routineId: routineRun?.id,
 			title,
-			startedBy: routineId ? "routine" : "user",
+			startedBy: routineRun ? (routineRun.source === "webhook" ? "webhook" : "routine") : "user",
 			status: "running",
 			startedAt: now(),
 		};
 		state.runs.unshift(run);
-		const routine = routineId ? state.routines.find((candidate) => candidate.id === routineId) : undefined;
+		const routine = routineRun ? state.routines.find((candidate) => candidate.id === routineRun.id) : undefined;
 		const key: ThreadKey = `bot:${botId}`;
 		const entryId = routine ? newId("run-entry") : undefined;
-		if (routine && entryId) {
+		if (routine && routineRun && entryId) {
 			const entry: Entry = {
 				kind: "routine-run",
 				id: entryId,
 				createdAt: run.startedAt,
 				routineId: routine.id,
 				name: routine.name,
-				source: "test",
-				title: "Test run",
+				source: routineRun.source,
+				title: routineRun.title,
+				...(routineRun.appId ? { appId: routineRun.appId } : {}),
+				...(routineRun.event ? { event: routineRun.event } : {}),
 				prompt: routine.prompt.trim(),
 				status: "running",
 				messages: [],
@@ -358,7 +366,7 @@ export function fakeContext(seed: FakeSeed = defaultSeed(), options: { clock?: F
 	}
 	function testRoutineId(routineId: string): string {
 		const routine = find(state.routines, routineId, "routine");
-		return startRun(routine.botId, routine.name, routine.id).id;
+		return startRun(routine.botId, routine.name, { id: routine.id, source: "test", title: "Test run" }).id;
 	}
 	function cardEntry(entryId: string): { matterId?: string } | undefined {
 		for (const b of state.bots)
