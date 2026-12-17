@@ -9,13 +9,25 @@ import { BROWSER_RUN_STEPS, browserRunTool, findRef } from "../src/computers/bro
 const PAGE =
 	'URL: https://shop.example/\nTitle: Shop\nElements:\n[11] searchbox "Search products"\n[12] button "Search"';
 
+type ToolAnswer = { text: string; isError?: boolean; control?: typeof END_TURN };
+
+function deferred<T>() {
+	let resolve!: (value: T) => void;
+	let reject!: (error: unknown) => void;
+	const promise = new Promise<T>((res, rej) => {
+		resolve = res;
+		reject = rej;
+	});
+	return { promise, resolve, reject };
+}
+
 function tools(
-	answer: (
-		name: string,
-		args: Record<string, unknown>,
-	) => { text: string; isError?: boolean; control?: typeof END_TURN } = () => ({ text: PAGE }),
+	answer: (name: string, args: Record<string, unknown>) => ToolAnswer | Promise<ToolAnswer> = () => ({ text: PAGE }),
+	options?: { timeoutMs?: number; settleMs?: number },
 ) {
 	const calls: string[] = [];
+	const sandboxDone = deferred<void>();
+	const stopProgram = new AbortController();
 	const make = (name: string): ToolRegistration =>
 		defineTool({
 			name,
@@ -23,7 +35,7 @@ function tools(
 			parameters: obj({ url: opt(str()), ref: opt(str()), do: opt(str()), text: opt(str()), action: opt(str()) }),
 			execute: async (args) => {
 				calls.push(`${name} ${JSON.stringify(args)}`);
-				const { text, isError, control } = answer(name, args as Record<string, unknown>);
+				const { text, isError, control } = await answer(name, args as Record<string, unknown>);
 				return {
 					output: [{ type: "text" as const, text }],
 					...(isError ? { isError } : {}),
@@ -39,7 +51,21 @@ function tools(
 	};
 	const run = browserRunTool(
 		() => held,
-		(globals) => new InlineCodemodeSandbox({ wasm: loadQuickJSWasm(), globals }),
+		(globals) => {
+			const inner = new InlineCodemodeSandbox({ wasm: loadQuickJSWasm(), globals });
+			return {
+				execute: async (script, runOptions) => {
+					const result = await inner.execute(script, {
+						...runOptions,
+						signal: AbortSignal.any([runOptions.signal, stopProgram.signal]),
+					});
+					setTimeout(() => sandboxDone.resolve(), 0);
+					return result;
+				},
+				close: () => inner.close(),
+			};
+		},
+		options,
 	);
 	const execute = async (script: string) =>
 		(await (
@@ -48,7 +74,8 @@ function tools(
 				...rest: unknown[]
 			) => Promise<{ output: { text: string }[]; isError?: boolean; control?: unknown }>
 		)({ script }, undefined, undefined)) ?? { output: [] };
-	return { calls, execute };
+	const timeOut = () => stopProgram.abort(new Error("Execution timed out"));
+	return { calls, sandboxDone: sandboxDone.promise, timeOut, execute };
 }
 
 describe("browser_run", () => {
@@ -127,6 +154,179 @@ describe("browser_run", () => {
 		const { execute } = tools();
 		const result = await execute(`return [typeof fetch, typeof process, typeof require, typeof setTimeout].join(",");`);
 		expect(result.output[0]!.text).toContain("undefined,undefined,undefined,undefined");
+	});
+
+	it("waits for a slow click on timeout and reports its finished page without aborting it", async () => {
+		const clickStarted = deferred<void>();
+		const click = deferred<ToolAnswer>();
+		const { sandboxDone, timeOut, execute } = tools(
+			(name) => {
+				if (name === "browser_act") {
+					clickStarted.resolve();
+					return click.promise;
+				}
+				return { text: PAGE };
+			},
+			{ settleMs: 1_000 },
+		);
+		const running = execute(`await page.open("https://shop.example/"); await page.click("12");`);
+		await clickStarted.promise;
+		timeOut();
+		await sandboxDone;
+		click.resolve({ text: "URL: https://shop.example/done\nTitle: Done" });
+		const result = await running;
+		expect(result.isError).toBe(true);
+		expect(result.output[0]!.text).toContain("page.click(12) finished after the program stopped.");
+		expect(result.output[0]!.text).toContain("The page now:");
+		expect(result.output[0]!.text).toContain("https://shop.example/done");
+	});
+
+	it("names a slow click as still running with unknown outcome when it outlasts the settle wait", async () => {
+		const clickStarted = deferred<void>();
+		const click = deferred<ToolAnswer>();
+		const { timeOut, execute } = tools(
+			(name) => {
+				if (name === "browser_act") {
+					clickStarted.resolve();
+					return click.promise;
+				}
+				return { text: PAGE };
+			},
+			{ settleMs: 30 },
+		);
+		const running = execute(`await page.open("https://shop.example/"); await page.click("12");`);
+		try {
+			await clickStarted.promise;
+			timeOut();
+			const result = await running;
+			expect(result.isError).toBe(true);
+			expect(result.output[0]!.text).toContain("page.click(12)");
+			expect(result.output[0]!.text).toContain("still running");
+			expect(result.output[0]!.text).toContain("outcome is unknown");
+			expect(result.output[0]!.text).toContain("Last seen page:");
+		} finally {
+			click.resolve({ text: PAGE });
+		}
+	});
+
+	it("reports an in-flight call's outcome when another step asks the owner", async () => {
+		const settledClickStarted = deferred<void>();
+		const settledClick = deferred<ToolAnswer>();
+		const settled = tools(
+			async (name) => {
+				if (name === "browser_act") {
+					settledClickStarted.resolve();
+					return settledClick.promise;
+				}
+				await settledClickStarted.promise;
+				return { text: "The owner was asked to let you keep using the computer.", control: END_TURN };
+			},
+			{ settleMs: 1_000 },
+		);
+		const runningFirst = settled.execute(`
+			const clicking = page.click("12");
+			await page.open("https://shop.example/next");
+			await clicking;
+		`);
+		await settled.sandboxDone;
+		settledClick.resolve({ text: "URL: https://shop.example/submitted\nTitle: Submitted" });
+		const first = await runningFirst;
+		expect(first.control).toBe(END_TURN);
+		expect(first.output[0]!.text).toContain("The owner was asked");
+		expect(first.output[0]!.text).toContain("page.click(12) finished after the program stopped.");
+		expect(first.output[0]!.text).toContain("The page now:");
+		expect(first.output[0]!.text).toContain("https://shop.example/submitted");
+
+		const stuckClickStarted = deferred<void>();
+		const stuckClick = deferred<ToolAnswer>();
+		const stuck = tools(
+			async (name) => {
+				if (name === "browser_act") {
+					stuckClickStarted.resolve();
+					return stuckClick.promise;
+				}
+				await stuckClickStarted.promise;
+				return { text: "The owner was asked to let you keep using the computer.", control: END_TURN };
+			},
+			{ settleMs: 30 },
+		);
+		const runningSecond = stuck.execute(`
+			const clicking = page.click("12");
+			await page.open("https://shop.example/next");
+			await clicking;
+		`);
+		try {
+			const second = await runningSecond;
+			expect(second.control).toBe(END_TURN);
+			expect(second.output[0]!.text).toContain("The owner was asked");
+			expect(second.output[0]!.text).toContain("page.click(12)");
+			expect(second.output[0]!.text).toContain("still running");
+			expect(second.output[0]!.text).toContain("outcome is unknown");
+		} finally {
+			stuckClick.resolve({ text: PAGE });
+		}
+	});
+
+	it("reports a click's error when it fails after the program ended", async () => {
+		const erroredStarted = deferred<void>();
+		const errored = deferred<ToolAnswer>();
+		const first = tools(
+			(name) => {
+				if (name === "browser_act") {
+					erroredStarted.resolve();
+					return errored.promise;
+				}
+				return { text: PAGE };
+			},
+			{ settleMs: 1_000 },
+		);
+		const runningFirst = first.execute(`await page.open("https://shop.example/"); await page.click("12");`);
+		await erroredStarted.promise;
+		first.timeOut();
+		await first.sandboxDone;
+		errored.resolve({ text: "Element 12 is no longer on the page.", isError: true });
+		const firstResult = await runningFirst;
+		expect(firstResult.isError).toBe(true);
+		expect(firstResult.output[0]!.text).toContain(
+			"page.click(12) ended with an error after the program stopped: Element 12 is no longer on the page.",
+		);
+
+		const rejectedStarted = deferred<void>();
+		const rejected = deferred<ToolAnswer>();
+		const second = tools(
+			(name) => {
+				if (name === "browser_act") {
+					rejectedStarted.resolve();
+					return rejected.promise;
+				}
+				return { text: PAGE };
+			},
+			{ settleMs: 1_000 },
+		);
+		const runningSecond = second.execute(`await page.open("https://shop.example/"); await page.click("12");`);
+		await rejectedStarted.promise;
+		second.timeOut();
+		await second.sandboxDone;
+		rejected.reject(new Error("bridge closed"));
+		const secondResult = await runningSecond;
+		expect(secondResult.isError).toBe(true);
+		expect(secondResult.output[0]!.text).toContain(
+			"page.click(12) ended with an error after the program stopped: bridge closed",
+		);
+	});
+
+	it("reports an unawaited call on early return without exposing later arguments", async () => {
+		const typing = deferred<ToolAnswer>();
+		const { execute } = tools(() => typing.promise, { settleMs: 30 });
+		const result = await execute(`page.type("11", "secret-password"); return "left early";`);
+		try {
+			expect(result.output[0]!.text).toContain("page.type(11)");
+			expect(result.output[0]!.text).not.toContain("secret-password");
+			expect(result.output[0]!.text).toContain("still running");
+			expect(result.output[0]!.text).toContain("left early");
+		} finally {
+			typing.resolve({ text: PAGE });
+		}
 	});
 });
 
