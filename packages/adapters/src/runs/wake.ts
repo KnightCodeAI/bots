@@ -38,7 +38,7 @@ export type BotInput =
 			name: string;
 			prompt: string;
 			grant?: Grant;
-			shown?: RoutineRunShown;
+			shown: RoutineRunShown;
 	  };
 
 export type RoutineStart = { routineId: string; run: RoutineRunSpec; ownerRequest: string; outside: OutsideSource[] };
