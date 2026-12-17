@@ -531,7 +531,7 @@ jobs:
     steps:
       - name: Exclude workspace from Windows Defender
         shell: pwsh
-        run: Add-MpPreference -ExclusionPath "D:\a", "$env:GITHUB_WORKSPACE", "$env:USERPROFILE\.bun", "$env:RUNNER_TEMP"
+        run: Add-MpPreference -ExclusionPath "$env:GITHUB_WORKSPACE", "$env:USERPROFILE\.bun", "$env:RUNNER_TEMP"
 
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

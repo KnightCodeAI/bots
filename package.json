@@ -12,7 +12,7 @@
     "check:structure": "node --test scripts/checks/feature-structure.test.mjs",
     "check:verification-docs": "node --experimental-strip-types --no-warnings --test scripts/checks/verification-docs.test.ts",
     "check:agent-context": "node --experimental-strip-types --no-warnings scripts/checks/agent-context.ts",
-    "check:ci-tests": "node --experimental-strip-types --no-warnings scripts/checks/ci-test-coverage.ts",
+    "check:ci-tests": "node --experimental-strip-types --no-warnings --test scripts/checks/ci-test-coverage.test.ts",
     "check:migrations": "node --experimental-strip-types --no-warnings scripts/checks/frozen-migrations.ts",
     "check:pr-description": "node --experimental-strip-types --no-warnings --test scripts/checks/pr-description.test.ts",
     "check:markdown": "node --experimental-strip-types --no-warnings scripts/checks/markdown-files.ts",

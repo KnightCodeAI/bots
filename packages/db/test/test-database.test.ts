@@ -49,13 +49,21 @@ describe.skipIf(!testServerUrl)("test database", () => {
 				await owner.end();
 			}
 		};
-		const created = await Promise.all([
+		const settled = await Promise.allSettled([
 			createTestDatabase({ variant, prepare }),
 			createTestDatabase({ variant, prepare }),
 		]);
+		const created = settled
+			.filter(
+				(result): result is PromiseFulfilledResult<Awaited<ReturnType<typeof createTestDatabase>>> =>
+					result.status === "fulfilled",
+			)
+			.map((result) => result.value);
 		try {
+			const failed = settled.find((result): result is PromiseRejectedResult => result.status === "rejected");
+			if (failed) throw failed.reason;
 			expect(prepared).toBe(1);
-			expect(created[0].ownerUrl).not.toBe(created[1].ownerUrl);
+			expect(created[0]!.ownerUrl).not.toBe(created[1]!.ownerUrl);
 			for (const database of created) {
 				const runtime = new pg.Client({ connectionString: database.runtimeUrl });
 				await runtime.connect();
@@ -67,13 +75,13 @@ describe.skipIf(!testServerUrl)("test database", () => {
 				}
 			}
 		} finally {
-			await Promise.all(created.map((database) => database.drop()));
+			await Promise.allSettled(created.map((database) => database.drop()));
 			const admin = new pg.Client({ connectionString: testServerUrl });
 			await admin.connect();
 			try {
 				const templates = await admin.query<{ q: string }>(
-					"SELECT quote_ident(datname) AS q FROM pg_database WHERE datname LIKE $1",
-					[`bots_test_tpl_${variant}_%`],
+					"SELECT quote_ident(datname) AS q FROM pg_database WHERE starts_with(datname, $1)",
+					[`bots_test_tpl_${variant}_`],
 				);
 				for (const { q } of templates.rows) {
 					await admin.query(`DROP DATABASE IF EXISTS ${q} WITH (FORCE)`);
