@@ -1,4 +1,3 @@
-import { BACKGROUND_CONTEXT, type Context, withAbortSignal } from "@knightcode/chord/context";
 import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import { END_TURN } from "../actions/action-tools.ts";
 import { obj, str } from "@knightcode/schema";
@@ -13,7 +12,7 @@ export const BROWSER_RUN_DESCRIPTION = `Run a short JavaScript program that driv
 export interface PageFunction {
 	name: string;
 	spread: boolean;
-	execute(args: unknown, context?: { signal?: AbortSignal }): Promise<unknown> | unknown;
+	execute(args: unknown): Promise<unknown> | unknown;
 }
 
 export type ProgramResult = { output: ({ type: "text"; text: string } | { type: "image" })[] } & (
@@ -34,14 +33,17 @@ type ToolResult = { output?: { type: string; text?: string }[]; isError?: boolea
 type InFlight = {
 	label: string;
 	done: Promise<void>;
-	outcome?: { kind: "ok"; text: string } | { kind: "error"; message: string } | { kind: "aborted" } | { kind: "waits" };
+	outcome?: { kind: "ok"; text: string } | { kind: "error"; message: string } | { kind: "waits" };
 };
 
 const textOf = (result: ToolResult) =>
 	(result.output ?? []).flatMap((part) => (part.type === "text" && part.text ? [part.text] : [])).join("\n");
 
-const describeCall = (method: string, detail?: string) =>
-	detail ? `page.${method}(${detail.slice(0, 120)})` : `page.${method}()`;
+function describeCall(name: string, args: unknown[]): string {
+	if (args.length === 0 || args[0] === undefined) return `page.${name}()`;
+	const first = typeof args[0] === "object" && args[0] !== null ? JSON.stringify(args[0]) : String(args[0]);
+	return `page.${name}(${first.slice(0, 120)})`;
+}
 
 function settleInFlight(entries: readonly InFlight[], ms: number): Promise<void> {
 	return new Promise<void>((resolve) => {
@@ -58,8 +60,6 @@ function pendingNote(entries: readonly InFlight[]): string {
 		.map((entry) => {
 			if (!entry.outcome)
 				return `${entry.label} is still running on the computer; its outcome is unknown. Look at the page before doing it again.`;
-			if (entry.outcome.kind === "aborted")
-				return `${entry.label} was interrupted while running; its outcome is unknown (it may have happened on the computer). Look at the page before doing it again.`;
 			if (entry.outcome.kind === "error")
 				return `${entry.label} ended with an error after the program stopped: ${entry.outcome.message}`;
 			if (entry.outcome.kind === "ok")
@@ -91,32 +91,27 @@ export function browserRunTool(
 			let waits: ToolResult | undefined;
 			let programEnded = false;
 			const stop = new AbortController();
-			const runSignal = context?.abortSignal ? AbortSignal.any([stop.signal, context.abortSignal]) : stop.signal;
 			const inFlight = new Set<InFlight>();
-			const step = async (
-				label: string,
-				name: keyof BrowserRunTools,
-				args: Record<string, unknown>,
-				callSignal?: AbortSignal,
-			) => {
-				const signal = callSignal ? AbortSignal.any([runSignal, callSignal]) : runSignal;
-				if (signal.aborted || programEnded) throw new Error("Stopped: the program ended.");
+			const step = async (label: string, name: keyof BrowserRunTools, args: Record<string, unknown>) => {
+				if (programEnded) throw new Error("Stopped: the program ended.");
 				if (++steps > BROWSER_RUN_STEPS)
 					throw new Error(`More than ${BROWSER_RUN_STEPS} page calls in one program; return what you have.`);
 				const tool = held[name];
 				if (!tool) throw new Error(`${name} is not available to you now.`);
-				const stepContext = withAbortSignal(signal, context ?? BACKGROUND_CONTEXT);
 				const raw = (async () =>
-					(tool.execute as (args: unknown, api: unknown, context: Context) => Promise<ToolResult>)(
+					(tool.execute as (args: unknown, api: unknown, context: unknown) => Promise<ToolResult>)(
 						args,
 						api,
-						stepContext,
+						context,
 					))();
 				const entry: InFlight = { label, done: Promise.resolve() };
 				entry.done = raw.then(
 					(got) => {
 						const result = got ?? {};
 						if (result.control === END_TURN) {
+							waits ??= result;
+							programEnded = true;
+							stop.abort();
 							entry.outcome = { kind: "waits" };
 							inFlight.delete(entry);
 							return;
@@ -127,19 +122,18 @@ export function browserRunTool(
 							if (/^URL: /m.test(text)) latest = text;
 							entry.outcome = { kind: "ok", text };
 						}
-						if (!signal.aborted && !programEnded) inFlight.delete(entry);
+						if (!programEnded) inFlight.delete(entry);
 					},
 					(error: unknown) => {
-						entry.outcome = signal.aborted
-							? { kind: "aborted" }
-							: { kind: "error", message: error instanceof Error ? error.message : String(error) };
-						if (!signal.aborted && !programEnded) inFlight.delete(entry);
+						entry.outcome = { kind: "error", message: error instanceof Error ? error.message : String(error) };
+						if (!programEnded) inFlight.delete(entry);
 					},
 				);
 				inFlight.add(entry);
 				const result = (await raw) ?? {};
 				if (result.control === END_TURN) {
 					waits ??= result;
+					programEnded = true;
 					stop.abort();
 					throw new Error("Stopped: a step waits for the owner.");
 				}
@@ -148,87 +142,59 @@ export function browserRunTool(
 				if (/^URL: /m.test(text)) latest = text;
 				return text;
 			};
-			const act =
-				(method: string, doing: string) =>
-				(ref: string, extra?: Record<string, unknown>, detail?: string) =>
-				(callSignal?: AbortSignal) =>
-					step(
-						describeCall(method, detail ?? ref),
-						"browser_act",
-						{ ref: String(ref), do: doing, ...extra },
-						callSignal,
-					);
+			const act = (doing: string) => (label: string, ref: string, extra?: Record<string, unknown>) =>
+				step(label, "browser_act", { ref: String(ref), do: doing, ...extra });
 			const fn = (
 				name: string,
-				run: (args: unknown[], callSignal?: AbortSignal) => Promise<unknown> | unknown,
+				run: (args: unknown[], label: string) => Promise<unknown> | unknown,
 				spread = true,
 			): PageFunction => ({
 				name: `page.${name}`,
 				spread,
-				execute: (args, callContext) => run(args as unknown[], callContext?.signal),
+				execute: (args) => {
+					const list = Array.isArray(args) ? args : [];
+					return run(list, describeCall(name, list));
+				},
 			});
 			const globals: PageFunction[] = [
-				fn("open", ([url], signal) =>
-					step(describeCall("open", String(url)), "browser_navigate", { url: String(url) }, signal),
+				fn("open", ([url], label) => step(label, "browser_navigate", { url: String(url) })),
+				fn("view", (_args, label) => step(label, "browser_snapshot", {})),
+				fn("read", ([options], label) =>
+					step(label, "browser_page", { action: "read", ...((options ?? {}) as object) }),
 				),
-				fn("view", (_args, signal) => step(describeCall("view"), "browser_snapshot", {}, signal)),
-				fn("read", ([options], signal) =>
-					step(describeCall("read"), "browser_page", { action: "read", ...((options ?? {}) as object) }, signal),
+				fn("click", ([ref], label) => act("click")(label, String(ref))),
+				fn("doubleClick", ([ref], label) => act("double_click")(label, String(ref))),
+				fn("hover", ([ref], label) => act("hover")(label, String(ref))),
+				fn("check", ([ref], label) => act("check")(label, String(ref))),
+				fn("uncheck", ([ref], label) => act("uncheck")(label, String(ref))),
+				fn("type", ([ref, text], label) => act("type")(label, String(ref), { text: String(text ?? "") })),
+				fn("press", ([ref, key], label) => act("press")(label, String(ref), { text: String(key ?? "Enter") })),
+				fn("select", ([ref, value], label) => act("select")(label, String(ref), { text: String(value ?? "") })),
+				fn("drag", ([ref, to], label) => act("drag")(label, String(ref), { to: String(to) })),
+				fn("scroll", ([direction], label) => act("scroll")(label, "page", { text: String(direction ?? "down") })),
+				fn("fill", ([ref, vaultItem, field], label) =>
+					act("type")(label, String(ref), { vaultItem: String(vaultItem), field: String(field) }),
 				),
-				fn("click", ([ref], signal) => act("click", "click")(String(ref))(signal)),
-				fn("doubleClick", ([ref], signal) => act("doubleClick", "double_click")(String(ref))(signal)),
-				fn("hover", ([ref], signal) => act("hover", "hover")(String(ref))(signal)),
-				fn("check", ([ref], signal) => act("check", "check")(String(ref))(signal)),
-				fn("uncheck", ([ref], signal) => act("uncheck", "uncheck")(String(ref))(signal)),
-				fn("type", ([ref, text], signal) => act("type", "type")(String(ref), { text: String(text ?? "") })(signal)),
-				fn("press", ([ref, key], signal) =>
-					act("press", "press")(
-						String(ref),
-						{ text: String(key ?? "Enter") },
-						`${String(ref)}, ${String(key ?? "Enter")}`,
-					)(signal),
+				fn("wait", ([options], label) =>
+					step(label, "browser_page", { action: "wait", ...((options ?? {}) as object) }),
 				),
-				fn("select", ([ref, value], signal) =>
-					act("select", "select")(String(ref), { text: String(value ?? "") })(signal),
+				fn("evaluate", ([expression], label) =>
+					step(label, "browser_page", { action: "evaluate", script: String(expression) }),
 				),
-				fn("drag", ([ref, to], signal) =>
-					act("drag", "drag")(String(ref), { to: String(to) }, `${String(ref)}, ${String(to)}`)(signal),
-				),
-				fn("scroll", ([direction], signal) =>
-					act("scroll", "scroll")("page", { text: String(direction ?? "down") }, String(direction ?? "down"))(signal),
-				),
-				fn("fill", ([ref, vaultItem, field], signal) =>
-					act("fill", "type")(
-						String(ref),
-						{ vaultItem: String(vaultItem), field: String(field) },
-						`${String(ref)}, ${String(field)}`,
-					)(signal),
-				),
-				fn("wait", ([options], signal) =>
-					step(describeCall("wait"), "browser_page", { action: "wait", ...((options ?? {}) as object) }, signal),
-				),
-				fn("evaluate", ([expression], signal) =>
-					step(describeCall("evaluate"), "browser_page", { action: "evaluate", script: String(expression) }, signal),
-				),
-				fn("back", (_args, signal) => step(describeCall("back"), "browser_navigate", { url: "back" }, signal)),
-				fn("tabs", (_args, signal) => step(describeCall("tabs"), "browser_page", { action: "tabs" }, signal)),
-				fn("switchTab", ([id], signal) =>
-					step(describeCall("switchTab", String(id)), "browser_page", { action: "switch", tab: String(id) }, signal),
-				),
-				fn("newTab", ([url], signal) =>
-					step(describeCall("newTab", String(url)), "browser_page", { action: "new_tab", url: String(url) }, signal),
-				),
+				fn("back", (_args, label) => step(label, "browser_navigate", { url: "back" })),
+				fn("tabs", (_args, label) => step(label, "browser_page", { action: "tabs" })),
+				fn("switchTab", ([id], label) => step(label, "browser_page", { action: "switch", tab: String(id) })),
+				fn("newTab", ([url], label) => step(label, "browser_page", { action: "new_tab", url: String(url) })),
 				fn("find", ([name]) => findRef(latest, String(name ?? ""))),
 			];
 			const box = sandbox(globals);
 			try {
-				const result = await box.execute(script, { signal: runSignal, timeoutMs });
+				const result = await box.execute(script, { signal: stop.signal, timeoutMs });
 				programEnded = true;
-				stop.abort();
 				const pending = [...inFlight];
 				if (pending.length > 0) await settleInFlight(pending, settleMs);
 				const note = pendingNote(pending);
-				const unknown = pending.some((entry) => !entry.outcome || entry.outcome.kind === "aborted");
+				const unknown = pending.some((entry) => !entry.outcome);
 				const pageLabel = unknown ? "Last seen page:" : "The page now:";
 				if (waits) {
 					const base = `${Math.max(0, steps - 1)} page calls ran before this one.\n${textOf(waits)}`;
@@ -266,7 +232,6 @@ export function browserRunTool(
 				return { output: [{ type: "text" as const, text: cut(shown) }] };
 			} finally {
 				programEnded = true;
-				stop.abort();
 				await box.close();
 			}
 		},

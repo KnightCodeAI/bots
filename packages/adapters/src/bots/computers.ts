@@ -245,9 +245,7 @@ export async function computerBrowser(
 	computer: string,
 	botId: string,
 	request: BrowserRequest,
-	signal?: AbortSignal,
 ): Promise<BrowserResult> {
-	signal?.throwIfAborted();
 	const provider = config.provider(computer);
 	if (!(await holds(config, computer, botId))) return { error: "The computer is not running for this bot." };
 	if (!provider.browser) return { error: "This computer has no browser." };
@@ -256,20 +254,17 @@ export async function computerBrowser(
 		const busy = await screenBusy(config, computer, botId);
 		if (busy) return { error: busy };
 	}
-	signal?.throwIfAborted();
 	const routed =
 		request.action === "navigate" && config.home
-			? await homeFetch(config.home, parseComputerName(computer).accountId, request.url, signal)
+			? await homeFetch(config.home, parseComputerName(computer).accountId, request.url)
 			: undefined;
 	if (routed && !routed.ok) return { error: routed.error };
-	signal?.throwIfAborted();
 	stepped(config, computer, botId, browserStepLabel(request));
 	const { pointer, typedPassword, ...result } = await provider.browser(
 		computer,
 		await botUserFor(botId),
 		request,
 		routed,
-		signal,
 	);
 	if (pointer && request.action === "act")
 		await pointed(config, computer, botId, pointer.x, pointer.y, request.do.endsWith("click"));
@@ -327,9 +322,7 @@ export async function computerFillLogin(
 	computer: string,
 	botId: string,
 	input: { ref: string; itemId: string; field: string },
-	signal?: AbortSignal,
 ): Promise<BrowserResult> {
-	signal?.throwIfAborted();
 	const { accountId } = parseComputerName(computer);
 	const provider = config.provider(computer);
 	if (!(await holds(config, computer, botId))) return { error: "The computer is not running for this bot." };
@@ -341,8 +334,7 @@ export async function computerFillLogin(
 	if (!item) return { error: "No login with that id in the vault." };
 	const busy = await screenBusy(config, computer, botId);
 	if (busy) return { error: busy };
-	signal?.throwIfAborted();
-	const page = await provider.browser(computer, botUser, { action: "location" }, undefined, signal);
+	const page = await provider.browser(computer, botUser, { action: "location" });
 	if (!page.url || !originMatches(loginSite, page.url, item.origin, item.alsoOrigins ?? [])) {
 		const here = (() => {
 			try {
@@ -367,14 +359,7 @@ export async function computerFillLogin(
 		return { error: `The login has no field "${input.field}". Its fields: ${(item.fields ?? []).join(", ")}.` };
 	const key = authenticatorKey(value, input.field);
 	const secret = key ? await authenticatorCode(key) : value;
-	signal?.throwIfAborted();
-	const result = await provider.browser(
-		computer,
-		botUser,
-		{ action: "fill", ref: input.ref, secret },
-		undefined,
-		signal,
-	);
+	const result = await provider.browser(computer, botUser, { action: "fill", ref: input.ref, secret });
 	if (result.error) return result;
 	if (/pass/i.test(input.field))
 		await inAccount(config, accountId, (sql) => noteSignIn(sql, accountId, botId, page.url!, "login")).catch(
@@ -409,9 +394,7 @@ export async function computerDesktop(
 	computer: string,
 	botId: string,
 	request: DesktopRequest,
-	signal?: AbortSignal,
 ): Promise<DesktopResult> {
-	signal?.throwIfAborted();
 	const { accountId } = parseComputerName(computer);
 	const provider = config.provider(computer);
 	if (!(await holds(config, computer, botId))) return { error: "The computer is not running for this bot." };
@@ -420,9 +403,8 @@ export async function computerDesktop(
 		const busy = await screenBusy(config, computer, botId);
 		if (busy) return { error: busy };
 	}
-	signal?.throwIfAborted();
 	stepped(config, computer, botId, desktopStepLabel(request));
-	const result = await provider.desktop(computer, await botUserFor(botId), request, signal);
+	const result = await provider.desktop(computer, await botUserFor(botId), request);
 	const at = "x" in request ? request : request.action === "drag" ? request.points.at(-1) : undefined;
 	if (at && !result.error)
 		await pointed(config, computer, botId, at.x, at.y, request.action === "click" || request.action === "double_click");

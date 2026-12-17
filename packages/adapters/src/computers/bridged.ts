@@ -85,26 +85,18 @@ export abstract class BridgedComputerProvider implements ComputerProvider {
 		if (!response.ok) throw new Error(`import failed (${response.status}): ${await response.text()}`);
 	}
 
-	async browser(
-		_id: string,
-		botUser: string,
-		request: BrowserRequest,
-		_page?: { status: number; body: string },
-		signal?: AbortSignal,
-	): Promise<BrowserResult> {
+	async browser(_id: string, botUser: string, request: BrowserRequest): Promise<BrowserResult> {
 		const response = await this.bridge(`/browser?user=${encodeURIComponent(botUser)}`, {
 			method: "POST",
 			body: JSON.stringify(request),
-			...(signal ? { signal } : {}),
 		});
 		return (await response.json()) as BrowserResult;
 	}
 
-	async desktop(_id: string, botUser: string, request: DesktopRequest, signal?: AbortSignal): Promise<DesktopResult> {
+	async desktop(_id: string, botUser: string, request: DesktopRequest): Promise<DesktopResult> {
 		const response = await this.bridge(`/desktop?user=${encodeURIComponent(botUser)}`, {
 			method: "POST",
 			body: JSON.stringify(request),
-			...(signal ? { signal } : {}),
 		});
 		return (await response.json()) as DesktopResult;
 	}

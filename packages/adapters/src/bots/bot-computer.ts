@@ -40,7 +40,7 @@ import { InlineCodemodeSandbox } from "@knightcode/codemode/portable";
 import { addHostEntry, ASKED_OWNER, COMPUTER_ALLOWED_NOTE } from "@heygofer/core/threads";
 import { AUTHENTICATOR_FIELD, classifyLoginFailure, vaultEnvironment } from "@heygofer/core/vault";
 import { appendAccountEvent } from "@heygofer/db";
-import { BACKGROUND_CONTEXT, type Context } from "@knightcode/chord/context";
+import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import type { ToolRegistration } from "@knightcode/durable";
 import { createBashTool, createEditTool, createReadTool, createWriteTool } from "@knightcode/durable/tools";
 import { Connection, RemoteExecutionEnv } from "@knightcode/env";
@@ -199,23 +199,15 @@ export async function botComputer(
 			(await database.account(accountId, (sql) => new NotesStore(sql, accountId, botId).forSite(url))).map((note) =>
 				note.name.startsWith("site-") ? note.body : `${note.description}: ${note.body}`,
 			),
-		browser: async (request, signal) => {
-			signal?.throwIfAborted();
+		browser: async (request) => {
 			await hold();
-			signal?.throwIfAborted();
 			if (request.action !== "location" && request.action !== "dialog" && request.action !== "fill")
 				await database.account(accountId, (sql) => markOutside(sql, accountId, botId, RUN_KEY, "web"));
-			signal?.throwIfAborted();
 			const computer = await name();
-			const first = await computerBrowser(computers, computer, botId, request, signal);
-			const result = signal?.aborted
-				? first
-				: await waitOutCheck(
-						(next) => computerBrowser(computers, computer, botId, next, signal),
-						first,
-						undefined,
-						signal,
-					);
+			const result = await waitOutCheck(
+				(next) => computerBrowser(computers, computer, botId, next),
+				await computerBrowser(computers, computer, botId, request),
+			);
 			if (request.action === "record") return recorded(result);
 			if (result.dialog) await database.account(accountId, (sql) => markOutside(sql, accountId, botId, RUN_KEY, "web"));
 			if (result.url && result.url !== page) {
@@ -230,17 +222,13 @@ export async function botComputer(
 			}
 			return result;
 		},
-		desktop: async (request, signal) => {
-			signal?.throwIfAborted();
+		desktop: async (request) => {
 			await hold();
-			signal?.throwIfAborted();
-			return computerDesktop(computers, await name(), botId, request, signal);
+			return computerDesktop(computers, await name(), botId, request);
 		},
-		fillLogin: async (ref, itemId, field, signal) => {
-			signal?.throwIfAborted();
+		fillLogin: async (ref, itemId, field) => {
 			await hold();
-			signal?.throwIfAborted();
-			const result = await computerFillLogin(computers, await name(), botId, { ref, itemId, field }, signal);
+			const result = await computerFillLogin(computers, await name(), botId, { ref, itemId, field });
 			const origin = originOf(page);
 			if (origin) filled = { origin, code: field !== undefined && AUTHENTICATOR_FIELD.test(field), at: Date.now() };
 			return result;
@@ -426,7 +414,6 @@ export function checkedComputerTool(
 		execute: (async (...args: unknown[]) => {
 			const refused = await check(tool.name, (args[0] ?? {}) as Record<string, unknown>, page?.());
 			if (refused) return { output: [{ type: "text", text: refused }], isError: true };
-			(args[2] as Context | undefined)?.abortSignal?.throwIfAborted();
 			return execute(...args);
 		}) as ToolRegistration["execute"],
 	} as ToolRegistration;
@@ -441,10 +428,7 @@ export function guardComputerTool(
 		...tool,
 		execute: (async (...args: unknown[]) => {
 			const instead = await allowed();
-			if (instead === undefined) {
-				(args[2] as Context | undefined)?.abortSignal?.throwIfAborted();
-				return execute(...args);
-			}
+			if (instead === undefined) return execute(...args);
 			const output = [{ type: "text", text: instead.text }];
 			return instead.asked ? { output, control: END_TURN } : { output, isError: true };
 		}) as ToolRegistration["execute"],
@@ -491,11 +475,11 @@ function tracedSandbox(botId: string, globals: PageFunction[]): ProgramSandbox {
 				? global
 				: {
 						...global,
-						execute: async (args: unknown, context?: { signal?: AbortSignal }) => {
+						execute: async (args: unknown) => {
 							const from = Date.now();
 							log(`${global.name} starts`);
 							try {
-								return await global.execute(args, context);
+								return await global.execute(args);
 							} finally {
 								log(`${global.name} took ${Date.now() - from} ms`);
 							}

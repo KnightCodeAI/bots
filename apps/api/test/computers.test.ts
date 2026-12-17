@@ -677,29 +677,26 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		socket.ws.close();
 	}, 90_000);
 
-	it("aborts an in-flight browser_run page call through the computer stack when another step asks the owner", async () => {
+	it("waits for an in-flight browser_run page call to finish when another step asks the owner", async () => {
 		const made = await account("MidAsk", 1_000);
 		await made.client.patch(`/api/bots/${made.bot.id}`, { computerAccess: true, approvals: "never" });
 		const fake = fakeOf(made.accountId);
 		const baseBrowser = fake.browser.bind(fake);
 		let clickStarted!: () => void;
 		const clicking = new Promise<void>((resolve) => (clickStarted = resolve));
-		let clickSignal: AbortSignal | undefined;
-		fake.browser = async (id, botUser, request, page, signal) => {
+		let releaseClick!: () => void;
+		const clickDone = new Promise<void>((resolve) => (releaseClick = resolve));
+		fake.browser = async (id, botUser, request, page) => {
 			if (request.action === "act") {
-				clickSignal = signal;
 				clickStarted();
-				await new Promise<void>((resolve) => {
-					if (signal?.aborted) return resolve();
-					signal?.addEventListener("abort", () => resolve(), { once: true });
-				});
+				await clickDone;
 				return { url: "https://news.example/clicked", title: "Clicked" };
 			}
 			if (request.action === "snapshot") {
 				await clicking;
 				await inAccount(made.accountId, (sql) => markFromOthers(sql, made.accountId, made.bot.id, "email"));
 			}
-			return baseBrowser(id, botUser, request, page, signal);
+			return baseBrowser(id, botUser, request, page);
 		};
 		await script("MidAsk", [
 			{ tool: "tool_search", args: { query: "browser program run" } },
@@ -712,24 +709,30 @@ describe.skipIf(!testServerUrl)("computers", () => {
 			"Click already went through.",
 		]);
 		const socket = await uiSocket(front, await socketTicket(made.client));
-		socket.send({ type: "subscribe", botId: made.bot.id });
-		await expect.poll(() => socket.view(made.bot.id), { timeout: 10_000 }).toBeDefined();
-		socket.send({ type: "submit", botId: made.bot.id, text: "click story 12 then open next", requestId: "r-midask" });
-		await expect.poll(async () => (await pending(made.client, made.bot.id)).map((approval) => approval.action.tool), { timeout: 30_000 }).toEqual([
-			"computer.use",
-		]);
-		await expect.poll(() => socket.view(made.bot.id)?.running, { timeout: 20_000 }).toBe(false);
-		expect(clickSignal?.aborted).toBe(true);
-		const [card] = await pending(made.client, made.bot.id);
-		expect(await answer(made.client, card!.id, "allow")).toBe("ok");
-		await expect.poll(() => said(socket, made.bot.id).at(-1), { timeout: 30_000 }).toBe("Click already went through.");
-		const toolOutput = (await modelRequests())
-			.map((request) => (request as { recent?: string }).recent ?? "")
-			.find((recent) => recent.includes("page.click(12)"));
-		expect(toolOutput).toContain("page.click(12) finished after the program stopped.");
-		expect(toolOutput).toContain("https://news.example/clicked");
-		await idle(made.client, made.bot.id);
-		socket.ws.close();
+		try {
+			socket.send({ type: "subscribe", botId: made.bot.id });
+			await expect.poll(() => socket.view(made.bot.id), { timeout: 10_000 }).toBeDefined();
+			socket.send({ type: "submit", botId: made.bot.id, text: "click story 12 then open next", requestId: "r-midask" });
+			await expect.poll(async () => (await pending(made.client, made.bot.id)).map((approval) => approval.action.tool), { timeout: 30_000 }).toEqual([
+				"computer.use",
+			]);
+			await new Promise((resolve) => setTimeout(resolve, 250));
+			expect(socket.view(made.bot.id)?.running).toBe(true);
+			releaseClick();
+			await expect.poll(() => socket.view(made.bot.id)?.running, { timeout: 20_000 }).toBe(false);
+			const [card] = await pending(made.client, made.bot.id);
+			expect(await answer(made.client, card!.id, "allow")).toBe("ok");
+			await expect.poll(() => said(socket, made.bot.id).at(-1), { timeout: 30_000 }).toBe("Click already went through.");
+			const toolOutput = (await modelRequests())
+				.map((request) => (request as { recent?: string }).recent ?? "")
+				.find((recent) => recent.includes("page.click(12)"));
+			expect(toolOutput).toContain("page.click(12) finished after the program stopped.");
+			expect(toolOutput).toContain("https://news.example/clicked");
+			await idle(made.client, made.bot.id);
+		} finally {
+			releaseClick();
+			socket.ws.close();
+		}
 	}, 90_000);
 
 	it("each computer card the owner allows starts the bot again, not only the first", async () => {

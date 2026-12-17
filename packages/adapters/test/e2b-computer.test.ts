@@ -160,34 +160,6 @@ it("a start that fails removes the machine it made, so the next start begins cle
 	expect(e2b.state()).toBe("running");
 });
 
-it("passes an abort signal through bridged browser calls to fetch", async () => {
-	const e2b = e2bRuntime();
-	await e2b.provider.provision("account");
-	const stop = new AbortController();
-	let seen: AbortSignal | null | undefined;
-	const base = globalThis.fetch;
-	vi.stubGlobal("fetch", async (input: RequestInfo | URL, init: RequestInit = {}) => {
-		const url = new URL(input instanceof Request ? input.url : String(input));
-		if (url.pathname === "/browser") {
-			seen = init.signal;
-			return new Promise<Response>((_resolve, reject) => {
-				init.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
-			});
-		}
-		return base(input, init);
-	});
-	const pending = e2b.provider.browser(
-		"account",
-		"bot_1",
-		{ action: "act", ref: "12", do: "click" },
-		undefined,
-		stop.signal,
-	);
-	await vi.waitFor(() => expect(seen).toBe(stop.signal));
-	stop.abort();
-	await expect(pending).rejects.toMatchObject({ name: "AbortError" });
-});
-
 type Sandbox = { state: "running" | "paused"; deadline: number };
 
 function e2bRuntime() {

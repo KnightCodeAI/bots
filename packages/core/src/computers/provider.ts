@@ -39,9 +39,8 @@ export interface ComputerProvider {
 		botUser: string,
 		request: BrowserRequest,
 		page?: { status: number; body: string },
-		signal?: AbortSignal,
 	): Promise<BrowserResult>;
-	desktop?(id: string, botUser: string, request: DesktopRequest, signal?: AbortSignal): Promise<DesktopResult>;
+	desktop?(id: string, botUser: string, request: DesktopRequest): Promise<DesktopResult>;
 	runSetup?(id: string, script: string): Promise<{ code: number; output: string }>;
 }
 

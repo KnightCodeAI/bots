@@ -28,12 +28,12 @@ export function forgetPageOf(botId: string): void {
 export function rememberingComputer(computer: ComputerAccess, botId: string): ComputerAccess {
 	return {
 		...computer,
-		browser: async (request, signal) => {
-			const result = await computer.browser(request, signal);
-			if (!forgotten.has(botId) || result.error || signal?.aborted) return result;
+		browser: async (request) => {
+			const result = await computer.browser(request);
+			if (!forgotten.has(botId) || result.error) return result;
 			forgotten.delete(botId);
 			if (!result.snapshot?.startsWith("Changes on the page")) return result;
-			const whole = await computer.browser({ action: "snapshot" }, signal);
+			const whole = await computer.browser({ action: "snapshot" });
 			if (whole.error || whole.snapshot === undefined) return result;
 			const { more: _more, ...step } = result;
 			return { ...step, snapshot: whole.snapshot, ...(whole.more ? { more: whole.more } : {}) };

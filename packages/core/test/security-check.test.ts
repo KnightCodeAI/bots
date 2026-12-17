@@ -69,26 +69,6 @@ describe("waiting out a site's check", () => {
 		expect(await waitOutCheck(world.browser, page, world.clock)).toBe(page);
 		expect(world.requests).toEqual([]);
 	});
-
-	it("stops waiting immediately when aborted", async () => {
-		const stop = new AbortController();
-		const requests: BrowserRequest[] = [];
-		const first = { url: "https://site.example/", challenge: CLOUDFLARE };
-		setTimeout(() => stop.abort(), 20);
-		const started = Date.now();
-		const result = await waitOutCheck(
-			async (request) => {
-				requests.push(request);
-				return first;
-			},
-			first,
-			undefined,
-			stop.signal,
-		);
-		expect(result).toBe(first);
-		expect(requests).toEqual([]);
-		expect(Date.now() - started).toBeLessThan(500);
-	});
 });
 
 describe("a site that blocks the bot", () => {
