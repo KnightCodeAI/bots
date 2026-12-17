@@ -141,7 +141,7 @@ export function project(
 			answeringBot = false;
 			scoped = undefined;
 			run = undefined;
-			if (!data?.routineId || !data.name || !data.source || !data.title) continue;
+			if (!data?.routineId || !data.name || !data.source || !data.title || typeof data.prompt !== "string") continue;
 			const row: RoutineRunEntry = {
 				kind: "routine-run",
 				id: String(entry.id),

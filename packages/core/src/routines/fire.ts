@@ -174,10 +174,10 @@ ${ROUTINE_NOTE}remembers items: when a run goes through a list (emails, posts, l
 }
 
 export function routineRunData(
-	routine: Pick<Routine, "id" | "name" | "triggers">,
+	routine: Pick<Routine, "id" | "name" | "prompt" | "triggers">,
 	run: RoutineRunSpec,
 ): RoutineRunData {
-	const shown = { routineId: routine.id, name: routine.name };
+	const shown = { routineId: routine.id, name: routine.name, prompt: routine.prompt };
 	const event = run.event;
 	if (run.test) return { ...shown, source: "test", title: "Test run" };
 	if (run.after) return { ...shown, source: "schedule", title: `Ran after "${run.after.name}"` };

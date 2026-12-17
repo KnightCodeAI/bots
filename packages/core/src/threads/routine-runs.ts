@@ -8,35 +8,35 @@ export type RoutineRunData = {
 	source: RoutineRunSource;
 	appId?: string;
 	title: string;
+	prompt: string;
 };
 
 export type RoutineRunShown = Pick<RoutineRunEntry, "routineId" | "name" | "source" | "title" | "prompt"> &
 	Partial<Pick<RoutineRunEntry, "appId" | "event">>;
 
-const OPENING = /^Routine "[\s\S]+?" is running now: /;
-const LATE = /\n\(This scheduled run is \d+ minutes late;[^)]*\)$/;
 const FENCE = /^~~~ outside text from .+? \((?:data|data to work on)[^)]*\)$/;
+const READS = "\n\n[The latest reports of the routines this one reads from:";
 
 export function routineRunShown(text: string, data: RoutineRunData): RoutineRunShown {
-	const opening = OPENING.exec(text);
-	const rest = opening ? text.slice(opening[0].length) : text;
+	const prefix = `Routine "${data.name}" is running now: ${data.prompt}`;
+	const rest = text.startsWith(prefix) ? text.slice(prefix.length) : text;
 	const at = rest.indexOf("\n\n~~~ outside text from ");
-	const prompt = (at >= 0 ? rest.slice(0, at) : rest).replace(LATE, "").trim();
-	const event =
-		at >= 0
-			? rest
-					.slice(at + 2)
-					.split("\n")
-					.filter((line) => !FENCE.test(line) && line !== "~~~")
-					.join("\n")
-					.trim()
-			: undefined;
+	const raw = at >= 0 ? rest.slice(at + 2) : "";
+	const readsAt = raw.indexOf(READS);
+	const block = readsAt >= 0 ? raw.slice(0, readsAt) : raw;
+	const event = block
+		? block
+				.split("\n")
+				.filter((line) => !FENCE.test(line) && line !== "~~~")
+				.join("\n")
+				.trim()
+		: undefined;
 	return {
 		routineId: data.routineId,
 		name: data.name,
 		source: data.source,
 		title: data.title,
-		prompt,
+		prompt: data.prompt.trim(),
 		...(data.appId ? { appId: data.appId } : {}),
 		...(event ? { event } : {}),
 	};

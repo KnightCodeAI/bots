@@ -226,6 +226,7 @@ describe("a routine's run in the chat", () => {
 				name: "Inbox triage",
 				source: "email",
 				title: "Received an email from ada@example.com",
+				prompt: "Sort new mail.",
 			},
 		});
 		const entries = [
@@ -250,6 +251,99 @@ describe("a routine's run in the chat", () => {
 		expect(shown[2]).toMatchObject({ role: "assistant", text: "Sent." });
 	});
 
+	it("shows only the routine's own prompt as its instruction for page-watch and chain-read runs", async () => {
+		const { routineInput } = await import("../src/routines/fire.ts");
+		const { chainReadBlock } = await import("../src/routines/chain.ts");
+		const { project, withoutRoomNotes } = await import("../src/threads/live-view.ts");
+		const { routineRunShown } = await import("../src/threads/routine-runs.ts");
+		const watchRoutine = {
+			...routine,
+			id: "rt_watch",
+			name: "Kettle price",
+			prompt: "Tell me if the kettle got cheaper.",
+			triggers: [{ kind: "schedule", cron: "0 9 * * *", timeZone: "UTC" }],
+		};
+		const watchedInput = await routineInput(watchRoutine as never, {
+			firedAt: 1,
+			title: "Scheduled run of Kettle price",
+			startedBy: "routine",
+			lateMs: 0,
+			watched: {
+				title: "The price on shop.example changed",
+				change: "The price at https://shop.example/kettle changed from $99 to $79.",
+				url: "https://shop.example/kettle",
+			},
+		});
+		const watchedEntries = [
+			user(1, watchedInput.entry.kind, watchedInput.content, watchedInput.entry.data),
+			answer(2, "It dropped to $79."),
+		];
+		const [watchedRow] = project(view(watchedEntries), watchedEntries as never).entries;
+		expect(watchedRow).toMatchObject({
+			kind: "routine-run",
+			routineId: "rt_watch",
+			title: "The price on shop.example changed",
+			prompt: "Tell me if the kettle got cheaper.",
+		});
+		expect(routineRunShown(withoutRoomNotes(watchedInput.content), watchedInput.entry.data).prompt).toBe(
+			"Tell me if the kettle got cheaper.",
+		);
+
+		const chainRoutine = {
+			...routine,
+			id: "rt_chain",
+			name: "Summary",
+			prompt: "Summarise the news in one line.",
+			triggers: [],
+		};
+		const reads = chainReadBlock([
+			{ name: "Morning news", at: Date.UTC(2026, 0, 5, 9), report: "Rates held and the bridge reopened." },
+		]);
+		const chainedInput = await routineInput(
+			chainRoutine as never,
+			{
+				firedAt: 2,
+				title: 'After "Morning news"',
+				startedBy: "routine",
+				lateMs: 0,
+				after: { name: "Morning news", hops: 1 },
+			},
+			0,
+			reads,
+		);
+		const chainedEntries = [
+			user(3, chainedInput.entry.kind, chainedInput.content, chainedInput.entry.data),
+			answer(4, "Rates held; bridge reopened."),
+		];
+		const [chainedRow] = project(view(chainedEntries), chainedEntries as never).entries;
+		expect(chainedRow).toMatchObject({
+			kind: "routine-run",
+			routineId: "rt_chain",
+			title: 'Ran after "Morning news"',
+			prompt: "Summarise the news in one line.",
+		});
+		expect(routineRunShown(withoutRoomNotes(chainedInput.content), chainedInput.entry.data).prompt).toBe(
+			"Summarise the news in one line.",
+		);
+
+		const mailWithReads = await routineInput(
+			routine as never,
+			{
+				firedAt: 3,
+				title: "t",
+				startedBy: "email",
+				lateMs: 0,
+				event: mail as never,
+			},
+			0,
+			reads,
+		);
+		expect(routineRunShown(withoutRoomNotes(mailWithReads.content), mailWithReads.entry.data)).toMatchObject({
+			prompt: "Sort new mail.",
+			event: "From: ada@example.com\nSubject: Invoice 2231\n\nIt is overdue.",
+		});
+	});
+
 	it("keeps an owner's message that reads like a run a message, and skips a run entry with no data", async () => {
 		const { project } = await import("../src/threads/live-view.ts");
 		const entries = [
@@ -270,6 +364,7 @@ describe("a routine's run in the chat", () => {
 				name: "Standup",
 				source: "schedule",
 				title: "Ran on its schedule",
+				prompt: "Post the plan.",
 			}),
 			answer(2, "Posted the plan."),
 			user(3, "bots.routine-run", 'Routine "Broken" is running now: Nothing.', null as never),
@@ -287,6 +382,7 @@ describe("a routine's run in the chat", () => {
 			name: "Standup",
 			source: "schedule",
 			title: "Ran on its schedule",
+			prompt: "Post the plan.",
 		});
 		const working = project(view([start], { "knightcode.live": { run: {} } }), [start] as never).entries;
 		expect(working).toMatchObject([{ kind: "routine-run", status: "running", source: "schedule" }]);
@@ -305,14 +401,17 @@ describe("a routine's run in the chat", () => {
 	it("names each source in a few words", async () => {
 		const { routineRunData } = await import("../src/routines/fire.ts");
 		const run = (event?: object, extra: object = {}) =>
-			routineRunData({ id: "r", name: "R", triggers: [] } as never, {
-				firedAt: 1,
-				title: "t",
-				startedBy: "routine",
-				lateMs: 0,
-				...(event ? { event: event as never } : {}),
-				...extra,
-			}).title;
+			routineRunData(
+				{ id: "r", name: "R", prompt: "Do it.", triggers: [] },
+				{
+					firedAt: 1,
+					title: "t",
+					startedBy: "routine",
+					lateMs: 0,
+					...(event ? { event: event as never } : {}),
+					...extra,
+				},
+			).title;
 		expect(run()).toBe("Ran on its schedule");
 		expect(run(undefined, { lateMs: 12 * 60_000 })).toBe("Ran on its schedule, 12 min late");
 		expect(run(undefined, { test: true })).toBe("Test run");
@@ -353,7 +452,13 @@ it("leaves a turn's answer in the chat when a routine was handed to that turn", 
 			id: 2,
 			conversationId: 1,
 			kind: "bots.routine-run",
-			data: { routineId: "rt", name: "Inbox sweep", source: "schedule", title: "Ran on its schedule" },
+			data: {
+				routineId: "rt",
+				name: "Inbox sweep",
+				source: "schedule",
+				title: "Ran on its schedule",
+				prompt: "Sweep.",
+			},
 			model: [{ role: "user", content: 'Routine "Inbox sweep" is running now: Sweep.', timestamp: 2_000 }],
 		},
 		{
@@ -399,7 +504,13 @@ it("names a routine's row with the run's first status, and tells every run to se
 			id: 1,
 			conversationId: 1,
 			kind: "bots.routine-run",
-			data: { routineId: "rt", name: "PR review", source: "github", title: "PR #13 opened in ada/site" },
+			data: {
+				routineId: "rt",
+				name: "PR review",
+				source: "github",
+				title: "PR #13 opened in ada/site",
+				prompt: "Review it.",
+			},
 			model: [{ role: "user", content: content, timestamp: 1 }],
 		},
 		{
@@ -448,7 +559,13 @@ it("reaches back to a run's input when the window starts inside the run, so its 
 		id: 5,
 		conversationId: 1,
 		kind: "bots.routine-run",
-		data: { routineId: "rt", name: "PR review", source: "github", title: "PR #14 opened in ada/site" },
+		data: {
+			routineId: "rt",
+			name: "PR review",
+			source: "github",
+			title: "PR #14 opened in ada/site",
+			prompt: "Review it.",
+		},
 		model: [{ role: "user", content: 'Routine "PR review" is running now: Review it.', timestamp: 5 }],
 	};
 	const answer = {
