@@ -33,7 +33,7 @@ const paint = (color: RoutineColor) => ({ "--kb-routine": `var(--kb-routine-${co
 export function useRunRoutine(run: Pick<RoutineRunEntry, "routineId">) {
 	const store = useStore();
 	const { data } = useResource("routines:all", (api) => api.listRoutines({}));
-	const routine = run.routineId ? data?.routines.find((candidate) => candidate.id === run.routineId) : undefined;
+	const routine = data?.routines.find((candidate) => candidate.id === run.routineId);
 	const missing = run.routineId !== undefined && data !== undefined && routine === undefined;
 	useResource(missing ? `routine-list-for:${run.routineId}` : null, async (api) => {
 		const list = await api.listRoutines({});

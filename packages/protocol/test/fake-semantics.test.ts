@@ -159,6 +159,35 @@ describe("review fixes", () => {
 		await fake.clock.runAll();
 		expect(frames[0]).toEqual({ type: "ready", accountId: fake.state.account.id });
 	});
+
+	it("commits a test-run entry matching the real backend when testing a routine", async () => {
+		const { fake, api } = client();
+		const routine = fake.state.routines[0]!;
+		await api.testRoutine({ id: routine.id });
+		const running = (await api.getHistory({ botId: routine.botId })).entries.at(-1);
+		expect(running).toMatchObject({
+			kind: "routine-run",
+			routineId: routine.id,
+			name: routine.name,
+			source: "test",
+			title: "Test run",
+			prompt: routine.prompt.trim(),
+			status: "running",
+			messages: [],
+		});
+		await fake.clock.runAll();
+		const done = (await api.getHistory({ botId: routine.botId })).entries.at(-1);
+		expect(done).toMatchObject({
+			kind: "routine-run",
+			routineId: routine.id,
+			name: routine.name,
+			source: "test",
+			title: "Test run",
+			prompt: routine.prompt.trim(),
+			status: "done",
+		});
+		expect(done?.kind === "routine-run" ? done.messages : []).toHaveLength(1);
+	});
 });
 
 describe("seeds", () => {

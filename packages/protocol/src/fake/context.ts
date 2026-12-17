@@ -278,8 +278,8 @@ export function fakeContext(seed: FakeSeed = defaultSeed(), options: { clock?: F
 				routineId: routine.id,
 				name: routine.name,
 				source: "test",
-				title: `Test run of ${routine.name}`,
-				prompt: routine.prompt,
+				title: "Test run",
+				prompt: routine.prompt.trim(),
 				status: "running",
 				messages: [],
 			};
