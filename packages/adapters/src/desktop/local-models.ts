@@ -264,6 +264,7 @@ export async function homeFetch(
 	config: LocalModelsConfig,
 	accountId: string,
 	url: string,
+	signal?: AbortSignal,
 ): Promise<{ ok: true; status: number; body: string } | { ok: false; error: string } | undefined> {
 	const routing = await homeRouting(config.database, accountId);
 	if (!routing.enabled || routing.route !== "desktop") return undefined;
@@ -281,10 +282,11 @@ export async function homeFetch(
 		const response = await desktopFetch(config.relay, accountId, target, {
 			method: "GET",
 			headers: { "user-agent": "HeyGofer" },
-			signal: AbortSignal.timeout(30_000),
+			signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(30_000)]) : AbortSignal.timeout(30_000),
 		});
 		return { ok: true, status: response.status, body: await response.text() };
 	} catch (error) {
+		if (signal?.aborted) throw error;
 		if (error instanceof DesktopGone && !(await desktopOnline(config.pool, accountId))) return offline();
 		return {
 			ok: false,

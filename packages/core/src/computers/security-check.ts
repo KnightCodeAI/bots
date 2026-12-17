@@ -9,52 +9,89 @@ const SELF_CLEARING = /Cloudflare check|prove a person is there/;
 
 export const clearsByItself = (result: BrowserResult) => SELF_CLEARING.test(result.challenge ?? "");
 
+function waitMs(
+	clock: { sleep(ms: number): Promise<void> } | undefined,
+	ms: number,
+	signal?: AbortSignal,
+): Promise<void> {
+	if (signal?.aborted) return Promise.resolve();
+	if (clock) {
+		if (!signal) return clock.sleep(ms);
+		return new Promise<void>((resolve) => {
+			const done = () => {
+				signal.removeEventListener("abort", done);
+				resolve();
+			};
+			signal.addEventListener("abort", done, { once: true });
+			void clock.sleep(ms).then(done, done);
+		});
+	}
+	return new Promise<void>((resolve) => {
+		const onAbort = () => {
+			clearTimeout(timer);
+			resolve();
+		};
+		const timer = setTimeout(() => {
+			signal?.removeEventListener("abort", onAbort);
+			resolve();
+		}, ms);
+		signal?.addEventListener("abort", onAbort, { once: true });
+	});
+}
+
 export async function waitOutCheck(
 	browser: (request: BrowserRequest) => Promise<BrowserResult>,
 	first: BrowserResult,
-	clock: { now(): number; sleep(ms: number): Promise<void> } = {
-		now: Date.now,
-		sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-	},
+	clock?: { now(): number; sleep(ms: number): Promise<void> },
+	signal?: AbortSignal,
 ): Promise<BrowserResult> {
-	if (first.blocked) return waitOutBlock(browser, first, clock);
+	if (first.blocked) return waitOutBlock(browser, first, clock, signal);
 	if (!clearsByItself(first)) return first;
-	const start = clock.now();
+	const now = clock?.now ?? Date.now;
+	const start = now();
 	let last = first;
 	let reloaded = false;
-	while (clock.now() - start < CHECK_WAIT_MS) {
-		await clock.sleep(CHECK_LOOK_MS);
-		const reload = !reloaded && clock.now() - start >= CHECK_RELOAD_MS && last.url;
+	while (!signal?.aborted && now() - start < CHECK_WAIT_MS) {
+		await waitMs(clock, CHECK_LOOK_MS, signal);
+		if (signal?.aborted) return last;
+		const reload = !reloaded && now() - start >= CHECK_RELOAD_MS && last.url;
 		if (reload) reloaded = true;
 		const look = await browser(reload ? { action: "navigate", url: last.url! } : { action: "snapshot" }).catch(
 			() => undefined,
 		);
+		if (signal?.aborted) return last;
 		if (!look || look.error) continue;
 		if (!look.challenge) return look;
 		last = look;
 		if (!clearsByItself(look)) return look;
 	}
+	if (signal?.aborted) return last;
 	return { ...last, challenge: `${last.challenge} It did not clear by itself in ${CHECK_WAIT_MS / 1000} seconds.` };
 }
 
 async function waitOutBlock(
 	browser: (request: BrowserRequest) => Promise<BrowserResult>,
 	first: BrowserResult,
-	clock: { now(): number; sleep(ms: number): Promise<void> },
+	clock: { now(): number; sleep(ms: number): Promise<void> } | undefined,
+	signal?: AbortSignal,
 ): Promise<BrowserResult> {
-	const start = clock.now();
+	const now = clock?.now ?? Date.now;
+	const start = now();
 	let last = first;
 	let reloaded = false;
-	while (clock.now() - start < BLOCK_WAIT_MS) {
-		await clock.sleep(CHECK_LOOK_MS);
+	while (!signal?.aborted && now() - start < BLOCK_WAIT_MS) {
+		await waitMs(clock, CHECK_LOOK_MS, signal);
+		if (signal?.aborted) return last;
 		const reload = !reloaded && last.url;
 		if (reload) reloaded = true;
 		const look = await browser(reload ? { action: "navigate", url: last.url! } : { action: "snapshot" }).catch(
 			() => undefined,
 		);
+		if (signal?.aborted) return last;
 		if (!look || look.error) continue;
 		if (!look.blocked) return look;
 		last = look;
 	}
+	if (signal?.aborted) return last;
 	return { ...last, blocked: `${last.blocked} It stayed after a reload.` };
 }

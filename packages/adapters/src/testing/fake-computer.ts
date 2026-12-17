@@ -235,7 +235,9 @@ export class FakeComputerProvider implements ComputerProvider {
 		botUser: string,
 		request: BrowserRequest,
 		page?: { status: number; body: string },
+		signal?: AbortSignal,
 	): Promise<BrowserResult> {
+		signal?.throwIfAborted();
 		this.browserRequests.push(request);
 		this.addUser(botUser);
 		const sessionPath = `${chromeProfileDir(botUser)}/Default/Current Session`;

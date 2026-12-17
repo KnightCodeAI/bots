@@ -33,6 +33,7 @@ export {
 	purchaseStep,
 } from "./purchase-guard.ts";
 export {
+	BROWSER_RUN_SETTLE_MS,
 	BROWSER_RUN_STEPS,
 	browserRunTool,
 	type BrowserRunTools,

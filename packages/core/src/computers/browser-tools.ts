@@ -105,9 +105,9 @@ export type DesktopResult = { image?: { data: string; mimeType: string }; unchan
 export type ComputerRefusal = { text: string; asked: boolean };
 
 export interface ComputerAccess {
-	browser(request: BrowserRequest): Promise<BrowserResult>;
-	desktop(request: DesktopRequest): Promise<DesktopResult>;
-	fillLogin(ref: string, item: string, field: string): Promise<BrowserResult>;
+	browser(request: BrowserRequest, signal?: AbortSignal): Promise<BrowserResult>;
+	desktop(request: DesktopRequest, signal?: AbortSignal): Promise<DesktopResult>;
+	fillLogin(ref: string, item: string, field: string, signal?: AbortSignal): Promise<BrowserResult>;
 	showScreen(caption: string): Promise<string>;
 	checkSite?(url: string): Promise<string | undefined>;
 	siteNotes?(url: string): Promise<string[]>;
@@ -205,58 +205,65 @@ export function refOf(ref: string): string {
 	return /^\[?(\d+)\]?(?:\s|$)/.exec(trimmed)?.[1] ?? trimmed;
 }
 
-async function actOnce(computer: ComputerAccess, step: BrowserStep): Promise<BrowserResult> {
+async function actOnce(computer: ComputerAccess, step: BrowserStep, signal?: AbortSignal): Promise<BrowserResult> {
 	const ref = refOf(step.ref);
 	if (step.vaultItem) {
 		if (!step.field)
 			return { error: "Say which field (username, password, or another the login has) to fill from the vault." };
-		return computer.fillLogin(ref, step.vaultItem, step.field);
+		return computer.fillLogin(ref, step.vaultItem, step.field, signal);
 	}
 	if (step.do === "accept" || step.do === "dismiss")
-		return computer.browser({
-			action: "dialog",
-			accept: step.do === "accept",
-			...(step.text === undefined ? {} : { text: step.text }),
-		});
+		return computer.browser(
+			{
+				action: "dialog",
+				accept: step.do === "accept",
+				...(step.text === undefined ? {} : { text: step.text }),
+			},
+			signal,
+		);
 	const kind = ACT_KINDS.find((known) => known === step.do);
 	if (!kind) return { error: `Unknown do "${step.do}": use one of ${[...ACT_KINDS, "accept", "dismiss"].join(", ")}.` };
 	if (kind === "drag" && !step.to) return { error: "Say where the drag ends with to (a ref)." };
-	return computer.browser({
-		action: "act",
-		ref,
-		do: kind,
-		...(step.text === undefined ? {} : { text: step.text }),
-		...(step.to === undefined ? {} : { to: refOf(step.to) }),
-	});
+	return computer.browser(
+		{
+			action: "act",
+			ref,
+			do: kind,
+			...(step.text === undefined ? {} : { text: step.text }),
+			...(step.to === undefined ? {} : { to: refOf(step.to) }),
+		},
+		signal,
+	);
 }
 
 const stepName = (index: number, step: BrowserStep) =>
 	`${index + 1} (${step.do}${step.ref === "page" || step.ref === "dialog" ? ` the ${step.ref}` : ` ${refOf(step.ref)}`})`;
 
-export async function browserSteps(computer: ComputerAccess, steps: readonly BrowserStep[]) {
+export async function browserSteps(computer: ComputerAccess, steps: readonly BrowserStep[], signal?: AbortSignal) {
 	if (steps.length === 0) return text("Give at least one step.", true);
 	if (steps.length > BROWSER_STEPS_MAX)
 		return text(`At most ${BROWSER_STEPS_MAX} steps in one call; split them.`, true);
-	let address = (await computer.browser({ action: "location" })).url;
+	let address = (await computer.browser({ action: "location" }, signal)).url;
 	for (const [index, step] of steps.entries()) {
-		const result = await actOnce(computer, step);
+		signal?.throwIfAborted();
+		const result = await actOnce(computer, step, signal);
 		if (result.error) {
 			const done = index === 0 ? "No step was done." : `Steps 1 to ${index} were done.`;
 			const rest = index + 1 < steps.length ? " The steps after it were not run." : "";
-			const page = result.snapshot ? result : await computer.browser({ action: "snapshot" });
+			const page = result.snapshot || signal?.aborted ? result : await computer.browser({ action: "snapshot" }, signal);
 			return browserOutput({ ...page, error: `Step ${stepName(index, step)} failed: ${result.error} ${done}${rest}` });
 		}
 		const moved = address !== undefined && result.url !== undefined && result.url !== address;
 		address = result.url ?? address;
 		if (moved && index + 1 < steps.length) {
-			const page = await computer.browser({ action: "snapshot" });
+			const page = signal?.aborted ? result : await computer.browser({ action: "snapshot" }, signal);
 			return browserOutput({
 				...page,
 				error: `The page changed to ${result.url} after step ${stepName(index, step)}, so steps ${index + 2} to ${steps.length} were not run: take them from the page below.`,
 			});
 		}
 	}
-	const page = await computer.browser({ action: "snapshot" });
+	const page = await computer.browser({ action: "snapshot" }, signal);
 	if (page.error) return browserOutput(page);
 	return text(`Did all ${steps.length} steps.\n\n${outputText(browserOutput(page))}`);
 }
@@ -297,53 +304,61 @@ type PageArgs = {
 
 export const WAIT_MAX_MS = 30_000;
 
-async function browserPage(computer: ComputerAccess, args: PageArgs): Promise<BrowserResult> {
+async function browserPage(computer: ComputerAccess, args: PageArgs, signal?: AbortSignal): Promise<BrowserResult> {
 	const need = (value: unknown, what: string) =>
 		value === undefined || value === "" ? { error: `${args.action} needs ${what}.` } : undefined;
 	switch (args.action) {
 		case "tabs":
-			return computer.browser({ action: "tabs" });
+			return computer.browser({ action: "tabs" }, signal);
 		case "switch":
 		case "close":
 			return (
 				need(args.tab, "tab (an id from tabs)") ??
-				computer.browser({ action: "tab", id: args.tab!, close: args.action === "close" })
+				computer.browser({ action: "tab", id: args.tab!, close: args.action === "close" }, signal)
 			);
 		case "new_tab": {
 			const missing = need(args.url, "url");
 			if (missing) return missing;
 			const refused = await computer.checkSite?.(args.url!);
-			return refused ? { error: refused } : computer.browser({ action: "navigate", url: args.url!, newTab: true });
+			return refused
+				? { error: refused }
+				: computer.browser({ action: "navigate", url: args.url!, newTab: true }, signal);
 		}
 		case "wait":
-			return computer.browser({
-				action: "wait",
-				...(args.text ? { text: args.text } : {}),
-				...(args.url ? { url: args.url } : {}),
-				ms: Math.min(Math.max(args.ms ?? 10_000, 0), WAIT_MAX_MS),
-			});
+			return computer.browser(
+				{
+					action: "wait",
+					...(args.text ? { text: args.text } : {}),
+					...(args.url ? { url: args.url } : {}),
+					ms: Math.min(Math.max(args.ms ?? 10_000, 0), WAIT_MAX_MS),
+				},
+				signal,
+			);
 		case "read":
-			return computer.browser({
-				action: "snapshot",
-				...(args.offset ? { offset: Math.max(0, Math.floor(args.offset)) } : {}),
-				...(args.selector ? { selector: args.selector } : {}),
-			});
+			return computer.browser(
+				{
+					action: "snapshot",
+					...(args.offset ? { offset: Math.max(0, Math.floor(args.offset)) } : {}),
+					...(args.selector ? { selector: args.selector } : {}),
+				},
+				signal,
+			);
 		case "screenshot":
-			return computer.browser({ action: "screenshot", ...(args.ref ? { ref: refOf(args.ref) } : {}) });
+			return computer.browser({ action: "screenshot", ...(args.ref ? { ref: refOf(args.ref) } : {}) }, signal);
 		case "evaluate":
-			return need(args.script, "script") ?? computer.browser({ action: "evaluate", script: args.script! });
+			return need(args.script, "script") ?? computer.browser({ action: "evaluate", script: args.script! }, signal);
 		case "upload":
 			return (
 				need(args.ref, "ref (the file field)") ??
 				(args.paths?.length ? undefined : { error: "upload needs paths (files on your computer)." }) ??
-				computer.browser({ action: "upload", ref: refOf(args.ref!), paths: args.paths! })
+				computer.browser({ action: "upload", ref: refOf(args.ref!), paths: args.paths! }, signal)
 			);
 		case "downloads":
-			return computer.browser({ action: "downloads" });
+			return computer.browser({ action: "downloads" }, signal);
 		case "record":
-			return computer.browser({ action: "record" });
+			return computer.browser({ action: "record" }, signal);
 		case "stop_recording":
-			return computer.browser({ action: "record", stop: true });
+			return computer.browser({ action: "record", stop: true }, signal);
 		default:
 			return {
 				error: `Unknown action "${args.action}": use tabs, switch, close, new_tab, wait, read, screenshot, evaluate, upload or downloads.`,
@@ -358,17 +373,22 @@ export function computerTools(computer: ComputerAccess) {
 			name: "browser_snapshot",
 			description: "See your browser's current page as text, with a ref for each element to act on.",
 			parameters: obj({}),
-			execute: async () => browserOutput(await computer.browser({ action: "snapshot" })),
+			execute: async (_args, _api, context) =>
+				browserOutput(await computer.browser({ action: "snapshot" }, context?.abortSignal)),
 		}),
 		defineTool({
 			name: "browser_navigate",
 			description: 'Open a URL in your browser ("back" goes back); returns its text and refs.',
 			parameters: obj({ url: str() }),
-			execute: async ({ url }) => {
+			execute: async ({ url }, _api, context) => {
+				const signal = context?.abortSignal;
 				const refused = url === "back" ? undefined : await computer.checkSite?.(url);
 				if (refused) return text(refused, true);
-				const opened = await computer.browser({ action: "navigate", url });
-				const page = opened.error || opened.dialog ? opened : await computer.browser({ action: "snapshot" });
+				const opened = await computer.browser({ action: "navigate", url }, signal);
+				const page =
+					opened.error || opened.dialog || signal?.aborted
+						? opened
+						: await computer.browser({ action: "snapshot" }, signal);
 				return withSiteNotes(browserOutput(page), page.url ?? opened.url);
 			},
 		}),
@@ -377,8 +397,8 @@ export function computerTools(computer: ComputerAccess) {
 			description:
 				'Act on a ref from your latest view of a page. press: text "Enter"; scroll: ref "page", text "down"/"up"; a dialog: ref "dialog", accept (text answers a prompt) or dismiss. Sign-ins: vaultItem + field fills from the vault, unseen.',
 			parameters: obj(STEP_FIELDS),
-			execute: async (args) => {
-				const page = await actOnce(computer, args);
+			execute: async (args, _api, context) => {
+				const page = await actOnce(computer, args, context?.abortSignal);
 				return withSiteNotes(browserOutput(page), page.url);
 			},
 		}),
@@ -387,8 +407,8 @@ export function computerTools(computer: ComputerAccess) {
 			description: `Several browser_act steps in one call, in order, on the page you last saw (fill a form's fields, then submit): each step takes browser_act's fields. Up to ${BROWSER_STEPS_MAX}. Stops at the first step that fails or once the page's address changes, then shows the page as browser_snapshot does.`,
 			deferred: true,
 			parameters: obj({ steps: arr(obj(STEP_FIELDS)) }),
-			execute: async ({ steps }) => {
-				const done = await browserSteps(computer, steps);
+			execute: async ({ steps }, _api, context) => {
+				const done = await browserSteps(computer, steps, context?.abortSignal);
 				return withSiteNotes(done, /^URL: (\S+)/m.exec(outputText(done))?.[1]);
 			},
 		}),
@@ -411,8 +431,8 @@ export function computerTools(computer: ComputerAccess) {
 				script: opt(str({ description: "evaluate: one JavaScript expression; its value comes back as JSON" })),
 				paths: opt(arr(str(), { description: "upload: absolute paths of files on your computer" })),
 			}),
-			execute: async (args) => {
-				const page = await browserPage(computer, args);
+			execute: async (args, _api, context) => {
+				const page = await browserPage(computer, args, context?.abortSignal);
 				return withSiteNotes(browserOutput(page), page.url);
 			},
 		}),
@@ -420,7 +440,8 @@ export function computerTools(computer: ComputerAccess) {
 			name: "computer_screenshot",
 			description: "See your whole desktop (1280x800): other apps, or what browser_snapshot misses.",
 			parameters: obj({}),
-			execute: async () => desktopOutput(await computer.desktop({ action: "screenshot" })),
+			execute: async (_args, _api, context) =>
+				desktopOutput(await computer.desktop({ action: "screenshot" }, context?.abortSignal)),
 		}),
 		defineTool({
 			name: "show_screen",
@@ -456,7 +477,7 @@ export function computerTools(computer: ComputerAccess) {
 				dy: opt(num()),
 				points: opt(arr(obj({ x: num(), y: num() }))),
 			}),
-			execute: async (args) => {
+			execute: async (args, _api, context) => {
 				const { action } = args;
 				const request: DesktopRequest | undefined =
 					action === "type"
@@ -477,7 +498,7 @@ export function computerTools(computer: ComputerAccess) {
 										? { action, x: args.x, y: args.y, dy: args.dy ?? 3 }
 										: { action, x: args.x, y: args.y };
 				if (!request) return text("Missing arguments for that action.", true);
-				return desktopOutput(await computer.desktop(request));
+				return desktopOutput(await computer.desktop(request, context?.abortSignal));
 			},
 		}),
 	];
