@@ -9,35 +9,21 @@ export type RoutineRunData = {
 	source: RoutineRunSource;
 	appId?: string;
 	title: string;
+	prompt: string;
+	event?: string;
 };
 
 export type RoutineRunShown = Pick<RoutineRunEntry, "routineId" | "name" | "source" | "title" | "prompt"> &
 	Partial<Pick<RoutineRunEntry, "appId" | "event">>;
 
-const OPENING = /^Routine "[\s\S]+?" is running now: /;
-const LATE = /\n\(This scheduled run is \d+ minutes late;[^)]*\)$/;
-const FENCE = /^~~~ outside text from .+? \((?:data|data to work on)[^)]*\)$/;
-
-export function routineRunShown(text: string, data: RoutineRunData): RoutineRunShown {
-	const opening = OPENING.exec(text);
-	const rest = opening ? text.slice(opening[0].length) : text;
-	const at = rest.indexOf("\n\n~~~ outside text from ");
-	const prompt = (at >= 0 ? rest.slice(0, at) : rest).replace(LATE, "").trim();
-	const event =
-		at >= 0
-			? rest
-					.slice(at + 2)
-					.split("\n")
-					.filter((line) => !FENCE.test(line) && line !== "~~~")
-					.join("\n")
-					.trim()
-			: undefined;
+export function routineRunShown(data: RoutineRunData): RoutineRunShown {
+	const event = typeof data.event === "string" ? data.event.trim() : "";
 	return {
 		routineId: data.routineId,
 		name: data.name,
 		source: data.source,
 		title: data.title,
-		prompt,
+		prompt: data.prompt.trim(),
 		...(data.appId ? { appId: data.appId } : {}),
 		...(event ? { event } : {}),
 	};
