@@ -383,3 +383,15 @@ it("lists the page's calls as before and wraps evaluate in any spelling", async 
 	expect(result.output[0]!.text).toContain('"has": true');
 	expect(result.output[0]!.text).toContain('"keys": true');
 });
+
+it("lets a program catch an argument evaluate cannot send, and wraps evaluate spelled with punctuation", async () => {
+	const { calls, execute } = tools();
+	const result = await execute(`
+		const loop = {}; loop.self = loop;
+		const caught = await page.evaluate((value) => value, loop).catch(() => "caught");
+		await page.evaluate_(() => 2);
+		return caught;
+	`);
+	expect(result.output[0]!.text).toContain("caught");
+	expect(calls).toEqual(['browser_page {"action":"evaluate","script":"(() => 2)()"}']);
+});
