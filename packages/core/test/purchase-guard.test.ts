@@ -141,9 +141,12 @@ describe("the words of a purchase", () => {
 			"Pick up in store",
 			"Review order",
 			"Confirm and continue",
-			"Sign up",
 		])
 			expect(finishes(button(name), page), name).toBeUndefined();
+		const card = { url: "https://app.example.com/signup", frames: ["js.stripe.com"] };
+		for (const name of ["Sign up", "Register", "Agree and continue", "Confirm & continue"])
+			expect(finishes(button(name), card), name).toBe("unclear");
+		expect(finishes(button("Register"), { url: "https://race.example.org/register/checkout" })).toBe("unclear");
 		for (const role of ["textbox", "checkbox", "radio", "combobox"])
 			expect(finishes({ role, name: "" }, page), role).toBeUndefined();
 		for (const name of ["Terms of service", "Order history", "Edit address"])
@@ -333,7 +336,15 @@ describe("the purchase guard", () => {
 		];
 		for (const request of presses)
 			expect((await guard.desktop(request))?.error, JSON.stringify(request)).toContain('clicking "Buy now"');
-		for (const request of [key("Tab", "Return"), key("space", "space"), type("\t "), type("  ")])
+		for (const request of [
+			key("Tab", "Return"),
+			key("Tab+space"),
+			key("Tab+Return"),
+			key("shift+Tab+Return"),
+			key("space", "space"),
+			type("\t "),
+			type("  "),
+		])
 			expect((await guard.desktop(request))?.error, JSON.stringify(request)).toContain("in a request of its own");
 		const reads = state.reads;
 		for (const request of [key("Tab"), key("ctrl+l"), key("Page_Down", "Down"), type("4242")])

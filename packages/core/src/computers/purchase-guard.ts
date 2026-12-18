@@ -25,6 +25,7 @@ export const PURCHASE_SPENT_KEY = "purchase_spent_at";
 const PRESSES = new Set(["click", "double_click", "check", "uncheck", "drag"]);
 const ACTIVATING_KEY = /^(?:\s*|enter|return|numpadenter|kp_enter|space(?:bar)?)$/i;
 const SPACE_KEY = /^(?: +|space(?:bar)?|kp_space)$/i;
+const MODIFIER = /^(?:ctrl|control|alt|shift|super|meta|(?:control|alt|shift|super|meta)_[lr])$/i;
 const HARMLESS_KEY =
 	/^(?:[a-z0-9]|ctrl|control|alt|shift|super|meta|(?:control|alt|shift|super|meta)_[lr]|tab|iso_left_tab|escape|up|down|left|right|home|end|page_?(?:up|down)|prior|next|backspace|delete|f\d{1,2})$/i;
 
@@ -191,10 +192,13 @@ function keysPressed(request: DesktopRequest): { enter: boolean; moves: boolean;
 	if (request.action !== "key") return undefined;
 	const presses = (combination: string) => combination.split("+").some((part) => !HARMLESS_KEY.test(part));
 	if (!request.keys.some(presses)) return undefined;
-	const parts = (request.keys[0] ?? "").split("+").filter((part) => !HARMLESS_KEY.test(part));
+	const first = (request.keys[0] ?? "").split("+");
+	const parts = first.filter((part) => !HARMLESS_KEY.test(part));
 	return {
 		enter: !parts.every((part) => SPACE_KEY.test(part)),
-		moves: request.keys.slice(1).some(presses),
+		moves:
+			request.keys.slice(1).some(presses) ||
+			(parts.length > 0 && first.some((part) => HARMLESS_KEY.test(part) && !MODIFIER.test(part))),
 		twice: false,
 	};
 }

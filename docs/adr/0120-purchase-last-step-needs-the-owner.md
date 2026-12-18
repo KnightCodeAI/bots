@@ -24,6 +24,8 @@ with confirm_purchase's card.
   for a desktop key, whatever has the focus, in every page that shows on the screen. In the browser tools, when it
   cannot find out, nothing is done, and the step names the control that was judged, so the computer presses nothing
   else.
+- A desktop key that presses goes in a request of its own, with only modifiers beside it (not `Tab+Return`), so nothing
+  moves the focus between the read and the press.
 - The address, the title and the control are read where the page's own scripts cannot change the answer.
 - On any page, words that finish a purchase are held ("Place order", "Buy $4.99"). On a checkout page, a button is held
   unless its words plainly lead nowhere final ("Edit", "No thanks", "Continue to payment"), as are Enter in a field that
