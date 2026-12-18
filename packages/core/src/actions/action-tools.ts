@@ -20,7 +20,7 @@ const text = (value: string, isError = false) => ({
 
 const DONE = "Done.";
 const QUEUED = "Queued for delivery.";
-const FAILED = "Not done: it failed. What came back follows as a message; do not tell the owner it was done.";
+const FAILED = "Not done: it failed. Do not say it was done. Your chat with the owner gets a message with the reason.";
 
 export const OWN_GATE_REPLIES: readonly string[] = [APPROVAL_WAITING, DONE, QUEUED];
 

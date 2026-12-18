@@ -19,6 +19,7 @@ export {
 	type ViewExtras,
 	ROUTINE_NOTE,
 	TEXTING_NOTE,
+	withoutOutsideText,
 	withoutRoomNotes,
 } from "./live-view.ts";
 export { APPROVAL_WAITING, ASKED_OWNER, askedOwner, guardModelReply, reasoningGuard } from "./model-reply.ts";

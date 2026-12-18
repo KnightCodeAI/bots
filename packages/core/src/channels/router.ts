@@ -69,7 +69,7 @@ export function namedBot(text: string, candidates: readonly RouteCandidate[]): R
 	const named = candidates.filter((bot) => {
 		const name = escape(bot.name.trim());
 		if (!name) return false;
-		const mention = new RegExp(`(?<![\\p{L}\\p{N}_])@${name}(?![\\p{L}\\p{N}])`, "iu");
+		const mention = new RegExp(`(?<![A-Za-z0-9_%+-])@${name}(?![\\p{L}\\p{N}])`, "iu");
 		const opening = new RegExp(`^\\s*(?:(?:hey|hi|hello|ok|okay)[\\s,]+)?${name}\\s*(?:[,:!]|$)`, "iu");
 		return mention.test(text) || opening.test(text);
 	});

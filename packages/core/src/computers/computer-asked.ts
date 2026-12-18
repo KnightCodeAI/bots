@@ -1,3 +1,5 @@
+import { messageSource, withoutOutsideText } from "../threads/live-view.ts";
+
 const ASKS =
 	/\b(?:use|using|with|on|in|via|through|from|open\w*(?:\s+\S+){0,3}\s+(?:in|on|with))\s+(?:your|the|ur)\s+(?:own\s+)?(?:computer|browser|desktop|screen|chrome|machine|pc)\b/i;
 const NOT = /\b(?:don'?t|do not|no need to|never|without|instead of|not)\b(?:\s+\S+){0,2}\s*$/i;
@@ -8,16 +10,21 @@ export function asksForComputer(text: string): boolean {
 	return !NOT.test(text.slice(Math.max(0, found.index - 40), found.index));
 }
 
+function textOf(content: unknown): string {
+	if (typeof content === "string") return content;
+	const blocks = Array.isArray(content) ? (content as { type?: string; text?: string }[]) : [];
+	return blocks
+		.filter((block) => block.type === "text")
+		.map((block) => block.text ?? "")
+		.join("\n");
+}
+
 export function latestUserText(messages: readonly { role: string; content?: unknown }[]): string {
 	for (let index = messages.length - 1; index >= 0; index--) {
 		const message = messages[index]!;
 		if (message.role !== "user") continue;
-		if (typeof message.content === "string") return message.content;
-		const blocks = Array.isArray(message.content) ? (message.content as { type?: string; text?: string }[]) : [];
-		return blocks
-			.filter((block) => block.type === "text")
-			.map((block) => block.text ?? "")
-			.join("\n");
+		const text = textOf(message.content);
+		if (messageSource(text) !== "note") return withoutOutsideText(text);
 	}
 	return "";
 }
