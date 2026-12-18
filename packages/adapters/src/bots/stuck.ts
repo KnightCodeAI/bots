@@ -1,4 +1,4 @@
-import { meta, SettingsStore, setMeta } from "@heygofer/core/bots";
+import { lockStatus, meta, SettingsStore, setMeta } from "@heygofer/core/bots";
 import { addHostEntry } from "@heygofer/core/threads";
 import { publish, topics } from "@heygofer/db";
 import { queueInput } from "../runs/wake.ts";
@@ -21,6 +21,7 @@ export async function checkStuck(
 	now = Date.now(),
 ): Promise<void> {
 	const outcome = await config.database.account(accountId, async (sql) => {
+		await lockStatus(sql, botId);
 		if ((await meta(sql, botId, "status")) !== "working") return undefined;
 		const name = (await new SettingsStore(sql, accountId, botId).read()).name;
 		const say = (text: string) =>

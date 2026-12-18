@@ -1,4 +1,5 @@
 import { checkStuck, RUN_MAX_MS, STUCK_REMIND_MS, STUCK_STOP_MS } from "@heygofer/adapters";
+import { setBotStatus } from "@heygofer/core/bots";
 import { scopedDatabase } from "@heygofer/db";
 import { testServerUrl } from "@heygofer/db/testing";
 import pg from "pg";
@@ -89,6 +90,20 @@ describe.skipIf(!testServerUrl)("stuck runs", () => {
 		await expect.poll(() => workingSince(bot.id), { timeout: 10_000 }).toBe(0);
 		socket.ws.close();
 	}, 90_000);
+
+	it("clears the clock when a run ends while its start is still being written", async () => {
+		const { accountId, bot } = await accountWithBot(front, "Quickend");
+		const database = scopedDatabase(pool);
+		await database.account(accountId, (sql) => setBotStatus(sql, accountId, bot.id, "idle"));
+		let ended: Promise<boolean> | undefined;
+		await database.account(accountId, async (sql) => {
+			await setBotStatus(sql, accountId, bot.id, "working");
+			ended = database.account(accountId, (other) => setBotStatus(other, accountId, bot.id, "idle"));
+			await new Promise((resolve) => setTimeout(resolve, 300));
+		});
+		expect(await ended).toBe(true);
+		expect(await workingSince(bot.id)).toBe(0);
+	}, 60_000);
 
 	it("counts the four hours again from the owner's latest message", async () => {
 		const { client, accountId, bot } = await accountWithBot(front, "Supervised");
