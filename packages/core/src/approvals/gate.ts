@@ -379,17 +379,17 @@ export async function deliverAction(context: GateContext, actionId: string): Pro
 	const adapter = context.adapterFor(before.intent.tool);
 	if (!adapter) return before.state;
 	const state = await dispatch(context.database, context.accountId, actionId, adapter);
-	if (state === "pending" || (state === "unknown" && adapter.kind === "neither")) {
+	if (state === "pending" || state === "failed" || (state === "unknown" && adapter.kind === "neither")) {
 		const error = (await context.database.account(context.accountId, (sql) => getAction(sql, actionId)))?.error;
 		if (error)
 			console.error(
-				`action ${actionId} (${before.intent.tool}): ${state === "pending" ? "not sent yet" : "outcome unknown"}: ${error}`,
+				`action ${actionId} (${before.intent.tool}): ${state === "pending" ? "not sent yet" : state === "failed" ? "failed" : "outcome unknown"}: ${error}`,
 			);
 	}
 	if (state !== "pending" && (state !== "unknown" || adapter.kind === "neither")) await context.settled?.(actionId);
 	if ((state === "sent" || state === "confirmed") && before.state !== "sent" && before.state !== "confirmed")
 		await context.done?.(before.intent).catch((failure: unknown) => console.error("action done note", failure));
-	if (state === "failed" && before.state !== "failed") {
+	if (state === "failed" && before.state !== "failed" && (before.approvalId || !adapter.answersCall)) {
 		const error =
 			(await context.database.account(context.accountId, (sql) => getAction(sql, actionId)))?.error ?? "it failed";
 		await context

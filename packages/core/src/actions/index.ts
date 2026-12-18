@@ -9,6 +9,7 @@ export {
 	dispatch,
 	getAction,
 	markApproved,
+	OutcomeUnknown,
 	recordAction,
 	type WriteAdapter,
 } from "./actions.ts";

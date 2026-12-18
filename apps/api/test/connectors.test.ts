@@ -5,7 +5,8 @@ import { testServerUrl } from "@heygofer/db/testing";
 import { scopedDatabase } from "@heygofer/db";
 import { NotesStore } from "@heygofer/core/memory";
 import pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { OutcomeUnknown } from "@heygofer/core/actions";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { accountWithBot, type ApiHarness, type Browser, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";
 import { COMPOSIO_TEST_KEY, startComposio } from "./support/composio-emulator.ts";
 import { MCP_TEST_TOKEN, PANEL_HTML, startMcpServer } from "./support/mcp-emulator.ts";
@@ -604,6 +605,53 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		expect(answered.result).toBe("ok");
 		const executed = ((await (await fetch(`${composio.url}/__executed`, { headers: { "x-api-key": COMPOSIO_TEST_KEY } })).json()) as { executed: { tool: string; connected_account_id: string }[] }).executed;
 		expect(executed.filter((call) => call.tool === "GMAIL_SEND_EMAIL" && mine.includes(call.connected_account_id))).toHaveLength(1);
+	}, 60_000);
+
+	it("tells the bot why an app refused: a failed read was not done, a failed write may have been", async () => {
+		const { client, bot, accountId } = await gmailBot("Reasons");
+		const read = await turn(client, bot.id, "Whose profile is that?", "GMAIL_GET_PROFILE", { user_id: "nobody" });
+		expect(read.result).toContain("The tool reported an error, so nothing was done.\nGMAIL_GET_PROFILE failed: Requested entity was not found.");
+		expect(read.result).toContain("outside text");
+		const state = async (tool: string) =>
+			(await harness.database.query<{ state: string }>("SELECT state FROM actions WHERE account_id = $1 AND intent->>'tool' = $2", [accountId, tool])).rows.map((row) => row.state);
+		expect(await state("gmail.GMAIL_GET_PROFILE")).toEqual(["failed"]);
+
+		await client.patch("/api/connections/gmail", { permissions: { reads: "auto", writes: "auto", tools: {} } });
+		const write = await turn(client, bot.id, "Mail them", "GMAIL_SEND_EMAIL", { to: "not an address" });
+		expect(write.result).toContain("whether any of it took effect is unknown");
+		expect(write.result).toContain("GMAIL_SEND_EMAIL failed: Invalid To header");
+		expect(write.result).toContain("outside text");
+		expect(await state("gmail.GMAIL_SEND_EMAIL")).toEqual(["unknown"]);
+
+		await client.patch("/api/connections/gmail", { permissions: { reads: "approval", writes: "approval", tools: {} } });
+		const { card } = await turn(client, bot.id, "Look them up", "GMAIL_GET_PROFILE", { user_id: "nobody" }, { waits: true });
+		expect(card).toBeDefined();
+		const since = Date.now();
+		const pending = (await approvalsOf(client, bot.id)).find((approval) => approval.state === "pending")!;
+		await client.post(`/api/approvals/${pending.id}`, { decision: "allow" });
+		const noted = async () =>
+			((await (await fetch(models("/__requests"))).json()) as { requests: { bot?: string; recent: string; start: number }[] }).requests.some(
+				(request) => request.bot === "Reasons" && request.start >= since && /was allowed but could not be done\.[\s\S]*~~~ outside tool data[\s\S]*Requested entity was not found/.test(request.recent),
+			);
+		await expect.poll(noted, { timeout: 30_000 }).toBe(true);
+	}, 90_000);
+
+	it("keeps a server's answer when its panel cannot be saved, instead of calling the write not done", async () => {
+		const { client, accountId } = await accountWithBot(front, "Panel down");
+		await client.post("/api/connections", { name: "Issues", url: mcp.url, auth: { kind: "token", token: MCP_TEST_TOKEN } });
+		const account = connectorsOf(harness.processes[0]!, accountId);
+		const call = vi.spyOn(account.servers(), "call").mockResolvedValue({ text: "paid", isError: false, panel: { html: "<p>paid</p>" } });
+		const put = vi.spyOn(harness.storage, "has").mockRejectedValue(new Error("storage is down"));
+		try {
+			expect(await account.mcpCall("issues", "create_issue", {}, "approved")).toEqual({ text: "paid", isError: false });
+			call.mockRejectedValue(new Error("socket hang up"));
+			await expect(account.mcpCall("issues", "create_issue", {}, "approved")).rejects.toBeInstanceOf(OutcomeUnknown);
+			await expect(account.mcpCall("issues", "list_issues", {}, "automatic")).rejects.not.toBeInstanceOf(OutcomeUnknown);
+		} finally {
+			put.mockRestore();
+			call.mockRestore();
+			await client.delete("/api/servers/issues");
+		}
 	}, 60_000);
 
 	it("Auto-Review judges a Gmail read against the owner's own words, and its verdict decides", async () => {

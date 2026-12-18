@@ -27,6 +27,7 @@ export type WriteAdapter = {
 	id: string;
 	kind: "idempotent" | "reconcilable" | "neither";
 	send(action: ActionRecord): Promise<DeliveryResult>;
+	answersCall?: true;
 	check?(action: ActionRecord): Promise<"done" | "not_done" | "unknown">;
 };
 
@@ -95,6 +96,8 @@ export async function approvedSince(sql: Sql, botId: string, tool: string, since
 	);
 	return Number(rows[0]?.n ?? 0);
 }
+
+export class OutcomeUnknown extends Error {}
 
 export async function dispatch(
 	database: Database,
