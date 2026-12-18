@@ -152,7 +152,7 @@ const ART = {
       <path d="M58 30h62a8 8 0 0 1 8 8v44a8 8 0 0 1-8 8H58L30 60z" fill="#ffcf2e" {...line} />
       <circle cx="48" cy="60" r="6" fill="#fafaf7" {...line} />
       <path d="M44 56C30 40 26 22 38 16" fill="none" {...line} strokeWidth={2.5} />
-      <text x="92" y="71" textAnchor="middle" fontSize="30" fontWeight="800" fill={INK} fontFamily="var(--font-display)">
+      <text x="92" y="71" textAnchor="middle" fontSize="30" fontWeight="760" fill={INK} fontFamily="var(--font-display)">
         ${PLAN.price}
       </text>
     </g>

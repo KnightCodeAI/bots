@@ -20,6 +20,13 @@ const SCRUB: [RegExp, string][] = [
   [/\bHe prefers\b/g, "Alex prefers"],
 ];
 
+const LOGO_FILES: Record<string, string> = { teams: "microsoft_teams", "search-console": "google_search_console", buffer: "", workday: "", bigquery: "googlebigquery" };
+
+const logoOf = (id: string) => {
+  const file = LOGO_FILES[id] ?? id.replaceAll("-", "");
+  return file && `/logos/apps/${file}.webp`;
+};
+
 const remembered = (name: string, description: string, body: string, ageDays: number): Note => ({
   name,
   description,
@@ -33,6 +40,7 @@ const remembered = (name: string, description: string, body: string, ageDays: nu
 function demoSeed(): FakeSeed {
   const seed = defaultSeed();
   seed.templates = TEMPLATES;
+  for (const app of seed.catalog) app.icon = logoOf(app.id);
   seed.notes[GOFER] = [
     remembered("seat", "aisle seat, always", "Book aisle seats on every flight.", 0),
     remembered("dana", "Dana signs off on anything over $500", "Dana approves any spend over $500.", 2),

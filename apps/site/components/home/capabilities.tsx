@@ -13,6 +13,7 @@ import routines from "@/assets/shots/routines.webp";
 function Tile({
   title,
   body,
+  more,
   tone,
   dark,
   className = "",
@@ -20,6 +21,7 @@ function Tile({
 }: {
   title: string;
   body: string;
+  more: readonly [label: string, href: string];
   tone: string;
   dark?: boolean;
   className?: string;
@@ -33,6 +35,12 @@ function Tile({
       <div className="relative z-10 max-w-[26rem] px-7 pt-7 sm:px-9 sm:pt-9">
         <h3 className="display text-[clamp(1.5rem,2.4vw,1.95rem)] leading-[1.05]">{title}</h3>
         <p className={`mt-2.5 text-[15px] leading-relaxed ${dark ? "text-white/70" : "text-ink/70"}`}>{body}</p>
+        <a
+          href={more[1]}
+          className="relative mt-3 inline-block text-[15px] font-semibold underline decoration-1 underline-offset-[0.2em] after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2 hover:decoration-2 focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-current"
+        >
+          {more[0]}
+        </a>
       </div>
       <div className={`relative mt-8 flex flex-1 items-end justify-center`}>{children}</div>
     </article>
@@ -59,7 +67,7 @@ const CHATS: { name: ChatLogo; label: string; href: string; tilt: number }[] = [
 
 export function Capabilities() {
   return (
-    <section aria-labelledby="capabilities" className="px-4 pt-10 pb-28 sm:px-8">
+    <section aria-labelledby="capabilities" className="px-4 pb-28 sm:px-8">
       <div className="mx-auto max-w-6xl">
         <h2 id="capabilities" className="display max-w-3xl text-[clamp(2.2rem,5.4vw,4rem)] leading-[1.02] text-ink">
           More than a chat window.
@@ -72,6 +80,7 @@ export function Capabilities() {
           <Tile
             title="Close the laptop. Your gofer keeps going."
             body="It works on its own computer in the cloud, so errands finish while you sleep."
+            more={["An AI agent with its own computer", "/ai-assistant/computer-use"]}
             tone="#050505"
             dark
             className="lg:min-h-[460px] lg:col-span-2"
@@ -95,6 +104,7 @@ export function Capabilities() {
           <Tile
             title="Call it out loud."
             body="Ring your gofer and talk it through. It listens, answers and gets on with it."
+            more={["An AI voice assistant you can call", "/voice"]}
             tone="#e4dbff"
             className="lg:min-h-[460px]"
           >
@@ -107,6 +117,7 @@ export function Capabilities() {
           <Tile
             title="It remembers you."
             body="Aisle seats, quiet tables, who signs off on what. It keeps notes you can read and correct."
+            more={["An AI agent with memory", "/ai-assistant/memory"]}
             tone="#ffe58a"
             className="lg:min-h-[420px]"
           >
@@ -116,6 +127,7 @@ export function Capabilities() {
           <Tile
             title="Runs on a schedule."
             body="A briefing every weekday at 8. A summary the moment an incident fires."
+            more={["A 24/7 AI agent", "/ai-assistant/always-on"]}
             tone="#c8f0d8"
             className="lg:min-h-[420px]"
           >
@@ -125,6 +137,7 @@ export function Capabilities() {
           <Tile
             title="Brings in the team."
             body="Gofer hands work to the right bot, and they sort it out in one thread."
+            more={["A team of AI agents", "/ai-assistant/agent-team"]}
             tone="#ffd6e8"
             className="lg:min-h-[420px]"
           >

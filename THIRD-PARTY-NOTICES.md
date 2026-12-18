@@ -21,3 +21,12 @@ https://github.com/bklit/bklit-ui, MIT License. No code is copied. The usage car
 `packages/ui/src/features/usage/UsageChart.tsx` follows the look of its stat cards and bar charts: a headline that becomes
 the day pointed at, a trend badge, rounded bars that grow in, the other bars fading while one is pointed at, and dashed
 guides.
+
+## Bricolage Grotesque, Caveat and Libre Franklin
+
+https://github.com/ateliertriay/bricolage, Copyright 2022 The Bricolage Grotesque Project Authors;
+https://github.com/googlefonts/caveat, Copyright 2014 The Caveat Project Authors; and
+https://github.com/googlefonts/Libre-Franklin, Copyright 2020 The Libre Franklin Project Authors. SIL Open Font
+License 1.1, in `apps/site/assets/fonts/OFL.txt`. The two `.woff2` files there are Google Fonts' Latin files cut to the
+styles the site uses, with `fonttools varLib.instancer <file> wght=760 wdth=94` (Bricolage Grotesque) and `wght=600`
+(Caveat).

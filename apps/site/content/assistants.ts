@@ -1,5 +1,6 @@
 import type { ChatLogo } from "@/components/brand/chat-app-logos";
 import { APP_COUNT } from "@/content/apps";
+import { COST } from "@/content/faq";
 import { JOBS } from "@/content/jobs";
 import { PLAN } from "@/content/pricing";
 import type { PageSeo } from "@/seo/pages";
@@ -21,11 +22,6 @@ export type Assistant = {
   questions: readonly (readonly [string, string])[];
   jobs: readonly string[];
 };
-
-const COST = [
-  "What does it cost?",
-  `HeyGofer is open source, so running it on your own server is free. The hosted plan is $${PLAN.price} a month and is on a waitlist for now. Either way it runs on your own AI provider account, and that provider bills you for model use.`,
-] as const;
 
 export const ASSISTANTS: readonly Assistant[] = [
   {

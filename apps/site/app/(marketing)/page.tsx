@@ -1,6 +1,9 @@
 import { Apps } from "@/components/home/apps";
 import { Capabilities } from "@/components/home/capabilities";
 import { Closing } from "@/components/home/closing";
+import { Compared } from "@/components/home/compared";
+import { Control } from "@/components/home/control";
+import { Errands } from "@/components/home/errands";
 import { Faq } from "@/components/home/faq";
 import { Hero } from "@/components/home/hero";
 import { Jobs } from "@/components/home/jobs";
@@ -20,9 +23,12 @@ export default function Home() {
       <JsonLd data={graph(organization, website, product, faqPage(FAQ))} />
       <main>
         <Hero />
+        <Errands />
         <Capabilities />
+        <Control />
         <Apps />
         <Jobs />
+        <Compared />
         <Pricing />
         <OpenSource />
         <Faq />

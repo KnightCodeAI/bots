@@ -15,86 +15,66 @@ const STICKERS: { bot: SiteBot; tilt: number; size: number; at: readonly [left: 
   { bot: BOTS.designer, tilt: -6, size: 90, at: [88, 56] },
 ];
 
-const ERRANDS: { icon: IconName; label: string; gofer: number; state: AvatarState; ask: string; reply: string }[] = [
+const ERRANDS: { icon: IconName; label: string; gofer: number; state: AvatarState }[] = [
   {
     icon: "table",
     label: "book the table",
     gofer: 0,
     state: "searching",
-    ask: "table for 4 on friday? somewhere we can actually hear each other",
-    reply: "Booked Lupa for 8:15 on Friday, a corner table for four. The confirmation is in your inbox.",
   },
   {
     icon: "terminal",
     label: "fix the red build",
     gofer: 1,
     state: "coding",
-    ask: "main is red again after last night's merge, can you take a look",
-    reply: "A test was waiting on a slow API. I mocked it, CI is green, and the fix is up as a PR for you.",
   },
   {
     icon: "envelope",
     label: "chase the invoice",
     gofer: 2,
     state: "writing",
-    ask: "kite studio still hasn't paid the march invoice, can you nudge them",
-    reply: "Sent them a friendly reminder with the invoice attached. I'll check the account again on Monday.",
   },
   {
     icon: "merge",
     label: "review the PR",
     gofer: 1,
     state: "reading",
-    ask: "can you review #412 before standup?",
-    reply: "Left six comments on #412. One real bug: the retry loop never stops on a 401. I suggested a fix inline.",
   },
   {
     icon: "palette",
     label: "design the banner",
     gofer: 4,
     state: "working",
-    ask: "we need a launch banner for the blog and X, keep it on brand",
-    reply: "Made three versions in your brand colours. They're in the Figma file, and my pick is the second.",
   },
   {
     icon: "plane",
     label: "find a cheaper flight",
     gofer: 3,
     state: "searching",
-    ask: "watch flights to goa for the 14th and tell me if one drops under ₹6,000",
-    reply: "One just dropped to ₹5,420, IndiGo at 7:05 am. Want it? I'll ask again before I pay.",
   },
   {
     icon: "bug",
     label: "triage the bugs",
     gofer: 1,
     state: "working",
-    ask: "sort out the issues that came in over the weekend",
-    reply: "Labelled 14 issues, closed 3 duplicates and flagged 2 crashes for you. The rest are in the backlog.",
   },
   {
     icon: "notes",
     label: "write release notes",
     gofer: 0,
     state: "writing",
-    ask: "draft the notes for v2.4 from what merged this sprint",
-    reply: "Drafted the v2.4 notes from 23 merged PRs, grouped by feature. They're in the doc for your edits.",
   },
   {
     icon: "video",
     label: "cut the demo video",
     gofer: 4,
     state: "working",
-    ask: "trim yesterday's demo recording to under a minute with captions",
-    reply: "Cut it to 58 seconds, added captions and exported one for X and one for LinkedIn.",
   },
   {
     icon: "form",
     label: "fill the visa form",
     gofer: 0,
     state: "writing",
-    ask: "can you do the schengen visa form? everything is in my drive folder",
-    reply: "All eleven pages are filled in from your documents. Two answers need you before I submit.",
   },
 ];
 
@@ -312,10 +292,10 @@ export function HeroHeadline() {
       onPointerLeave={() => setHolding(false)}
       onFocus={() => setHolding(true)}
       onBlur={() => setHolding(false)}
-      className="display relative mx-auto mt-6 max-w-5xl text-[clamp(1.6rem,7.4vw,4.6rem)] leading-[1.14] text-balance text-ink-mute max-sm:min-h-[5.6em] max-sm:leading-[1.4] sm:mt-8 xl:mt-0"
+      className="display relative mx-auto mt-6 max-w-5xl text-[clamp(1.6rem,7.4vw,4.1rem)] xl:text-[clamp(3.8rem,4.85vw,4.1rem)] leading-[1.14] text-balance text-ink-mute max-sm:min-h-[5.6em] max-sm:leading-[1.4] sm:max-[980px]:min-h-[4.68em] sm:mt-8 xl:mt-0"
     >
       <span className="block text-ink">
-        Text a gofer on{" "}
+        Text an AI gofer on{" "}
         <Chip
           lead={<AppLogo name={app.logo} className="size-[0.72em] shrink-0 translate-y-[0.03em]" />}
           label={app.label}

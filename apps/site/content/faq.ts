@@ -1,7 +1,19 @@
+import { PLAN } from "@/content/pricing";
+import { LAUNCHED } from "@/lib/site";
+
+export const COST = [
+  "What does it cost?",
+  `HeyGofer is open source, so running it on your own server is free. The hosted plan is $${PLAN.price} a month${LAUNCHED ? "" : " and is on a waitlist for now"}. Either way it runs on your own AI provider account, and that provider bills you for model use.`,
+] as const;
+
 export const FAQ = [
   [
-    "What is a gofer?",
-    "An assistant with its own chat, memory, files and computer. Message it what you need; it does the work and tells you when it is done or needs you.",
+    "What is HeyGofer?",
+    "HeyGofer is an open source AI personal assistant. Each assistant is called a gofer. It has its own chat, memory and files, and works on a computer in the cloud. Message it what you need; it does the work and tells you when it is done or needs you.",
+  ],
+  [
+    "How is it different from a chatbot?",
+    "It acts. A chatbot tells you how to do something. A gofer has a computer to work on, so it opens the site, signs in, does the job and reports back.",
   ],
   [
     "Does it act without asking me?",
@@ -9,7 +21,7 @@ export const FAQ = [
   ],
   [
     "Can it spend my money?",
-    "Not without you. On any checkout page, the step that places the order waits until you confirm that purchase, whatever approval mode you use.",
+    "Not without you. Its browser stops at the step that places an order until you confirm that purchase, whatever approval mode you use. Your yes counts for ten minutes in that one shop, and ends once the order is placed.",
   ],
   [
     "Does the AI see my passwords?",
@@ -17,7 +29,7 @@ export const FAQ = [
   ],
   [
     "What happens when I close my laptop?",
-    "Nothing changes. Your gofer works on its own computer in the cloud and sends you a notification when it needs you.",
+    "Nothing changes. Your gofer works on a computer in the cloud and sends you a notification when it needs you.",
   ],
   [
     "Which AI does it run on?",
@@ -31,6 +43,7 @@ export const FAQ = [
     "Is HeyGofer open source?",
     "Yes. The code is public under the GNU AGPL, version 3, and you can run it on your own server for free. The hosted plan runs the same code, for when you would rather not run a server.",
   ],
+  COST,
   [
     "Where can I message it?",
     "In the web and desktop apps, by email, and from Slack, Telegram, WhatsApp, Discord, Microsoft Teams or Google Chat. iMessage works through Photon with no Mac needed, or through BlueBubbles on your own Mac.",

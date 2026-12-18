@@ -15,8 +15,8 @@ export function Hero() {
         <HeroHeadline />
 
         <p className="relative mx-auto mt-6 max-w-[37rem] text-lg leading-[1.65] text-pretty text-ink-soft">
-          <strong className="font-semibold text-ink">HeyGofer</strong> gives you a helper with its own computer in the cloud. Text it
-          from{" "}
+          <strong className="font-semibold text-ink">HeyGofer</strong> is an open source AI personal assistant with its own computer in the
+          cloud. Text it from{" "}
           {APPS.map((a, i) => (
             <Fragment key={a.label}>
               {i === 0 ? "" : i === APPS.length - 1 ? " or " : ", "}
@@ -39,6 +39,15 @@ export function Hero() {
           <p className="inline-flex items-center gap-1.5 text-sm text-ink-soft">
             <Icon name="moon" className="size-4 text-grape" />
             Keeps going with your laptop shut.
+          </p>
+          <p className="text-[15px] text-ink-soft">
+            Or{" "}
+            <a
+              href="/self-host"
+              className="relative font-medium text-ink underline decoration-1 underline-offset-[0.2em] after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2 hover:decoration-2 focus-visible:outline-[3px] focus-visible:outline-ink"
+            >
+              run it on your own server, free
+            </a>
           </p>
         </div>
       </div>
