@@ -24,6 +24,7 @@ export function ConnectFlow({
 	const [busy, setBusy] = useState(false);
 	const [problem, setProblem] = useState<string>();
 	const [client, setClient] = useState<ServerClient>({ id: entry.signIn?.clientId ?? "", secret: "" });
+	const [clientOpen, setClientOpen] = useState(entry.signIn?.clientId !== undefined);
 	const [blocked, setBlocked] = useState<string>();
 	const platform = usePlatform();
 	const keys = useKeyFields(entry);
@@ -38,7 +39,7 @@ export function ConnectFlow({
 				appId: entry.id,
 				skills,
 				...keys.body(),
-				...(client.id.trim() && (client.id.trim() !== entry.signIn?.clientId || client.secret)
+				...(entry.signIn && (client.id.trim() !== (entry.signIn.clientId ?? "") || client.secret)
 					? { client: { id: client.id.trim(), ...(client.secret ? { secret: client.secret } : {}) } }
 					: {}),
 			});
@@ -49,6 +50,8 @@ export function ConnectFlow({
 		} catch (cause) {
 			signIn?.close();
 			setProblem(cause instanceof Error ? cause.message : "Could not connect. Try again.");
+			setClientOpen(true);
+			store.reload(`catalog:${entry.id}`);
 		} finally {
 			setBusy(false);
 		}
@@ -76,7 +79,8 @@ export function ConnectFlow({
 					client={client}
 					onChange={setClient}
 					callbackUrl={entry.signIn.callbackUrl}
-					open={problem !== undefined || client.id !== ""}
+					open={clientOpen}
+					onOpenChange={setClientOpen}
 				/>
 			)}
 			<div className="kb-settings__field">

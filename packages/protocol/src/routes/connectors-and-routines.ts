@@ -67,8 +67,11 @@ export const CONNECTOR_ROUTES = [
 			keys: Opt(KeyValues),
 			client: Opt(
 				Type.Object(
-					{ id: Type.String({ minLength: 1 }), secret: Opt(Type.String()) },
-					{ description: "The client ID, and secret if any, that a server the user added issued for HeyGofer." },
+					{ id: Type.String(), secret: Opt(Type.String()) },
+					{
+						description:
+							"The client ID, and secret if any, that a server the user added issued for HeyGofer. An empty ID forgets the one given before.",
+					},
 				),
 			),
 		}),

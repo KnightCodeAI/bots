@@ -6,12 +6,16 @@ export interface OAuthSeen {
 }
 
 export async function startOAuthMcpServer({ registers = true }: { registers?: boolean } = {}): Promise<{
+	answerRegistration(status: number): void;
+	sentSecret(): string | undefined;
 	origin: string;
 	seen: OAuthSeen;
 	close(): Promise<void>;
 }> {
 	const seen: OAuthSeen = {};
 	let origin = "";
+	let refusal = 0;
+	let basic: string | undefined;
 	const json = (response: ServerResponse, status: number, body: unknown) =>
 		response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
 	const server: Server = createServer(async (request, response) => {
@@ -27,11 +31,13 @@ export async function startOAuthMcpServer({ registers = true }: { registers?: bo
 				response_types_supported: ["code"],
 				code_challenge_methods_supported: ["S256"],
 			});
+		if (pathname === "/register" && refusal) return json(response, refusal, { error: "refused" });
 		if (pathname === "/register") {
 			seen.register = JSON.parse(await read(request)) as Record<string, unknown>;
 			return json(response, 201, { ...seen.register, client_id: "client-1" });
 		}
 		if (pathname === "/token") {
+			basic = request.headers.authorization;
 			seen.token = new URLSearchParams(await read(request));
 			return json(response, 200, { access_token: "access-1", token_type: "Bearer", expires_in: 3600, refresh_token: "refresh-1" });
 		}
@@ -56,7 +62,8 @@ export async function startOAuthMcpServer({ registers = true }: { registers?: bo
 	});
 	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
 	origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
-	return { origin, seen, close: () => new Promise<void>((resolve) => server.close(() => resolve())) };
+	const sentSecret = () => seen.token?.get("client_secret") ?? (basic ? Buffer.from(basic.slice(6), "base64").toString().split(":")[1] : undefined);
+	return { origin, seen, sentSecret, answerRegistration: (status) => void (refusal = status), close: () => new Promise<void>((resolve) => server.close(() => resolve())) };
 }
 
 function read(request: IncomingMessage): Promise<string> {

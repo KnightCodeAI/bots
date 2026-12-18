@@ -360,8 +360,34 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 
 		const replaced = (await (await client.post(`/api/connections/${added.id}`, { skills: false, client: { id: "issued-10" } })).json()) as { authorizeUrl: string };
 		expect(new URL(replaced.authorizeUrl).searchParams.get("client_id")).toBe("issued-10");
+		expect((await entryOf(client, added.id))!.connection?.status).toBe("reconnect");
+
+		await client.post(`/api/connections/${added.id}`, { skills: false, client: { id: "issued-11", secret: "kept" } });
+		await client.delete(`/api/connections/${added.id}`);
+		const again = new URL(((await (await client.post(`/api/connections/${added.id}`, { skills: false })).json()) as { authorizeUrl: string }).authorizeUrl);
+		expect(again.searchParams.get("client_id")).toBe("issued-11");
+		await client.get(`/api/mcp/callback?state=${encodeURIComponent(again.searchParams.get("state")!)}&code=code-11`);
+		expect(closedOauth.sentSecret()).toBe("kept");
+
+		expect((await client.post(`/api/connections/${added.id}`, { skills: false, client: { id: "" } })).status).toBe(400);
+		expect((await entryOf(client, added.id))!.signIn).toEqual({ callbackUrl: `${harness.origin}/api/mcp/callback` });
 		const gmail = await client.post("/api/connections/gmail", { skills: false, client: { id: "x" } });
 		expect(gmail.status).toBe(400);
+	}, 60_000);
+
+	it("advises a client ID only when the server refuses to register apps, not when it is busy", async () => {
+		const { client } = await accountWithBot(front, "Busy owner");
+		const added = (await (await client.post("/api/connections", { name: "Busy hub", url: `${oauth.origin}/mcp`, auth: { kind: "oauth" } })).json()) as CatalogEntry;
+		const answer = async (status: number) => {
+			oauth.answerRegistration(status);
+			return (await client.post(`/api/connections/${added.id}`, { skills: false })).text();
+		};
+		try {
+			expect(await answer(503)).toContain("failed with status 503");
+			expect(await answer(403)).toContain("Add a client ID from its developer settings");
+		} finally {
+			oauth.answerRegistration(0);
+		}
 	}, 60_000);
 
 	it("adds a server the owner asks for in chat once they approve its card, and turns it on for that bot", async () => {

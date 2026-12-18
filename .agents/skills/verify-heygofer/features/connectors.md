@@ -33,7 +33,7 @@ Preconditions:
   "Disconnect"` shows, and the permissions list has `combobox "Reads"` and `combobox "Writes"`.
 - **Client ID.** Add your own server with the address `https://no-registration.example/mcp` and Sign-in set to OAuth (the
   fake backend refuses to register on hosts that start with `no-registration.`), then click `button "Connect <name>"`.
-  An `alert` says to add a client ID, above `textbox "Client ID"` and the callback address. Fill it and connect again:
+  An `alert` says to add a client ID, above the callback address and `textbox "Client ID"`. Fill it and connect again:
   `button "Disconnect"` shows.
 - **Proof.** `node .agents/skills/verify-heygofer/scripts/drive.ts snapshot --out .verify/evidence/connectors/connected.aria.txt` and
   `node .agents/skills/verify-heygofer/scripts/drive.ts screenshot .verify/evidence/connectors/connected.png`.

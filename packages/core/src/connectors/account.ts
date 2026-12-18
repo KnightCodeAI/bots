@@ -348,7 +348,10 @@ export class AccountConnectors {
 	): Promise<{ entry: CatalogEntry; authorizeUrl?: string }> {
 		const servers = this.servers();
 		if (options.apiKey) await servers.setToken(appId, options.apiKey);
-		if (options.client) await servers.setClient(appId, options.client);
+		if (options.client) {
+			await servers.setClient(appId, options.client);
+			if ((await this.connections())[appId]) await this.#setConnection(appId, "reconnect");
+		}
 		const authorizeUrl = auth === "oauth" ? await servers.startSignIn(appId) : undefined;
 		if (authorizeUrl) await this.#setConnection(appId, "reconnect");
 		else {

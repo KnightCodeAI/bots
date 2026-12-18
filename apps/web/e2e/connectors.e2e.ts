@@ -23,8 +23,11 @@ test("a server that registers no apps asks for the client ID it issued, then con
 	await page.getByRole("button", { name: "Connect Team hub" }).click();
 	await expect(page.getByRole("alert")).toContainText("Add a client ID from its developer settings");
 	await expect(page.getByRole("alert")).toBeInViewport();
-	await expect(page.getByLabel("Callback address", { exact: true })).toHaveText("https://app.example/api/mcp/callback");
-	await page.getByLabel("Client ID").fill("issued-9");
+	await expect(page.getByText("https://app.example/api/mcp/callback")).toBeVisible();
+	await page.getByLabel("Client ID").fill("mistyped");
+	await page.getByLabel("Client ID").fill("");
+	await page.getByLabel("Client ID").pressSequentially("issued-9");
+	await expect(page.getByLabel("Client ID")).toHaveValue("issued-9");
 	await page.getByRole("button", { name: "Connect Team hub" }).click();
 	await expect(page.getByRole("button", { name: "Disconnect" })).toBeVisible();
 	await expect(page.locator("[data-ref=server-health]")).toContainText("Working · ");

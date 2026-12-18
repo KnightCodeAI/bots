@@ -53,7 +53,8 @@ export function connectorHandlers(ctx: FakeContext, handlers: Handlers) {
 		listAppKeyFields: () => ({ fields: [] }),
 		connectApp: ({ appId, skills, client }) => {
 			const entry = find(state.catalog, appId, "app");
-			if (client && entry.signIn) entry.signIn = { ...entry.signIn, clientId: client.id };
+			if (client && entry.signIn)
+				entry.signIn = { callbackUrl: entry.signIn.callbackUrl, ...(client.id ? { clientId: client.id } : {}) };
 			if (entry.url && registersNoApps(entry.url) && !entry.signIn?.clientId)
 				throw new FakeHttpError(
 					400,
