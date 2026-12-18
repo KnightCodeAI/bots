@@ -1,5 +1,5 @@
 import type { ToolRegistration } from "@knightcode/durable";
-import type { WriteAdapter } from "@heygofer/core/actions";
+import { type DeliveryResult, OutcomeUnknown, type WriteAdapter } from "@heygofer/core/actions";
 import {
 	approvalSettings,
 	type Explained,
@@ -266,7 +266,20 @@ export function connectorAdapter(
 	return {
 		id: tool,
 		kind: "neither",
+		answersCall: true,
 		send: async (action) => {
+			const failed = async (error: unknown): Promise<DeliveryResult> => {
+				const said = error instanceof Error ? error.message : String(error);
+				const unknown = error instanceof OutcomeUnknown;
+				await connectors.database.account(accountId, (sql) => markOutside(sql, accountId, botId, RUN_KEY, "web"));
+				if (!action.approvalId)
+					results.set(
+						action.id,
+						`${unknown ? "The tool reported an error, and whether any of it took effect is unknown. It is not sent again on its own: check before you try again, and tell the owner." : "The tool reported an error, so nothing was done."}\n${said}`,
+					);
+				if (unknown) throw error;
+				return { ok: false, error: said, retryable: false };
+			};
 			const allowed = async () =>
 				(await connectors.database.account(accountId, (sql) => approvalSettings(sql, accountId))).allow.some((rule) =>
 					ruleMatches(rule, action.intent, botId),
@@ -277,8 +290,9 @@ export function connectorAdapter(
 			const appIds = async () => (await readSettings(connectors, accountId, botId)).appIds ?? [];
 			let result: string;
 			if ((await current.mcpPermission(appId, name)) !== undefined) {
-				if (!(await appIds()).includes(appId)) return { ok: false, error: `This bot has no access to ${appId}.` };
-				const called = await current.mcpCall(appId, name, args, approval);
+				if (!(await appIds()).includes(appId)) return failed(new Error(`This bot has no access to ${appId}.`));
+				const called = await current.mcpCall(appId, name, args, approval).catch((error: unknown) => ({ error }));
+				if ("error" in called) return failed(called.error);
 				result = called.isError ? `The tool reported an error:\n${called.text}` : called.text;
 				if (called.panel) {
 					const panel = called.panel;
@@ -300,8 +314,12 @@ export function connectorAdapter(
 					accountId,
 					appIds,
 					readFile: libraryFiles(connectors, actions.kek, accountId, botId),
-				});
-				result = JSON.stringify(data) ?? "null";
+				}).then(
+					(value) => ({ value }),
+					(error: unknown) => ({ error }),
+				);
+				if ("error" in data) return failed(data.error);
+				result = JSON.stringify(data.value) ?? "null";
 			}
 			result = await connectors.database.account(accountId, (sql) =>
 				shownResult(sql, accountId, botId, action.id, result),

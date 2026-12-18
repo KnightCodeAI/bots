@@ -389,7 +389,7 @@ export async function deliverAction(context: GateContext, actionId: string): Pro
 	if (state !== "pending" && (state !== "unknown" || adapter.kind === "neither")) await context.settled?.(actionId);
 	if ((state === "sent" || state === "confirmed") && before.state !== "sent" && before.state !== "confirmed")
 		await context.done?.(before.intent).catch((failure: unknown) => console.error("action done note", failure));
-	if (state === "failed" && before.state !== "failed") {
+	if (state === "failed" && before.state !== "failed" && (before.approvalId || !adapter.answersCall)) {
 		const error =
 			(await context.database.account(context.accountId, (sql) => getAction(sql, actionId)))?.error ?? "it failed";
 		await context

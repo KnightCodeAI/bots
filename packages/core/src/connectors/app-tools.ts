@@ -2,6 +2,7 @@ import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import type { IntegrationProvider, IntegrationTool } from "@heygofer/ports";
 import type { ActionIntent } from "../actions/actions.ts";
 import { gateMessage, type GateResult, gateResult } from "../actions/action-tools.ts";
+import { OutcomeUnknown } from "../actions/actions.ts";
 import type { AccountConnectors } from "./account.ts";
 import {
 	fileSlotSchemas,
@@ -142,14 +143,21 @@ export async function executeAppTool(
 				provider.upload!({ toolkit: appId, tool, name: file.name, mimeType: file.mime, bytes: file.bytes }),
 			);
 	}
-	return resolved.provider.execute(tool, {
-		connectionId: resolved.connectionId,
-		userId: context.accountId,
-		args: input,
-		version: resolved.tool.version,
-		read: resolved.read,
-	});
+	return resolved.provider
+		.execute(tool, {
+			connectionId: resolved.connectionId,
+			userId: context.accountId,
+			args: input,
+			version: resolved.tool.version,
+			read: resolved.read,
+		})
+		.catch((error: unknown) => {
+			throw resolved.read ? error : outcomeUnknown(error);
+		});
 }
+
+export const outcomeUnknown = (error: unknown) =>
+	new OutcomeUnknown(error instanceof Error ? error.message : String(error), { cause: error });
 
 const ENDED = new Set(["EXPIRED", "FAILED", "INACTIVE"]);
 

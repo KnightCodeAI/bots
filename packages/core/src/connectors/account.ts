@@ -17,7 +17,8 @@ import {
 import { type FetchPolicy, guardedFetch } from "../web/guarded-fetch.ts";
 import { REGISTRY_QUERY, type RegistryServer, registrySearchUrl, registryServers } from "./registry.ts";
 import { capped, panelKey, panelResource } from "./mcp-apps.ts";
-import { McpServers, type ServerKind, type ServerTool } from "./mcp-servers.ts";
+import { outcomeUnknown } from "./app-tools.ts";
+import { McpServers, type ServerKind, type ServerTool, SignInNeeded } from "./mcp-servers.ts";
 import { DEFAULT_PERMISSIONS, permissionFor } from "./permissions.ts";
 import { latestIntegrationAccounts, syncAccountAppTriggers } from "./app-triggers.ts";
 import { CATALOG_CACHE, integrationEntries, readGlobal } from "./catalog-cache.ts";
@@ -635,7 +636,12 @@ export class AccountConnectors {
 		if (permission === "blocked") throw new Error(`${tool} is blocked in this app's permissions.`);
 		if (permission === "approval" && approval !== "approved")
 			throw new Error("This app tool needs the owner's approval.");
-		const { text, isError, result, panel } = await this.servers().call(appId, tool, args);
+		const read = (await this.servers().config(appId))?.tools?.find((known) => known.name === tool)?.read === true;
+		const { text, isError, result, panel } = await this.servers()
+			.call(appId, tool, args)
+			.catch((error: unknown) => {
+				throw read || error instanceof SignInNeeded ? error : outcomeUnknown(error);
+			});
 		if (!panel) return { text, isError };
 		const resource = await panelResource(panel.html);
 		const key = panelKey(this.#accountId, resource);
