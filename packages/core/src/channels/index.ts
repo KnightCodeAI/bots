@@ -98,6 +98,7 @@ export {
 	deleteChannelLink,
 	linkCode,
 	linkSlackDms,
+	channelTitle,
 	setChannelTitle,
 	updateChannelLink,
 } from "./settings.ts";

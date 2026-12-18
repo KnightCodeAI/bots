@@ -83,10 +83,12 @@ describe.skipIf(!testServerUrl)("chat apps", () => {
 			await expect.poll(asked, { timeout: 20_000 }).toContain(`bot says ${count}`);
 		}
 		const stopped = async () => (await harness.database.query<{ text: string }>("SELECT entry->>'text' AS text FROM host_entries WHERE bot_id = $1 AND entry->>'text' LIKE '%other bots%'", [bot.id])).rows.map((row) => row.text);
+		botSays(10);
+		await new Promise((resolve) => setTimeout(resolve, 1_500));
 		expect(await stopped()).toEqual([]);
 		botSays(11);
 		botSays(12);
-		await expect.poll(stopped, { timeout: 10_000 }).toEqual(["Looper stopped answering other bots in this Discord chat: they wrote 10 times in a row with no person in between. It answers them again when a person writes to it there, or after an hour of quiet."]);
+		await expect.poll(stopped, { timeout: 10_000 }).toEqual(["Looper stopped answering other bots in a Discord chat: they wrote to it 10 times in a row and no person did. It answers them again when a person writes to it there, or after an hour of quiet."]);
 		await new Promise((resolve) => setTimeout(resolve, 1_500));
 		expect(await asked()).not.toContain("bot says 11");
 

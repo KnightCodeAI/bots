@@ -19,6 +19,7 @@ import {
 	channelRequestId,
 	CHANNEL_TITLES,
 	channelRules,
+	channelTitle,
 	failedReplyText,
 	type InboundMessage,
 	type OutboundAudio,
@@ -137,16 +138,21 @@ export async function channelToBot(
 		const turn = await botTurn(sql, accountId, botId, inbound);
 		if (turn === "stop") {
 			const name = (await new SettingsStore(sql, accountId, botId).read()).name;
+			const app = CHANNEL_NAMES[inbound.channel] ?? inbound.channel;
+			const title = await channelTitle(sql, accountId, `${inbound.channel}:${inbound.externalChat}`);
 			await addHostEntry(sql, accountId, botId, {
 				kind: "event",
 				id: `event-${crypto.randomUUID()}`,
-				text: `${name} stopped answering other bots in this ${CHANNEL_NAMES[inbound.channel] ?? inbound.channel} chat: they wrote ${BOT_TURNS_MAX} times in a row with no person in between. It answers them again when a person writes to it there, or after an hour of quiet.`,
+				text: `${name} stopped answering other bots in ${title ? `${title} on ${app}` : `a ${app} chat`}: they wrote to it ${BOT_TURNS_MAX} times in a row and no person did. It answers them again when a person writes to it there, or after an hour of quiet.`,
 				createdAt: Date.now(),
 			});
 		}
 		return turn;
 	});
-	if (looping === "stop") await cardsChanged(pool, botId);
+	if (looping === "stop") {
+		await cardsChanged(pool, botId);
+		await wakeBot(pool, runner, accountId, botId);
+	}
 	if (looping !== "answer") return;
 	if (!options.outside && link.mode === "direct" && inbound.channel !== "email" && inbound.channel !== "api")
 		await commands?.questions?.(link, inbound.text);

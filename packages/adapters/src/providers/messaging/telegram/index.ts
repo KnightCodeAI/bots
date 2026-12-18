@@ -25,7 +25,8 @@ type TelegramFile = { file_id: string; file_size?: number; file_name?: string; m
 type Message = {
 	message_id: number;
 	chat: { id: number; type: string; title?: string };
-	from?: { id: number };
+	from?: { id: number; is_bot?: boolean };
+	sender_chat?: { id: number };
 	text?: string;
 	entities?: Entity[];
 	caption?: string;
@@ -251,6 +252,7 @@ export function telegram(config: TelegramConfig) {
 					channel: "telegram",
 					externalChat: String(message.chat.id),
 					externalUser: String(message.from.id),
+					...(message.from.is_bot && !message.sender_chat ? { fromBot: true } : {}),
 					text,
 					...(files.length ? { attachments: files } : {}),
 					messageId: String(message.message_id),

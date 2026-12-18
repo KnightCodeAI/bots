@@ -70,7 +70,7 @@ export async function telegramMessages(routing: ChannelRouting, messages: Inboun
 			await routing.toBot(link, message, { outside });
 			continue;
 		}
-		if (!linked && message.mentioned === false) continue;
+		if (!linked && (message.fromBot || message.mentioned === false)) continue;
 		if (linked)
 			await database.account(linked.accountId, async (sql) => {
 				await markOnboarding(sql, linked.accountId, "chat-app");

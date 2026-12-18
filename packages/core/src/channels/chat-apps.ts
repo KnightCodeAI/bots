@@ -77,7 +77,7 @@ export async function chatAppMessages(
 			await routing.toBot(link, message, { outside });
 			continue;
 		}
-		if (!linked && message.group && message.mentioned === false) continue;
+		if (!linked && message.group && (message.fromBot || message.mentioned === false)) continue;
 		if (linked)
 			await database.account(linked.accountId, async (sql) => {
 				await markOnboarding(sql, linked.accountId, "chat-app");

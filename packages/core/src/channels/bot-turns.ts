@@ -19,8 +19,10 @@ export async function botTurn(
 		if (saved) await setMeta(sql, accountId, botId, key, "");
 		return "answer";
 	}
-	const before = saved ? (JSON.parse(saved) as { count: number; at: number }) : undefined;
+	const before = saved ? (JSON.parse(saved) as { count: number; at: number; last?: string }) : undefined;
+	if (before && inbound.messageId && before.last === inbound.messageId)
+		return before.count <= BOT_TURNS_MAX ? "answer" : "stopped";
 	const count = before && now - before.at < BOT_TURNS_QUIET_MS ? before.count + 1 : 1;
-	await setMeta(sql, accountId, botId, key, JSON.stringify({ count, at: now }));
+	await setMeta(sql, accountId, botId, key, JSON.stringify({ count, at: now, last: inbound.messageId }));
 	return count <= BOT_TURNS_MAX ? "answer" : count === BOT_TURNS_MAX + 1 ? "stop" : "stopped";
 }
