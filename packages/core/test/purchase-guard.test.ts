@@ -97,13 +97,69 @@ describe("the last step of a purchase", () => {
 		).toBe('clicking "Pay now"');
 	});
 
+	it("holds any button on a checkout page that is not plainly a step on the way, and leaves fields and other pages alone", () => {
+		const on = (url: string, role: string, name?: string) => {
+			const page = new PageNames();
+			page.saw({ url, snapshot: `Elements:\n[42] ${role}${name === undefined ? "" : ` "${name}"`}` });
+			return purchaseStep("browser_act", { ref: "42", do: "click" }, page);
+		};
+		const pay = "https://checkout.stripe.com/c/pay/cs_1";
+		for (const name of [
+			"Subscribe",
+			"Buy",
+			"Confirm",
+			"Order",
+			"Book",
+			"Donate",
+			"Jetzt kaufen",
+			"Continue and pay",
+			"Add $50 to balance",
+			"OK",
+		])
+			expect(on(pay, "button", name), name).toBe(`clicking "${name}" on a checkout page`);
+		expect(on(pay, "button")).toBe("clicking a control on a checkout page");
+		expect(on(pay, "link", "Subscribe")).toBe('clicking "Subscribe" on a checkout page');
+		for (const name of [
+			"Apply",
+			"Edit",
+			"Remove",
+			"Back",
+			"Continue",
+			"Continue to payment",
+			"Proceed to checkout",
+			"Checkout (2 items) $46.00",
+			"Change payment method",
+			"Add to basket",
+			"+",
+			"\u2212",
+			"Accept all cookies",
+		])
+			expect(on(pay, "button", name), name).toBeUndefined();
+		for (const role of ["textbox", "checkbox", "radio", "combobox"]) expect(on(pay, role), role).toBeUndefined();
+		for (const name of ["Terms of service", "Order history", "Edit address"])
+			expect(on(pay, "link", name), name).toBeUndefined();
+		for (const name of ["Subscribe", "Confirm", "OK"])
+			expect(on("https://news.example/story", "button", name), name).toBeUndefined();
+		expect(on("https://news.example/story", "button")).toBeUndefined();
+	});
+
+	it("asks to read the page before a step when it has not seen one, as after a restart", () => {
+		const page = new PageNames();
+		expect(page.unread("browser_act")).toBe("snapshot");
+		expect(page.unread("computer_act")).toBe("location");
+		expect(page.unread("browser_navigate")).toBeUndefined();
+		expect(checkout().unread("browser_act")).toBeUndefined();
+		expect(checkout().unread("computer_act")).toBeUndefined();
+		expect(checkout().host()).toBe("shop.example");
+	});
+
 	it("forgets a page's controls once the browser is on another page", () => {
 		const page = checkout();
 		page.saw({
 			url: "https://shop.example/thanks",
 			snapshot: 'URL: https://shop.example/thanks\nElements:\n[40] link "Continue shopping"',
 		});
-		expect(page.name("13")).toBeUndefined();
+		expect(page.control("13")).toBeUndefined();
 		expect(purchaseStep("browser_act", { ref: "13", do: "click" }, page)).toBeUndefined();
 	});
 });

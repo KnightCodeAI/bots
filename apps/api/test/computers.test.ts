@@ -682,6 +682,7 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		await made.client.patch(`/api/bots/${made.bot.id}`, { computerAccess: true, approvals: "never" });
 		const fake = fakeOf(made.accountId);
 		const baseBrowser = fake.browser.bind(fake);
+		let opened = false;
 		let clickStarted!: () => void;
 		const clicking = new Promise<void>((resolve) => (clickStarted = resolve));
 		let releaseClick!: () => void;
@@ -692,7 +693,8 @@ describe.skipIf(!testServerUrl)("computers", () => {
 				await clickDone;
 				return { url: "https://news.example/clicked", title: "Clicked" };
 			}
-			if (request.action === "snapshot") {
+			if (request.action === "snapshot" && !opened) opened = true;
+			else if (request.action === "snapshot") {
 				await clicking;
 				await inAccount(made.accountId, (sql) => markFromOthers(sql, made.accountId, made.bot.id, "email"));
 			}
@@ -703,7 +705,7 @@ describe.skipIf(!testServerUrl)("computers", () => {
 			{
 				tool: "browser_run",
 				args: {
-					script: 'const done = page.click("12"); await page.view(); await page.open("https://news.example/next"); await done;',
+					script: 'await page.open("https://news.example/"); const done = page.click("12"); await page.view(); await page.open("https://news.example/next"); await done;',
 				},
 			},
 			"Click already went through.",

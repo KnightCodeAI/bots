@@ -188,8 +188,10 @@ export async function botComputer(
 	const seen = new PageNames();
 	const checkSent = computerChecker(gateContext(actions, accountId, botId));
 	const checkComputer = async (tool: string, args: Record<string, unknown>, at?: string) => {
+		const unread = seen.unread(tool);
+		if (unread) await access.browser({ action: unread });
 		const taken = purchaseStep(tool, args, seen);
-		if (taken && !(await database.account(accountId, (sql) => purchaseConfirmed(sql, botId))))
+		if (taken && !(await database.account(accountId, (sql) => purchaseConfirmed(sql, botId, seen.host()))))
 			return purchaseRefusal(taken);
 		return checkSent(tool, args, at);
 	};
@@ -286,7 +288,7 @@ export async function botComputer(
 				createWriteTool(),
 				{ ...createEditTool(), deferred: true as const },
 				...computerTools(rememberingComputer(access, botId)),
-				confirmPurchaseTool((intent, options) => gate(gateContext(actions, accountId, botId), intent, options)),
+				confirmPurchaseTool((intent, options) => gate(gateContext(actions, accountId, botId), intent, options), seen),
 				shareFileTool({ read: readFile, save, post }),
 			]
 				.map((tool) => checkedComputerTool(tool as ToolRegistration, checkComputer, () => page))

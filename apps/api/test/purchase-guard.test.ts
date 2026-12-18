@@ -1,5 +1,6 @@
 import { CHECKOUT_SITE, FakeComputerProvider } from "@heygofer/adapters/testing";
 import { grantCredits } from "@heygofer/core/billing";
+import { purchaseConfirmed } from "@heygofer/core/computers";
 import { scopedDatabase } from "@heygofer/db";
 import { testServerUrl } from "@heygofer/db/testing";
 import type { Approval } from "@heygofer/protocol";
@@ -73,6 +74,9 @@ describe.skipIf(!testServerUrl)("a purchase's last step", () => {
 		await expect.poll(() => socket.messages(bot.id).at(-1), { timeout: 40_000 }).toBe("assistant: Placed: one desk lamp for $23.40.");
 		expect(fake.checkoutActs).toEqual([{ do: "click", ref: "32" }]);
 		expect((await requests("Shopper")).some((request) => request.user.includes("The owner confirmed"))).toBe(true);
+		const confirmedOn = (host: string) => scopedDatabase(pool).account(accountId, (sql) => purchaseConfirmed(sql, bot.id, host));
+		expect(await confirmedOn(CHECKOUT_SITE)).toBe(true);
+		expect(await confirmedOn("other-shop.example")).toBe(false);
 		socket.ws.close();
 	}, 120_000);
 });
