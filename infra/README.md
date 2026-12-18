@@ -23,13 +23,13 @@ Images and their tags:
 | Tag | What it runs |
 | --- | --- |
 | `latest` (the default) | The newest release; `CHANGELOG.md` says what each one changed |
-| `v0.1.0` | That release, and nothing newer |
+| `v0.1.1` | That release, and nothing newer |
 | `edge` | `main`, rebuilt on every merge: newest, least tested |
 | `<commit>` | One build of `main` |
 
 To upgrade, run `heygofer/install.sh` again: it keeps the `.env`, fetches the compose files of the release the
 image runs, pulls the image and restarts. Read the release's upgrade notes in `CHANGELOG.md` first. To stay on one
-release, set `BOTS_IMAGE=ghcr.io/knightcodeai/bots:v0.1.0` in the `.env` (and `BOTS_COMPUTER_IMAGE` likewise with
+release, set `BOTS_IMAGE=ghcr.io/knightcodeai/bots:v0.1.1` in the `.env` (and `BOTS_COMPUTER_IMAGE` likewise with
 Docker computers). `curl 127.0.0.1:8080/healthz` names the release that runs.
 
 From a clone, run `infra/install.sh` with the same options; it keeps its files in `infra/compose`, the paths the rest

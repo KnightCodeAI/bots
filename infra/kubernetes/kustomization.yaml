@@ -18,4 +18,4 @@ secretGenerator:
     envs: [secrets.env]
 images:
   - name: ghcr.io/knightcodeai/bots
-    newTag: v0.1.0
+    newTag: v0.1.1
