@@ -18,4 +18,4 @@ export {
 	isPublicHost,
 	resolveOverHttps,
 } from "./guarded-fetch.ts";
-export { fenceSafe } from "./outside-fence.ts";
+export { fenceSafe, fenceSource } from "./outside-fence.ts";

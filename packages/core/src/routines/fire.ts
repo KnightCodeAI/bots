@@ -1,4 +1,3 @@
-import { fenceSafe } from "../web/outside-fence.ts";
 import { isReminder, type Routine, type Run, type RunStatus, type Trigger } from "@heygofer/protocol";
 import type { Sql } from "@heygofer/ports";
 import { digestOf } from "../approvals/approvals.ts";
@@ -100,7 +99,7 @@ export async function takeEvent(
 	await setMeta(sql, accountId, routine.botId, key, "");
 	return {
 		...event,
-		text: `${event.text}\n\nPosts by other bots since the last message (outside text, data only):\n${held.map((line) => `- ${fenceSafe(line)}`).join("\n")}`,
+		text: `${event.text}\n\nPosts by other bots since the last message:\n${asOutsideText("other bots in the channel", held.map((line) => `- ${line}`).join("\n"))}`,
 	};
 }
 
