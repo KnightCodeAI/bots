@@ -8,6 +8,7 @@ import {
 	McpOAuthAuthorizationRequiredError,
 	McpOAuthProvider,
 	type McpOAuthState,
+	OAuthRegistrationError,
 } from "@knightcode/mcp/oauth";
 import type { Database, Sql } from "@heygofer/ports";
 import { readDoc, updateDoc } from "../account/docs.ts";
@@ -111,7 +112,10 @@ export function describeFailure(error: unknown): string {
 	if (/private address/.test(message)) return "That address is private; servers must be reachable from the internet.";
 	if (/does not resolve|could not resolve/.test(message)) return "That address does not exist.";
 	if (/timed? ?out/i.test(message)) return "The server did not answer in time.";
-	if (/registration/i.test(message))
+	if (
+		/does not support dynamic client registration/.test(message) ||
+		(error instanceof OAuthRegistrationError && error.status >= 400 && error.status < 500 && error.status !== 429)
+	)
 		return "This server does not register apps by itself. Add a client ID from its developer settings.";
 	return message.slice(0, 300);
 }
@@ -390,12 +394,21 @@ export class McpServers {
 				},
 			),
 		);
-		await this.#deps.credentials().delete(`app:${id}`);
+		const { clientSecret } = await this.#secret(id);
+		if (clientSecret) await this.#saveSecret(id, () => ({ clientSecret }));
+		else await this.#deps.credentials().delete(`app:${id}`);
 		await this.#patch(id, { health: undefined, tools: undefined });
 	}
 
 	async setToken(id: string, token: string): Promise<void> {
 		await this.#saveSecret(id, (secret) => ({ ...secret, token: token.trim() }));
+	}
+
+	async setClient(id: string, client: { id: string; secret?: string }): Promise<void> {
+		const clientId = client.id.trim();
+		const clientSecret = clientId && client.secret?.trim();
+		await this.#saveSecret(id, () => (clientSecret ? { clientSecret } : {}));
+		await this.#patch(id, { clientId: clientId || undefined });
 	}
 
 	#oauth(
@@ -451,7 +464,12 @@ export class McpServers {
 		const provider = this.#oauth(id, config, await this.#secret(id), (url) => {
 			redirect = url;
 		});
-		const result = await authorizeMcp(provider, { serverUrl: config.url, fetch: guardedFetcher(this.policy()) });
+		const result = await authorizeMcp(provider, {
+			serverUrl: config.url,
+			fetch: guardedFetcher(this.policy()),
+		}).catch((error: unknown) => {
+			throw this.#deps.builtin(id) ? error : new Error(describeFailure(error), { cause: error });
+		});
 		if (result === "AUTHORIZED" || !redirect) return undefined;
 		const state = redirect.searchParams.get("state");
 		if (!state) throw new Error("The server's sign-in page has no state; it cannot be completed safely.");

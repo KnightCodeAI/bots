@@ -511,6 +511,23 @@
 .kb-add-server__advanced[open] summary {
 	margin-bottom: var(--kb-space-6);
 }
+.kb-connect-flow > .kb-create__error {
+	text-align: start;
+}
+.kb-client-id__callback {
+	display: grid;
+	gap: var(--kb-space-6);
+	margin-bottom: var(--kb-space-8);
+}
+.kb-client-id__address {
+	display: flex;
+	align-items: center;
+	gap: var(--kb-space-6);
+	font-family: var(--kb-font-mono, ui-monospace, monospace);
+	font-size: var(--kb-font-size-xs);
+	line-height: var(--kb-line-height-xs);
+	overflow-wrap: anywhere;
+}
 .kb-add-server__test {
 	margin-right: auto;
 }

@@ -23,11 +23,34 @@ export interface ComposioOptions {
 const BUSY = new Set([429, 503]);
 const BUSY_WAIT_MAX_MS = 5_000;
 
-function busyWait(response: Response): number {
-	const seconds = Number(response.headers.get("retry-after"));
+function busyWait(response?: Response): number {
+	const seconds = Number(response?.headers.get("retry-after"));
 	return Number.isFinite(seconds) && seconds > 0
 		? Math.min(seconds * 1_000, BUSY_WAIT_MAX_MS)
 		: 1_000 + Math.floor(Math.random() * 1_000);
+}
+
+type Executed = { data: unknown; successful: boolean; error?: string | null; logId?: string };
+
+const RATE_LIMITED = /rate.?limit.?exceeded|ratelimited|RESOURCE_EXHAUSTED|ThrottleExceeded|too many requests/i;
+const QUOTA_SPENT = /\b(?:per day|daily|monthly|per month)\b/i;
+
+const said = (value: unknown) => (typeof value === "string" ? value : value == null ? "" : JSON.stringify(value));
+
+function appBusy(body: Executed): number | undefined {
+	if (body.successful) return undefined;
+	const data = (body.data && typeof body.data === "object" ? body.data : {}) as Record<string, unknown>;
+	const inner = (data.error && typeof data.error === "object" ? data.error : {}) as Record<string, unknown>;
+	const texts = [body.error, data.error, data.message, data.http_error].map((value) => said(value).trim());
+	if (texts.some((text) => QUOTA_SPENT.test(text))) return undefined;
+	const status = [data.status_code, data.status, data.code, inner.code, inner.status]
+		.map(Number)
+		.find((value) => value >= 400 && value < 600);
+	if (status !== undefined && BUSY.has(status)) return status;
+	if (status !== undefined && status !== 403) return undefined;
+	if (texts.some((text) => RATE_LIMITED.test(text))) return 429;
+	const line = texts.map((text) => /^(?:error:?\s*|HTTP\s*|status\s+)?(429|503)\b/i.exec(text)).find(Boolean);
+	return line ? Number(line[1]) : undefined;
 }
 
 type Toolkit = {
@@ -75,6 +98,10 @@ export class ComposioClient implements IntegrationProvider {
 		this.#options = options;
 	}
 
+	#wait(ms: number): Promise<void> {
+		return this.#options.wait ? this.#options.wait(ms) : new Promise((resolve) => setTimeout(resolve, ms));
+	}
+
 	async #call<T>(path: string, init: RequestInit = {}, again = (init.method ?? "GET") === "GET"): Promise<T> {
 		const send = () =>
 			(this.#options.fetch ?? fetch)(`${this.#options.baseUrl ?? "https://backend.composio.dev/api/v3"}${path}`, {
@@ -84,7 +111,7 @@ export class ComposioClient implements IntegrationProvider {
 		let response = await send();
 		if (again && BUSY.has(response.status)) {
 			await response.body?.cancel();
-			await (this.#options.wait ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))))(busyWait(response));
+			await this.#wait(busyWait(response));
 			response = await send();
 		}
 		if (!response.ok) await response.body?.cancel();
@@ -341,19 +368,30 @@ export class ComposioClient implements IntegrationProvider {
 		tool: string,
 		input: { connectionId: string; userId: string; args: Record<string, unknown>; version?: string; read?: boolean },
 	): Promise<unknown> {
-		const body = await this.#call<{ data: unknown; successful: boolean; error?: string | null; logId?: string }>(
-			`/tools/execute/${encodeURIComponent(tool)}`,
-			{
-				method: "POST",
-				body: JSON.stringify({
-					connected_account_id: input.connectionId,
-					user_id: input.userId,
-					arguments: input.args,
-					...(input.version ? { version: input.version } : {}),
-				}),
-			},
-			input.read === true,
-		);
+		const run = () =>
+			this.#call<Executed>(
+				`/tools/execute/${encodeURIComponent(tool)}`,
+				{
+					method: "POST",
+					body: JSON.stringify({
+						connected_account_id: input.connectionId,
+						user_id: input.userId,
+						arguments: input.args,
+						...(input.version ? { version: input.version } : {}),
+					}),
+				},
+				input.read === true,
+			);
+		let body = await run();
+		if (input.read && appBusy(body)) {
+			await this.#wait(busyWait());
+			body = await run();
+			const status = appBusy(body);
+			if (status)
+				throw new Error(
+					`${tool}: the app is busy (it answered ${status}); this was tried twice. ${composioFailure(tool, body)}`,
+				);
+		}
 		if (!body.successful) throw new Error(composioFailure(tool, body));
 		return body.data;
 	}
@@ -399,7 +437,6 @@ export class ComposioClient implements IntegrationProvider {
 
 export function composioFailure(tool: string, body: { data?: unknown; error?: string | null; logId?: string }): string {
 	const data = body.data && typeof body.data === "object" ? (body.data as Record<string, unknown>) : {};
-	const said = (value: unknown) => (typeof value === "string" ? value : value == null ? "" : JSON.stringify(value));
 	const detail = [...new Set([body.error, data.error, data.message].map(said).filter(Boolean))].join("; ");
 	const scopes = ["needed", "provided"].flatMap((field) => {
 		const value = said(data[field]);

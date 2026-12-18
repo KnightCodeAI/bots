@@ -77,12 +77,16 @@ export class AccountConnectors {
 		return this.#config.database.account(this.#accountId, work);
 	}
 
+	get #callbackUrl(): string {
+		return `${this.#config.appOrigin}/api/mcp/callback`;
+	}
+
 	servers(): McpServers {
 		this.#servers ??= new McpServers({
 			database: this.#config.database,
 			accountId: this.#accountId,
 			credentials: this.#credentials,
-			redirectUrl: `${this.#config.appOrigin}/api/mcp/callback`,
+			redirectUrl: this.#callbackUrl,
 			allowPrivate: [...this.#config.allowPrivate],
 			builtin: (id) => {
 				const server = CURATED.find((curated) => curated.id === id);
@@ -196,6 +200,14 @@ export class AccountConnectors {
 				const direct = server
 					? {
 							...(ownIds.has(entry.id) ? { custom: true, url: server.url } : {}),
+							...(ownIds.has(entry.id) && server.auth === "oauth"
+								? {
+										signIn: {
+											callbackUrl: this.#callbackUrl,
+											...(server.clientId ? { clientId: server.clientId } : {}),
+										},
+									}
+								: {}),
 							...(server.health ? { health: server.health } : {}),
 							...(server.tools
 								? {
@@ -238,10 +250,16 @@ export class AccountConnectors {
 
 	async connectApp(
 		appId: string,
-		options: { skills: boolean; apiKey?: string; keys?: Record<string, string> },
+		options: {
+			skills: boolean;
+			apiKey?: string;
+			keys?: Record<string, string>;
+			client?: { id: string; secret?: string };
+		},
 	): Promise<{ entry: CatalogEntry; authorizeUrl?: string }> {
 		const entry = await this.#entry(appId);
 		if (!entry) throw new Error(`no app ${appId}`);
+		if (options.client && !entry.signIn) throw new Error(`${entry.name} takes no client ID.`);
 		const source = sourceOf(await this.#sources(), appId);
 		const server = source === "composio" ? undefined : await this.servers().config(appId);
 		if (server) {
@@ -326,10 +344,14 @@ export class AccountConnectors {
 	async #connectServer(
 		appId: string,
 		auth: ServerAuth["kind"],
-		options: { skills: boolean; apiKey?: string },
+		options: { skills: boolean; apiKey?: string; client?: { id: string; secret?: string } },
 	): Promise<{ entry: CatalogEntry; authorizeUrl?: string }> {
 		const servers = this.servers();
 		if (options.apiKey) await servers.setToken(appId, options.apiKey);
+		if (options.client) {
+			await servers.setClient(appId, options.client);
+			if ((await this.connections())[appId]) await this.#setConnection(appId, "reconnect");
+		}
 		const authorizeUrl = auth === "oauth" ? await servers.startSignIn(appId) : undefined;
 		if (authorizeUrl) await this.#setConnection(appId, "reconnect");
 		else {
