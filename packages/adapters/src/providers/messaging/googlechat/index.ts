@@ -122,7 +122,12 @@ export function googleChat(config: GoogleChatConfig, database: Database) {
 				if (missed && !message.text.trim() && !message.images?.length)
 					return { ok: false, error: "the voice note did not get through", retryable: true };
 			} catch (error) {
-				return { ok: false, error: error instanceof Error ? error.message : String(error), retryable: true };
+				return {
+					ok: false,
+					error: error instanceof Error ? error.message : String(error),
+					retryable: true,
+					posted: "maybe",
+				};
 			}
 			return { ok: true, ...(first ? { messageId: first } : {}) };
 		},

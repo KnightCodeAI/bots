@@ -91,17 +91,20 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		const refuse = (statuses: number[]) => fetch(`${telegram.url}/test/refuse`, { method: "POST", body: JSON.stringify(statuses) });
 		const events = () => (socket.view(bot.id)?.entries ?? []).flatMap((entry) => (entry.kind === "event" ? [entry.text] : []));
 		const sent = async () => (await telegramSent(596)).map((message) => message.text);
-		const jobs = async () => (await harness.database.query<{ payload: { reply: Record<string, unknown> } }>("SELECT payload FROM graphile_worker._private_jobs WHERE payload->>'botId' = $1 AND payload->'reply' IS NOT NULL", [bot.id])).rows;
+		const jobs = async () => (await harness.database.query<{ payload: { reply: Record<string, unknown> }; max_attempts: number }>("SELECT payload, max_attempts FROM graphile_worker._private_jobs WHERE payload->>'botId' = $1 AND payload->'reply' IS NOT NULL", [bot.id])).rows;
 		await answering("Stubborn", ["It is at nine."]);
 		await refuse([429]);
 		await postTelegramUpdate(front, 596, "when is the standup?", 71);
 		await expect.poll(async () => (await jobs()).map((job) => job.payload.reply), { timeout: 30_000 }).toMatchObject([{ text: "It is at nine.", replyTo: "71", attempt: 2 }]);
-		expect([await sent(), events()]).toEqual([[], []]);
-		for (const [status, said] of [[403, "It is on Friday."], [503, "In room two."]] as const) {
+		expect([await sent(), events(), (await jobs())[0]?.max_attempts]).toEqual([[], [], 1]);
+		for (const [status, said, told] of [
+			[403, "It is on Friday.", "An answer did not reach Telegram: Telegram answered 403. It is only here."],
+			[503, "In room two.", "An answer may not have reached Telegram whole: Telegram answered 503. All of it is here."],
+		] as const) {
 			await answering("Stubborn", [said]);
 			await refuse([status]);
 			await postTelegramUpdate(front, 596, "and the review?");
-			await expect.poll(() => events().at(-1), { timeout: 30_000 }).toBe(`An answer did not reach Telegram: Telegram answered ${status}. It is only here.`);
+			await expect.poll(() => events().at(-1), { timeout: 30_000 }).toBe(told);
 			expect(socket.messages(bot.id)).toContain(`assistant: ${said}`);
 		}
 		const long = `${`${"a".repeat(99)} `.repeat(33)}\n\n${`${"b".repeat(99)} `.repeat(20)}`;

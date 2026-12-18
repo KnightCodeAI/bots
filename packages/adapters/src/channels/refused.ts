@@ -14,6 +14,12 @@ export function refused(app: string, response: Response, posted: boolean, why = 
 		ok: false,
 		error: `${app} answered ${response.status}${why}`,
 		retryable: response.status >= 500 || response.status === 429,
-		...(posted ? { posted } : response.status === 429 ? { waitMs: askedWait(response) } : {}),
+		...(posted
+			? { posted: "partly" as const }
+			: response.status === 429
+				? { waitMs: askedWait(response) }
+				: response.status >= 500
+					? { posted: "maybe" as const }
+					: {}),
 	};
 }

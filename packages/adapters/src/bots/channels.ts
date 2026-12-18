@@ -404,21 +404,37 @@ export async function sendReply(
 		})
 		.catch((error: unknown) => {
 			console.error(`bot ${botId}: the ${link.channel} reply was cut off`, error);
-			return { ok: false, error: "the connection broke while it was being sent", retryable: false };
+			return {
+				ok: false,
+				error: error instanceof Error ? error.message : String(error),
+				retryable: false,
+				posted: "maybe",
+			};
 		});
 	if (sent.ok) return false;
 	if (sent.waitMs !== undefined && sent.waitMs <= REPLY_WAIT_MAX_MS && attempt < REPLY_SENDS_MAX) {
-		await jobs.add(
-			"chat-reply",
-			{ accountId, botId, reply: { ...reply, attempt: attempt + 1 } },
-			{ jobKey: `chat-reply:${reply.requestId}`, runAt: new Date(Date.now() + sent.waitMs) },
-		);
-		return false;
+		const kept = await jobs
+			.add(
+				"chat-reply",
+				{ accountId, botId, reply: { ...reply, attempt: attempt + 1 } },
+				{
+					jobKey: `chat-reply:${reply.requestId}`,
+					runAt: new Date(Date.now() + sent.waitMs),
+					maxAttempts: 1,
+				},
+			)
+			.then(() => true)
+			.catch((error: unknown) => {
+				console.error(`bot ${botId}: the ${link.channel} reply was not put off`, error);
+				return false;
+			});
+		if (kept) return false;
 	}
 	console.error(`bot ${botId}: the ${link.channel} reply was not sent: ${sent.error}`);
 	if (api) return false;
 	const why = sent.error
 		.replace(/https?:\/\/\S+/g, "…")
+		.replace(/^fetch failed$/, "the connection broke")
 		.replace(/\s+/g, " ")
 		.trim()
 		.slice(0, 200)
@@ -428,9 +444,12 @@ export async function sendReply(
 		addHostEntry(sql, accountId, botId, {
 			kind: "event",
 			id: `undelivered:${reply.requestId}`,
-			text: sent.posted
-				? `Only the first part of an answer reached ${app}: ${why}. All of it is here.`
-				: `An answer did not reach ${app}: ${why}. It is only here.`,
+			text:
+				sent.posted === "partly"
+					? `Only the first part of an answer reached ${app}: ${why}. All of it is here.`
+					: sent.posted === "maybe"
+						? `An answer may not have reached ${app} whole: ${why}. All of it is here.`
+						: `An answer did not reach ${app}: ${why}. It is only here.`,
 			createdAt: Date.now(),
 		}),
 	);

@@ -69,8 +69,8 @@ export function jobHandlers(
 			if (!actions?.channels) throw new Error("chat-reply needs the chat apps");
 			if (await actions.database.system("chat reply: deleted?", (sql) => isDeleted(sql, accountId))) return record.ran("chat-reply");
 			if (await sendReply(actions.database, actions.channels, actions.jobs, { accountId, botId }, reply as unknown as OutgoingReply)) {
-				await cardsChanged(actions.pool, botId);
-				await runner.wake(botId, accountId, async () => undefined);
+				await cardsChanged(actions.pool, botId).catch((error: unknown) => console.error(`bot ${botId}: cards`, error));
+				await runner.wake(botId, accountId, async () => undefined).catch((error: unknown) => console.error(`bot ${botId}: wake`, error));
 			}
 			record.ran("chat-reply");
 		},

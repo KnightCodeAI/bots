@@ -96,7 +96,10 @@ describe.skipIf(!testServerUrl)("jobs", () => {
 			jobs: { add: async (_name: string, payload: unknown, options?: { runAt?: Date }) => void added.push({ payload: payload as JobPayloads["chat-reply"], runAt: options!.runAt!.getTime() - Date.now() }), remove: async () => undefined },
 			channels: { senders: { telegram } as unknown as ChannelSenders, appOrigin: "http://localhost" },
 		};
-		const wake = async (botId: string) => (woken.push(botId), { where: "elsewhere" as const });
+		const wake = async (botId: string) => {
+			woken.push(botId);
+			throw new Error("the bot could not be woken");
+		};
 		const handler = jobHandlers({ ran: () => undefined }, { wake: wake as never }, actions as never)["chat-reply"];
 		const job = (attempt: number) => ({ accountId: "acct-reply", botId: "bot-reply", reply: { requestId: "channel:telegram:1:2", link: { channel: "telegram", externalChat: "1", accountId: "acct-reply", botId: "bot-reply", mode: "direct" }, text: "It is at nine.", attempt } });
 		try {
