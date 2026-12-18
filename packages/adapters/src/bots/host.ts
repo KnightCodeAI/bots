@@ -149,7 +149,9 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 				await startAlongside(alongsideFor(bot.accountId), bot, input, extensions);
 			},
 			stopped: async (bot) => {
-				await Promise.all([stopAlongside(database, bot), stopObserver(nudges, bot)]);
+				const failed = (error: unknown) =>
+					console.error(`bot ${bot.botId}: work beside the chat was not stopped`, error);
+				await Promise.all([stopAlongside(database, bot).catch(failed), stopObserver(nudges, bot).catch(failed)]);
 			},
 			onAdmitted: async (bot, input, id) => {
 				await channelInputAdmitted(database, bot, input, id);
