@@ -155,6 +155,7 @@ export function discord(config: DiscordConfig, database: Database) {
 			channel: "discord",
 			externalChat: group ? message.channel_id : dm,
 			externalUser: message.author.id,
+			...(message.author.bot ? { fromBot: true } : {}),
 			text: self ? message.content.replaceAll(`<@${self}>`, "").replaceAll(`<@!${self}>`, "").trim() : message.content,
 			messageId: message.id,
 			...(files.length ? { attachments: files } : {}),

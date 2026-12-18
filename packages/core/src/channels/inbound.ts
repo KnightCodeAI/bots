@@ -127,7 +127,7 @@ export async function slackChannelPost(routing: ChannelRouting, message: Inbound
 	if (!stored) return;
 	const mentioned = message.mentioned === true || (await namesABot(database, stored, message.text));
 	if (stored.mode === "mentions" && !mentioned) return;
-	if (message.externalUser.startsWith("bot:") && !mentioned) return;
+	if (message.fromBot && !mentioned) return;
 	const link = await routeChat(database, routing.judge, stored, message.text);
 	if (!link) return;
 	const owner = (await database.system("slack: installer", (sql) => slackInstaller(sql, team!, link.accountId)))

@@ -103,6 +103,7 @@ export function slackChannelMessages(raw: string, download?: SlackDownload): Inb
 			channel: "slack",
 			externalChat: `${body.team_id}:${event.channel}`,
 			externalUser: author,
+			...(event.bot_id ? { fromBot: true } : {}),
 			text,
 			messageId: `${event.channel}:${event.ts}`,
 			mentioned,

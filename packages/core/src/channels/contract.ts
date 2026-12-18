@@ -5,6 +5,7 @@ export interface InboundMessage {
 	channel: ChannelId;
 	externalChat: string;
 	externalUser: string;
+	fromBot?: boolean;
 	text: string;
 	messageId?: string;
 	references?: string[];

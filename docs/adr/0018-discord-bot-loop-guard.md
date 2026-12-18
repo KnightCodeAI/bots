@@ -16,5 +16,5 @@ stop one bot deliberately handing work to another.
 
 ## Consequences
 
-Bot-to-bot exchanges happen only when one bot addresses the other. Removing the check lets two bots loop without
-end; no test covers it.
+Bot-to-bot exchanges happen only when one bot addresses the other. Two bots that keep addressing each other are stopped
+after ten messages by ADR 0237.
