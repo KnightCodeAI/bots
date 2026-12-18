@@ -308,6 +308,8 @@ export async function startObserverCheck(
 	);
 }
 
+const observing = new Map<string, AbortController>();
+
 async function runObserverCheck(
 	config: BotNudgesConfig,
 	bot: RunningBot,
@@ -317,8 +319,10 @@ async function runObserverCheck(
 	const { accountId, botId } = bot;
 	const engine = botNudges(config, accountId, botId);
 	const checkId = input.requestId;
+	const stop = new AbortController();
+	observing.set(botId, stop);
 	try {
-		const signal = AbortSignal.timeout(10 * MINUTE);
+		const signal = AbortSignal.any([stop.signal, AbortSignal.timeout(10 * MINUTE)]);
 		const notificationRule = (await config.database.account(accountId, (sql) => preparationSettings(sql, accountId)))
 			.rule;
 		const screened = await engine.screen(checkId, signal, { notificationRule });
@@ -346,11 +350,14 @@ async function runObserverCheck(
 		await config.database.account(accountId, (sql) =>
 			setMeta(sql, accountId, botId, OBSERVER_CHECK_KEY, observerMeta({ checkId, submissionId: submission.id })),
 		);
+		if (stop.signal.aborted) await conversation.abort(context);
 		const settled = await submission.wait(context);
 		await finish(config, engine, accountId, botId, checkId, settled.status === "done" ? "succeeded" : "failed");
 	} catch (error) {
 		await finish(config, engine, accountId, botId, checkId, "failed");
-		throw error;
+		if (!stop.signal.aborted) throw error;
+	} finally {
+		if (observing.get(botId) === stop) observing.delete(botId);
 	}
 }
 
@@ -385,6 +392,7 @@ export async function resumeObserverCheck(config: BotNudgesConfig, bot: RunningB
 }
 
 export async function stopObserver(config: BotNudgesConfig, bot: RunningBot): Promise<void> {
+	observing.get(bot.botId)?.abort();
 	const saved = await config.database.account(bot.accountId, (sql) => meta(sql, bot.botId, OBSERVER_KEY));
 	const stored = saved ? readObserverConversation(saved) : undefined;
 	if (stored) await (await bot.harness.conversation(stored.id, context))?.abort(context);

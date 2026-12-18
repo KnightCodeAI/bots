@@ -217,7 +217,8 @@ async function settle(config: AlongsideConfig, bot: RunningBot, running: Running
 			else if (text) followUp = await config.reported?.(sql, store, running, text);
 		} else {
 			await store.markEnded(running.requestId, stopped);
-			if (!stopped) await store.markFailed(running.requestId);
+			if (stopped) await sql.query("DELETE FROM routine_retries WHERE routine_id = $1", [running.routineId]);
+			else await store.markFailed(running.requestId);
 		}
 		await sql.query("DELETE FROM run_inputs WHERE request_id = $1", [running.requestId]);
 		await setMeta(sql, accountId, botId, ALONGSIDE, "");

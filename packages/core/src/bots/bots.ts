@@ -399,10 +399,13 @@ export async function setBotStatus(
 	accountId: string,
 	botId: string,
 	status: Bot["status"],
+	retrying = false,
 ): Promise<boolean> {
+	const since = await meta(sql, botId, "working_since");
+	if (status === "working" && !since) await setMeta(sql, accountId, botId, "working_since", String(Date.now()));
+	if (status === "idle" && since && !retrying) await setMeta(sql, accountId, botId, "working_since", "");
 	if ((await meta(sql, botId, "status")) === status) return false;
 	await setMeta(sql, accountId, botId, "status", status);
-	if (status === "working") await setMeta(sql, accountId, botId, "working_since", String(Date.now()));
 	return true;
 }
 
@@ -455,7 +458,7 @@ export async function noteOwnerRequest(
 	const request = text.slice(0, OWNER_TEXT_MAX);
 	await setMeta(sql, accountId, botId, "owner_request", request);
 	await setMeta(sql, accountId, botId, "owner_request_source", "owner");
-	if ((await meta(sql, botId, "status")) === "working")
+	if (await meta(sql, botId, "working_since"))
 		await setMeta(sql, accountId, botId, "working_since", String(Date.now()));
 	const said = answered ?? (await meta(sql, botId, "bot_said"));
 	if (said) await setMeta(sql, accountId, botId, "bot_said", "");

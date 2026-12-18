@@ -149,8 +149,7 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 				await startAlongside(alongsideFor(bot.accountId), bot, input, extensions);
 			},
 			stopped: async (bot) => {
-				await stopAlongside(database, bot);
-				await stopObserver(nudges, bot);
+				await Promise.all([stopAlongside(database, bot), stopObserver(nudges, bot)]);
 			},
 			onAdmitted: async (bot, input, id) => {
 				await channelInputAdmitted(database, bot, input, id);
@@ -297,7 +296,9 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 		async onWake(bot, wake) {
 			const { botId, accountId } = bot;
 			const status = wake.active ? "working" : "idle";
-			const changed = await database.account(accountId, (sql) => setBotStatus(sql, accountId, botId, status));
+			const changed = await database.account(accountId, (sql) =>
+				setBotStatus(sql, accountId, botId, status, wake.at !== undefined),
+			);
 			if (changed) await appendAccountEvent(pool, accountId, { kind: "bot-status", botId, status });
 			const entry = hosted.get(botId);
 			const reply = wake.active ? undefined : entry?.lastReply;

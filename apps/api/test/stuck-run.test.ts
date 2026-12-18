@@ -68,6 +68,28 @@ describe.skipIf(!testServerUrl)("stuck runs", () => {
 		socket.ws.close();
 	}, 90_000);
 
+	it("keeps counting the four hours while a refused model call waits for its next try", async () => {
+		const { client, bot } = await accountWithBot(front, "Flaky");
+		await harness.models.script({
+			forBot: { Flaky: [{ tool: "set_status", args: { status: "Starting" } }, { error: "overloaded", status: 503 }, { text: "finally", delayMs: 5_000 }] },
+		});
+		const socket = await uiSocket(front, await socketTicket(client));
+		socket.send({ type: "subscribe", botId: bot.id });
+		await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();
+		const status = async () =>
+			(await harness.database.query<{ value: string }>("SELECT value FROM bot_meta WHERE bot_id = $1 AND key = 'status'", [bot.id])).rows[0]?.value;
+		socket.send({ type: "submit", botId: bot.id, text: "keep at it", requestId: "r-flaky" });
+		await expect.poll(() => workingSince(bot.id), { timeout: 30_000 }).toBeGreaterThan(0);
+		const started = await workingSince(bot.id);
+		await expect.poll(status, { timeout: 15_000, interval: 20 }).toBe("idle");
+		expect(socket.view(bot.id)?.running).toBe(true);
+		await expect.poll(status, { timeout: 15_000, interval: 20 }).toBe("working");
+		expect(await workingSince(bot.id)).toBe(started);
+		await expect.poll(() => socket.view(bot.id)?.running, { timeout: 15_000 }).toBe(false);
+		await expect.poll(() => workingSince(bot.id), { timeout: 10_000 }).toBe(0);
+		socket.ws.close();
+	}, 90_000);
+
 	it("counts the four hours again from the owner's latest message", async () => {
 		const { client, accountId, bot } = await accountWithBot(front, "Supervised");
 		await harness.models.script({ forBot: { Supervised: [{ text: "finally", delayMs: 60_000 }] } });

@@ -253,8 +253,10 @@ describe.skipIf(!testServerUrl)("routines", () => {
 		const row = () => socket.view(bot.id)?.entries.find((entry) => entry.kind === "routine-run" && entry.name === "Slow sweep");
 		await expect.poll(() => row(), { timeout: 15_000 }).toMatchObject({ status: "running" });
 		await expect.poll(async () => (await harness.database.query<{ value: string }>("SELECT value FROM bot_meta WHERE bot_id = $1 AND key = 'alongside_routine'", [bot.id])).rows[0]?.value ?? "", { timeout: 10_000 }).toContain("conversationId");
+		await harness.database.query("INSERT INTO routine_retries (routine_id, account_id, bot_id, failures, due_at, run) VALUES ($1, $2, $3, 2, NULL, '{}')", [routine.id, accountId, bot.id]);
 		socket.send({ type: "stop", botId: bot.id });
 		await expect.poll(() => row(), { timeout: 10_000 }).toMatchObject({ status: "failed", messages: [] });
+		expect((await harness.database.query("SELECT 1 FROM routine_retries WHERE routine_id = $1", [routine.id])).rowCount).toBe(0);
 		expect((await harness.database.query("SELECT 1 FROM bot_meta WHERE bot_id = $1 AND key = 'alongside_routine' AND value <> ''", [bot.id])).rowCount).toBe(0);
 		const ran = await harness.database.query<{ stopped: boolean; failed: boolean; ended: boolean }>("SELECT stopped, failed, ended_at IS NOT NULL AS ended FROM routine_runs WHERE routine_id = $1", [routine.id]);
 		expect(ran.rows).toEqual([{ stopped: true, failed: false, ended: true }]);

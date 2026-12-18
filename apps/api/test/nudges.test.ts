@@ -5,7 +5,7 @@ import { scopedDatabase } from "@heygofer/db";
 import { testServerUrl } from "@heygofer/db/testing";
 import type { InboxItem, PreparedWork, SourceCoverage } from "@heygofer/protocol";
 import { ComposioClient } from "@heygofer/adapters/providers/integration/composio";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Reply } from "./support/fake-model-server.ts";
 import { accountWithBot, type ApiHarness, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";
 import { COMPOSIO_TEST_KEY, startComposio } from "./support/composio-emulator.ts";
@@ -14,11 +14,12 @@ describe.skipIf(!testServerUrl)("nudges", () => {
 	let harness: ApiHarness;
 	let composio: Awaited<ReturnType<typeof startComposio>>;
 	let front = "";
+	let provider: ComposioClient;
 
 	beforeAll(async () => {
 		harness = await openApiHarness();
 		composio = await startComposio();
-		const provider = new ComposioClient({ apiKey: COMPOSIO_TEST_KEY, baseUrl: composio.url });
+		provider = new ComposioClient({ apiKey: COMPOSIO_TEST_KEY, baseUrl: composio.url });
 		front = (await harness.start({ idleMs: 30_000, connectors: { integration: provider, allowPrivate: [], sandboxOrigin: "http://sandbox.test" } })).base;
 	}, 180_000);
 
@@ -120,6 +121,39 @@ describe.skipIf(!testServerUrl)("nudges", () => {
 		socket.send({ type: "stop", botId: bot.id });
 		await expect.poll(async () => (await checks(bot.id)).rows.map((row) => row.status), { timeout: 10_000 }).toEqual(["failed"]);
 		socket.ws.close();
+	}, 90_000);
+
+	it("starts no observer check when the bot is stopped while it still reads the sources", async () => {
+		const { client, bot, accountId } = await watcher("Earlystop");
+		await harness.models.script({ reset: true, forBot: { Earlystop: ["Nothing to prepare."] } });
+		const execute = provider.execute.bind(provider);
+		let holding = 0;
+		let release = () => {};
+		const held = new Promise<void>((resolve) => (release = resolve));
+		const reading = vi.spyOn(provider, "execute").mockImplementation(async (...args) => {
+			if ((await checks(bot.id)).rows.some((row) => row.status === "running")) {
+				holding++;
+				await held;
+			}
+			return execute(...args);
+		});
+		try {
+			await runNudges(process().nudges, accountId, bot.id);
+			await expect.poll(() => holding, { timeout: 30_000 }).toBeGreaterThan(0);
+			const socket = await uiSocket(front, await socketTicket(client));
+			socket.send({ type: "subscribe", botId: bot.id });
+			await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();
+			socket.send({ type: "stop", botId: bot.id });
+			await expect.poll(async () => (await harness.database.query("SELECT 1 FROM bot_inputs WHERE bot_id = $1", [bot.id])).rowCount, { timeout: 10_000 }).toBe(0);
+			release();
+			await expect.poll(async () => (await checks(bot.id)).rows.map((row) => row.status), { timeout: 10_000 }).toEqual(["failed"]);
+			const { requests } = (await (await fetch(models("/__requests"))).json()) as { requests: { bot?: string }[] };
+			expect(requests.filter((request) => request.bot === "Earlystop")).toEqual([]);
+			socket.ws.close();
+		} finally {
+			release();
+			reading.mockRestore();
+		}
 	}, 90_000);
 
 	const saveFor = (labels: string[], materialChange: string, summary = "Ana asks when overdue invoice INV-204 will be paid.") => ({
