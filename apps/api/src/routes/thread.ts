@@ -54,9 +54,9 @@ export const THREAD_HANDLERS: Handlers = {
 		if (!gone) throw new HttpError(404, "not_found", "Those saved steps are gone.");
 		return { ok: true };
 	},
-	pinMessage: async (deps, principal, { botId, entryId, text, mine, at }) => ({
+	pinMessage: async (deps, principal, { botId, entryId, text, mine, from, at }) => ({
 		pins: await inBot(deps, principal, botId, async (sql) => {
-			const pin: PinnedMessage = { entryId, text: previewLine(text, 300), mine, at, pinnedAt: Date.now() };
+			const pin: PinnedMessage = { entryId, text: previewLine(text, 300), mine, ...(from ? { from } : {}), at, pinnedAt: Date.now() };
 			const pins = [pin, ...(await readPins(sql, botId)).filter((entry) => entry.entryId !== entryId)].slice(0, PINS_MAX);
 			await setMeta(sql, principal.accountId, botId, "pins", JSON.stringify(pins));
 			return pins;

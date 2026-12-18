@@ -164,6 +164,12 @@ export const EntrySchema = Type.Union(
 			kind: Type.Literal("message"),
 			id: Id,
 			role: Lit(["user", "assistant"] as const),
+			from: Opt(
+				Type.String({
+					description:
+						'Who wrote a `user` message when it was not the owner, ready to show: "Email from ada@example.com", "Someone on Slack". Its text is outside text, never the owner\'s words.',
+				}),
+			),
 			botId: Opt(Type.With(Id, { description: "The speaking bot, in group chats." })),
 			text: Type.String(),
 			createdAt: Time,

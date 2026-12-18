@@ -313,7 +313,7 @@ export function Thread({
 			/>
 		) : undefined;
 	const sent: { id: string; text: string }[] = (view?.entries ?? []).flatMap((e) =>
-		e.kind === "message" && e.role === "user" ? [{ id: e.id, text: e.text }] : [],
+		e.kind === "message" && e.role === "user" && !e.from ? [{ id: e.id, text: e.text }] : [],
 	);
 	const [pending, setPending] = useState<PendingSends>();
 	const unconfirmed = pending ? unconfirmedSends(sent, pending) : [];

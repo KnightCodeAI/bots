@@ -59,7 +59,7 @@ export async function reviewSkills(
 	const view = viewOfFrames(await framesSince(config.pool, accountId, botId, undefined));
 	const messages = view.entries.flatMap((entry) =>
 		entry.kind === "message" && entry.createdAt > claimed.since && !entry.streaming
-			? [{ role: entry.role, text: entry.text }]
+			? [{ role: entry.role, ...(entry.from ? { from: entry.from } : {}), text: entry.text }]
 			: [],
 	);
 	const { system, user } = reviewPrompt({

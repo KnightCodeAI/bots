@@ -82,3 +82,12 @@ it("writes messages, cards, notes and routine runs in order, leaving out a reply
 it("names the file after the bot and the day, without characters a file name cannot hold", () => {
 	expect(exportFileName({ name: "Ops: inbox/bot" }, at)).toBe("Ops  inbox bot chat 2026-12-06.md");
 });
+
+it("names who else wrote a message", () => {
+	const entries = [
+		{ kind: "message", id: "m1", role: "user", from: "Email from ada@example.com", text: "Hello", createdAt: at },
+	] as Entry[];
+	expect(chatMarkdown({ name: "Rover" }, entries, { now: at, timeZone: "UTC" })).toContain(
+		"### Email from ada@example.com · ",
+	);
+});

@@ -1,6 +1,7 @@
 import { defineTool, type EntryRecord, type ToolRegistration, UserEntry } from "@knightcode/durable";
 import { obj, str } from "@knightcode/schema";
 import { messageSource } from "./live-view.ts";
+import { ROUTINE_RUN_ENTRY } from "./routine-runs.ts";
 
 const say = (value: string, isError = false) => ({
 	output: [{ type: "text" as const, text: value }],
@@ -23,12 +24,13 @@ export function oneEmoji(value: string): boolean {
 }
 
 export function latestOwnerEntry(newestFirst: readonly EntryRecord[]): string | undefined {
-	const entry = newestFirst.find(
-		(item) =>
-			item.kind === UserEntry.kind &&
-			messageSource(textOf((item.model?.[0] as { content?: unknown } | undefined)?.content)) === "owner",
-	);
-	return entry ? String(entry.id) : undefined;
+	for (const item of newestFirst) {
+		if (item.kind === ROUTINE_RUN_ENTRY) return undefined;
+		if (item.kind !== UserEntry.kind) continue;
+		const source = messageSource(textOf((item.model?.[0] as { content?: unknown } | undefined)?.content));
+		if (source !== "note") return source === "owner" ? String(item.id) : undefined;
+	}
+	return undefined;
 }
 
 export function reactTool(

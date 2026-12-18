@@ -155,7 +155,7 @@ function publicOperations(deps: PublicApiDependencies) {
 			const count = Number.isFinite(limit) ? Math.min(Math.max(Math.floor(limit), 1), 100) : 20;
 			const view = viewOfFrames(await framesSince(deps.pool, principal.accountId, bot.id, undefined));
 			return view.entries
-				.flatMap((entry) => (entry.kind === "message" ? [{ id: entry.id, from: entry.role === "user" ? "owner" : "bot", text: entry.text, at: entry.createdAt }] : []))
+				.flatMap((entry) => (entry.kind === "message" ? [{ id: entry.id, from: entry.from ? "other" : entry.role === "user" ? "owner" : "bot", text: entry.text, at: entry.createdAt }] : []))
 				.slice(-count);
 		},
 		send: async (principal: KeyPrincipal, ref: string, text: unknown, wait: number) => {

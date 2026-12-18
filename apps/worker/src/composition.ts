@@ -25,6 +25,7 @@ import { stripeSettingsFrom } from "@heygofer/adapters/providers/payment-wallet/
 import { modelsConfigFrom } from "@heygofer/core/bots";
 import { type AccountConnectors, type ConnectorsConfig, REVOKE_RETRY_MS } from "@heygofer/core/connectors";
 import { jobKeys } from "@heygofer/ports";
+import { hostNote } from "@heygofer/core/threads";
 import { importKek } from "@heygofer/core/vault";
 import { databaseUrls, type Fanout, openDatabase, openFanout, scopedDatabase, type Database } from "@heygofer/db";
 import type pg from "pg";
@@ -59,7 +60,7 @@ export async function composeWorker(env: Readonly<Record<string, string | undefi
 	const jobs = await openJobAdder(urls.url);
 	const runner: { current?: BotRunner } = {};
 	const tellBot = (accountId: string, botId: string, note: string, requestId: string) =>
-		wakeRun(database.pool, runner.current!, accountId, botId, { requestId, content: note, whenBusy: "followUp", afterCard: true });
+		wakeRun(database.pool, runner.current!, accountId, botId, { requestId, content: hostNote(note), whenBusy: "followUp", afterCard: true });
 	const appOrigin = env.APP_ORIGIN?.trim() || "https://bots.knightcode.dev";
 	const scoped = scopedDatabase(database.pool);
 	const channelSettings = channelSettingsFrom(env);

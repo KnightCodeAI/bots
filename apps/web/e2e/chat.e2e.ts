@@ -23,6 +23,13 @@ test("approval card answers once and stays answerable while chatting", async ({ 
 	await page.getByRole("button", { name: "Allow", exact: true }).click();
 	await expect(page.getByTestId("approval-state")).toHaveText("Allowed, sending");
 });
+test("a mail someone else wrote names its sender and is not the owner's bubble", async ({ page }) => {
+	await page.goto("/bots/inbox?pane=closed");
+	const mail = page.locator('[data-entry="i0"]');
+	await expect(mail).toContainText("Email from dana@example.com");
+	await expect(mail).not.toHaveClass(/kb-entry--user/);
+	await expect(page.locator('[data-entry="i1"]')).toHaveClass(/kb-entry--user/);
+});
 test("takeover card asks for the user's hand on the screen", async ({ page }) => {
 	await page.goto("/bots/social?pane=closed");
 	const card = page.locator('[data-card="takeover"]').first();

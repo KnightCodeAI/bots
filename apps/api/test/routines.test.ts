@@ -877,6 +877,9 @@ describe.skipIf(!testServerUrl)("routines", () => {
 		await expect
 			.poll(() => asked.length && fetch(`${harness.models.url.replace(/\/v1$/, "")}/__requests`).then(async (response) => ((await response.json()) as { requests: { bot?: string; user: string }[] }).requests.some((request) => request.bot === "Scout" && request.user.includes("handed you its report"))), { timeout: 30_000 })
 			.toBe(true);
+		const scoutHistory = (await (await client.post(`/api/bots/${scout.id}/history`, {})).json()) as ConversationView;
+		expect(scoutHistory.entries).toContainEqual(expect.objectContaining({ kind: "event", text: 'Routine "Summary" of Writer handed over its report.' }));
+		expect(scoutHistory.entries.filter((entry) => entry.kind === "message" && entry.role === "user")).toEqual([]);
 		const tool = myRoutinesTool({ database: scopedDatabase(pool), accountId, botId: writer.id, outside: async () => false, changed: async () => undefined });
 		const out = (await tool.execute({ action: "list" } as never, undefined as never, undefined as never)) as { output: { text: string }[] };
 		expect(out.output[0]!.text).toContain(`no schedule; reads "Morning news" (${news.id}); runs after "Morning news" (${news.id}); hands its report to bot ${scout.id}`);

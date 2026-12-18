@@ -34,7 +34,7 @@ import {
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import { recordSecurityEvent } from "@heygofer/core/account";
 import { answerClientApproval, botApprovals } from "@heygofer/core/approvals";
-import { COMPUTER_DENIED_NOTE, viewOfFrames } from "@heygofer/core/threads";
+import { COMPUTER_DENIED_NOTE, hostNote, viewOfFrames } from "@heygofer/core/threads";
 import { groupOf } from "@heygofer/core/groups";
 import { withAttachedFiles } from "@heygofer/core/files";
 import { mailEvent } from "@heygofer/core/routines";
@@ -79,7 +79,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 	const pool = composition.database.pool;
 	const database = scopedDatabase(pool);
 	const tellBot = (accountId: string, botId: string, note: string, requestId: string) =>
-		wakeRun(pool, runner, accountId, botId, { requestId, content: note, whenBusy: "followUp", afterCard: true });
+		wakeRun(pool, runner, accountId, botId, { requestId, content: hostNote(note), whenBusy: "followUp", afterCard: true });
 	const channels = openChannels(composition.channels, { database, kek: composition.kek, sessionSecret: composition.sessionSecret, appOrigin: composition.appOrigin });
 	const judge: RouteJudge = (accountId, model, system, user) =>
 		modelHelper(accountModels(composition.models, accountCredentials(database, composition.kek, accountId)), model)(system, user);
@@ -239,7 +239,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 			if (!settings) return undefined;
 			const view = viewOfFrames(await framesSince(pool, accountId, botId, undefined));
 			const history = view.entries.flatMap((entry) =>
-				entry.kind === "message" && entry.text.trim() ? [{ role: entry.role === "user" ? ("user" as const) : ("assistant" as const), text: entry.text }] : [],
+				entry.kind === "message" && !entry.from && entry.text.trim() ? [{ role: entry.role === "user" ? ("user" as const) : ("assistant" as const), text: entry.text }] : [],
 			);
 			return { bot: { name: settings.name, purpose: settings.purpose }, history };
 		},
