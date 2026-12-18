@@ -63,7 +63,11 @@ export async function chatAppMessages(
 		const stored = found && (!accountId || found.accountId === accountId) ? found : undefined;
 		if (stored) {
 			if (message.group && !(await namedInRoom(database, stored, message))) continue;
-			const link = await routeChat(database, routing.judge, stored, message.text);
+			const outside =
+				message.group &&
+				(await database.system("chat app: sender", (sql) => linkFor(sql, message.channel, message.directChat)))
+					?.accountId !== stored.accountId;
+			const link = await routeChat(database, routing.judge, stored, message.text, outside);
 			if (!link) {
 				if (message.fromBot) continue;
 				await routing
@@ -71,10 +75,6 @@ export async function chatAppMessages(
 					.catch((error: unknown) => console.error(`${message.channel}: notice`, error));
 				continue;
 			}
-			const outside =
-				message.group &&
-				(await database.system("chat app: sender", (sql) => linkFor(sql, message.channel, message.directChat)))
-					?.accountId !== link.accountId;
 			await routing.toBot(link, message, { outside });
 			continue;
 		}

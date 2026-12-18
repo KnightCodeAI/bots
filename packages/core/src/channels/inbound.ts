@@ -58,16 +58,16 @@ export async function telegramMessages(routing: ChannelRouting, messages: Inboun
 			: await database.system("telegram: route", (sql) => linkFor(sql, "telegram", message.externalChat));
 		if (stored) {
 			if (!(await namedInRoom(database, stored, message))) continue;
-			const link = await routeChat(database, routing.judge, stored, message.text);
+			const outside =
+				message.externalChat.startsWith("-") &&
+				(await database.system("telegram: sender", (sql) => linkFor(sql, "telegram", message.externalUser)))
+					?.accountId !== stored.accountId;
+			const link = await routeChat(database, routing.judge, stored, message.text, outside);
 			if (!link) {
 				if (message.fromBot) continue;
 				await routing.telegramNotice(message.externalChat, "Make a bot in HeyGofer first.");
 				continue;
 			}
-			const outside =
-				message.externalChat.startsWith("-") &&
-				(await database.system("telegram: sender", (sql) => linkFor(sql, "telegram", message.externalUser)))
-					?.accountId !== link.accountId;
 			await routing.toBot(link, message, { outside });
 			continue;
 		}
@@ -88,7 +88,7 @@ export async function telegramMessages(routing: ChannelRouting, messages: Inboun
 export async function slackDirect(routing: ChannelRouting, messages: InboundMessage[]): Promise<void> {
 	for (const message of messages) {
 		const stored = await routing.database.system("slack: route", (sql) => linkFor(sql, "slack", message.externalChat));
-		const link = stored && (await routeChat(routing.database, routing.judge, stored, message.text));
+		const link = stored && (await routeChat(routing.database, routing.judge, stored, message.text, false));
 		if (link) await routing.toBot(link, message, { outside: false });
 	}
 }
@@ -129,11 +129,11 @@ export async function slackChannelPost(routing: ChannelRouting, message: Inbound
 	const mentioned = message.mentioned === true || (await namesABot(database, stored, message.text));
 	if (stored.mode === "mentions" && !mentioned) return;
 	if (message.fromBot && !mentioned) return;
-	const link = await routeChat(database, routing.judge, stored, message.text);
-	if (!link) return;
-	const owner = (await database.system("slack: installer", (sql) => slackInstaller(sql, team!, link.accountId)))
+	const owner = (await database.system("slack: installer", (sql) => slackInstaller(sql, team!, stored.accountId)))
 		?.ownerUserId;
-	await routing.toBot(link, message, { outside: !owner || message.externalUser !== owner });
+	const outside = !owner || message.externalUser !== owner;
+	const link = await routeChat(database, routing.judge, stored, message.text, outside);
+	if (link) await routing.toBot(link, message, { outside });
 }
 
 export interface InboundMail {
@@ -194,6 +194,7 @@ export async function receiveMail(
 ${text}`
 					: text,
 				ask: known,
+				outside: true,
 			})
 		)?.botId;
 	if (!botId) return false;
