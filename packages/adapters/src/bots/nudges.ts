@@ -175,7 +175,7 @@ async function attention(
 ): Promise<boolean> {
 	const { database } = config;
 	const ref = await database.account(accountId, (sql) => botModel(sql, botId));
-	const models = countedModels(config, accountId, botId);
+	const models = countedModels(config, accountId, botId, { helper: true, besideRuns: true });
 	const model = ref && models.getModel(ref.provider, ref.modelId);
 	if (!model) return true;
 	const user = JSON.stringify(input);

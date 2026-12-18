@@ -89,7 +89,9 @@ export async function accountHelper(config: BotMemoryConfig, accountId: string):
 		}
 		return undefined;
 	});
-	return found ? modelHelper(countedModels(config, accountId, found.botId), found.model) : undefined;
+	return found
+		? modelHelper(countedModels(config, accountId, found.botId, { helper: true, besideRuns: true }), found.model)
+		: undefined;
 }
 
 export async function recallBeforeInput(

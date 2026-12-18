@@ -83,7 +83,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 		wakeRun(pool, runner, accountId, botId, { requestId, content: hostNote(note), whenBusy: "followUp", afterCard: true });
 	const channels = openChannels(composition.channels, { database, kek: composition.kek, sessionSecret: composition.sessionSecret, appOrigin: composition.appOrigin });
 	const judge: RouteJudge = (accountId, model, system, user, botId) =>
-		modelHelper(countedModels({ database, models: composition.models, kek: composition.kek }, accountId, botId), model)(system, user);
+		modelHelper(countedModels({ database, models: composition.models, kek: composition.kek }, accountId, botId, { helper: true, besideRuns: true }), model)(system, user);
 	const chatRouting: ChatAppRouting = {
 		database,
 		judge,

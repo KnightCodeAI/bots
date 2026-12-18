@@ -10,12 +10,17 @@ export interface CountedConfig {
 	kek: CryptoKey;
 }
 
+export interface CallKind {
+	helper?: boolean;
+	besideRuns?: boolean;
+}
+
 export async function countUsage(
 	config: Pick<CountedConfig, "database" | "kek">,
 	accountId: string,
 	botId: string,
 	messages: Parameters<typeof usageByModel>[0],
-	helper = false,
+	{ helper = false, besideRuns = false }: CallKind = {},
 ): Promise<void> {
 	const deltas = usageByModel(messages);
 	if (deltas.length === 0) return;
@@ -27,7 +32,7 @@ export async function countUsage(
 				.map((item) => item.providerId),
 		);
 		await database.account(accountId, async (sql) => {
-			const routine = JSON.parse((await meta(sql, botId, "routine_input")) || "null") as {
+			const routine = JSON.parse((!besideRuns && (await meta(sql, botId, "routine_input"))) || "null") as {
 				routineId?: string;
 			} | null;
 			await recordUsage(
@@ -51,11 +56,11 @@ export function counted<T extends MutableModels>(
 	config: Pick<CountedConfig, "database" | "kek">,
 	accountId: string,
 	botId: string,
-	helper = true,
+	kind: CallKind = { helper: true },
 ): T {
 	const noted = async <R extends Parameters<typeof usageByModel>[0][number]>(reply: Promise<R>): Promise<R> => {
 		const message = await reply;
-		await countUsage(config, accountId, botId, [message], helper);
+		await countUsage(config, accountId, botId, [message], kind);
 		return message;
 	};
 	return new Proxy(models, {
@@ -74,12 +79,17 @@ export function counted<T extends MutableModels>(
 	});
 }
 
-export function countedModels(config: CountedConfig, accountId: string, botId: string, helper = true): MutableModels {
+export function countedModels(
+	config: CountedConfig,
+	accountId: string,
+	botId: string,
+	kind: CallKind = { helper: true },
+): MutableModels {
 	return counted(
 		accountModels(config.models, accountCredentials(config.database, config.kek, accountId)),
 		config,
 		accountId,
 		botId,
-		helper,
+		kind,
 	);
 }

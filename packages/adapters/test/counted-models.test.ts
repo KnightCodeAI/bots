@@ -8,7 +8,7 @@ import type { Database } from "@heygofer/ports";
 import type { MutableModels } from "@knightcode/ai";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { counted } from "../src/bots/counted-models.ts";
+import { counted, countUsage } from "../src/bots/counted-models.ts";
 
 const ACCOUNT = "acct-counted";
 const reply = (input: number, total: number) => ({
@@ -61,6 +61,7 @@ describe.skipIf(!testServerUrl)("model calls beside a run", () => {
 			setMeta(sql, ACCOUNT, "b1", "routine_input", JSON.stringify({ routineId: "rt_1" })),
 		);
 		await call("generateImages");
+		await countUsage({ database: db, kek }, ACCOUNT, "b1", [reply(1, 0)], { besideRuns: true });
 		expect(call("streamSimple")).toBe("stream");
 		expect((models.getModel as () => unknown)()).toBe("model");
 		const { summary, rows, caps } = await db.account(ACCOUNT, async (sql) => {
@@ -71,8 +72,8 @@ describe.skipIf(!testServerUrl)("model calls beside a run", () => {
 				caps: await capStates(sql, ACCOUNT),
 			};
 		});
-		expect(summary.byBot).toEqual([{ key: "b1", runs: 0, input: 120, output: 20, cost: 0.75 }]);
-		expect(summary.byRoutine).toMatchObject([{ key: "rt_1", cost: 0.5 }]);
+		expect(summary.byBot).toEqual([{ key: "b1", runs: 1, input: 121, output: 30, cost: 0.75 }]);
+		expect(summary.byRoutine).toEqual([{ key: "rt_1", runs: 0, input: 20, output: 10, cost: 0.5 }]);
 		expect(rows.reduce((sum, row) => sum + row.costUsd, 0)).toBe(0.75);
 		expect(caps).toMatchObject([{ used: 0.75, percent: 75 }]);
 	});
