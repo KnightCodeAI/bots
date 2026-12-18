@@ -335,3 +335,17 @@ it("finds a ref by part of an element's name, in any case", () => {
 	expect(findRef(PAGE, "button")).toBeNull();
 	expect(findRef(PAGE, "")).toBeNull();
 });
+
+it("runs a function given to page.evaluate in the page, with its arguments", async () => {
+	const { calls, execute } = tools();
+	await execute(`
+		await page.evaluate(() => document.title);
+		await page.evaluate((selector, limit) => document.querySelectorAll(selector).length < limit, "a", 5);
+		await page.evaluate("location.href");
+	`);
+	expect(calls).toEqual([
+		'browser_page {"action":"evaluate","script":"(() => document.title)()"}',
+		'browser_page {"action":"evaluate","script":"((selector, limit) => document.querySelectorAll(selector).length < limit)(\\"a\\",5)"}',
+		'browser_page {"action":"evaluate","script":"location.href"}',
+	]);
+});
