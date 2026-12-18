@@ -141,7 +141,7 @@ export async function startFakeModelServer(port = 0): Promise<{
 			}
 			return json(200, { id: `chatcmpl-${Date.now()}`, object: "chat.completion", model: body.model, choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: answer } }], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 } });
 		}
-		if (system.startsWith("You route the owner's message")) {
+		if (/^(You route the owner's message|Someone other than the owner wrote)/.test(system)) {
 			const input = textOf(lastUser);
 			const key = [...routeFor.keys()].find((text) => input.includes(text));
 			const answer = key === undefined ? '{"bot": "", "confidence": 0}' : JSON.stringify({ bot: routeFor.get(key), confidence: 0.9 });

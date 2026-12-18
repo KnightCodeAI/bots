@@ -54,9 +54,12 @@ export const HANDOVER_EVENT = "event-handover:";
 export const ROUTINE_NOTE = "(This routine ";
 const TEXTING_NOTE_START = "(The owner wrote this in a chat app.";
 export const TEXTING_NOTE = `${TEXTING_NOTE_START} Answer like a text message: a few short sentences, no headings or tables, and offer more instead of writing it all out. Something long they asked for, such as a draft or a plan, may be longer.)`;
+const withoutFenced = (text: string) =>
+	text.replace(/^~~~ outside text[^\n]*\n[\s\S]*?\n~~~$/gm, (block) => " ".repeat(block.length));
 export const withoutRoomNotes = (text: string) => {
+	const ours = withoutFenced(text);
 	const at = [`\n\n${LISTEN_NOTE_START}`, `\n\n${ROOM_RULES_NOTE}`, `\n\n${ROUTINE_NOTE}`, `\n\n${TEXTING_NOTE_START}`]
-		.map((note) => text.indexOf(note))
+		.map((note) => ours.indexOf(note))
 		.filter((index) => index >= 0);
 	return at.length ? text.slice(0, Math.min(...at)) : text;
 };
@@ -82,14 +85,15 @@ const isHostNote = (text: string) =>
 	/^The approved tool \S+ completed\. [\s\S]*~~~\s*$/.test(text);
 
 export function messageSource(text: string): "note" | "owner" | "other" {
-	const own = splitReplyContext(text).text;
-	if (isHostNote(own)) return "note";
+	const whole = splitReplyContext(text).text;
+	const own = withoutFenced(whole);
+	if (isHostNote(whole)) return "note";
 	if (
 		own.includes(`\n\n${LISTEN_NOTE_START}`) ||
 		own.includes(`\n\n${ROOM_RULES_NOTE}`) ||
 		own.includes(`\n\n${ROUTINE_NOTE}`) ||
 		own.startsWith(ROUTINE_NOTE) ||
-		botMessageIntent(own) !== undefined
+		botMessageIntent(whole) !== undefined
 	)
 		return "other";
 	return "owner";
