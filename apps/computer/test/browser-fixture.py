@@ -1,4 +1,5 @@
 import base64
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 LONG = " ".join(f"word{i}" for i in range(4000))
@@ -26,6 +27,8 @@ PAGES = {
     "/verify": "<!doctype html><title>Verify</title><label>Code <input autocomplete=\"one-time-code\" inputmode=\"numeric\"></label>",
     "/hidden": "<!doctype html><title>Hidden</title><form style=\"display:none\"><input type=\"password\"></form><p>Nothing to sign in to</p>",
     "/hang": "<!doctype html><title>Hang</title><button onclick=\"while (true) {}\">Freeze</button>",
+    "/script-page": "<!doctype html><title>Script page</title><div id=\"root\"></div><img src=\"/slow.png\" alt=\"\"><script defer src=\"/app.js\"></script>",
+    "/slow-image": "<!doctype html><title>Slow image</title><h1>Words first</h1><img src=\"/slow.png\" alt=\"\">",
 }
 
 class Handler(BaseHTTPRequestHandler):
@@ -52,6 +55,12 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get("Authorization") == wanted:
                 return self.send(200, "<!doctype html><title>Signed in</title><p>Signed in by HTTP</p>")
             return self.send(401, "no", "text/plain", [("WWW-Authenticate", 'Basic realm="Fixture"')])
+        if self.path == "/app.js":
+            time.sleep(1.5)
+            return self.send(200, "document.getElementById('root').textContent = 'Rendered by script';", "text/javascript")
+        if self.path == "/slow.png":
+            time.sleep(12)
+            return self.send(404, "gone", "text/plain")
         if self.path in PAGES:
             return self.send(200, PAGES[self.path])
         return self.send(404, "not found", "text/plain")
