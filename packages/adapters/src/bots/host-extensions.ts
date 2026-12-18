@@ -34,6 +34,7 @@ import {
 } from "@heygofer/core/approvals";
 import { usageTool } from "@heygofer/core/billing";
 import { type BotAgent, botExtensions, choosableTools } from "@heygofer/core/agent";
+import { oldMessageShortener } from "@heygofer/core/memory";
 import { accountModels, botModel, meta, setMeta, talkingStyleOf, updateBotTool } from "@heygofer/core/bots";
 import { chatMessages, progressLine, inboxTools } from "@heygofer/core/channels";
 import { forgetPageOf, readSavedSteps, savedStepsText } from "@heygofer/core/computers";
@@ -77,6 +78,7 @@ export function hostExtensions(ctx: HostContext) {
 		aliveAt,
 		computerOf,
 	} = ctx;
+	const shorteners = new Map<string, ReturnType<typeof oldMessageShortener>>();
 	const extensionsOf = async (botId: string, accountId: string) => {
 		const apps = connectors
 			? await botApps(connectors, actions, accountId, botId).catch((error: unknown) => {
@@ -157,6 +159,7 @@ export function hostExtensions(ctx: HostContext) {
 			disabled: settings.disabledTools ?? [],
 			secrets: maskValues(database, config.kek, accountId),
 			onCompacted: () => forgetPageOf(botId),
+			shortenOld: shorteners.get(botId) ?? shorteners.set(botId, oldMessageShortener()).get(botId)!,
 			knowledge: botKnowledge(files, accountId, botId),
 			gate: (intent, options) => gate(gateContext(actions, accountId, botId), intent, options),
 			memory: memory.memory,
