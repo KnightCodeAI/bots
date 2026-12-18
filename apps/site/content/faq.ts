@@ -8,11 +8,11 @@ export const COST = [
 export const FAQ = [
   [
     "What is HeyGofer?",
-    "HeyGofer is an open source AI personal assistant. Each assistant is called a gofer, and has its own chat, memory, files and computer in the cloud. Message it what you need; it does the work and tells you when it is done or needs you.",
+    "HeyGofer is an open source AI personal assistant. Each assistant is called a gofer. It has its own chat, memory and files, and works on a computer in the cloud. Message it what you need; it does the work and tells you when it is done or needs you.",
   ],
   [
     "How is it different from a chatbot?",
-    "It acts. A chatbot tells you how to do something. A gofer has its own computer, so it opens the site, signs in, does the job and reports back.",
+    "It acts. A chatbot tells you how to do something. A gofer has a computer to work on, so it opens the site, signs in, does the job and reports back.",
   ],
   [
     "Does it act without asking me?",
@@ -20,7 +20,7 @@ export const FAQ = [
   ],
   [
     "Can it spend my money?",
-    "Not without you. On any checkout page, the step that places the order waits until you confirm that purchase, whatever approval mode you use.",
+    "Not without you. Its browser stops at the step that places an order until you confirm that purchase, whatever approval mode you use.",
   ],
   [
     "Does the AI see my passwords?",

@@ -1,5 +1,5 @@
 import { PLAN } from "@/content/pricing";
-import { SITE } from "@/lib/site";
+import { LAUNCHED, SITE } from "@/lib/site";
 
 type Node = Record<string, unknown>;
 
@@ -37,6 +37,7 @@ export const product: Node = {
     url: `${SITE.url}/pricing`,
     price: PLAN.price,
     priceCurrency: PLAN.currency,
+    availability: LAUNCHED ? "https://schema.org/InStock" : "https://schema.org/PreOrder",
     priceSpecification: {
       "@type": "UnitPriceSpecification",
       price: PLAN.price,

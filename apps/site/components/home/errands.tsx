@@ -26,33 +26,35 @@ export function Errands() {
         <ul className="mt-12 grid gap-4 lg:grid-cols-2">
           {CARDS.map(({ id, bot, tone }) => {
             const assistant = findAssistant(id);
-            return assistant && (
+            if (!assistant) throw new Error(`The home page shows "${id}", which is not in content/assistants.ts`);
+            return (
               <li key={assistant.id}>
                 <a
                   href={assistantPath(assistant)}
+                  aria-labelledby={`errand-${id}`}
                   className={`group flex h-full flex-col justify-between gap-9 rounded-[32px] p-7 sm:p-9 ${focusRing}`}
                   style={{ background: TONES[tone] }}
                 >
-                  <span className="flex items-end justify-between gap-4">
+                  <div className="flex items-end justify-between gap-4">
                     <Face bot={bot} size={72} state="idle" className="shrink-0" />
-                    <span className="flex min-w-0 flex-col items-end gap-2">
+                    <div className="flex min-w-0 flex-col items-end gap-2">
                       {assistant.asks.slice(0, 2).map((ask) => (
-                        <span
+                        <p
                           key={ask}
                           className="rounded-[20px] rounded-br-md px-4 py-2.5 text-[15px] leading-snug text-white"
                           style={{ background: bubbleOf(bot) }}
                         >
                           {ask}
-                        </span>
+                        </p>
                       ))}
-                    </span>
-                  </span>
-                  <span className="block">
-                    <h3 className="display text-[clamp(1.5rem,2.4vw,1.95rem)] leading-[1.05] text-balance text-ink decoration-2 underline-offset-[0.14em] group-hover:underline">
+                    </div>
+                  </div>
+                  <div>
+                    <h3 id={`errand-${id}`} className="display text-[clamp(1.5rem,2.4vw,1.95rem)] leading-[1.05] text-balance text-ink decoration-2 underline-offset-[0.14em] group-hover:underline">
                       {assistant.heading}
                     </h3>
-                    <span className="mt-2.5 block max-w-[34rem] text-[15px] leading-relaxed text-pretty text-ink/70">{assistant.lede}</span>
-                  </span>
+                    <p className="mt-2.5 max-w-[34rem] text-[15px] leading-relaxed text-pretty text-ink/70">{assistant.lede}</p>
+                  </div>
                 </a>
               </li>
             );

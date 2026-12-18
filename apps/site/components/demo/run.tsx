@@ -20,7 +20,7 @@ const SCRUB: [RegExp, string][] = [
   [/\bHe prefers\b/g, "Alex prefers"],
 ];
 
-const LOGO_FILES: Record<string, string> = { teams: "microsoft_teams", "search-console": "google_search_console", buffer: "", workday: "", bigquery: "" };
+const LOGO_FILES: Record<string, string> = { teams: "microsoft_teams", "search-console": "google_search_console", buffer: "", workday: "", bigquery: "googlebigquery" };
 
 const logoOf = (id: string) => {
   const file = LOGO_FILES[id] ?? id.replaceAll("-", "");

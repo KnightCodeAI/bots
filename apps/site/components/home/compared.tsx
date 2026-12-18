@@ -25,12 +25,12 @@ export function Compared() {
 
         <div
           role="region"
-          aria-labelledby="compared"
+          aria-labelledby="compared-table"
           tabIndex={0}
           className="-mx-4 mt-10 overflow-x-auto px-4 pb-1 focus-visible:outline-[3px] focus-visible:outline-ink sm:mx-0 sm:px-0"
         >
           <table className="w-full min-w-[46rem] overflow-hidden rounded-[28px] bg-white text-left shadow-[0_0_0_1px_rgb(27_27_24/0.06)]">
-            <caption className="sr-only">AI agents compared by where they run, price, code and who they suit</caption>
+            <caption id="compared-table" className="sr-only">AI agents compared by where they run, price, code and who they suit</caption>
             <thead>
               <tr className="border-b border-ink/10 text-sm text-ink-mute">
                 {["Agent", "Runs on", "Price", "Code", "Best for"].map((head) => (

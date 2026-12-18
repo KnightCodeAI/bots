@@ -3,7 +3,7 @@ import { ApprovalMock } from "@/components/content/security-visuals";
 const RULES = [
   ["It asks first", "You choose what it may do alone. An approval covers one exact action, once."],
   ["It never sees your passwords", "Saved logins are filled in for it, only on the site they belong to."],
-  ["It can’t buy on its own", "On any checkout page, the order waits until you confirm that purchase."],
+  ["Buying waits for you", "Its browser stops at the button that places the order until you confirm the purchase."],
 ] as const;
 
 export function Control() {
