@@ -1,6 +1,9 @@
 import type { Message } from "@knightcode/ai";
+import type { ConversationId } from "@knightcode/durable";
 
-export const KEEP_RECENT = 30;
+const KEEP_RECENT = 30;
+const CACHE_WARM_MS = 5 * 60_000;
+const FULL_MAX = KEEP_RECENT * 4;
 const TEXT_LIMIT = 2_000;
 const TEXT_KEEP = 1_000;
 const RESULT_LIMIT = 600;
@@ -10,11 +13,10 @@ const NOTE = "\n…(shortened; read_history has the rest)";
 const shorten = (text: string, limit: number, keep: number) =>
 	text.length > limit ? `${text.slice(0, keep)}${NOTE}` : text;
 
-export function shortenOldMessages(messages: readonly Message[], keep = KEEP_RECENT): readonly Message[] {
-	if (messages.length <= keep) return messages;
+function shortenBefore(messages: readonly Message[], cut: number): readonly Message[] {
 	let changed = false;
 	const out = messages.map((message, index) => {
-		if (index >= messages.length - keep || message.role === "system") return message;
+		if (index >= cut || message.role === "system") return message;
 		const [limit, kept] = message.role === "toolResult" ? [RESULT_LIMIT, RESULT_KEEP] : [TEXT_LIMIT, TEXT_KEEP];
 		if (typeof message.content === "string") {
 			const content = shorten(message.content, limit, kept);
@@ -35,4 +37,20 @@ export function shortenOldMessages(messages: readonly Message[], keep = KEEP_REC
 		return { ...message, content } as Message;
 	});
 	return changed ? out : messages;
+}
+
+const messageKey = (message: Message) =>
+	`${message.role}:${message.timestamp}:${message.role === "toolResult" ? message.toolCallId : ""}`;
+
+export function oldMessageShortener(keep = KEEP_RECENT, warmMs = CACHE_WARM_MS) {
+	const cuts = new Map<ConversationId, { key: string; usedAt: number }>();
+	return (conversationId: ConversationId, messages: readonly Message[], now: number): readonly Message[] => {
+		for (const [id, cut] of cuts) if (now - cut.usedAt >= warmMs) cuts.delete(id);
+		const kept = cuts.get(conversationId);
+		const found = kept ? messages.findIndex((message) => messageKey(message) === kept.key) : -1;
+		const cut = found >= 0 && messages.length - found <= FULL_MAX ? found : Math.max(0, messages.length - keep);
+		const first = messages[cut];
+		if (first) cuts.set(conversationId, { key: messageKey(first), usedAt: now });
+		return shortenBefore(messages, cut);
+	};
 }
