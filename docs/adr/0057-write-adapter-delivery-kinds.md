@@ -22,6 +22,11 @@ was lost may already have happened.
 - `bot.add_server`, `coding.run` and every `<app>.<tool>` write are `neither`: a second send makes a second effect,
   and a lost response may follow a completed write, so dispatch keeps it `unknown` rather than retrying.
 
+An app call that fails is `unknown` only when it was a write that had been sent (`OutcomeUnknown`). A failed read, and a
+call stopped before it was sent (no access, blocked, signed out), is `failed`: nothing was done. Either way the bot gets
+the app's own words as the tool's answer, inside the outside-text fence, so it can correct a wrong argument or tell the
+owner what is missing. They are never an error result, because error results pass the fence.
+
 The rejected alternative is a blanket retry policy; it double-sends anything not naturally idempotent.
 
 ## Consequences
