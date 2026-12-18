@@ -17,6 +17,7 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 	let composio: Awaited<ReturnType<typeof startComposio>>;
 	let mcp: Awaited<ReturnType<typeof startMcpServer>>;
 	let oauth: Awaited<ReturnType<typeof startOAuthMcpServer>>;
+	let closedOauth: Awaited<ReturnType<typeof startOAuthMcpServer>>;
 	let api: Awaited<ReturnType<typeof startOpenApi>>;
 	let graph: Awaited<ReturnType<typeof startGraphql>>;
 	let legacy: Awaited<ReturnType<typeof startLegacySse>>;
@@ -30,13 +31,14 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		composio = await startComposio();
 		mcp = await startMcpServer();
 		oauth = await startOAuthMcpServer();
+		closedOauth = await startOAuthMcpServer({ registers: false });
 		api = await startOpenApi();
 		graph = await startGraphql();
 		legacy = await startLegacySse();
 		provider = new ComposioClient({ apiKey: COMPOSIO_TEST_KEY, baseUrl: composio.url });
 		const connectors = {
 			integration: provider,
-			allowPrivate: [new URL(mcp.url).host, new URL(oauth.origin).host, new URL(api.url).host, new URL(graph.url).host, new URL(legacy.url).host],
+			allowPrivate: [new URL(mcp.url).host, new URL(oauth.origin).host, new URL(closedOauth.origin).host, new URL(api.url).host, new URL(graph.url).host, new URL(legacy.url).host],
 			sandboxOrigin: sandbox,
 		};
 		front = (await harness.start({ idleMs: 30_000, connectors })).base;
@@ -48,6 +50,7 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		await composio?.close();
 		await mcp?.close();
 		await oauth?.close();
+		await closedOauth?.close();
 		await api?.close();
 		await graph?.close();
 		await legacy?.close();
@@ -334,6 +337,57 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		await client.delete(`/api/connections/${added.id}`);
 		expect(decodeURIComponent(await back(again.searchParams.get("state")!, "code-2"))).toContain("This sign-in has expired. Start it again.");
 		expect((await entryOf(client, added.id))!.connection).toBeUndefined();
+	}, 60_000);
+
+	it("signs in to a server that registers no apps once the owner gives the client ID it issued", async () => {
+		const { client } = await accountWithBot(front, "Client owner");
+		const added = (await (await client.post("/api/connections", { name: "Closed hub", url: `${closedOauth.origin}/mcp`, auth: { kind: "oauth" } })).json()) as CatalogEntry;
+		expect(added.signIn).toEqual({ callbackUrl: `${harness.origin}/api/mcp/callback` });
+		const refused = await client.post(`/api/connections/${added.id}`, { skills: false });
+		expect(refused.status).toBe(400);
+		expect(await refused.text()).toContain("This server does not register apps by itself. Add a client ID from its developer settings.");
+
+		const started = (await (await client.post(`/api/connections/${added.id}`, { skills: false, client: { id: " issued-9 ", secret: "s3cret" } })).json()) as { entry: CatalogEntry; authorizeUrl: string };
+		const page = new URL(started.authorizeUrl);
+		expect(page.searchParams.get("client_id")).toBe("issued-9");
+		expect(page.searchParams.get("redirect_uri")).toBe(`${harness.origin}/api/mcp/callback`);
+		expect(started.entry.signIn).toEqual({ callbackUrl: `${harness.origin}/api/mcp/callback`, clientId: "issued-9" });
+		await client.get(`/api/mcp/callback?state=${encodeURIComponent(page.searchParams.get("state")!)}&code=code-9`);
+		expect(closedOauth.seen.token?.get("code")).toBe("code-9");
+		const entry = (await entryOf(client, added.id))!;
+		expect(entry).toMatchObject({ connection: { status: "connected" }, health: { status: "ok", toolCount: 1 } });
+		expect(JSON.stringify(entry)).not.toContain("s3cret");
+
+		const replaced = (await (await client.post(`/api/connections/${added.id}`, { skills: false, client: { id: "issued-10" } })).json()) as { authorizeUrl: string };
+		expect(new URL(replaced.authorizeUrl).searchParams.get("client_id")).toBe("issued-10");
+		expect((await entryOf(client, added.id))!.connection?.status).toBe("reconnect");
+
+		await client.post(`/api/connections/${added.id}`, { skills: false, client: { id: "issued-11", secret: "kept" } });
+		await client.delete(`/api/connections/${added.id}`);
+		const again = new URL(((await (await client.post(`/api/connections/${added.id}`, { skills: false })).json()) as { authorizeUrl: string }).authorizeUrl);
+		expect(again.searchParams.get("client_id")).toBe("issued-11");
+		await client.get(`/api/mcp/callback?state=${encodeURIComponent(again.searchParams.get("state")!)}&code=code-11`);
+		expect(closedOauth.sentSecret()).toBe("kept");
+
+		expect((await client.post(`/api/connections/${added.id}`, { skills: false, client: { id: "" } })).status).toBe(400);
+		expect((await entryOf(client, added.id))!.signIn).toEqual({ callbackUrl: `${harness.origin}/api/mcp/callback` });
+		const gmail = await client.post("/api/connections/gmail", { skills: false, client: { id: "x" } });
+		expect(gmail.status).toBe(400);
+	}, 60_000);
+
+	it("advises a client ID only when the server refuses to register apps, not when it is busy", async () => {
+		const { client } = await accountWithBot(front, "Busy owner");
+		const added = (await (await client.post("/api/connections", { name: "Busy hub", url: `${oauth.origin}/mcp`, auth: { kind: "oauth" } })).json()) as CatalogEntry;
+		const answer = async (status: number) => {
+			oauth.answerRegistration(status);
+			return (await client.post(`/api/connections/${added.id}`, { skills: false })).text();
+		};
+		try {
+			expect(await answer(503)).toContain("failed with status 503");
+			expect(await answer(403)).toContain("Add a client ID from its developer settings");
+		} finally {
+			oauth.answerRegistration(0);
+		}
 	}, 60_000);
 
 	it("adds a server the owner asks for in chat once they approve its card, and turns it on for that bot", async () => {

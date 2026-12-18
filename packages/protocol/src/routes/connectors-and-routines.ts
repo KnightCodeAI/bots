@@ -60,7 +60,21 @@ export const CONNECTOR_ROUTES = [
 		"connectApp",
 		"POST",
 		"/api/connections/:appId",
-		Obj({ appId: Id, skills: Type.Boolean(), apiKey: Opt(Type.String()), keys: Opt(KeyValues) }),
+		Obj({
+			appId: Id,
+			skills: Type.Boolean(),
+			apiKey: Opt(Type.String()),
+			keys: Opt(KeyValues),
+			client: Opt(
+				Type.Object(
+					{ id: Type.String(), secret: Opt(Type.String()) },
+					{
+						description:
+							"The client ID, and secret if any, that a server the user added issued for HeyGofer. An empty ID forgets the one given before.",
+					},
+				),
+			),
+		}),
 		Obj({ entry: CatalogEntrySchema, authorizeUrl: Opt(Type.String()) }),
 	),
 	route("disconnectApp", "DELETE", "/api/connections/:appId", Obj({ appId: Id }), Ok),

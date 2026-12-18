@@ -113,6 +113,15 @@ export const CatalogEntrySchema = Type.Object(
 			}),
 		),
 		url: Opt(Type.String()),
+		signIn: Opt(
+			Type.Object(
+				{ callbackUrl: Type.String(), clientId: Opt(Type.String()) },
+				{
+					description:
+						"For a server the user added that signs in on its own page: the address to give it when registering HeyGofer there, and the client ID it issued, if any.",
+				},
+			),
+		),
 		health: Opt(
 			Type.With(ServerHealthSchema, {
 				description:
