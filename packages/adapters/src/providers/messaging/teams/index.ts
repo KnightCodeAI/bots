@@ -10,6 +10,7 @@ import {
 } from "@heygofer/core/channels";
 import type { Database } from "@heygofer/ports";
 import { bearerToken, cachedToken, verifyJwt } from "../../../channels/jwt.ts";
+import { sendWhenFree } from "../../../network/send-when-free.ts";
 
 export interface TeamsConfig {
 	appId: string;
@@ -88,7 +89,7 @@ export function teams(config: TeamsConfig, database: Database) {
 	const post = async (externalChat: string, body: Record<string, unknown>) => {
 		const address = await chatAddress<{ serviceUrl: string; conversationId: string }>(database, "teams", externalChat);
 		if (!address) throw new Error("Teams has not been heard from in this chat yet");
-		return fetch(
+		return sendWhenFree(
 			`${address.serviceUrl.replace(/\/?$/, "/")}v3/conversations/${encodeURIComponent(address.conversationId)}/activities`,
 			{
 				method: "POST",

@@ -7,6 +7,7 @@ import type {
 	SlackChoice,
 } from "@heygofer/core/channels";
 import { bareEmoji, speakerLine, splitMarkdown, toSlackMrkdwn } from "@heygofer/core/channels";
+import { sendWhenFree } from "../../../network/send-when-free.ts";
 
 export interface SlackConfig {
 	clientId?: string;
@@ -88,7 +89,7 @@ export function slack(config: SlackConfig) {
 		const renamed = message.speaker ? ((await config.canRename?.(accountId, team!)) ?? false) : false;
 		const said = message.speaker && !renamed ? speakerLine(message.speaker, message.text) : message.text;
 		const post = async (text: string, blocks?: unknown[]) => {
-			const response = await fetch(`${api}/chat.postMessage`, {
+			const response = await sendWhenFree(`${api}/chat.postMessage`, {
 				method: "POST",
 				headers: { authorization: `Bearer ${token}`, "content-type": "application/json; charset=utf-8" },
 				body: JSON.stringify({

@@ -18,6 +18,13 @@ at once.
 - Voice notes a bot posted are sent to a chat only when the note is tied to that chat's request (`entry.answers`), not
   because they were posted after it arrived.
 
+A reply is marked done before it is sent, so a crash cannot send it twice. `sendWhenFree`
+(`packages/adapters/src/network/send-when-free.ts`) therefore does the trying again, one message at a time, and only
+when the service said "not now" (429 or 503) or the connection never opened: it waits as long as `Retry-After` asks, up
+to a minute, and sends three times at most. A timeout or another 5xx may have posted the message, so it is not sent
+again. Whatever the reason, a reply that did not get through leaves a line in the bot's chat with the reason. Before,
+one 429 lost the answer and only the server's log knew.
+
 ## Consequences
 
 Picking voice notes by time would send one chat's note to another chat; a random request id would answer a

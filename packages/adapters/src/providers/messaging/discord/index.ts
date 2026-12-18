@@ -10,6 +10,7 @@ import {
 } from "@heygofer/core/channels";
 import type { Database } from "@heygofer/ports";
 import WebSocket from "ws";
+import { sendWhenFree } from "../../../network/send-when-free.ts";
 
 export interface DiscordConfig {
 	token: string;
@@ -67,7 +68,7 @@ export function discord(config: DiscordConfig, database: Database) {
 		if (!externalChat.startsWith("dm:")) return externalChat;
 		const kept = await chatAddress<{ channelId?: string }>(database, "discord", externalChat);
 		if (kept?.channelId) return kept.channelId;
-		const opened = await fetch(`${api}/users/@me/channels`, {
+		const opened = await sendWhenFree(`${api}/users/@me/channels`, {
 			method: "POST",
 			headers,
 			body: JSON.stringify({ recipient_id: externalChat.slice(3) }),
@@ -77,7 +78,7 @@ export function discord(config: DiscordConfig, database: Database) {
 	};
 
 	const post = async (channel: string, body: Record<string, unknown>) =>
-		fetch(`${api}/channels/${channel}/messages`, { method: "POST", headers, body: JSON.stringify(body) });
+		sendWhenFree(`${api}/channels/${channel}/messages`, { method: "POST", headers, body: JSON.stringify(body) });
 
 	const sender: ChannelSender = {
 		async send(link: ChannelLink, message: ChannelOutbound): Promise<ChannelDelivery> {
@@ -111,7 +112,7 @@ export function discord(config: DiscordConfig, database: Database) {
 					JSON.stringify({ content: image.alt.slice(0, LIMIT), allowed_mentions: { parse: [] } }),
 				);
 				form.set("files[0]", new Blob([image.png as BlobPart], { type: "image/png" }), image.name);
-				const sent = await fetch(`${api}/channels/${channel}/messages`, {
+				const sent = await sendWhenFree(`${api}/channels/${channel}/messages`, {
 					method: "POST",
 					headers: { authorization: headers.authorization },
 					body: form,
@@ -126,7 +127,7 @@ export function discord(config: DiscordConfig, database: Database) {
 				const form = new FormData();
 				form.set("payload_json", JSON.stringify({ allowed_mentions: { parse: [] } }));
 				form.set("files[0]", new Blob([audio.bytes as BlobPart], { type: audio.mime }), audio.name);
-				const sent = await fetch(`${api}/channels/${channel}/messages`, {
+				const sent = await sendWhenFree(`${api}/channels/${channel}/messages`, {
 					method: "POST",
 					headers: { authorization: headers.authorization },
 					body: form,

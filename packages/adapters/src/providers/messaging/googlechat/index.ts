@@ -11,6 +11,7 @@ import {
 } from "@heygofer/core/channels";
 import type { Database } from "@heygofer/ports";
 import { bearerToken, cachedToken, verifyJwt } from "../../../channels/jwt.ts";
+import { sendWhenFree } from "../../../network/send-when-free.ts";
 
 export interface GoogleChatConfig {
 	audiences: readonly string[];
@@ -95,7 +96,7 @@ export function googleChat(config: GoogleChatConfig, database: Database) {
 	const post = async (externalChat: string, text: string) => {
 		const space = await spaceOf(externalChat);
 		if (!space) throw new Error("Google Chat has not been heard from in this chat yet");
-		return fetch(`${api}/${space}/messages`, {
+		return sendWhenFree(`${api}/${space}/messages`, {
 			method: "POST",
 			headers: { authorization: `Bearer ${await token()}`, "content-type": "application/json" },
 			body: JSON.stringify({ text }),

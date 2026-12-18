@@ -9,6 +9,7 @@ import {
 	splitMarkdown,
 	toStarMarks,
 } from "@heygofer/core/channels";
+import { sendWhenFree } from "../../../network/send-when-free.ts";
 
 export interface WhatsAppConfig {
 	accessToken: string;
@@ -47,7 +48,7 @@ export function whatsapp(config: WhatsAppConfig) {
 	const graph = config.apiUrl ?? "https://graph.facebook.com/v21.0";
 	const api = `${graph}/${config.phoneNumberId}/messages`;
 	const send = (to: string, body: Record<string, unknown>) =>
-		fetch(api, {
+		sendWhenFree(api, {
 			method: "POST",
 			headers: { authorization: `Bearer ${config.accessToken}`, "content-type": "application/json" },
 			body: JSON.stringify({ messaging_product: "whatsapp", recipient_type: "individual", to, ...body }),

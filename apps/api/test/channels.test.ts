@@ -83,6 +83,26 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		expect(bot.id).toBeTruthy();
 	}, 60_000);
 
+	it("sends an answer again when Telegram says not now, once, and tells the owner in the chat when it never gets through", async () => {
+		const { client, bot, accountId } = await owner("Stubborn");
+		await setLink(accountId, bot.id, "telegram", "596");
+		const socket = await uiSocket(front, await socketTicket(client));
+		socket.send({ type: "subscribe", botId: bot.id });
+		const refuse = (statuses: number[]) => fetch(`${telegram.url}/test/refuse`, { method: "POST", body: JSON.stringify(statuses) });
+		await answering("Stubborn", ["It is at nine."]);
+		await refuse([429, 503]);
+		await postTelegramUpdate(front, 596, "when is the standup?");
+		await expect.poll(async () => (await telegramSent(596)).map((message) => message.text), { timeout: 30_000 }).toEqual(["It is at nine."]);
+		await answering("Stubborn", ["It is on Friday."]);
+		await refuse([403]);
+		await postTelegramUpdate(front, 596, "and the review?");
+		const events = () => (socket.view(bot.id)?.entries ?? []).flatMap((entry) => (entry.kind === "event" ? [entry.text] : []));
+		await expect.poll(events, { timeout: 30_000 }).toEqual(["This answer did not reach Telegram: Telegram answered 403. It is only here."]);
+		expect((await telegramSent(596)).map((message) => message.text)).toEqual(["It is at nine."]);
+		expect(socket.messages(bot.id)).toContain("assistant: It is on Friday.");
+		socket.ws.close();
+	}, 90_000);
+
 	it("hears the owner's voice notes with their own AI key and keeps the pictures and files they send", async () => {
 		const { client, bot, accountId } = await owner("Listens");
 		await setLink(accountId, bot.id, "telegram", "566");

@@ -279,12 +279,13 @@ export async function channelInputAdmitted(
 	});
 }
 
-export async function deliverReplies(database: Database, config: BotChannelsConfig, bot: RunningBot): Promise<void> {
+export async function deliverReplies(database: Database, config: BotChannelsConfig, bot: RunningBot): Promise<boolean> {
 	const { accountId, botId, harness } = bot;
 	const pending = await database.account(accountId, (sql) => pendingReplies(sql, botId));
-	if (pending.length === 0) return;
+	if (pending.length === 0) return false;
 	const root = await harness.root(context);
 	let again = false;
+	let undelivered = false;
 	const delivered = new Set<string>();
 	for (const row of pending) {
 		const submission = await harness.submission(row.submissionId as never, context);
@@ -357,10 +358,26 @@ export async function deliverReplies(database: Database, config: BotChannelsConf
 				...(row.subject ? { subject: row.subject } : {}),
 				purpose: "reply",
 			})
-			.catch((error: unknown) => ({ ok: false as const, error: String(error), retryable: false }));
-		if (!sent.ok) console.error(`bot ${botId}: the ${row.link.channel} reply was not sent: ${sent.error}`);
+			.catch((error: unknown) => ({
+				ok: false as const,
+				error: error instanceof Error ? error.message : String(error),
+				retryable: false,
+			}));
+		if (sent.ok) continue;
+		console.error(`bot ${botId}: the ${row.link.channel} reply was not sent: ${sent.error}`);
+		if (row.link.channel === "api") continue;
+		const why = sent.error.replace(/\s+/g, " ").trim().slice(0, 200).replace(/\.$/, "");
+		await database.account(accountId, (sql) =>
+			addHostEntry(sql, accountId, botId, {
+				kind: "event",
+				id: `undelivered:${row.requestId}`,
+				text: `This answer did not reach ${CHANNEL_NAMES[row.link.channel] ?? row.link.channel}: ${why}. It is only here.`,
+				createdAt: Date.now(),
+			}),
+		);
+		undelivered = true;
 	}
-	if (again) await deliverReplies(database, config, bot);
+	return (again && (await deliverReplies(database, config, bot))) || undelivered;
 }
 
 async function voiceNotesFor(

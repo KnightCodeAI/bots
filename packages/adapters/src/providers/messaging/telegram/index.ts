@@ -10,6 +10,7 @@ import {
 	splitMarkdown,
 	toTelegramHtml,
 } from "@heygofer/core/channels";
+import { sendWhenFree } from "../../../network/send-when-free.ts";
 
 export interface TelegramConfig {
 	token: string;
@@ -135,7 +136,7 @@ export function telegram(config: TelegramConfig) {
 				: {};
 			for (const [index, piece] of pieces.entries()) {
 				const sendPiece = (html: boolean) =>
-					fetch(api("sendMessage"), {
+					sendWhenFree(api("sendMessage"), {
 						method: "POST",
 						headers: { "content-type": "application/json" },
 						body: JSON.stringify({
@@ -163,7 +164,7 @@ export function telegram(config: TelegramConfig) {
 				form.set("chat_id", link.externalChat);
 				form.set("caption", image.alt.slice(0, 1_000));
 				form.set("photo", new Blob([image.png as BlobPart], { type: "image/png" }), image.name);
-				const sent = await fetch(api("sendPhoto"), { method: "POST", body: form }).catch(() => undefined);
+				const sent = await sendWhenFree(api("sendPhoto"), { method: "POST", body: form }).catch(() => undefined);
 				if (sent?.ok) {
 					first ??= String(((await sent.json()) as { result?: { message_id?: number } }).result?.message_id ?? "");
 					continue;
@@ -175,7 +176,7 @@ export function telegram(config: TelegramConfig) {
 				const form = new FormData();
 				form.set("chat_id", link.externalChat);
 				form.set("voice", new Blob([audio.bytes as BlobPart], { type: audio.mime }), audio.name);
-				const sent = await fetch(api("sendVoice"), { method: "POST", body: form }).catch(() => undefined);
+				const sent = await sendWhenFree(api("sendVoice"), { method: "POST", body: form }).catch(() => undefined);
 				if (sent?.ok) {
 					first ??= String(((await sent.json()) as { result?: { message_id?: number } }).result?.message_id ?? "");
 					continue;
@@ -203,7 +204,7 @@ export function telegram(config: TelegramConfig) {
 	};
 
 	const notice = async (chatId: string, text: string): Promise<Response> =>
-		fetch(api("sendMessage"), {
+		sendWhenFree(api("sendMessage"), {
 			method: "POST",
 			headers: { "content-type": "application/json" },
 			body: JSON.stringify({ chat_id: chatId, text }),
