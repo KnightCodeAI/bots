@@ -603,13 +603,15 @@ export const jobsUsing = (app: Integration) => JOBS.filter((job) => job.connecto
 
 const lower = (task: string) => task.charAt(0).toLowerCase() + task.slice(1);
 
+export const integrationTitle = (app: Integration) => `AI ${app.category === "Email and calendar" ? "assistant" : "agent"} for ${app.name}`;
+
 export function integrationSeo(app: Integration): PageSeo {
-  const both = `Connect ${app.name} to HeyGofer and your AI helper can ${lower(app.tasks[0])} and ${lower(app.tasks[1])}, within limits you set.`;
-  const one = `Connect ${app.name} to HeyGofer and your AI helper can ${lower(app.tasks[0])}, within limits you set.`;
+  const both = `Connect ${app.name} to HeyGofer and your AI agent can ${lower(app.tasks[0])} and ${lower(app.tasks[1])}, within limits you set.`;
+  const one = `Connect ${app.name} to HeyGofer and your AI agent can ${lower(app.tasks[0])}, within limits you set.`;
   return {
     path: integrationPath(app),
     name: app.name,
-    title: `AI assistant for ${app.name}`,
+    title: integrationTitle(app),
     description: both.length <= 160 ? both : one,
   };
 }

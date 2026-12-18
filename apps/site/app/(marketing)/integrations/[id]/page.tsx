@@ -7,7 +7,7 @@ import { CallToAction, Section, type Tone, ToneCard } from "@/components/content
 import { AppTile } from "@/components/integrations/app-tile";
 import { ConnectSteps } from "@/components/integrations/connect-steps";
 import { JobCard } from "@/components/jobs/job-card";
-import { findIntegration, INTEGRATIONS, integrationParams, integrationSeo, jobsUsing } from "@/content/integrations";
+import { findIntegration, INTEGRATIONS, integrationParams, integrationSeo, integrationTitle, jobsUsing } from "@/content/integrations";
 import { APP_URL, LAUNCHED, START } from "@/lib/site";
 import { pageMetadata } from "@/seo/metadata";
 
@@ -53,7 +53,7 @@ export default async function IntegrationPage({ params }: Params) {
             >
               {app.category}
             </a>
-            <h1 className="display mt-5 text-[clamp(2.6rem,6.4vw,4.75rem)] leading-[1] text-balance text-ink">Your gofer, in {app.name}.</h1>
+            <h1 className="display mt-5 text-[clamp(2.6rem,6.4vw,4.75rem)] leading-[1] text-balance text-ink">{integrationTitle(app)}</h1>
             <p className="mt-5 max-w-xl text-xl leading-relaxed text-pretty text-ink-soft">
               {app.about} Connect it once, and your gofer can do the busywork there for you, within limits you set.
             </p>

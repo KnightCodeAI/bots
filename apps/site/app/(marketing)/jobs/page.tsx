@@ -14,8 +14,8 @@ const chip =
 export default function JobsPage() {
   return (
     <ContentPage
-      heading="A gofer for every job."
-      lede={`${JOBS.length} ready-made gofers, each with its instructions, apps and routines set up. Start from one and make it yours, or describe your own.`}
+      heading="AI agent examples you can start from"
+      lede={`A gofer for every job: ${JOBS.length} ready-made AI agents, each with its instructions, apps and routines set up. Start from one and make it yours, or describe your own.`}
     >
       <nav aria-label="Kinds of work">
         <ul className="flex flex-wrap gap-2">

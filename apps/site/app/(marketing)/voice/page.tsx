@@ -19,7 +19,7 @@ const SERVICES = [
 export default function VoicePage() {
   return (
     <ContentPage
-      heading="Talk to your gofer."
+      heading="An AI voice assistant you can call"
       lede="Send a voice note, have replies read aloud, or call your gofer and talk it through. Pick the voice, the speed and the language it listens for."
     >
       <div className="grid gap-4 lg:grid-cols-3">

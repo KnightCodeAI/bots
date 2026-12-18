@@ -1,5 +1,6 @@
 import { Wordmark } from "@/components/brand/wordmark";
 import { FooterMark } from "@/components/site/footer-mark";
+import { ASSISTANTS, assistantPath } from "@/content/assistants";
 import { COMPETITORS, vsPath } from "@/content/compare/registry";
 import { APP_URL, LAUNCHED, SITE } from "@/lib/site";
 
@@ -40,6 +41,10 @@ export function Footer() {
       ],
     },
     {
+      title: "What it can do",
+      links: ASSISTANTS.map((assistant) => [assistant.label, assistantPath(assistant)] as const),
+    },
+    {
       title: "Resources",
       links: [
         ["Docs", "/docs"],
@@ -75,7 +80,7 @@ export function Footer() {
   return (
     <footer className="overflow-hidden px-4 pt-8 sm:px-8">
       <div className="mx-auto max-w-6xl">
-        <div className="grid grid-cols-2 gap-x-6 gap-y-8 border-t border-ink/10 pt-10 sm:grid-cols-3 lg:grid-cols-[minmax(0,1fr)_auto_auto_auto_auto_auto] lg:gap-12">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-8 border-t border-ink/10 pt-10 sm:grid-cols-3 lg:grid-cols-[minmax(0,1fr)_auto_auto_auto_auto_auto_auto] lg:gap-9">
           <div className="col-span-2 max-w-xs sm:col-span-3 lg:col-span-1">
             <a href="/" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg text-ink focus-visible:outline-[3px] focus-visible:outline-ink">
               <Wordmark className="text-2xl" />

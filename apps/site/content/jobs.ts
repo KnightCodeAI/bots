@@ -1,5 +1,6 @@
 import { TEMPLATE_AREAS, TEMPLATES } from "@heygofer/protocol/templates";
 import type { SiteBot } from "@/components/brand/crew";
+import { JOB_SEARCH } from "@/content/job-search";
 import type { PageSeo } from "@/seo/pages";
 
 export type Job = (typeof TEMPLATES)[number];
@@ -59,16 +60,7 @@ export const findJob = (id: string) => JOBS.find((job) => job.id === id);
 
 export const jobPath = (job: Job) => `/jobs/${job.id}` as const;
 
-const listed = (items: string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
-
 export function jobSeo(job: Job): PageSeo {
-  const ready = listed(["its instructions", ...(job.connectors.length > 0 ? ["apps"] : []), ...(job.routines.length > 0 ? ["routines"] : [])]);
-  const named = /\bAI\b/.test(job.name) ? job.name : `AI ${job.name}`;
-  const long = `${named}: a ready-made helper`;
-  return {
-    path: jobPath(job),
-    name: job.name,
-    title: long.length <= 49 ? long : named,
-    description: `${job.description} A ready-made HeyGofer helper with ${ready} set up.`,
-  };
+  const { title, description } = JOB_SEARCH[job.id];
+  return { path: jobPath(job), name: job.name, title, description };
 }
