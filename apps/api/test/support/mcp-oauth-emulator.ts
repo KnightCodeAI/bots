@@ -5,7 +5,7 @@ export interface OAuthSeen {
 	token?: URLSearchParams;
 }
 
-export async function startOAuthMcpServer(): Promise<{
+export async function startOAuthMcpServer({ registers = true }: { registers?: boolean } = {}): Promise<{
 	origin: string;
 	seen: OAuthSeen;
 	close(): Promise<void>;
@@ -23,7 +23,7 @@ export async function startOAuthMcpServer(): Promise<{
 				issuer: origin,
 				authorization_endpoint: `${origin}/authorize`,
 				token_endpoint: `${origin}/token`,
-				registration_endpoint: `${origin}/register`,
+				...(registers ? { registration_endpoint: `${origin}/register` } : {}),
 				response_types_supported: ["code"],
 				code_challenge_methods_supported: ["S256"],
 			});

@@ -9,5 +9,23 @@ test("catalog shows apps without source labels and connects with skills", async 
 	await page.getByRole("textbox", { name: "Usage note" }).fill("x".repeat(501));
 	await expect(page.getByText("500 characters")).toBeVisible();
 });
+test("a server that registers no apps asks for the client ID it issued, then connects", async ({ page }) => {
+	await page.goto("/connectors");
+	await page.getByRole("button", { name: "Add your own" }).click();
+	const form = page.getByRole("dialog", { name: "Add your own server" });
+	await form.getByLabel("Server address").fill("https://no-registration.example/mcp");
+	await form.getByLabel("Server name").fill("Team hub");
+	await form.getByLabel("Sign-in").click();
+	await page.getByRole("option", { name: "OAuth" }).click();
+	await form.getByRole("button", { name: "Add server" }).click();
+	await expect(page.getByRole("heading", { name: "Team hub" })).toBeVisible();
+	await expect(page.getByLabel("Client ID")).toBeHidden();
+	await page.getByRole("button", { name: "Connect Team hub" }).click();
+	await expect(page.getByRole("alert")).toContainText("Add a client ID from its developer settings");
+	await expect(page.getByLabel("Callback address", { exact: true })).toHaveText("https://app.example/api/mcp/callback");
+	await page.getByLabel("Client ID").fill("issued-9");
+	await page.getByRole("button", { name: "Connect Team hub" }).click();
+	await expect(page.getByRole("button", { name: "Disconnect" })).toBeVisible();
+});
 for (const screen of ["catalog", "connector", "skills"])
 	test(`${screen} matches the reference`, async ({ page }) => compareToReference(page, screen));

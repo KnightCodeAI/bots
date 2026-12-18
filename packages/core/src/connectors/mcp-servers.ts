@@ -398,6 +398,15 @@ export class McpServers {
 		await this.#saveSecret(id, (secret) => ({ ...secret, token: token.trim() }));
 	}
 
+	async setClient(id: string, client: { id: string; secret?: string }): Promise<void> {
+		if (!client.id.trim()) throw new Error("Enter the client ID.");
+		await this.#patch(id, { clientId: client.id.trim() });
+		await this.#saveSecret(id, ({ clientSecret: _old, oauth: _state, ...secret }) => ({
+			...secret,
+			...(client.secret?.trim() ? { clientSecret: client.secret.trim() } : {}),
+		}));
+	}
+
 	#oauth(
 		id: string,
 		config: ServerConfig,
@@ -451,7 +460,12 @@ export class McpServers {
 		const provider = this.#oauth(id, config, await this.#secret(id), (url) => {
 			redirect = url;
 		});
-		const result = await authorizeMcp(provider, { serverUrl: config.url, fetch: guardedFetcher(this.policy()) });
+		const result = await authorizeMcp(provider, {
+			serverUrl: config.url,
+			fetch: guardedFetcher(this.policy()),
+		}).catch((error: unknown) => {
+			throw new Error(describeFailure(error), { cause: error });
+		});
 		if (result === "AUTHORIZED" || !redirect) return undefined;
 		const state = redirect.searchParams.get("state");
 		if (!state) throw new Error("The server's sign-in page has no state; it cannot be completed safely.");

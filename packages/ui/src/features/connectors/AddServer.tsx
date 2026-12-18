@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Button } from "../../primitives/Button.tsx";
 import { Dialog } from "../../primitives/Dialog.tsx";
 import { Input } from "../../primitives/Input.tsx";
+import { ClientIdFields, type ServerClient } from "./ClientIdFields.tsx";
 import { Select } from "../../primitives/Select.tsx";
 import { navigate } from "../../framework/routes.ts";
 import { useStore } from "../../client/store.ts";
@@ -48,8 +49,7 @@ export function AddServer({ onClose }: { onClose: () => void }) {
 	const [kind, setKind] = useState<Kind>("none");
 	const [token, setToken] = useState("");
 	const [header, setHeader] = useState("");
-	const [clientId, setClientId] = useState("");
-	const [clientSecret, setClientSecret] = useState("");
+	const [client, setClient] = useState<ServerClient>({ id: "", secret: "" });
 	const [result, setResult] = useState<Result>({ state: "idle" });
 	const [saving, setSaving] = useState(false);
 	const [find, setFind] = useState("");
@@ -77,8 +77,8 @@ export function AddServer({ onClose }: { onClose: () => void }) {
 		kind,
 		...(kind === "token" || kind === "header" ? { token } : {}),
 		...(kind === "header" ? { header: header.trim() } : {}),
-		...(kind === "oauth" && clientId.trim() ? { clientId: clientId.trim() } : {}),
-		...(kind === "oauth" && clientSecret ? { clientSecret } : {}),
+		...(kind === "oauth" && client.id.trim() ? { clientId: client.id.trim() } : {}),
+		...(kind === "oauth" && client.secret ? { clientSecret: client.secret } : {}),
 	};
 	const complete =
 		https &&
@@ -291,29 +291,7 @@ export function AddServer({ onClose }: { onClose: () => void }) {
 							/>
 						</div>
 					)}
-					{kind === "oauth" && (
-						<details className="kb-add-server__advanced">
-							<summary>The server gave me a client ID</summary>
-							<div className="kb-add-server__pair">
-								<Input
-									aria-label="Client ID"
-									placeholder="Client ID"
-									autoComplete="off"
-									spellCheck={false}
-									value={clientId}
-									onChange={(e) => edit(setClientId)(e.target.value)}
-								/>
-								<Input
-									type="password"
-									autoComplete="new-password"
-									aria-label="Client secret"
-									placeholder="Client secret (if any)"
-									value={clientSecret}
-									onChange={(e) => edit(setClientSecret)(e.target.value)}
-								/>
-							</div>
-						</details>
-					)}
+					{kind === "oauth" && <ClientIdFields client={client} onChange={edit(setClient)} />}
 					{(kind === "token" || kind === "header") && (
 						<span className="kb-settings__hint">
 							<KeyRound size={12} aria-hidden /> Sent only to this server. It is never shown again, and bots never see

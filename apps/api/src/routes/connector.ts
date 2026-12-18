@@ -50,9 +50,9 @@ export const CONNECTOR_HANDLERS: Handlers = {
 	listAppKeyFields: async (deps, principal, { appId }) => ({
 		fields: await said(connectorsOf(deps, principal).appKeyFields(appId)),
 	}),
-	connectApp: async (deps, principal, { appId, skills, apiKey, keys }) => {
+	connectApp: async (deps, principal, { appId, skills, apiKey, keys, client }) => {
 		const connected = await said(
-			connectorsOf(deps, principal).connectApp(appId, { skills, ...(apiKey ? { apiKey } : {}), ...(keys ? { keys } : {}) }),
+			connectorsOf(deps, principal).connectApp(appId, { skills, ...(apiKey ? { apiKey } : {}), ...(keys ? { keys } : {}), ...(client ? { client } : {}) }),
 		);
 		return { entry: connected.entry, ...(connected.authorizeUrl ? { authorizeUrl: connected.authorizeUrl } : {}) };
 	},

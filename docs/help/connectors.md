@@ -21,6 +21,10 @@ you; each bot chooses which of them it uses, and asks before using a new one.
   queries run under your permissions, other calls and mutations ask first. An
   API signs in with a token or a header. Find a server searches the public MCP
   registry and fills in the address of the one you pick.
+- Some servers do not let apps register by themselves. On the server's page,
+  open "The server gave me a client ID", copy the callback address into the
+  server's developer settings, then paste the client ID (and secret, if any) it
+  gives you and connect.
 - Ask a bot to add a remote MCP server by its address: it shows a card with
   the address, and once you allow it the server is added and turned on for
   that bot. A server that needs a key is added under Add your own instead, so

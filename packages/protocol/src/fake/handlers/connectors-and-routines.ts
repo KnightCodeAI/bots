@@ -12,6 +12,8 @@ import {
 	safeHost,
 } from "../support.ts";
 
+const registersNoApps = (url: string) => safeHost(url)?.startsWith("no-registration.") === true;
+
 export function connectorHandlers(ctx: FakeContext, handlers: Handlers) {
 	const {
 		markOnboarding,
@@ -49,8 +51,15 @@ export function connectorHandlers(ctx: FakeContext, handlers: Handlers) {
 		getCatalogEntry: ({ appId }) => find(state.catalog, appId, "app"),
 		listAppEvents: ({ appId }) => ({ events: APP_EVENTS[find(state.catalog, appId, "app").id] ?? [] }),
 		listAppKeyFields: () => ({ fields: [] }),
-		connectApp: ({ appId, skills }) => {
+		connectApp: ({ appId, skills, client }) => {
 			const entry = find(state.catalog, appId, "app");
+			if (client && entry.signIn) entry.signIn = { ...entry.signIn, clientId: client.id };
+			if (entry.url && registersNoApps(entry.url) && !entry.signIn?.clientId)
+				throw new FakeHttpError(
+					400,
+					"connector",
+					"This server does not register apps by itself. Add a client ID from its developer settings.",
+				);
 			if (entry.connection?.status !== "connected")
 				for (const one of state.bots) if (!one.appIds.includes(appId)) one.appIds = [...one.appIds, appId];
 			entry.connection = { status: "connected", connectedAt: now() };
@@ -90,9 +99,21 @@ export function connectorHandlers(ctx: FakeContext, handlers: Handlers) {
 				permissions: { reads: "auto" as const, writes: "approval" as const, tools: {} },
 				custom: true,
 				url,
-				connection: { status: "connected", connectedAt: now() },
-				health: { status: "ok", checkedAt: now(), toolCount: FAKE_SERVER_TOOLS.length },
-				tools: FAKE_SERVER_TOOLS,
+				...(auth?.kind === "oauth"
+					? {
+							signIn: {
+								callbackUrl: "https://app.example/api/mcp/callback",
+								...(auth.clientId ? { clientId: auth.clientId } : {}),
+							},
+						}
+					: {}),
+				...(registersNoApps(url)
+					? {}
+					: {
+							connection: { status: "connected" as const, connectedAt: now() },
+							health: { status: "ok" as const, checkedAt: now(), toolCount: FAKE_SERVER_TOOLS.length },
+							tools: FAKE_SERVER_TOOLS,
+						}),
 			};
 			state.catalog.push(entry);
 			return entry;
