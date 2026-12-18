@@ -21,7 +21,7 @@ export const FAQ = [
   ],
   [
     "Can it spend my money?",
-    "Not without you. Its browser stops at the step that places an order until you confirm that purchase, whatever approval mode you use.",
+    "Not without you. Its browser stops at the step that places an order until you confirm that purchase, whatever approval mode you use. Your yes counts for ten minutes in that one shop, and ends once the order is placed.",
   ],
   [
     "Does the AI see my passwords?",
