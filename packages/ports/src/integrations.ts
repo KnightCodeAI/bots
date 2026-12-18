@@ -45,7 +45,7 @@ export interface IntegrationProvider {
 	tool(slug: string): Promise<IntegrationTool>;
 	execute(
 		tool: string,
-		input: { connectionId: string; userId: string; args: Record<string, unknown>; version?: string },
+		input: { connectionId: string; userId: string; args: Record<string, unknown>; version?: string; read?: boolean },
 	): Promise<unknown>;
 	upload?(input: {
 		toolkit: string;

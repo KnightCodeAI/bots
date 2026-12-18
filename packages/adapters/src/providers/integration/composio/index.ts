@@ -17,6 +17,17 @@ export interface ComposioOptions {
 	baseUrl?: string;
 	fetch?: typeof fetch;
 	uploadFetch?: (url: URL, init: RequestInit) => Promise<Response>;
+	wait?: (ms: number) => Promise<void>;
+}
+
+const BUSY = new Set([429, 503]);
+const BUSY_WAIT_MAX_MS = 5_000;
+
+function busyWait(response: Response): number {
+	const seconds = Number(response.headers.get("retry-after"));
+	return Number.isFinite(seconds) && seconds > 0
+		? Math.min(seconds * 1_000, BUSY_WAIT_MAX_MS)
+		: 1_000 + Math.floor(Math.random() * 1_000);
 }
 
 type Toolkit = {
@@ -64,14 +75,23 @@ export class ComposioClient implements IntegrationProvider {
 		this.#options = options;
 	}
 
-	async #call<T>(path: string, init: RequestInit = {}): Promise<T> {
-		const response = await (this.#options.fetch ?? fetch)(
-			`${this.#options.baseUrl ?? "https://backend.composio.dev/api/v3"}${path}`,
-			{
+	async #call<T>(path: string, init: RequestInit = {}, again = (init.method ?? "GET") === "GET"): Promise<T> {
+		const send = () =>
+			(this.#options.fetch ?? fetch)(`${this.#options.baseUrl ?? "https://backend.composio.dev/api/v3"}${path}`, {
 				...init,
 				headers: { "x-api-key": this.#options.apiKey, "content-type": "application/json", ...init.headers },
-			},
-		);
+			});
+		let response = await send();
+		if (again && BUSY.has(response.status)) {
+			await (this.#options.wait ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))))(busyWait(response));
+			response = await send();
+		}
+		if (BUSY.has(response.status))
+			throw new Error(
+				again
+					? `Composio, the service that connects apps, is busy (it answered ${response.status}); this was tried twice. Try again in a minute.`
+					: `Composio, the service that connects apps, is busy (it answered ${response.status}), so this action may not have run. Check before trying it again.`,
+			);
 		if (!response.ok) throw new Error(`Composio answered ${response.status}`);
 		return (await response.json()) as T;
 	}
@@ -315,7 +335,7 @@ export class ComposioClient implements IntegrationProvider {
 
 	async execute(
 		tool: string,
-		input: { connectionId: string; userId: string; args: Record<string, unknown>; version?: string },
+		input: { connectionId: string; userId: string; args: Record<string, unknown>; version?: string; read?: boolean },
 	): Promise<unknown> {
 		const body = await this.#call<{ data: unknown; successful: boolean; error?: string | null; logId?: string }>(
 			`/tools/execute/${encodeURIComponent(tool)}`,
@@ -328,6 +348,7 @@ export class ComposioClient implements IntegrationProvider {
 					...(input.version ? { version: input.version } : {}),
 				}),
 			},
+			input.read === true,
 		);
 		if (!body.successful) throw new Error(composioFailure(tool, body));
 		return body.data;
