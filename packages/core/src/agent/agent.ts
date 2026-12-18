@@ -21,7 +21,7 @@ import { repairToolArguments } from "./argument-repair.ts";
 import { RepeatGuard } from "./repeat-guard.ts";
 import { type Knowledge, knowledgeText, knowledgeTool } from "../files/knowledge.ts";
 import { asksForComputer, latestUserText, onComputerText, QUICK_WEB_TOOLS } from "../computers/computer-asked.ts";
-import { shortenOldMessages } from "../memory/context-rules.ts";
+import { oldMessageShortener } from "../memory/context-rules.ts";
 import { askedOwner, guardModelReply, reasoningGuard } from "../threads/model-reply.ts";
 import { scrub } from "../vault/tools.ts";
 import { compactionKey } from "../computers/page-memory.ts";
@@ -167,6 +167,7 @@ export function maskResponse(message: AssistantMessage, secrets: readonly string
 
 function botExtension(agent: BotAgent): Extension {
 	const reasoning = reasoningGuard();
+	const shortenOld = oldMessageShortener();
 	let secrets: readonly string[] | undefined;
 	let summary: string | undefined;
 	const currentSecrets = async () => (secrets ??= (await agent.secrets?.().catch(() => undefined)) ?? []);
@@ -180,7 +181,7 @@ function botExtension(agent: BotAgent): Extension {
 				afterTool: async (call, result) => fenceOutsideResult(call, maskedResult(result, await currentSecrets())),
 			}),
 			hook(GenerationTask, {
-				beforeRequest: async (request) => {
+				beforeRequest: async (request, api) => {
 					secrets = undefined;
 					await currentSecrets();
 					const messages = request.messages as readonly { role: string; content?: unknown }[];
@@ -189,7 +190,7 @@ function botExtension(agent: BotAgent): Extension {
 					summary = compacted;
 					waitingForOwner = askedOwner(messages);
 					asked.computer = agent.computer === true && asksForComputer(latestUserText(messages));
-					return { messages: reasoning.messages(shortenOldMessages(request.messages)) };
+					return { messages: reasoning.messages(shortenOld(api.conversationId, request.messages, api.now())) };
 				},
 				afterResponse: async (message) => {
 					maskResponse(message as AssistantMessage, await currentSecrets());

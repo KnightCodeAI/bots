@@ -234,6 +234,7 @@ The `/delete-comment` skill moves decision comments here.
 - [0159. Notes carry bot-wide versions and are let go for 30 days before deletion](0159-notes-versions-and-let-go.md)
 - [0160. Recall adds relevant notes per turn, and the owner's standing rules ride with every message](0160-recall-and-standing-rules.md)
 - [0161. The owner's writing style is learned from sent mail as style only, and never replaces their own note](0161-writing-style-from-sent-mail.md)
+- [0235. Old messages are shortened from a cut that moves only when the prompt cache has gone cold](0235-old-messages-cut-where-the-cache-went-cold.md)
 
 ### core/nudges
 
