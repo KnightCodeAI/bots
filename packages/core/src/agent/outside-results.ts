@@ -1,3 +1,4 @@
+import { fenceSafe } from "../web/outside-fence.ts";
 import { TOOL_SEARCH_TOOL_NAME } from "@knightcode/durable/tool-search";
 import type { ToolExecutionResult, ToolHookCall } from "@knightcode/durable";
 import { OWN_GATE_REPLIES } from "../actions/action-tools.ts";
@@ -52,10 +53,8 @@ export const TRUSTED_TOOLS: ReadonlySet<string> = new Set([
 
 const OWN_REPLIES: ReadonlySet<string> = new Set([ASKED_OWNER, ...OWN_GATE_REPLIES]);
 
-const neutralise = (text: string) => text.replaceAll(FENCE, "~ ~ ~");
-
 function sourceOf(tool: string): string {
-	return `the ${neutralise(tool).replace(/\s+/g, " ").slice(0, 80)} tool`;
+	return `the ${fenceSafe(tool).replace(/\s+/g, " ").slice(0, 80)} tool`;
 }
 
 export function outsideOpen(source: string): string {
@@ -82,7 +81,7 @@ export function fenceOutsideResult(call: ToolHookCall, result: ToolExecutionResu
 	const open = outsideOpen(source);
 	const close = outsideClose(source);
 	const content = (result.output ?? []).map((part) =>
-		part.type === "text" ? { ...part, text: neutralise(part.text) } : part,
+		part.type === "text" ? { ...part, text: fenceSafe(part.text) } : part,
 	);
 	if (content.every((part) => part.type === "text")) {
 		const body = content.map((part) => (part.type === "text" ? part.text : "")).join("\n");

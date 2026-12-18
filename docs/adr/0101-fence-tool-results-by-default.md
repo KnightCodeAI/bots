@@ -19,6 +19,11 @@ broken up so a page cannot close the block. The notice stands at both ends becau
 and keep either the head or the tail. Errors, control results, exact card replies other code matches on, and nested
 calls (whose caller's result is fenced) pass unchanged.
 
+Text goes through `fenceSafe` (`packages/core/src/web/outside-fence.ts`) before it is fenced, everywhere a fence is
+written. It breaks every run of three or more tildes, also lookalike ones (`～`, `∼`, `˜`) and ones with invisible
+characters between them, and a copy of the closing sentence. Replacing only `~~~` left a fence line inside five tildes
+and let a lookalike pass for one. A mail's subject goes inside the fence with its text: its sender writes both.
+
 ## Consequences
 
 A new tool is covered without anyone listing it. Adding a tool to `TRUSTED_TOOLS` is a security decision. An
