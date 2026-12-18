@@ -1,3 +1,4 @@
+import { fenceSafe } from "../web/outside-fence.ts";
 import { KEPT_REPLY } from "./live-view.ts";
 
 export const FINISH_CHECK_MAX = 2;
@@ -36,13 +37,12 @@ export function finishCheckInput({
 	steps: readonly string[];
 	answer: string;
 }): string {
-	const fence = (text: string) => text.replaceAll("~~~", "~ ~ ~");
 	const shown = steps.length > 40 ? [`(${steps.length - 40} earlier steps)`, ...steps.slice(-40)] : steps;
 	return [
 		"Task check.",
-		`The owner's request:\n~~~\n${fence(shownRequest(request))}\n~~~`,
-		`The tools it called:\n~~~\n${fence(shown.join("\n") || "(none)")}\n~~~`,
-		`What it told the owner:\n~~~\n${fence(answer.slice(-4_000))}\n~~~`,
+		`The owner's request:\n~~~\n${fenceSafe(shownRequest(request))}\n~~~`,
+		`The tools it called:\n~~~\n${fenceSafe(shown.join("\n") || "(none)")}\n~~~`,
+		`What it told the owner:\n~~~\n${fenceSafe(answer.slice(-4_000))}\n~~~`,
 	].join("\n\n");
 }
 
