@@ -28,4 +28,5 @@ before this left a routine beside the chat running.
 
 A loop the owner does not steer costs at most four hours of steps. A real job longer than four hours stops once and goes
 on when the owner sends a message. Bots already working when this ships have no `working_since` and are not stopped by
-it until their next run.
+it until their next run. A routine run longer than four hours also stops, and the owner's reply goes on as an ordinary
+turn, without the routine's grant.
