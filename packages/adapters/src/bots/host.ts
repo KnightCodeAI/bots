@@ -4,7 +4,7 @@ import type { BotHarnessOptions, BotRunner, RunningBot } from "../runs/runner.ts
 import type { InputHooks } from "../runs/wake.ts";
 import type { BotsVoice } from "../voice/index.ts";
 import { type BotActionsConfig, RUN_KEY, cardsChanged, gateContext, viewExtras } from "./actions.ts";
-import { resumeAlongside, startAlongside } from "./alongside.ts";
+import { resumeAlongside, startAlongside, stopAlongside } from "./alongside.ts";
 import { backupModels, fallBack, returnToOwnModel } from "./backup-models.ts";
 import { type BotChannelsConfig, channelInputAdmitted, deliverReplies } from "./channels.ts";
 import { returnFromComputer } from "./computer-model.ts";
@@ -16,7 +16,7 @@ import { hostExtensions } from "./host-extensions.ts";
 import { type PushKeys, notifyOwner } from "./inbox.ts";
 import { learnFromRun, recallBeforeInput } from "./memory.ts";
 import { botRequestAdmitted, chainHop, returnResults } from "./messages.ts";
-import { type BotNudgesConfig, resumeObserverCheck, startObserverCheck } from "./nudges.ts";
+import { type BotNudgesConfig, resumeObserverCheck, startObserverCheck, stopObserver } from "./nudges.ts";
 import {
 	rearmBot,
 	routineInputAdmitted,
@@ -147,6 +147,11 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 			alongside: async (bot, input) => {
 				const extensions = opening.get(bot.botId)?.extensions ?? (await extensionsOf(bot.botId, bot.accountId));
 				await startAlongside(alongsideFor(bot.accountId), bot, input, extensions);
+			},
+			stopped: async (bot) => {
+				const failed = (error: unknown) =>
+					console.error(`bot ${bot.botId}: work beside the chat was not stopped`, error);
+				await Promise.all([stopAlongside(database, bot).catch(failed), stopObserver(nudges, bot).catch(failed)]);
 			},
 			onAdmitted: async (bot, input, id) => {
 				await channelInputAdmitted(database, bot, input, id);
@@ -293,7 +298,9 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 		async onWake(bot, wake) {
 			const { botId, accountId } = bot;
 			const status = wake.active ? "working" : "idle";
-			const changed = await database.account(accountId, (sql) => setBotStatus(sql, accountId, botId, status));
+			const changed = await database.account(accountId, (sql) =>
+				setBotStatus(sql, accountId, botId, status, wake.at !== undefined),
+			);
 			if (changed) await appendAccountEvent(pool, accountId, { kind: "bot-status", botId, status });
 			const entry = hosted.get(botId);
 			const reply = wake.active ? undefined : entry?.lastReply;

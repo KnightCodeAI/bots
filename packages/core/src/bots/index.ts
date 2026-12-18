@@ -30,6 +30,7 @@ export {
 	type OwnerWords,
 	ownerWords,
 	setBotFlags,
+	lockStatus,
 	setBotStatus,
 	setManagedBots,
 	setMeta,

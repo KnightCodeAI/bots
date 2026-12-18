@@ -149,6 +149,7 @@ The `/delete-comment` skill moves decision comments here.
 - [0104. Prompt sections are ordered from most to least stable, and the current time is a separate entry](0104-prompt-order-for-provider-cache.md)
 - [0105. Importing someone else's bot recipe offers memory and routines unticked, and never offers shared memory](0105-recipe-import-trusts-only-own-export.md)
 - [0106. A request refused for the balance is retried once at 90% of what the balance affords](0106-retry-once-for-affordable-tokens.md)
+- [0236. A run is stopped after four hours of work, even while it makes progress](0236-run-time-ceiling.md)
 
 ### core/channels
 

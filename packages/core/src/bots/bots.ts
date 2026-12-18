@@ -394,12 +394,21 @@ export async function isArchived(sql: Sql, accountId: string, botId: string): Pr
 
 export const pausedText = (name: string) => `${name} is paused. Resume it to give it work.`;
 
+export async function lockStatus(sql: Sql, botId: string): Promise<void> {
+	await sql.query("SELECT 1 FROM bot_meta WHERE bot_id = $1 AND key = 'status' FOR UPDATE", [botId]);
+}
+
 export async function setBotStatus(
 	sql: Sql,
 	accountId: string,
 	botId: string,
 	status: Bot["status"],
+	retrying = false,
 ): Promise<boolean> {
+	await lockStatus(sql, botId);
+	const since = await meta(sql, botId, "working_since");
+	if (status === "working" && !since) await setMeta(sql, accountId, botId, "working_since", String(Date.now()));
+	if (status === "idle" && since && !retrying) await setMeta(sql, accountId, botId, "working_since", "");
 	if ((await meta(sql, botId, "status")) === status) return false;
 	await setMeta(sql, accountId, botId, "status", status);
 	return true;
@@ -454,6 +463,8 @@ export async function noteOwnerRequest(
 	const request = text.slice(0, OWNER_TEXT_MAX);
 	await setMeta(sql, accountId, botId, "owner_request", request);
 	await setMeta(sql, accountId, botId, "owner_request_source", "owner");
+	if (await meta(sql, botId, "working_since"))
+		await setMeta(sql, accountId, botId, "working_since", String(Date.now()));
 	const said = answered ?? (await meta(sql, botId, "bot_said"));
 	if (said) await setMeta(sql, accountId, botId, "bot_said", "");
 	const words = [
