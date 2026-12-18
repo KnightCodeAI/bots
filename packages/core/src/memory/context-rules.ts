@@ -68,7 +68,7 @@ const tailLength = (messages: readonly Message[], from: number) =>
 	messages.slice(from).reduce((total, message) => total + textLength(message), 0);
 
 export function oldMessageShortener(keep = KEEP_RECENT, warmMs = CACHE_WARM_MS) {
-	const cuts = new Map<ConversationId, { key: string; nth: number; usedAt: number; setLength: number }>();
+	const cuts = new Map<ConversationId, { key: string; nth: number; usedAt: number }>();
 	return (conversationId: ConversationId, messages: readonly Message[], now: number): readonly Message[] => {
 		for (const [id, cut] of cuts) if (now - cut.usedAt >= warmMs) cuts.delete(id);
 		const kept = cuts.get(conversationId);
@@ -76,10 +76,10 @@ export function oldMessageShortener(keep = KEEP_RECENT, warmMs = CACHE_WARM_MS) 
 		const fits =
 			found >= 0 &&
 			messages.length - found <= FULL_MESSAGES &&
-			tailLength(messages, found) <= Math.max(FULL_CHARACTERS, kept!.setLength + FULL_CHARACTERS / 2);
+			tailLength(messages, found) <=
+				Math.max(FULL_CHARACTERS, tailLength(messages, Math.max(0, messages.length - keep)) + FULL_CHARACTERS / 2);
 		const cut = fits ? found : Math.max(0, messages.length - keep);
-		const setLength = fits ? kept!.setLength : tailLength(messages, cut);
-		if (cut < messages.length) cuts.set(conversationId, { ...keyAt(messages, cut), usedAt: now, setLength });
+		if (cut < messages.length) cuts.set(conversationId, { ...keyAt(messages, cut), usedAt: now });
 		return shortenBefore(messages, cut);
 	};
 }

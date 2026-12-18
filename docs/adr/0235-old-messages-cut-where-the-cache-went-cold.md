@@ -19,13 +19,13 @@ time, tool call and how many earlier messages share those. Messages before the c
 cut message and those after it go in full. The cut stays while requests keep coming within 5 minutes, the cache lifetime
 most providers give, and is set again from the newest 30 messages on the first request after a longer pause, when the
 cache is lost anyway. It is also set again once more than 120 messages follow it, or once the text after it passes
-200,000 characters or grows 100,000 characters past what it held when the cut was set, whichever is larger. So a run
-that never pauses sends in full at most its newest 30 messages plus that much, and rewrites the cache about once every
-90 messages, or every few steps when each step reads a long page: with 20,000-character results the cut moves on 5 of 60
-steps instead of every step once the run passes 30 messages. Pictures do not count toward the characters: the rules
-shorten only text, and one screenshot would otherwise move the cut on every step. A message's place is used, not its
-time, because times are not in order: a message queued while the bot works can be older than the reply before it. The
-cut lives in memory: a restarted server sets it again once.
+200,000 characters or the newest 30 messages' text plus 100,000, whichever is larger. So a run that never pauses sends
+in full at most its newest 30 messages plus that much, and rewrites the cache about once every 90 messages, or every few
+steps when each step reads a long page: with 20,000-character results the cut moves on 5 of 60 steps instead of every
+step once the run passes 30 messages. Pictures do not count toward the characters: the rules shorten only text, and one
+screenshot would otherwise move the cut on every step. A message's place is used, not its time, because times are not in
+order: a message queued while the bot works can be older than the reply before it. The cut lives in memory: a restarted
+server sets it again once.
 
 ## Consequences
 

@@ -83,8 +83,26 @@ it("moves the cut only every few steps when the newest 30 messages alone pass 20
 		mostFull = Math.max(mostFull, sent.filter((message) => size(message) > 15_000).length);
 		previous = sent;
 	}
-	expect(changed).toEqual([34, 40, 46, 52, 58]);
+	expect(changed).toEqual([35, 41, 47, 53, 59]);
 	expect(mostFull).toBe(35);
+});
+
+it("stops sending old long pages in full soon after a run moves on to short steps", () => {
+	const shortenOld = oldMessageShortener();
+	const sized = (i: number, length: number): Message =>
+		({ ...result(i), content: [{ type: "text", text: "x".repeat(length) }] }) as Message;
+	const messages: Message[] = [];
+	let mostSent = 0;
+	for (let i = 0; i < 120; i++) {
+		messages.push(sized(i, i < 30 ? 20_000 : 500));
+		const sent = shortenOld(1 as ConversationId, messages, i * 10_000);
+		if (i >= 60)
+			mostSent = Math.max(
+				mostSent,
+				sent.reduce((total, message) => total + size(message), 0),
+			);
+	}
+	expect(mostSent).toBeLessThan(220_000);
 });
 
 it("keeps the cut still in a run that returns screenshots, counting only text toward the 200,000 characters", () => {
