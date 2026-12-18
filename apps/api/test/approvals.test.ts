@@ -260,7 +260,7 @@ describe.skipIf(!testServerUrl)("approvals", () => {
 		expect(((await (await client.post(`/api/approvals/${approval!.id}`, { decision: "allow" })).json()) as { result: string }).result).toBe("ok");
 		await expect.poll(() => socket.messages(bot.id).at(-1), { timeout: 20_000 }).toBe("assistant: Sorry, that email could not be sent.");
 		const told = ((await (await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__requests`)).json()) as { requests: { user: string }[] }).requests.at(-1)!.user;
-		expect(told).toMatch(/was allowed but could not be done: email sending is not set up/);
+		expect(told).toMatch(/was allowed but could not be done\. [\s\S]*~~~ outside tool data[\s\S]*email sending is not set up/);
 		expect(socket.messages(bot.id).some((line) => line.includes("could not be done"))).toBe(false);
 		socket.ws.close();
 	}, 60_000);

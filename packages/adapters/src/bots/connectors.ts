@@ -87,6 +87,8 @@ export function toolsChanged(pool: pg.Pool, botId: string): Promise<void> {
 	return publish(pool, { topic: topics.botTools(botId) });
 }
 
+const ERROR_MAX = 2_000;
+
 const results = new Map<string, string>();
 
 const takeResult = (actionId: string) => {
@@ -269,15 +271,15 @@ export function connectorAdapter(
 		answersCall: true,
 		send: async (action) => {
 			const failed = async (error: unknown): Promise<DeliveryResult> => {
-				const said = error instanceof Error ? error.message : String(error);
+				const said = (error instanceof Error ? error.message : String(error)).slice(0, ERROR_MAX);
 				const unknown = error instanceof OutcomeUnknown;
 				await connectors.database.account(accountId, (sql) => markOutside(sql, accountId, botId, RUN_KEY, "web"));
 				if (!action.approvalId)
 					results.set(
 						action.id,
-						`${unknown ? "The tool reported an error, and whether any of it took effect is unknown. It is not sent again on its own: check before you try again, and tell the owner." : "The tool reported an error, so nothing was done."}\n${said}`,
+						`${unknown ? "The tool reported an error, and whether any of it took effect is unknown. It was not sent again." : "The tool reported an error, so nothing was done."}\n${said}`,
 					);
-				if (unknown) throw error;
+				if (unknown) throw new OutcomeUnknown(said, { cause: error });
 				return { ok: false, error: said, retryable: false };
 			};
 			const allowed = async () =>

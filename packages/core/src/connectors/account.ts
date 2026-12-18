@@ -643,10 +643,11 @@ export class AccountConnectors {
 				throw read || error instanceof SignInNeeded ? error : outcomeUnknown(error);
 			});
 		if (!panel) return { text, isError };
-		const resource = await panelResource(panel.html);
-		const key = panelKey(this.#accountId, resource);
-		if (!(await this.#config.storage.has(key)))
-			await this.#config.storage.put(key, new TextEncoder().encode(panel.html));
+		const resource = await this.#keepPanel(panel.html).catch((error: unknown) => {
+			console.error("app panel", error);
+			return undefined;
+		});
+		if (!resource) return { text, isError };
 		const input = capped(args);
 		const output = capped(result);
 		return {
@@ -658,6 +659,13 @@ export class AccountConnectors {
 				...(output !== undefined ? { result: output } : {}),
 			},
 		};
+	}
+
+	async #keepPanel(html: string): Promise<string> {
+		const resource = await panelResource(html);
+		const key = panelKey(this.#accountId, resource);
+		if (!(await this.#config.storage.has(key))) await this.#config.storage.put(key, new TextEncoder().encode(html));
+		return resource;
 	}
 
 	latestConnection(appId: string): Promise<string | undefined> {

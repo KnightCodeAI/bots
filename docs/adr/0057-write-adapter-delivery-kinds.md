@@ -23,9 +23,11 @@ was lost may already have happened.
   and a lost response may follow a completed write, so dispatch keeps it `unknown` rather than retrying.
 
 An app call that fails is `unknown` only when it was a write that had been sent (`OutcomeUnknown`). A failed read, and a
-call stopped before it was sent (no access, blocked, signed out), is `failed`: nothing was done. Either way the bot gets
-the app's own words as the tool's answer, inside the outside-text fence, so it can correct a wrong argument or tell the
-owner what is missing. They are never an error result, because error results pass the fence.
+call stopped before it was sent (no access, blocked, never signed in), is `failed`: nothing was done. A sign-in that
+turns out to have ended while a write was being sent leaves it `unknown`, since the refusal may follow the write. Either
+way the bot gets the app's own words, cut to 2,000 characters, so it can correct a wrong argument or tell the owner what
+is missing: as the tool's answer, or in the note that follows an approval. Both are fenced as outside text. They are
+never an error result, because error results pass the fence.
 
 The rejected alternative is a blanket retry policy; it double-sends anything not naturally idempotent.
 

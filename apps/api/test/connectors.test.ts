@@ -5,7 +5,8 @@ import { testServerUrl } from "@heygofer/db/testing";
 import { scopedDatabase } from "@heygofer/db";
 import { NotesStore } from "@heygofer/core/memory";
 import pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { OutcomeUnknown } from "@heygofer/core/actions";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { accountWithBot, type ApiHarness, type Browser, openApiHarness, socketTicket, uiSocket } from "./support/api-harness.ts";
 import { COMPOSIO_TEST_KEY, startComposio } from "./support/composio-emulator.ts";
 import { MCP_TEST_TOKEN, PANEL_HTML, startMcpServer } from "./support/mcp-emulator.ts";
@@ -630,10 +631,28 @@ describe.skipIf(!testServerUrl)("connectors", () => {
 		await client.post(`/api/approvals/${pending.id}`, { decision: "allow" });
 		const noted = async () =>
 			((await (await fetch(models("/__requests"))).json()) as { requests: { bot?: string; recent: string; start: number }[] }).requests.some(
-				(request) => request.bot === "Reasons" && request.start >= since && /was allowed but could not be done: [\s\S]*Requested entity was not found/.test(request.recent),
+				(request) => request.bot === "Reasons" && request.start >= since && /was allowed but could not be done\.[\s\S]*~~~ outside tool data[\s\S]*Requested entity was not found/.test(request.recent),
 			);
 		await expect.poll(noted, { timeout: 30_000 }).toBe(true);
 	}, 90_000);
+
+	it("keeps a server's answer when its panel cannot be saved, instead of calling the write not done", async () => {
+		const { client, accountId } = await accountWithBot(front, "Panel down");
+		await client.post("/api/connections", { name: "Issues", url: mcp.url, auth: { kind: "token", token: MCP_TEST_TOKEN } });
+		const account = connectorsOf(harness.processes[0]!, accountId);
+		const call = vi.spyOn(account.servers(), "call").mockResolvedValue({ text: "paid", isError: false, panel: { html: "<p>paid</p>" } });
+		const put = vi.spyOn(harness.storage, "has").mockRejectedValue(new Error("storage is down"));
+		try {
+			expect(await account.mcpCall("issues", "create_issue", {}, "approved")).toEqual({ text: "paid", isError: false });
+			call.mockRejectedValue(new Error("socket hang up"));
+			await expect(account.mcpCall("issues", "create_issue", {}, "approved")).rejects.toBeInstanceOf(OutcomeUnknown);
+			await expect(account.mcpCall("issues", "list_issues", {}, "automatic")).rejects.not.toBeInstanceOf(OutcomeUnknown);
+		} finally {
+			put.mockRestore();
+			call.mockRestore();
+			await client.delete("/api/servers/issues");
+		}
+	}, 60_000);
 
 	it("Auto-Review judges a Gmail read against the owner's own words, and its verdict decides", async () => {
 		const { client, bot } = await gmailBot("Reviewed", "auto");
