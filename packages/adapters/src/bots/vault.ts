@@ -118,7 +118,7 @@ export const ALLOW_SITE_ACTION = "vault.allow_site";
 export function vaultAllowSiteAdapter(actions: BotActionsConfig, accountId: string, botId: string): WriteAdapter {
 	return {
 		id: ALLOW_SITE_ACTION,
-		kind: "neither",
+		kind: "idempotent",
 		send: async (action) => {
 			const { itemId, origin } = action.intent.args as { itemId: string; origin: string };
 			try {

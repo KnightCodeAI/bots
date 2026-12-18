@@ -110,7 +110,7 @@ export async function dispatch(
 	const row = (await inAccount((sql) => sql.query<Row>("SELECT * FROM actions WHERE id = $1", [actionId]))).rows[0];
 	if (!row) return "failed";
 	const current = toRecord(row);
-	if (row.sending_until !== null && Number(row.sending_until) > Date.now()) return current.state;
+	if (row.sending_until !== null && Number(row.sending_until) > Date.now()) return "pending";
 	if (current.state === "sent" || current.state === "confirmed" || current.state === "failed") return current.state;
 	if (current.state === "unknown") {
 		if (adapter.kind === "neither") return "unknown";
@@ -129,7 +129,7 @@ export async function dispatch(
 			[current.id, current.state, current.attempts, Date.now() + SENDING_MS, Date.now()],
 		),
 	);
-	if (!claimed.rowCount) return (await inAccount((sql) => getAction(sql, actionId)))?.state ?? "failed";
+	if (!claimed.rowCount) return "pending";
 	const last = current.attempts + 1 >= SENDS_MAX;
 	let result: DeliveryResult;
 	try {

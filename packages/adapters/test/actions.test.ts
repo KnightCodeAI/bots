@@ -33,6 +33,7 @@ import { generateKeyPairSync } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import pg from "pg";
+import { callWithSecret } from "@heygofer/core/vault";
 import { adapterFor, type BotActionsConfig } from "../src/bots/actions.ts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -232,14 +233,32 @@ describe.skipIf(!testServerUrl)("actions and approvals", () => {
 			sql.query("INSERT INTO source_control_installations (installation_id, account_id) VALUES ('1', $1)", [ACCOUNT]),
 		);
 		const states: string[] = [];
-		for (answer of [201, 404, 502, 0]) {
+		for (answer of [201, 404, 408, 502, 0]) {
 			const actionId = await recordAndDeliver(adapter, commentOnPr("owner/repo"));
 			await deliverWithRetries(first, ACCOUNT, actionId, adapter);
 			states.push(String(await actionState(actionId)));
 		}
-		expect(states).toEqual(["confirmed", "failed", "unknown", "unknown"]);
-		expect(posts).toHaveLength(4);
+		expect(states).toEqual(["confirmed", "failed", "unknown", "unknown", "unknown"]);
+		expect(posts).toHaveLength(5);
 		await new Promise((resolve) => github.close(resolve));
+	});
+
+	it("tells a write that never left from one that may have arrived", async () => {
+		const item = { kind: "api", name: "Shop", origin: "https://shop.example", injection: "bearer" } as never;
+		const call = (transport: (url: URL) => Promise<Response>) =>
+			callWithSecret(item, "key", { method: "POST", url: "https://1.1.1.1/orders" }, [], transport);
+		const refused = Object.assign(new TypeError("fetch failed"), {
+			cause: Object.assign(new Error("refused"), { code: "ECONNREFUSED" }),
+		});
+		expect(await call(() => Promise.reject(refused))).not.toHaveProperty("unknown");
+		expect(await call(() => Promise.reject(new TypeError("fetch failed")))).toMatchObject({ unknown: true });
+		const moved = (url: URL) =>
+			Promise.resolve(
+				url.pathname === "/orders"
+					? new Response(null, { status: 303, headers: { location: "/orders/1" } })
+					: new Response("gone", { status: 404 }),
+			);
+		expect(await call(moved)).toMatchObject({ ok: false, unknown: true });
 	});
 
 	it("sends an overlapping reconcilable delivery once, from two processes", async () => {
@@ -301,6 +320,22 @@ describe.skipIf(!testServerUrl)("actions and approvals", () => {
 		});
 		expect(told).toEqual([{ title: "Post the update", outcome: "unknown" }]);
 		expect(await deliverAction(withNote, approval.actionId)).toBe("unknown");
+		expect(adapter.sends).toBe(1);
+		const cut = await createTestApproval({ tool: "test.cutoff", title: "Post it", target: "x", args: { n: 5 } });
+		const holding = (until: number) =>
+			withSql((sql) =>
+				sql.query("UPDATE actions SET state = 'unknown', attempts = 1, sending_until = $2 WHERE id = $1", [
+					cut.actionId,
+					until,
+				]),
+			);
+		told.length = 0;
+		await holding(Date.now() + 60_000);
+		expect(await deliverAction(withNote, cut.actionId)).toBe("pending");
+		expect(told).toEqual([]);
+		await holding(Date.now() - 1);
+		expect(await deliverAction(withNote, cut.actionId)).toBe("unknown");
+		expect(told).toEqual([{ title: "Post it", outcome: "unknown" }]);
 		expect(adapter.sends).toBe(1);
 		const fine = flakyAdapter({ kind: "neither", failAfterSend: false });
 		const done = await createTestApproval({ tool: "test.fine", title: "Post", target: "x", args: { n: 3 } });

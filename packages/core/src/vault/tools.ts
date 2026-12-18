@@ -2,7 +2,7 @@ import type { VaultItem } from "@heygofer/protocol";
 import { defineTool } from "@knightcode/durable";
 import { bool, obj, opt, str, union, lit } from "@knightcode/schema";
 import { END_TURN } from "../actions/action-tools.ts";
-import { type FetchPolicy, guardedFetch } from "../web/guarded-fetch.ts";
+import { type FetchPolicy, guardedFetch, neverConnected } from "../web/guarded-fetch.ts";
 import { ASKED_OWNER } from "../threads/model-reply.ts";
 import { classifyApiFailure, secretFailureNote } from "./secret-failure.ts";
 
@@ -96,7 +96,7 @@ export async function callWithSecret(
 	transport?: FetchPolicy["fetch"],
 ): Promise<{ ok: boolean; text: string; unknown?: true }> {
 	const { headers, secrets } = injection(item, value);
-	let sent = false;
+	let sends = 0;
 	try {
 		const response = await guardedFetch(
 			request.url,
@@ -109,7 +109,7 @@ export async function callWithSecret(
 				allowPrivate: localOrigins.includes(new URL(request.url).origin) ? [new URL(request.url).host] : [],
 				sameOrigin: true,
 				fetch: (url, init) => {
-					sent = true;
+					sends++;
 					return (transport ?? fetch)(url, init);
 				},
 			},
@@ -118,14 +118,14 @@ export async function callWithSecret(
 		const type = response.headers.get("content-type");
 		return {
 			ok: response.ok,
-			...(response.status >= 500 || response.status === 408 ? { unknown: true } : {}),
+			...(sends > 1 || response.status >= 500 || response.status === 408 ? { unknown: true } : {}),
 			text: scrub(`HTTP ${response.status}${type ? `\ncontent-type: ${type}` : ""}\n\n${body}`, secrets),
 		};
 	} catch (error) {
 		return {
 			ok: false,
 			text: scrub(error instanceof Error ? error.message : String(error), secrets),
-			...(sent ? { unknown: true } : {}),
+			...(sends > 1 || (sends === 1 && !neverConnected(error)) ? { unknown: true } : {}),
 		};
 	}
 }

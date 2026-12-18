@@ -1,5 +1,6 @@
 import { createPrivateKey } from "node:crypto";
 import { OutcomeUnknown } from "@heygofer/core/actions";
+import { neverConnected } from "@heygofer/core/web";
 
 export interface GithubAppConfig {
 	appId: string;
@@ -49,9 +50,11 @@ export async function commentAsApp(
 		headers: { ...headers, authorization: `Bearer ${token}`, "content-type": "application/json" },
 		body: JSON.stringify({ body: input.body }),
 	}).catch((error: unknown) => {
+		if (neverConnected(error)) throw new Error("GitHub could not be reached.", { cause: error });
 		throw new OutcomeUnknown("The connection to GitHub broke while the comment was being posted.", { cause: error });
 	});
-	if (response.status >= 500) throw new OutcomeUnknown(`GitHub failed while posting the comment (${response.status})`);
+	if (response.status >= 500 || response.status === 408)
+		throw new OutcomeUnknown(`GitHub failed while posting the comment (${response.status})`);
 	if (!response.ok) throw new Error(`GitHub refused the comment (${response.status})`);
 }
 

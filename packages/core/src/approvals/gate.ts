@@ -318,16 +318,9 @@ export async function answerApproval(
 	});
 	if (result === "ok") {
 		await context.queueDelivery?.(found.record.id);
-		const state = await deliverAction(context, found.record.id).catch((error: unknown) => {
-			console.error(`action ${found.record.id}`, error);
-			return undefined;
-		});
-		if (state === "unknown" && context.adapterFor(found.record.intent.tool)?.kind === "neither") {
-			const error = (await database.account(accountId, (sql) => getAction(sql, found.record.id)))?.error;
-			await context
-				.failed?.(found.record.intent, error ?? "the send was cut off", "unknown")
-				.catch((failure: unknown) => console.error("action outcome note", failure));
-		}
+		await deliverAction(context, found.record.id).catch((error: unknown) =>
+			console.error(`action ${found.record.id}`, error),
+		);
 	}
 	return result;
 }
@@ -395,6 +388,12 @@ export async function deliverAction(context: GateContext, actionId: string): Pro
 		await context
 			.failed?.(before.intent, error)
 			.catch((failure: unknown) => console.error("action failed note", failure));
+	}
+	if (state === "unknown" && adapter.kind === "neither" && (before.approvalId || before.state === "unknown")) {
+		const error = (await context.database.account(context.accountId, (sql) => getAction(sql, actionId)))?.error;
+		await context
+			.failed?.(before.intent, error ?? "the send was cut off", "unknown")
+			.catch((failure: unknown) => console.error("action outcome note", failure));
 	}
 	return state;
 }

@@ -8,7 +8,7 @@ import {
 	StreamableHttpTransport,
 	type Tool,
 } from "@knightcode/mcp";
-import { type FetchPolicy, guardedFetcher } from "../web/guarded-fetch.ts";
+import { type FetchPolicy, guardedFetcher, neverConnected } from "../web/guarded-fetch.ts";
 
 export interface McpConnection {
 	url: string;
@@ -56,29 +56,8 @@ export async function connectMcp(connection: McpConnection, policy: FetchPolicy)
 	}
 }
 
-const NOT_CONNECTED = new Set([
-	"ECONNREFUSED",
-	"EHOSTUNREACH",
-	"ENETUNREACH",
-	"EAI_AGAIN",
-	"UND_ERR_CONNECT_TIMEOUT",
-	"ECONNABORTED",
-	// Bun's names for the same.
-	"ConnectionRefused",
-	"FailedToOpenSocket",
-]);
-
-export function neverConnected(error: unknown): boolean {
-	for (let at = error, depth = 0; at && depth < 5; depth++) {
-		const code = (at as { code?: unknown }).code;
-		if (typeof code === "string" && NOT_CONNECTED.has(code)) return true;
-		at = (at as { cause?: unknown }).cause;
-	}
-	return false;
-}
-
 async function onceMore<T>(error: unknown, again: () => Promise<T>): Promise<T> {
-	if (!neverConnected(error)) throw error;
+	if (!neverConnected(error, ["ECONNABORTED"])) throw error;
 	await new Promise((resolve) => setTimeout(resolve, 300));
 	return again();
 }
