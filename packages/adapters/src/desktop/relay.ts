@@ -13,6 +13,8 @@ export type ReplyChunk = { seq: number; data: string } | { seq: number; end: tru
 /** NOTIFY carries at most 8000 bytes; chunks stay below it with room for the envelope. */
 export const CHUNK_BYTES = 6_000;
 export const LEASE_CHECK_MS = 1_000;
+const TAKE_WITHIN_MS = 60_000;
+export const LONGEST_ASK_MS = 60 * 60_000;
 
 export interface DesktopRelay {
 	ask(accountId: string, request: DesktopRequest, options?: { timeoutMs?: number }): AsyncIterable<string>;
@@ -24,6 +26,10 @@ export class DesktopGone extends Error {
 }
 
 export function createDesktopRelay(pool: pg.Pool, fanout: Fanout): DesktopRelay {
+	const forget = (accountId: string, id: string) =>
+		inAccount(pool, accountId, (db) => db.query("DELETE FROM desktop_requests WHERE id = $1", [id])).catch(
+			(error: unknown) => console.error(`desktop relay ${accountId}: a request was not removed`, error),
+		);
 	return {
 		async *ask(accountId, request, options = {}) {
 			const held = await inAccount(pool, accountId, (db) =>
@@ -48,8 +54,10 @@ export function createDesktopRelay(pool: pg.Pool, fanout: Fanout): DesktopRelay 
 					]);
 					await publish(db, { topic: topics.desktop(accountId), detail: id });
 				});
-				const deadline = Date.now() + (options.timeoutMs ?? 5 * 60_000);
+				const asked = Date.now();
+				const deadline = asked + (options.timeoutMs ?? 5 * 60_000);
 				let next = 0;
+				let taken = false;
 				let lastChecked = Date.now();
 				while (true) {
 					queue.sort((a, b) => a.seq - b.seq);
@@ -68,14 +76,14 @@ export function createDesktopRelay(pool: pg.Pool, fanout: Fanout): DesktopRelay 
 								topics.desktop(accountId),
 							]),
 						);
-						if (!alive.rowCount) {
-							await inAccount(pool, accountId, (db) =>
-								db.query(
-									"UPDATE desktop_requests SET state = 'failed' WHERE id = $1 AND state IN ('queued', 'taken')",
-									[id],
-								),
-							);
+						if (!alive.rowCount)
 							throw new DesktopGone("Your computer stopped answering. The request was not sent again.");
+						if (!taken && next === 0 && Date.now() - asked > TAKE_WITHIN_MS) {
+							const waiting = await inAccount(pool, accountId, (db) =>
+								db.query("DELETE FROM desktop_requests WHERE id = $1 AND state = 'queued'", [id]),
+							);
+							if (waiting.rowCount) throw new DesktopGone("Your computer did not answer in time.");
+							taken = true;
 						}
 						lastChecked = Date.now();
 					}
@@ -87,12 +95,21 @@ export function createDesktopRelay(pool: pg.Pool, fanout: Fanout): DesktopRelay 
 				}
 			} finally {
 				unsubscribe();
+				await forget(accountId, id);
 			}
 		},
 
 		hold(accountId, lease, answer) {
 			let stopped = false;
-			let taking = Promise.resolve();
+			let taking = inAccount(pool, accountId, (db) =>
+				db.query(
+					"DELETE FROM desktop_requests WHERE account_id = $1 AND created_at < now() - $2 * interval '1 millisecond'",
+					[accountId, LONGEST_ASK_MS],
+				),
+			).then(
+				() => undefined,
+				(error: unknown) => console.error(`desktop relay ${accountId}: old requests were not removed`, error),
+			);
 			const take = () => {
 				taking = taking
 					.then(async () => {
@@ -102,9 +119,10 @@ export function createDesktopRelay(pool: pg.Pool, fanout: Fanout): DesktopRelay 
 								const { rows } = await db.query<{ id: string; request: string }>(
 									`UPDATE desktop_requests SET state = 'taken', taken_fence = $2
 									 WHERE id = (SELECT id FROM desktop_requests WHERE account_id = $1 AND state = 'queued'
+									               AND created_at > now() - $3 * interval '1 millisecond'
 									             ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED)
 									 RETURNING id, request`,
-									[accountId, lease.fence],
+									[accountId, lease.fence, TAKE_WITHIN_MS],
 								);
 								return rows[0];
 							});
@@ -124,15 +142,10 @@ export function createDesktopRelay(pool: pg.Pool, fanout: Fanout): DesktopRelay 
 							await send({ data: piece.slice(at, at + CHUNK_BYTES) });
 					}
 					await send({ end: true });
-					await inAccount(pool, accountId, (db) =>
-						db.query("UPDATE desktop_requests SET state = 'done' WHERE id = $1", [id]),
-					);
 				} catch (error) {
 					await send({ error: error instanceof Error ? error.message : String(error) }).catch(() => undefined);
-					await inAccount(pool, accountId, (db) =>
-						db.query("UPDATE desktop_requests SET state = 'failed' WHERE id = $1", [id]),
-					).catch(() => undefined);
 				}
+				await forget(accountId, id);
 			};
 			const unsubscribe = fanout.subscribe(topics.desktop(accountId), take);
 			const unresync = fanout.onReconnect(take);

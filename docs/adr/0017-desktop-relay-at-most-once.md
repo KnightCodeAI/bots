@@ -12,8 +12,12 @@ through Postgres: a row in `desktop_requests` plus a signal on `desktop:<account
 
 ## Decision
 
-A request whose holder's lease lapsed is marked failed and never sent again; the asker gets `DesktopGone`. Retrying is
-left to the caller, which knows whether repeating is safe.
+A request whose holder's lease lapsed is dropped and never sent again; the asker gets `DesktopGone`. Retrying is left to
+the caller, which knows whether repeating is safe. A request nobody took within a minute is dropped too: its run may
+have died, and its command must not run on the owner's PC later.
+
+The row is deleted as soon as the request ends. It holds the command, or a local model's whole prompt and its key, and
+nothing reads it again. What a crash leaves behind goes when the computer next connects, and with the account.
 
 ## Consequences
 
