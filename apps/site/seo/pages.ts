@@ -1,6 +1,6 @@
 import { ASSISTANTS, assistantSeo } from "@/content/assistants";
 import { POSTS, postSeo } from "@/content/blog";
-import { altSeo, COMPETITORS, vsSeo } from "@/content/compare/registry";
+import { ALT_ENTRIES, altSeo, COMPETITORS, vsSeo } from "@/content/compare/registry";
 import { DOCS, docSeo } from "@/content/docs";
 import { APP_COUNT } from "@/content/apps";
 import { INTEGRATIONS, integrationSeo } from "@/content/integrations";
@@ -60,7 +60,7 @@ export const PAGES = {
     name: "Comparisons",
     title: "HeyGofer compared with other AI helpers",
     description:
-      "HeyGofer compared with Grok Bot, Rakazo, Dusk Bot, MausBot and both OpenBots, from public sources, with where each one is the better choice.",
+      "AI agents compared from public sources: Grok Bot, Rakazo, OpenClaw, Hermes Agent, Muse, ChatGPT dots, Manus and more, with where each is the better choice.",
   },
   selfHost: {
     path: "/self-host",
@@ -154,7 +154,7 @@ export const allPages = (): PageSeo[] => [
   ...JOBS.map(jobSeo),
   ...INTEGRATIONS.map(integrationSeo),
   ...COMPETITORS.map(vsSeo),
-  ...COMPETITORS.map(altSeo),
+  ...ALT_ENTRIES.map(altSeo),
   ...DOCS.map(docSeo),
   ...POSTS.map(postSeo),
   ...TEAMS.map(teamSeo),

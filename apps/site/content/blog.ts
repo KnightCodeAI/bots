@@ -1,9 +1,11 @@
 import { marked } from "marked";
+import { AGENT_POSTS } from "@/content/agent-posts";
 import type { PageSeo } from "@/seo/pages";
 
 export type Post = { slug: string; title: string; description: string; date: string; body: string };
 
 export const POSTS: readonly Post[] = [
+  ...AGENT_POSTS,
   {
     slug: "heygofer-is-open-source",
     title: "HeyGofer is open source",

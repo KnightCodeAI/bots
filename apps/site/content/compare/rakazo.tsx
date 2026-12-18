@@ -9,6 +9,7 @@ export const VS: VsContent = {
   heading: "Rakazo vs HeyGofer: price, chat apps and hosting",
   lede: "Two open source AI helpers with their own computer, memory, routines and approvals. Rakazo has more features for self-hosters and teams. HeyGofer costs less hosted and works in your personal chat apps without a server.",
   sourcesNote: "Rakazo's website, docs and GitHub repository",
+  rechecked: "We checked its prices and computer docs again on 18 December 2026.",
   short: (
     <p>
       HeyGofer wins for one person who wants it hosted: ${PLAN.price} a month with {PLAN.includedHours} computer hours, and iMessage,
@@ -33,7 +34,7 @@ export const VS: VsContent = {
   table: [
     { label: "Best for", left: "Self-hosters and teams who want every feature", right: "One person who wants it hosted in their chat apps" },
     { label: "Source code", left: "Open source, Apache-2.0", right: "Open source, AGPL-3.0", winner: "tie" },
-    { label: "Hosted price", left: "$15 a month, $5 of computer time included", right: `$${PLAN.price} a month, ${PLAN.includedHours} computer hours included`, winner: "right" },
+    { label: "Hosted price", left: "$15 a month, $7.50 of computer time included", right: `$${PLAN.price} a month, ${PLAN.includedHours} computer hours included`, winner: "right" },
     {
       label: "Chat apps on the hosted plan",
       left: "Slack and Microsoft Teams, by Rakazo's own account",
@@ -166,7 +167,7 @@ export const VS: VsContent = {
     rows: [
       { label: "Self-hosted", left: "Free", right: "Free" },
       { label: "Entry hosted plan", left: "$15 a month, or $12 billed yearly", right: `$${PLAN.price} a month` },
-      { label: "Computer time included", left: "$5 of computer time a month", right: `${PLAN.includedHours} hours a month` },
+      { label: "Computer time included", left: "$7.50 of computer time a month", right: `${PLAN.includedHours} hours a month` },
       { label: "Free trial", left: "7 days, with $1 of computer time", right: `${PLAN.trialDays} days` },
       { label: "Higher tiers", left: "Pro $49, Max $99, Ultra $199 a month", right: `More computer time from credits, from $${PLAN.creditsFrom}` },
     ],
@@ -199,6 +200,10 @@ export const VS: VsContent = {
   ],
   edge: "If you want neither a server nor a subscription and only use it on your own laptop, look at Dusk Bot or MausBot, whose apps are free on your own computer.",
   questions: [
+    [
+      "How do Rakazo computers work?",
+      "Every Rakazo bot has a computer with a browser, a terminal, files and a desktop. By default the bots in a space share one Team Computer, each with its own screen and browser, and a bot can be given a Private one instead. You can watch the screen and take control. HeyGofer works in a similar way: each account has one computer, and each gofer is its own user on it with its own browser profile.",
+    ],
     [
       "Is HeyGofer better than Rakazo?",
       `For one person who wants it hosted in personal chat apps, yes: it is $${PLAN.price} a month with ${PLAN.includedHours} computer hours. For self-hosting a team, or for phone apps, calls and meetings, Rakazo has more.`,
@@ -250,7 +255,7 @@ export const ALT: AltContent = {
           <Cite href={SOURCES.rakazoGrok}>Rakazo&apos;s Grok Bot page</Cite>).
         </li>
         <li>
-          The hosted Standard plan is $15 a month and includes $5 of computer time (<Cite href={SOURCES.rakazoPricing}>Rakazo pricing</Cite>
+          The hosted Standard plan is $15 a month and includes $7.50 of computer time (<Cite href={SOURCES.rakazoPricing}>Rakazo pricing</Cite>
           ).
         </li>
         <li>Running it yourself means a server with Docker, or the desktop app running on your computer.</li>

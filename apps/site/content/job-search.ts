@@ -67,7 +67,7 @@ export const JOB_SEARCH: Record<string, JobSearch> = {
     description: "An AI social media manager that drafts posts in your voice, sizes them for each network and queues them in Buffer. You approve what goes out.",
     questions: [
       ["Will it post without asking me?", "No. It queues posts as drafts, and nothing is published until you approve it."],
-      ["How does it write in my voice?", "Show it posts you like. It keeps notes on your tone and the words you avoid, and you can read and edit those notes."],
+      ["How does it write in my voice?", "Show it posts you like. It keeps notes on your tone and the words you avoid, and you can read or delete those notes."],
       ["Can a small business use it?", "Yes. It suits one person or a small team: it plans the week, drafts the posts and waits for your yes."],
     ],
   },
@@ -107,7 +107,7 @@ export const JOB_SEARCH: Record<string, JobSearch> = {
     ],
   },
   "account-health": {
-    title: "AI churn risk alerts for customer success",
+    title: "AI churn prevention for customer success",
     heading: "AI churn prevention for customer success",
     description: "Looks across Zendesk tickets and HubSpot notes each week for accounts showing churn risk, and lists them with the evidence and a next step.",
   },

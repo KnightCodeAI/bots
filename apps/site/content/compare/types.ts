@@ -9,6 +9,7 @@ export type VsContent = {
   heading: string;
   lede: string;
   sourcesNote: string;
+  rechecked?: string;
   short: ReactNode;
   intro: ReactNode;
   table: Row[];

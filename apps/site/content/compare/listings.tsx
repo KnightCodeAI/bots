@@ -1,6 +1,7 @@
 import { Cite } from "@/components/compare/parts";
 import { PLAN } from "@/content/pricing";
-import type { CompetitorSlug } from "./registry";
+import type { ListingSlug } from "./registry";
+import { MORE_LISTINGS } from "./more-listings";
 import { SOURCES } from "./sources";
 import type { Listing } from "./types";
 
@@ -12,7 +13,8 @@ export const HEYGOFER_LISTING: Omit<Listing, "body"> = {
   bestFor: "Texting a helper from your chat apps, on any AI model",
 };
 
-export const LISTINGS: Record<CompetitorSlug, Listing> = {
+export const LISTINGS: Record<ListingSlug, Listing> = {
+  ...MORE_LISTINGS,
   "grok-bot": {
     name: "Grok Bot",
     runs: "xAI's cloud computers, in the US",
@@ -55,7 +57,7 @@ export const LISTINGS: Record<CompetitorSlug, Listing> = {
           Docker and your own computer. The code is Apache-2.0.
         </p>
         <p>
-          Self-hosting is free. The hosted Standard plan is $15 a month with $5 of computer time, and plans go up to $199 (
+          Self-hosting is free. The hosted Standard plan is $15 a month with $7.50 of computer time, and plans go up to $199 (
           <Cite href={SOURCES.rakazoPricing}>Rakazo pricing</Cite>).
         </p>
       </>

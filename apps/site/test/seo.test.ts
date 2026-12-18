@@ -5,9 +5,9 @@ import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
 import { SITE } from "@/lib/site";
 import { fullTitle, pageMetadata } from "@/seo/metadata";
-import { COMPARISONS } from "@/content/compare/content";
+import { ALT_CONTENT, COMPARISONS } from "@/content/compare/content";
 import { LISTINGS } from "@/content/compare/listings";
-import { compareParams, COMPETITORS } from "@/content/compare/registry";
+import { ALT_ENTRIES, altParams, compareParams, COMPETITORS } from "@/content/compare/registry";
 import { POSTS, postParams } from "@/content/blog";
 import { DOCS, docParams, docSource } from "@/content/docs";
 import { INTEGRATIONS, integrationParams } from "@/content/integrations";
@@ -15,6 +15,7 @@ import { AREAS, JOBS, jobParams } from "@/content/jobs";
 import { TEAMS, teamParams } from "@/content/teams";
 import { ASSISTANTS, assistantParams } from "@/content/assistants";
 import { JOB_SEARCH } from "@/content/job-search";
+import { KEYWORDS } from "@/seo/keywords";
 import { allPages, indexedPages, type PageSeo, PAGES } from "@/seo/pages";
 
 const appDir = join(import.meta.dirname, "..", "app");
@@ -91,15 +92,40 @@ describe("page metadata", () => {
     expect(pages.filter((page) => page.path.startsWith("/integrations/"))).toHaveLength(INTEGRATIONS.length);
   });
 
-  test("every competitor has a comparison page and an alternatives page, and the routes build exactly those", () => {
-    for (const route of ["vs", "alternatives"]) {
-      const source = readFileSync(join(appDir, "(marketing)", route, "[slug]", "page.tsx"), "utf8");
-      expect(source).toMatch(/export const generateStaticParams = compareParams;/);
-      expect(pages.filter((page) => page.path.startsWith(`/${route}/`))).toHaveLength(COMPETITORS.length);
-    }
+  test("every competitor has a comparison page, every product an alternatives page, and the routes build exactly those", () => {
+    const source = (route: string) => readFileSync(join(appDir, "(marketing)", route, "[slug]", "page.tsx"), "utf8");
+    const slugs = ALT_ENTRIES.map((entry) => entry.slug);
+    expect(source("vs")).toMatch(/export const generateStaticParams = compareParams;/);
+    expect(source("alternatives")).toMatch(/export const generateStaticParams = altParams;/);
+    expect(pages.filter((page) => page.path.startsWith("/vs/"))).toHaveLength(COMPETITORS.length);
+    expect(pages.filter((page) => page.path.startsWith("/alternatives/"))).toHaveLength(ALT_ENTRIES.length);
     expect(compareParams().map((params) => params.slug)).toEqual(COMPETITORS.map((competitor) => competitor.slug));
+    expect(altParams().map((params) => params.slug)).toEqual(slugs);
     expect(Object.keys(COMPARISONS).sort()).toEqual(COMPETITORS.map((competitor) => competitor.slug).sort());
-    expect(Object.keys(LISTINGS).sort()).toEqual(COMPETITORS.map((competitor) => competitor.slug).sort());
+    for (const listed of [LISTINGS, ALT_CONTENT]) expect(Object.keys(listed).sort()).toEqual([...slugs].sort());
+  });
+
+  test.each(ALT_ENTRIES.map((entry) => [entry.slug, entry] as const))("the %s alternatives page lists as many products as its title says", (slug, entry) => {
+    expect(entry.picks).not.toContain(slug);
+    expect(new Set(entry.picks).size).toBe(entry.picks.length);
+    const counts = `${entry.alt.title} ${entry.alt.description} ${entry.alt.share} ${ALT_CONTENT[slug].heading} ${ALT_CONTENT[slug].lede}`;
+    const words: Record<string, number> = { six: 6, seven: 7, eight: 8 };
+    const named = [...counts.matchAll(/\b(six|seven|eight|\d)\b(?= (?:\w+ ){0,4}(?:alternatives|options|compared|personal)|:? compared)/gi)].map((match) => words[match[1].toLowerCase()] ?? Number(match[1]));
+    expect(named.length).toBeGreaterThan(0);
+    expect(new Set(named)).toEqual(new Set([entry.picks.length + 1]));
+  });
+
+  test("each search phrase belongs to one page, and that page's title or description uses the words of its main phrase", () => {
+    const stem = (text: string) => text.toLowerCase().replace(/[^a-z0-9/]+/g, " ").split(" ").filter(Boolean).map((word) => word.replace(/s$/, ""));
+    expect(duplicates(Object.values(KEYWORDS).flat())).toEqual([]);
+    const problems = Object.entries(KEYWORDS).flatMap(([path, [main]]) => {
+      const page = indexedPages().find((entry) => entry.path === path);
+      if (!page) return [`${path} in seo/keywords.ts is not an indexed page`];
+      const used = stem(`${page.title} ${page.description}`);
+      const missing = stem(main).filter((word) => !used.includes(word));
+      return missing.length > 0 ? [`${path} never uses ${missing.join(", ")} from "${main}"`] : [];
+    });
+    expect(problems).toEqual([]);
   });
 
   test("every help page has a docs page titled by its heading, and the docs route builds exactly those", () => {

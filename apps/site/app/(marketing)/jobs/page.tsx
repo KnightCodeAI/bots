@@ -1,6 +1,7 @@
-import { CallToAction } from "@/components/content/blocks";
+import { CallToAction, Section } from "@/components/content/blocks";
 import { ContentPage } from "@/components/content/content-page";
 import { JobCard } from "@/components/jobs/job-card";
+import { ASSISTANTS, assistantPath } from "@/content/assistants";
 import { AREAS, areaId, areaLabel, JOBS } from "@/content/jobs";
 import { teamPath } from "@/content/teams";
 import { pageMetadata } from "@/seo/metadata";
@@ -51,6 +52,18 @@ export default function JobsPage() {
           </section>
         );
       })}
+
+      <Section id="more-ways" title="More ways to use an AI agent.">
+        <ul className="flex flex-wrap gap-2">
+          {ASSISTANTS.map((assistant) => (
+            <li key={assistant.id}>
+              <a href={assistantPath(assistant)} className={chip}>
+                {assistant.heading}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </Section>
 
       <CallToAction title="Don't see your job?" body="Start a blank gofer and give it your own instructions in plain words." />
     </ContentPage>

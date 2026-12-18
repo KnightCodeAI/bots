@@ -8,6 +8,7 @@ export const VS: VsContent = {
   heading: "Grok Bot vs HeyGofer: the open source alternative",
   lede: "Both give AI helpers their own computer, memory, skills, routines and approvals. HeyGofer is open source, runs on the AI model you choose, and you can host it yourself.",
   sourcesNote: "xAI's own pages and docs",
+  rechecked: "We checked its prices and FAQ again on 18 December 2026.",
   short: (
     <>
       <p>
@@ -244,6 +245,10 @@ export const VS: VsContent = {
   ],
   edge: "If you already have X Premium or above, try Grok Bot first, since it is in your plan. If you want a free app that runs on your laptop instead of a server, look at the Grok Bot alternatives list.",
   questions: [
+    [
+      "What computer does Grok Bot use?",
+      "One cloud computer per person, shared by all your bots, with a browser, a command line and files. xAI's docs say each bot gets its own screen on it, and warn against using separate bots as a security boundary. A HeyGofer account also has one computer, where each gofer is its own user with its own browser profile.",
+    ],
     ["Is HeyGofer better than Grok Bot?", "For one person who wants their own helper, yes: it is open source, runs on any model and starts at a third of the price. For a company that needs meetings, payments and admin controls, Grok Bot is the better fit."],
     ["Is Grok Bot free?", "No. xAI's pricing page lists Grok Bot in the Premium ($30 a month), Super ($100) and Ultra ($200) plans. The Free and $8 Plus plans don't include it."],
     [
@@ -276,12 +281,12 @@ export const VS: VsContent = {
 
 export const ALT: AltContent = {
   heading: "Grok Bot alternatives: open source, self-hosted and hosted",
-  lede: "Grok Bot gives AI helpers a cloud computer, but its code isn't published, it runs only on xAI's computers, and xAI picks the model. These six alternatives change one or more of those.",
+  lede: "Grok Bot gives AI helpers a cloud computer, but its code isn't published, it runs only on xAI's computers, and xAI picks the model. These eight alternatives change one or more of those.",
   short: (
     <p>
       For most people we recommend <strong>HeyGofer</strong>: open source, free to host yourself or ${PLAN.price} a month hosted, on
       any AI model, and you can text it from iMessage, WhatsApp or Telegram. <strong>Rakazo</strong> is the other open source pick to
-      host yourself. For a free app on your own computer, look at <strong>Dusk Bot</strong> or <strong>MausBot</strong>.
+      host yourself, and <strong>OpenClaw</strong> and <strong>Hermes Agent</strong> suit people happy in a terminal. For a free app on your own computer, look at <strong>Dusk Bot</strong> or <strong>MausBot</strong>.
     </p>
   ),
   why: (
@@ -349,7 +354,7 @@ export const ALT: AltContent = {
   questions: [
     [
       "Is there an open source Grok Bot?",
-      "Not from xAI: it doesn't publish Grok Bot's source. HeyGofer, Rakazo and MausBot are open source alternatives with the same shape: AI helpers with a computer, memory, routines and approvals. Dusk Bot and OpenBot (openbot.run) publish their source under a noncommercial license.",
+      "Not from xAI: it doesn't publish Grok Bot's source. HeyGofer, Rakazo and MausBot are open source alternatives with the same shape: AI helpers with a computer, memory, routines and approvals. OpenClaw and Hermes Agent are open source agents you run on your own machine. Dusk Bot and OpenBot (openbot.run) publish their source under a noncommercial license.",
     ],
     [
       "Can I self-host something like Grok Bot?",
@@ -361,7 +366,7 @@ export const ALT: AltContent = {
     ],
     [
       "What is the cheapest Grok Bot alternative?",
-      `All six have a free way to run them. Among hosted plans for one person, OpenBot by CopilotKit's cloud is $5 a user a month after 500 runs, HeyGofer is $${PLAN.price}, Rakazo and MausBot start at $15, and Dusk Bot at $20. Grok Bot starts at $30.`,
+      `All eight have a free way to run them. Among hosted plans for one person, OpenBot by CopilotKit's cloud is $5 a user a month after 500 runs, HeyGofer is $${PLAN.price}, Rakazo and MausBot start at $15, and Dusk Bot at $20. Grok Bot starts at $30.`,
     ],
   ],
 };

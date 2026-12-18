@@ -17,7 +17,7 @@ export function VsPage({ competitor, content }: { competitor: CompetitorEntry; c
       <Disclosure>
         We make HeyGofer, so weigh this page with that in mind. This is a research-only comparison. The {competitor.name} facts come
         from {content.sourcesNote} as we read them on 11 December 2026, linked where we use them, and we haven&apos;t tested{" "}
-        {competitor.name} hands-on. If something here is out of date, email{" "}
+        {competitor.name} hands-on.{content.rechecked ? ` ${content.rechecked}` : ""} If something here is out of date, email{" "}
         <a href={`mailto:${SITE.supportEmail}`} className={linkClass}>
           {SITE.supportEmail}
         </a>{" "}

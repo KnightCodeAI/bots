@@ -1,8 +1,10 @@
 import { Wordmark } from "@/components/brand/wordmark";
 import { FooterMark } from "@/components/site/footer-mark";
 import { ASSISTANTS, assistantPath } from "@/content/assistants";
-import { COMPETITORS, vsPath } from "@/content/compare/registry";
+import { ALT_ENTRIES, altPath, COMPETITORS, vsPath } from "@/content/compare/registry";
 import { APP_URL, LAUNCHED, SITE } from "@/lib/site";
+
+const FOOTER_ALTERNATIVES = new Set<string>(["grok-bot", "openclaw", "hermes-agent", "muse"]);
 
 const LISTINGS = [
   {
@@ -42,7 +44,7 @@ export function Footer() {
     },
     {
       title: "What it can do",
-      links: ASSISTANTS.map((assistant) => [assistant.label, assistantPath(assistant)] as const),
+      links: ASSISTANTS.slice(0, 7).map((assistant) => [assistant.label, assistantPath(assistant)] as const),
     },
     {
       title: "Resources",
@@ -56,7 +58,11 @@ export function Footer() {
     },
     {
       title: "Compare",
-      links: [...COMPETITORS.map((competitor) => [`vs ${competitor.name}`, vsPath(competitor.slug)] as const), ["All comparisons", "/compare"] as const],
+      links: [
+        ...COMPETITORS.slice(0, 2).map((competitor) => [`vs ${competitor.name}`, vsPath(competitor.slug)] as const),
+        ...ALT_ENTRIES.filter((entry) => FOOTER_ALTERNATIVES.has(entry.slug)).map((entry) => [`${entry.name} alternatives`, altPath(entry.slug)] as const),
+        ["All comparisons", "/compare"] as const,
+      ],
     },
     {
       title: "Company",
