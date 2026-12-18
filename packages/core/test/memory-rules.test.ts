@@ -19,7 +19,7 @@ const result = (i: number): Message => ({
 	role: "toolResult",
 	toolCallId: `c${i}`,
 	toolName: "read_page",
-	content: [{ type: "text", text: `${i} `.repeat(1_500) }],
+	content: [{ type: "text", text: "x".repeat(1_000) }],
 	isError: false,
 	timestamp: i * 1_000,
 });
@@ -48,7 +48,7 @@ it("sends each request with the previous request's messages unchanged while the 
 		previous = sent;
 	}
 	expect(changed).toEqual([]);
-	expect(size(previous[79]!)).toBeGreaterThan(4_000);
+	expect(size(previous[79]!)).toBeGreaterThan(900);
 });
 
 it("moves the cut only about every 90 messages in a run that never pauses, so it never sends more than 120 in full", () => {
@@ -61,11 +61,24 @@ it("moves the cut only about every 90 messages in a run that never pauses, so it
 		messages.push(result(i));
 		const sent = shortenOld(1 as ConversationId, messages, i * 10_000);
 		if (JSON.stringify(sent.slice(0, previous.length)) !== JSON.stringify(previous)) changed.push(i);
-		mostFull = Math.max(mostFull, sent.filter((message) => size(message) > 4_000).length);
+		mostFull = Math.max(mostFull, sent.filter((message) => size(message) > 900).length);
 		previous = sent;
 	}
 	expect(changed).toEqual([120, 211]);
 	expect(mostFull).toBe(120);
+});
+
+it("moves the cut once the messages after it hold more than 200,000 characters", () => {
+	const shortenOld = oldMessageShortener();
+	const big = (i: number): Message => ({ ...result(i), content: [{ type: "text", text: "x".repeat(40_000) }] });
+	const messages: Message[] = [];
+	let longest = 0;
+	for (let i = 0; i < 60; i++) {
+		messages.push(big(i));
+		const sent = shortenOld(1 as ConversationId, messages, i * 10_000);
+		longest = Math.max(longest, sent.filter((message) => size(message) > 30_000).length);
+	}
+	expect(longest).toBe(30);
 });
 
 it("shortens the old messages again once the cache has gone cold", () => {
@@ -73,11 +86,11 @@ it("shortens the old messages again once the cache has gone cold", () => {
 	const messages = Array.from({ length: 80 }, (_, i) => result(i));
 	shortenOld(1 as ConversationId, messages.slice(0, 31), 0);
 	const warm = shortenOld(1 as ConversationId, messages, 4 * MINUTE);
-	expect(size(warm[40]!)).toBeGreaterThan(4_000);
+	expect(size(warm[40]!)).toBeGreaterThan(900);
 	const cold = shortenOld(1 as ConversationId, messages, 4 * MINUTE + 5 * MINUTE);
 	expect(size(cold[40]!)).toBeLessThan(600);
-	expect(size(cold[50]!)).toBeGreaterThan(4_000);
-	expect(size(cold[79]!)).toBeGreaterThan(4_000);
+	expect(size(cold[50]!)).toBeGreaterThan(900);
+	expect(size(cold[79]!)).toBeGreaterThan(900);
 });
 
 it("keeps each conversation's cut to that conversation", () => {
