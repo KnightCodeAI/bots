@@ -257,14 +257,16 @@ export async function computerBrowser(
 	}
 	if (request.action === "snapshot" && request.element !== undefined) {
 		const { pointer: _pointer, ...read } = await provider.browser(computer, await botUserFor(botId), request);
-		const { url, title, error, dialog, payment, element, snapshot, tabNote } = read;
+		const { url, title, error, dialog, frames, also, element, snapshot, tabNote } = read;
 		const found = element ?? controlIn(snapshot ?? "", request.element);
 		return {
 			...(url ? { url } : {}),
 			...(title ? { title } : {}),
 			...(dialog ? { dialog } : {}),
-			...(error ? { error, ...(snapshot ? { snapshot } : {}), ...(tabNote ? { tabNote } : {}) } : {}),
-			...(payment ? { payment } : {}),
+			...(error ? { error, ...(snapshot ? { snapshot } : {}) } : {}),
+			...(tabNote ? { tabNote } : {}),
+			...(frames ? { frames } : {}),
+			...(also ? { also } : {}),
 			...(found ? { element: { ref: request.element, ...found } } : {}),
 		};
 	}

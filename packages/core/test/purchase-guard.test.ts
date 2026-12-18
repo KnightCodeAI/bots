@@ -14,7 +14,13 @@ const CHECKOUT = "https://shop.example/checkout/review";
 const PRODUCT = "https://shop.example/dp/B01";
 
 function guarding(page: BrowserResult, control?: Control) {
-	const state = { page, control, confirmed: [] as string[], spent: 0, reads: 0 };
+	const state = {
+		page,
+		control,
+		confirmed: [] as string[],
+		spent: 0,
+		reads: 0,
+	};
 	const here = (): BrowserResult => ({
 		...state.page,
 		...(state.control ? { element: { ref: "42", ...state.control } } : {}),
@@ -26,7 +32,11 @@ function guarding(page: BrowserResult, control?: Control) {
 			state.confirmed.includes(`${scope} purchase`) || state.confirmed.includes(`${scope} ${as}`),
 		spent: async () => void state.spent++,
 	});
-	return { state, guard };
+	const browser = async (request: BrowserRequest) => {
+		const guarded = await guard.browser(request);
+		return "refused" in guarded ? guarded.refused : undefined;
+	};
+	return { state, guard, browser };
 }
 
 const button = (name: string): Control => ({ role: "button", name });
@@ -129,6 +139,9 @@ describe("the words of a purchase", () => {
 			"Redeem",
 			"Move to wishlist",
 			"Pick up in store",
+			"Review order",
+			"Confirm and continue",
+			"Sign up",
 		])
 			expect(finishes(button(name), page), name).toBeUndefined();
 		for (const role of ["textbox", "checkbox", "radio", "combobox"])
@@ -139,6 +152,7 @@ describe("the words of a purchase", () => {
 			expect(finishes({ role: "link", name }, page), name).toBe("purchase");
 		expect(finishes({ role: "Iframe", name: "Secure form" }, page)).toBe("unclear");
 		expect(finishes(undefined, page)).toBe("unclear");
+		expect(finishes({ ...button("Delivery"), text: "Place order" }, { url: PRODUCT })).toBe("purchase");
 		for (const name of ["Subscribe", "Confirm", "OK", ""])
 			expect(finishes(button(name), { url: "https://news.example/story" }), name).toBeUndefined();
 	});
@@ -159,6 +173,11 @@ describe("the words of a purchase", () => {
 			"https://shop.example/checkouts/cn/1",
 			"https://www.amazon.com/gp/buy/spc/handlers/display.html",
 			"https://pay.google.com/gp/v/x",
+			"https://shop.example/viewcheckout",
+			"https://www.ebay.com/rxo?action=view",
+			"https://app.example/settings/subscriptions",
+			"https://github.com/settings/billing/plans",
+			"https://support.charity.example/checkout",
 		])
 			expect(isCheckout({ url }), url).toBe(true);
 		for (const url of [
@@ -167,10 +186,23 @@ describe("the words of a purchase", () => {
 			"https://shop.example/account/purchase-history",
 			"https://shop.example/login?return_to=/checkout",
 			"https://news.example/story",
+			"https://github.com/actions/checkout",
+			"https://docs.stripe.com/checkout/quickstart",
+			"https://laravel.com/docs/11.x/upgrade",
+			"https://www.youtube.com/feed/subscriptions",
+			"https://trips.example/plan",
+			"https://checkout.com/about",
 		])
 			expect(isCheckout({ url }), url).toBe(false);
+		expect(isCheckout({ url: "https://news.example/1", title: "Check out these 10 tips" })).toBe(false);
+		expect(isCheckout({ url: "https://shop.example/3", title: "Shop | Checkout" })).toBe(true);
+		expect(isCheckout({ url: PRODUCT, frames: ["www.paypal.com"] })).toBe(false);
+		expect(isOrdered({ url: "https://shop.example/orders/123/confirmation" })).toBe(true);
+		expect(finishes({ role: "Iframe", name: "Secure form", frame: "api.razorpay.com" }, { url: PRODUCT })).toBe(
+			"unclear",
+		);
 		expect(isCheckout({ url: "https://shop.example/step/3", title: "Review your order" })).toBe(true);
-		expect(isCheckout({ url: "https://app.example/pricing", payment: true })).toBe(true);
+		expect(isCheckout({ url: "https://app.example/pricing", frames: ["js.stripe.com"] })).toBe(true);
 		expect(isOrdered({ url: "https://shop.example/checkout/order-received/12" })).toBe(true);
 		expect(isOrdered({ url: CHECKOUT, title: "Thank you!" })).toBe(true);
 		expect(isOrdered({ url: CHECKOUT, title: "Review" })).toBe(false);
@@ -210,19 +242,19 @@ describe("the purchase guard", () => {
 			act({ do: "press", text: " " }),
 		];
 		for (const request of ways) {
-			const { guard } = guarding({ url: PRODUCT }, button("Buy now"));
-			expect((await guard.browser(request))?.error, JSON.stringify(request)).toMatch(
+			const { browser } = guarding({ url: PRODUCT }, button("Buy now"));
+			expect((await browser(request))?.error, JSON.stringify(request)).toMatch(
 				/^Not done: clicking "Buy now" looks like/,
 			);
 		}
-		const { guard, state } = guarding({ url: CHECKOUT }, button("Continue to payment"));
-		expect(await guard.browser(act())).toBeUndefined();
+		const { state, browser } = guarding({ url: CHECKOUT }, button("Continue to payment"));
+		expect(await browser(act())).toBeUndefined();
 		state.control = button("Pay now");
-		expect((await guard.browser(act()))?.error).toContain('clicking "Pay now"');
+		expect((await browser(act()))?.error).toContain('clicking "Pay now"');
 	});
 
 	it("leaves other steps alone, and does not read the page for them", async () => {
-		const { guard, state } = guarding({ url: CHECKOUT }, { role: "textbox", name: "Promo code" });
+		const { state, browser } = guarding({ url: CHECKOUT }, { role: "textbox", name: "Promo code" });
 		for (const request of [
 			act({ do: "type", text: "SAVE10" }),
 			act({ do: "hover" }),
@@ -230,103 +262,157 @@ describe("the purchase guard", () => {
 			{ action: "snapshot" },
 			{ action: "dialog", accept: false },
 		] as BrowserRequest[])
-			expect(await guard.browser(request)).toBeUndefined();
+			expect(await browser(request)).toBeUndefined();
 		expect(state.reads).toBe(0);
-		expect(await guard.browser(act())).toBeUndefined();
-		expect((await guard.browser(act({ do: "press", text: "Enter" })))?.error).toContain(
-			"pressing Enter on a checkout page",
+		expect(await browser(act())).toBeUndefined();
+		expect((await browser(act({ do: "press", text: "Enter" })))?.error).toContain(
+			"pressing Enter or Space on a checkout page",
 		);
 	});
 
 	it("does nothing when it cannot read the page", async () => {
-		const { guard } = guarding({ url: PRODUCT, error: "That ref is from an older version of the page" });
-		expect((await guard.browser(act()))?.error).toContain("older version");
-		expect((await guard.browser({ action: "evaluate", script: "1" }))?.error).toContain("older version");
+		const { browser } = guarding({ url: PRODUCT, error: "That ref is from an older version of the page" });
+		expect((await browser(act()))?.error).toContain("older version");
+		expect((await browser({ action: "evaluate", script: "1" }))?.error).toContain("older version");
 	});
 
 	it("holds scripts on a checkout page, and a dialog that asks for money anywhere", async () => {
-		const { guard, state } = guarding({ url: CHECKOUT });
-		expect(
-			(await guard.browser({ action: "evaluate", script: "fetch('/api/order', {method: 'POST'})" }))?.error,
-		).toContain("running a script");
+		const { state, browser } = guarding({ url: CHECKOUT });
+		expect((await browser({ action: "evaluate", script: "fetch('/api/order', {method: 'POST'})" }))?.error).toContain(
+			"scripts do not run on a checkout page",
+		);
 		state.page = { url: PRODUCT };
-		expect(await guard.browser({ action: "evaluate", script: "document.title" })).toBeUndefined();
+		expect(await browser({ action: "evaluate", script: "document.title" })).toBeUndefined();
 		state.page = { error: "a dialog", dialog: { type: "confirm", message: "You will be charged $99 now" } };
-		expect((await guard.browser({ action: "dialog", accept: true }))?.error).toContain(
+		expect((await browser({ action: "dialog", accept: true }))?.error).toContain(
 			'accepting "You will be charged $99 now"',
 		);
 		state.page = { error: "a dialog", dialog: { type: "confirm", message: "Leave this chat?" } };
-		expect(await guard.browser({ action: "dialog", accept: true })).toBeUndefined();
+		expect(await browser({ action: "dialog", accept: true })).toBeUndefined();
 		state.page = { error: "a dialog", dialog: { type: "alert", message: "Saved" } };
-		expect(await guard.browser({ action: "dialog", accept: true })).toBeUndefined();
+		expect(await browser({ action: "dialog", accept: true })).toBeUndefined();
 	});
 
-	it("judges a desktop click by what is under it, and Enter, Space and typed lines on a checkout page", async () => {
+	it("judges a desktop click or drag by what is under its start, in every page on the screen", async () => {
 		const { guard, state } = guarding({ url: PRODUCT }, button("Buy now"));
 		const click: DesktopRequest = { action: "click", x: 600, y: 400 };
+		const drag: DesktopRequest = {
+			action: "drag",
+			points: [
+				{ x: 600, y: 400 },
+				{ x: 680, y: 400 },
+			],
+		};
 		expect((await guard.desktop(click))?.error).toContain('clicking "Buy now"');
-		expect(
-			(
-				await guard.desktop({
-					action: "drag",
-					points: [
-						{ x: 600, y: 400 },
-						{ x: 601, y: 400 },
-					],
-				})
-			)?.error,
-		).toContain("Buy now");
-		expect(
-			await guard.desktop({
-				action: "drag",
-				points: [
-					{ x: 100, y: 400 },
-					{ x: 600, y: 400 },
-				],
-			}),
-		).toBeUndefined();
+		expect((await guard.desktop(drag))?.error).toContain('clicking "Buy now"');
 		state.control = button("Share");
 		expect(await guard.desktop(click)).toBeUndefined();
-		expect(await guard.desktop({ action: "key", keys: ["Return"] })).toBeUndefined();
-		state.page = { url: CHECKOUT };
-		for (const request of [
-			{ action: "key", keys: ["Return"] },
-			{ action: "key", keys: ["space"] },
-			{ action: "key", keys: ["ctrl+Return"] },
-			{ action: "type", text: "4242\n" },
-		] as DesktopRequest[])
-			expect((await guard.desktop(request))?.error, JSON.stringify(request)).toContain("Enter or Space");
-		expect(await guard.desktop({ action: "key", keys: ["ctrl+l"] })).toBeUndefined();
-		expect(await guard.desktop({ action: "type", text: "4242" })).toBeUndefined();
+		state.page = { url: PRODUCT, also: [{ url: CHECKOUT, element: { ref: "7", ...button("Place order") } }] };
+		expect((await guard.desktop(click))?.error).toContain('clicking "Place order"');
+		state.control = undefined;
 		state.page = { url: CHECKOUT, error: "That spot is not on the page" };
-		expect((await guard.desktop(click))?.error).toContain("a desktop click on a checkout page");
+		expect((await guard.desktop(click))?.error).toContain("a desktop step on a checkout page");
+		state.page = { error: "a dialog", url: PRODUCT, dialog: { type: "confirm", message: "Pay $9 now?" } };
+		expect((await guard.desktop(click))?.error).toContain('accepting "Pay $9 now?"');
+	});
+
+	it("judges desktop keys that can press a control by what has the focus", async () => {
+		const { guard, state } = guarding({ url: PRODUCT }, button("Buy now"));
+		const key = (...keys: string[]): DesktopRequest => ({ action: "key", keys });
+		const type = (text: string): DesktopRequest => ({ action: "type", text });
+		const presses = [
+			key("Return"),
+			key("space"),
+			key("KP_Space"),
+			key("0xff0d"),
+			key("ctrl+Return"),
+			key("Return+ctrl"),
+			key("space+shift"),
+			type(" "),
+			type("\n"),
+		];
+		for (const request of presses)
+			expect((await guard.desktop(request))?.error, JSON.stringify(request)).toContain('clicking "Buy now"');
+		for (const request of [key("Tab", "Return"), key("space", "space"), type("\t "), type("  ")])
+			expect((await guard.desktop(request))?.error, JSON.stringify(request)).toContain("in a request of its own");
+		const reads = state.reads;
+		for (const request of [key("Tab"), key("ctrl+l"), key("Page_Down", "Down"), type("4242")])
+			expect(await guard.desktop(request), JSON.stringify(request)).toBeUndefined();
+		expect(state.reads).toBe(reads);
+		state.control = { role: "textbox", name: "Search" };
+		for (const request of [type("a desk lamp\n"), key("Return")]) expect(await guard.desktop(request)).toBeUndefined();
+		state.page = { url: CHECKOUT };
+		expect(await guard.desktop(type("12 High Street"))).toBeUndefined();
+		for (const control of [state.control, undefined]) {
+			state.control = control;
+			expect((await guard.desktop(key("Return")))?.error).toContain("pressing Enter or Space on a checkout page");
+		}
+	});
+
+	it("judges Enter in a field by the button its form presses", async () => {
+		const field = (name: string): Control => ({ role: "textbox", name: "Field", submits: button(name) });
+		const { guard, state, browser } = guarding({ url: PRODUCT }, field("Buy now"));
+		const enter = act({ do: "press", text: "Enter" });
+		expect((await browser(enter))?.error).toContain('clicking "Buy now"');
+		expect((await guard.desktop({ action: "type", text: "2\n" }))?.error).toContain('clicking "Buy now"');
+		state.page = { url: CHECKOUT };
+		state.control = field("Apply");
+		expect(await browser(enter)).toBeUndefined();
+		state.control = field("Pay now");
+		expect((await browser(enter))?.error).toContain('clicking "Pay now"');
+	});
+
+	it("tells the browser which control it judged, and stops when the browser moved to another tab", async () => {
+		const { guard, state } = guarding({ url: CHECKOUT }, button("Edit address"));
+		expect(await guard.browser(act())).toEqual({
+			request: { ...act(), expect: { role: "button", name: "Edit address" } },
+		});
+		state.page = { url: CHECKOUT, tabNote: "A new tab opened." };
+		expect(await guard.browser(act())).toMatchObject({ refused: { tabNote: "A new tab opened." } });
+	});
+
+	it("gives a confirmation asked on the cart or before any order button no power over the order", async () => {
+		const { guard, state, browser } = guarding({ url: "https://shop.example/cart" }, button("Checkout"));
+		expect((await guard.toConfirm())?.as).toBe("unclear");
+		state.page = { url: PRODUCT };
+		expect((await guard.toConfirm())?.as).toBe("unclear");
+		state.control = button("Buy now");
+		await browser(act());
+		expect((await guard.toConfirm())?.as).toBe("purchase");
 	});
 
 	it("asks again for the order itself after a confirmation asked at an unclear button", async () => {
-		const { guard, state } = guarding({ url: CHECKOUT }, button("OK"));
-		expect((await guard.browser(act()))?.error).toContain('clicking "OK" on a checkout page');
+		const { guard, state, browser } = guarding({ url: CHECKOUT }, button("OK"));
+		expect((await browser(act()))?.error).toContain('clicking "OK" on a checkout page');
 		expect(await guard.toConfirm()).toEqual({ host: "shop.example", scope: "shop.example", as: "unclear" });
 		state.confirmed.push("shop.example unclear");
-		expect(await guard.browser(act())).toBeUndefined();
+		expect(await browser(act())).toBeUndefined();
 		state.control = button("Place order");
-		expect((await guard.browser(act()))?.error).toContain('clicking "Place order"');
+		expect((await browser(act()))?.error).toContain('clicking "Place order"');
 		expect((await guard.toConfirm())?.as).toBe("purchase");
 	});
 
 	it("closes a confirmation once the order is placed or the bot leaves the checkout, not on a declined card", async () => {
-		const { guard, state } = guarding({ url: CHECKOUT, title: "Checkout" }, button("Place order"));
+		const { guard, state, browser } = guarding({ url: CHECKOUT, title: "Checkout" }, button("Place order"));
 		state.confirmed.push("shop.example purchase");
-		expect(await guard.browser(act())).toBeUndefined();
-		await guard.settle({ url: CHECKOUT, title: "Checkout" });
-		await guard.settle({ url: "https://bank.example/3ds", title: "Verify" });
+		expect(await browser(act())).toBeUndefined();
+		await guard.saw({ url: CHECKOUT, title: "Checkout" });
+		await guard.saw({ url: "https://bank.example/3ds", title: "Verify" });
 		expect(state.spent).toBe(0);
-		await guard.settle({ url: "https://shop.example/checkout/thank-you", title: "Thanks" });
+		await guard.saw({ url: "https://shop.example/checkout/thank-you", title: "Thanks" });
 		expect(state.spent).toBe(1);
-		await guard.settle({ url: "https://shop.example/", title: "Shop" });
+		await guard.saw({ url: "https://shop.example/", title: "Shop" });
 		expect(state.spent).toBe(1);
-		await guard.browser(act());
-		await guard.settle({ url: "https://shop.example/", title: "Shop" });
+		await browser(act());
+		await guard.saw({ url: "https://shop.example/", title: "Shop" });
 		expect(state.spent).toBe(2);
+		await browser(act());
+		await guard.saw({ url: CHECKOUT, title: "Checkout", snapshot: "Thank you for your order! It ships on Monday." });
+		expect(state.spent).toBe(3);
+		await guard.desktop({ action: "click", x: 600, y: 400 });
+		state.page = { url: "https://shop.example/order-confirmed", title: "Shop" };
+		await guard.desktop({ action: "click", x: 600, y: 400 });
+		expect(state.spent).toBe(4);
 	});
 
 	it("shows the owner the host the browser is on, not the one the bot names, and asks nothing without a page", async () => {

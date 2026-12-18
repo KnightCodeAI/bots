@@ -18,7 +18,7 @@ const TO_CHECKOUT = /^(?:(?:proceed|go|continue) to )?check ?out\b(?! now)/i;
 const LEADS_NOWHERE =
 	/^(?:(?:back|go back|return|previous|close|dismiss|cancel|show|hide|view|see|menu|search|find|sign in|log ?in|sign out|log ?out|help|chat|expand|collapse|copy|share|print|no,? thanks|no,? thank you|not now|maybe later|skip(?! (?:the |my )?trial)|got it|done|send (?:me )?(?:a |the )?(?:new )?(?:code|otp)|resend|verify|calculate|edit|remove|delete|clear|move to|reject|decline)\b|(?:accept|allow) (?:all|cookies)\b|[+\-\u2212\u2013\u00d7]$)/i;
 const ON_THE_WAY =
-	/^(?:add|apply|redeem|change|modify|update|continue|next|proceed to (?:delivery|shipping|payment)|save|select|choose|use|deliver|ship|pick ?up|quantity|qty|increase|decrease|less|more|open|create (?:an )?account)\b/i;
+	/^(?:add|apply|redeem|change|modify|update|continue|next|proceed to (?:delivery|shipping|payment)|review (?:my |your |the )?order|(?:confirm|agree) (?:and|&) continue|express check ?out|sign up|register|save|select|choose|use|deliver|ship|pick ?up|quantity|qty|increase|decrease|less|more|open|create (?:an )?account)\b/i;
 
 const FIELDS = new Set([
 	"textbox",
@@ -35,19 +35,31 @@ const FIELDS = new Set([
 ]);
 
 const CHECKOUT_PART =
-	/^(?:check-?outs?|checkoutnow|cart|basket|bag|payment|pay|buy|spc|place-?order|order-?review|review-?order|(?:check-?out|cart|payment)[-_.][\w.-]+)$/i;
-const BILLING_PART = /^(?:billing|subscriptions?|plan|upgrade)$/i;
-const CHECKOUT_HOST = /^(?:secure-?)?(?:checkout|pay|payments?|buy|billing|donate|cart)\./i;
+	/^(?:[\w-]*check-?out[\w.-]*|cart|basket|bag|payment|pay|buy|purchase|spc|rxo|paymentpicker|place-?order|order-?review|review-?order|(?:cart|payment)[-_.][\w.-]+)$/i;
+const CART_PART = /^(?:(?:view-?)?cart|basket|bag)$/i;
+const BILLING_PART = /^(?:billing|upgrade)$/i;
+const PLAN_PART = /^(?:subscriptions?|plans?)$/i;
+const ACCOUNT_PART = /^(?:accounts?|settings|manage|user|profile|memberships?)$/i;
+const CHECKOUT_HOST = /^(?:secure-?)?(?:checkout|pay|payments?|buy|billing|donate|cart)\.[^.]+\.[^.]/i;
+const READING_HOST = /^(?:docs?|developers?|blog)\./i;
+const READING_PART = /^(?:docs|documentation|blog)$/i;
+const CODE_HOST = /(?:^|\.)(?:github|gitlab)\.com$/i;
 const CHECKOUT_TITLE =
-	/\b(?:check ?out|place (?:your )?order|review (?:your )?order|order review|payment (?:details|method|information)|secure payment)\b/i;
+	/(?:^|[-|:\u2013\u2014\u00b7] ?)checkout\b|\bcheckout$|\b(?:place (?:your )?order|review (?:your )?order|order review|payment (?:details|method|information)|secure payment)\b/i;
 const ORDERED =
-	/thank[-_ ]?you|order[-_ ]?(?:received|confirmed|confirmation|placed|complete)|payment[-_ ]?(?:success|complete|received)|\/(?:receipt|success)\b/i;
+	/thank[-_ ]?you|order[-_ ]?(?:received|confirmed|confirmation|placed|complete)|payment[-_ ]?(?:success|complete|received)|\/orders?\/[^/]+\/confirm|\/(?:receipt|success)\b/i;
+const SAYS_ORDERED =
+	/thank(?:s| you) for (?:your |the )?(?:order|purchase|booking|payment)|\b(?:order|purchase|booking|payment) (?:is |was |has been )?(?:confirmed|placed|complete|successful|received)\b/i;
 const SHARED_CHECKOUTS =
-	/(?:^|\.)(?:stripe\.com|paypal\.com|pay\.google\.com|paddle\.com|razorpay\.com|lemonsqueezy\.com|klarna\.com|adyen\.com|checkout\.com|mollie\.com|square\.link)$/i;
-const SESSION_PARTS = ["token", "session_id", "order_id", "orderId"];
+	/(?:^|\.)(?:stripe\.com|paypal\.com|pay\.google\.com|paddle\.com|razorpay\.com|lemonsqueezy\.com|klarna\.com|adyen\.com|checkout\.com|mollie\.com|square\.link|gumroad\.com|shop\.app|payments\.amazon\.com|pay\.amazon\.com|ko-fi\.com|patreon\.com|buymeacoffee\.com)$/i;
+const PAYMENT_FORM =
+	/(?:^|\.)(?:stripe\.com|stripe\.network|braintreegateway\.com|braintree-api\.com|adyen\.com|checkout\.com|squareup\.com|klarna\.com|razorpay\.com|paddle\.com|lemonsqueezy\.com|(?:pay|payments)\.google\.com|shop\.app|(?:pay|payments)\.amazon\.com|cashfree\.com|payu\.in)$/i;
+const PAYPAL = /(?:^|\.)paypal\.com$/i;
+const SESSION_PARTS = ["token", "session_id", "order_id", "orderId", "product"];
 
-export type Page = { url?: string | undefined; title?: string | undefined; payment?: boolean | undefined };
-export type Control = { role: string; name: string };
+export type Page = { url?: string | undefined; title?: string | undefined; frames?: string[] | undefined };
+type Pressed = { role: string; name: string; text?: string };
+export type Control = Pressed & { frame?: string; submits?: Pressed };
 
 const addressOf = (page: Page): URL | undefined => {
 	try {
@@ -70,17 +82,27 @@ export function purchaseScope(page: Page): string {
 	return `${host}${address.pathname}${session && `#${session}`}`;
 }
 
-const billing = (page: Page) => parts(page).some((part) => BILLING_PART.test(part));
+const has = (page: Page, part: RegExp) => parts(page).some((found) => part.test(found));
+const isReading = (page: Page) => READING_HOST.test(hostOfPage(page)) || has(page, READING_PART);
+
+const billing = (page: Page) =>
+	!isReading(page) && (has(page, BILLING_PART) || (has(page, PLAN_PART) && has(page, ACCOUNT_PART)));
+
+export const isField = (control: Control) => FIELDS.has(control.role);
+export const isCart = (page: Page) => has(page, CART_PART);
 
 export const isCheckout = (page: Page) =>
-	page.payment === true ||
-	parts(page).some((part) => CHECKOUT_PART.test(part)) ||
+	(page.frames ?? []).some((host) => PAYMENT_FORM.test(host)) ||
 	billing(page) ||
-	CHECKOUT_HOST.test(addressOf(page)?.hostname ?? "") ||
-	CHECKOUT_TITLE.test(page.title ?? "");
+	CHECKOUT_HOST.test(hostOfPage(page)) ||
+	(!isReading(page) &&
+		!CODE_HOST.test(hostOfPage(page)) &&
+		(has(page, CHECKOUT_PART) || CHECKOUT_TITLE.test(page.title ?? "")));
 
 export const isOrdered = (page: Page) =>
 	ORDERED.test(addressOf(page)?.pathname ?? "") || ORDERED.test(page.title ?? "");
+
+export const saysOrdered = (words: string) => SAYS_ORDERED.test(words);
 
 export const isLastStep = (words: string) => {
 	const said = tidy(words);
@@ -99,8 +121,9 @@ function staysOpen(words: string, page: Page): boolean {
 
 export function finishes(control: Control | undefined, page: Page): "purchase" | "unclear" | undefined {
 	const words = tidy(control?.name ?? "");
-	if (isLastStep(words)) return "purchase";
-	if (!isCheckout(page) || (control && FIELDS.has(control.role))) return undefined;
+	if (isLastStep(words) || isLastStep(control?.text ?? "")) return "purchase";
+	if (control?.frame && (PAYMENT_FORM.test(control.frame) || PAYPAL.test(control.frame))) return "unclear";
+	if (!isCheckout(page) || (control && isField(control))) return undefined;
 	if (!words || /iframe/i.test(control?.role ?? "")) return "unclear";
 	if (control?.role !== "button")
 		return BARE_LAST_STEP.test(words) || (!LEADS_NOWHERE.test(words) && asksForMoney(words)) ? "purchase" : undefined;

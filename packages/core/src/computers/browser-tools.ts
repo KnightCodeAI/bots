@@ -5,9 +5,16 @@ import { AUTHENTICATOR_FIELD } from "../vault/authenticator.ts";
 import { blockedAdvice, otherRoutesHint } from "./site-routes.ts";
 
 export type BrowserRequest =
-	| { action: "snapshot"; offset?: number; selector?: string; element?: string }
+	| { action: "snapshot"; offset?: number; selector?: string; element?: string; keys?: boolean }
 	| { action: "navigate"; url: string; newTab?: boolean }
-	| { action: "act"; ref: string; do: ActKind; text?: string; to?: string }
+	| {
+			action: "act";
+			ref: string;
+			do: ActKind;
+			text?: string;
+			to?: string;
+			expect?: { role: string; name: string };
+	  }
 	| { action: "fill"; ref: string; secret: string }
 	| { action: "location" }
 	| { action: "dialog"; accept: boolean; text?: string }
@@ -19,10 +26,18 @@ export type BrowserRequest =
 	| { action: "upload"; ref: string; paths: string[] }
 	| { action: "downloads" }
 	| { action: "record"; stop?: boolean }
-	| { action: "point"; x: number; y: number }
+	| { action: "point"; x: number; y: number; press?: boolean }
 	| { action: "signOut"; site: string };
 
-export type PointedElement = { ref: string; role: string; name: string; selector?: string; text?: string };
+export type PointedElement = {
+	ref: string;
+	role: string;
+	name: string;
+	selector?: string;
+	text?: string;
+	frame?: string;
+	submits?: { role: string; name: string; text?: string };
+};
 
 export const RECORDING_MAX_SECONDS = 5 * 60;
 
@@ -75,7 +90,8 @@ export type BrowserResult = {
 	recording?: TabRecording;
 	posted?: string;
 	element?: PointedElement;
-	payment?: boolean;
+	frames?: string[];
+	also?: BrowserResult[];
 };
 
 export const clockOf = (seconds: number) =>

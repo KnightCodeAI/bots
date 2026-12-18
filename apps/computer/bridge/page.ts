@@ -15,9 +15,9 @@ export type ActKind =
 	| "drag";
 
 export type BrowserRequest =
-	| { action: "snapshot"; offset?: number; selector?: string; element?: string }
+	| { action: "snapshot"; offset?: number; selector?: string; element?: string; keys?: boolean }
 	| { action: "navigate"; url: string; newTab?: boolean }
-	| { action: "act"; ref: string; do: ActKind; text?: string; to?: string }
+	| { action: "act"; ref: string; do: ActKind; text?: string; to?: string; expect?: { role: string; name: string } }
 	| { action: "fill"; ref: string; secret: string }
 	| { action: "location" }
 	| { action: "dialog"; accept: boolean; text?: string }
@@ -29,7 +29,7 @@ export type BrowserRequest =
 	| { action: "upload"; ref: string; paths: string[] }
 	| { action: "downloads" }
 	| { action: "record"; stop?: boolean }
-	| { action: "point"; x: number; y: number }
+	| { action: "point"; x: number; y: number; press?: boolean }
 	| { action: "signOut"; site: string };
 
 const SNAPSHOT_LINES = 400;
@@ -188,22 +188,6 @@ const ELEMENT_DETAILS = `function () {
 	return JSON.stringify({ selector, text });
 }`;
 
-const PRESSED_ELEMENT = `function () {
-	const node = this.nodeType === 1 ? this : this.parentElement;
-	return node?.closest("a[href],button,input,select,textarea,summary,[role=button],[role=link],[role=menuitem]") ?? node;
-}`;
-
-const SHOWN_FRAMES = `JSON.stringify([...document.querySelectorAll("iframe")].flatMap((frame) => {
-	const box = frame.getBoundingClientRect();
-	return box.width >= 200 && box.height >= 100 && getComputedStyle(frame).visibility !== "hidden" ? [frame.src] : [];
-}))`;
-
-async function payingInfo(send: Send) {
-	const { result } = await send("Runtime.evaluate", { expression: SHOWN_FRAMES, returnByValue: true });
-	const payment = (JSON.parse(String(result?.value || "[]")) as string[]).some((url) => PAYMENT_HOSTS.test(hostOf(url)));
-	return { ...(await pageInfo(send)), ...(payment ? { payment } : {}) };
-}
-
 async function describeElement(send: Send, objectId: string) {
 	const { node } = await send("DOM.describeNode", { objectId });
 	const details = await send("Runtime.callFunctionOn", { objectId, functionDeclaration: ELEMENT_DETAILS, returnByValue: true });
@@ -218,19 +202,125 @@ async function describeElement(send: Send, objectId: string) {
 	return { ref: String(ref), role, name: name || (text ?? "").slice(0, 80), ...(selector ? { selector } : {}), ...(text ? { text } : {}) };
 }
 
-async function elementAt(send: Send, user: string, ref: string) {
-	const info = await payingInfo(send);
+const PRESSED_ELEMENT = `function () {
+	const pressable = "a[href],button,input,select,textarea,summary,label,[role=button],[role=link],[role=menuitem],[role=checkbox],[role=radio],[role=switch],[role=tab],[role=option]";
+	const start = this.nodeType === 1 ? this : (this.parentElement ?? this.getRootNode().host ?? null);
+	for (let at = start; at; at = at.getRootNode().host) {
+		const found = at.closest(pressable);
+		if (found) return found.localName === "label" && found.control ? found.control : found;
+	}
+	return start;
+}`;
+
+const FOCUSED_ELEMENT = `(() => {
+	if (!document.hasFocus()) return null;
+	let at = document.activeElement;
+	for (;;) {
+		let inner = at?.shadowRoot?.activeElement;
+		try { inner ??= at?.contentDocument?.activeElement; } catch {}
+		if (!inner || inner.localName === "body") break;
+		at = inner;
+	}
+	return !at || at === document.body || at === document.documentElement ? null : at;
+})()`;
+
+const SUBMIT_ELEMENT = `function () {
+	return this.form?.querySelector("button:not([type=button]):not([type=reset]),input[type=submit],input[type=image]") ?? null;
+}`;
+
+const SHOWN_FRAMES = `JSON.stringify([...document.querySelectorAll("iframe")].flatMap((frame) => {
+	const box = frame.getBoundingClientRect();
+	return box.width >= 200 && box.height >= 100 && getComputedStyle(frame).visibility !== "hidden" ? [frame.src] : [];
+}))`;
+
+export const CHANGED_CONTROL =
+	"Nothing was pressed: something else is at that place now, or the control changed. Look at the page again.";
+
+async function apart(send: Send) {
+	const { frame } = ((await send("Page.getFrameTree")) as { frameTree: { frame: { id: string; url: string; urlFragment?: string } } }).frameTree;
+	const { executionContextId } = await send("Page.createIsolatedWorld", { frameId: frame.id, worldName: "kb-read" });
+	const { result } = await send("Runtime.evaluate", { contextId: executionContextId, expression: `JSON.stringify([document.title, ${SHOWN_FRAMES}])`, returnByValue: true });
+	const [title, shown] = JSON.parse(String(result?.value || '["","[]"]')) as [string, string];
+	const frames = (JSON.parse(shown) as string[]).map(hostOf).filter(Boolean);
+	return { contextId: executionContextId, info: { url: `${frame.url}${frame.urlFragment ?? ""}`, title, ...(frames.length ? { frames } : {}) } };
+}
+
+async function controlOf(send: Send, contextId: number, backendNodeId: number) {
+	const { object } = await send("DOM.resolveNode", { backendNodeId, executionContextId: contextId }).catch(() => send("DOM.resolveNode", { backendNodeId }));
+	const { result } = await send("Runtime.callFunctionOn", { objectId: object.objectId, functionDeclaration: PRESSED_ELEMENT });
+	return result.objectId ? describeControl(send, result.objectId) : undefined;
+}
+
+async function describeControl(send: Send, objectId: string) {
+	const { role, name, ref, text } = await describeElement(send, objectId);
+	const { result } = await send("Runtime.callFunctionOn", { objectId, functionDeclaration: 'function () { return this.localName === "iframe" ? this.src : ""; }', returnByValue: true });
+	const frame = hostOf(String(result?.value ?? ""));
+	return { ref, role, name, ...(text && text !== name ? { text } : {}), ...(frame ? { frame } : {}) };
+}
+
+async function nodeAt(send: Send, x: number, y: number, through = false): Promise<number> {
+	const { cssLayoutViewport: scrolled } = (await send("Page.getLayoutMetrics")) as { cssLayoutViewport: { pageX: number; pageY: number } };
+	const found = await send("DOM.getNodeForLocation", {
+		x: Math.round(x + scrolled.pageX),
+		y: Math.round(y + scrolled.pageY),
+		...(through ? { ignorePointerEventsNone: true } : {}),
+	});
+	return found.backendNodeId as number;
+}
+
+async function controlAt(send: Send, contextId: number, x: number, y: number) {
+	return controlOf(send, contextId, await nodeAt(send, x, y));
+}
+
+async function holdingFocus(send: Send, backendNodeId: number) {
+	const { object } = await send("DOM.resolveNode", { backendNodeId });
+	const { result } = await send("Runtime.callFunctionOn", { objectId: object.objectId, functionDeclaration: "function () { return this.getRootNode().activeElement === this; }", returnByValue: true });
+	return result.value === true ? describeElement(send, object.objectId!) : undefined;
+}
+
+async function withSubmit(send: Send, objectId: string) {
+	const control = await describeControl(send, objectId);
+	const { result } = await send("Runtime.callFunctionOn", { objectId, functionDeclaration: SUBMIT_ELEMENT });
+	if (!result.objectId) return control;
+	const { role, name, text } = await describeElement(send, result.objectId);
+	return { ...control, submits: { role, name, ...(text && text !== name ? { text } : {}) } };
+}
+
+export async function focusedControl(send: Send) {
+	const { contextId, info } = await apart(send);
+	const { result } = await send("Runtime.evaluate", { contextId, expression: FOCUSED_ELEMENT });
+	return { ...info, ...(result.objectId ? { element: await withSubmit(send, result.objectId) } : {}) };
+}
+
+export async function pressedControl(send: Send, screenX: number, screenY: number) {
+	await send("DOM.getDocument", { depth: 0 });
+	const { contextId, info } = await apart(send);
+	const spot = await pageSpot(send, screenX, screenY);
+	if (!spot) return { ...info, error: "That spot is not on the page." };
+	const element = await controlAt(send, contextId, spot.x, spot.y).catch(() => undefined);
+	return { ...info, ...(element ? { element } : {}) };
+}
+
+async function elementAt(send: Send, user: string, ref: string, keys: boolean) {
+	const { contextId, info } = await apart(send);
 	if (ref === "page") return info;
 	const backendNodeId = Number(ref);
 	if (!Number.isInteger(backendNodeId)) return { ...info, error: "Unknown ref; take a new browser_snapshot." };
 	if (await staleRef(send, user, backendNodeId)) return { ...(await snapshot(send, user)), error: STALE_REF };
-	const { object } = await send("DOM.resolveNode", { backendNodeId });
-	const { result } = await send("Runtime.callFunctionOn", { objectId: object.objectId, functionDeclaration: PRESSED_ELEMENT });
-	return { ...info, element: await describeElement(send, result.objectId!) };
+	try {
+		if (keys) {
+			const { object } = await send("DOM.resolveNode", { backendNodeId, executionContextId: contextId }).catch(() => send("DOM.resolveNode", { backendNodeId }));
+			return { ...info, element: await withSubmit(send, object.objectId!) };
+		}
+		const { x, y } = await center(send, backendNodeId);
+		const element = await controlAt(send, contextId, x, y);
+		return { ...info, ...(element ? { element } : {}) };
+	} catch (error) {
+		return { ...info, error: `The step could not start (${error instanceof Error ? error.message : String(error)}).` };
+	}
 }
 
-async function pointedAt(send: Send, screenX: number, screenY: number) {
-	const info = await payingInfo(send);
+async function pageSpot(send: Send, screenX: number, screenY: number): Promise<{ x: number; y: number } | undefined> {
 	const { result } = await send("Runtime.evaluate", {
 		expression: "JSON.stringify([screenX, screenY, outerWidth - innerWidth, outerHeight - innerHeight, devicePixelRatio, innerWidth, innerHeight])",
 		returnByValue: true,
@@ -239,16 +329,22 @@ async function pointedAt(send: Send, screenX: number, screenY: number) {
 	const side = frameX! / 2;
 	const x = screenX / ratio! - left! - side;
 	const y = screenY / ratio! - top! - frameY! + side;
-	if (x < 0 || y < 0 || x > width! || y > height!)
-		return { ...info, error: "That spot is not on the page in the bot's browser (it may be Chrome's own bar, or the desktop)." };
+	return x < 0 || y < 0 || x > width! || y > height! ? undefined : { x, y };
+}
+
+async function pointedAt(send: Send, screenX: number, screenY: number) {
+	const info = await pageInfo(send);
+	const spot = await pageSpot(send, screenX, screenY);
+	if (!spot) return { ...info, error: "That spot is not on the page in the bot's browser (it may be Chrome's own bar, or the desktop)." };
+	const { x, y } = spot;
 	await send("DOM.getDocument", { depth: 0 });
-	let found: { backendNodeId: number };
+	let backendNodeId: number;
 	try {
-		found = await send("DOM.getNodeForLocation", { x: Math.round(x), y: Math.round(y), ignorePointerEventsNone: true });
+		backendNodeId = await nodeAt(send, x, y, true);
 	} catch {
 		return { ...info, error: "Nothing on the page is there." };
 	}
-	const { object } = await send("DOM.resolveNode", { backendNodeId: found.backendNodeId });
+	const { object } = await send("DOM.resolveNode", { backendNodeId });
 	const { result: meant } = await send("Runtime.callFunctionOn", { objectId: object.objectId, functionDeclaration: MEANT_ELEMENT });
 	return { ...info, element: await describeElement(send, meant.objectId!) };
 }
@@ -490,7 +586,7 @@ export async function pageAction(send: Send, user: string, request: BrowserReque
 			return pageInfo(send);
 		}
 		case "snapshot":
-			return request.element === undefined ? snapshot(send, user, request) : elementAt(send, user, request.element);
+			return request.element === undefined ? snapshot(send, user, request) : elementAt(send, user, request.element, request.keys === true);
 		case "wait": {
 			const until = Date.now() + Math.min(Math.max(request.ms ?? 10_000, 0), WAIT_MAX_MS);
 			const check = request.text
@@ -648,6 +744,9 @@ export async function typeKeys(send: Send, text: string): Promise<void> {
 	}
 }
 
+const same = (now: { role: string; name: string } | undefined, expected: { role: string; name: string }) =>
+	now?.role === expected.role && now.name === expected.name;
+
 async function act(send: Send, user: string, request: Extract<BrowserRequest, { action: "act" }>, backendNodeId: number) {
 	let started = false;
 	const downloadsBefore = new Set(downloadedFiles(user));
@@ -667,6 +766,7 @@ async function act(send: Send, user: string, request: Extract<BrowserRequest, { 
 				await send("Input.insertText", { text: request.text ?? "" });
 			}
 			else {
+				if (request.expect && !same(await holdingFocus(send, backendNodeId), request.expect)) return { ...(await snapshot(send, user)), error: CHANGED_CONTROL };
 				const name = request.text ?? "Enter";
 				const key = KEYS[name] ?? { key: name, code: name, keyCode: 0, ...(name.length === 1 ? { text: name } : {}) };
 				await send("Input.dispatchKeyEvent", { type: "keyDown", key: key.key, code: key.code, windowsVirtualKeyCode: key.keyCode, ...(key.text ? { text: key.text } : {}) });
@@ -705,6 +805,12 @@ async function act(send: Send, user: string, request: Extract<BrowserRequest, { 
 		}
 		const { x, y } = await center(send, backendNodeId);
 		await send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+		const moved = async () => {
+			if (!request.expect) return false;
+			const { contextId } = await apart(send);
+			return !same(await controlAt(send, contextId, x, y), request.expect);
+		};
+		if (request.do !== "hover" && (await moved())) return { ...(await snapshot(send, user)), error: CHANGED_CONTROL };
 		if (request.do === "drag") {
 			const target = Number(request.to);
 			if (!Number.isInteger(target) || (await staleRef(send, user, target))) return { ...(await snapshot(send, user)), error: STALE_REF };
@@ -718,9 +824,11 @@ async function act(send: Send, user: string, request: Extract<BrowserRequest, { 
 			const button = request.do === "right_click" ? "right" : "left";
 			const times = request.do === "double_click" ? 2 : 1;
 			started = true;
-			for (let count = 1; count <= times; count++)
+			for (let count = 1; count <= times; count++) {
+				if (count > 1 && (await moved())) break;
 				for (const type of ["mousePressed", "mouseReleased"] as const)
 					await send("Input.dispatchMouseEvent", { type, x, y, button, clickCount: count });
+			}
 		}
 		await sleep(300);
 		const pointer = await onScreen(send, x, y);
@@ -776,6 +884,7 @@ export function watchDialogs(on: On, user: string): void {
 }
 
 export const dialogOpen = (user: string) => openDialogs.has(user);
+export const dialogOf = (user: string) => openDialogs.get(user);
 
 export async function pageRequest(send: Send, on: On, user: string, request: BrowserRequest) {
 	const auth = pendingAuths.get(user);

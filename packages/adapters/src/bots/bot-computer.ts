@@ -187,9 +187,15 @@ export async function botComputer(
 	let page: string | undefined;
 	let filled: { origin: string; code: boolean; at: number } | undefined;
 	const purchases = new PurchaseGuard({
-		read: async (element) => computerBrowser(computers, await name(), botId, { action: "snapshot", element }),
+		read: async (element, keys) =>
+			computerBrowser(computers, await name(), botId, { action: "snapshot", element, ...(keys ? { keys } : {}) }),
 		point: async (x, y) =>
-			computerBrowser(computers, await name(), botId, { action: "point", x: x / SCREEN.width, y: y / SCREEN.height }),
+			computerBrowser(computers, await name(), botId, {
+				action: "point",
+				x: x / SCREEN.width,
+				y: y / SCREEN.height,
+				press: true,
+			}),
 		confirmed: (scope, as) => database.account(accountId, (sql) => purchaseConfirmed(sql, botId, scope, as)),
 		spent: () =>
 			database.account(accountId, (sql) => setMeta(sql, accountId, botId, PURCHASE_SPENT_KEY, String(Date.now()))),
@@ -201,10 +207,11 @@ export async function botComputer(
 			(await database.account(accountId, (sql) => new NotesStore(sql, accountId, botId).forSite(url))).map((note) =>
 				note.name.startsWith("site-") ? note.body : `${note.description}: ${note.body}`,
 			),
-		browser: async (request) => {
+		browser: async (asked) => {
 			await hold();
-			const refused = await purchases.browser(request);
-			if (refused) return refused;
+			const guarded = await purchases.browser(asked);
+			if ("refused" in guarded) return guarded.refused;
+			const { request } = guarded;
 			if (request.action !== "location" && request.action !== "dialog" && request.action !== "fill")
 				await database.account(accountId, (sql) => markOutside(sql, accountId, botId, RUN_KEY, "web"));
 			const computer = await name();
@@ -218,7 +225,7 @@ export async function botComputer(
 				page = result.url;
 				await database.account(accountId, (sql) => setMeta(sql, accountId, botId, LAST_PAGE_KEY, result.url!));
 			}
-			await purchases.settle(result);
+			await purchases.saw(result);
 			const refusal = filled && loginRefusal(result, filled);
 			if (refusal) {
 				filled = undefined;

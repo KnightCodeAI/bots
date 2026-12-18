@@ -4,13 +4,16 @@ import { ensureSession, RUNUSER, run, type Session } from "./desktop.ts";
 import { startRecording, stopAllRecordings, stopRecording } from "./record.ts";
 import {
 	type BrowserRequest,
+	dialogOf,
 	dialogOpen,
 	downloadsDir,
+	focusedControl,
 	forgetPage,
 	NOT_ANSWERING,
 	type On,
 	pageRequest,
 	pendingAuths,
+	pressedControl,
 	type Send,
 	watchDialogs,
 } from "./page.ts";
@@ -313,7 +316,40 @@ const tabsOf = (all: readonly TargetInfo[], active: string) =>
 
 const hungAt = new Map<string, number>();
 
+async function onShownTabs(user: string, session: Session, look: (send: Send) => Promise<Record<string, unknown>>): Promise<Record<string, unknown>> {
+	const url = await browserUrl(session);
+	if (!url) return { error: "No browser is open." };
+	const looks = (await pageTargets(url)).map((info) => {
+		const dialog = info.targetId === activeTargets.get(user) ? dialogOf(user) : undefined;
+		const stuck = { url: info.url, title: info.title, error: NOT_ANSWERING, ...(dialog ? { dialog } : {}) };
+		return Promise.race([
+			Bun.sleep(ANSWER_MS).then(() => stuck),
+			devtools(pageUrl(session, info.targetId), async (send) => {
+				const { result } = await send("Runtime.evaluate", { expression: "document.visibilityState", returnByValue: true });
+				return result.value === "visible" ? look(send) : undefined;
+			}).catch(() => stuck),
+		]);
+	});
+	const [first, ...also] = (await Promise.all(looks)).filter((seen) => seen !== undefined);
+	return first ? { ...first, ...(also.length ? { also } : {}) } : { error: "No page is showing." };
+}
+
+async function screenSpot(user: string, session: Session, request: { x: number; y: number }) {
+	const geometry = await run([RUNUSER, "-u", user, "--", "xdotool", "getdisplaygeometry"], {
+		env: { DISPLAY: `:${session.display}`, XAUTHORITY: `/home/${user}/.Xauthority` },
+	});
+	const [width, height] = geometry.stdout.trim().split(/\s+/).map(Number);
+	return width && height ? { x: request.x * width, y: request.y * height } : undefined;
+}
+
 export async function browserAction(user: string, request: BrowserRequest): Promise<Record<string, unknown>> {
+	if (request.action === "snapshot" && request.element === "focus") return onShownTabs(user, await ensureSession(user), focusedControl);
+	if (request.action === "point" && request.press) {
+		const desktop = await ensureSession(user);
+		const spot = await screenSpot(user, desktop, request);
+		if (!spot) return { error: "The bot's screen size is not known." };
+		return onShownTabs(user, desktop, (send) => pressedControl(send, spot.x, spot.y));
+	}
 	const { session } = await ensureChrome(user);
 	const url = await browserUrl(session);
 	if (!url) throw new Error("The browser did not answer.");
@@ -338,13 +374,10 @@ export async function browserAction(user: string, request: BrowserRequest): Prom
 		return onPage(user, session, chosen, { action: "snapshot" }, `You are in tab [${tabId(chosen.targetId)}] now.`);
 	}
 	if (request.action === "point") {
-		const geometry = await run([RUNUSER, "-u", user, "--", "xdotool", "getdisplaygeometry"], {
-			env: { DISPLAY: `:${session.display}`, XAUTHORITY: `/home/${user}/.Xauthority` },
-		});
-		const [width, height] = geometry.stdout.trim().split(/\s+/).map(Number);
-		if (!width || !height) return { error: "The bot's screen size is not known." };
+		const spot = await screenSpot(user, session, request);
+		if (!spot) return { error: "The bot's screen size is not known." };
 		const { target } = await currentTab(user, session);
-		return onPage(user, session, target, { action: "point", x: request.x * width, y: request.y * height });
+		return onPage(user, session, target, { action: "point", ...spot });
 	}
 	if (request.action === "record") {
 		if (request.stop) return { recording: await stopRecording(user) };
@@ -382,7 +415,8 @@ async function onPage(user: string, session: Session, target: TargetInfo, reques
 			return { ...page, tabNote: after.note, ...(result.downloads ? { downloads: result.downloads } : {}) };
 		}
 	}
-	return note ? { ...result, tabNote: note } : result;
+	const where = request.action === "snapshot" && request.element !== undefined && result.dialog ? { url: target.url, title: target.title } : {};
+	return { ...where, ...result, ...(note ? { tabNote: note } : {}) };
 }
 
 async function reopen(user: string, session: Session, target: TargetInfo): Promise<Record<string, unknown>> {

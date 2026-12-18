@@ -8,11 +8,14 @@ import {
 	type Control,
 	finishes,
 	hostOfPage,
+	isCart,
 	isCheckout,
+	isField,
 	isLastStep,
 	isOrdered,
 	type Page,
 	purchaseScope,
+	saysOrdered,
 } from "./purchase-words.ts";
 
 export const PURCHASE_PASS_MS = 10 * 60_000;
@@ -21,17 +24,25 @@ export const PURCHASE_SPENT_KEY = "purchase_spent_at";
 
 const PRESSES = new Set(["click", "double_click", "check", "uncheck", "drag"]);
 const ACTIVATING_KEY = /^(?:\s*|enter|return|numpadenter|kp_enter|space(?:bar)?)$/i;
-const SUBMITTING_KEY = /^(?:[\r\n]*|enter|return|numpadenter|kp_enter)$/i;
-const SAME_SPOT = 10;
+const SPACE_KEY = /^(?: +|space(?:bar)?|kp_space)$/i;
+const HARMLESS_KEY =
+	/^(?:[a-z0-9]|ctrl|control|alt|shift|super|meta|(?:control|alt|shift|super|meta)_[lr]|tab|iso_left_tab|escape|up|down|left|right|home|end|page_?(?:up|down)|prior|next|backspace|delete|f\d{1,2})$/i;
 
 type Held = { taken: string; as: "purchase" | "unclear" };
+type Guarded<Request, Result> = { request: Request } | { refused: Result };
 
 export interface PurchaseGuardPorts {
-	read(ref: string): Promise<BrowserResult>;
+	read(ref: string, keys?: boolean): Promise<BrowserResult>;
 	point(x: number, y: number): Promise<BrowserResult>;
 	confirmed(scope: string, as: Held["as"]): Promise<boolean>;
 	spent(): Promise<void>;
 }
+
+const NO_SCRIPTS =
+	"Not done: scripts do not run on a checkout page. Read it with browser_snapshot and use its controls with browser_act.";
+const ONE_PRESS =
+	"Not done: Enter or Space goes in a request of its own here, because the keys before it can move to another control. Send the first keys, look at the screen, then press.";
+const OTHER_TAB = "Nothing was done: the browser is in another tab now. Look at the page before the next step.";
 
 const refusal = ({ taken }: Held) =>
 	`Not done: ${taken} looks like the last step of a purchase, which needs the owner's confirmation first. If it is, call confirm_purchase from this page with the site, what is being bought and the final total the page shows, shipping and tax included; once the owner confirms, take this step again within 10 minutes. If it is not a purchase, look for another control on the page that does the same. Never look for another way to finish a purchase.`;
@@ -39,13 +50,24 @@ const refusal = ({ taken }: Held) =>
 const clicking = (control: Control | undefined, page: Page): Held | undefined => {
 	const as = finishes(control, page);
 	if (!as) return undefined;
-	const where = isLastStep(control?.name ?? "") ? "" : " on a checkout page";
-	return { taken: control?.name ? `clicking "${control.name}"${where}` : "clicking a control on a checkout page", as };
+	const where = isLastStep(control?.name ?? "") || !isCheckout(page) ? "" : " on a checkout page";
+	return { taken: control?.name ? `clicking "${control.name}"${where}` : `clicking a control${where}`, as };
+};
+
+const pressing = (control: Control | undefined, page: Page, enter: boolean): Held | undefined => {
+	if (control && isField(control)) {
+		if (!enter) return undefined;
+		if (control.submits) return clicking(control.submits, page);
+	} else if (control) {
+		const held = clicking(control, page);
+		if (held || control.role === "button" || control.role === "link") return held;
+	}
+	return isCheckout(page) ? { taken: "pressing Enter or Space on a checkout page", as: "purchase" } : undefined;
 };
 
 export class PurchaseGuard {
 	private last: Page = {};
-	private asked: Held["as"] = "purchase";
+	private asked: { url: string | undefined; as: Held["as"] } | undefined;
 	private paying: Page | undefined;
 	private readonly ports: PurchaseGuardPorts;
 
@@ -53,79 +75,74 @@ export class PurchaseGuard {
 		this.ports = ports;
 	}
 
-	async browser(request: BrowserRequest): Promise<BrowserResult | undefined> {
-		if (request.action === "dialog") return request.accept ? this.dialog() : undefined;
-		if (request.action === "evaluate") {
-			const page = await this.look("page");
-			if (page.error) return page;
-			return this.hold(
-				isCheckout(page) ? { taken: "running a script on a checkout page", as: "purchase" } : undefined,
-				page,
-			);
+	async browser(request: BrowserRequest): Promise<Guarded<BrowserRequest, BrowserResult>> {
+		if (request.action === "dialog") {
+			const refused = request.accept ? await this.dialog() : undefined;
+			return refused ? { refused } : { request };
 		}
-		if (request.action !== "act") return undefined;
-		const key = request.do === "press" ? (request.text ?? "Enter") : undefined;
-		if (key === undefined ? !PRESSES.has(request.do) : !ACTIVATING_KEY.test(key)) return undefined;
-		const page = await this.look(request.ref);
-		if (page.error) return page;
-		const held = clicking(page.element, page);
-		if (held || key === undefined || !SUBMITTING_KEY.test(key) || !isCheckout(page)) return this.hold(held, page);
-		return this.hold({ taken: "pressing Enter on a checkout page", as: "purchase" }, page);
+		const script = request.action === "evaluate";
+		if (!script && request.action !== "act") return { request };
+		const key = !script && request.do === "press" ? (request.text ?? "Enter") : undefined;
+		if (!script && (key === undefined ? !PRESSES.has(request.do) : !ACTIVATING_KEY.test(key))) return { request };
+		const page = await this.look(script ? "page" : request.ref, key !== undefined);
+		if (page.error) return { refused: page };
+		if (page.tabNote) return { refused: { ...page, error: OTHER_TAB } };
+		if (script) return isCheckout(page) ? { refused: { error: NO_SCRIPTS } } : { request };
+		const { element } = page;
+		const held = key === undefined ? clicking(element, page) : pressing(element, page, !SPACE_KEY.test(key));
+		const refused = await this.hold(held, page);
+		if (refused) return { refused };
+		return { request: element ? { ...request, expect: { role: element.role, name: element.name } } : request };
 	}
 
 	async desktop(request: DesktopRequest): Promise<DesktopResult | undefined> {
 		const at = pressedSpot(request);
-		if (at) {
-			const page = await this.ports.point(at.x, at.y);
-			this.saw(page);
+		const keys = at ? undefined : keysPressed(request);
+		if (!at && !keys) return undefined;
+		const { also = [], ...first } = at ? await this.ports.point(at.x, at.y) : await this.ports.read("focus");
+		await this.saw(first);
+		if (keys?.moves && first.url) return { error: ONE_PRESS };
+		for (const page of [first, ...also]) {
+			if (keys?.twice && /^(?:button|link)$/.test(page.element?.role ?? "")) return { error: ONE_PRESS };
 			const here = page.url ? page : this.last;
 			const held = page.error
-				? isCheckout(here) || asksForMoney(page.dialog?.message ?? "")
-					? ({ taken: "a desktop click on a checkout page", as: "purchase" } as const)
-					: undefined
-				: clicking(page.element, here);
-			return this.hold(held, here);
+				? offPage(page, here)
+				: at
+					? clicking(page.element, here)
+					: pressing(page.element, here, keys!.enter);
+			const refused = await this.hold(held, here);
+			if (refused) return refused;
 		}
-		if (!sendsKey(request)) return undefined;
-		const page = await this.look("page");
-		const here = page.url ? page : this.last;
-		return this.hold(
-			isCheckout(here) ? { taken: "pressing Enter or Space on a checkout page", as: "purchase" } : undefined,
-			here,
-		);
+		return undefined;
 	}
 
 	async toConfirm(): Promise<{ host: string; scope: string; as: Held["as"] } | undefined> {
 		const page = await this.look("page");
 		const here = page.url ? page : this.last;
 		const host = hostOfPage(here);
-		return host ? { host, scope: purchaseScope(here), as: this.asked } : undefined;
+		const early = isCart(here) || !isCheckout(here) ? "unclear" : "purchase";
+		const as = this.asked?.url === here.url ? (this.asked?.as ?? early) : early;
+		return host ? { host, scope: purchaseScope(here), as } : undefined;
 	}
 
-	async settle(result: BrowserResult): Promise<void> {
+	async saw(result: BrowserResult): Promise<void> {
 		if (!result.url) return;
+		this.last = { url: result.url, title: result.title, frames: result.frames };
 		const before = this.paying;
-		this.saw(result);
 		if (!before) return;
 		const left =
 			result.url !== before.url &&
 			hostOfPage(before) === hostOfPage(result) &&
 			isCheckout(before) &&
 			!isCheckout(result);
-		if (!left && !isOrdered(result)) return;
+		if (!left && !isOrdered(result) && !saysOrdered(result.snapshot ?? "")) return;
 		this.paying = undefined;
 		await this.ports.spent();
 	}
 
-	private saw(page: Page): void {
-		if (!page.url) return;
-		if (page.url !== this.last.url) this.asked = "purchase";
-		this.last = { url: page.url, title: page.title, payment: page.payment };
-	}
-
-	private async look(ref: string): Promise<BrowserResult> {
-		const page = await this.ports.read(ref);
-		this.saw(page);
+	private async look(ref: string, keys = false): Promise<BrowserResult> {
+		const page = await this.ports.read(ref, keys);
+		await this.saw(page);
 		return page;
 	}
 
@@ -144,26 +161,43 @@ export class PurchaseGuard {
 	private async hold(held: Held | undefined, page: Page): Promise<{ error: string } | undefined> {
 		if (!held) return undefined;
 		if (await this.ports.confirmed(purchaseScope(page), held.as)) {
-			if (held.as === "purchase") this.paying = { url: page.url, title: page.title, payment: page.payment };
+			this.paying = { url: page.url, title: page.title, frames: page.frames };
 			return undefined;
 		}
-		this.asked = held.as;
+		this.asked = { url: page.url, as: held.as };
 		return { error: refusal(held) };
 	}
 }
 
-function pressedSpot(request: DesktopRequest): { x: number; y: number } | undefined {
-	if (request.action === "click" || request.action === "double_click") return request;
-	const start = request.action === "drag" ? request.points[0] : undefined;
-	const end = request.action === "drag" ? request.points.at(-1) : undefined;
-	if (!start || !end) return undefined;
-	return Math.hypot(end.x - start.x, end.y - start.y) < SAME_SPOT ? end : undefined;
+function offPage(page: BrowserResult, here: Page): Held | undefined {
+	if (asksForMoney(page.dialog?.message ?? "")) return { taken: `accepting "${page.dialog!.message}"`, as: "purchase" };
+	return isCheckout(here) ? { taken: "a desktop step on a checkout page", as: "unclear" } : undefined;
 }
 
-const sendsKey = (request: DesktopRequest) =>
-	request.action === "type"
-		? /[\r\n]/.test(request.text)
-		: request.action === "key" && request.keys.some((key) => ACTIVATING_KEY.test(key.split("+").at(-1) ?? ""));
+function pressedSpot(request: DesktopRequest): { x: number; y: number } | undefined {
+	if (request.action === "click" || request.action === "double_click") return request;
+	return request.action === "drag" ? request.points[0] : undefined;
+}
+
+function keysPressed(request: DesktopRequest): { enter: boolean; moves: boolean; twice: boolean } | undefined {
+	if (request.action === "type")
+		return /[ \r\n]/.test(request.text)
+			? {
+					enter: /[\r\n]/.test(request.text),
+					moves: /\t[^]*[ \r\n]/.test(request.text),
+					twice: /[ \r\n][^]*[ \r\n]/.test(request.text),
+				}
+			: undefined;
+	if (request.action !== "key") return undefined;
+	const presses = (combination: string) => combination.split("+").some((part) => !HARMLESS_KEY.test(part));
+	if (!request.keys.some(presses)) return undefined;
+	const parts = (request.keys[0] ?? "").split("+").filter((part) => !HARMLESS_KEY.test(part));
+	return {
+		enter: !parts.every((part) => SPACE_KEY.test(part)),
+		moves: request.keys.slice(1).some(presses),
+		twice: false,
+	};
+}
 
 export function controlIn(snapshot: string, ref: string): Control | undefined {
 	const lines = snapshot.split("\n");
