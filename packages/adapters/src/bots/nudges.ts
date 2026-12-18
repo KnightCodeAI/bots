@@ -1,4 +1,5 @@
 import type { JobAdder } from "../providers/jobs/graphile/index.ts";
+import { countedModels } from "./counted-models.ts";
 import type { BotRunner, RunningBot } from "../runs/runner.ts";
 import { type BotInput, queueInput, wakeBot } from "../runs/wake.ts";
 import { cardsChanged, markFromOthers } from "./actions.ts";
@@ -7,16 +8,7 @@ import { type PushKeys, notifyOwner } from "./inbox.ts";
 import { CALENDAR, MAIL, MINUTE, botProviders } from "./nudge-sources.ts";
 import { fenceOutsideResult } from "@heygofer/core/agent";
 import { reachedCap } from "@heygofer/core/billing";
-import {
-	type ModelsConfig,
-	SettingsStore,
-	accountModels,
-	botModel,
-	isArchived,
-	isPaused,
-	meta,
-	setMeta,
-} from "@heygofer/core/bots";
+import { type ModelsConfig, SettingsStore, botModel, isArchived, isPaused, meta, setMeta } from "@heygofer/core/bots";
 import type { ConnectorsConfig } from "@heygofer/core/connectors";
 import { Inbox } from "@heygofer/core/inbox";
 import {
@@ -40,7 +32,6 @@ import {
 	updatePreparationSettings,
 } from "@heygofer/core/nudges";
 import { addCard, patchCard, preparedTaskNote } from "@heygofer/core/threads";
-import { accountCredentials } from "@heygofer/core/vault";
 import { type Database, jobKeys } from "@heygofer/ports";
 import type { PreparedWork } from "@heygofer/protocol";
 import type { AssistantMessage } from "@knightcode/ai";
@@ -184,7 +175,7 @@ async function attention(
 ): Promise<boolean> {
 	const { database } = config;
 	const ref = await database.account(accountId, (sql) => botModel(sql, botId));
-	const models = accountModels(config.models, accountCredentials(database, config.kek, accountId));
+	const models = countedModels(config, accountId, botId);
 	const model = ref && models.getModel(ref.provider, ref.modelId);
 	if (!model) return true;
 	const user = JSON.stringify(input);

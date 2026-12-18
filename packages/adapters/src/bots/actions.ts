@@ -1,4 +1,5 @@
 import { fenceSafe } from "@heygofer/core/web";
+import { countedModels } from "./counted-models.ts";
 import type { Approval } from "@heygofer/protocol";
 import { OutcomeUnknown, type WriteAdapter } from "@heygofer/core/actions";
 import {
@@ -14,13 +15,12 @@ import {
 	RULES_ACTION,
 	updateApprovalSettings,
 } from "@heygofer/core/approvals";
-import { accountModels, botModel, meta, type ModelsConfig, noteOwnerRequest } from "@heygofer/core/bots";
+import { botModel, meta, type ModelsConfig, noteOwnerRequest } from "@heygofer/core/bots";
 import type { PostFiles } from "@heygofer/core/files";
 import { chatsWaitingAfterCard } from "@heygofer/core/channels";
 import { PURCHASE_ACTION, PURCHASE_PASS_MS } from "@heygofer/core/computers";
 import { addHostEntry, cardAnswerNote, hostEntries, type ViewExtras } from "@heygofer/core/threads";
 import type { ConnectorsConfig } from "@heygofer/core/connectors";
-import { accountCredentials } from "@heygofer/core/vault";
 import { appendAccountEvent, publish, topics } from "@heygofer/db";
 import { type Database, jobKeys, type Sql } from "@heygofer/ports";
 import type { JobAdder } from "../providers/jobs/graphile/index.ts";
@@ -175,9 +175,7 @@ export function gateContext(config: BotActionsConfig, accountId: string, botId: 
 		},
 		reviewer: async () => {
 			const model = await database.account(accountId, (sql) => botModel(sql, botId));
-			return (
-				model && { models: accountModels(config.models, accountCredentials(database, config.kek, accountId)), model }
-			);
+			return model && { models: countedModels(config, accountId, botId), model };
 		},
 		adapterFor: (tool) => adapterFor(config, accountId, botId, tool),
 		queueDelivery: (actionId) =>

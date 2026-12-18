@@ -1,4 +1,5 @@
 import { accountModelsWithLocal } from "../desktop/local-models.ts";
+import { counted, countUsage } from "./counted-models.ts";
 import type { DesktopRelay } from "../desktop/relay.ts";
 import type { BotHarnessOptions, BotRunner, RunningBot } from "../runs/runner.ts";
 import type { InputHooks } from "../runs/wake.ts";
@@ -28,7 +29,6 @@ import {
 } from "./routines.ts";
 import { reviewSkills } from "./skill-review.ts";
 import { isOutside, noteChecker } from "@heygofer/core/approvals";
-import { planCovered, recordUsage, usageByModel } from "@heygofer/core/billing";
 import {
 	type ModelsConfig,
 	botModel,
@@ -44,7 +44,7 @@ import type { ConnectorsConfig } from "@heygofer/core/connectors";
 import { refreshRoutineWidgets } from "@heygofer/core/pages";
 import { stepLines } from "@heygofer/core/skills";
 import { LiveView, type ViewExtras, addHostEntry } from "@heygofer/core/threads";
-import { accountCredentials, scrub, vaultDelete } from "@heygofer/core/vault";
+import { scrub, vaultDelete } from "@heygofer/core/vault";
 import type { WebAccess } from "@heygofer/core/web";
 import { type Fanout, appendAccountEvent, appendFrame, latestFrameVersion, publish, topics } from "@heygofer/db";
 import type { ObjectStorage } from "@heygofer/ports";
@@ -188,7 +188,7 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 				}),
 			);
 			return {
-				models: quickToAnswer(models, {
+				models: quickToAnswer(counted(models, { database, kek: config.kek }, accountId, botId), {
 					onSilent: async (model, waitedMs) => {
 						const next = await database.account(accountId, async (sql) => {
 							const tried = JSON.parse((await meta(sql, botId, "backup_tried")) || "[]") as string[];
@@ -349,31 +349,9 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 				})
 				.catch((error: unknown) => console.error(`bot ${botId}: end of work`, error));
 			const responses = entry?.responses.splice(0) ?? [];
-			const deltas = usageByModel(responses);
 			const steps = stepLines(responses);
 			const stopReason = (responses.at(-1) as { stopReason?: string } | undefined)?.stopReason;
-			if (deltas.length > 0)
-				await (async () => {
-					const plans = new Set(
-						(await accountCredentials(database, config.kek, accountId).list())
-							.filter((item) => item.type === "oauth")
-							.map((item) => item.providerId),
-					);
-					await database.account(accountId, async (sql) => {
-						const routine = JSON.parse((await meta(sql, botId, "routine_input")) || "null") as {
-							routineId?: string;
-						} | null;
-						await recordUsage(
-							sql,
-							accountId,
-							planCovered(deltas, plans).map((delta) => ({
-								...delta,
-								botId,
-								...(routine?.routineId ? { routineId: routine.routineId } : {}),
-							})),
-						);
-					});
-				})().catch((error: unknown) => console.error(`bot ${botId}: usage`, error));
+			await countUsage({ database, kek: config.kek }, accountId, botId, responses);
 			const channels = config.channels;
 			let goingOn = false;
 			let byRoutine = false;

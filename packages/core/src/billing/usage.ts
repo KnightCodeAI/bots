@@ -8,13 +8,24 @@ export interface UsageDelta {
 	input: number;
 	output: number;
 	cost: number;
+	helper?: boolean;
 }
 
 export async function recordUsage(sql: Sql, accountId: string, deltas: UsageDelta[], now = Date.now()): Promise<void> {
 	for (const delta of deltas)
 		await sql.query(
-			"INSERT INTO usage (account_id, bot_id, routine_id, model, input, output, cost, at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
-			[accountId, delta.botId, delta.routineId ?? null, delta.model, delta.input, delta.output, delta.cost, now],
+			"INSERT INTO usage (account_id, bot_id, routine_id, model, input, output, cost, at, helper) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+			[
+				accountId,
+				delta.botId,
+				delta.routineId ?? null,
+				delta.model,
+				delta.input,
+				delta.output,
+				delta.cost,
+				now,
+				delta.helper ?? false,
+			],
 		);
 }
 
@@ -27,7 +38,7 @@ export async function usageSummary(
 	const group = async (column: "bot_id" | "routine_id" | "model") =>
 		(
 			await sql.query<{ key: string; runs: string; input: string; output: string; cost: number }>(
-				`SELECT ${column} AS key, COUNT(*) AS runs, SUM(input) AS input, SUM(output) AS output, SUM(cost) AS cost FROM usage WHERE at >= $1 AND ${column} IS NOT NULL GROUP BY ${column} ORDER BY cost DESC`,
+				`SELECT ${column} AS key, COUNT(*) FILTER (WHERE NOT helper) AS runs, SUM(input) AS input, SUM(output) AS output, SUM(cost) AS cost FROM usage WHERE at >= $1 AND ${column} IS NOT NULL GROUP BY ${column} ORDER BY cost DESC`,
 				[since],
 			)
 		).rows.map((row) => ({
@@ -51,7 +62,7 @@ export async function usageRows(sql: Sql, from?: number, to?: number): Promise<U
 		cost: number;
 		day: string;
 	}>(
-		`SELECT bot_id, routine_id, model, COUNT(*) AS runs, SUM(input) AS input, SUM(output) AS output, SUM(cost) AS cost,
+		`SELECT bot_id, routine_id, model, COUNT(*) FILTER (WHERE NOT helper) AS runs, SUM(input) AS input, SUM(output) AS output, SUM(cost) AS cost,
 		        to_char(to_timestamp(at / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day
 		 FROM usage WHERE at >= $1 AND at <= $2 GROUP BY bot_id, routine_id, model, day ORDER BY day DESC`,
 		[from ?? 0, to ?? Number.MAX_SAFE_INTEGER],

@@ -1,4 +1,5 @@
-import { accountModels, botModel, isPaused, type ModelsConfig, SettingsStore } from "@heygofer/core/bots";
+import { botModel, isPaused, type ModelsConfig, SettingsStore } from "@heygofer/core/bots";
+import { countedModels } from "./counted-models.ts";
 import {
 	addressees,
 	GROUP_EVENT,
@@ -20,7 +21,6 @@ import { reachedCap } from "@heygofer/core/billing";
 import { modelHelper } from "@heygofer/core/memory";
 import { AccountState, readDoc } from "@heygofer/core/account";
 import { type Reactions, splitAttachments } from "@heygofer/core/threads";
-import { accountCredentials } from "@heygofer/core/vault";
 import { appendAccountEvent, LeaseHeldError, publish, topics, withLease } from "@heygofer/db";
 import type { ConversationView } from "@heygofer/protocol";
 import type { Database } from "@heygofer/ports";
@@ -185,10 +185,7 @@ async function pickAnswerer(
 			text: row.text,
 		}));
 		const { system, user } = routePrompt(route, recent, text);
-		const helper = modelHelper(
-			accountModels(config.models, accountCredentials(config.database, config.kek, accountId)),
-			model,
-		);
+		const helper = modelHelper(countedModels(config, accountId, leadId), model);
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		const answer = await Promise.race([
 			helper(system, user),
@@ -217,10 +214,7 @@ export async function groupTurn(
 		model: await botModel(sql, botId),
 	}));
 	if (!model) throw new Error("this bot's model is unavailable");
-	const helper = modelHelper(
-		accountModels(config.models, accountCredentials(config.database, config.kek, accountId)),
-		model,
-	);
+	const helper = modelHelper(countedModels(config, accountId, botId, false), model);
 	const system = [
 		`You are ${settings.name}${settings.purpose ? `, ${settings.purpose}` : ""}.`,
 		...(settings.instructions ? [settings.instructions] : []),

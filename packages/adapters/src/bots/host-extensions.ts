@@ -1,4 +1,5 @@
 import { desktopExec, desktopScreen } from "../desktop/desktop.ts";
+import { countedModels } from "./counted-models.ts";
 import { publicOnlyFetch } from "../network/public-fetch.ts";
 import { transcribeFile } from "../voice/transcribe.ts";
 import { NoVoiceKey } from "../voice/index.ts";
@@ -117,7 +118,7 @@ export function hostExtensions(ctx: HostContext) {
 			presets: async () => (connectors ? accountConnectors(connectors, config.kek, accountId).helperPresets() : []),
 			changed: () => cardsChanged(pool, botId),
 		});
-		const cloudModels = accountModels(config.models, accountCredentials(database, config.kek, accountId));
+		const cloudModels = countedModels({ database, models: config.models, kek: config.kek }, accountId, botId);
 		const images = await availableImageModels(cloudModels);
 		let ownTools: readonly ToolRegistration[] = [];
 		const helper = {

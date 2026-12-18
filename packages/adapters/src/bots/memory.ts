@@ -1,6 +1,7 @@
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
+import { countedModels } from "./counted-models.ts";
 import { readDoc } from "@heygofer/core/account";
-import { accountBotIds, accountModels, botModel, type ModelsConfig } from "@heygofer/core/bots";
+import { accountBotIds, botModel, type ModelsConfig } from "@heygofer/core/bots";
 import {
 	countRun,
 	dream,
@@ -20,7 +21,6 @@ import {
 } from "@heygofer/core/memory";
 import { meta, setMeta } from "@heygofer/core/bots";
 import { ROUTINE_RUN_ENTRY, withoutRoomNotes } from "@heygofer/core/threads";
-import { accountCredentials } from "@heygofer/core/vault";
 import type { Database } from "@heygofer/ports";
 import type { Note } from "@heygofer/protocol";
 import {
@@ -78,22 +78,18 @@ export function memoryAgent(
 
 export async function helperOf(config: BotMemoryConfig, accountId: string, botId: string): Promise<Helper | undefined> {
 	const model = await config.database.account(accountId, (sql) => botModel(sql, botId));
-	return model
-		? modelHelper(accountModels(config.models, accountCredentials(config.database, config.kek, accountId)), model)
-		: undefined;
+	return model ? modelHelper(countedModels(config, accountId, botId), model) : undefined;
 }
 
 export async function accountHelper(config: BotMemoryConfig, accountId: string): Promise<Helper | undefined> {
-	const model = await config.database.account(accountId, async (sql) => {
+	const found = await config.database.account(accountId, async (sql) => {
 		for (const botId of await accountBotIds(sql)) {
-			const found = await botModel(sql, botId);
-			if (found) return found;
+			const model = await botModel(sql, botId);
+			if (model) return { botId, model };
 		}
 		return undefined;
 	});
-	return model
-		? modelHelper(accountModels(config.models, accountCredentials(config.database, config.kek, accountId)), model)
-		: undefined;
+	return found ? modelHelper(countedModels(config, accountId, found.botId), found.model) : undefined;
 }
 
 export async function recallBeforeInput(

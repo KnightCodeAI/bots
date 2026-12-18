@@ -1,0 +1,93 @@
+import { importKek } from "@heygofer/core/vault";
+import { capStates, usageRows, usageSummary } from "@heygofer/core/billing";
+import { setMeta } from "@heygofer/core/bots";
+import { AccountState } from "@heygofer/core/account";
+import { scopedDatabase } from "@heygofer/db";
+import { createTestDatabase, type TestDatabase, testServerUrl } from "@heygofer/db/testing";
+import type { Database } from "@heygofer/ports";
+import type { MutableModels } from "@knightcode/ai";
+import pg from "pg";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { counted } from "../src/bots/counted-models.ts";
+
+const ACCOUNT = "acct-counted";
+const reply = (input: number, total: number) => ({
+	provider: "fake",
+	model: "fake-model",
+	usage: { input, output: 10, cost: { total } },
+});
+
+describe.skipIf(!testServerUrl)("model calls beside a run", () => {
+	let database: TestDatabase;
+	let pool: pg.Pool;
+	let db: Database;
+	let kek: CryptoKey;
+
+	beforeAll(async () => {
+		database = await createTestDatabase();
+		const owner = new pg.Client({ connectionString: database.ownerUrl });
+		await owner.connect();
+		await owner.query("INSERT INTO accounts (id, workspace_id, created_at) VALUES ($1, $1, 0)", [ACCOUNT]);
+		await owner.query("INSERT INTO bots (id, account_id, name, purpose, created_at) VALUES ('b1', $1, 'Bot', '', 0)", [
+			ACCOUNT,
+		]);
+		await owner.end();
+		pool = new pg.Pool({ connectionString: database.runtimeUrl, max: 4 });
+		db = scopedDatabase(pool);
+		kek = await importKek(Buffer.alloc(32, 7).toString("base64"));
+	}, 120_000);
+
+	afterAll(async () => {
+		await pool?.end();
+		await database?.drop();
+	});
+
+	it("cost and count toward the caps, but are no runs; a streamed reply is left to the run that made it", async () => {
+		const models = counted(
+			{
+				completeSimple: async () => reply(100, 0.25),
+				generateImages: async () => reply(20, 0.5),
+				streamSimple: () => "stream",
+				getModel: () => "model",
+			} as unknown as MutableModels,
+			{ database: db, kek },
+			ACCOUNT,
+			"b1",
+		);
+		const call = (name: "completeSimple" | "generateImages" | "streamSimple") =>
+			(models[name] as (...args: unknown[]) => unknown)({}, {});
+		expect(await call("completeSimple")).toEqual(reply(100, 0.25));
+		await db.account(ACCOUNT, (sql) =>
+			setMeta(sql, ACCOUNT, "b1", "routine_input", JSON.stringify({ routineId: "rt_1" })),
+		);
+		await call("generateImages");
+		expect(call("streamSimple")).toBe("stream");
+		expect((models.getModel as () => unknown)()).toBe("model");
+		const { summary, rows, caps } = await db.account(ACCOUNT, async (sql) => {
+			await new AccountState(sql, ACCOUNT).updateProfile({ usageCaps: { account: { dailyUsd: 1 } } } as never);
+			return {
+				summary: await usageSummary(sql),
+				rows: await usageRows(sql),
+				caps: await capStates(sql, ACCOUNT),
+			};
+		});
+		expect(summary.byBot).toEqual([{ key: "b1", runs: 0, input: 120, output: 20, cost: 0.75 }]);
+		expect(summary.byRoutine).toMatchObject([{ key: "rt_1", cost: 0.5 }]);
+		expect(rows.reduce((sum, row) => sum + row.costUsd, 0)).toBe(0.75);
+		expect(caps).toMatchObject([{ used: 0.75, percent: 75 }]);
+	});
+
+	it("still answers when the count cannot be saved", async () => {
+		const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
+		const broken = { account: async () => Promise.reject(new Error("no database")) } as unknown as Database;
+		const models = counted(
+			{ completeSimple: async () => reply(1, 1) } as unknown as MutableModels,
+			{ database: broken, kek },
+			ACCOUNT,
+			"b1",
+		);
+		expect(await (models.completeSimple as () => unknown)()).toEqual(reply(1, 1));
+		expect(quiet).toHaveBeenCalled();
+		quiet.mockRestore();
+	});
+});

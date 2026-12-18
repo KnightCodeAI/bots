@@ -1,7 +1,8 @@
 # 0094. A reached usage cap stops only new, unattended work; running work finishes and counts afterwards
 
 - Status: accepted
-- Code: `packages/core/src/billing/caps.ts` (`reachedCap`, `capStates`, `capNotice`)
+- Code: `packages/core/src/billing/caps.ts` (`reachedCap`, `capStates`, `capNotice`),
+  `packages/adapters/src/bots/counted-models.ts` (`counted`)
 
 ## Context
 
@@ -14,6 +15,12 @@ A cap is checked when work starts, not during a run. A reached cap stops work no
 messages from other bots, preparation checks, other people in chat apps. The owner's own messages still run unless
 the owner chose "caps stop everything". A run already going finishes, and its spend is counted when it ends.
 Periods are UTC days and months so the numbers match the usage page.
+
+Every model call made for a bot counts: its runs, its answers in a group chat, and the calls around them (reviewing an
+action, recalling and writing memory, choosing who answers, quick updates, shortening a long chat, making an image).
+The calls around a run are marked `helper`: their cost and tokens count, and they are not runs. They are counted by one
+wrapper around the account's models, so a new helper is counted without anyone remembering to. Trying out a provider's
+key is nobody's work and is not counted.
 
 ## Consequences
 
