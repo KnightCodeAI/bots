@@ -1,7 +1,7 @@
 {
 	"name": "@heygofer/desktop",
 	"productName": "HeyGofer",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"private": true,
 	"description": "The HeyGofer desktop app, its own app apart from the KnightCode desktop app: one window on HeyGofer, signed in through the browser, with the computer link and provider sign-ins in the main process",
 	"type": "module",

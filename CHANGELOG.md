@@ -6,6 +6,17 @@ What each release changed, for the people who run it. Releases are tagged `v<ver
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-18
+
+A security release. Upgrade now: run `heygofer/install.sh` again, or pull the new image and restart.
+
+### Security
+
+- The server image runs Node.js 26.15.1, which fixes CVE-2026-143945 (critical): malformed JSON sent to a server on
+  Node.js 26.15.0 or earlier, which 0.1.0 ships, could crash it or, under some conditions, run code on it. No sign-in is
+  needed, and upgrading is the only fix.
+- Fetches for connectors and sites refuse IPv6 addresses that lead to a private network, such as NAT64 and 6to4 ones.
+
 ### Added
 
 - The desktop app can use any HeyGofer server: Account > Change server..., checked before it switches.
@@ -22,12 +33,31 @@ What each release changed, for the people who run it. Releases are tagged `v<ver
   owner as its contact unless `VAPID_SUBJECT` is set.
 - `infra/slack-app.yml`, a Slack app manifest, and setup steps for every chat app, email and the GitHub App in
   `infra/README.md`.
+- Charts with Hindi and other Devanagari text are drawn as pictures in chat apps, where they were sent as plain text.
 
 ### Changed
 
 - `MAIL_DOMAIN` has no default. Left empty, bots have no email address, where they showed one on `bots.knightcode.dev`
-  that never reached your server. Upgrade note: a server that sends mail must set it; it stops at start if mail
-  credentials are set without it.
+  that never reached your server.
+- A new logo and app icon.
+
+### Fixed
+
+- A message from a chat app gets the backup model's answer, or a short note when no model could answer, instead of
+  silence.
+- The desktop app opens the browser to add a passkey, and to export an account that has one; neither worked in its own
+  window.
+- A bot's browser program that stops early reports the page steps that were still running, so the bot does not repeat
+  them.
+- Routine runs: a long job's answer joins the run that started it, "Its instruction" shows only the routine's own
+  words, and a deleted routine's runs no longer offer to open its conversation.
+
+### Self-host upgrade notes
+
+- A server that sends mail must set `MAIL_DOMAIN`: it stops at start if mail credentials are set without it.
+- An install pinned to a release sets `BOTS_IMAGE=ghcr.io/knightcodeai/bots:v0.1.1` in its `.env` before running
+  `install.sh` again. On Kubernetes, set `newTag: v0.1.1`.
+- The Railway template follows `latest`: redeploy `api`, then `worker`, to take this release.
 
 ## [0.1.0] - 2026-12-15
 
