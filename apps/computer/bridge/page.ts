@@ -446,7 +446,7 @@ export async function pageAction(send: Send, user: string, request: BrowserReque
 			for (let i = 0; i < 100; i++) {
 				if (navigated) {
 					const state = await send("Runtime.evaluate", { expression: "document.readyState", returnByValue: true }).catch(() => undefined);
-					if (state?.result?.value === "complete") break;
+					if (state?.result?.value === "interactive" || state?.result?.value === "complete") break;
 				}
 				await sleep(150);
 			}
@@ -561,7 +561,7 @@ export async function pageAction(send: Send, user: string, request: BrowserReque
 				await sleep(300);
 				for (let i = 0; i < 60; i++) {
 					const state = await send("Runtime.evaluate", { expression: "document.readyState", returnByValue: true }).catch(() => undefined);
-					if (state?.result?.value === "complete") break;
+					if (state?.result?.value === "interactive" || state?.result?.value === "complete") break;
 					await sleep(150);
 				}
 				return snapshot(send, user);
