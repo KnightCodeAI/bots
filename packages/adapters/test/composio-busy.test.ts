@@ -90,6 +90,17 @@ it.each([
 	],
 	["an error object with a code", { error: null, data: { error: { code: 503, message: "backend error" } } }, 503],
 	[
+		"an HTTP error beside another text",
+		{ error: "Error executing the tool", data: { http_error: "429 Client Error: Too Many Requests" } },
+		429,
+	],
+	[
+		"Google's 403 for a rate limit",
+		{ error: "403: rateLimitExceeded", data: { status_code: 403, message: "User Rate Limit Exceeded" } },
+		429,
+	],
+	["a status sent as text", { error: "failed", data: { status_code: "503" } }, 503],
+	[
 		"Slack's own word for it",
 		{ error: "Slack API error: ratelimited", data: { ok: false, error: "ratelimited" } },
 		429,
@@ -102,7 +113,9 @@ it.each([
 
 	const twice = client([refused(body), refused(body)]);
 	await expect(twice.composio.execute("GMAIL_FETCH_EMAILS", { ...call, read: true })).rejects.toThrow(
-		new RegExp(`^GMAIL_FETCH_EMAILS failed: the app is busy \\(it answered ${status}\\); this was tried twice`),
+		new RegExp(
+			`^GMAIL_FETCH_EMAILS: the app is busy \\(it answered ${status}\\); this was tried twice\\. GMAIL_FETCH_EMAILS failed: `,
+		),
 	);
 
 	const action = client([refused(body), Response.json(executed)]);
@@ -114,6 +127,9 @@ it("does not repeat a read the app refused for another reason, even when its tex
 	for (const body of [
 		{ error: "Message 429 was not found", data: { status_code: 404 } },
 		{ error: "missing_scope", data: { ok: false, error: "missing_scope" } },
+		{ error: "429 is not a valid issue number", data: { status_code: 404 } },
+		{ error: "403: forbidden", data: { status_code: 403, message: "The caller does not have permission" } },
+		{ error: "Quota exceeded for quota metric 'Queries' and limit 'Queries per day'", data: { status_code: 429 } },
 	]) {
 		const { composio, sent } = client([refused(body), Response.json(executed)]);
 		await expect(composio.execute("GMAIL_FETCH_EMAILS", { ...call, read: true })).rejects.toThrow();
