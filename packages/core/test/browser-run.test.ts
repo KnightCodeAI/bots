@@ -335,3 +335,63 @@ it("finds a ref by part of an element's name, in any case", () => {
 	expect(findRef(PAGE, "button")).toBeNull();
 	expect(findRef(PAGE, "")).toBeNull();
 });
+
+it("runs a function given to page.evaluate in the page, with its arguments", async () => {
+	const { calls, execute } = tools();
+	await execute(`
+		await page.evaluate(() => document.title);
+		await page.evaluate((selector, limit) => document.querySelectorAll(selector).length < limit, "a", 5);
+		await page.evaluate("location.href");
+	`);
+	expect(calls).toEqual([
+		'browser_page {"action":"evaluate","script":"(() => document.title)()"}',
+		'browser_page {"action":"evaluate","script":"((selector, limit) => document.querySelectorAll(selector).length < limit)(\\"a\\",5)"}',
+		'browser_page {"action":"evaluate","script":"location.href"}',
+	]);
+});
+
+it("keeps the page's own name matching and lets a program name its own page", async () => {
+	const { calls, execute } = tools();
+	const result = await execute(`
+		await page.double_click("11");
+		await page.evaluate((a, b) => b, undefined, 5);
+		const misspelled = await page.clicks("11").catch((error) => error.message);
+		{ const page = 1; }
+		return misspelled;
+	`);
+	expect(calls).toEqual([
+		'browser_act {"ref":"11","do":"double_click"}',
+		'browser_page {"action":"evaluate","script":"((a, b) => b)(undefined,5)"}',
+	]);
+	expect(result.output[0]!.text).toContain("page.click");
+});
+
+it("returns what a program returns, and runs one that declares its own page", async () => {
+	const { execute } = tools();
+	const result = await execute(`const page = 1;\nreturn page + 1;`);
+	expect(result.isError).toBeUndefined();
+	expect(result.output[0]!.text).toContain("2");
+});
+
+it("lists the page's calls as before and wraps evaluate in any spelling", async () => {
+	const { calls, execute } = tools();
+	const result = await execute(`
+		await page.EVALUATE(() => 1);
+		return { has: "click" in page, keys: Object.keys(page).includes("open") };
+	`);
+	expect(calls).toEqual(['browser_page {"action":"evaluate","script":"(() => 1)()"}']);
+	expect(result.output[0]!.text).toContain('"has": true');
+	expect(result.output[0]!.text).toContain('"keys": true');
+});
+
+it("lets a program catch an argument evaluate cannot send, and wraps evaluate spelled with punctuation", async () => {
+	const { calls, execute } = tools();
+	const result = await execute(`
+		const loop = {}; loop.self = loop;
+		const caught = await page.evaluate((value) => value, loop).catch(() => "caught");
+		await page.evaluate_(() => 2);
+		return caught;
+	`);
+	expect(result.output[0]!.text).toContain("caught");
+	expect(calls).toEqual(['browser_page {"action":"evaluate","script":"(() => 2)()"}']);
+});

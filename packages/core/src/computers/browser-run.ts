@@ -7,7 +7,9 @@ export const BROWSER_RUN_MS = 120_000;
 const BROWSER_RUN_SETTLE_MS = 5_000;
 const RUN_OUTPUT_CHARS = 12_000;
 
-export const BROWSER_RUN_DESCRIPTION = `Run a short JavaScript program that drives your browser in one call: a known sequence (search, open a result, read it) or a loop (page through results, collect rows). The code is the body of an async function with a page object; there is no network, files or timers. Each page call returns the page as text, as the tool would: await page.open(url), page.view(), page.read({offset?, selector?}), page.click(ref), page.doubleClick(ref), page.type(ref, text), page.press(ref, key), page.select(ref, value), page.check(ref), page.uncheck(ref), page.hover(ref), page.drag(ref, toRef), page.scroll("down"|"up"), page.fill(ref, vaultItem, field), page.wait({text?, url?, ms?}), page.evaluate(expression), page.back(), page.tabs(), page.switchTab(id), page.newTab(url). await page.find(name) gives the ref of the element in the latest view whose name contains name (or null). A failed step throws; steps before it stay done. Log with console.log; return a value to get only it, or nothing to get the final page. At most ${BROWSER_RUN_STEPS} page calls and ${BROWSER_RUN_MS / 1000} s.`;
+const EVALUATE_FUNCTIONS = `const page = new Proxy({}, { get: (_target, name) => String(name).toLowerCase().replace(/[^a-z0-9]/g, "") === "evaluate" ? async (expression, ...args) => globalThis.page.evaluate(typeof expression === "function" ? "(" + String(expression) + ")(" + args.map((arg) => JSON.stringify(arg) ?? "undefined").join(",") + ")" : expression) : globalThis.page[name], has: (_target, name) => name in globalThis.page, ownKeys: () => Reflect.ownKeys(globalThis.page), getOwnPropertyDescriptor: (_target, name) => { const found = Object.getOwnPropertyDescriptor(globalThis.page, name); return found && { ...found, configurable: true }; } }); return (async () => {`;
+
+export const BROWSER_RUN_DESCRIPTION = `Run a short JavaScript program that drives your browser in one call: a known sequence (search, open a result, read it) or a loop (page through results, collect rows). The code is the body of an async function with a page object; there is no network, files or timers. Each page call returns the page as text, as the tool would: await page.open(url), page.view(), page.read({offset?, selector?}), page.click(ref), page.doubleClick(ref), page.type(ref, text), page.press(ref, key), page.select(ref, value), page.check(ref), page.uncheck(ref), page.hover(ref), page.drag(ref, toRef), page.scroll("down"|"up"), page.fill(ref, vaultItem, field), page.wait({text?, url?, ms?}), page.evaluate(expression or function, ...args; the function runs in the page, so pass values as args), page.back(), page.tabs(), page.switchTab(id), page.newTab(url). await page.find(name) gives the ref of the element in the latest view whose name contains name (or null). A failed step throws; steps before it stay done. Log with console.log; return a value to get only it, or nothing to get the final page. At most ${BROWSER_RUN_STEPS} page calls and ${BROWSER_RUN_MS / 1000} s.`;
 
 export interface PageFunction {
 	name: string;
@@ -185,7 +187,7 @@ export function browserRunTool(
 			];
 			const box = sandbox(globals);
 			try {
-				const result = await box.execute(script, { signal: stop.signal, timeoutMs });
+				const result = await box.execute(`${EVALUATE_FUNCTIONS}${script}\n})();`, { signal: stop.signal, timeoutMs });
 				programEnded = true;
 				const pending = [...inFlight];
 				if (pending.length > 0) await settleInFlight(pending, settleMs);
