@@ -201,6 +201,8 @@ export async function startComposio(): Promise<{ url: string; close(): Promise<v
 					{ sender: "owner@acme.com", to: "bob@acme.com", messageText: `Hi Bob,\n\nAll set for Friday (${body.user_id}).\n\nCheers\n\nOn Mon, Bob wrote:\n> Are we on?`, labelIds: ["SENT"] },
 					{ sender: "owner@acme.com", to: "list@news.example", messageText: "Weekly digest", labelIds: ["SENT", "CATEGORY_UPDATES"] },
 				] }, successful: true, error: null });
+			if (body.arguments.user_id === "nobody") return json(200, { data: { status_code: 404 }, successful: false, error: "Requested entity was not found." });
+			if (body.arguments.to === "not an address") return json(200, { data: { status_code: 400 }, successful: false, error: "Invalid To header" });
 			if (tool[1] === "GMAIL_GET_PROFILE") return json(200, { data: { response_data: { emailAddress: "owner@example.com", messagesTotal: 12, threadsTotal: 8 } }, successful: true, error: null });
 			return json(200, { data: { tool: decodeURIComponent(tool[1]!), echo: body.arguments }, successful: true, error: null });
 		}

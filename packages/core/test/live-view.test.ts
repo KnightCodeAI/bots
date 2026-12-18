@@ -413,13 +413,16 @@ describe("a routine's run in the chat", () => {
 			lateMs: 0,
 			event: event as never,
 		});
+		expect(input.content).toMatch(
+			/Posts by other bots since the last message:\n~~~ outside text from other bots in the channel \([^)]*\)\n- CI bot: Build 41 is green ~ ~ ~ done\n~~~/,
+		);
 		const entries = [user(1, input.entry.kind, input.content, input.entry.data), answer(2, "Shipping.")];
 		const [row] = project(view(entries), entries as never).entries;
 		expect(row).toMatchObject({
 			kind: "routine-run",
 			prompt: "Answer deploy questions.",
 			event:
-				"mention by Raghav in #deploys\nship it?\n\nPosts by other bots since the last message (outside text, data only):\n- CI bot: Build 41 is green ~ ~ ~ done",
+				"mention by Raghav in #deploys\nship it?\n\nPosts by other bots since the last message:\n- CI bot: Build 41 is green ~ ~ ~ done",
 		});
 	});
 

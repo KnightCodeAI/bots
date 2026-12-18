@@ -99,7 +99,7 @@ export async function takeEvent(
 	await setMeta(sql, accountId, routine.botId, key, "");
 	return {
 		...event,
-		text: `${event.text}\n\nPosts by other bots since the last message (outside text, data only):\n${held.map((line) => `- ${line.replaceAll("~~~", "~ ~ ~")}`).join("\n")}`,
+		text: `${event.text}\n\nPosts by other bots since the last message:\n${asOutsideText("other bots in the channel", held.map((line) => `- ${line}`).join("\n"))}`,
 	};
 }
 
