@@ -135,6 +135,17 @@ it("shortens the old messages again once the cache has gone cold", () => {
 	expect(size(cold[79]!)).toBeGreaterThan(900);
 });
 
+it("sets the cut again when compaction removed the message it was on", () => {
+	const shortenOld = oldMessageShortener();
+	const messages = Array.from({ length: 80 }, (_, i) => result(i));
+	shortenOld(1 as ConversationId, messages.slice(0, 40), 0);
+	const summary: Message = { role: "user", content: "Summary of the earlier work.", timestamp: 39_500 };
+	const compacted = [summary, ...messages.slice(40)];
+	const sent = shortenOld(1 as ConversationId, compacted, 10_000);
+	expect(size(sent[5]!)).toBeLessThan(600);
+	expect(sent).toEqual(oldMessageShortener()(1 as ConversationId, compacted, 10_000));
+});
+
 it("keeps each conversation's cut to that conversation", () => {
 	const shortenOld = oldMessageShortener();
 	const long = Array.from({ length: 80 }, (_, i) => result(i));
