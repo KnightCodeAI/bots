@@ -14,7 +14,6 @@ export type ReplyChunk = { seq: number; data: string } | { seq: number; end: tru
 export const CHUNK_BYTES = 6_000;
 export const LEASE_CHECK_MS = 1_000;
 const TAKE_WITHIN_MS = 60_000;
-export const LONGEST_ASK_MS = 60 * 60_000;
 
 export interface DesktopRelay {
 	ask(accountId: string, request: DesktopRequest, options?: { timeoutMs?: number }): AsyncIterable<string>;
@@ -57,13 +56,14 @@ export function createDesktopRelay(pool: pg.Pool, fanout: Fanout): DesktopRelay 
 				const asked = Date.now();
 				const deadline = asked + (options.timeoutMs ?? 5 * 60_000);
 				let next = 0;
-				let taken = false;
+				let dropped = false;
 				let lastChecked = Date.now();
 				while (true) {
 					queue.sort((a, b) => a.seq - b.seq);
 					while (queue[0]?.seq === next) {
 						const chunk = queue.shift()!;
 						next++;
+						dropped = false;
 						lastChecked = Date.now();
 						if ("error" in chunk) throw new DesktopGone(chunk.error);
 						if ("end" in chunk) return;
@@ -71,19 +71,25 @@ export function createDesktopRelay(pool: pg.Pool, fanout: Fanout): DesktopRelay 
 					}
 					if (Date.now() > deadline) throw new DesktopGone("Your computer did not answer in time.");
 					if (Date.now() - lastChecked > LEASE_CHECK_MS) {
-						const alive = await inAccount(pool, accountId, (db) =>
-							db.query("SELECT 1 FROM leases WHERE key = $1 AND expires_at > clock_timestamp()", [
-								topics.desktop(accountId),
-							]),
+						const {
+							rows: [seen],
+						} = await inAccount(pool, accountId, (db) =>
+							db.query<{ served: boolean | null; state: string | null }>(
+								`SELECT r.taken_fence = l.fence AS served, r.state FROM leases l
+								 LEFT JOIN desktop_requests r ON r.id = $2
+								 WHERE l.key = $1 AND l.expires_at > clock_timestamp()`,
+								[topics.desktop(accountId), id],
+							),
 						);
-						if (!alive.rowCount)
+						const waiting = seen?.state === "queued";
+						if (!seen || (!waiting && !seen.served && dropped))
 							throw new DesktopGone("Your computer stopped answering. The request was not sent again.");
-						if (!taken && next === 0 && Date.now() - asked > TAKE_WITHIN_MS) {
-							const waiting = await inAccount(pool, accountId, (db) =>
+						dropped = !waiting && !seen.served;
+						if (waiting && Date.now() - asked > TAKE_WITHIN_MS) {
+							const untaken = await inAccount(pool, accountId, (db) =>
 								db.query("DELETE FROM desktop_requests WHERE id = $1 AND state = 'queued'", [id]),
 							);
-							if (waiting.rowCount) throw new DesktopGone("Your computer did not answer in time.");
-							taken = true;
+							if (untaken.rowCount) throw new DesktopGone("Your computer did not answer in time.");
 						}
 						lastChecked = Date.now();
 					}
@@ -103,8 +109,9 @@ export function createDesktopRelay(pool: pg.Pool, fanout: Fanout): DesktopRelay 
 			let stopped = false;
 			let taking = inAccount(pool, accountId, (db) =>
 				db.query(
-					"DELETE FROM desktop_requests WHERE account_id = $1 AND created_at < now() - $2 * interval '1 millisecond'",
-					[accountId, LONGEST_ASK_MS],
+					`DELETE FROM desktop_requests WHERE account_id = $1 AND CASE WHEN state = 'queued'
+					 THEN created_at < now() - $2 * interval '1 millisecond' ELSE taken_fence IS DISTINCT FROM $3 END`,
+					[accountId, TAKE_WITHIN_MS, lease.fence],
 				),
 			).then(
 				() => undefined,

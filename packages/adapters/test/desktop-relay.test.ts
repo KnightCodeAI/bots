@@ -145,7 +145,7 @@ describe.skipIf(!testServerUrl)("desktop relay", () => {
 		const request = (command: string) => JSON.stringify({ kind: "exec", botId: "b1", session: "s1", command });
 		for (const [id, state, age] of [
 			["late-stale", "queued", "2 minutes"],
-			["late-old", "taken", "2 hours"],
+			["late-old", "taken", "5 minutes"],
 			["late-fresh", "queued", "0 minutes"],
 		])
 			await owner.query(
@@ -160,10 +160,48 @@ describe.skipIf(!testServerUrl)("desktop relay", () => {
 				if (asked.kind === "exec") ran.push(asked.command);
 				yield "done";
 			});
-			await expect.poll(() => kept(account), { timeout: 5_000 }).toEqual(["late-stale"]);
+			await expect.poll(() => kept(account), { timeout: 5_000 }).toEqual([]);
 			stop();
 		});
 		expect(ran).toEqual(["late-fresh"]);
+	}, 30_000);
+
+	it("fails a request whose holder died even when another took over at once", async () => {
+		const account = "acct-takeover";
+		const holder = await process();
+		const runner = await process();
+		let started!: () => void;
+		const midRequest = new Promise<void>((resolve) => (started = resolve));
+		const first = withLease(holder.pool, `desktop:${account}`, { ttlMs: 5_000 }, async (lease) => {
+			const stop = holder.relay.hold(account, lease, async function* () {
+				started();
+				yield "partial ";
+				await new Promise(() => undefined);
+			});
+			await midRequest;
+			stop();
+		});
+		await expect
+			.poll(
+				async () => (await runner.pool.query("SELECT 1 FROM leases WHERE key = $1", [`desktop:${account}`])).rowCount,
+			)
+			.toBe(1);
+		const asking = collect(
+			runner.relay.ask(account, { kind: "exec", botId: "b1", session: "s1", command: "make" }, { timeoutMs: 20_000 }),
+		);
+		const failed = expect(asking).rejects.toThrow("not sent again");
+		await first;
+		const replacement = await process();
+		let replayed = 0;
+		await withLease(replacement.pool, `desktop:${account}`, { ttlMs: 5_000 }, async (lease) => {
+			const stop = replacement.relay.hold(account, lease, async function* () {
+				replayed++;
+				yield "x";
+			});
+			await failed;
+			stop();
+		});
+		expect(replayed).toBe(0);
 	}, 30_000);
 
 	it("fails a request at once as offline when it comes just after the desktop's socket closed", async () => {

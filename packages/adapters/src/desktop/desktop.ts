@@ -9,7 +9,7 @@ import {
 } from "@heygofer/core/desktop";
 import { inAccount, topics } from "@heygofer/db";
 import type pg from "pg";
-import { DesktopGone, type DesktopRelay, type DesktopRequest, LONGEST_ASK_MS } from "./relay.ts";
+import { DesktopGone, type DesktopRelay, type DesktopRequest } from "./relay.ts";
 
 export async function desktopOnline(pool: pg.Pool, accountId: string): Promise<boolean> {
 	const held = await inAccount(pool, accountId, (db) =>
@@ -56,7 +56,7 @@ export async function desktopFetch(
 			url.protocol === "https:"
 				? { kind: "tunnel", target: `${url.hostname}:${url.port || 443}`, request, tls: true }
 				: { kind: "tunnel", target: `${url.hostname}:${url.port || 80}`, request },
-			{ timeoutMs: LONGEST_ASK_MS },
+			{ timeoutMs: 60 * 60_000 },
 		)
 		[Symbol.asyncIterator]();
 	let controller!: ReadableStreamDefaultController<Uint8Array>;
