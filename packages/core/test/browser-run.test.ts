@@ -372,3 +372,14 @@ it("returns what a program returns, and runs one that declares its own page", as
 	expect(result.isError).toBeUndefined();
 	expect(result.output[0]!.text).toContain("2");
 });
+
+it("lists the page's calls as before and wraps evaluate in any spelling", async () => {
+	const { calls, execute } = tools();
+	const result = await execute(`
+		await page.EVALUATE(() => 1);
+		return { has: "click" in page, keys: Object.keys(page).includes("open") };
+	`);
+	expect(calls).toEqual(['browser_page {"action":"evaluate","script":"(() => 1)()"}']);
+	expect(result.output[0]!.text).toContain('"has": true');
+	expect(result.output[0]!.text).toContain('"keys": true');
+});
