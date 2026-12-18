@@ -659,6 +659,7 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		const asked = (await routed()).at(-1)!;
 		expect(asked.user).toMatch(/last talking with Atlas, 10 minutes ago/);
 		expect(asked.system).toContain(`id: ${second.id}`);
+		expect(asked.user).toContain("The owner's new message:\nbook me a table for two");
 		await expect.poll(async () => (await telegramSent(8801)).map((m) => m.text), { timeout: 20_000 }).toContainEqual(expect.stringMatching(/Atlas:.*Atlas here/));
 		await harness.database.query("UPDATE channel_links SET last_routed_at = 1 WHERE channel = 'telegram' AND external_chat = '8801'");
 		await postTelegramUpdate(front, 8801, "something vague");
@@ -687,6 +688,10 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		await expect.poll(() => userMessages("Groupb"), { timeout: 20_000 }).toContainEqual(expect.stringContaining("what's on my calendar?"));
 		expect((await userMessages("Groupa")).join(" ")).not.toContain("lunch anyone?");
 		expect((await userMessages("Groupb")).join(" ")).not.toContain("lunch anyone?");
+		await scriptRoute("who can look at this?", "Groupa");
+		await postTelegramUpdate(front, -8803, "@kc_test_bot who can look at this?", undefined, { type: "group", from: 9003, entities: [{ type: "mention", offset: 0, length: 12 }] });
+		await expect.poll(() => userMessages("Groupa"), { timeout: 20_000 }).toContainEqual(expect.stringContaining("who can look at this?"));
+		expect((await routed()).at(-1)!.user).toContain("The new message, from someone else:\n~~~\n");
 	}, 60_000);
 
 	it("links the owner's Slack DMs for every bot, each answer posted under its bot's name", async () => {
@@ -712,6 +717,7 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		expect(mail[0]).toMatchObject({ from: `Writer <${address}>`, to: "kim@example.com", text: "Writer here" });
 		expect(mail[0]!.replyTo).toBe(`${handle}+writer@bots.knightcode.dev`);
 		const sentId = mail[0]!.headers!["Message-ID"]!;
+		expect((await routed()).at(-1)!.user).toContain("The new message, from someone else:\n~~~\nSubject: Newsletter");
 		const asks = (await routed()).length;
 		await postMail(front, { from: "kim@example.com", to: address, raw: rawMail({ subject: "Re: Newsletter", messageId: "<k2@example.com>", references: `<k1@example.com> ${sentId}`, body: "Looks good, ship it" }) });
 		await expect.poll(async () => (await userMessages("Writer")).find((text) => text.includes("Looks good, ship it")), { timeout: 20_000 }).toBeDefined();

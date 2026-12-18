@@ -55,7 +55,7 @@ export const ROUTINE_NOTE = "(This routine ";
 const TEXTING_NOTE_START = "(The owner wrote this in a chat app.";
 export const TEXTING_NOTE = `${TEXTING_NOTE_START} Answer like a text message: a few short sentences, no headings or tables, and offer more instead of writing it all out. Something long they asked for, such as a draft or a plan, may be longer.)`;
 const withoutFenced = (text: string) =>
-	text.replace(/^~~~ outside text[^\n]*\n[\s\S]*?\n~~~$/gm, (block) => " ".repeat(block.length));
+	text.replace(/^~~~ outside text[^\n]*\n(?:(?!~~~)[^\n]*\n)*~~~$/gm, (block) => " ".repeat(block.length));
 export const withoutRoomNotes = (text: string) => {
 	const ours = withoutFenced(text);
 	const at = [`\n\n${LISTEN_NOTE_START}`, `\n\n${ROOM_RULES_NOTE}`, `\n\n${ROUTINE_NOTE}`, `\n\n${TEXTING_NOTE_START}`]

@@ -20,8 +20,8 @@ unsure.
   says why.
 - `ask: false` skips the router and lands on the main bot: mail from a stranger must not spend the owner's money.
 - A message someone else sent (a mail, another person in a room) is given to the router as fenced data, and the prompt
-  says so: the writer must not pick which bot, and so which apps, their text reaches. The owner's own message is given
-  as the owner's, since they may say who it is for.
+  says so: the writer must not talk the router into a bot, and so into its apps. Naming a bot with "@" still works for
+  them, as above. The owner's own message is given as the owner's, since they may say who it is for.
 - The model call is injected (`RouteJudge`) so tests drive the decision without a network.
 
 ## Consequences
