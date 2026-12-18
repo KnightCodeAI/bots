@@ -60,6 +60,7 @@ export async function telegramMessages(routing: ChannelRouting, messages: Inboun
 			if (!(await namedInRoom(database, stored, message))) continue;
 			const link = await routeChat(database, routing.judge, stored, message.text);
 			if (!link) {
+				if (message.fromBot) continue;
 				await routing.telegramNotice(message.externalChat, "Make a bot in HeyGofer first.");
 				continue;
 			}

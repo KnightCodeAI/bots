@@ -13,11 +13,11 @@ run.
 
 ## Decision
 
-`channelToBot`, the one way in for every chat app, counts the messages taken from other bots per bot and chat. A message
-from a person that reaches the bot sets the count back to zero, and a message delivered twice counts once. After 10 in a
-row the bot stops answering bots in that chat and says so once in its own chat with the owner, not in the room, where
-the other bot could answer it. It starts again when a person writes to it there, or when no bot has written to it there
-for an hour.
+`channelToBot`, the one way a message in a chat app reaches a bot as chat, counts the messages taken from other bots per
+bot and chat. A message from a person that reaches the bot sets the count back to zero, and a message delivered twice in
+a row counts once. After 10 in a row the bot stops answering bots in that chat and says so once in its own chat with the
+owner, not in the room, where the other bot could answer it. It starts again when a person writes to it there, or when
+no bot has written to it there for an hour.
 
 The hour counts from the last message of a bot, answered or not. A loop needs both sides, so once ours is silent the
 other goes quiet too and the count may start again; a bot that keeps writing anyway keeps the count running.
@@ -32,6 +32,7 @@ Two bots can still hand work to each other, for up to ten messages. What does no
 count: a person's message that does not address it in a room set to mentions, a command such as /status, or anything
 sent while the bot is paused or capped. In a room not pinned to one bot the count is each bot's own, so a room with
 three of the owner's bots can take thirty. People whose messages a chat app marks as a bot's (a Slack workflow, a bridge
-that posts through a webhook) are limited too. An alert bot that mentions ours more than ten times with less than an
-hour between alerts goes unanswered after the tenth until a person writes or it pauses; the owner sees the line that
-says so.
+that posts through a webhook) are limited too. Routines started by a Slack message are not chat and are not limited. In
+a room not pinned to one bot, choosing the bot comes before the count, so a message left unanswered can still cost a
+small routing call. An alert bot that mentions ours more than ten times with less than an hour between alerts goes
+unanswered after the tenth until a person writes or it pauses; the owner sees the line that says so.

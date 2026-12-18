@@ -65,6 +65,7 @@ export async function chatAppMessages(
 			if (message.group && !(await namedInRoom(database, stored, message))) continue;
 			const link = await routeChat(database, routing.judge, stored, message.text);
 			if (!link) {
+				if (message.fromBot) continue;
 				await routing
 					.notice(message.channel, message.externalChat, "Make a bot in HeyGofer first.")
 					.catch((error: unknown) => console.error(`${message.channel}: notice`, error));
