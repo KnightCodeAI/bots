@@ -24,13 +24,13 @@ export { CHECK_WAIT_MS, clearsByItself, waitOutCheck } from "./security-check.ts
 export { blockedAdvice, otherRoutesHint } from "./site-routes.ts";
 export {
 	confirmPurchaseTool,
-	isLastStep,
-	PageNames,
+	controlIn,
 	PURCHASE_ACTION,
 	PURCHASE_PASS_MS,
+	PURCHASE_SPENT_KEY,
 	purchaseConfirmed,
-	purchaseRefusal,
-	purchaseStep,
+	PurchaseGuard,
+	type PurchaseGuardPorts,
 } from "./purchase-guard.ts";
 export {
 	BROWSER_RUN_STEPS,

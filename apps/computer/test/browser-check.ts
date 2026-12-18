@@ -16,6 +16,9 @@ type Result = {
 	challenge?: string;
 	signIn?: "password" | "code";
 	uncertain?: boolean;
+	frames?: string[];
+	also?: Result[];
+	element?: { ref: string; role: string; name: string; submits?: { role: string; name: string; text?: string } };
 	recording?: { active: boolean; startedAt?: number; path?: string; seconds?: number; bytes?: number; note?: string; data?: string };
 };
 
@@ -199,6 +202,83 @@ await saved.arrayBuffer();
 await browser({ action: "navigate", url: `${SITE}/` });
 const cookie = await browser({ action: "evaluate", script: "document.cookie" });
 check("a session cookie lasts through the save", cookie.value?.includes("sid=kept"), cookie);
+
+await browser({ action: "navigate", url: `${SITE}/buy` });
+page = await browser({ action: "snapshot" });
+const pay = await browser({ action: "snapshot", element: ref(page.snapshot, "button", "Place order") });
+check("names one control", pay.element?.role === "button" && pay.element.name === "Place order" && pay.url === `${SITE}/buy` && !pay.snapshot, pay);
+const inside = await browser({ action: "snapshot", element: ref(page.snapshot, "heading", "Place order") });
+check("names the button around what is inside it", inside.element?.role === "button" && inside.element.name === "Place order", inside);
+const submit = await browser({ action: "snapshot", element: ref(page.snapshot, "button", "Subscribe") });
+check("names a submit field", submit.element?.role === "button" && submit.element.name === "Subscribe", submit);
+const bare = /\[(\d+)\] button$/m.exec(page.snapshot ?? "")?.[1];
+check("says when a button has no name", bare && (await browser({ action: "snapshot", element: bare })).element?.name === "", bare);
+check("says a payment form shows", pay.frames?.includes("js.stripe.com"), pay);
+await browser({ action: "evaluate", script: "document.getElementById('pay').querySelector('h2').textContent = 'Pay now'" });
+const renamed = await browser({ action: "snapshot", element: pay.element!.ref });
+check("names it as it is now", renamed.element?.name === "Pay now", renamed);
+const afterLook = await browser({ action: "act", ref: pay.element!.ref, do: "click" });
+check("looking does not hide what changed since the last view", afterLook.snapshot?.includes("Pay now"), afterLook.snapshot);
+const old = pay.element!.ref;
+await browser({ action: "navigate", url: `${SITE}/` });
+await browser({ action: "snapshot" });
+check("refuses a control from an older page", (await browser({ action: "snapshot", element: old })).error?.includes("older version"));
+check("says where it is without a control", (await browser({ action: "snapshot", element: "page" })).url === `${SITE}/`);
+
+const titleNow = async () => (await browser({ action: "evaluate", script: "document.title" })).value ?? "";
+const desktop = async (request: Record<string, unknown>) => {
+	const response = await fetch(`${base}/desktop?user=${user}`, {
+		method: "POST",
+		headers: { "x-bridge-token": token!, "content-type": "application/json" },
+		body: JSON.stringify(request),
+	});
+	if (!response.ok) throw new Error(`desktop: HTTP ${response.status}`);
+	await Bun.sleep(700);
+};
+await browser({ action: "navigate", url: `${SITE}/covered` });
+page = await browser({ action: "snapshot" });
+const edit = ref(page.snapshot, "button", "Edit address");
+const plain = await browser({ action: "snapshot", element: edit });
+check("names a button far down the page", plain.element?.name === "Edit address", plain);
+const field = ref(page.snapshot, "textbox", "Quantity");
+const typedIn = await browser({ action: "snapshot", element: field, keys: true });
+check("says which button Enter in a field presses", typedIn.element?.role === "textbox" && typedIn.element.submits?.text === "Order it", typedIn);
+const entered = await browser({ action: "act", ref: field, do: "press", text: "Enter", expect: { role: "textbox", name: "Quantity" } });
+check("presses Enter where it was told", !entered.error && (await titleNow()).includes("sent"), entered);
+await browser({ action: "evaluate", script: "document.getElementById('bar').style.display = 'block'" });
+const covered = await browser({ action: "snapshot", element: edit });
+check("names what covers a button, since that takes the click", covered.element?.name === "Place order", covered);
+const missed = await browser({ action: "act", ref: edit, do: "click", expect: { role: "button", name: "Edit address" } });
+check("does not click through to another control", missed.error?.startsWith("Nothing was pressed") && !(await titleNow()).includes("placed"), missed);
+await browser({ action: "evaluate", script: "document.getElementById('bar').style.display = 'none'" });
+const scrolledTo = (await browser({ action: "evaluate", script: "scrollY" })).value;
+check("the page is scrolled for these checks", Number(scrolledTo) > 1000, scrolledTo);
+const swapped = await browser({ action: "act", ref: ref(page.snapshot, "button", "Next"), do: "click", expect: { role: "button", name: "Next" } });
+check("does not click a control that changed its words", swapped.error?.startsWith("Nothing was pressed") && !(await titleNow()).includes("swapped"), swapped);
+const pressed = await browser({ action: "act", ref: edit, do: "click", expect: { role: "button", name: "Edit address" } });
+check("clicks the control it was told", !pressed.error && (await titleNow()).includes("edited"), pressed);
+
+await browser({ action: "evaluate", script: "JSON.stringify = () => '[\"https://elsewhere.example/\",\"Elsewhere\"]'; document.querySelector('button').focus()" });
+const trusted = await browser({ action: "snapshot", element: edit });
+check("a page cannot lie about its address", trusted.url === `${SITE}/covered` && trusted.title === "edited", trusted);
+
+await browser({ action: "navigate", url: `${SITE}/buy`, newTab: true });
+await browser({ action: "evaluate", script: "document.getElementById('pay').focus()" });
+const focused = await browser({ action: "snapshot", element: "focus" });
+check("names the control that has the focus", focused.element?.name === "Place order" && focused.url === `${SITE}/buy`, focused);
+await desktop({ action: "key", keys: ["ctrl+l"] });
+const bar = await browser({ action: "snapshot", element: "focus" });
+check("names no control when the address bar has the focus", !bar.element && bar.url === `${SITE}/buy`, bar);
+await desktop({ action: "key", keys: ["Escape", "Escape"] });
+await browser({ action: "evaluate", script: "document.getElementById('pay').style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh'" });
+const onTab = await browser({ action: "point", x: 0.5, y: 0.6, press: true });
+check("names what a desktop click lands on", onTab.element?.name === "Place order" && onTab.url === `${SITE}/buy` && !onTab.also, onTab);
+await desktop({ action: "key", keys: ["ctrl+Tab"] });
+const shown = await browser({ action: "point", x: 0.5, y: 0.6, press: true });
+check("reads the tab that shows, not the bot's own", Boolean(shown.url) && shown.url !== `${SITE}/buy` && shown.element?.name !== "Place order", shown);
+await desktop({ action: "key", keys: ["ctrl+shift+Tab"] });
+const backOn = await browser({ action: "snapshot", element: "focus" });
+check("follows the tab back", backOn.url === `${SITE}/buy`, backOn);
 
 if (failed) {
 	console.log(`${failed} BROWSER CHECKS FAILED`);

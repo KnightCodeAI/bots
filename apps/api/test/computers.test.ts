@@ -692,6 +692,7 @@ describe.skipIf(!testServerUrl)("computers", () => {
 				await clickDone;
 				return { url: "https://news.example/clicked", title: "Clicked" };
 			}
+			if (request.action === "snapshot" && request.element !== undefined) return { url: "https://news.example/", title: "News" };
 			if (request.action === "snapshot") {
 				await clicking;
 				await inAccount(made.accountId, (sql) => markFromOthers(sql, made.accountId, made.bot.id, "email"));
