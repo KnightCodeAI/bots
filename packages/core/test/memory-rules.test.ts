@@ -81,6 +81,48 @@ it("moves the cut once the messages after it hold more than 200,000 characters",
 	expect(longest).toBe(30);
 });
 
+it("keeps the cut still in a run that returns screenshots, counting only text toward the 200,000 characters", () => {
+	const shortenOld = oldMessageShortener();
+	const shot = (i: number): Message => ({
+		role: "toolResult",
+		toolCallId: `c${i}`,
+		toolName: "show_screen",
+		isError: false,
+		timestamp: i * 1_000,
+		content: [
+			{ type: "text", text: "x".repeat(1_000) },
+			{ type: "image", data: "A".repeat(300_000), mimeType: "image/png" },
+		],
+	});
+	const messages: Message[] = [];
+	let previous: readonly Message[] = [];
+	const changed: number[] = [];
+	for (let i = 0; i < 100; i++) {
+		messages.push(i % 10 === 0 ? shot(i) : result(i));
+		const sent = shortenOld(1 as ConversationId, messages, i * 10_000);
+		if (JSON.stringify(sent.slice(0, previous.length)) !== JSON.stringify(previous)) changed.push(i);
+		previous = sent;
+	}
+	expect(changed).toEqual([]);
+});
+
+it("finds the cut again when two messages share a role and a time", () => {
+	const shortenOld = oldMessageShortener();
+	const said = (text: string): Message => ({ role: "user", content: text, timestamp: 5_000 });
+	const messages: Message[] = [
+		...Array.from({ length: 30 }, (_, i) => result(i)),
+		said("y".repeat(5_000)),
+		said("z".repeat(5_000)),
+		...Array.from({ length: 29 }, (_, i) => result(100 + i)),
+	];
+	const first = shortenOld(1 as ConversationId, messages, 0);
+	expect((first[30]!.content as string).length).toBeLessThan(1_100);
+	expect((first[31]!.content as string).length).toBe(5_000);
+	messages.push(result(200));
+	const next = shortenOld(1 as ConversationId, messages, 10_000);
+	expect(next.slice(0, first.length)).toEqual(first);
+});
+
 it("shortens the old messages again once the cache has gone cold", () => {
 	const shortenOld = oldMessageShortener();
 	const messages = Array.from({ length: 80 }, (_, i) => result(i));

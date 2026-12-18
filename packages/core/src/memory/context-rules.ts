@@ -40,27 +40,42 @@ function shortenBefore(messages: readonly Message[], cut: number): readonly Mess
 	return changed ? out : messages;
 }
 
-const characters = (messages: readonly Message[]) =>
-	messages.reduce(
-		(total, message) =>
-			total + (typeof message.content === "string" ? message.content.length : JSON.stringify(message.content).length),
-		0,
-	);
+const textLength = (message: Message) =>
+	typeof message.content === "string"
+		? message.content.length
+		: (message.content as { type: string; text?: string }[]).reduce(
+				(total, block) => total + (block.type === "text" && typeof block.text === "string" ? block.text.length : 0),
+				0,
+			);
 
 const messageKey = (message: Message) =>
 	`${message.role}:${message.timestamp}:${message.role === "toolResult" ? message.toolCallId : ""}`;
 
+function keyAt(messages: readonly Message[], index: number): { key: string; nth: number } {
+	const key = messageKey(messages[index]!);
+	let nth = 0;
+	for (let i = 0; i < index; i++) if (messageKey(messages[i]!) === key) nth++;
+	return { key, nth };
+}
+
+function indexOf(messages: readonly Message[], cut: { key: string; nth: number }): number {
+	let seen = 0;
+	for (let i = 0; i < messages.length; i++) if (messageKey(messages[i]!) === cut.key && seen++ === cut.nth) return i;
+	return -1;
+}
+
 export function oldMessageShortener(keep = KEEP_RECENT, warmMs = CACHE_WARM_MS) {
-	const cuts = new Map<ConversationId, { key: string; usedAt: number }>();
+	const cuts = new Map<ConversationId, { key: string; nth: number; usedAt: number }>();
 	return (conversationId: ConversationId, messages: readonly Message[], now: number): readonly Message[] => {
 		for (const [id, cut] of cuts) if (now - cut.usedAt >= warmMs) cuts.delete(id);
 		const kept = cuts.get(conversationId);
-		const found = kept ? messages.findIndex((message) => messageKey(message) === kept.key) : -1;
+		const found = kept ? indexOf(messages, kept) : -1;
 		const fits =
-			found >= 0 && messages.length - found <= FULL_MESSAGES && characters(messages.slice(found)) <= FULL_CHARACTERS;
+			found >= 0 &&
+			messages.length - found <= FULL_MESSAGES &&
+			messages.slice(found).reduce((total, message) => total + textLength(message), 0) <= FULL_CHARACTERS;
 		const cut = fits ? found : Math.max(0, messages.length - keep);
-		const first = messages[cut];
-		if (first) cuts.set(conversationId, { key: messageKey(first), usedAt: now });
+		if (cut < messages.length) cuts.set(conversationId, { ...keyAt(messages, cut), usedAt: now });
 		return shortenBefore(messages, cut);
 	};
 }
