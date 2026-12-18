@@ -24,12 +24,23 @@ export async function startTelegram(): Promise<{ url: string; close(): Promise<v
 	const voices: { chat_id: string; name: string; mime: string; body: string }[] = [];
 	const reactions: { chat_id: string | number; message_id: number; reaction: { type: string; emoji: string }[] }[] = [];
 	let nextId = 1000;
+	const refusals: number[] = [];
 	const files = new Map<string, Buffer>();
 	const transcriptions: { auth: string | undefined; bytes: number }[] = [];
 	const server = createServer(async (request, response) => {
 		const json = (status: number, body: unknown) => response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
 		const url = new URL(request.url ?? "/", "http://telegram");
 		if (request.method === "GET" && url.pathname === "/test/sent") return json(200, sent);
+		if (request.method === "POST" && url.pathname === "/test/refuse") {
+			refusals.push(...(JSON.parse(await read(request)) as number[]));
+			return json(200, { ok: true });
+		}
+		if (url.pathname === `/bot${TELEGRAM_TEST_TOKEN}/sendMessage` && refusals.length) {
+			await read(request);
+			response.setHeader("retry-after", "0");
+			const status = refusals.shift()!;
+			return json(status, { ok: status === 200 });
+		}
 		if (request.method === "GET" && url.pathname === "/test/transcriptions") return json(200, transcriptions);
 		if (request.method === "POST" && url.pathname === "/test/file") {
 			const { id, base64 } = JSON.parse(await read(request)) as { id: string; base64: string };

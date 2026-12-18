@@ -23,6 +23,7 @@ export interface AddJobOptions {
 	runAt?: Date;
 	queue?: string;
 	keepRunAt?: boolean;
+	maxAttempts?: number;
 }
 
 export interface JobAdder {
@@ -100,6 +101,7 @@ async function addJob<N extends JobName>(
 			: {}),
 		...(options.runAt ? { runAt: options.runAt } : {}),
 		...(options.queue ? { queueName: options.queue } : {}),
+		...(options.maxAttempts ? { maxAttempts: options.maxAttempts } : {}),
 	});
 }
 export { jobQueueTemplateVariant, migrateJobQueue } from "./migrate.ts";

@@ -7,6 +7,7 @@ import type {
 	SlackChoice,
 } from "@heygofer/core/channels";
 import { bareEmoji, speakerLine, splitMarkdown, toSlackMrkdwn } from "@heygofer/core/channels";
+import { refused } from "../../../channels/refused.ts";
 
 export interface SlackConfig {
 	clientId?: string;
@@ -99,7 +100,7 @@ export function slack(config: SlackConfig) {
 				}),
 			});
 			return {
-				status: response.status,
+				response,
 				body: (await response.json().catch(() => ({}))) as { ok?: boolean; error?: string; ts?: string },
 			};
 		};
@@ -113,9 +114,8 @@ export function slack(config: SlackConfig) {
 		]);
 		if (choices.length && !carried) posts.push(["Tap an answer.", choiceBlocks("Tap an answer.", choices)]);
 		for (const [text, blocks] of posts) {
-			const { status, body } = await post(text, blocks);
-			if (!body.ok)
-				return { ok: false, error: `Slack: ${body.error ?? status}`, retryable: status >= 500 || status === 429 };
+			const { response, body } = await post(text, blocks);
+			if (!body.ok) return refused("Slack", response, ts !== undefined, body.error ? ` (${body.error})` : "");
 			ts ??= body.ts;
 		}
 		for (const image of message.images ?? [])

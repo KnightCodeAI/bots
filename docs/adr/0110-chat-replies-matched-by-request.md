@@ -18,6 +18,14 @@ at once.
 - Voice notes a bot posted are sent to a chat only when the note is tied to that chat's request (`entry.answers`), not
   because they were posted after it arrived.
 
+- A reply is marked done before it is sent, so a crash cannot send it twice. When the app answers 429 and nothing of
+  the reply was posted, a `chat-reply` job sends it again after the wait the app asks for (ten minutes at most, five
+  sends in all). Failing to read what the answer needs, before anything is sent, is put off the same way, half a minute
+  at a time. The job has one attempt: the queue's own retry after a crash could post the answer again. Any other
+  failure may have posted it, so it is final: the bot's chat gets a line saying the answer, or the rest of it, did not
+  get through, and why. Waiting inside the sender was tried and dropped: webhooks, the bot's next answers and a
+  shutdown all wait on a send. Progress lines and notices are never sent again; late, they mislead.
+
 ## Consequences
 
 Picking voice notes by time would send one chat's note to another chat; a random request id would answer a

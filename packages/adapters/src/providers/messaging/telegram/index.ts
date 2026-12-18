@@ -10,6 +10,7 @@ import {
 	splitMarkdown,
 	toTelegramHtml,
 } from "@heygofer/core/channels";
+import { refused } from "../../../channels/refused.ts";
 
 export interface TelegramConfig {
 	token: string;
@@ -150,12 +151,7 @@ export function telegram(config: TelegramConfig) {
 					});
 				let response = await sendPiece(true);
 				if (response.status === 400) response = await sendPiece(false);
-				if (!response.ok)
-					return {
-						ok: false,
-						error: `Telegram answered ${response.status}`,
-						retryable: response.status >= 500 || response.status === 429,
-					};
+				if (!response.ok) return refused("Telegram", response, index > 0);
 				first ??= String(((await response.json()) as { result?: { message_id?: number } }).result?.message_id ?? "");
 			}
 			for (const image of message.images ?? []) {

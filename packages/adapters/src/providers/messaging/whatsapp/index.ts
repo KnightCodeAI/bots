@@ -9,6 +9,7 @@ import {
 	splitMarkdown,
 	toStarMarks,
 } from "@heygofer/core/channels";
+import { refused } from "../../../channels/refused.ts";
 
 export interface WhatsAppConfig {
 	accessToken: string;
@@ -103,14 +104,13 @@ export function whatsapp(config: WhatsAppConfig) {
 				if (!response.ok) {
 					const error = ((await response.json().catch(() => ({}))) as { error?: { code?: number; message?: string } })
 						.error;
-					return {
-						ok: false,
-						error:
-							error?.code === 131047
-								? "WhatsApp only lets the bot answer within 24 hours of your last message"
-								: `WhatsApp answered ${response.status}${error?.message ? `: ${error.message}` : ""}`,
-						retryable: response.status >= 500 || response.status === 429,
-					};
+					if (error?.code === 131047)
+						return {
+							ok: false,
+							error: "WhatsApp only lets the bot answer within 24 hours of your last message",
+							retryable: false,
+						};
+					return refused("WhatsApp", response, index > 0, error?.message ? `: ${error.message}` : "");
 				}
 				first ??= ((await response.json()) as { messages?: { id?: string }[] }).messages?.[0]?.id;
 			}

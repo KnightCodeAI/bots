@@ -5,13 +5,16 @@ import {
 	checkStuck,
 	type BotComputersConfig,
 	type BotNudgesConfig,
+	cardsChanged,
 	computerAlarm,
 	DELIVERY_BACKUP_MS,
 	fireDue,
 	flushPushes,
 	gateContext,
+	type OutgoingReply,
 	rearmBot,
 	runNudges,
+	sendReply,
 } from "@heygofer/adapters";
 import type { JobHandlers } from "@heygofer/adapters/providers/jobs/graphile";
 import { getAction, isApproved } from "@heygofer/core/actions";
@@ -61,6 +64,14 @@ export function jobHandlers(
 			if (state === "pending" || (state === "unknown" && kind !== undefined && kind !== "neither"))
 				await actions.jobs.add("action-delivery", { botId, accountId, actionId }, { jobKey: jobKeys.actionDelivery(botId, actionId), runAt: new Date(Date.now() + DELIVERY_BACKUP_MS) });
 			record.ran("action-delivery");
+		},
+		"chat-reply": async ({ botId, accountId, reply }) => {
+			if (!actions?.channels) throw new Error("chat-reply needs the chat apps");
+			if (await sendReply(actions.database, actions.channels, actions.jobs, { accountId, botId }, reply as unknown as OutgoingReply)) {
+				await cardsChanged(actions.pool, botId).catch((error: unknown) => console.error(`bot ${botId}: cards`, error));
+				await runner.wake(botId, accountId, async () => undefined).catch((error: unknown) => console.error(`bot ${botId}: wake`, error));
+			}
+			record.ran("chat-reply");
 		},
 		"plugin-index": async () => {
 			if (!actions) throw new Error("plugin-index needs the database");

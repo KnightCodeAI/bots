@@ -10,6 +10,7 @@ import {
 } from "@heygofer/core/channels";
 import type { Database } from "@heygofer/ports";
 import { bearerToken, cachedToken, verifyJwt } from "../../../channels/jwt.ts";
+import { refused } from "../../../channels/refused.ts";
 
 export interface TeamsConfig {
 	appId: string;
@@ -108,12 +109,7 @@ export function teams(config: TeamsConfig, database: Database) {
 						textFormat: "markdown",
 						...(index === 0 && message.replyTo ? { replyToId: message.replyTo } : {}),
 					});
-					if (!response.ok)
-						return {
-							ok: false,
-							error: `Teams answered ${response.status}`,
-							retryable: response.status >= 500 || response.status === 429,
-						};
+					if (!response.ok) return refused("Teams", response, index > 0);
 					first ??= ((await response.json().catch(() => ({}))) as { id?: string }).id;
 				}
 				for (const image of message.images ?? [])
@@ -135,7 +131,12 @@ export function teams(config: TeamsConfig, database: Database) {
 				if (missed && !message.text.trim() && !message.images?.length)
 					return { ok: false, error: "the voice note did not get through", retryable: true };
 			} catch (error) {
-				return { ok: false, error: error instanceof Error ? error.message : String(error), retryable: true };
+				return {
+					ok: false,
+					error: error instanceof Error ? error.message : String(error),
+					retryable: true,
+					posted: "maybe",
+				};
 			}
 			return { ok: true, ...(first ? { messageId: first } : {}) };
 		},

@@ -10,6 +10,7 @@ import {
 } from "@heygofer/core/channels";
 import type { Database } from "@heygofer/ports";
 import WebSocket from "ws";
+import { refused } from "../../../channels/refused.ts";
 
 export interface DiscordConfig {
 	token: string;
@@ -96,12 +97,7 @@ export function discord(config: DiscordConfig, database: Database) {
 						? { message_reference: { message_id: message.replyTo, fail_if_not_exists: false } }
 						: {}),
 				});
-				if (!response.ok)
-					return {
-						ok: false,
-						error: `Discord answered ${response.status}`,
-						retryable: response.status >= 500 || response.status === 429,
-					};
+				if (!response.ok) return refused("Discord", response, index > 0);
 				first ??= ((await response.json()) as { id?: string }).id;
 			}
 			for (const image of message.images ?? []) {

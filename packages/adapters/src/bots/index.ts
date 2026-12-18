@@ -25,6 +25,8 @@ export {
 	channelInputAdmitted,
 	channelToBot,
 	deliverReplies,
+	type OutgoingReply,
+	sendReply,
 	emailWriteAdapter,
 	tellWaitingChats,
 } from "./channels.ts";

@@ -1,12 +1,14 @@
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import type { WriteAdapter } from "@heygofer/core/actions";
 import { apiTaskStarted } from "@heygofer/core/api";
+import { isDeleted } from "@heygofer/core/auth";
 import {
 	approvalReply,
 	BOT_TURNS_MAX,
 	botTurn,
 	type ChannelCommand,
 	channelCommand,
+	type ChannelDelivery,
 	type ChannelLink,
 	type ChannelSenders,
 	COMMANDS_HELP,
@@ -45,6 +47,7 @@ import { NotesStore, OpenWork } from "@heygofer/core/memory";
 import { usageRows } from "@heygofer/core/billing";
 import type { Database } from "@heygofer/ports";
 import type pg from "pg";
+import type { JobAdder } from "../providers/jobs/graphile/index.ts";
 import type { BotRunner, RunningBot } from "../runs/runner.ts";
 import { type BotInput, RECALL_TEXT_MAX, wakeBot, wakeRun } from "../runs/wake.ts";
 import { replyWithCharts } from "../channels/charts.ts";
@@ -279,12 +282,18 @@ export async function channelInputAdmitted(
 	});
 }
 
-export async function deliverReplies(database: Database, config: BotChannelsConfig, bot: RunningBot): Promise<void> {
+export async function deliverReplies(
+	database: Database,
+	config: BotChannelsConfig,
+	jobs: Pick<JobAdder, "add">,
+	bot: RunningBot,
+): Promise<boolean> {
 	const { accountId, botId, harness } = bot;
 	const pending = await database.account(accountId, (sql) => pendingReplies(sql, botId));
-	if (pending.length === 0) return;
+	if (pending.length === 0) return false;
 	const root = await harness.root(context);
 	let again = false;
+	let undelivered = false;
 	const delivered = new Set<string>();
 	for (const row of pending) {
 		const submission = await harness.submission(row.submissionId as never, context);
@@ -342,31 +351,129 @@ export async function deliverReplies(database: Database, config: BotChannelsConf
 			}
 			continue;
 		}
-		const said = isQuiet(text) ? "" : text;
-		const reply =
-			row.link.channel === "api"
-				? { text: said, images: [] }
-				: await replyWithCharts(said, row.link.channel === "email");
-		const sent = await config.senders[row.link.channel]
-			.send(row.link, {
-				text: reply.text,
-				...(reply.images.length ? { images: reply.images } : {}),
-				...(audio.length && row.link.channel !== "api" ? { audio } : {}),
-				...(row.replyTo ? { replyTo: row.replyTo } : {}),
-				...(row.references ? { references: row.references } : {}),
-				...(row.subject ? { subject: row.subject } : {}),
-				purpose: "reply",
-			})
-			.catch((error: unknown) => ({ ok: false as const, error: String(error), retryable: false }));
-		if (!sent.ok) console.error(`bot ${botId}: the ${row.link.channel} reply was not sent: ${sent.error}`);
+		const reply: OutgoingReply = {
+			requestId: row.requestId,
+			link: row.link,
+			text: isQuiet(text) ? "" : text,
+			...(row.replyTo ? { replyTo: row.replyTo } : {}),
+			...(row.references ? { references: row.references } : {}),
+			...(row.subject ? { subject: row.subject } : {}),
+			...(row.createdAt !== undefined ? { createdAt: row.createdAt } : {}),
+			attempt: 1,
+		};
+		if (await sendReply(database, config, jobs, bot, reply, audio)) undelivered = true;
 	}
-	if (again) await deliverReplies(database, config, bot);
+	return (again && (await deliverReplies(database, config, jobs, bot))) || undelivered;
+}
+
+const REPLY_SENDS_MAX = 5;
+const REPLY_WAIT_MAX_MS = 10 * 60_000;
+const REPLY_READ_AGAIN_MS = 30_000;
+
+export interface OutgoingReply {
+	requestId: string;
+	link: ChannelLink;
+	text: string;
+	replyTo?: string;
+	references?: string[];
+	subject?: string;
+	createdAt?: number;
+	attempt: number;
+}
+
+export async function sendReply(
+	database: Database,
+	config: BotChannelsConfig,
+	jobs: Pick<JobAdder, "add">,
+	bot: { accountId: string; botId: string },
+	reply: OutgoingReply,
+	voiceNotes?: OutboundAudio[],
+): Promise<boolean> {
+	const { accountId, botId } = bot;
+	const { link, attempt } = reply;
+	const api = link.channel === "api";
+	const made = await (async () => {
+		if (attempt > 1 && (await database.system("chat reply: deleted?", (sql) => isDeleted(sql, accountId))))
+			return "deleted";
+		if (api) return { text: reply.text, images: [], audio: [] };
+		const audio = voiceNotes ?? (await voiceNotesFor(database, config, bot, reply));
+		return { ...(await replyWithCharts(reply.text, link.channel === "email")), audio };
+	})().catch((error: unknown) => {
+		console.error(`bot ${botId}: the ${link.channel} reply was not made ready`, error);
+		return undefined;
+	});
+	if (made === "deleted") return false;
+	const sent: ChannelDelivery = !made
+		? { ok: false, error: "it could not be made ready", retryable: true, waitMs: REPLY_READ_AGAIN_MS }
+		: await config.senders[link.channel]
+				.send(link, {
+					text: made.text,
+					...(made.images.length ? { images: made.images } : {}),
+					...(made.audio.length ? { audio: made.audio } : {}),
+					...(reply.replyTo ? { replyTo: reply.replyTo } : {}),
+					...(reply.references ? { references: reply.references } : {}),
+					...(reply.subject ? { subject: reply.subject } : {}),
+					purpose: "reply",
+				})
+				.catch((error: unknown) => {
+					console.error(`bot ${botId}: the ${link.channel} reply was cut off`, error);
+					return {
+						ok: false,
+						error: error instanceof Error ? error.message : String(error),
+						retryable: false,
+						posted: "maybe",
+					};
+				});
+	if (sent.ok) return false;
+	if (sent.waitMs !== undefined && sent.waitMs <= REPLY_WAIT_MAX_MS && attempt < REPLY_SENDS_MAX) {
+		const kept = await jobs
+			.add(
+				"chat-reply",
+				{ accountId, botId, reply: { ...reply, attempt: attempt + 1 } },
+				{
+					jobKey: `chat-reply:${reply.requestId}`,
+					runAt: new Date(Date.now() + sent.waitMs),
+					maxAttempts: 1,
+				},
+			)
+			.then(() => true)
+			.catch((error: unknown) => {
+				console.error(`bot ${botId}: the ${link.channel} reply was not put off`, error);
+				return false;
+			});
+		if (kept) return false;
+	}
+	console.error(`bot ${botId}: the ${link.channel} reply was not sent: ${sent.error}`);
+	if (api) return false;
+	const why = sent.error
+		.replace(/https?:\/\/\S+/g, "…")
+		.replace(/[\w.-]+:\d{4,5}\b/g, "…")
+		.replace(/^fetch failed$/, "the connection broke")
+		.replace(/\s+/g, " ")
+		.trim()
+		.slice(0, 200)
+		.replace(/\.$/, "");
+	const app = CHANNEL_NAMES[link.channel] ?? link.channel;
+	await database.account(accountId, (sql) =>
+		addHostEntry(sql, accountId, botId, {
+			kind: "event",
+			id: `undelivered:${botId}:${reply.requestId}`,
+			text:
+				sent.posted === "partly"
+					? `Only the first part of an answer reached ${app}: ${why}. All of it is here.`
+					: sent.posted === "maybe"
+						? `An answer may not have reached ${app} whole: ${why}. All of it is here.`
+						: `An answer did not reach ${app}: ${why}. It is only here.`,
+			createdAt: Date.now(),
+		}),
+	);
+	return true;
 }
 
 async function voiceNotesFor(
 	database: Database,
 	config: BotChannelsConfig,
-	bot: RunningBot,
+	bot: { accountId: string; botId: string },
 	row: { requestId: string; createdAt?: number },
 ): Promise<OutboundAudio[]> {
 	if (!config.voiceNotes || row.createdAt === undefined) return [];
