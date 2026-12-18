@@ -57,3 +57,18 @@ it("waits at most 5 seconds whatever Composio asks", async () => {
 	await composio.tool("GMAIL_FETCH_EMAILS");
 	expect(waits).toEqual([5_000]);
 });
+
+it("never sends a connection request again", async () => {
+	const configs = { items: [{ id: "ac_1", status: "ENABLED", is_composio_managed: true, toolkit: { slug: "gmail" } }] };
+	const linked = { connected_account_id: "ca_1", redirect_url: "https://x.example" };
+	const { composio, sent } = client([Response.json(configs), busy(503), Response.json(linked)]);
+	await expect(composio.connect("gmail", "acct-1", "https://app.example/callback")).rejects.toThrow(/busy/);
+	expect(sent.filter((request) => request.method === "POST")).toHaveLength(1);
+});
+
+it("waits 1 to 2 seconds when Composio names a date rather than seconds", async () => {
+	const { composio, waits } = client([busy(429, "Wed, 21 Oct 2026 07:28:00 GMT"), Response.json(tool)]);
+	await composio.tool("GMAIL_FETCH_EMAILS");
+	expect(waits[0]).toBeGreaterThanOrEqual(1_000);
+	expect(waits[0]).toBeLessThan(2_000);
+});

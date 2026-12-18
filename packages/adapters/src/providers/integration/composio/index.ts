@@ -83,6 +83,7 @@ export class ComposioClient implements IntegrationProvider {
 			});
 		let response = await send();
 		if (again && BUSY.has(response.status)) {
+			await response.body?.cancel();
 			await (this.#options.wait ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))))(busyWait(response));
 			response = await send();
 		}
