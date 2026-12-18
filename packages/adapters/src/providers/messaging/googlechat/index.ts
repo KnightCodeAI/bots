@@ -11,7 +11,7 @@ import {
 } from "@heygofer/core/channels";
 import type { Database } from "@heygofer/ports";
 import { bearerToken, cachedToken, verifyJwt } from "../../../channels/jwt.ts";
-import { sendWhenFree } from "../../../network/send-when-free.ts";
+import { refused } from "../../../channels/refused.ts";
 
 export interface GoogleChatConfig {
 	audiences: readonly string[];
@@ -96,7 +96,7 @@ export function googleChat(config: GoogleChatConfig, database: Database) {
 	const post = async (externalChat: string, text: string) => {
 		const space = await spaceOf(externalChat);
 		if (!space) throw new Error("Google Chat has not been heard from in this chat yet");
-		return sendWhenFree(`${api}/${space}/messages`, {
+		return fetch(`${api}/${space}/messages`, {
 			method: "POST",
 			headers: { authorization: `Bearer ${await token()}`, "content-type": "application/json" },
 			body: JSON.stringify({ text }),
@@ -107,14 +107,9 @@ export function googleChat(config: GoogleChatConfig, database: Database) {
 		async send(link: ChannelLink, message: ChannelOutbound): Promise<ChannelDelivery> {
 			let first: string | undefined;
 			try {
-				for (const piece of message.text.trim() ? splitMarkdown(message.text, LIMIT - 96) : []) {
+				for (const [index, piece] of (message.text.trim() ? splitMarkdown(message.text, LIMIT - 96) : []).entries()) {
 					const response = await post(link.externalChat, toStarMarks(piece).slice(0, LIMIT));
-					if (!response.ok)
-						return {
-							ok: false,
-							error: `Google Chat answered ${response.status}`,
-							retryable: response.status >= 500 || response.status === 429,
-						};
+					if (!response.ok) return refused("Google Chat", response, index > 0);
 					first ??= ((await response.json().catch(() => ({}))) as { name?: string }).name;
 				}
 				for (const image of message.images ?? [])

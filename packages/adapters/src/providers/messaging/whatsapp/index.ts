@@ -9,7 +9,7 @@ import {
 	splitMarkdown,
 	toStarMarks,
 } from "@heygofer/core/channels";
-import { sendWhenFree } from "../../../network/send-when-free.ts";
+import { refused } from "../../../channels/refused.ts";
 
 export interface WhatsAppConfig {
 	accessToken: string;
@@ -48,7 +48,7 @@ export function whatsapp(config: WhatsAppConfig) {
 	const graph = config.apiUrl ?? "https://graph.facebook.com/v21.0";
 	const api = `${graph}/${config.phoneNumberId}/messages`;
 	const send = (to: string, body: Record<string, unknown>) =>
-		sendWhenFree(api, {
+		fetch(api, {
 			method: "POST",
 			headers: { authorization: `Bearer ${config.accessToken}`, "content-type": "application/json" },
 			body: JSON.stringify({ messaging_product: "whatsapp", recipient_type: "individual", to, ...body }),
@@ -104,14 +104,13 @@ export function whatsapp(config: WhatsAppConfig) {
 				if (!response.ok) {
 					const error = ((await response.json().catch(() => ({}))) as { error?: { code?: number; message?: string } })
 						.error;
-					return {
-						ok: false,
-						error:
-							error?.code === 131047
-								? "WhatsApp only lets the bot answer within 24 hours of your last message"
-								: `WhatsApp answered ${response.status}${error?.message ? `: ${error.message}` : ""}`,
-						retryable: response.status >= 500 || response.status === 429,
-					};
+					if (error?.code === 131047)
+						return {
+							ok: false,
+							error: "WhatsApp only lets the bot answer within 24 hours of your last message",
+							retryable: false,
+						};
+					return refused("WhatsApp", response, index > 0, error?.message ? `: ${error.message}` : "");
 				}
 				first ??= ((await response.json()) as { messages?: { id?: string }[] }).messages?.[0]?.id;
 			}

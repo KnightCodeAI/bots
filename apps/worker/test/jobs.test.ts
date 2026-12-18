@@ -3,6 +3,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { jobQueueTemplateVariant, migrateJobQueue, openJobAdder, startWorker } from "@heygofer/adapters/providers/jobs/graphile";
 import { RUNTIME_ROLE, scopedDatabase } from "@heygofer/db";
 import { recordAction, type WriteAdapter } from "@heygofer/core/actions";
+import type { ChannelSender, ChannelSenders } from "@heygofer/core/channels";
+import { hostEntries } from "@heygofer/core/threads";
+import type { JobPayloads } from "@heygofer/ports";
 import { gate } from "@heygofer/core/approvals";
 import { gateContext } from "@heygofer/adapters";
 import { createTestDatabase, type TestDatabase, testServerUrl } from "@heygofer/db/testing";
@@ -67,6 +70,51 @@ describe.skipIf(!testServerUrl)("jobs", () => {
 		const down = await createHealthApp({ running: () => false, jobsRun: () => ({}) }).request("/healthz");
 		expect(down.status).toBe(503);
 	});
+
+	it("sends a chat reply the app put off, puts it off again while asked, and gives up with a line in the bot's chat", async () => {
+		const owner = new pg.Client({ connectionString: database.ownerUrl });
+		await owner.connect();
+		await owner.query("INSERT INTO accounts (id, workspace_id, created_at) VALUES ('acct-reply', 'acct-reply', 0)");
+		await owner.query("INSERT INTO bots (id, account_id, name, purpose, created_at) VALUES ('bot-reply', 'acct-reply', 'Bot', '', 0)");
+		await owner.end();
+		const pool = new pg.Pool({ connectionString: database.runtimeUrl, max: 4 });
+		const sends: string[] = [];
+		let busy = 1;
+		const telegram: ChannelSender = {
+			send: async (_link, message) => {
+				sends.push(message.text);
+				return busy-- > 0 ? { ok: false, error: "Telegram answered 429", retryable: true, waitMs: 3_000 } : { ok: true };
+			},
+		};
+		const added: { payload: JobPayloads["chat-reply"]; runAt: number }[] = [];
+		const woken: string[] = [];
+		const actions = {
+			pool,
+			database: scopedDatabase(pool),
+			models: {},
+			kek: undefined as never,
+			jobs: { add: async (_name: string, payload: unknown, options?: { runAt?: Date }) => void added.push({ payload: payload as JobPayloads["chat-reply"], runAt: options!.runAt!.getTime() - Date.now() }), remove: async () => undefined },
+			channels: { senders: { telegram } as unknown as ChannelSenders, appOrigin: "http://localhost" },
+		};
+		const wake = async (botId: string) => (woken.push(botId), { where: "elsewhere" as const });
+		const handler = jobHandlers({ ran: () => undefined }, { wake: wake as never }, actions as never)["chat-reply"];
+		const job = (attempt: number) => ({ accountId: "acct-reply", botId: "bot-reply", reply: { requestId: "channel:telegram:1:2", link: { channel: "telegram", externalChat: "1", accountId: "acct-reply", botId: "bot-reply", mode: "direct" }, text: "It is at nine.", attempt } });
+		try {
+			await handler(job(2));
+			expect(added).toMatchObject([{ payload: { reply: { text: "It is at nine.", attempt: 3 } } }]);
+			expect(added[0]!.runAt).toBeGreaterThan(2_000);
+			await handler(added[0]!.payload);
+			expect(sends).toHaveLength(2);
+			expect([added.length, woken]).toEqual([1, []]);
+			busy = 1;
+			await handler(job(5));
+			expect([added.length, woken]).toEqual([1, ["bot-reply"]]);
+			const entries = await actions.database.account("acct-reply", (sql) => hostEntries(sql, "bot-reply"));
+			expect(entries).toMatchObject([{ kind: "event", text: "An answer did not reach Telegram: Telegram answered 429. It is only here." }]);
+		} finally {
+			await pool.end();
+		}
+	}, 60_000);
 
 	it("delivers an approved action whose direct send failed, through the backup delivery job", async () => {
 		const owner = new pg.Client({ connectionString: database.ownerUrl });

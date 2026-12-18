@@ -83,25 +83,35 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		expect(bot.id).toBeTruthy();
 	}, 60_000);
 
-	it("sends an answer again when Telegram says not now, once, and tells the owner in the chat when it never gets through", async () => {
+	it("keeps an answer Telegram says to send later for a job, and says in the chat when one never gets through", async () => {
 		const { client, bot, accountId } = await owner("Stubborn");
 		await setLink(accountId, bot.id, "telegram", "596");
 		const socket = await uiSocket(front, await socketTicket(client));
 		socket.send({ type: "subscribe", botId: bot.id });
 		const refuse = (statuses: number[]) => fetch(`${telegram.url}/test/refuse`, { method: "POST", body: JSON.stringify(statuses) });
-		await answering("Stubborn", ["It is at nine."]);
-		await refuse([429, 503]);
-		await postTelegramUpdate(front, 596, "when is the standup?");
-		await expect.poll(async () => (await telegramSent(596)).map((message) => message.text), { timeout: 30_000 }).toEqual(["It is at nine."]);
-		await answering("Stubborn", ["It is on Friday."]);
-		await refuse([403]);
-		await postTelegramUpdate(front, 596, "and the review?");
 		const events = () => (socket.view(bot.id)?.entries ?? []).flatMap((entry) => (entry.kind === "event" ? [entry.text] : []));
-		await expect.poll(events, { timeout: 30_000 }).toEqual(["This answer did not reach Telegram: Telegram answered 403. It is only here."]);
-		expect((await telegramSent(596)).map((message) => message.text)).toEqual(["It is at nine."]);
-		expect(socket.messages(bot.id)).toContain("assistant: It is on Friday.");
+		const sent = async () => (await telegramSent(596)).map((message) => message.text);
+		const jobs = async () => (await harness.database.query<{ payload: { reply: Record<string, unknown> } }>("SELECT payload FROM graphile_worker._private_jobs WHERE payload->>'botId' = $1 AND payload->'reply' IS NOT NULL", [bot.id])).rows;
+		await answering("Stubborn", ["It is at nine."]);
+		await refuse([429]);
+		await postTelegramUpdate(front, 596, "when is the standup?", 71);
+		await expect.poll(async () => (await jobs()).map((job) => job.payload.reply), { timeout: 30_000 }).toMatchObject([{ text: "It is at nine.", replyTo: "71", attempt: 2 }]);
+		expect([await sent(), events()]).toEqual([[], []]);
+		for (const [status, said] of [[403, "It is on Friday."], [503, "In room two."]] as const) {
+			await answering("Stubborn", [said]);
+			await refuse([status]);
+			await postTelegramUpdate(front, 596, "and the review?");
+			await expect.poll(() => events().at(-1), { timeout: 30_000 }).toBe(`An answer did not reach Telegram: Telegram answered ${status}. It is only here.`);
+			expect(socket.messages(bot.id)).toContain(`assistant: ${said}`);
+		}
+		const long = `${`${"a".repeat(99)} `.repeat(33)}\n\n${`${"b".repeat(99)} `.repeat(20)}`;
+		await answering("Stubborn", [long]);
+		await refuse([200, 429]);
+		await postTelegramUpdate(front, 596, "tell me everything");
+		await expect.poll(() => events().at(-1), { timeout: 30_000 }).toBe("Only the first part of an answer reached Telegram: Telegram answered 429. All of it is here.");
+		expect(await jobs()).toHaveLength(1);
 		socket.ws.close();
-	}, 90_000);
+	}, 120_000);
 
 	it("hears the owner's voice notes with their own AI key and keeps the pictures and files they send", async () => {
 		const { client, bot, accountId } = await owner("Listens");

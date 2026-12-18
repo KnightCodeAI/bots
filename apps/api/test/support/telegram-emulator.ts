@@ -38,7 +38,8 @@ export async function startTelegram(): Promise<{ url: string; close(): Promise<v
 		if (url.pathname === `/bot${TELEGRAM_TEST_TOKEN}/sendMessage` && refusals.length) {
 			await read(request);
 			response.setHeader("retry-after", "0");
-			return json(refusals.shift()!, { ok: false });
+			const status = refusals.shift()!;
+			return json(status, { ok: status === 200 });
 		}
 		if (request.method === "GET" && url.pathname === "/test/transcriptions") return json(200, transcriptions);
 		if (request.method === "POST" && url.pathname === "/test/file") {

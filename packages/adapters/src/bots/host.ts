@@ -387,7 +387,7 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 				})
 				.then(async (continued) => {
 					if (channels)
-						await deliverReplies(database, channels, bot)
+						await deliverReplies(database, channels, config.jobs, bot)
 							.then((undelivered) => (undelivered ? cardsChanged(pool, botId) : undefined))
 							.catch((error: unknown) => console.error(`bot ${botId}: chat replies`, error));
 					return continued;

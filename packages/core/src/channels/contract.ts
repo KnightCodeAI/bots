@@ -64,7 +64,9 @@ export interface ChannelOutbound {
 	choices?: string[];
 }
 
-export type ChannelDelivery = { ok: true; messageId?: string } | { ok: false; error: string; retryable: boolean };
+export type ChannelDelivery =
+	| { ok: true; messageId?: string }
+	| { ok: false; error: string; retryable: boolean; posted?: boolean; waitMs?: number };
 
 export interface ChannelSender {
 	send(link: ChannelLink, message: ChannelOutbound): Promise<ChannelDelivery>;

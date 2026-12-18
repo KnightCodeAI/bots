@@ -18,12 +18,11 @@ at once.
 - Voice notes a bot posted are sent to a chat only when the note is tied to that chat's request (`entry.answers`), not
   because they were posted after it arrived.
 
-A reply is marked done before it is sent, so a crash cannot send it twice. `sendWhenFree`
-(`packages/adapters/src/network/send-when-free.ts`) therefore does the trying again, one message at a time, and only
-when the service said "not now" (429 or 503) or the connection never opened: it waits as long as `Retry-After` asks, up
-to a minute, and sends three times at most. A timeout or another 5xx may have posted the message, so it is not sent
-again. Whatever the reason, a reply that did not get through leaves a line in the bot's chat with the reason. Before,
-one 429 lost the answer and only the server's log knew.
+- A reply is marked done before it is sent, so a crash cannot send it twice. When the app answers 429 and nothing of the
+  reply was posted, a `chat-reply` job sends it again after the wait the app asks for (ten minutes at most, five sends in
+  all). Any other failure may have posted it, so it is final: the bot's chat gets a line saying the answer, or the rest of
+  it, did not get through, and why. Waiting inside the sender was tried and dropped: webhooks, the bot's next answers and
+  a shutdown all wait on a send. Progress lines and notices are never sent again; late, they mislead.
 
 ## Consequences
 

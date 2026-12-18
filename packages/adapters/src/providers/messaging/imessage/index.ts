@@ -13,6 +13,7 @@ import {
 import type { CredentialStore } from "@knightcode/ai";
 import { compile, obj, opt, str, type Static, union } from "@knightcode/schema";
 import { PHOTON_CHAT, photon, photonInbound, photonSigned } from "./photon.ts";
+import { refused } from "../../../channels/refused.ts";
 
 export interface IMessageServer {
 	url: string;
@@ -144,14 +145,9 @@ export function imessage(edges: {
 		react,
 		async send(link: ChannelLink, message: ChannelOutbound): Promise<ChannelDelivery> {
 			try {
-				for (const piece of message.text.trim() ? splitMarkdown(message.text, LIMIT) : []) {
+				for (const [index, piece] of (message.text.trim() ? splitMarkdown(message.text, LIMIT) : []).entries()) {
 					const response = await sendText(link.accountId, guidOf(link.externalChat), toPlainText(piece));
-					if (!response.ok)
-						return {
-							ok: false,
-							error: `The iMessage server answered ${response.status}`,
-							retryable: response.status >= 500,
-						};
+					if (!response.ok) return refused("The iMessage server", response, index > 0);
 				}
 				for (const image of message.images ?? [])
 					await sendText(link.accountId, guidOf(link.externalChat), image.fallback).catch(() => undefined);
