@@ -349,3 +349,26 @@ it("runs a function given to page.evaluate in the page, with its arguments", asy
 		'browser_page {"action":"evaluate","script":"location.href"}',
 	]);
 });
+
+it("keeps the page's own name matching and lets a program name its own page", async () => {
+	const { calls, execute } = tools();
+	const result = await execute(`
+		await page.double_click("11");
+		await page.evaluate((a, b) => b, undefined, 5);
+		const misspelled = await page.clicks("11").catch((error) => error.message);
+		{ const page = 1; }
+		return misspelled;
+	`);
+	expect(calls).toEqual([
+		'browser_act {"ref":"11","do":"double_click"}',
+		'browser_page {"action":"evaluate","script":"((a, b) => b)(undefined,5)"}',
+	]);
+	expect(result.output[0]!.text).toContain("page.click");
+});
+
+it("returns what a program returns, and runs one that declares its own page", async () => {
+	const { execute } = tools();
+	const result = await execute(`const page = 1;\nreturn page + 1;`);
+	expect(result.isError).toBeUndefined();
+	expect(result.output[0]!.text).toContain("2");
+});
