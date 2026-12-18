@@ -1,5 +1,7 @@
 import { expect, it } from "vitest";
-import { redactSecrets, shortenOldMessages } from "../src/memory/index.ts";
+import type { Message } from "@knightcode/ai";
+import type { ConversationId } from "@knightcode/durable";
+import { oldMessageShortener, redactSecrets } from "../src/memory/index.ts";
 
 it("redacts keys, URL credentials and card numbers, and leaves timestamps alone", () => {
 	expect(redactSecrets("proxy https://me:hunter2@proxy.test:8080")).toBe("proxy https://me:[redacted]@proxy.test:8080");
@@ -12,15 +14,168 @@ it("redacts keys, URL credentials and card numbers, and leaves timestamps alone"
 	);
 });
 
+const MINUTE = 60_000;
+const result = (i: number): Message => ({
+	role: "toolResult",
+	toolCallId: `c${i}`,
+	toolName: "read_page",
+	content: [{ type: "text", text: "x".repeat(1_000) }],
+	isError: false,
+	timestamp: i * 1_000,
+});
+const size = (message: Message) => JSON.stringify(message.content).length;
+
 it("15: old exchanges are shortened by rule; recent ones and the structure are kept", () => {
 	const long = "x".repeat(5_000);
 	const messages = Array.from({ length: 40 }, (_, i) => ({ role: "user" as const, content: long, timestamp: i }));
-	const out = shortenOldMessages(messages);
+	const out = oldMessageShortener()(1 as ConversationId, messages, 0);
 	expect(out).toHaveLength(40);
 	expect((out[0]!.content as string).length).toBeLessThan(1_100);
 	expect((out[39]!.content as string).length).toBe(5_000);
 	const few = messages.slice(0, 10);
-	expect(shortenOldMessages(few)).toBe(few);
+	expect(oldMessageShortener()(1 as ConversationId, few, 0)).toBe(few);
+});
+
+it("sends each request with the previous request's messages unchanged while the prompt cache is warm", () => {
+	const shortenOld = oldMessageShortener();
+	const messages: Message[] = [];
+	let previous: readonly Message[] = [];
+	const changed: number[] = [];
+	for (let i = 0; i < 80; i++) {
+		messages.push(result(i));
+		const sent = shortenOld(1 as ConversationId, messages, i * 10_000);
+		if (JSON.stringify(sent.slice(0, previous.length)) !== JSON.stringify(previous)) changed.push(i);
+		previous = sent;
+	}
+	expect(changed).toEqual([]);
+	expect(size(previous[79]!)).toBeGreaterThan(900);
+});
+
+it("moves the cut only about every 90 messages in a run that never pauses, so it never sends more than 120 in full", () => {
+	const shortenOld = oldMessageShortener();
+	const messages: Message[] = [];
+	let previous: readonly Message[] = [];
+	const changed: number[] = [];
+	let mostFull = 0;
+	for (let i = 0; i < 300; i++) {
+		messages.push(result(i));
+		const sent = shortenOld(1 as ConversationId, messages, i * 10_000);
+		if (JSON.stringify(sent.slice(0, previous.length)) !== JSON.stringify(previous)) changed.push(i);
+		mostFull = Math.max(mostFull, sent.filter((message) => size(message) > 900).length);
+		previous = sent;
+	}
+	expect(changed).toEqual([120, 211]);
+	expect(mostFull).toBe(120);
+});
+
+it("moves the cut only every few steps when the newest 30 messages alone pass 200,000 characters", () => {
+	const shortenOld = oldMessageShortener();
+	const page = (i: number): Message =>
+		({ ...result(i), content: [{ type: "text", text: "x".repeat(20_000) }] }) as Message;
+	const messages: Message[] = [];
+	let previous: readonly Message[] = [];
+	const changed: number[] = [];
+	let mostFull = 0;
+	for (let i = 0; i < 60; i++) {
+		messages.push(page(i));
+		const sent = shortenOld(1 as ConversationId, messages, i * 10_000);
+		if (JSON.stringify(sent.slice(0, previous.length)) !== JSON.stringify(previous)) changed.push(i);
+		mostFull = Math.max(mostFull, sent.filter((message) => size(message) > 15_000).length);
+		previous = sent;
+	}
+	expect(changed).toEqual([35, 41, 47, 53, 59]);
+	expect(mostFull).toBe(35);
+});
+
+it("stops sending old long pages in full soon after a run moves on to short steps", () => {
+	const shortenOld = oldMessageShortener();
+	const sized = (i: number, length: number): Message =>
+		({ ...result(i), content: [{ type: "text", text: "x".repeat(length) }] }) as Message;
+	const messages: Message[] = [];
+	let mostSent = 0;
+	for (let i = 0; i < 120; i++) {
+		messages.push(sized(i, i < 30 ? 20_000 : 500));
+		const sent = shortenOld(1 as ConversationId, messages, i * 10_000);
+		if (i >= 60)
+			mostSent = Math.max(
+				mostSent,
+				sent.reduce((total, message) => total + size(message), 0),
+			);
+	}
+	expect(mostSent).toBeLessThan(220_000);
+});
+
+it("keeps the cut still in a run that returns screenshots, counting only text toward the 200,000 characters", () => {
+	const shortenOld = oldMessageShortener();
+	const shot = (i: number): Message => ({
+		role: "toolResult",
+		toolCallId: `c${i}`,
+		toolName: "show_screen",
+		isError: false,
+		timestamp: i * 1_000,
+		content: [
+			{ type: "text", text: "x".repeat(1_000) },
+			{ type: "image", data: "A".repeat(300_000), mimeType: "image/png" },
+		],
+	});
+	const messages: Message[] = [];
+	let previous: readonly Message[] = [];
+	const changed: number[] = [];
+	for (let i = 0; i < 100; i++) {
+		messages.push(i % 10 === 0 ? shot(i) : result(i));
+		const sent = shortenOld(1 as ConversationId, messages, i * 10_000);
+		if (JSON.stringify(sent.slice(0, previous.length)) !== JSON.stringify(previous)) changed.push(i);
+		previous = sent;
+	}
+	expect(changed).toEqual([]);
+});
+
+it("finds the cut again when two messages share a role and a time", () => {
+	const shortenOld = oldMessageShortener();
+	const said = (text: string): Message => ({ role: "user", content: text, timestamp: 5_000 });
+	const messages: Message[] = [
+		...Array.from({ length: 30 }, (_, i) => result(i)),
+		said("y".repeat(5_000)),
+		said("z".repeat(5_000)),
+		...Array.from({ length: 29 }, (_, i) => result(100 + i)),
+	];
+	const first = shortenOld(1 as ConversationId, messages, 0);
+	expect((first[30]!.content as string).length).toBeLessThan(1_100);
+	expect((first[31]!.content as string).length).toBe(5_000);
+	messages.push(result(200));
+	const next = shortenOld(1 as ConversationId, messages, 10_000);
+	expect(next.slice(0, first.length)).toEqual(first);
+});
+
+it("shortens the old messages again once the cache has gone cold", () => {
+	const shortenOld = oldMessageShortener();
+	const messages = Array.from({ length: 80 }, (_, i) => result(i));
+	shortenOld(1 as ConversationId, messages.slice(0, 31), 0);
+	const warm = shortenOld(1 as ConversationId, messages, 4 * MINUTE);
+	expect(size(warm[40]!)).toBeGreaterThan(900);
+	const cold = shortenOld(1 as ConversationId, messages, 4 * MINUTE + 5 * MINUTE);
+	expect(size(cold[40]!)).toBeLessThan(600);
+	expect(size(cold[50]!)).toBeGreaterThan(900);
+	expect(size(cold[79]!)).toBeGreaterThan(900);
+});
+
+it("sets the cut again when compaction removed the message it was on", () => {
+	const shortenOld = oldMessageShortener();
+	const messages = Array.from({ length: 80 }, (_, i) => result(i));
+	shortenOld(1 as ConversationId, messages.slice(0, 40), 0);
+	const summary: Message = { role: "user", content: "Summary of the earlier work.", timestamp: 39_500 };
+	const compacted = [summary, ...messages.slice(40)];
+	const sent = shortenOld(1 as ConversationId, compacted, 10_000);
+	expect(size(sent[5]!)).toBeLessThan(600);
+	expect(sent).toEqual(oldMessageShortener()(1 as ConversationId, compacted, 10_000));
+});
+
+it("keeps each conversation's cut to that conversation", () => {
+	const shortenOld = oldMessageShortener();
+	const long = Array.from({ length: 80 }, (_, i) => result(i));
+	shortenOld(2 as ConversationId, long, 0);
+	const short = long.slice(0, 20);
+	expect(shortenOld(3 as ConversationId, short, 0)).toBe(short);
 });
 
 it("keeps a recalled note inside its block: its text cannot close the block or open another", async () => {

@@ -1,7 +1,7 @@
 # 0154. Old messages are shortened by rules, not summarized by a model
 
-- Status: accepted
-- Code: `packages/core/src/memory/context-rules.ts` (`KEEP_RECENT`, `shortenOldMessages`)
+- Status: superseded by 0235
+- Code: `packages/core/src/memory/context-rules.ts` (`KEEP_RECENT`, `shortenBefore`)
 
 ## Context
 

@@ -7,6 +7,7 @@ export {
 	extractCharts,
 	type MeasureText,
 } from "./chart-svg.ts";
+export { BOT_TURNS_MAX, botTurn } from "./bot-turns.ts";
 export {
 	approvalReply,
 	type ChannelCommand,
@@ -97,6 +98,7 @@ export {
 	deleteChannelLink,
 	linkCode,
 	linkSlackDms,
+	channelTitle,
 	setChannelTitle,
 	updateChannelLink,
 } from "./settings.ts";

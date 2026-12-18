@@ -112,6 +112,10 @@ export async function setChannelTitle(sql: Sql, accountId: string, id: string, t
 	});
 }
 
+export async function channelTitle(sql: Sql, accountId: string, id: string): Promise<string | undefined> {
+	return (await readDoc(sql, accountId, EXTRAS, noExtras))[id]?.title;
+}
+
 export async function channelRules(sql: Sql, accountId: string, id: string): Promise<string | undefined> {
 	return (await readDoc(sql, accountId, EXTRAS, noExtras))[id]?.rules;
 }

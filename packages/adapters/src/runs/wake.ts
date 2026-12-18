@@ -78,6 +78,7 @@ export interface InputHooks {
 	onAdmitted?(bot: RunningBot, input: BotInput, submissionId: string): Promise<void>;
 	observe?(bot: RunningBot, input: Extract<BotInput, { kind: "observe" }>): Promise<void>;
 	alongside?(bot: RunningBot, input: Extract<BotInput, { kind: "alongside" }>): Promise<void>;
+	stopped?(bot: RunningBot): Promise<void>;
 }
 
 export async function takeInputs(pool: pg.Pool, bot: RunningBot, hooks?: InputHooks): Promise<number> {
@@ -93,8 +94,10 @@ export async function takeInputs(pool: pg.Pool, bot: RunningBot, hooks?: InputHo
 	for (const row of rows) {
 		const input = JSON.parse(row.input) as BotInput;
 		if (paused && input.kind !== "stop" && input.kind !== "configure" && input.kind !== "clear") continue;
-		if (input.kind === "stop") await root.abort(context);
-		else if (input.kind === "configure") await root.configure(input.change, context);
+		if (input.kind === "stop") {
+			await root.abort(context);
+			await hooks?.stopped?.(bot);
+		} else if (input.kind === "configure") await root.configure(input.change, context);
 		else if (input.kind === "clear") await root.reset(undefined, context);
 		else if (input.kind === "retry") await root.submit({ type: "continue", requestId: input.requestId }, context);
 		else if (input.kind === "note")

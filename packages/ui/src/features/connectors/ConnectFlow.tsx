@@ -6,6 +6,7 @@ import { useStore } from "../../client/store.ts";
 import { signInWindow } from "./sign-in-window.ts";
 import { USAGE_NOTE_MAX, UsageNote } from "./UsageNote.tsx";
 import { Checkbox } from "../../primitives/Checkbox.tsx";
+import { ClientIdFields, type ServerClient } from "./ClientIdFields.tsx";
 import { KeyInputs, useKeyFields } from "./KeyFields.tsx";
 
 export function ConnectFlow({
@@ -22,6 +23,8 @@ export function ConnectFlow({
 	const [note, setNote] = useState(entry.usageNote ?? "");
 	const [busy, setBusy] = useState(false);
 	const [problem, setProblem] = useState<string>();
+	const [client, setClient] = useState<ServerClient>({ id: entry.signIn?.clientId ?? "", secret: "" });
+	const [clientOpen, setClientOpen] = useState(entry.signIn?.clientId !== undefined);
 	const [blocked, setBlocked] = useState<string>();
 	const platform = usePlatform();
 	const keys = useKeyFields(entry);
@@ -32,7 +35,14 @@ export function ConnectFlow({
 		setBusy(true);
 		setProblem(undefined);
 		try {
-			const result = await store.api.connectApp({ appId: entry.id, skills, ...keys.body() });
+			const result = await store.api.connectApp({
+				appId: entry.id,
+				skills,
+				...keys.body(),
+				...(entry.signIn && (client.id.trim() !== (entry.signIn.clientId ?? "") || client.secret)
+					? { client: { id: client.id.trim(), ...(client.secret ? { secret: client.secret } : {}) } }
+					: {}),
+			});
 			if (note !== (entry.usageNote ?? "")) await store.api.updateConnection({ appId: entry.id, usageNote: note });
 			if (!result.authorizeUrl) signIn?.close();
 			else if (!signIn?.go(result.authorizeUrl) && platform === "web") return setBlocked(result.authorizeUrl);
@@ -40,10 +50,17 @@ export function ConnectFlow({
 		} catch (cause) {
 			signIn?.close();
 			setProblem(cause instanceof Error ? cause.message : "Could not connect. Try again.");
+			setClientOpen(true);
+			store.reload(`catalog:${entry.id}`);
 		} finally {
 			setBusy(false);
 		}
 	};
+	const refusal = problem && (
+		<p className="kb-create__error" role="alert">
+			{problem}
+		</p>
+	);
 	return (
 		<div className="kb-connect-flow">
 			{entry.skills.length > 0 && (
@@ -56,6 +73,16 @@ export function ConnectFlow({
 				</label>
 			)}
 			<KeyInputs entry={entry} keys={keys} />
+			{entry.signIn && refusal}
+			{entry.signIn && (
+				<ClientIdFields
+					client={client}
+					onChange={setClient}
+					callbackUrl={entry.signIn.callbackUrl}
+					open={clientOpen}
+					onOpenChange={setClientOpen}
+				/>
+			)}
 			<div className="kb-settings__field">
 				<div className="kb-settings__label">Usage note</div>
 				<p className="kb-settings__hint">The bot always follows this when it uses {entry.name}.</p>
@@ -66,11 +93,7 @@ export function ConnectFlow({
 					{entry.notice}
 				</p>
 			)}
-			{problem && (
-				<p className="kb-create__error" role="alert">
-					{problem}
-				</p>
-			)}
+			{!entry.signIn && refusal}
 			{blocked && (
 				<p className="kb-connect-flow__notice" role="alert" data-testid="sign-in-blocked">
 					Your browser blocked the sign-in window.{" "}

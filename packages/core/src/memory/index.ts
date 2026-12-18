@@ -1,4 +1,4 @@
-export { KEEP_RECENT, shortenOldMessages } from "./context-rules.ts";
+export { oldMessageShortener } from "./context-rules.ts";
 export { absoluteDates, countRun, dream } from "./dream.ts";
 export { extractAfterRun, NOTE_FORMAT, parseNotes } from "./extract.ts";
 export { HistoryIndex, historyTools, NotFound } from "./history.ts";

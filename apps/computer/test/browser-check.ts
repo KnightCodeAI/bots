@@ -135,6 +135,17 @@ await browser({ action: "fill", ref: "auth:username", secret: "u" });
 const signedIn = await browser({ action: "fill", ref: "auth:password", secret: "pw" });
 check("answers the sign-in prompt", signedIn.snapshot?.includes("Signed in by HTTP"), signedIn);
 
+const slowStart = Date.now();
+const slow = await browser({ action: "navigate", url: `${SITE}/slow-image` });
+const slowMs = Date.now() - slowStart;
+check(`opens a page without waiting for its images (${slowMs} ms)`, slow.title === "Slow image" && slowMs < 5_000, { ...slow, slowMs });
+
+const builtStart = Date.now();
+await browser({ action: "navigate", url: `${SITE}/script-page` });
+const builtMs = Date.now() - builtStart;
+const built = await browser({ action: "snapshot" });
+check(`opens a page once its scripts have built it (${builtMs} ms)`, built.snapshot?.includes("Rendered by script") && builtMs < 8_000, { builtMs, snapshot: built.snapshot });
+
 await browser({ action: "navigate", url: `${SITE}/hang` });
 page = await browser({ action: "snapshot" });
 await browser({ action: "act", ref: ref(page.snapshot, "button", "Freeze"), do: "click" }).catch(() => undefined);

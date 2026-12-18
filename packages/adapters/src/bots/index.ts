@@ -132,7 +132,7 @@ export {
 	sendBotMessage,
 } from "./messages.ts";
 export { beginPasskey, finishPasskey } from "./passkeys.ts";
-export { checkStuck, STUCK_REMIND_MS, STUCK_STOP_MS } from "./stuck.ts";
+export { checkStuck, RUN_MAX_MS, STUCK_REMIND_MS, STUCK_STOP_MS } from "./stuck.ts";
 export { stopTeaching } from "./teaching.ts";
 export { answerOpenQuestions, answerOwnerCard, type OwnerAnswerConfig, releaseTakeover } from "./owner-cards.ts";
 export { COMPUTER_MODEL, computerModel, SCREEN_TOOLS, setComputerModel } from "./computer-model.ts";

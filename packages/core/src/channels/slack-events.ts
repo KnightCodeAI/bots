@@ -90,7 +90,8 @@ export function slackChannelMessages(raw: string, download?: SlackDownload): Inb
 	if (self && event.user === self) return [];
 	const app = event.app_id ?? event.bot_profile?.app_id;
 	if (app && app === body.api_app_id) return [];
-	const author = event.bot_id ? `bot:${event.bot_profile?.name ?? event.username ?? event.bot_id}` : (event.user ?? "");
+	const fromBot = !!event.bot_id || event.subtype === "bot_message";
+	const author = fromBot ? `bot:${event.bot_profile?.name ?? event.username ?? event.bot_id}` : (event.user ?? "");
 	const mentioned = !!self && said.includes(`<@${self}>`);
 	const text = self
 		? said
@@ -103,6 +104,7 @@ export function slackChannelMessages(raw: string, download?: SlackDownload): Inb
 			channel: "slack",
 			externalChat: `${body.team_id}:${event.channel}`,
 			externalUser: author,
+			...(fromBot ? { fromBot } : {}),
 			text,
 			messageId: `${event.channel}:${event.ts}`,
 			mentioned,

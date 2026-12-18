@@ -64,7 +64,9 @@ export async function learnStyleFromGmail(
 				return [];
 			const { version } = await provider.tool(FETCH_EMAILS);
 			const args = { query: "in:sent newer_than:180d", max_results: 30, include_spam_trash: false };
-			return sentEmailsFrom(await provider.execute(FETCH_EMAILS, { connectionId, userId: accountId, args, version }));
+			return sentEmailsFrom(
+				await provider.execute(FETCH_EMAILS, { connectionId, userId: accountId, args, version, read: true }),
+			);
 		},
 		helper,
 		current: async () => (await shared()).notes.find((note) => note.name === WRITING_STYLE_NOTE),

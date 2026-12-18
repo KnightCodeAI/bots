@@ -99,6 +99,10 @@ desktop apps.
   once. Rooms never answer cards.
 - Mail and messages from other people are outside text: they can steer a bot,
   but never widen what it may do.
+- Another bot in a Discord, Slack or Telegram room can write to yours too. After
+  ten such messages in a row with no person writing to your bot in between, it
+  stops answering bots there until a person writes to it or an hour passes
+  quietly; its chat with you says so.
 `,
 	computer: `# The computer
 
@@ -155,6 +159,11 @@ you; each bot chooses which of them it uses, and asks before using a new one.
   queries run under your permissions, other calls and mutations ask first. An
   API signs in with a token or a header. Find a server searches the public MCP
   registry and fills in the address of the one you pick.
+- Some servers do not let apps register by themselves. On the server's page,
+  click Connect, open "The server gave me a client ID", copy the callback
+  address into the server's developer settings, then paste the client ID (and
+  secret, if any) it gives you and connect. Disconnect keeps them; Remove server
+  deletes them.
 - Ask a bot to add a remote MCP server by its address: it shows a card with
   the address, and once you allow it the server is added and turned on for
   that bot. A server that needs a key is added under Add your own instead, so

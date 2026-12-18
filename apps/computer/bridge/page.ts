@@ -38,6 +38,13 @@ const FRAME_TEXT = 1_500;
 const CHANGES_TEXT = 3_000;
 const VALUE_TEXT = 16_000;
 const WAIT_MAX_MS = 30_000;
+const SETTLE_MS = 2_000;
+const PAGE_READY = `document.readyState === "complete" || ((entry) => entry !== undefined && entry.domContentLoadedEventEnd > 0 && performance.now() - entry.domContentLoadedEventEnd >= ${SETTLE_MS})(performance.getEntriesByType("navigation")[0])`;
+
+async function pageReady(send: Send): Promise<boolean> {
+	const ready = await send("Runtime.evaluate", { expression: PAGE_READY, returnByValue: true }).catch(() => undefined);
+	return ready?.result?.value === true;
+}
 
 /** Keys a model names, as DevTools key events (Enter must carry its text to submit forms). */
 const KEYS: Record<string, { key: string; code: string; keyCode: number; text?: string }> = {
@@ -444,10 +451,7 @@ export async function pageAction(send: Send, user: string, request: BrowserReque
 			void started.then(() => (navigated = true));
 			pendingAuths.delete(user);
 			for (let i = 0; i < 100; i++) {
-				if (navigated) {
-					const state = await send("Runtime.evaluate", { expression: "document.readyState", returnByValue: true }).catch(() => undefined);
-					if (state?.result?.value === "complete") break;
-				}
+				if (navigated && (await pageReady(send))) break;
 				await sleep(150);
 			}
 			const auth = pendingAuths.get(user);
@@ -560,8 +564,7 @@ export async function pageAction(send: Send, user: string, request: BrowserReque
 				await auth.answer(auth.username ?? "", request.secret);
 				await sleep(300);
 				for (let i = 0; i < 60; i++) {
-					const state = await send("Runtime.evaluate", { expression: "document.readyState", returnByValue: true }).catch(() => undefined);
-					if (state?.result?.value === "complete") break;
+					if (await pageReady(send)) break;
 					await sleep(150);
 				}
 				return snapshot(send, user);
