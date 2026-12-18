@@ -213,7 +213,7 @@ async function receiveFiles(config: BotMessagesConfig, accountId: string, messag
 	return `\nFiles sent with it:\n${lines.join("\n")}`;
 }
 
-const safeName = (name: string) => name.replace(/[/\\]+/g, "-");
+const safeName = (name: string) => name.replace(/[/\\]+/g, "-").replace(/\s+/g, " ");
 
 export async function botRequestAdmitted(
 	database: Database,

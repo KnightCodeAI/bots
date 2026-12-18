@@ -54,8 +54,12 @@ export async function botFrame(
 	if (frame.type === "submit" && (await pausedNote(work, accountId, botId))) return false;
 	if (frame.type === "submit" && (await cappedNote(work, accountId, botId))) return false;
 	if (frame.type === "submit") {
-		const shown = frame.replyTo || frame.routineId ? viewOfFrames(await framesSince(work.pool, accountId, botId, undefined)) : undefined;
+		const shown = frame.replyTo || frame.routineId || frame.quote ? viewOfFrames(await framesSince(work.pool, accountId, botId, undefined)) : undefined;
 		const replied = frame.replyTo ? shown?.entries.find((entry) => entry.id === frame.replyTo) : undefined;
+		const quoted = frame.quote?.replace(/\s+/g, " ").trim();
+		const quoteFrom = quoted
+			? shown?.entries.flatMap((entry) => (entry.kind === "message" && entry.from && entry.text.replace(/\s+/g, " ").includes(quoted) ? [entry.from] : []))[0]
+			: undefined;
 		const routine = frame.routineId ? await work.database.account(accountId, (sql) => new RoutineStore(sql, accountId, botId).get(frame.routineId!)) : undefined;
 		const lastRun = routine
 			? shown?.entries.findLast((entry): entry is RoutineRunEntry => entry.kind === "routine-run" && entry.routineId === routine.id && entry.messages.length > 0)
@@ -66,13 +70,14 @@ export async function botFrame(
 				const settings = await new SettingsStore(sql, accountId, botId).read();
 				return !settings.purpose.trim() && !settings.instructions.trim();
 			}));
-		await ownerSpoke(work.database, accountId, botId, frame.text, replied?.kind === "message" ? replied.text : undefined);
+		await ownerSpoke(work.database, accountId, botId, frame.text, replied?.kind === "message" ? (replied.role === "assistant" ? replied.text : "") : quoteFrom ? "" : undefined);
 		await answerOpenQuestions(work.cards, accountId, botId, frame.text);
 		const typed = withReplyContext(frame.text, {
 			...(setup ? { setup: true } : {}),
 			...(frame.replyTo ? { replyTo: frame.replyTo } : {}),
 			...(frame.quote !== undefined ? { quote: frame.quote } : {}),
-			...(replied?.kind === "message" ? { replyText: replied.text } : {}),
+			...(quoteFrom ? { quoteFrom } : {}),
+			...(replied?.kind === "message" ? { replyText: replied.text, ...(replied.from ? { replyFrom: replied.from } : {}) } : {}),
 			...(routine ? { routine: { id: routine.id, name: routine.name, ...(lastRun ? { report: lastRun.messages.map((message) => message.text).join("\n\n") } : {}) } } : {}),
 		});
 		const attachments = frame.attachments ?? [];

@@ -2729,6 +2729,18 @@
 	font-size: var(--kb-font-size-xs);
 	line-height: var(--kb-line-height-xs);
 }
+.kb-author__name--other {
+	max-width: 100%;
+	margin: 0 0 var(--kb-space-4) var(--kb-space-12);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.kb-prose--plain {
+	max-height: 320px;
+	overflow-y: auto;
+	white-space: pre-wrap;
+}
 .kb-author:hover {
 	background: var(--kb-color-fill-hover);
 }

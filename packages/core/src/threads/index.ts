@@ -8,6 +8,7 @@ export {
 	COMPUTER_DENIED_NOTE,
 	type Delivery,
 	HANDOVER_EVENT,
+	hostNote,
 	isKept,
 	isQuiet,
 	KEPT_REPLY,
@@ -18,6 +19,7 @@ export {
 	type ViewExtras,
 	ROUTINE_NOTE,
 	TEXTING_NOTE,
+	withoutOutsideText,
 	withoutRoomNotes,
 } from "./live-view.ts";
 export { APPROVAL_WAITING, ASKED_OWNER, askedOwner, guardModelReply, reasoningGuard } from "./model-reply.ts";

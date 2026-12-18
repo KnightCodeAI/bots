@@ -232,6 +232,7 @@ export const PinnedMessageSchema = Type.Object(
 		entryId: Id,
 		text: Type.String({ maxLength: 300, description: "Its text as one line, cut short." }),
 		mine: Type.Boolean({ description: "The owner's own message, not the bot's." }),
+		from: Opt(Type.String({ maxLength: 300, description: "Who wrote it, when neither the owner nor the bot did." })),
 		at: Time,
 		pinnedAt: Time,
 	},

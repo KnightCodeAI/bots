@@ -203,6 +203,14 @@ export function defaultSeed(): FakeSeed {
 		},
 	];
 	const inboxThread: Entry[] = [
+		message(
+			"i0",
+			"user",
+			"Subject: Renewal\n\nHi, your plan renews on Friday. Could you confirm the same plan for another year?\n\nDana",
+			minutes(32),
+			{ from: "Email from dana@example.com" },
+		),
+		message("i0a", "assistant", "Dana asks whether you keep the same plan; it renews on Friday.", minutes(31)),
 		message("i1", "user", "Draft a reply to Dana about the renewal, keep it short.", minutes(20)),
 		message(
 			"i2",

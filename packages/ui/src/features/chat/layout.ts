@@ -61,7 +61,7 @@ export function layoutEntries(all: readonly Entry[], timeZone?: string): Row[] {
 }
 
 function sameSpeaker(a: Entry, b: Entry): boolean {
-	return a.kind === "message" && b.kind === "message" && a.role === b.role && a.botId === b.botId;
+	return a.kind === "message" && b.kind === "message" && a.role === b.role && a.botId === b.botId && a.from === b.from;
 }
 
 export function bubblePlaces(place: Place, bubbles: readonly boolean[]): Place[] {

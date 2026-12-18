@@ -268,6 +268,7 @@ describe.skipIf(!testServerUrl)("computers", () => {
 		});
 		expect((await handBack()).status).toBe(200);
 		await expect.poll(replies, { timeout: 30_000 }).toEqual(["assistant: ok"]);
+		expect(socket.messages(bot.id)).toEqual(["assistant: ok"]);
 		expect(await controlWaited(config, computer, bot.id)).toBe(false);
 		await setComputerControl(config, computer, bot.id, true);
 		expect(await controlWaited(config, computer, bot.id)).toBe(false);

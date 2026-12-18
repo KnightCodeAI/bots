@@ -15,13 +15,14 @@ export function usePins(botId: string | undefined): PinnedMessage[] {
 export function usePinAction(botId: string | undefined) {
 	const store = useStore();
 	return botId
-		? async (entry: { id: string; text: string; role: string; createdAt: number }, pinned: boolean) => {
+		? async (entry: { id: string; text: string; role: string; from?: string; createdAt: number }, pinned: boolean) => {
 				const { pins } = pinned
 					? await store.api.pinMessage({
 							botId,
 							entryId: entry.id,
 							text: entry.text,
-							mine: entry.role === "user",
+							mine: entry.role === "user" && !entry.from,
+							...(entry.from ? { from: entry.from.slice(0, 300) } : {}),
 							at: entry.createdAt,
 						})
 					: await store.api.unpinMessage({ botId, entryId: entry.id });
@@ -66,7 +67,7 @@ export function PinnedMenu({ botId, botName }: { botId: string; botName: string 
 				<MenuItem key={pin.entryId} onSelect={() => showEntry(pin.entryId)}>
 					<span className="kb-pinned__item">
 						<span className="kb-pinned__who">
-							{pin.mine ? "You" : botName} · {formatStamp(pin.at)}
+							{pin.from ?? (pin.mine ? "You" : botName)} · {formatStamp(pin.at)}
 						</span>
 						<span className="kb-pinned__text">{pin.text}</span>
 					</span>
