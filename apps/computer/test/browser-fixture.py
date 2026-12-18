@@ -26,6 +26,7 @@ PAGES = {
     "/challenge": "<!doctype html><title>Just a moment...</title><p>Checking your browser before you go on.</p>",
     "/verify": "<!doctype html><title>Verify</title><label>Code <input autocomplete=\"one-time-code\" inputmode=\"numeric\"></label>",
     "/hidden": "<!doctype html><title>Hidden</title><form style=\"display:none\"><input type=\"password\"></form><p>Nothing to sign in to</p>",
+    "/buy": "<!doctype html><title>Buy</title><button id=\"pay\"><img alt=\"\" src=\"/x.png\"><span><h2>Place order</h2></span></button><button></button><a href=\"/popup\">Terms</a><input type=\"submit\" value=\"Subscribe\"><iframe src=\"https://js.stripe.com/v3/\" width=\"400\" height=\"200\"></iframe>",
     "/hang": "<!doctype html><title>Hang</title><button onclick=\"while (true) {}\">Freeze</button>",
     "/script-page": "<!doctype html><title>Script page</title><div id=\"root\"></div><img src=\"/slow.png\" alt=\"\"><script defer src=\"/app.js\"></script>",
     "/slow-image": "<!doctype html><title>Slow image</title><h1>Words first</h1><img src=\"/slow.png\" alt=\"\">",

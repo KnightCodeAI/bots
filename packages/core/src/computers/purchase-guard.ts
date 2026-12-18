@@ -2,155 +2,215 @@ import { defineTool, type ToolRegistration } from "@knightcode/durable";
 import type { Sql } from "@heygofer/ports";
 import { num, obj, opt, str } from "@knightcode/schema";
 import { END_TURN, type Gate, gateMessage } from "../actions/action-tools.ts";
+import type { BrowserRequest, BrowserResult, DesktopRequest, DesktopResult } from "./browser-tools.ts";
+import {
+	asksForMoney,
+	type Control,
+	finishes,
+	hostOfPage,
+	isCheckout,
+	isLastStep,
+	isOrdered,
+	type Page,
+	purchaseScope,
+} from "./purchase-words.ts";
 
 export const PURCHASE_PASS_MS = 10 * 60_000;
 export const PURCHASE_ACTION = "browser.purchase";
-const CARD_PURCHASE_ACTION = "payments.purchase";
+export const PURCHASE_SPENT_KEY = "purchase_spent_at";
 
-const LAST_STEP =
-	/^(?:place (?:my |your |the )?order|buy(?: it)? now|pay(?: now| securely| with\b| \S*\d)?|complete (?:my |your |the )?(?:purchase|order|payment|booking|checkout)|confirm (?:and pay|& pay|(?:my |your |the )?(?:purchase|order|payment|booking))|submit (?:my |your |the )?(?:order|payment)|book now|order now|purchase(?: now)?|subscribe and pay|start (?:my |your )?(?:paid )?(?:subscription|membership)|checkout now|proceed to payment|make payment)\b/i;
-const CHECKOUT_PAGE = /checkout|check-out|payment|place-?order|order-?review|billing|purchase|\/pay\b|basket|\/cart\b/i;
-const BARE_LAST_STEP =
-	/^(?:subscribe|buy|order|confirm|book|donate|submit|finish|reserve|rent|renew|upgrade)(?: now| today)?$/i;
-const TO_CHECKOUT = /^(?:(?:proceed|go|continue) to )?check ?out\b(?! now| and\b| &)/i;
-const STAYS_OPEN =
-	/^(?:(?:add|apply|edit|change|modify|update|remove|delete|clear|back|go back|return|previous|continue|next|proceed to (?:delivery|shipping)|close|dismiss|cancel|save|select|choose|show|hide|view|see|more|less|menu|search|find|sign in|log ?in|create (?:an )?account|help|chat|open|expand|collapse|toggle|copy|share|print|(?:accept|allow|reject|decline)(?: all)?(?: cookies)?$|use|deliver|ship|increase|decrease|quantity|qty)\b|[+\-\u2212\u2013\u00d7]$)/i;
-const SPENDS =
-	/[$\u20ac\u00a3\u20b9\u00a5]\s?\d|\b(?:pay|buy|purchase|subscribe|donate|funds|credits|money|balance)\b|(?:\band|&|\+) (?:place|submit|order|confirm|book)\b/i;
-const FIELDS = new Set([
-	"textbox",
-	"searchbox",
-	"combobox",
-	"listbox",
-	"option",
-	"checkbox",
-	"radio",
-	"switch",
-	"slider",
-	"spinbutton",
-	"tab",
-]);
-const SCRIPT_ACTS = /\.click\s*\(|\.submit\s*\(|requestSubmit|dispatchEvent|\.press\s*\(/;
+const PRESSES = new Set(["click", "double_click", "check", "uncheck", "drag"]);
+const ACTIVATING_KEY = /^(?:\s*|enter|return|numpadenter|kp_enter|space(?:bar)?)$/i;
+const SUBMITTING_KEY = /^(?:[\r\n]*|enter|return|numpadenter|kp_enter)$/i;
+const SAME_SPOT = 10;
 
-export class PageNames {
-	private readonly names = new Map<string, { role: string; name: string }>();
-	private read = false;
-	url: string | undefined;
-	title: string | undefined;
+type Held = { taken: string; as: "purchase" | "unclear" };
 
-	saw(result: { snapshot?: string | undefined; url?: string | undefined }): void {
-		if (result.url && result.url !== this.url) {
-			this.names.clear();
-			this.url = result.url;
+export interface PurchaseGuardPorts {
+	read(ref: string): Promise<BrowserResult>;
+	point(x: number, y: number): Promise<BrowserResult>;
+	confirmed(scope: string, as: Held["as"]): Promise<boolean>;
+	spent(): Promise<void>;
+}
+
+const refusal = ({ taken }: Held) =>
+	`Not done: ${taken} looks like the last step of a purchase, which needs the owner's confirmation first. If it is, call confirm_purchase from this page with the site, what is being bought and the final total the page shows, shipping and tax included; once the owner confirms, take this step again within 10 minutes. If it is not a purchase, look for another control on the page that does the same. Never look for another way to finish a purchase.`;
+
+const clicking = (control: Control | undefined, page: Page): Held | undefined => {
+	const as = finishes(control, page);
+	if (!as) return undefined;
+	const where = isLastStep(control?.name ?? "") ? "" : " on a checkout page";
+	return { taken: control?.name ? `clicking "${control.name}"${where}` : "clicking a control on a checkout page", as };
+};
+
+export class PurchaseGuard {
+	private last: Page = {};
+	private asked: Held["as"] = "purchase";
+	private paying: Page | undefined;
+	private readonly ports: PurchaseGuardPorts;
+
+	constructor(ports: PurchaseGuardPorts) {
+		this.ports = ports;
+	}
+
+	async browser(request: BrowserRequest): Promise<BrowserResult | undefined> {
+		if (request.action === "dialog") return request.accept ? this.dialog() : undefined;
+		if (request.action === "evaluate") {
+			const page = await this.look("page");
+			if (page.error) return page;
+			return this.hold(
+				isCheckout(page) ? { taken: "running a script on a checkout page", as: "purchase" } : undefined,
+				page,
+			);
 		}
-		if (result.snapshot) this.read = true;
-		for (const line of (result.snapshot ?? "").split("\n")) {
-			const header = /^(URL|Title):\s*(.*)$/.exec(line.trim());
-			if (header?.[1] === "URL" && header[2] && header[2] !== this.url) {
-				this.names.clear();
-				this.url = header[2];
-			} else if (header?.[1] === "Title") this.title = header[2];
-			const element = /^[+\s]*\[(\d+)\]\s+(\S+)(?:\s+"(.*)")?/.exec(line);
-			if (element) this.names.set(element[1]!, { role: element[2]!, name: element[3] ?? "" });
+		if (request.action !== "act") return undefined;
+		const key = request.do === "press" ? (request.text ?? "Enter") : undefined;
+		if (key === undefined ? !PRESSES.has(request.do) : !ACTIVATING_KEY.test(key)) return undefined;
+		const page = await this.look(request.ref);
+		if (page.error) return page;
+		const held = clicking(page.element, page);
+		if (held || key === undefined || !SUBMITTING_KEY.test(key) || !isCheckout(page)) return this.hold(held, page);
+		return this.hold({ taken: "pressing Enter on a checkout page", as: "purchase" }, page);
+	}
+
+	async desktop(request: DesktopRequest): Promise<DesktopResult | undefined> {
+		const at = pressedSpot(request);
+		if (at) {
+			const page = await this.ports.point(at.x, at.y);
+			this.saw(page);
+			const here = page.url ? page : this.last;
+			const held = page.error
+				? isCheckout(here) || asksForMoney(page.dialog?.message ?? "")
+					? ({ taken: "a desktop click on a checkout page", as: "purchase" } as const)
+					: undefined
+				: clicking(page.element, here);
+			return this.hold(held, here);
 		}
+		if (!sendsKey(request)) return undefined;
+		const page = await this.look("page");
+		const here = page.url ? page : this.last;
+		return this.hold(
+			isCheckout(here) ? { taken: "pressing Enter or Space on a checkout page", as: "purchase" } : undefined,
+			here,
+		);
 	}
 
-	control(ref: string): { role: string; name: string } | undefined {
-		return this.names.get(ref.trim().replace(/^\[|\].*$/g, ""));
+	async toConfirm(): Promise<{ host: string; scope: string; as: Held["as"] } | undefined> {
+		const page = await this.look("page");
+		const here = page.url ? page : this.last;
+		const host = hostOfPage(here);
+		return host ? { host, scope: purchaseScope(here), as: this.asked } : undefined;
 	}
 
-	unread(tool: string): "snapshot" | "location" | undefined {
-		if (tool === "browser_act" || tool === "browser_steps") return this.read ? undefined : "snapshot";
-		if (tool === "browser_page" || tool === "computer_act") return this.url ? undefined : "location";
-		return undefined;
+	async settle(result: BrowserResult): Promise<void> {
+		if (!result.url) return;
+		const before = this.paying;
+		this.saw(result);
+		if (!before) return;
+		const left =
+			result.url !== before.url &&
+			hostOfPage(before) === hostOfPage(result) &&
+			isCheckout(before) &&
+			!isCheckout(result);
+		if (!left && !isOrdered(result)) return;
+		this.paying = undefined;
+		await this.ports.spent();
 	}
 
-	host(): string {
-		try {
-			return new URL(this.url ?? "").hostname.replace(/^www\./, "");
-		} catch {
-			return "";
+	private saw(page: Page): void {
+		if (!page.url) return;
+		if (page.url !== this.last.url) this.asked = "purchase";
+		this.last = { url: page.url, title: page.title, payment: page.payment };
+	}
+
+	private async look(ref: string): Promise<BrowserResult> {
+		const page = await this.ports.read(ref);
+		this.saw(page);
+		return page;
+	}
+
+	private async dialog(): Promise<BrowserResult | undefined> {
+		const { dialog } = await this.look("page");
+		if (!dialog || (dialog.type !== "confirm" && dialog.type !== "prompt")) return undefined;
+		const money = asksForMoney(dialog.message) || isLastStep(dialog.message);
+		return this.hold(
+			money || isCheckout(this.last)
+				? { taken: `accepting "${dialog.message}"`, as: money ? "purchase" : "unclear" }
+				: undefined,
+			this.last,
+		);
+	}
+
+	private async hold(held: Held | undefined, page: Page): Promise<{ error: string } | undefined> {
+		if (!held) return undefined;
+		if (await this.ports.confirmed(purchaseScope(page), held.as)) {
+			if (held.as === "purchase") this.paying = { url: page.url, title: page.title, payment: page.payment };
+			return undefined;
 		}
-	}
-
-	checkout(): boolean {
-		return CHECKOUT_PAGE.test(this.url ?? "") || CHECKOUT_PAGE.test(this.title ?? "");
+		this.asked = held.as;
+		return { error: refusal(held) };
 	}
 }
 
-export const isLastStep = (words: string) => LAST_STEP.test(words.trim().replace(/\s+/g, " "));
-
-const staysOpen = (words: string) => TO_CHECKOUT.test(words) || (STAYS_OPEN.test(words) && !SPENDS.test(words));
-
-function finishesCheckout({ role, name }: { role: string; name: string }): boolean {
-	const words = name.trim().replace(/\s+/g, " ");
-	if (FIELDS.has(role)) return false;
-	if (!words) return true;
-	return role === "button" ? !staysOpen(words) : BARE_LAST_STEP.test(words);
+function pressedSpot(request: DesktopRequest): { x: number; y: number } | undefined {
+	if (request.action === "click" || request.action === "double_click") return request;
+	const start = request.action === "drag" ? request.points[0] : undefined;
+	const end = request.action === "drag" ? request.points.at(-1) : undefined;
+	if (!start || !end) return undefined;
+	return Math.hypot(end.x - start.x, end.y - start.y) < SAME_SPOT ? end : undefined;
 }
 
-type Step = { ref?: unknown; do?: unknown; text?: unknown };
+const sendsKey = (request: DesktopRequest) =>
+	request.action === "type"
+		? /[\r\n]/.test(request.text)
+		: request.action === "key" && request.keys.some((key) => ACTIVATING_KEY.test(key.split("+").at(-1) ?? ""));
 
-export function purchaseStep(tool: string, args: Record<string, unknown>, page: PageNames): string | undefined {
-	const step = (one: Step): string | undefined => {
-		const kind = String(one.do ?? "");
-		const ref = typeof one.ref === "string" ? one.ref : "";
-		if (kind === "click" || kind === "double_click") {
-			const control = page.control(ref);
-			if (control && isLastStep(control.name)) return `clicking "${control.name}"`;
-			if (!page.checkout() || (control && !finishesCheckout(control))) return undefined;
-			return control?.name ? `clicking "${control.name}" on a checkout page` : "clicking a control on a checkout page";
-		}
-		if (kind === "press" && /^(?:enter|return)$/i.test(String(one.text ?? "").trim()) && page.checkout())
-			return "pressing Enter on a checkout page";
-		return undefined;
-	};
-	if (tool === "browser_act") return step(args);
-	if (tool === "browser_steps" && Array.isArray(args.steps))
-		for (const one of args.steps as Step[]) {
-			const taken = step(one);
-			if (taken) return taken;
-		}
-	if (
-		tool === "browser_page" &&
-		args.action === "evaluate" &&
-		page.checkout() &&
-		SCRIPT_ACTS.test(String(args.script ?? ""))
-	)
-		return "a page script that clicks or submits on a checkout page";
-	if (tool === "computer_act" && page.checkout()) {
-		if (args.action === "click" || args.action === "double_click") return "a desktop click on a checkout page";
-		if (
-			args.action === "key" &&
-			Array.isArray(args.keys) &&
-			args.keys.some((key) => /^(?:return|enter|kp_enter)$/i.test(String(key)))
-		)
-			return "pressing Enter on a checkout page";
-	}
-	return undefined;
+export function controlIn(snapshot: string, ref: string): Control | undefined {
+	const lines = snapshot.split("\n");
+	const elements = lines.slice(lines.lastIndexOf("Elements:") + 1);
+	const found = elements.flatMap((line) => {
+		const element = /^( *)\[(\d+)\]\s+(\S+)(?:\s+"(.*)")?$/.exec(line);
+		return element?.[2] === ref ? [{ indent: element[1]!.length, role: element[3]!, name: element[4] ?? "" }] : [];
+	});
+	const own = found.filter((element) => element.indent === 0);
+	const [first, ...rest] = own.length ? own : found;
+	if (!first) return undefined;
+	return rest.some((other) => other.name !== first.name)
+		? { role: first.role, name: "" }
+		: { role: first.role, name: first.name };
 }
-
-export const purchaseRefusal = (taken: string) =>
-	`Not done: ${taken} looks like the last step of a purchase, which needs the owner's confirmation first. Call confirm_purchase with the site, what is being bought and the total the page shows (or buy, where it is offered); once the owner confirms, take this step again within 10 minutes. Ask from this page: a confirmation counts only on the site it was asked from. Never look for another way to finish it.`;
 
 export async function purchaseConfirmed(
 	sql: Pick<Sql, "query">,
 	botId: string,
-	host: string,
+	scope: string,
+	as: Held["as"],
 	now = Date.now(),
 ): Promise<boolean> {
+	if (!scope) return false;
 	const { rows } = await sql.query<{ id: string }>(
-		"SELECT id FROM actions WHERE bot_id = $1 AND approved_at > $2 AND (intent->>'tool' = $3 OR (intent->>'tool' = $4 AND intent->'args'->>'host' = $5)) LIMIT 1",
-		[botId, now - PURCHASE_PASS_MS, CARD_PURCHASE_ACTION, PURCHASE_ACTION, host],
+		`SELECT id FROM actions WHERE bot_id = $1 AND intent->>'tool' = $2 AND intent->'args'->>'scope' = $3
+			AND ($4 = 'unclear' OR intent->'args'->>'as' = 'purchase')
+			AND approved_at > GREATEST($5, COALESCE((SELECT value::bigint FROM bot_meta WHERE bot_id = $1 AND key = $6), 0))
+			LIMIT 1`,
+		[botId, PURCHASE_ACTION, scope, as, now - PURCHASE_PASS_MS, PURCHASE_SPENT_KEY],
 	);
 	return rows.length > 0;
 }
 
-export function confirmPurchaseTool(gate: Gate, page: Pick<PageNames, "host">): ToolRegistration {
+const named = (site: string) =>
+	site
+		.trim()
+		.toLowerCase()
+		.replace(/^https?:\/\//, "")
+		.replace(/^www\./, "")
+		.replace(/[/?#].*$/, "");
+
+export function confirmPurchaseTool(gate: Gate, guard: Pick<PurchaseGuard, "toConfirm">): ToolRegistration {
 	return defineTool({
 		name: "confirm_purchase",
 		description:
-			"Ask the owner to confirm a purchase before its last step (Place order, Pay, Buy now, Book now), which your browser does not take without it. Ask from the page that last step is on: the confirmation counts only on that site. Give the site, what is being bought and the total exactly as the page shows them. Their answer comes as a message; once confirmed, take the step within 10 minutes.",
+			"Ask the owner to confirm a purchase before its last step (Place order, Pay, Buy now, Book now), which your browser does not take without it. Ask from the page that last step is on, once it shows the final total: the confirmation counts only for that checkout. Give the site, what is being bought and the total exactly as the page shows them. Their answer comes as a message; once confirmed, take the step within 10 minutes.",
 		deferred: true,
 		parameters: obj({
 			site: str({ description: "The shop or site, as its address shows it" }),
@@ -159,12 +219,31 @@ export function confirmPurchaseTool(gate: Gate, page: Pick<PageNames, "host">): 
 			amount: opt(num({ description: "The total as a number, when the page shows one" })),
 		}),
 		execute: async (args) => {
+			const at = await guard.toConfirm();
+			if (!at)
+				return {
+					output: [
+						{
+							type: "text" as const,
+							text: "Open the page with the order's last step in your browser first, then ask.",
+						},
+					],
+					isError: true,
+				};
+			const site = named(args.site) === at.host ? at.host : `${at.host} (the bot calls it "${args.site}")`;
 			const result = await gate(
 				{
 					tool: PURCHASE_ACTION,
-					title: `Place the order on ${args.site}: ${args.item}, ${args.total}`,
-					target: args.site,
-					args: { site: args.site, item: args.item, total: args.total, host: page.host(), nonce: crypto.randomUUID() },
+					title: `Place the order on ${site}: ${args.item}, ${args.total}`,
+					target: at.host,
+					args: {
+						site: args.site,
+						item: args.item,
+						total: args.total,
+						scope: at.scope,
+						as: at.as,
+						nonce: crypto.randomUUID(),
+					},
 				},
 				{ alwaysAsk: true },
 			);

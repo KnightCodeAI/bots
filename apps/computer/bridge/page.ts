@@ -15,7 +15,7 @@ export type ActKind =
 	| "drag";
 
 export type BrowserRequest =
-	| { action: "snapshot"; offset?: number; selector?: string }
+	| { action: "snapshot"; offset?: number; selector?: string; element?: string }
 	| { action: "navigate"; url: string; newTab?: boolean }
 	| { action: "act"; ref: string; do: ActKind; text?: string; to?: string }
 	| { action: "fill"; ref: string; secret: string }
@@ -188,8 +188,49 @@ const ELEMENT_DETAILS = `function () {
 	return JSON.stringify({ selector, text });
 }`;
 
+const PRESSED_ELEMENT = `function () {
+	const node = this.nodeType === 1 ? this : this.parentElement;
+	return node?.closest("a[href],button,input,select,textarea,summary,[role=button],[role=link],[role=menuitem]") ?? node;
+}`;
+
+const SHOWN_FRAMES = `JSON.stringify([...document.querySelectorAll("iframe")].flatMap((frame) => {
+	const box = frame.getBoundingClientRect();
+	return box.width >= 200 && box.height >= 100 && getComputedStyle(frame).visibility !== "hidden" ? [frame.src] : [];
+}))`;
+
+async function payingInfo(send: Send) {
+	const { result } = await send("Runtime.evaluate", { expression: SHOWN_FRAMES, returnByValue: true });
+	const payment = (JSON.parse(String(result?.value || "[]")) as string[]).some((url) => PAYMENT_HOSTS.test(hostOf(url)));
+	return { ...(await pageInfo(send)), ...(payment ? { payment } : {}) };
+}
+
+async function describeElement(send: Send, objectId: string) {
+	const { node } = await send("DOM.describeNode", { objectId });
+	const details = await send("Runtime.callFunctionOn", { objectId, functionDeclaration: ELEMENT_DETAILS, returnByValue: true });
+	const { selector, text } = JSON.parse(String(details.result?.value || "{}")) as { selector?: string; text?: string };
+	const ref = node.backendNodeId as number;
+	const { nodes } = (await send("Accessibility.getPartialAXTree", { backendNodeId: ref, fetchRelatives: false }).catch(() => ({ nodes: [] }))) as {
+		nodes: AxNode[];
+	};
+	const ax = nodes.find((item) => item.backendDOMNodeId === ref) ?? nodes[0];
+	const role = ax?.role?.value && !SKIP_ROLES.has(ax.role.value) ? ax.role.value : String(node.localName ?? "element");
+	const name = (ax?.name?.value ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
+	return { ref: String(ref), role, name: name || (text ?? "").slice(0, 80), ...(selector ? { selector } : {}), ...(text ? { text } : {}) };
+}
+
+async function elementAt(send: Send, user: string, ref: string) {
+	const info = await payingInfo(send);
+	if (ref === "page") return info;
+	const backendNodeId = Number(ref);
+	if (!Number.isInteger(backendNodeId)) return { ...info, error: "Unknown ref; take a new browser_snapshot." };
+	if (await staleRef(send, user, backendNodeId)) return { ...(await snapshot(send, user)), error: STALE_REF };
+	const { object } = await send("DOM.resolveNode", { backendNodeId });
+	const { result } = await send("Runtime.callFunctionOn", { objectId: object.objectId, functionDeclaration: PRESSED_ELEMENT });
+	return { ...info, element: await describeElement(send, result.objectId!) };
+}
+
 async function pointedAt(send: Send, screenX: number, screenY: number) {
-	const info = await pageInfo(send);
+	const info = await payingInfo(send);
 	const { result } = await send("Runtime.evaluate", {
 		expression: "JSON.stringify([screenX, screenY, outerWidth - innerWidth, outerHeight - innerHeight, devicePixelRatio, innerWidth, innerHeight])",
 		returnByValue: true,
@@ -209,17 +250,7 @@ async function pointedAt(send: Send, screenX: number, screenY: number) {
 	}
 	const { object } = await send("DOM.resolveNode", { backendNodeId: found.backendNodeId });
 	const { result: meant } = await send("Runtime.callFunctionOn", { objectId: object.objectId, functionDeclaration: MEANT_ELEMENT });
-	const { node } = await send("DOM.describeNode", { objectId: meant.objectId });
-	const details = await send("Runtime.callFunctionOn", { objectId: meant.objectId, functionDeclaration: ELEMENT_DETAILS, returnByValue: true });
-	const { selector, text } = JSON.parse(String(details.result?.value || "{}")) as { selector?: string; text?: string };
-	const ref = node.backendNodeId as number;
-	const { nodes } = (await send("Accessibility.getPartialAXTree", { backendNodeId: ref, fetchRelatives: false }).catch(() => ({ nodes: [] }))) as {
-		nodes: AxNode[];
-	};
-	const ax = nodes.find((item) => item.backendDOMNodeId === ref) ?? nodes[0];
-	const role = ax?.role?.value && !SKIP_ROLES.has(ax.role.value) ? ax.role.value : String(node.localName ?? "element");
-	const name = (ax?.name?.value ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
-	return { ...info, element: { ref: String(ref), role, name: name || (text ?? "").slice(0, 80), ...(selector ? { selector } : {}), ...(text ? { text } : {}) } };
+	return { ...info, element: await describeElement(send, meant.objectId!) };
 }
 
 export type Send = CDPSession["send"];
@@ -459,7 +490,7 @@ export async function pageAction(send: Send, user: string, request: BrowserReque
 			return pageInfo(send);
 		}
 		case "snapshot":
-			return snapshot(send, user, request);
+			return request.element === undefined ? snapshot(send, user, request) : elementAt(send, user, request.element);
 		case "wait": {
 			const until = Date.now() + Math.min(Math.max(request.ms ?? 10_000, 0), WAIT_MAX_MS);
 			const check = request.text

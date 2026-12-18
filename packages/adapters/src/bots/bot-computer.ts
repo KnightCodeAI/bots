@@ -25,10 +25,9 @@ import {
 	type ProgramSandbox,
 	confirmPurchaseTool,
 	metaSavedSteps,
-	PageNames,
 	purchaseConfirmed,
-	purchaseRefusal,
-	purchaseStep,
+	PURCHASE_SPENT_KEY,
+	PurchaseGuard,
 	rememberingComputer,
 	waitOutCheck,
 	savedStepsTool,
@@ -78,6 +77,8 @@ export async function botComputerName(database: Database, accountId: string, bot
 	const settings = await database.account(accountId, (sql) => new SettingsStore(sql, accountId, botId).read());
 	return computerName(accountId, settings.privateComputer ? botId : undefined);
 }
+
+const SCREEN = { width: 1280, height: 800 };
 
 export async function botComputer(
 	computers: BotComputersConfig,
@@ -185,16 +186,15 @@ export async function botComputer(
 	};
 	let page: string | undefined;
 	let filled: { origin: string; code: boolean; at: number } | undefined;
-	const seen = new PageNames();
-	const checkSent = computerChecker(gateContext(actions, accountId, botId));
-	const checkComputer = async (tool: string, args: Record<string, unknown>, at?: string) => {
-		const unread = seen.unread(tool);
-		if (unread) await access.browser({ action: unread });
-		const taken = purchaseStep(tool, args, seen);
-		if (taken && !(await database.account(accountId, (sql) => purchaseConfirmed(sql, botId, seen.host()))))
-			return purchaseRefusal(taken);
-		return checkSent(tool, args, at);
-	};
+	const purchases = new PurchaseGuard({
+		read: async (element) => computerBrowser(computers, await name(), botId, { action: "snapshot", element }),
+		point: async (x, y) =>
+			computerBrowser(computers, await name(), botId, { action: "point", x: x / SCREEN.width, y: y / SCREEN.height }),
+		confirmed: (scope, as) => database.account(accountId, (sql) => purchaseConfirmed(sql, botId, scope, as)),
+		spent: () =>
+			database.account(accountId, (sql) => setMeta(sql, accountId, botId, PURCHASE_SPENT_KEY, String(Date.now()))),
+	});
+	const checkComputer = computerChecker(gateContext(actions, accountId, botId));
 	const access: ComputerAccess = {
 		checkSite: siteChecker(gateContext(actions, accountId, botId)),
 		siteNotes: async (url) =>
@@ -203,6 +203,8 @@ export async function botComputer(
 			),
 		browser: async (request) => {
 			await hold();
+			const refused = await purchases.browser(request);
+			if (refused) return refused;
 			if (request.action !== "location" && request.action !== "dialog" && request.action !== "fill")
 				await database.account(accountId, (sql) => markOutside(sql, accountId, botId, RUN_KEY, "web"));
 			const computer = await name();
@@ -216,7 +218,7 @@ export async function botComputer(
 				page = result.url;
 				await database.account(accountId, (sql) => setMeta(sql, accountId, botId, LAST_PAGE_KEY, result.url!));
 			}
-			seen.saw(result);
+			await purchases.settle(result);
 			const refusal = filled && loginRefusal(result, filled);
 			if (refusal) {
 				filled = undefined;
@@ -226,6 +228,8 @@ export async function botComputer(
 		},
 		desktop: async (request) => {
 			await hold();
+			const refused = await purchases.desktop(request);
+			if (refused) return refused;
 			return computerDesktop(computers, await name(), botId, request);
 		},
 		fillLogin: async (ref, itemId, field) => {
@@ -288,7 +292,10 @@ export async function botComputer(
 				createWriteTool(),
 				{ ...createEditTool(), deferred: true as const },
 				...computerTools(rememberingComputer(access, botId)),
-				confirmPurchaseTool((intent, options) => gate(gateContext(actions, accountId, botId), intent, options), seen),
+				confirmPurchaseTool(
+					(intent, options) => gate(gateContext(actions, accountId, botId), intent, options),
+					purchases,
+				),
 				shareFileTool({ read: readFile, save, post }),
 			]
 				.map((tool) => checkedComputerTool(tool as ToolRegistration, checkComputer, () => page))

@@ -4,6 +4,7 @@ import {
 	botUserFor,
 	type BrowserRequest,
 	browserStepLabel,
+	controlIn,
 	desktopStepLabel,
 	type BrowserResult,
 	type ComputerProvider,
@@ -253,6 +254,19 @@ export async function computerBrowser(
 	if (!READS_ONLY.has(request.action)) {
 		const busy = await screenBusy(config, computer, botId);
 		if (busy) return { error: busy };
+	}
+	if (request.action === "snapshot" && request.element !== undefined) {
+		const { pointer: _pointer, ...read } = await provider.browser(computer, await botUserFor(botId), request);
+		const { url, title, error, dialog, payment, element, snapshot, tabNote } = read;
+		const found = element ?? controlIn(snapshot ?? "", request.element);
+		return {
+			...(url ? { url } : {}),
+			...(title ? { title } : {}),
+			...(dialog ? { dialog } : {}),
+			...(error ? { error, ...(snapshot ? { snapshot } : {}), ...(tabNote ? { tabNote } : {}) } : {}),
+			...(payment ? { payment } : {}),
+			...(found ? { element: { ref: request.element, ...found } } : {}),
+		};
 	}
 	const routed =
 		request.action === "navigate" && config.home

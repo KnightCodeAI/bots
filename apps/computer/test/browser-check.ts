@@ -16,6 +16,8 @@ type Result = {
 	challenge?: string;
 	signIn?: "password" | "code";
 	uncertain?: boolean;
+	payment?: boolean;
+	element?: { ref: string; role: string; name: string };
 	recording?: { active: boolean; startedAt?: number; path?: string; seconds?: number; bytes?: number; note?: string; data?: string };
 };
 
@@ -199,6 +201,28 @@ await saved.arrayBuffer();
 await browser({ action: "navigate", url: `${SITE}/` });
 const cookie = await browser({ action: "evaluate", script: "document.cookie" });
 check("a session cookie lasts through the save", cookie.value?.includes("sid=kept"), cookie);
+
+await browser({ action: "navigate", url: `${SITE}/buy` });
+page = await browser({ action: "snapshot" });
+const pay = await browser({ action: "snapshot", element: ref(page.snapshot, "button", "Place order") });
+check("names one control", pay.element?.role === "button" && pay.element.name === "Place order" && pay.url === `${SITE}/buy` && !pay.snapshot, pay);
+const inside = await browser({ action: "snapshot", element: ref(page.snapshot, "heading", "Place order") });
+check("names the button around what is inside it", inside.element?.role === "button" && inside.element.name === "Place order", inside);
+const submit = await browser({ action: "snapshot", element: ref(page.snapshot, "button", "Subscribe") });
+check("names a submit field", submit.element?.role === "button" && submit.element.name === "Subscribe", submit);
+const bare = /\[(\d+)\] button$/m.exec(page.snapshot ?? "")?.[1];
+check("says when a button has no name", bare && (await browser({ action: "snapshot", element: bare })).element?.name === "", bare);
+check("says a payment form shows", pay.payment === true, pay);
+await browser({ action: "evaluate", script: "document.getElementById('pay').querySelector('h2').textContent = 'Pay now'" });
+const renamed = await browser({ action: "snapshot", element: pay.element!.ref });
+check("names it as it is now", renamed.element?.name === "Pay now", renamed);
+const afterLook = await browser({ action: "act", ref: pay.element!.ref, do: "click" });
+check("looking does not hide what changed since the last view", afterLook.snapshot?.includes("Pay now"), afterLook.snapshot);
+const old = pay.element!.ref;
+await browser({ action: "navigate", url: `${SITE}/` });
+await browser({ action: "snapshot" });
+check("refuses a control from an older page", (await browser({ action: "snapshot", element: old })).error?.includes("older version"));
+check("says where it is without a control", (await browser({ action: "snapshot", element: "page" })).url === `${SITE}/`);
 
 if (failed) {
 	console.log(`${failed} BROWSER CHECKS FAILED`);

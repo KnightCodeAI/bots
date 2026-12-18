@@ -5,7 +5,7 @@ import { AUTHENTICATOR_FIELD } from "../vault/authenticator.ts";
 import { blockedAdvice, otherRoutesHint } from "./site-routes.ts";
 
 export type BrowserRequest =
-	| { action: "snapshot"; offset?: number; selector?: string }
+	| { action: "snapshot"; offset?: number; selector?: string; element?: string }
 	| { action: "navigate"; url: string; newTab?: boolean }
 	| { action: "act"; ref: string; do: ActKind; text?: string; to?: string }
 	| { action: "fill"; ref: string; secret: string }
@@ -75,6 +75,7 @@ export type BrowserResult = {
 	recording?: TabRecording;
 	posted?: string;
 	element?: PointedElement;
+	payment?: boolean;
 };
 
 export const clockOf = (seconds: number) =>

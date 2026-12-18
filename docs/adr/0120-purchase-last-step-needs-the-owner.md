@@ -1,27 +1,40 @@
 # 0120. The last step of a purchase needs the owner's confirmation
 
 - Status: accepted
-- Code: `packages/core/src/computers/purchase-guard.ts` (`purchaseStep`, `purchaseConfirmed`, `PURCHASE_PASS_MS`, `confirmPurchaseTool`)
+- Code: `packages/core/src/computers/purchase-guard.ts` (`PurchaseGuard`, `purchaseConfirmed`, `PURCHASE_PASS_MS`, `confirmPurchaseTool`), `packages/core/src/computers/purchase-words.ts` (`finishes`, `isCheckout`, `purchaseScope`), `packages/adapters/src/bots/bot-computer.ts`, `apps/computer/bridge/page.ts` (`elementAt`)
 
 ## Context
 
 Sites keep a saved card, so one click on "Place order" buys. Approval levels let the owner allow most actions without
 asking; a purchase must not be one of them.
 
+The first guard remembered the page as the bot last saw it and judged a tool call by that. The memory was empty after a
+restart, stale after a desktop click, and could be written by the page's own text; and a press of Space or a "check" on
+the same button was not judged at all.
+
 ## Decision
 
-At every approval level, the bot's browser and desktop refuse a purchase's last step until the owner confirmed that
-purchase (confirm_purchase's card, or buy's passkey) within the last ten minutes. The guard reads the named control's
-words from the page as the bot last saw it, and reads the page itself when the bot has not seen one since it was
-loaded. On a checkout page every button counts as the last step unless its words plainly lead nowhere final ("Edit",
-"Apply", "Continue to payment"), so "Subscribe" and a label in another language are held. A step it cannot name there (a
-button with no label, a desktop click by point, Enter, a page script that clicks or submits) counts too.
+At every approval level, the bot's browser and desktop tools refuse a purchase's last step until the owner confirmed it
+with confirm_purchase's card.
 
-A confirmation counts only on the host the browser was on when the bot asked, as the server saw it, not as the bot wrote
-it. It stays good for the ten minutes, because a card may be declined or the shop may add a second "Pay" step.
+- The guard stands where every browser and desktop request leaves for the computer, so `browser_act`, `browser_steps`,
+  `browser_run` and saved steps all pass it, one request at a time.
+- It remembers nothing about the page. Before any request that presses a control (a click, a check, a drag, Enter or
+  Space), it asks the browser what that control is now. When it cannot find out, nothing is done.
+- On any page, words that finish a purchase are held ("Place order", "Buy $4.99"). On a checkout page, a button is held
+  unless its words plainly lead nowhere final ("Edit", "No thanks", "Continue to payment"), as are scripts, Enter, and
+  anything without a name. A page is a checkout by a part of its address, its host, its title, or a payment form on it.
+- A confirmation counts for ten minutes on the host the browser was on when the bot asked, and on a host many shops share
+  (Stripe, PayPal) only for that one checkout. The card names that host, not the one the bot gives.
+- It ends early once the page says the order is placed or the bot leaves that shop's checkout. It survives a declined card
+  and a bank's own page.
+- One asked at an unclear button ("OK") does not cover a clear one ("Place order"), where the total may have changed.
 
 ## Consequences
 
-Some harmless clicks on checkout pages ask for confirmation, and a bot that asks on the shop's page must ask again when
-payment moves to another host. Treating unnamed steps as safe, or letting an approval
-level skip the guard, lets a bot buy with one click.
+Some harmless clicks on checkout pages ask for confirmation. Treating unnamed steps as safe, or letting an approval
+level skip the guard, lets a bot buy with one click. Each press costs one more short request to the computer.
+
+The guard covers the bot's browser and desktop tools. The bot's shell runs as the same user as its browser, so it is not
+a barrier against a program the bot writes to drive the browser itself. Off a checkout page, a purchase button in words
+the lists do not know is not held.

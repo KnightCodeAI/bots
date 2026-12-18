@@ -230,12 +230,19 @@ export class FakeComputerProvider implements ComputerProvider {
 	}
 	readonly browserRequests: BrowserRequest[] = [];
 	readonly walls = new Map<string, { challenge?: string; blocked?: string }>();
+	async #controlAt(id: string, botUser: string): Promise<BrowserResult> {
+		const look: BrowserRequest = { action: "snapshot" };
+		const { url, title, snapshot } = await FakeComputerProvider.prototype.browser.call(this, id, botUser, look);
+		this.browserRequests.splice(this.browserRequests.indexOf(look), 1);
+		return { ...(url ? { url } : {}), ...(title ? { title } : {}), ...(snapshot ? { snapshot } : {}) };
+	}
 	async browser(
-		_id: string,
+		id: string,
 		botUser: string,
 		request: BrowserRequest,
 		page?: { status: number; body: string },
 	): Promise<BrowserResult> {
+		if (request.action === "snapshot" && request.element !== undefined) return this.#controlAt(id, botUser);
 		this.browserRequests.push(request);
 		this.addUser(botUser);
 		const sessionPath = `${chromeProfileDir(botUser)}/Default/Current Session`;
