@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Code: `packages/adapters/src/bots/stuck.ts` (`RUN_MAX_MS`, `checkStuck`), `packages/core/src/bots/bots.ts`
-  (`setBotStatus`, `working_since`)
+  (`setBotStatus`, `working_since`), `packages/adapters/src/bots/alongside.ts` (`stopAlongside`)
 
 ## Context
 
@@ -16,6 +16,11 @@ When a bot starts working, `setBotStatus` records the time as `working_since`. T
 runs for every working bot, stops a run that has worked for 4 hours, whatever its progress, posts "Stopped: <name> has
 worked on this for 4 hours. Send a message to carry on." in the chat and tells the owner. The check runs before the
 no-progress rules, so a run that has not reported progress yet is covered too.
+
+"Working" covers every conversation of the bot, including a routine running beside the chat. A stop input therefore
+aborts that routine's conversation as well as the main chat. Without this, a looping routine kept the bot working while
+each stop hit only the chat. The same holds for the owner's Stop, pausing the bot and stopping a routine run, which
+before this left a routine beside the chat running.
 
 ## Consequences
 

@@ -145,11 +145,11 @@ The `/delete-comment` skill moves decision comments here.
 - [0100. A bot may only narrow its own powers, and changes nothing else while outside text is in the run](0100-bot-self-update-only-narrows.md)
 - [0101. Every tool result is fenced as outside text unless the tool is on the trusted list](0101-fence-tool-results-by-default.md)
 - [0102. A model silent for 20 s (60 s when thinking) before its first output is switched or reported](0102-first-output-timeout.md)
-- [0236. A run is stopped after four hours of work, even while it makes progress](0236-run-time-ceiling.md)
 - [0103. Model credentials come only from the account; local model keys never leave the owner's computer](0103-model-credentials-belong-to-the-account.md)
 - [0104. Prompt sections are ordered from most to least stable, and the current time is a separate entry](0104-prompt-order-for-provider-cache.md)
 - [0105. Importing someone else's bot recipe offers memory and routines unticked, and never offers shared memory](0105-recipe-import-trusts-only-own-export.md)
 - [0106. A request refused for the balance is retried once at 90% of what the balance affords](0106-retry-once-for-affordable-tokens.md)
+- [0236. A run is stopped after four hours of work, even while it makes progress](0236-run-time-ceiling.md)
 
 ### core/channels
 

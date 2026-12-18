@@ -140,6 +140,14 @@ async function firstStatus(harness: RunningBot["harness"], conversationId: unkno
 
 const runRowId = (requestId: string) => `alongside-${requestId}`;
 
+export async function stopAlongside(database: Database, bot: RunningBot): Promise<void> {
+	const saved = await database.account(bot.accountId, (sql) => meta(sql, bot.botId, ALONGSIDE));
+	const running = saved ? (JSON.parse(saved) as Running) : undefined;
+	if (running?.conversationId === undefined) return;
+	const conversation = await bot.harness.conversation(Number(running.conversationId) as never, context);
+	await conversation?.abort(context);
+}
+
 export async function resumeAlongside(config: AlongsideConfig, bot: RunningBot): Promise<void> {
 	const saved = await config.database.account(bot.accountId, (sql) => meta(sql, bot.botId, ALONGSIDE));
 	if (!saved) return;
