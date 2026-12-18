@@ -41,10 +41,10 @@ export const COMPUTER_DENIED_NOTE =
 	"The owner said no to using the computer after reading outside text. Do not use the computer for this task: finish without it, or tell them in one or two lines what you could not do.";
 
 export function cardAnswerNote(text: string): string {
-	return `<card-answer>${text.replaceAll("</card-answer>", "")}</card-answer>`;
+	return `<card-answer>${text.replaceAll("</card-answer>", "<\\/card-answer>")}</card-answer>`;
 }
 export function preparedTaskNote(text: string): string {
-	return `<prepared-task>${text.replaceAll("</prepared-task>", "")}</prepared-task>`;
+	return `<prepared-task>${text.replaceAll("</prepared-task>", "<\\/prepared-task>")}</prepared-task>`;
 }
 const LISTEN_NOTE_START = "(You are listening in this chat.";
 export const LISTEN_NOTE = `${LISTEN_NOTE_START} Silence is the default: answer only when you are directly needed, as when someone asks you something or names you, or when the owner's rules for this chat say to. Otherwise reply with exactly PASS and nothing is sent.)`;
