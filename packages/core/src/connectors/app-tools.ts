@@ -147,6 +147,7 @@ export async function executeAppTool(
 		userId: context.accountId,
 		args: input,
 		version: resolved.tool.version,
+		read: resolved.read,
 	});
 }
 
