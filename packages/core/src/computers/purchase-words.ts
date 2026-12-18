@@ -18,9 +18,9 @@ const TO_CHECKOUT = /^(?:(?:proceed|go|continue) to )?check ?out\b(?! now)/i;
 const LEADS_NOWHERE =
 	/^(?:(?:back|go back|return|previous|close|dismiss|cancel|show|hide|view|see|menu|search|find|sign in|log ?in|sign out|log ?out|help|chat|expand|collapse|copy|share|print|no,? thanks|no,? thank you|not now|maybe later|skip(?! (?:the |my )?trial)|got it|done|send (?:me )?(?:a |the )?(?:new )?(?:code|otp)|resend|verify|calculate|edit|remove|delete|clear|move to|reject|decline)\b|(?:accept|allow) (?:all|cookies)\b|[+\-\u2212\u2013\u00d7]$)/i;
 const ON_THE_WAY =
-	/^(?:add|apply|redeem|change|modify|update|continue|next|proceed to (?:delivery|shipping|payment)|review (?:my |your |the )?order|express check ?out|save|select|choose|use|deliver|ship|pick ?up|quantity|qty|increase|decrease|less|more|open|create (?:an )?account)\b/i;
+	/^(?:add|apply|redeem|change|modify|update|continue|next|proceed to (?:delivery|shipping|payment)|review (?:my |your |the )?order|express check ?out|save|select|choose|use|deliver|ship|pick ?up|quantity|qty|increase|decrease|less|more|open)\b/i;
 
-const AGREES = /^(?:confirm|agree) (?:and|&) continue\b/i;
+const AGREES = /^(?:(?:confirm|agree) (?:and|&) continue|create (?:an )?account)\b/i;
 
 const FIELDS = new Set([
 	"textbox",
@@ -118,7 +118,7 @@ function staysOpen(words: string, page: Page): boolean {
 	if (LEADS_NOWHERE.test(words)) return true;
 	if (billing(page)) return false;
 	if (TO_CHECKOUT.test(words)) return !SPENDS.test(words);
-	if (AGREES.test(words)) return !(page.frames ?? []).some((host) => PAYMENT_FORM.test(host));
+	if (AGREES.test(words)) return !asksForMoney(words) && !(page.frames ?? []).some((host) => PAYMENT_FORM.test(host));
 	return ON_THE_WAY.test(words) && !asksForMoney(words);
 }
 

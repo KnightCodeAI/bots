@@ -196,9 +196,7 @@ function keysPressed(request: DesktopRequest): { enter: boolean; moves: boolean;
 	const parts = first.filter((part) => !HARMLESS_KEY.test(part));
 	return {
 		enter: !parts.every((part) => SPACE_KEY.test(part)),
-		moves:
-			request.keys.slice(1).some(presses) ||
-			(parts.length > 0 && first.some((part) => HARMLESS_KEY.test(part) && !MODIFIER.test(part))),
+		moves: request.keys.slice(1).some(presses) || first.filter((part) => part && !MODIFIER.test(part)).length > 1,
 		twice: false,
 	};
 }

@@ -108,6 +108,9 @@ describe("the words of a purchase", () => {
 			"Continue - 49.99 USD",
 			"Skip trial",
 			"Checkout \u00b7 Pay $46",
+			"Confirm and continue ($52.00)",
+			"Agree and continue to pay",
+			"Confirm & continue with Pro plan",
 		])
 			expect(finishes(button(name), page), name).toBe("purchase");
 		for (const name of ["OK", "Weiter", ""]) expect(finishes(button(name), page), name).toBe("unclear");
@@ -144,7 +147,7 @@ describe("the words of a purchase", () => {
 		])
 			expect(finishes(button(name), page), name).toBeUndefined();
 		const card = { url: "https://app.example.com/signup", frames: ["js.stripe.com"] };
-		for (const name of ["Sign up", "Register", "Agree and continue", "Confirm & continue"])
+		for (const name of ["Sign up", "Register", "Create account", "Agree and continue", "Confirm & continue"])
 			expect(finishes(button(name), card), name).toBe("unclear");
 		expect(finishes(button("Register"), { url: "https://race.example.org/register/checkout" })).toBe("unclear");
 		for (const role of ["textbox", "checkbox", "radio", "combobox"])
@@ -341,6 +344,8 @@ describe("the purchase guard", () => {
 			key("Tab+space"),
 			key("Tab+Return"),
 			key("shift+Tab+Return"),
+			key("0xff09+Return"),
+			key("Return+space"),
 			key("space", "space"),
 			type("\t "),
 			type("  "),
