@@ -21,6 +21,9 @@ describe.skipIf(!testServerUrl)("stuck runs", () => {
 		await harness?.close();
 	});
 
+	const workingSince = async (botId: string) =>
+		Number((await harness.database.query<{ value: string }>("SELECT value FROM bot_meta WHERE bot_id = $1 AND key = 'working_since'", [botId])).rows[0]?.value ?? 0);
+
 	it("tells the owner about a run with no progress, then stops it", async () => {
 		const { client, accountId, bot } = await accountWithBot(front, "Scout");
 		await harness.models.script({ forBot: { Scout: [{ text: "finally", delayMs: 60_000 }] } });
@@ -56,11 +59,32 @@ describe.skipIf(!testServerUrl)("stuck runs", () => {
 		await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();
 		socket.send({ type: "submit", botId: bot.id, text: "keep at it", requestId: "r-marathon" });
 		await expect.poll(() => socket.view(bot.id)?.running, { timeout: 30_000 }).toBe(true);
+		await expect.poll(() => workingSince(bot.id), { timeout: 10_000 }).toBeGreaterThan(0);
 		const events = () => (socket.view(bot.id)?.entries ?? []).flatMap((entry) => (entry.kind === "event" ? [entry.text] : []));
 		const later = Date.now() + RUN_MAX_MS;
 		await checkStuck(config, accountId, bot.id, later);
 		await expect.poll(events).toEqual(["Stopped: Marathon has worked on this for 4 hours. Send a message to carry on."]);
 		await expect.poll(() => socket.view(bot.id)?.running, { timeout: 15_000 }).toBe(false);
+		socket.ws.close();
+	}, 90_000);
+
+	it("counts the four hours again from the owner's latest message", async () => {
+		const { client, accountId, bot } = await accountWithBot(front, "Supervised");
+		await harness.models.script({ forBot: { Supervised: [{ text: "finally", delayMs: 60_000 }] } });
+		const config = { pool, database: scopedDatabase(pool), jobs: { add: async () => {}, remove: async () => {} } };
+		const socket = await uiSocket(front, await socketTicket(client));
+		socket.send({ type: "subscribe", botId: bot.id });
+		await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();
+		socket.send({ type: "submit", botId: bot.id, text: "keep at it", requestId: "r-supervised" });
+		await expect.poll(() => workingSince(bot.id), { timeout: 30_000 }).toBeGreaterThan(0);
+		const started = await workingSince(bot.id);
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		socket.send({ type: "submit", botId: bot.id, text: "also check the totals", later: true, requestId: "r-supervised-2" });
+		await expect.poll(() => workingSince(bot.id), { timeout: 10_000 }).toBeGreaterThan(started);
+		await checkStuck(config, accountId, bot.id, started + RUN_MAX_MS);
+		await new Promise((resolve) => setTimeout(resolve, 500));
+		expect((socket.view(bot.id)?.entries ?? []).filter((entry) => entry.kind === "event")).toEqual([]);
+		expect(socket.view(bot.id)?.running).toBe(true);
 		socket.ws.close();
 	}, 90_000);
 });

@@ -455,6 +455,8 @@ export async function noteOwnerRequest(
 	const request = text.slice(0, OWNER_TEXT_MAX);
 	await setMeta(sql, accountId, botId, "owner_request", request);
 	await setMeta(sql, accountId, botId, "owner_request_source", "owner");
+	if ((await meta(sql, botId, "status")) === "working")
+		await setMeta(sql, accountId, botId, "working_since", String(Date.now()));
 	const said = answered ?? (await meta(sql, botId, "bot_said"));
 	if (said) await setMeta(sql, accountId, botId, "bot_said", "");
 	const words = [
