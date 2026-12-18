@@ -18,7 +18,7 @@ export function refused(app: string, response: Response, posted: boolean, why = 
 			? { posted: "partly" as const }
 			: response.status === 429
 				? { waitMs: askedWait(response) }
-				: response.status >= 500
+				: response.status >= 500 || (response.ok && !why)
 					? { posted: "maybe" as const }
 					: {}),
 	};

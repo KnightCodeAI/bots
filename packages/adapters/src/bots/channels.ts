@@ -1,6 +1,7 @@
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
 import type { WriteAdapter } from "@heygofer/core/actions";
 import { apiTaskStarted } from "@heygofer/core/api";
+import { isDeleted } from "@heygofer/core/auth";
 import {
 	approvalReply,
 	BOT_TURNS_MAX,
@@ -367,6 +368,7 @@ export async function deliverReplies(
 
 const REPLY_SENDS_MAX = 5;
 const REPLY_WAIT_MAX_MS = 10 * 60_000;
+const REPLY_READ_AGAIN_MS = 30_000;
 
 export interface OutgoingReply {
 	requestId: string;
@@ -390,27 +392,38 @@ export async function sendReply(
 	const { accountId, botId } = bot;
 	const { link, attempt } = reply;
 	const api = link.channel === "api";
-	const audio = api ? [] : (voiceNotes ?? (await voiceNotesFor(database, config, bot, reply)));
-	const made = api ? { text: reply.text, images: [] } : await replyWithCharts(reply.text, link.channel === "email");
-	const sent: ChannelDelivery = await config.senders[link.channel]
-		.send(link, {
-			text: made.text,
-			...(made.images.length ? { images: made.images } : {}),
-			...(audio.length ? { audio } : {}),
-			...(reply.replyTo ? { replyTo: reply.replyTo } : {}),
-			...(reply.references ? { references: reply.references } : {}),
-			...(reply.subject ? { subject: reply.subject } : {}),
-			purpose: "reply",
-		})
-		.catch((error: unknown) => {
-			console.error(`bot ${botId}: the ${link.channel} reply was cut off`, error);
-			return {
-				ok: false,
-				error: error instanceof Error ? error.message : String(error),
-				retryable: false,
-				posted: "maybe",
-			};
-		});
+	const made = await (async () => {
+		if (attempt > 1 && (await database.system("chat reply: deleted?", (sql) => isDeleted(sql, accountId))))
+			return "deleted";
+		if (api) return { text: reply.text, images: [], audio: [] };
+		const audio = voiceNotes ?? (await voiceNotesFor(database, config, bot, reply));
+		return { ...(await replyWithCharts(reply.text, link.channel === "email")), audio };
+	})().catch((error: unknown) => {
+		console.error(`bot ${botId}: the ${link.channel} reply was not made ready`, error);
+		return undefined;
+	});
+	if (made === "deleted") return false;
+	const sent: ChannelDelivery = !made
+		? { ok: false, error: "it could not be made ready", retryable: true, waitMs: REPLY_READ_AGAIN_MS }
+		: await config.senders[link.channel]
+				.send(link, {
+					text: made.text,
+					...(made.images.length ? { images: made.images } : {}),
+					...(made.audio.length ? { audio: made.audio } : {}),
+					...(reply.replyTo ? { replyTo: reply.replyTo } : {}),
+					...(reply.references ? { references: reply.references } : {}),
+					...(reply.subject ? { subject: reply.subject } : {}),
+					purpose: "reply",
+				})
+				.catch((error: unknown) => {
+					console.error(`bot ${botId}: the ${link.channel} reply was cut off`, error);
+					return {
+						ok: false,
+						error: error instanceof Error ? error.message : String(error),
+						retryable: false,
+						posted: "maybe",
+					};
+				});
 	if (sent.ok) return false;
 	if (sent.waitMs !== undefined && sent.waitMs <= REPLY_WAIT_MAX_MS && attempt < REPLY_SENDS_MAX) {
 		const kept = await jobs
@@ -434,6 +447,7 @@ export async function sendReply(
 	if (api) return false;
 	const why = sent.error
 		.replace(/https?:\/\/\S+/g, "…")
+		.replace(/[\w.-]+:\d{4,5}\b/g, "…")
 		.replace(/^fetch failed$/, "the connection broke")
 		.replace(/\s+/g, " ")
 		.trim()
@@ -443,7 +457,7 @@ export async function sendReply(
 	await database.account(accountId, (sql) =>
 		addHostEntry(sql, accountId, botId, {
 			kind: "event",
-			id: `undelivered:${reply.requestId}`,
+			id: `undelivered:${botId}:${reply.requestId}`,
 			text:
 				sent.posted === "partly"
 					? `Only the first part of an answer reached ${app}: ${why}. All of it is here.`

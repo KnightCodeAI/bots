@@ -1,5 +1,5 @@
 import pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { jobQueueTemplateVariant, migrateJobQueue, openJobAdder, startWorker } from "@heygofer/adapters/providers/jobs/graphile";
 import { RUNTIME_ROLE, scopedDatabase } from "@heygofer/db";
 import { recordAction, type WriteAdapter } from "@heygofer/core/actions";
@@ -109,6 +109,11 @@ describe.skipIf(!testServerUrl)("jobs", () => {
 			await handler(added[0]!.payload);
 			expect(sends).toHaveLength(2);
 			expect([added.length, woken]).toEqual([1, []]);
+			const system = vi.spyOn(actions.database, "system").mockRejectedValueOnce(new Error("the database did not answer"));
+			await handler(job(2));
+			system.mockRestore();
+			expect(sends).toHaveLength(2);
+			expect(added.splice(1)).toMatchObject([{ payload: { reply: { text: "It is at nine.", attempt: 3 } } }]);
 			busy = 1;
 			await handler(job(5));
 			expect([added.length, woken]).toEqual([1, ["bot-reply"]]);
