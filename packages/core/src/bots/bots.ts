@@ -402,6 +402,7 @@ export async function setBotStatus(
 ): Promise<boolean> {
 	if ((await meta(sql, botId, "status")) === status) return false;
 	await setMeta(sql, accountId, botId, "status", status);
+	if (status === "working") await setMeta(sql, accountId, botId, "working_since", String(Date.now()));
 	return true;
 }
 

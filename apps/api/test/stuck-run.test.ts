@@ -1,4 +1,4 @@
-import { checkStuck, STUCK_REMIND_MS, STUCK_STOP_MS } from "@heygofer/adapters";
+import { checkStuck, RUN_MAX_MS, STUCK_REMIND_MS, STUCK_STOP_MS } from "@heygofer/adapters";
 import { scopedDatabase } from "@heygofer/db";
 import { testServerUrl } from "@heygofer/db/testing";
 import pg from "pg";
@@ -43,6 +43,23 @@ describe.skipIf(!testServerUrl)("stuck runs", () => {
 		expect(events()).toHaveLength(1);
 		await checkStuck(config, accountId, bot.id, start + STUCK_STOP_MS);
 		await expect.poll(() => events()[1]).toBe("Stopped: Scout made no progress for 45 minutes. Send a message to carry on.");
+		await expect.poll(() => socket.view(bot.id)?.running, { timeout: 15_000 }).toBe(false);
+		socket.ws.close();
+	}, 90_000);
+
+	it("stops a run that has worked for four hours even while it makes progress", async () => {
+		const { client, accountId, bot } = await accountWithBot(front, "Marathon");
+		await harness.models.script({ forBot: { Marathon: [{ text: "finally", delayMs: 60_000 }] } });
+		const config = { pool, database: scopedDatabase(pool), jobs: { add: async () => {}, remove: async () => {} } };
+		const socket = await uiSocket(front, await socketTicket(client));
+		socket.send({ type: "subscribe", botId: bot.id });
+		await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();
+		socket.send({ type: "submit", botId: bot.id, text: "keep at it", requestId: "r-marathon" });
+		await expect.poll(() => socket.view(bot.id)?.running, { timeout: 30_000 }).toBe(true);
+		const events = () => (socket.view(bot.id)?.entries ?? []).flatMap((entry) => (entry.kind === "event" ? [entry.text] : []));
+		const later = Date.now() + RUN_MAX_MS;
+		await checkStuck(config, accountId, bot.id, later);
+		await expect.poll(events).toEqual(["Stopped: Marathon has worked on this for 4 hours. Send a message to carry on."]);
 		await expect.poll(() => socket.view(bot.id)?.running, { timeout: 15_000 }).toBe(false);
 		socket.ws.close();
 	}, 90_000);

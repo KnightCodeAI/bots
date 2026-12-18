@@ -1,0 +1,23 @@
+# 0236. A run is stopped after four hours of work, even while it makes progress
+
+- Status: accepted
+- Code: `packages/adapters/src/bots/stuck.ts` (`RUN_MAX_MS`, `checkStuck`), `packages/core/src/bots/bots.ts`
+  (`setBotStatus`, `working_since`)
+
+## Context
+
+The stuck guard stops a run only after 45 minutes without progress, and each model reply counts as progress. A run that
+keeps calling tools, retrying a failing step or paging through results without end makes progress forever: nothing
+stopped it, and every step costs the owner model tokens. The spend cap stops it only once the month's budget is gone.
+
+## Decision
+
+When a bot starts working, `setBotStatus` records the time as `working_since`. The worker's stuck check, which already
+runs for every working bot, stops a run that has worked for 4 hours, whatever its progress, posts "Stopped: <name> has
+worked on this for 4 hours. Send a message to carry on." in the chat and tells the owner. The check runs before the
+no-progress rules, so a run that has not reported progress yet is covered too.
+
+## Consequences
+
+A loop costs at most four hours of steps. A real job longer than four hours stops once and goes on when the owner sends
+a message. Bots already working when this ships have no `working_since` and are not stopped by it until their next run.
