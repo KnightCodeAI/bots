@@ -1,6 +1,7 @@
 import {
 	type ActionIntent,
 	getAction,
+	isApproved,
 	recordAction,
 	type WriteAdapter,
 	deliverWithRetries,
@@ -243,6 +244,18 @@ describe.skipIf(!testServerUrl)("actions and approvals", () => {
 		await new Promise((resolve) => github.close(resolve));
 	});
 
+	it("queues the backup delivery before the action counts as approved, so a crash between loses nothing", async () => {
+		const seen: boolean[] = [];
+		const watched: GateContext = {
+			...context(flakyAdapter({ kind: "neither", failAfterSend: false })),
+			queueDelivery: async (id) => void seen.push(await withSql((sql) => isApproved(sql, id))),
+		};
+		const approval = await createTestApproval(sendEmail("queued@b.c"));
+		expect(await answerApproval(watched, approval.id, "allow")).toBe("ok");
+		expect(seen).toEqual([false]);
+		expect(await withSql((sql) => isApproved(sql, approval.actionId))).toBe(true);
+	});
+
 	it("tells a write that never left from one that may have arrived", async () => {
 		const item = { kind: "api", name: "Shop", origin: "https://shop.example", injection: "bearer" } as never;
 		const call = (transport: (url: URL) => Promise<Response>) =>
@@ -259,6 +272,9 @@ describe.skipIf(!testServerUrl)("actions and approvals", () => {
 					: new Response("gone", { status: 404 }),
 			);
 		expect(await call(moved)).toMatchObject({ ok: false, unknown: true });
+		let posts = 0;
+		const lostAfter = () => (posts++ === 0 ? moved(new URL("https://x.example/orders")) : Promise.reject(refused));
+		expect(await call(lostAfter)).toMatchObject({ ok: false, unknown: true });
 	});
 
 	it("sends an overlapping reconcilable delivery once, from two processes", async () => {

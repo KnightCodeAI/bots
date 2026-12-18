@@ -75,19 +75,19 @@ export async function getAction(sql: Sql, id: string): Promise<ActionRecord | un
 	return rows[0] && toRecord(rows[0]);
 }
 
+export async function isApproved(sql: Sql, id: string): Promise<boolean> {
+	const { rows } = await sql.query<{ approved: boolean }>(
+		"SELECT approved_at IS NOT NULL AS approved FROM actions WHERE id = $1",
+		[id],
+	);
+	return rows[0]?.approved === true;
+}
+
 export async function markApproved(sql: Sql, id: string, allowedBy?: string): Promise<void> {
 	await sql.query(
 		"UPDATE actions SET approved_at = $1, allowed_by = COALESCE($3, allowed_by) WHERE id = $2 AND approved_at IS NULL",
 		[Date.now(), id, allowedBy?.slice(0, 400) ?? null],
 	);
-}
-
-export async function deliveriesToResume(sql: Sql, botId: string): Promise<string[]> {
-	const { rows } = await sql.query<{ id: string }>(
-		"SELECT id FROM actions WHERE bot_id = $1 AND approved_at IS NOT NULL AND state IN ('pending', 'unknown') ORDER BY created_at",
-		[botId],
-	);
-	return rows.map((row) => row.id);
 }
 
 export async function approvedSince(sql: Sql, botId: string, tool: string, since: number): Promise<number> {

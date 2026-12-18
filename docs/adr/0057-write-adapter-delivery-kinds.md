@@ -37,7 +37,9 @@ credentialed POST answered with HTTP 400, or a comment GitHub refused, went out 
 answer of 5xx or 408, a connection that broke after the request left, or any failure after a redirect (the write was
 answered, the page it led to was not) is `OutcomeUnknown` for `vault.call` and `github.comment`, as it is for an app
 call. While a send still holds its lease, a second delivery is `pending`, so the backup job comes back for it; once the
-lease has passed the outcome is `unknown`, and `deliverAction` tells the bot, whichever process finds out.
+lease has passed the outcome is `unknown`, and `deliverAction` tells the bot, whichever process finds out. The backup
+job is queued before the action is marked approved, and drops an action that never was: queued after, a crash between
+the two left an approved action that nothing sent and nobody heard about.
 
 The rejected alternative is a blanket retry policy; it double-sends anything not naturally idempotent.
 

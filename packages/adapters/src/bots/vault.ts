@@ -7,6 +7,7 @@ import { addCard } from "@heygofer/core/threads";
 import {
 	callWithSecret,
 	type VaultInput,
+	VaultInputError,
 	vaultAllowOrigin,
 	vaultDelete,
 	vaultList,
@@ -134,7 +135,11 @@ export function vaultAllowSiteAdapter(actions: BotActionsConfig, accountId: stri
 					);
 				return { ok: true, confirmed: true };
 			} catch (error) {
-				return { ok: false, error: error instanceof Error ? error.message : String(error) };
+				return {
+					ok: false,
+					error: error instanceof Error ? error.message : String(error),
+					...(error instanceof VaultInputError ? { retryable: false } : {}),
+				};
 			}
 		},
 	};

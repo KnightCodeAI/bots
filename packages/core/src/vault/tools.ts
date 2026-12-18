@@ -97,6 +97,7 @@ export async function callWithSecret(
 ): Promise<{ ok: boolean; text: string; unknown?: true }> {
 	const { headers, secrets } = injection(item, value);
 	let sends = 0;
+	let answered = false;
 	try {
 		const response = await guardedFetch(
 			request.url,
@@ -108,9 +109,11 @@ export async function callWithSecret(
 			{
 				allowPrivate: localOrigins.includes(new URL(request.url).origin) ? [new URL(request.url).host] : [],
 				sameOrigin: true,
-				fetch: (url, init) => {
+				fetch: async (url, init) => {
 					sends++;
-					return (transport ?? fetch)(url, init);
+					const response = await (transport ?? fetch)(url, init);
+					answered = true;
+					return response;
 				},
 			},
 		);
@@ -125,7 +128,7 @@ export async function callWithSecret(
 		return {
 			ok: false,
 			text: scrub(error instanceof Error ? error.message : String(error), secrets),
-			...(sends > 1 || (sends === 1 && !neverConnected(error)) ? { unknown: true } : {}),
+			...(answered || (sends > 0 && !neverConnected(error)) ? { unknown: true } : {}),
 		};
 	}
 }

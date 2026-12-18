@@ -44,7 +44,7 @@ export interface GateContext {
 	reviewer?(): Promise<{ models: Models; model: ModelRef } | undefined>;
 	adapterFor(tool: string): WriteAdapter | undefined;
 	waiting(title: string, approval: Approval): Promise<void>;
-	failed?(intent: ActionIntent, error: string, outcome?: "unknown"): Promise<void>;
+	failed?(intent: ActionIntent, error: string, outcome?: "unknown", actionId?: string): Promise<void>;
 	done?(intent: ActionIntent): Promise<void>;
 	queueDelivery?(actionId: string): Promise<void>;
 	settled?(actionId: string): Promise<void>;
@@ -176,13 +176,13 @@ export async function gate(
 				: mode === "never"
 					? "Never ask"
 					: `Auto-Review, against your words${words.request ? `: "${words.request.replace(/\s+/g, " ").slice(0, 200)}"` : ""}`;
-	const record = await database.account(accountId, async (sql) => {
-		const created = await recordAction(sql, accountId, botId, intent);
-		await markApproved(sql, created.id, allowedBy);
-		return created;
+	const id = `act_${crypto.randomUUID()}`;
+	await context.queueDelivery?.(id);
+	await database.account(accountId, async (sql) => {
+		await recordAction(sql, accountId, botId, intent, { id });
+		await markApproved(sql, id, allowedBy);
 	});
-	await context.queueDelivery?.(record.id);
-	return { decision: "run", actionId: record.id, state: await deliverAction(context, record.id) };
+	return { decision: "run", actionId: id, state: await deliverAction(context, id) };
 }
 
 export type Explained =
@@ -306,6 +306,7 @@ export async function answerApproval(
 	}
 	if (found.record.intent.spend) return "revoked";
 	const digest = await digestOf(found.record.intent);
+	await context.queueDelivery?.(found.record.id);
 	const result = await database.account(accountId, async (sql) => {
 		const consumed = await consumeApproval(
 			sql,
@@ -317,7 +318,6 @@ export async function answerApproval(
 		return consumed;
 	});
 	if (result === "ok") {
-		await context.queueDelivery?.(found.record.id);
 		await deliverAction(context, found.record.id).catch((error: unknown) =>
 			console.error(`action ${found.record.id}`, error),
 		);
@@ -386,13 +386,13 @@ export async function deliverAction(context: GateContext, actionId: string): Pro
 		const error =
 			(await context.database.account(context.accountId, (sql) => getAction(sql, actionId)))?.error ?? "it failed";
 		await context
-			.failed?.(before.intent, error)
+			.failed?.(before.intent, error, undefined, actionId)
 			.catch((failure: unknown) => console.error("action failed note", failure));
 	}
-	if (state === "unknown" && adapter.kind === "neither" && (before.approvalId || before.state === "unknown")) {
+	if (state === "unknown" && adapter.kind === "neither" && before.approvalId) {
 		const error = (await context.database.account(context.accountId, (sql) => getAction(sql, actionId)))?.error;
 		await context
-			.failed?.(before.intent, error ?? "the send was cut off", "unknown")
+			.failed?.(before.intent, error ?? "the send was cut off", "unknown", actionId)
 			.catch((failure: unknown) => console.error("action outcome note", failure));
 	}
 	return state;
