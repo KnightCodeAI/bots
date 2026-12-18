@@ -38,6 +38,13 @@ const FRAME_TEXT = 1_500;
 const CHANGES_TEXT = 3_000;
 const VALUE_TEXT = 16_000;
 const WAIT_MAX_MS = 30_000;
+const SETTLE_MS = 2_000;
+const LOAD_STATE = `document.readyState === "complete" ? "complete" : (performance.getEntriesByType("navigation")[0]?.domContentLoadedEventEnd ?? 0) > 0 ? "parsed" : "loading"`;
+
+async function pageReady(send: Send, since: number): Promise<boolean> {
+	const state = await send("Runtime.evaluate", { expression: LOAD_STATE, returnByValue: true }).catch(() => undefined);
+	return state?.result?.value === "complete" || (state?.result?.value === "parsed" && Date.now() - since >= SETTLE_MS);
+}
 
 /** Keys a model names, as DevTools key events (Enter must carry its text to submit forms). */
 const KEYS: Record<string, { key: string; code: string; keyCode: number; text?: string }> = {
@@ -443,11 +450,9 @@ export async function pageAction(send: Send, user: string, request: BrowserReque
 			let navigated = false;
 			void started.then(() => (navigated = true));
 			pendingAuths.delete(user);
+			const opened = Date.now();
 			for (let i = 0; i < 100; i++) {
-				if (navigated) {
-					const state = await send("Runtime.evaluate", { expression: "document.readyState", returnByValue: true }).catch(() => undefined);
-					if (state?.result?.value === "interactive" || state?.result?.value === "complete") break;
-				}
+				if (navigated && (await pageReady(send, opened))) break;
 				await sleep(150);
 			}
 			const auth = pendingAuths.get(user);
@@ -558,10 +563,10 @@ export async function pageAction(send: Send, user: string, request: BrowserReque
 				pendingAuths.delete(user);
 				forgetPage(user);
 				await auth.answer(auth.username ?? "", request.secret);
+				const answered = Date.now();
 				await sleep(300);
 				for (let i = 0; i < 60; i++) {
-					const state = await send("Runtime.evaluate", { expression: "document.readyState", returnByValue: true }).catch(() => undefined);
-					if (state?.result?.value === "interactive" || state?.result?.value === "complete") break;
+					if (await pageReady(send, answered)) break;
 					await sleep(150);
 				}
 				return snapshot(send, user);

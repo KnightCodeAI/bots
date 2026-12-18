@@ -140,6 +140,10 @@ const slow = await browser({ action: "navigate", url: `${SITE}/slow-image` });
 const slowMs = Date.now() - slowStart;
 check(`opens a page without waiting for its images (${slowMs} ms)`, slow.title === "Slow image" && slowMs < 5_000, { ...slow, slowMs });
 
+await browser({ action: "navigate", url: `${SITE}/script-page` });
+const built = await browser({ action: "snapshot" });
+check("opens a page once its scripts have built it", built.snapshot?.includes("Rendered by script"), built.snapshot);
+
 await browser({ action: "navigate", url: `${SITE}/hang` });
 page = await browser({ action: "snapshot" });
 await browser({ action: "act", ref: ref(page.snapshot, "button", "Freeze"), do: "click" }).catch(() => undefined);
