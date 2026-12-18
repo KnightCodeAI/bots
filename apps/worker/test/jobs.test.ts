@@ -2,7 +2,7 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { jobQueueTemplateVariant, migrateJobQueue, openJobAdder, startWorker } from "@heygofer/adapters/providers/jobs/graphile";
 import { RUNTIME_ROLE, scopedDatabase } from "@heygofer/db";
-import type { WriteAdapter } from "@heygofer/core/actions";
+import { recordAction, type WriteAdapter } from "@heygofer/core/actions";
 import { gate } from "@heygofer/core/approvals";
 import { gateContext } from "@heygofer/adapters";
 import { createTestDatabase, type TestDatabase, testServerUrl } from "@heygofer/db/testing";
@@ -106,6 +106,12 @@ describe.skipIf(!testServerUrl)("jobs", () => {
 			const state = await actions.database.account("acct-jobs", (sql) => sql.query<{ state: string }>("SELECT state FROM actions"));
 			expect(state.rows.map((row) => row.state)).toEqual(["confirmed"]);
 			expect(seen).toContain("action-delivery");
+			const waiting = await actions.database.account("acct-jobs", (sql) => recordAction(sql, "acct-jobs", "bot-jobs", { tool: "test.flaky", title: "post", target: "x", args: { n: 2 } }));
+			await adder.add("action-delivery", { botId: "bot-jobs", accountId: "acct-jobs", actionId: waiting.id }, { jobKey: "action-delivery:unapproved" });
+			await adder.add("no-op", { note: "after" });
+			await expect.poll(() => seen, { timeout: 15_000 }).toContain("no-op");
+			await new Promise((resolve) => setTimeout(resolve, 500));
+			expect(attempts).toBe(2);
 		} finally {
 			await runner.stop();
 			await adder.close();

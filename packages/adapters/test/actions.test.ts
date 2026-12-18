@@ -1,6 +1,7 @@
 import {
 	type ActionIntent,
 	getAction,
+	isApproved,
 	recordAction,
 	type WriteAdapter,
 	deliverWithRetries,
@@ -29,7 +30,12 @@ import type { Grant, Rule } from "@heygofer/protocol";
 import type { Database, Sql } from "@heygofer/ports";
 import { scopedDatabase } from "@heygofer/db";
 import { createTestDatabase, type TestDatabase, testServerUrl } from "@heygofer/db/testing";
+import { generateKeyPairSync } from "node:crypto";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import pg from "pg";
+import { callWithSecret } from "@heygofer/core/vault";
+import { adapterFor, type BotActionsConfig } from "../src/bots/actions.ts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const ACCOUNT = "acct-actions";
@@ -166,8 +172,109 @@ describe.skipIf(!testServerUrl)("actions and approvals", () => {
 		expect(sends).toBe(1);
 		expect(await actionState(actionId)).toBe("failed");
 		expect(await withSql(async (sql) => (await getAction(sql, actionId))?.error)).toBe("email sending is not set up");
-		const passing = { ...adapter, send: async () => ({ ok: false as const, error: "busy" }) };
+		const passing = { ...adapter, send: async () => ({ ok: false as const, error: "busy", retryable: true }) };
 		expect(await actionState(await recordAndDeliver(passing, sendEmail("x@y.z")))).toBe("pending");
+		const silent = { ...adapter, send: async () => ({ ok: false as const, error: "HTTP 400" }) };
+		expect(await actionState(await recordAndDeliver(silent, sendEmail("y@y.z")))).toBe("failed");
+	});
+
+	it("gives up on a write that keeps failing, and tells the bot once", async () => {
+		const adapters: WriteAdapter[] = [
+			{ id: "test.refused", kind: "idempotent", send: async () => ({ ok: false, error: "503" }) },
+			{
+				id: "test.throws",
+				kind: "idempotent",
+				send: async () => {
+					throw new Error("connection reset");
+				},
+			},
+		];
+		for (const adapter of adapters) {
+			const told: string[] = [];
+			const withNote = {
+				...context(adapter),
+				failed: async (_intent: ActionIntent, error: string) => void told.push(error),
+			};
+			const approval = await createTestApproval({ tool: adapter.id, title: "Set it", target: "x", args: {} });
+			await answerApproval(withNote, approval.id, "allow");
+			let state = "pending";
+			let tries = 1;
+			for (; state !== "failed" && tries < 50; tries++) state = await deliverAction(withNote, approval.actionId);
+			expect(state).toBe("failed");
+			expect(tries).toBe(10);
+			expect(told).toHaveLength(1);
+		}
+	});
+
+	it("posts a GitHub comment once, whatever GitHub answers", async () => {
+		let answer = 201;
+		const posts: string[] = [];
+		const github = createServer((request, response) => {
+			if (request.url?.endsWith("/access_tokens")) return response.writeHead(201).end('{"token":"t"}');
+			posts.push(request.url ?? "");
+			if (answer === 0) return request.socket.destroy();
+			response.writeHead(answer).end('{"id":1}');
+		});
+		await new Promise<void>((resolve) => github.listen(0, "127.0.0.1", resolve));
+		const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+		const adapter = adapterFor(
+			{
+				database: first,
+				githubApp: {
+					appId: "1",
+					privateKey: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
+					apiUrl: `http://127.0.0.1:${(github.address() as AddressInfo).port}`,
+				},
+			} as unknown as BotActionsConfig,
+			ACCOUNT,
+			BOT,
+			"github.comment",
+		)!;
+		await withSql((sql) =>
+			sql.query("INSERT INTO source_control_installations (installation_id, account_id) VALUES ('1', $1)", [ACCOUNT]),
+		);
+		const states: string[] = [];
+		for (answer of [201, 404, 408, 502, 0]) {
+			const actionId = await recordAndDeliver(adapter, commentOnPr("owner/repo"));
+			await deliverWithRetries(first, ACCOUNT, actionId, adapter);
+			states.push(String(await actionState(actionId)));
+		}
+		expect(states).toEqual(["confirmed", "failed", "unknown", "unknown", "unknown"]);
+		expect(posts).toHaveLength(5);
+		await new Promise((resolve) => github.close(resolve));
+	});
+
+	it("queues the backup delivery before the action counts as approved, so a crash between loses nothing", async () => {
+		const seen: boolean[] = [];
+		const watched: GateContext = {
+			...context(flakyAdapter({ kind: "neither", failAfterSend: false })),
+			queueDelivery: async (id) => void seen.push(await withSql((sql) => isApproved(sql, id))),
+		};
+		const approval = await createTestApproval(sendEmail("queued@b.c"));
+		expect(await answerApproval(watched, approval.id, "allow")).toBe("ok");
+		expect(seen).toEqual([false]);
+		expect(await withSql((sql) => isApproved(sql, approval.actionId))).toBe(true);
+	});
+
+	it("tells a write that never left from one that may have arrived", async () => {
+		const item = { kind: "api", name: "Shop", origin: "https://shop.example", injection: "bearer" } as never;
+		const call = (transport: (url: URL) => Promise<Response>) =>
+			callWithSecret(item, "key", { method: "POST", url: "https://1.1.1.1/orders" }, [], transport);
+		const refused = Object.assign(new TypeError("fetch failed"), {
+			cause: Object.assign(new Error("refused"), { code: "ECONNREFUSED" }),
+		});
+		expect(await call(() => Promise.reject(refused))).not.toHaveProperty("unknown");
+		expect(await call(() => Promise.reject(new TypeError("fetch failed")))).toMatchObject({ unknown: true });
+		const moved = (url: URL) =>
+			Promise.resolve(
+				url.pathname === "/orders"
+					? new Response(null, { status: 303, headers: { location: "/orders/1" } })
+					: new Response("gone", { status: 404 }),
+			);
+		expect(await call(moved)).toMatchObject({ ok: false, unknown: true });
+		let posts = 0;
+		const lostAfter = () => (posts++ === 0 ? moved(new URL("https://x.example/orders")) : Promise.reject(refused));
+		expect(await call(lostAfter)).toMatchObject({ ok: false, unknown: true });
 	});
 
 	it("sends an overlapping reconcilable delivery once, from two processes", async () => {
@@ -229,6 +336,22 @@ describe.skipIf(!testServerUrl)("actions and approvals", () => {
 		});
 		expect(told).toEqual([{ title: "Post the update", outcome: "unknown" }]);
 		expect(await deliverAction(withNote, approval.actionId)).toBe("unknown");
+		expect(adapter.sends).toBe(1);
+		const cut = await createTestApproval({ tool: "test.cutoff", title: "Post it", target: "x", args: { n: 5 } });
+		const holding = (until: number) =>
+			withSql((sql) =>
+				sql.query("UPDATE actions SET state = 'unknown', attempts = 1, sending_until = $2 WHERE id = $1", [
+					cut.actionId,
+					until,
+				]),
+			);
+		told.length = 0;
+		await holding(Date.now() + 60_000);
+		expect(await deliverAction(withNote, cut.actionId)).toBe("pending");
+		expect(told).toEqual([]);
+		await holding(Date.now() - 1);
+		expect(await deliverAction(withNote, cut.actionId)).toBe("unknown");
+		expect(told).toEqual([{ title: "Post it", outcome: "unknown" }]);
 		expect(adapter.sends).toBe(1);
 		const fine = flakyAdapter({ kind: "neither", failAfterSend: false });
 		const done = await createTestApproval({ tool: "test.fine", title: "Post", target: "x", args: { n: 3 } });

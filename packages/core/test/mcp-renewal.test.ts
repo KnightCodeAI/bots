@@ -33,7 +33,7 @@ it("still ends a sign-in whose refresh token was refused and not replaced", asyn
 });
 
 it("knows a connection that never opened from one that failed after the request went out", async () => {
-	const { neverConnected } = await import("../src/connectors/mcp.ts");
+	const { neverConnected } = await import("../src/web/guarded-fetch.ts");
 	const refused = new TypeError("fetch failed", {
 		cause: Object.assign(new Error("connect"), { code: "ECONNREFUSED" }),
 	});

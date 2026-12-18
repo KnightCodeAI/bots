@@ -1,6 +1,5 @@
 import { fenceSafe } from "@heygofer/core/web";
-import type { WriteAdapter } from "@heygofer/core/actions";
-import { gateMessage } from "@heygofer/core/actions";
+import { gateMessage, OutcomeUnknown, type WriteAdapter } from "@heygofer/core/actions";
 import { gate, isOutside, markOutside } from "@heygofer/core/approvals";
 import type { FetchPolicy } from "@heygofer/core/web";
 import { Inbox } from "@heygofer/core/inbox";
@@ -8,6 +7,7 @@ import { addCard } from "@heygofer/core/threads";
 import {
 	callWithSecret,
 	type VaultInput,
+	VaultInputError,
 	vaultAllowOrigin,
 	vaultDelete,
 	vaultList,
@@ -21,6 +21,7 @@ import { publicOnlyFetch } from "../network/public-fetch.ts";
 import { type BotActionsConfig, gateContext, RUN_KEY } from "./actions.ts";
 import { ownerWaits } from "./owner-cards.ts";
 
+const ERROR_MAX = 2_000;
 const results = new Map<string, { ok: boolean; text: string }>();
 
 export function botVaultTools(actions: BotActionsConfig, accountId: string, botId: string): ToolRegistration[] {
@@ -118,7 +119,7 @@ export const ALLOW_SITE_ACTION = "vault.allow_site";
 export function vaultAllowSiteAdapter(actions: BotActionsConfig, accountId: string, botId: string): WriteAdapter {
 	return {
 		id: ALLOW_SITE_ACTION,
-		kind: "neither",
+		kind: "idempotent",
 		send: async (action) => {
 			const { itemId, origin } = action.intent.args as { itemId: string; origin: string };
 			try {
@@ -134,7 +135,11 @@ export function vaultAllowSiteAdapter(actions: BotActionsConfig, accountId: stri
 					);
 				return { ok: true, confirmed: true };
 			} catch (error) {
-				return { ok: false, error: error instanceof Error ? error.message : String(error) };
+				return {
+					ok: false,
+					error: error instanceof Error ? error.message : String(error),
+					...(error instanceof VaultInputError ? { retryable: false } : {}),
+				};
 			}
 		},
 	};
@@ -144,6 +149,7 @@ export function vaultCallAdapter(actions: BotActionsConfig, accountId: string, b
 	return {
 		id: "vault.call",
 		kind: "neither",
+		answersCall: true,
 		send: async (action) => {
 			const request = action.intent.args as { name: string; method: string; url: string; body?: string };
 			const { localOrigins, transport } = network(actions);
@@ -154,9 +160,24 @@ export function vaultCallAdapter(actions: BotActionsConfig, accountId: string, b
 				if (!item?.origin || new URL(request.url).origin !== new URL(item.origin).origin) return undefined;
 				return { item, value: await vaultReveal(sql, actions.kek, accountId, item.id, "inject") };
 			});
-			if (!sent) return { ok: false, error: "The credential is gone or is for another origin." };
+			if (!sent) {
+				const error = "The credential is gone or is for another origin.";
+				if (!action.approvalId) results.set(action.id, { ok: false, text: error });
+				return { ok: false, error };
+			}
 			const result = await callWithSecret(sent.item, sent.value, request, localOrigins, transport);
 			await actions.database.account(accountId, (sql) => markOutside(sql, accountId, botId, RUN_KEY, "web"));
+			if (!result.ok) {
+				if (!action.approvalId)
+					results.set(action.id, {
+						ok: false,
+						text: result.unknown
+							? `${result.text}\n\nThe request went out, and whether it took effect is unknown. It was not sent again.`
+							: result.text,
+					});
+				if (result.unknown) throw new OutcomeUnknown(result.text.slice(0, ERROR_MAX));
+				return { ok: false, error: result.text.slice(0, ERROR_MAX) };
+			}
 			if (action.approvalId)
 				await actions.tellBot?.(
 					accountId,
@@ -165,7 +186,7 @@ export function vaultCallAdapter(actions: BotActionsConfig, accountId: string, b
 					`vault-result:${action.id}`,
 				);
 			else results.set(action.id, result);
-			return result.ok ? { ok: true, confirmed: true } : { ok: false, error: result.text.slice(0, 500) };
+			return { ok: true, confirmed: true };
 		},
 	};
 }

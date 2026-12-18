@@ -152,9 +152,6 @@
 	"packages/core/src/connectors/mcp-tools.ts": {
 		"bots(no-comments)": 1
 	},
-	"packages/core/src/connectors/mcp.ts": {
-		"bots(no-comments)": 1
-	},
 	"packages/core/src/connectors/plugin-index.ts": {
 		"bots(no-comments)": 1
 	},

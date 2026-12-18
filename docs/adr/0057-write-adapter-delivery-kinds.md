@@ -30,6 +30,17 @@ cut to 2,000 characters, so it can correct a wrong argument or tell the owner wh
 in the note that follows an approval. Both are fenced as outside text. They are never an error result, because error
 results pass the fence.
 
+The kind also decides what a plain failure means. `neither` is sent again only when its adapter says `retryable: true`,
+which claims that nothing went out; a failure that says nothing is `failed`. `idempotent` is sent again unless it says
+`retryable: false`, and ten sends at most. Before, a failure that said nothing was sent again whatever the kind: a
+credentialed POST answered with HTTP 400, or a comment GitHub refused, went out every two minutes with no end. An HTTP
+answer of 5xx or 408, a connection that broke after the request left, or any failure after a redirect (the write was
+answered, the page it led to was not) is `OutcomeUnknown` for `vault.call` and `github.comment`, as it is for an app
+call. While a send still holds its lease, a second delivery is `pending`, so the backup job comes back for it; once the
+lease has passed the outcome is `unknown`, and `deliverAction` tells the bot, whichever process finds out. The backup
+job is queued before the action is marked approved, and drops an action that never was: queued after, a crash between
+the two left an approved action that nothing sent and nobody heard about.
+
 The rejected alternative is a blanket retry policy; it double-sends anything not naturally idempotent.
 
 ## Consequences

@@ -122,3 +122,23 @@ export const guardedFetcher =
 	(policy: FetchPolicy): typeof fetch =>
 	(input, init) =>
 		guardedFetch(input as RequestInfo | URL, init, policy);
+
+const NOT_CONNECTED = new Set([
+	"ECONNREFUSED",
+	"EHOSTUNREACH",
+	"ENETUNREACH",
+	"EAI_AGAIN",
+	"ENOTFOUND",
+	"UND_ERR_CONNECT_TIMEOUT",
+	"ConnectionRefused",
+	"FailedToOpenSocket",
+]);
+
+export function neverConnected(error: unknown, also: readonly string[] = []): boolean {
+	for (let at = error, depth = 0; at && depth < 5; depth++) {
+		const code = (at as { code?: unknown }).code;
+		if (typeof code === "string" && (NOT_CONNECTED.has(code) || also.includes(code))) return true;
+		at = (at as { cause?: unknown }).cause;
+	}
+	return false;
+}

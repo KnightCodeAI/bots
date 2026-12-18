@@ -43,6 +43,7 @@ type Row = {
 };
 
 const SENDING_MS = 5 * 60_000;
+const SENDS_MAX = 10;
 
 const toRecord = (row: Row): ActionRecord => ({
 	id: row.id,
@@ -74,19 +75,19 @@ export async function getAction(sql: Sql, id: string): Promise<ActionRecord | un
 	return rows[0] && toRecord(rows[0]);
 }
 
+export async function isApproved(sql: Sql, id: string): Promise<boolean> {
+	const { rows } = await sql.query<{ approved: boolean }>(
+		"SELECT approved_at IS NOT NULL AS approved FROM actions WHERE id = $1",
+		[id],
+	);
+	return rows[0]?.approved === true;
+}
+
 export async function markApproved(sql: Sql, id: string, allowedBy?: string): Promise<void> {
 	await sql.query(
 		"UPDATE actions SET approved_at = $1, allowed_by = COALESCE($3, allowed_by) WHERE id = $2 AND approved_at IS NULL",
 		[Date.now(), id, allowedBy?.slice(0, 400) ?? null],
 	);
-}
-
-export async function deliveriesToResume(sql: Sql, botId: string): Promise<string[]> {
-	const { rows } = await sql.query<{ id: string }>(
-		"SELECT id FROM actions WHERE bot_id = $1 AND approved_at IS NOT NULL AND state IN ('pending', 'unknown') ORDER BY created_at",
-		[botId],
-	);
-	return rows.map((row) => row.id);
 }
 
 export async function approvedSince(sql: Sql, botId: string, tool: string, since: number): Promise<number> {
@@ -109,7 +110,7 @@ export async function dispatch(
 	const row = (await inAccount((sql) => sql.query<Row>("SELECT * FROM actions WHERE id = $1", [actionId]))).rows[0];
 	if (!row) return "failed";
 	const current = toRecord(row);
-	if (row.sending_until !== null && Number(row.sending_until) > Date.now()) return current.state;
+	if (row.sending_until !== null && Number(row.sending_until) > Date.now()) return "pending";
 	if (current.state === "sent" || current.state === "confirmed" || current.state === "failed") return current.state;
 	if (current.state === "unknown") {
 		if (adapter.kind === "neither") return "unknown";
@@ -128,22 +129,23 @@ export async function dispatch(
 			[current.id, current.state, current.attempts, Date.now() + SENDING_MS, Date.now()],
 		),
 	);
-	if (!claimed.rowCount) return (await inAccount((sql) => getAction(sql, actionId)))?.state ?? "failed";
+	if (!claimed.rowCount) return "pending";
+	const last = current.attempts + 1 >= SENDS_MAX;
 	let result: DeliveryResult;
 	try {
 		result = await adapter.send({ ...current, state: "unknown", attempts: current.attempts + 1 });
 	} catch (error) {
-		await inAccount((sql) =>
-			setState(sql, current.id, "unknown", error instanceof Error ? error.message : String(error)),
-		);
-		return "unknown";
+		const state = last && adapter.kind === "idempotent" ? "failed" : "unknown";
+		await inAccount((sql) => setState(sql, current.id, state, error instanceof Error ? error.message : String(error)));
+		return state;
 	}
 	if (result.ok) {
 		const state = result.confirmed ? "confirmed" : "sent";
 		await inAccount((sql) => setState(sql, current.id, state));
 		return state;
 	}
-	const state = result.retryable === false ? "failed" : "pending";
+	const again = adapter.kind === "neither" ? result.retryable === true : result.retryable !== false;
+	const state = again && !last ? "pending" : "failed";
 	await inAccount((sql) => setState(sql, current.id, state, result.error));
 	return state;
 }

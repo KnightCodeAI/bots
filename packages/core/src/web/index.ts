@@ -17,5 +17,6 @@ export {
 	guardedFetcher,
 	isPublicHost,
 	resolveOverHttps,
+	neverConnected,
 } from "./guarded-fetch.ts";
 export { fenceSafe, fenceSource } from "./outside-fence.ts";

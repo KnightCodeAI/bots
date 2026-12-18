@@ -14,7 +14,7 @@ import {
 	runNudges,
 } from "@heygofer/adapters";
 import type { JobHandlers } from "@heygofer/adapters/providers/jobs/graphile";
-import { getAction } from "@heygofer/core/actions";
+import { getAction, isApproved } from "@heygofer/core/actions";
 import { deliverAction } from "@heygofer/core/approvals";
 import { type AccountConnectors, indexPlugins, REVOKE_RETRY_MS } from "@heygofer/core/connectors";
 import { isDeleted } from "@heygofer/core/auth";
@@ -54,6 +54,7 @@ export function jobHandlers(
 		},
 		"action-delivery": async ({ botId, accountId, actionId }) => {
 			if (!actions) throw new Error("action-delivery needs the actions configuration");
+			if (!(await actions.database.account(accountId, (sql) => isApproved(sql, actionId)))) return;
 			const context = gateContext(actions, accountId, botId);
 			const state = await deliverAction(context, actionId);
 			const kind = context.adapterFor((await getActionTool(actions, accountId, actionId)) ?? "")?.kind;
