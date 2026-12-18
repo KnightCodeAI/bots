@@ -2,7 +2,7 @@ import { Section } from "@/components/content/blocks";
 import { ContentPage } from "@/components/content/content-page";
 import { linkClass, RETRIEVED } from "@/components/compare/parts";
 import { LISTINGS } from "@/content/compare/listings";
-import { altPath, COMPETITORS, vsPath } from "@/content/compare/registry";
+import { ALTERNATIVES, altPath, COMPETITORS, vsPath } from "@/content/compare/registry";
 import { pageMetadata } from "@/seo/metadata";
 import { PAGES } from "@/seo/pages";
 
@@ -38,6 +38,18 @@ export default function ComparePage() {
               </li>
             );
           })}
+        </ul>
+      </Section>
+
+      <Section id="alternatives" title="Looking for an alternative?" lede="Six options for each, with prices and who they suit, including when to stay where you are.">
+        <ul className="flex flex-wrap gap-x-6 gap-y-3 text-[17px]">
+          {ALTERNATIVES.map((entry) => (
+            <li key={entry.slug}>
+              <a href={altPath(entry.slug)} className={linkClass}>
+                {entry.name} alternatives
+              </a>
+            </li>
+          ))}
         </ul>
       </Section>
     </ContentPage>

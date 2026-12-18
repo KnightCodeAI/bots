@@ -19,5 +19,5 @@ export default async function ComparisonPage({ params }: Params) {
   "use cache";
   const competitor = findCompetitor((await params).slug);
   if (!competitor) notFound();
-  return <VsPage competitor={competitor} content={COMPARISONS[competitor.slug].vs} />;
+  return <VsPage competitor={competitor} content={COMPARISONS[competitor.slug]} />;
 }

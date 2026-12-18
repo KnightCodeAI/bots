@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 export const RETRIEVED = "2026-12-11";
+export const RECHECKED = "2026-12-18";
 
 export function Cite({ href, children }: { href: string; children: ReactNode }) {
   return (

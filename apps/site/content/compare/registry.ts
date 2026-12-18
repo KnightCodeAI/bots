@@ -17,10 +17,10 @@ export const COMPETITORS = [
       share: "Grok Bot vs HeyGofer, the open source alternative.",
     },
     alt: {
-      title: "Open source Grok Bot alternatives: 6 compared",
+      title: "Open source Grok Bot alternatives: 8 compared",
       description:
-        "Six Grok Bot alternatives compared: which are open source, which you can host yourself, which work in WhatsApp or iMessage, and what each costs.",
-      share: "Six Grok Bot alternatives, compared.",
+        "Eight Grok Bot alternatives compared: which are free, open source or self-hosted, which work in WhatsApp or iMessage, and what each one costs.",
+      share: "Eight Grok Bot alternatives, compared.",
     },
   },
   {
@@ -117,10 +117,151 @@ export const COMPETITORS = [
 
 export type CompetitorSlug = (typeof COMPETITORS)[number]["slug"];
 
+type Alternatives = Omit<Competitor, "vs"> & { picks: readonly string[] };
+
+export const ALTERNATIVES = [
+  {
+    slug: "openclaw",
+    name: "OpenClaw",
+    maker: "OpenClaw Foundation",
+    site: "https://openclaw.ai",
+    picks: ["hermes-agent", "rakazo", "mausbot", "dusk-bot", "grok-bot"],
+    alt: {
+      title: "OpenClaw alternatives: 6 compared (2026)",
+      description:
+        "Six OpenClaw alternatives compared: which are open source, which are hosted for you, how each one asks before acting, and where OpenClaw is better.",
+      share: "Six OpenClaw alternatives, compared.",
+    },
+  },
+  {
+    slug: "hermes-agent",
+    name: "Hermes Agent",
+    maker: "Nous Research",
+    site: "https://hermesagent.com",
+    picks: ["openclaw", "rakazo", "mausbot", "dusk-bot", "grok-bot"],
+    alt: {
+      title: "Hermes Agent alternatives: 6 compared (2026)",
+      description:
+        "Six Hermes Agent alternatives compared: open source and hosted options, chat apps, approvals, prices, and when Hermes Agent is still the better pick.",
+      share: "Six Hermes Agent alternatives, compared.",
+    },
+  },
+  {
+    slug: "muse",
+    name: "Muse",
+    maker: "Meta",
+    site: "https://muse.ai",
+    picks: ["chatgpt-dots", "grok-bot", "poke", "openclaw", "rakazo"],
+    alt: {
+      title: "Meta Muse alternatives: 6 AI agents compared",
+      description:
+        "Six alternatives to Muse, Meta's personal AI agent: open source picks, agents that work outside the US, which models they use, and what each costs.",
+      share: "Six alternatives to Meta's Muse.",
+    },
+  },
+  {
+    slug: "chatgpt-dots",
+    name: "ChatGPT dots",
+    maker: "OpenAI",
+    site: "https://openai.com/index/introducing-dots/",
+    picks: ["muse", "grok-bot", "claude-cowork", "openclaw", "rakazo"],
+    alt: {
+      title: "ChatGPT dots and agent alternatives: 6 compared",
+      description:
+        "Six alternatives to ChatGPT dots and ChatGPT agent mode: open source and free options, other AI models, chat apps, and what each one costs.",
+      share: "Six alternatives to ChatGPT dots.",
+    },
+  },
+  {
+    slug: "manus",
+    name: "Manus",
+    maker: "Manus AI",
+    site: "https://manus.im",
+    picks: ["perplexity-computer", "openclaw", "rakazo", "grok-bot", "claude-cowork"],
+    alt: {
+      title: "Manus AI alternatives: open source and free",
+      description:
+        "Six Manus AI alternatives compared, with open source and free ones first: where each agent's computer runs, how credits work, and what each costs.",
+      share: "Six Manus alternatives, compared.",
+    },
+  },
+  {
+    slug: "lindy",
+    name: "Lindy",
+    maker: "Lindy",
+    site: "https://www.lindy.ai",
+    picks: ["poke", "grok-bot", "rakazo", "copilotkit-openbot", "chatgpt-dots"],
+    alt: {
+      title: "Lindy AI alternatives: 6 compared on price",
+      description:
+        "Six Lindy AI alternatives compared on price, credits, chat apps and hosting, with the open source ones you can run free and where Lindy does more.",
+      share: "Six Lindy alternatives, compared on price.",
+    },
+  },
+  {
+    slug: "claude-cowork",
+    name: "Claude Cowork",
+    maker: "Anthropic",
+    site: "https://claude.com/product/cowork",
+    picks: ["openclaw", "chatgpt-dots", "manus", "mausbot", "rakazo"],
+    alt: {
+      title: "Claude Cowork alternatives: open source and free",
+      description:
+        "Six Claude Cowork alternatives compared: open source and free options, agents that use other AI models, and which ones you can text from your phone.",
+      share: "Six Claude Cowork alternatives, compared.",
+    },
+  },
+  {
+    slug: "perplexity-computer",
+    name: "Perplexity Computer",
+    maker: "Perplexity",
+    site: "https://www.perplexity.ai",
+    picks: ["manus", "claude-cowork", "openclaw", "grok-bot", "rakazo"],
+    alt: {
+      title: "Perplexity Computer alternatives, 6 compared",
+      description:
+        "Six Perplexity Computer alternatives compared: open source, local and cheaper options, how credits are charged, and where Perplexity is stronger.",
+      share: "Six Perplexity Computer alternatives.",
+    },
+  },
+  {
+    slug: "poke",
+    name: "Poke",
+    maker: "The Interaction Company",
+    site: "https://poke.com",
+    picks: ["muse", "lindy", "openclaw", "hermes-agent", "chatgpt-dots"],
+    alt: {
+      title: "Poke AI alternatives you can text: 6 compared",
+      description:
+        "Six alternatives to Poke, the AI assistant in your texts: which work in iMessage, WhatsApp or Telegram, which are open source, and what each costs.",
+      share: "Six alternatives to Poke you can text.",
+    },
+  },
+] as const satisfies readonly Alternatives[];
+
+export type AlternativeSlug = (typeof ALTERNATIVES)[number]["slug"];
+export type ListingSlug = CompetitorSlug | AlternativeSlug;
+
 export const vsPath = (slug: string) => `/vs/${slug}` as const;
 export const altPath = (slug: string) => `/alternatives/${slug}` as const;
 
 export const compareParams = () => COMPETITORS.map((competitor) => ({ slug: competitor.slug }));
+
+export type AltEntry = { slug: ListingSlug; name: string; maker: string; alt: CompareSeo; hasVs: boolean; picks: readonly ListingSlug[] };
+
+const GROK_PICKS: readonly ListingSlug[] = ["rakazo", "openclaw", "hermes-agent", "mausbot", "dusk-bot", "copilotkit-openbot", "openbot-run"];
+
+const rivalsOf = (slug: CompetitorSlug): readonly ListingSlug[] =>
+  slug === "grok-bot" ? GROK_PICKS : COMPETITORS.map((other) => other.slug).filter((other) => other !== slug);
+
+export const ALT_ENTRIES: readonly AltEntry[] = [
+  ...COMPETITORS.map(({ slug, name, maker, alt }) => ({ slug, name, maker, alt, hasVs: true, picks: rivalsOf(slug) })),
+  ...ALTERNATIVES.map(({ slug, name, maker, alt, picks }) => ({ slug, name, maker, alt, hasVs: false, picks })),
+];
+
+export const altParams = () => ALT_ENTRIES.map((entry) => ({ slug: entry.slug }));
+
+export const findAlt = (slug: string) => ALT_ENTRIES.find((entry) => entry.slug === slug);
 
 export type CompetitorEntry = (typeof COMPETITORS)[number];
 
@@ -133,7 +274,7 @@ export const vsSeo = (competitor: Competitor): PageSeo => ({
   description: competitor.vs.description,
 });
 
-export const altSeo = (competitor: Competitor): PageSeo => ({
+export const altSeo = (competitor: AltEntry): PageSeo => ({
   path: altPath(competitor.slug),
   name: `${competitor.name} alternatives`,
   title: competitor.alt.title,

@@ -106,7 +106,7 @@ export function Capabilities() {
 
           <Tile
             title="It remembers you."
-            body="Aisle seats, quiet tables, who signs off on what. It keeps notes you can read and edit."
+            body="Aisle seats, quiet tables, who signs off on what. It keeps notes you can read and correct."
             tone="#ffe58a"
             className="lg:min-h-[420px]"
           >

@@ -2,35 +2,35 @@ import type { ReactNode } from "react";
 import { CallToAction, FaqSection, Section } from "@/components/content/blocks";
 import { ContentPage } from "@/components/content/content-page";
 import { HEYGOFER_LISTING, LISTINGS } from "@/content/compare/listings";
-import { altPath, COMPETITORS, type CompetitorEntry, vsPath } from "@/content/compare/registry";
+import { ALT_ENTRIES, type AltEntry, altPath, findCompetitor, vsPath } from "@/content/compare/registry";
 import type { AltContent, Listing } from "@/content/compare/types";
 import { PLAN } from "@/content/pricing";
 import { SITE } from "@/lib/site";
 import { JsonLd } from "@/seo/json-ld";
 import { faqPage, graph } from "@/seo/structured-data";
-import { Disclosure, linkClass, RETRIEVED, SectionHeading, Verdict } from "./parts";
+import { Disclosure, linkClass, RECHECKED, SectionHeading, Verdict } from "./parts";
 
 const cellHead = "px-4 py-3.5 text-[15px] font-semibold text-ink";
 const cell = "px-4 py-3.5 align-top text-[15px] leading-snug text-ink-soft";
 
 type Option = Listing & { id: string; vs?: string };
 
-export function AltPage({ competitor, content }: { competitor: CompetitorEntry; content: AltContent }) {
+export function AltPage({ competitor, content }: { competitor: AltEntry; content: AltContent }) {
   const options: Option[] = [
     { id: "heygofer", ...HEYGOFER_LISTING, body: content.heygofer },
-    ...COMPETITORS.filter((other) => other.slug !== competitor.slug).map((other) => ({
-      id: other.slug,
-      vs: vsPath(other.slug),
-      ...LISTINGS[other.slug],
+    ...competitor.picks.map((slug) => ({
+      id: slug,
+      ...(findCompetitor(slug) && { vs: vsPath(slug) }),
+      ...LISTINGS[slug],
     })),
   ];
   return (
-    <ContentPage heading={content.heading} lede={content.lede} updated={RETRIEVED}>
+    <ContentPage heading={content.heading} lede={content.lede} updated={RECHECKED}>
       <JsonLd data={graph(faqPage(content.questions))} />
       <Verdict>{content.short}</Verdict>
       <Disclosure>
         We make HeyGofer, and it is first on this list, so weigh the list with that in mind. Facts about the other products come from
-        their own websites, docs and code as we read them on 11 December 2026, linked where we use them, and we haven&apos;t tested
+        their own websites, docs and code as we read them between 11 and 18 December 2026, linked where we use them, and we haven&apos;t tested
         them hands-on. Prices exclude tax. If something is out of date, email{" "}
         <a href={`mailto:${SITE.supportEmail}`} className={linkClass}>
           {SITE.supportEmail}
@@ -56,13 +56,13 @@ export function AltPage({ competitor, content }: { competitor: CompetitorEntry; 
                   {option.name} vs HeyGofer, in full
                 </a>
               </p>
-            ) : (
+            ) : option.id === "heygofer" && competitor.hasVs ? (
               <p>
                 <a href={vsPath(competitor.slug)} className={linkClass}>
                   {competitor.name} vs HeyGofer, in full
                 </a>
               </p>
-            )}
+            ) : null}
           </div>
         </section>
       ))}
@@ -106,8 +106,8 @@ export function AltPage({ competitor, content }: { competitor: CompetitorEntry; 
       <Section id="selection" title="How we picked these.">
         <div className="prose">
           <p>
-            This list has the {options.length} products we compare HeyGofer with. Each gives AI helpers their own computer, memory and
-            routines, the same kind of product as {competitor.name}, and each publishes its docs and prices. We compared them on:
+            These {options.length} products do the same kind of job as {competitor.name}: an AI agent that remembers you, uses your apps
+            and works on a schedule. Each one publishes its docs and prices. We compared them on:
           </p>
           <ul>
             <li>where the helpers run, and whether you can host it yourself</li>
@@ -139,12 +139,14 @@ export function AltPage({ competitor, content }: { competitor: CompetitorEntry; 
       <Section id="more" title="More comparisons.">
         <div className="prose">
           <ul>
-            <li>
-              <a href={vsPath(competitor.slug)} className={linkClass}>
-                {competitor.name} vs HeyGofer
-              </a>
-            </li>
-            {COMPETITORS.filter((other) => other.slug !== competitor.slug).map((other) => (
+            {competitor.hasVs && (
+              <li>
+                <a href={vsPath(competitor.slug)} className={linkClass}>
+                  {competitor.name} vs HeyGofer
+                </a>
+              </li>
+            )}
+            {ALT_ENTRIES.filter((other) => other !== competitor).map((other) => (
               <li key={other.slug}>
                 <a href={altPath(other.slug)} className={linkClass}>
                   {other.name} alternatives

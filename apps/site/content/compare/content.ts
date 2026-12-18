@@ -4,14 +4,34 @@ import * as grokBot from "./grok-bot";
 import * as mausbot from "./mausbot";
 import * as openbotRun from "./openbot-run";
 import * as rakazo from "./rakazo";
-import type { CompetitorSlug } from "./registry";
+import { DOTS, LINDY, MANUS, MUSE, PERPLEXITY, POKE } from "./hosted-agents";
+import { COWORK, HERMES, OPENCLAW } from "./open-agents";
+import type { CompetitorSlug, ListingSlug } from "./registry";
 import type { AltContent, VsContent } from "./types";
 
-export const COMPARISONS: Record<CompetitorSlug, { vs: VsContent; alt: AltContent }> = {
-  "grok-bot": { vs: grokBot.VS, alt: grokBot.ALT },
-  rakazo: { vs: rakazo.VS, alt: rakazo.ALT },
-  "dusk-bot": { vs: duskBot.VS, alt: duskBot.ALT },
-  mausbot: { vs: mausbot.VS, alt: mausbot.ALT },
-  "copilotkit-openbot": { vs: copilotkitOpenbot.VS, alt: copilotkitOpenbot.ALT },
-  "openbot-run": { vs: openbotRun.VS, alt: openbotRun.ALT },
+export const COMPARISONS: Record<CompetitorSlug, VsContent> = {
+  "grok-bot": grokBot.VS,
+  rakazo: rakazo.VS,
+  "dusk-bot": duskBot.VS,
+  mausbot: mausbot.VS,
+  "copilotkit-openbot": copilotkitOpenbot.VS,
+  "openbot-run": openbotRun.VS,
+};
+
+export const ALT_CONTENT: Record<ListingSlug, AltContent> = {
+  "grok-bot": grokBot.ALT,
+  rakazo: rakazo.ALT,
+  "dusk-bot": duskBot.ALT,
+  mausbot: mausbot.ALT,
+  "copilotkit-openbot": copilotkitOpenbot.ALT,
+  "openbot-run": openbotRun.ALT,
+  openclaw: OPENCLAW,
+  "hermes-agent": HERMES,
+  muse: MUSE,
+  "chatgpt-dots": DOTS,
+  manus: MANUS,
+  lindy: LINDY,
+  "claude-cowork": COWORK,
+  "perplexity-computer": PERPLEXITY,
+  poke: POKE,
 };
