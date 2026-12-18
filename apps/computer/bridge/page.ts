@@ -39,11 +39,11 @@ const CHANGES_TEXT = 3_000;
 const VALUE_TEXT = 16_000;
 const WAIT_MAX_MS = 30_000;
 const SETTLE_MS = 2_000;
-const LOAD_STATE = `document.readyState === "complete" ? "complete" : (performance.getEntriesByType("navigation")[0]?.domContentLoadedEventEnd ?? 0) > 0 ? "parsed" : "loading"`;
+const PAGE_READY = `document.readyState === "complete" || ((entry) => entry !== undefined && entry.domContentLoadedEventEnd > 0 && performance.now() - entry.domContentLoadedEventEnd >= ${SETTLE_MS})(performance.getEntriesByType("navigation")[0])`;
 
-async function pageReady(send: Send, since: number): Promise<boolean> {
-	const state = await send("Runtime.evaluate", { expression: LOAD_STATE, returnByValue: true }).catch(() => undefined);
-	return state?.result?.value === "complete" || (state?.result?.value === "parsed" && Date.now() - since >= SETTLE_MS);
+async function pageReady(send: Send): Promise<boolean> {
+	const ready = await send("Runtime.evaluate", { expression: PAGE_READY, returnByValue: true }).catch(() => undefined);
+	return ready?.result?.value === true;
 }
 
 /** Keys a model names, as DevTools key events (Enter must carry its text to submit forms). */
@@ -450,9 +450,8 @@ export async function pageAction(send: Send, user: string, request: BrowserReque
 			let navigated = false;
 			void started.then(() => (navigated = true));
 			pendingAuths.delete(user);
-			const opened = Date.now();
 			for (let i = 0; i < 100; i++) {
-				if (navigated && (await pageReady(send, opened))) break;
+				if (navigated && (await pageReady(send))) break;
 				await sleep(150);
 			}
 			const auth = pendingAuths.get(user);
@@ -563,10 +562,9 @@ export async function pageAction(send: Send, user: string, request: BrowserReque
 				pendingAuths.delete(user);
 				forgetPage(user);
 				await auth.answer(auth.username ?? "", request.secret);
-				const answered = Date.now();
 				await sleep(300);
 				for (let i = 0; i < 60; i++) {
-					if (await pageReady(send, answered)) break;
+					if (await pageReady(send)) break;
 					await sleep(150);
 				}
 				return snapshot(send, user);
