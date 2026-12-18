@@ -18,15 +18,18 @@ Each conversation keeps a cut: the 30th newest message when the cut was set, fou
 time, tool call and how many earlier messages share those. Messages before the cut are shortened by the 0154 rules; the
 cut message and those after it go in full. The cut stays while requests keep coming within 5 minutes, the cache lifetime
 most providers give, and is set again from the newest 30 messages on the first request after a longer pause, when the
-cache is lost anyway. It is also set again once more than 120 messages, or more than 200,000 characters of text, follow
-it, so a run that never pauses sends no more in full than that (or than its newest 30 messages, as before, when those
-alone are larger) and rewrites the cache about once every 90 messages. Pictures do not count toward the characters: the
-rules shorten only text, and one screenshot would otherwise move the cut on every step. A message's place is used, not
-its time, because times are not in order: a message queued while the bot works can be older than the reply before it.
-The cut lives in memory: a restarted server sets it again once.
+cache is lost anyway. It is also set again once more than 120 messages follow it, or once the text after it passes
+200,000 characters or grows 100,000 characters past what it held when the cut was set, whichever is larger. So a run
+that never pauses sends in full at most its newest 30 messages plus that much, and rewrites the cache about once every
+90 messages, or every few steps when each step reads a long page: with 20,000-character results the cut moves on 5 of 60
+steps instead of every step once the run passes 30 messages. Pictures do not count toward the characters: the rules
+shorten only text, and one screenshot would otherwise move the cut on every step. A message's place is used, not its
+time, because times are not in order: a message queued while the bot works can be older than the reply before it. The
+cut lives in memory: a restarted server sets it again once.
 
 ## Consequences
 
 The same 60-step run writes 68,823 tokens and reads 1,591,524: one step pays to cache the run again, the others only
 their own new messages. At Anthropic's prices (writes 1.25 times input, reads 0.1 times) its message input costs 67%
-less. What was cut stays reachable with `read_history`.
+less. The bounds do not follow the model's context window, which the request hook does not know: on a small-window model
+a busy run reaches compaction a little sooner. What was cut stays reachable with `read_history`.

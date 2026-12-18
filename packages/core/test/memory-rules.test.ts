@@ -68,17 +68,23 @@ it("moves the cut only about every 90 messages in a run that never pauses, so it
 	expect(mostFull).toBe(120);
 });
 
-it("moves the cut once the messages after it hold more than 200,000 characters", () => {
+it("moves the cut only every few steps when the newest 30 messages alone pass 200,000 characters", () => {
 	const shortenOld = oldMessageShortener();
-	const big = (i: number): Message => ({ ...result(i), content: [{ type: "text", text: "x".repeat(40_000) }] });
+	const page = (i: number): Message =>
+		({ ...result(i), content: [{ type: "text", text: "x".repeat(20_000) }] }) as Message;
 	const messages: Message[] = [];
-	let longest = 0;
+	let previous: readonly Message[] = [];
+	const changed: number[] = [];
+	let mostFull = 0;
 	for (let i = 0; i < 60; i++) {
-		messages.push(big(i));
+		messages.push(page(i));
 		const sent = shortenOld(1 as ConversationId, messages, i * 10_000);
-		longest = Math.max(longest, sent.filter((message) => size(message) > 30_000).length);
+		if (JSON.stringify(sent.slice(0, previous.length)) !== JSON.stringify(previous)) changed.push(i);
+		mostFull = Math.max(mostFull, sent.filter((message) => size(message) > 15_000).length);
+		previous = sent;
 	}
-	expect(longest).toBe(30);
+	expect(changed).toEqual([34, 40, 46, 52, 58]);
+	expect(mostFull).toBe(35);
 });
 
 it("keeps the cut still in a run that returns screenshots, counting only text toward the 200,000 characters", () => {
