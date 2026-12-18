@@ -1,7 +1,7 @@
 # 0101. Every tool result is fenced as outside text unless the tool is on the trusted list
 
 - Status: accepted
-- Code: `packages/core/src/bots/outside-results.ts` (`TRUSTED_TOOLS`, `passesAsIs`, `fenceOutsideResult`, `OWN_REPLIES`), `packages/core/src/bots/agent.ts` (`afterTool` hook)
+- Code: `packages/core/src/agent/outside-results.ts` (`TRUSTED_TOOLS`, `passesAsIs`, `fenceOutsideResult`, `OWN_REPLIES`), `packages/core/src/agent/agent.ts` (`afterTool` hook)
 
 ## Context
 
