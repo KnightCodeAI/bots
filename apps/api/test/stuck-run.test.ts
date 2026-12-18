@@ -77,19 +77,32 @@ describe.skipIf(!testServerUrl)("stuck runs", () => {
 		const socket = await uiSocket(front, await socketTicket(client));
 		socket.send({ type: "subscribe", botId: bot.id });
 		await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();
-		const status = async () =>
-			(await harness.database.query<{ value: string }>("SELECT value FROM bot_meta WHERE bot_id = $1 AND key = 'status'", [bot.id])).rows[0]?.value;
+		const calls = async () =>
+			((await (await fetch(`${harness.models.url.replace(/\/v1$/, "")}/__requests`)).json()) as { requests: { bot?: string }[] }).requests.filter((request) => request.bot === "Flaky").length;
 		socket.send({ type: "submit", botId: bot.id, text: "keep at it", requestId: "r-flaky" });
 		await expect.poll(() => workingSince(bot.id), { timeout: 30_000 }).toBeGreaterThan(0);
 		const started = await workingSince(bot.id);
-		await expect.poll(status, { timeout: 15_000, interval: 20 }).toBe("idle");
-		expect(socket.view(bot.id)?.running).toBe(true);
-		await expect.poll(status, { timeout: 15_000, interval: 20 }).toBe("working");
+		await expect.poll(calls, { timeout: 30_000 }).toBe(3);
 		expect(await workingSince(bot.id)).toBe(started);
 		await expect.poll(() => socket.view(bot.id)?.running, { timeout: 15_000 }).toBe(false);
 		await expect.poll(() => workingSince(bot.id), { timeout: 10_000 }).toBe(0);
 		socket.ws.close();
 	}, 90_000);
+
+	it("keeps the clock while the bot waits to try again, and clears it once the bot has nothing left to do", async () => {
+		const { accountId, bot } = await accountWithBot(front, "Waiter");
+		const set = (status: "working" | "idle", retrying = false) => scopedDatabase(pool).account(accountId, (sql) => setBotStatus(sql, accountId, bot.id, status, retrying));
+		await set("working");
+		const started = await workingSince(bot.id);
+		expect(started).toBeGreaterThan(0);
+		await new Promise((resolve) => setTimeout(resolve, 5));
+		await set("idle", true);
+		expect(await workingSince(bot.id)).toBe(started);
+		await set("working");
+		expect(await workingSince(bot.id)).toBe(started);
+		await set("idle");
+		expect(await workingSince(bot.id)).toBe(0);
+	}, 60_000);
 
 	it("clears the clock when a run ends while its start is still being written", async () => {
 		const { accountId, bot } = await accountWithBot(front, "Quickend");

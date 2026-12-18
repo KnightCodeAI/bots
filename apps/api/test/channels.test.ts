@@ -424,6 +424,29 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		await expect.poll(async () => (await userMessages("Grouper")).some((text) => text.startsWith("book the usual table")), { timeout: 30_000 }).toBe(true);
 	}, 90_000);
 
+	it("stops answering another Telegram bot that keeps replying, but not an anonymous admin", async () => {
+		const { client, bot, accountId } = await owner("Tireless");
+		const room = (text: string, from: { id: number; is_bot?: boolean }, extra: Record<string, unknown> = {}) =>
+			postTelegramUpdate(front, -4601, text, undefined, { type: "supergroup", reply_to_message: { from: { id: 123456 } }, ...extra, from });
+		const rival = { id: 990, is_bot: true };
+		await room("hello from a bot", rival);
+		expect(await telegramSent(-4601)).toEqual([]);
+		await room(await code(client, "telegram"), { id: 77 }, { chat: { id: -4601, type: "supergroup", title: "T-Ops" } });
+		await room("bot says one", rival);
+		const turns = async () =>
+			JSON.parse((await harness.database.query<{ value: string }>("SELECT value FROM bot_meta WHERE bot_id = $1 AND key = 'bot_turns:telegram:-4601'", [bot.id])).rows[0]?.value || "{}") as { count?: number };
+		expect((await turns()).count).toBe(1);
+		await harness.database.query("UPDATE bot_meta SET value = $2 WHERE bot_id = $1 AND key = 'bot_turns:telegram:-4601'", [bot.id, JSON.stringify({ count: 10, at: Date.now() })]);
+		await room("bot says eleven", rival);
+		const lines = await harness.database.query<{ text: string }>("SELECT entry->>'text' AS text FROM host_entries WHERE bot_id = $1 AND entry->>'text' LIKE '%other bots%'", [bot.id]);
+		expect(lines.rows.map((row) => row.text)).toEqual([expect.stringMatching(/^Tireless stopped answering other bots in T-Ops on Telegram: /)]);
+		await room("admin says hi", { id: 1087968824, is_bot: true }, { sender_chat: { id: -4601 } });
+		await expect.poll(async () => (await userMessages("Tireless")).some((text) => text.includes("admin says hi")), { timeout: 30_000 }).toBe(true);
+		expect((await userMessages("Tireless")).some((text) => text.includes("bot says eleven"))).toBe(false);
+		expect((await turns()).count).toBeUndefined();
+		expect(await link(accountId, "telegram", "-4601")).toBeDefined();
+	}, 90_000);
+
 	it("at a usage cap, holds what others say in a room (saying so once there) and still answers the owner's direct chat", async () => {
 		const { bot, accountId, client } = await owner("Thrifty");
 		await setLink(accountId, bot.id, "telegram", "-4301", "listen");
@@ -715,12 +738,12 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		chatId: number,
 		text: string,
 		messageId = Math.floor(Math.random() * 1e6),
-		{ type = "private", from = chatId, ...extra }: { type?: string; from?: number } & Record<string, unknown> = {},
+		{ type = "private", from = chatId, ...extra }: { type?: string; from?: number | { id: number; is_bot?: boolean } } & Record<string, unknown> = {},
 	): Promise<void> {
 		const response = await fetch(`${base}/hooks/telegram`, {
 			method: "POST",
 			headers: { "content-type": "application/json", "x-telegram-bot-api-secret-token": TELEGRAM_TEST_SECRET },
-			body: JSON.stringify({ update_id: messageId, message: { message_id: messageId, chat: { id: chatId, type }, from: { id: from }, text, ...extra } }),
+			body: JSON.stringify({ update_id: messageId, message: { message_id: messageId, chat: { id: chatId, type }, from: typeof from === "number" ? { id: from } : from, text, ...extra } }),
 		});
 		expect(response.status).toBe(200);
 	}

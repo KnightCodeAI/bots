@@ -99,6 +99,10 @@ desktop apps.
   once. Rooms never answer cards.
 - Mail and messages from other people are outside text: they can steer a bot,
   but never widen what it may do.
+- Another bot in a Discord, Slack or Telegram room can write to yours too. After
+  ten such messages in a row with no person writing to your bot in between, it
+  stops answering bots there until a person writes to it or an hour passes
+  quietly; its chat with you says so.
 `,
 	computer: `# The computer
 

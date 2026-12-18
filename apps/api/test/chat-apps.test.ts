@@ -67,6 +67,41 @@ describe.skipIf(!testServerUrl)("chat apps", () => {
 		]);
 	}, 60_000);
 
+	it("Discord: stops answering another bot after ten messages in a row with no person, until a person writes or the chat is quiet for an hour", async () => {
+		const { client, bot } = await accountWithBot(front, "Looper");
+		await harness.models.script({ byBot: { Looper: "Noted." } });
+		const room = { channel_id: "g-loop", guild_id: "guild" };
+		const mentions = [{ id: DISCORD_BOT_ID }];
+		const asked = async () => (await userMessages("Looper")).filter((text) => /bot says|person says/.test(text)).map((text) => /(bot|person) says \d+/.exec(text)![0]);
+		const botSays = (count: number) => apps.discordMessage({ ...room, id: `lb${count}`, author: { id: "u-rival", bot: true }, content: `bot says ${count}`, mentions: [], referenced_message: { author: { id: DISCORD_BOT_ID } } });
+		const personSays = (count: number) => apps.discordMessage({ ...room, id: `lp${count}`, author: { id: "u-other" }, content: `<@${DISCORD_BOT_ID}> person says ${count}`, mentions });
+		apps.discordMessage({ ...room, id: "l0", author: { id: "u-owner-loop" }, content: `<@${DISCORD_BOT_ID}> ${await code(client, "discord")}`, mentions });
+		await expect.poll(() => sentTo("discord", "g-loop"), { timeout: 15_000 }).toEqual([expect.stringMatching(/^Linked/)]);
+
+		for (let count = 1; count <= 10; count++) {
+			botSays(count);
+			await expect.poll(asked, { timeout: 20_000 }).toContain(`bot says ${count}`);
+		}
+		const stopped = async () => (await harness.database.query<{ text: string }>("SELECT entry->>'text' AS text FROM host_entries WHERE bot_id = $1 AND entry->>'text' LIKE '%other bots%'", [bot.id])).rows.map((row) => row.text);
+		botSays(10);
+		await new Promise((resolve) => setTimeout(resolve, 1_500));
+		expect(await stopped()).toEqual([]);
+		botSays(11);
+		botSays(12);
+		await expect.poll(stopped, { timeout: 10_000 }).toEqual(["Looper stopped answering other bots in a Discord chat: they wrote to it 10 times in a row and no person did. It answers them again when a person writes to it there, or after an hour of quiet."]);
+		await new Promise((resolve) => setTimeout(resolve, 1_500));
+		expect(await asked()).not.toContain("bot says 11");
+
+		personSays(13);
+		await expect.poll(asked, { timeout: 20_000 }).toContain("person says 13");
+		botSays(14);
+		await expect.poll(asked, { timeout: 20_000 }).toContain("bot says 14");
+
+		await harness.database.query("UPDATE bot_meta SET value = $2 WHERE bot_id = $1 AND key = 'bot_turns:discord:g-loop'", [bot.id, JSON.stringify({ count: 30, at: Date.now() - 61 * 60_000 })]);
+		botSays(15);
+		await expect.poll(asked, { timeout: 20_000 }).toContain("bot says 15");
+	}, 120_000);
+
 	it("Discord: when the model fails, the chat gets the backup's answer, or a short note when there is no backup", async () => {
 		const { client } = await accountWithBot(front, "Failer");
 		await expect.poll(() => apps.gatewayConnections(), { timeout: 15_000 }).toBeGreaterThan(0);
