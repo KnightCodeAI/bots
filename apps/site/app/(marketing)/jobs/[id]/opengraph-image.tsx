@@ -1,3 +1,4 @@
+import { JOB_SEARCH } from "@/content/job-search";
 import { findJob, jobParams } from "@/content/jobs";
 import { shareImage, shareImageSize } from "@/seo/share-image";
 
@@ -8,5 +9,5 @@ export const generateStaticParams = jobParams;
 
 export default async function Image({ params }: { params: Promise<{ id: string }> }) {
   const job = findJob((await params).id);
-  return shareImage({ title: job?.name ?? "A ready-made gofer", kicker: job?.description });
+  return shareImage({ title: (job && JOB_SEARCH[job.id].heading) ?? "A ready-made gofer", kicker: job?.description });
 }

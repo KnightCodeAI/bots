@@ -42,7 +42,7 @@ const FAQ = [
 export default function SelfHostPage() {
   return (
     <ContentPage
-      heading="Run HeyGofer on your own server."
+      heading="A self-hosted AI assistant, on your own server"
       lede="HeyGofer is open source. Install it on any Linux server with Docker, or deploy it to Railway in a few clicks. Your gofers, your data and your keys stay with you."
     >
       <div className="flex flex-wrap gap-3">

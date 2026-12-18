@@ -4,8 +4,9 @@ import { Face } from "@/components/brand/bots";
 import { ConnectorLogo } from "@/components/brand/connector-logo";
 import { bubbleOf, inkOf } from "@/components/brand/crew";
 import { Art } from "@/components/brand/illustrations";
-import { CallToAction, Section } from "@/components/content/blocks";
+import { CallToAction, FaqSection, Section } from "@/components/content/blocks";
 import { JobCard } from "@/components/jobs/job-card";
+import { JOB_SEARCH } from "@/content/job-search";
 import { teamPath } from "@/content/teams";
 import { addressed, appLabel, areaLabel, asked, botOf, findJob, JOBS, jobParams, jobSeo } from "@/content/jobs";
 import { PLAN } from "@/content/pricing";
@@ -29,6 +30,7 @@ export default async function JobPage({ params }: Params) {
   const job = findJob((await params).id);
   if (!job) notFound();
   const bot = botOf(job);
+  const { heading, questions } = JOB_SEARCH[job.id];
   const tint = `color-mix(in srgb, ${inkOf(bot)} 16%, #fff)`;
   const related = JOBS.filter((other) => other.area === job.area && other.id !== job.id).slice(0, 6);
   const starters = (job.starters ?? []).slice(0, 3);
@@ -44,7 +46,7 @@ export default async function JobPage({ params }: Params) {
             >
               {areaLabel(job.area)} gofer
             </a>
-            <h1 className="display mt-5 text-[clamp(2.6rem,6.4vw,4.75rem)] leading-[1] text-balance text-ink">{job.name}</h1>
+            <h1 className="display mt-5 text-[clamp(2.4rem,5.4vw,4rem)] leading-[1.02] text-balance text-ink">{heading}</h1>
             <p className="mt-5 max-w-xl text-xl leading-relaxed text-pretty text-ink-soft">{job.description}</p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <a
@@ -63,6 +65,7 @@ export default async function JobPage({ params }: Params) {
             <div className="flex justify-center">
               <Face bot={bot} size={132} state="happy" />
             </div>
+            <p className="display mt-4 text-center text-2xl text-ink">{job.name}</p>
             {starters.length > 0 && (
               <div className="mt-8">
                 <p className="hand text-center text-[1.45rem] leading-none text-ink/70">try asking</p>
@@ -135,6 +138,8 @@ export default async function JobPage({ params }: Params) {
             )}
           </div>
         )}
+
+        {questions && <FaqSection id="questions" title="Good questions." lede={`What people ask before they start ${job.name}.`} items={questions} bot={bot} />}
 
         {related.length > 0 && (
           <Section id="more" title={`More ${areaLabel(job.area).toLowerCase()} gofers.`}>

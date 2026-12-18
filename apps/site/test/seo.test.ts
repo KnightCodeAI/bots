@@ -13,6 +13,8 @@ import { DOCS, docParams, docSource } from "@/content/docs";
 import { INTEGRATIONS, integrationParams } from "@/content/integrations";
 import { AREAS, JOBS, jobParams } from "@/content/jobs";
 import { TEAMS, teamParams } from "@/content/teams";
+import { ASSISTANTS, assistantParams } from "@/content/assistants";
+import { JOB_SEARCH } from "@/content/job-search";
 import { allPages, indexedPages, type PageSeo, PAGES } from "@/seo/pages";
 
 const appDir = join(import.meta.dirname, "..", "app");
@@ -67,6 +69,18 @@ describe("page metadata", () => {
     expect(jobParams().map((params) => params.id)).toEqual(JOBS.map((job) => job.id));
     expect(new Set(JOBS.map((job) => job.id)).size).toBe(JOBS.length);
     expect(pages.filter((page) => page.path.startsWith("/jobs/"))).toHaveLength(JOBS.length);
+  });
+
+  test("every ready-made gofer has search copy, and none is left over from a removed one", () => {
+    expect(Object.keys(JOB_SEARCH).sort()).toEqual(JOBS.map((job) => job.id).sort());
+  });
+
+  test("every assistant page is built by its route and starts from gofers that exist", () => {
+    const source = readFileSync(join(appDir, "(marketing)", "ai-assistant", "[id]", "page.tsx"), "utf8");
+    expect(source).toMatch(/export const generateStaticParams = assistantParams;/);
+    expect(assistantParams().map((params) => params.id)).toEqual(ASSISTANTS.map((assistant) => assistant.id));
+    expect(pages.filter((page) => page.path.startsWith("/ai-assistant/"))).toHaveLength(ASSISTANTS.length);
+    expect(ASSISTANTS.flatMap((assistant) => assistant.jobs).filter((id) => !JOBS.some((job) => job.id === id))).toEqual([]);
   });
 
   test("every integration has its own page, and its route builds exactly those pages", () => {

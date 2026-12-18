@@ -1,3 +1,4 @@
+import { ASSISTANTS, assistantSeo } from "@/content/assistants";
 import { POSTS, postSeo } from "@/content/blog";
 import { altSeo, COMPETITORS, vsSeo } from "@/content/compare/registry";
 import { DOCS, docSeo } from "@/content/docs";
@@ -20,9 +21,9 @@ export const PAGES = {
   home: {
     path: "/",
     name: "Home",
-    title: "HeyGofer: an AI helper you text to run your errands",
+    title: "HeyGofer: open source AI personal assistant you text",
     description:
-      "Text your gofer from iMessage, WhatsApp, Telegram or Slack. It has its own computer, signs in to sites, books, chases and fills forms, and asks before it pays.",
+      "An AI personal assistant you text on iMessage, WhatsApp, Telegram or Slack. It has its own computer, signs in to sites, books, and asks before it pays.",
     share: {
       title: "Text a gofer. It runs the errand.",
       description: "An AI helper with its own computer. Text it from the chat app you already use and it gets the errand done.",
@@ -45,8 +46,8 @@ export const PAGES = {
   jobs: {
     path: "/jobs",
     name: "Gofers",
-    title: "Ready-made AI assistants for every job",
-    description: `${JOBS.length} ready-made gofers for engineering, sales, support, hiring and more, each with its instructions, apps and routines set up.`,
+    title: `AI agent examples: ${JOBS.length} ready-made templates`,
+    description: `${JOBS.length} ready-made AI agents for work and daily life: email, sales, support, hiring, code and more, each with its instructions, apps and routines set up.`,
   },
   integrations: {
     path: "/integrations",
@@ -64,9 +65,9 @@ export const PAGES = {
   selfHost: {
     path: "/self-host",
     name: "Self-host",
-    title: "Self-host HeyGofer: open source AI assistant",
+    title: "Self-hosted AI assistant, open source: HeyGofer",
     description:
-      "Run HeyGofer on your own server with one command, or deploy it to Railway. Open source under the AGPL, with your data and keys on your side.",
+      "A self-hosted AI assistant you can run on your own server with one command, or on Railway. Open source under the AGPL, with your data and keys on your side.",
   },
   download: {
     path: "/download",
@@ -78,9 +79,9 @@ export const PAGES = {
   voice: {
     path: "/voice",
     name: "Voice",
-    title: "Voice: call your AI helper and hear it talk",
+    title: "AI voice assistant you can call and text",
     description:
-      "Call your gofer, send it voice notes and have replies read aloud, with voices from OpenAI, ElevenLabs, Deepgram, Cartesia and more.",
+      "An AI voice assistant you can call. Send voice notes and have replies read aloud, with voices from OpenAI, ElevenLabs, Deepgram, Cartesia and more.",
   },
   docs: {
     path: "/docs",
@@ -149,6 +150,7 @@ export const PAGES = {
 
 export const allPages = (): PageSeo[] => [
   ...Object.values<PageSeo>(PAGES),
+  ...ASSISTANTS.map(assistantSeo),
   ...JOBS.map(jobSeo),
   ...INTEGRATIONS.map(integrationSeo),
   ...COMPETITORS.map(vsSeo),

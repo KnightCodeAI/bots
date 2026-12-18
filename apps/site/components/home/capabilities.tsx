@@ -50,11 +50,11 @@ function Shot({ src, alt, className = "", tilt = 0, natural, fit }: { src: Stati
   );
 }
 
-const CHATS: { name: ChatLogo; tilt: number }[] = [
-  { name: "imessage", tilt: -8 },
-  { name: "whatsapp", tilt: 6 },
-  { name: "telegram", tilt: -4 },
-  { name: "slack", tilt: 9 },
+const CHATS: { name: ChatLogo; label: string; href: string; tilt: number }[] = [
+  { name: "imessage", label: "AI assistant for iMessage", href: "/ai-assistant/imessage", tilt: -8 },
+  { name: "whatsapp", label: "WhatsApp AI assistant", href: "/ai-assistant/whatsapp", tilt: 6 },
+  { name: "telegram", label: "Telegram AI assistant", href: "/ai-assistant/telegram", tilt: -4 },
+  { name: "slack", label: "AI agent for Slack", href: "/integrations/slack", tilt: 9 },
 ];
 
 export function Capabilities() {
@@ -145,7 +145,13 @@ export function Capabilities() {
                   className="sticker-edge grid size-[clamp(4rem,9vw,6.5rem)] place-items-center rounded-[28%] bg-white shadow-[0_18px_36px_-16px_rgb(27_27_24/0.35)] transition-[rotate,translate] duration-300 hover:-translate-y-1 hover:rotate-0"
                   style={{ rotate: `${chat.tilt}deg` }}
                 >
-                  <AppLogo name={chat.name} className="size-[58%]" />
+                  <a
+                    href={chat.href}
+                    aria-label={chat.label}
+                    className="grid size-full place-items-center rounded-[inherit] focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ink"
+                  >
+                    <AppLogo name={chat.name} className="size-[58%]" />
+                  </a>
                 </li>
               ))}
             </ul>

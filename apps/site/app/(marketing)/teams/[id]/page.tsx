@@ -50,7 +50,7 @@ export default async function TeamPage({ params }: Params) {
         </Section>
       )}
 
-      <Section id="other-teams" title="Gofers for other teams.">
+      <Section id="other-teams" title="AI agents for other teams.">
         <ul className="flex flex-wrap gap-2">
           {TEAMS.filter((other) => other !== team).map((other) => (
             <li key={other.id}>
