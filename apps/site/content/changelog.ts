@@ -8,7 +8,7 @@ export const RELEASES: readonly Release[] = [
       "HeyGofer 0.1.1 fixes a critical flaw in Node.js (CVE-2026-143945). If you run your own server, upgrade now.",
       "A message from a chat app gets an answer from the backup model, or a short note, when the first model fails.",
       "Charts with Hindi text are drawn as pictures in chat apps.",
-      "The desktop app can use any HeyGofer server, opens the browser to add a passkey, and updates itself on Windows.",
+      "The desktop app can use any HeyGofer server and opens the browser to add a passkey. On Windows it updates itself from this version on.",
       "Computers on E2B work with your own E2B key on your own server.",
     ],
   },
