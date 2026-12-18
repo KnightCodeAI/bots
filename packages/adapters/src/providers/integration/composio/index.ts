@@ -87,11 +87,12 @@ export class ComposioClient implements IntegrationProvider {
 			await (this.#options.wait ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))))(busyWait(response));
 			response = await send();
 		}
+		if (!response.ok) await response.body?.cancel();
 		if (BUSY.has(response.status))
 			throw new Error(
 				again
 					? `Composio, the service that connects apps, is busy (it answered ${response.status}); this was tried twice. Try again in a minute.`
-					: `Composio, the service that connects apps, is busy (it answered ${response.status}), so this action may not have run. Check before trying it again.`,
+					: `Composio, the service that connects apps, is busy (it answered ${response.status}), so this may not have gone through. Check before trying it again.`,
 			);
 		if (!response.ok) throw new Error(`Composio answered ${response.status}`);
 		return (await response.json()) as T;
@@ -257,12 +258,14 @@ export class ComposioClient implements IntegrationProvider {
 		return tools;
 	}
 
-	async #all<T>(path: string): Promise<T[]> {
+	async #all<T>(path: string, again = true): Promise<T[]> {
 		const items: T[] = [];
 		let cursor: string | undefined;
 		for (let page = 0; page < 20; page++) {
 			const body = await this.#call<{ items: T[]; next_cursor?: string | null }>(
 				`${path}&limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+				{},
+				again,
 			);
 			items.push(...body.items);
 			cursor = body.next_cursor ?? undefined;
@@ -299,7 +302,7 @@ export class ComposioClient implements IntegrationProvider {
 			connected_account_id: string;
 			user_id?: string;
 			disabled_at?: string | null;
-		}>(`/trigger_instances/active?user_ids=${encodeURIComponent(userId)}`);
+		}>(`/trigger_instances/active?user_ids=${encodeURIComponent(userId)}`, false);
 		return items
 			.filter((item) => item.user_id === userId)
 			.map((item) => ({

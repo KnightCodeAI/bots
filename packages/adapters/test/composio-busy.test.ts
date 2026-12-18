@@ -72,3 +72,9 @@ it("waits 1 to 2 seconds when Composio names a date rather than seconds", async 
 	expect(waits[0]).toBeGreaterThanOrEqual(1_000);
 	expect(waits[0]).toBeLessThan(2_000);
 });
+
+it("lists trigger instances only once, since their sync is retried by its own job", async () => {
+	const { composio, sent } = client([busy(503), Response.json({ items: [], next_cursor: null })]);
+	await expect(composio.triggerInstances("acct-1")).rejects.toThrow(/busy/);
+	expect(sent).toHaveLength(1);
+});

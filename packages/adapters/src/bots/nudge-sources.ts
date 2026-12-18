@@ -72,7 +72,7 @@ function botAppsReader(config: BotNudgesConfig, connectors: ConnectorsConfig, ac
 		const tool = await toolDefinition(provider, slug);
 		await allowed(appId, slug, tool.tags.includes("readOnlyHint"));
 		try {
-			return await provider.execute(slug, { connectionId, userId: accountId, args, version: tool.version });
+			return await provider.execute(slug, { connectionId, userId: accountId, args, version: tool.version, read: true });
 		} catch (error) {
 			const status = /answered (\d{3})/.exec(error instanceof Error ? error.message : "")?.[1];
 			throw status
