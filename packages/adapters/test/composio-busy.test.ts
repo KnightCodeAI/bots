@@ -78,3 +78,45 @@ it("lists trigger instances only once, since their sync is retried by its own jo
 	await expect(composio.triggerInstances("acct-1")).rejects.toThrow(/busy/);
 	expect(sent).toHaveLength(1);
 });
+
+const refused = (body: Record<string, unknown>) => Response.json({ successful: false, ...body });
+
+it.each([
+	["a status in the data", { error: "Too many requests", data: { status_code: 429 } }, 429],
+	[
+		"the app's HTTP error line",
+		{ error: "429 Client Error: Too Many Requests for url: https://gmail.example", data: {} },
+		429,
+	],
+	["an error object with a code", { error: null, data: { error: { code: 503, message: "backend error" } } }, 503],
+	[
+		"Slack's own word for it",
+		{ error: "Slack API error: ratelimited", data: { ok: false, error: "ratelimited" } },
+		429,
+	],
+])("runs a read again once when the app refuses it as busy: %s", async (_name, body, status) => {
+	const again = client([refused(body), Response.json(executed)]);
+	expect(await again.composio.execute("GMAIL_FETCH_EMAILS", { ...call, read: true })).toEqual({ messages: ["hi"] });
+	expect(again.sent).toHaveLength(2);
+	expect(again.waits).toHaveLength(1);
+
+	const twice = client([refused(body), refused(body)]);
+	await expect(twice.composio.execute("GMAIL_FETCH_EMAILS", { ...call, read: true })).rejects.toThrow(
+		new RegExp(`^GMAIL_FETCH_EMAILS failed: the app is busy \\(it answered ${status}\\); this was tried twice`),
+	);
+
+	const action = client([refused(body), Response.json(executed)]);
+	await expect(action.composio.execute("GMAIL_SEND_EMAIL", call)).rejects.toThrow(/^GMAIL_SEND_EMAIL failed: /);
+	expect(action.sent).toHaveLength(1);
+});
+
+it("does not repeat a read the app refused for another reason, even when its text holds the number", async () => {
+	for (const body of [
+		{ error: "Message 429 was not found", data: { status_code: 404 } },
+		{ error: "missing_scope", data: { ok: false, error: "missing_scope" } },
+	]) {
+		const { composio, sent } = client([refused(body), Response.json(executed)]);
+		await expect(composio.execute("GMAIL_FETCH_EMAILS", { ...call, read: true })).rejects.toThrow();
+		expect(sent).toHaveLength(1);
+	}
+});

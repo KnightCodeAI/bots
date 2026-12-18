@@ -23,11 +23,26 @@ export interface ComposioOptions {
 const BUSY = new Set([429, 503]);
 const BUSY_WAIT_MAX_MS = 5_000;
 
-function busyWait(response: Response): number {
-	const seconds = Number(response.headers.get("retry-after"));
+function busyWait(response?: Response): number {
+	const seconds = Number(response?.headers.get("retry-after"));
 	return Number.isFinite(seconds) && seconds > 0
 		? Math.min(seconds * 1_000, BUSY_WAIT_MAX_MS)
 		: 1_000 + Math.floor(Math.random() * 1_000);
+}
+
+type Executed = { data: unknown; successful: boolean; error?: string | null; logId?: string };
+
+function appBusy(body: Executed): number | undefined {
+	if (body.successful) return undefined;
+	const data = (body.data && typeof body.data === "object" ? body.data : {}) as Record<string, unknown>;
+	const inner = (data.error && typeof data.error === "object" ? data.error : {}) as Record<string, unknown>;
+	const status = [data.status_code, data.status, data.code, inner.code, inner.status].find(
+		(value) => typeof value === "number" && BUSY.has(value),
+	);
+	if (status) return status as number;
+	if (data.ok === false && data.error === "ratelimited") return 429;
+	const line = /^(?:HTTP\s*|status\s+)?(429|503)\b/i.exec(String(body.error ?? data.http_error ?? "").trim());
+	return line ? Number(line[1]) : undefined;
 }
 
 type Toolkit = {
@@ -75,6 +90,10 @@ export class ComposioClient implements IntegrationProvider {
 		this.#options = options;
 	}
 
+	#wait(ms: number): Promise<void> {
+		return this.#options.wait ? this.#options.wait(ms) : new Promise((resolve) => setTimeout(resolve, ms));
+	}
+
 	async #call<T>(path: string, init: RequestInit = {}, again = (init.method ?? "GET") === "GET"): Promise<T> {
 		const send = () =>
 			(this.#options.fetch ?? fetch)(`${this.#options.baseUrl ?? "https://backend.composio.dev/api/v3"}${path}`, {
@@ -84,7 +103,7 @@ export class ComposioClient implements IntegrationProvider {
 		let response = await send();
 		if (again && BUSY.has(response.status)) {
 			await response.body?.cancel();
-			await (this.#options.wait ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))))(busyWait(response));
+			await this.#wait(busyWait(response));
 			response = await send();
 		}
 		if (!response.ok) await response.body?.cancel();
@@ -341,19 +360,30 @@ export class ComposioClient implements IntegrationProvider {
 		tool: string,
 		input: { connectionId: string; userId: string; args: Record<string, unknown>; version?: string; read?: boolean },
 	): Promise<unknown> {
-		const body = await this.#call<{ data: unknown; successful: boolean; error?: string | null; logId?: string }>(
-			`/tools/execute/${encodeURIComponent(tool)}`,
-			{
-				method: "POST",
-				body: JSON.stringify({
-					connected_account_id: input.connectionId,
-					user_id: input.userId,
-					arguments: input.args,
-					...(input.version ? { version: input.version } : {}),
-				}),
-			},
-			input.read === true,
-		);
+		const run = () =>
+			this.#call<Executed>(
+				`/tools/execute/${encodeURIComponent(tool)}`,
+				{
+					method: "POST",
+					body: JSON.stringify({
+						connected_account_id: input.connectionId,
+						user_id: input.userId,
+						arguments: input.args,
+						...(input.version ? { version: input.version } : {}),
+					}),
+				},
+				input.read === true,
+			);
+		let body = await run();
+		if (input.read && appBusy(body)) {
+			await this.#wait(busyWait());
+			body = await run();
+			const status = appBusy(body);
+			if (status)
+				throw new Error(
+					`${tool} failed: the app is busy (it answered ${status}); this was tried twice. Try again in a minute.`,
+				);
+		}
 		if (!body.successful) throw new Error(composioFailure(tool, body));
 		return body.data;
 	}
