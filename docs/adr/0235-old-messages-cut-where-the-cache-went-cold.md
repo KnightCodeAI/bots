@@ -25,9 +25,11 @@ steps when each step reads a long page: with 20,000-character results the cut mo
 every step once the run passes 30 messages. Pages of 60,000 characters or more still move it every step. Pictures do not
 count toward the characters: the rules shorten only text, and one screenshot would otherwise move the cut on every step.
 A message's place is used, not its time, because times are not in order: a message queued while the bot works can be
-older than the reply before it. The cut lives in the server's memory, one store per bot that outlives the bot being
-closed when idle and opened again for its next message, so a turn a minute after the last one keeps it; a restarted
-server sets it again once.
+older than the reply before it. The cut lives in each server process's memory, one store per bot that outlives the
+bot being closed when idle and opened again for its next message, so a turn a minute after the last one keeps it. The
+API and the worker each keep their own store, so a turn that lands in the other process, or one after a restart, sets
+the cut again once. A store holds a few numbers per conversation and is kept until the process ends, deleted bots
+included.
 
 ## Consequences
 
