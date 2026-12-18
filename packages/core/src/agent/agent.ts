@@ -48,6 +48,7 @@ export interface BotAgent {
 	disabled?: readonly string[];
 	onCompacted?(): void;
 	secrets?(): Promise<readonly string[]>;
+	shortenOld?: ReturnType<typeof oldMessageShortener>;
 }
 
 export const ALWAYS_ON = ["update_bot"];
@@ -167,7 +168,7 @@ export function maskResponse(message: AssistantMessage, secrets: readonly string
 
 function botExtension(agent: BotAgent): Extension {
 	const reasoning = reasoningGuard();
-	const shortenOld = oldMessageShortener();
+	const shortenOld = agent.shortenOld ?? oldMessageShortener();
 	let secrets: readonly string[] | undefined;
 	let summary: string | undefined;
 	const currentSecrets = async () => (secrets ??= (await agent.secrets?.().catch(() => undefined)) ?? []);

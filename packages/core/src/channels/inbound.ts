@@ -60,6 +60,7 @@ export async function telegramMessages(routing: ChannelRouting, messages: Inboun
 			if (!(await namedInRoom(database, stored, message))) continue;
 			const link = await routeChat(database, routing.judge, stored, message.text);
 			if (!link) {
+				if (message.fromBot) continue;
 				await routing.telegramNotice(message.externalChat, "Make a bot in HeyGofer first.");
 				continue;
 			}
@@ -70,7 +71,7 @@ export async function telegramMessages(routing: ChannelRouting, messages: Inboun
 			await routing.toBot(link, message, { outside });
 			continue;
 		}
-		if (!linked && message.mentioned === false) continue;
+		if (!linked && (message.fromBot || message.mentioned === false)) continue;
 		if (linked)
 			await database.account(linked.accountId, async (sql) => {
 				await markOnboarding(sql, linked.accountId, "chat-app");
@@ -127,7 +128,7 @@ export async function slackChannelPost(routing: ChannelRouting, message: Inbound
 	if (!stored) return;
 	const mentioned = message.mentioned === true || (await namesABot(database, stored, message.text));
 	if (stored.mode === "mentions" && !mentioned) return;
-	if (message.externalUser.startsWith("bot:") && !mentioned) return;
+	if (message.fromBot && !mentioned) return;
 	const link = await routeChat(database, routing.judge, stored, message.text);
 	if (!link) return;
 	const owner = (await database.system("slack: installer", (sql) => slackInstaller(sql, team!, link.accountId)))

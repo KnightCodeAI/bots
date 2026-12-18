@@ -149,6 +149,7 @@ The `/delete-comment` skill moves decision comments here.
 - [0104. Prompt sections are ordered from most to least stable, and the current time is a separate entry](0104-prompt-order-for-provider-cache.md)
 - [0105. Importing someone else's bot recipe offers memory and routines unticked, and never offers shared memory](0105-recipe-import-trusts-only-own-export.md)
 - [0106. A request refused for the balance is retried once at 90% of what the balance affords](0106-retry-once-for-affordable-tokens.md)
+- [0236. A run is stopped after four hours of work, even while it makes progress](0236-run-time-ceiling.md)
 
 ### core/channels
 
@@ -160,6 +161,7 @@ The `/delete-comment` skill moves decision comments here.
 - [0112. In a group chat only the owner's own messages are the owner's words; the rest is outside text](0112-group-chat-words-are-outside-text.md)
 - [0113. Mail is always outside text, and only mail from known senders starts a run](0113-mail-never-lets-strangers-start-runs.md)
 - [0114. Slack channel posts from our own app are dropped](0114-slack-drops-its-own-app-posts.md)
+- [0237. A bot answers other bots ten times in a row in a chat, then waits for a person](0237-bot-turns-limit.md)
 
 ### core/computers
 

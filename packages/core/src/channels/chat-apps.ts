@@ -65,6 +65,7 @@ export async function chatAppMessages(
 			if (message.group && !(await namedInRoom(database, stored, message))) continue;
 			const link = await routeChat(database, routing.judge, stored, message.text);
 			if (!link) {
+				if (message.fromBot) continue;
 				await routing
 					.notice(message.channel, message.externalChat, "Make a bot in HeyGofer first.")
 					.catch((error: unknown) => console.error(`${message.channel}: notice`, error));
@@ -77,7 +78,7 @@ export async function chatAppMessages(
 			await routing.toBot(link, message, { outside });
 			continue;
 		}
-		if (!linked && message.group && message.mentioned === false) continue;
+		if (!linked && message.group && (message.fromBot || message.mentioned === false)) continue;
 		if (linked)
 			await database.account(linked.accountId, async (sql) => {
 				await markOnboarding(sql, linked.accountId, "chat-app");

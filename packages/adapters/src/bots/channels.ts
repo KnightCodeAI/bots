@@ -3,6 +3,8 @@ import type { WriteAdapter } from "@heygofer/core/actions";
 import { apiTaskStarted } from "@heygofer/core/api";
 import {
 	approvalReply,
+	BOT_TURNS_MAX,
+	botTurn,
 	type ChannelCommand,
 	channelCommand,
 	type ChannelLink,
@@ -17,6 +19,7 @@ import {
 	channelRequestId,
 	CHANNEL_TITLES,
 	channelRules,
+	channelTitle,
 	failedReplyText,
 	type InboundMessage,
 	type OutboundAudio,
@@ -31,7 +34,7 @@ import {
 	waitingNotice,
 	mailThread,
 } from "@heygofer/core/channels";
-import { isQuiet } from "@heygofer/core/threads";
+import { addHostEntry, isQuiet } from "@heygofer/core/threads";
 import { type FileStore, getFile } from "@heygofer/core/files";
 import { capName, capResets, reachedCap } from "@heygofer/core/billing";
 import { noteCap } from "./caps.ts";
@@ -45,7 +48,7 @@ import type pg from "pg";
 import type { BotRunner, RunningBot } from "../runs/runner.ts";
 import { type BotInput, RECALL_TEXT_MAX, wakeBot, wakeRun } from "../runs/wake.ts";
 import { replyWithCharts } from "../channels/charts.ts";
-import { markFromOthers, ownerSpoke } from "./actions.ts";
+import { cardsChanged, markFromOthers, ownerSpoke } from "./actions.ts";
 import { MODEL_FAILURES } from "./backup-models.ts";
 import { setPaused } from "./pause.ts";
 
@@ -131,6 +134,26 @@ export async function channelToBot(
 		if (capped.first) await wakeBot(pool, runner, accountId, botId);
 		return;
 	}
+	const looping = await database.account(accountId, async (sql) => {
+		const turn = await botTurn(sql, accountId, botId, inbound);
+		if (turn === "stop") {
+			const name = (await new SettingsStore(sql, accountId, botId).read()).name;
+			const app = CHANNEL_NAMES[inbound.channel] ?? inbound.channel;
+			const title = await channelTitle(sql, accountId, `${inbound.channel}:${inbound.externalChat}`);
+			await addHostEntry(sql, accountId, botId, {
+				kind: "event",
+				id: `event-${crypto.randomUUID()}`,
+				text: `${name} stopped answering other bots in ${title ? `${title} on ${app}` : `a ${app} chat`}: they wrote to it ${BOT_TURNS_MAX} times in a row and no person did. It answers them again when a person writes to it there, or after an hour of quiet.`,
+				createdAt: Date.now(),
+			});
+		}
+		return turn;
+	});
+	if (looping === "stop") {
+		await cardsChanged(pool, botId);
+		await wakeBot(pool, runner, accountId, botId);
+	}
+	if (looping !== "answer") return;
 	if (!options.outside && link.mode === "direct" && inbound.channel !== "email" && inbound.channel !== "api")
 		await commands?.questions?.(link, inbound.text);
 	const requestId = channelRequestId(inbound);

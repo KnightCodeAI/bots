@@ -29,6 +29,7 @@ type DiscordMessage = {
 	channel_id: string;
 	guild_id?: string;
 	author: { id: string; bot?: boolean; username?: string };
+	webhook_id?: string;
 	content: string;
 	mentions?: { id: string }[];
 	referenced_message?: { author?: { id: string } } | null;
@@ -149,12 +150,14 @@ export function discord(config: DiscordConfig, database: Database) {
 		const group = Boolean(message.guild_id);
 		const mentioned =
 			(message.mentions ?? []).some((user) => user.id === self) || message.referenced_message?.author?.id === self;
-		if (message.author.bot && !mentioned) return undefined;
+		const fromBot = message.author.bot === true || message.webhook_id !== undefined;
+		if (fromBot && !mentioned) return undefined;
 		const dm = `dm:${message.author.id}`;
 		return {
 			channel: "discord",
 			externalChat: group ? message.channel_id : dm,
 			externalUser: message.author.id,
+			...(fromBot ? { fromBot } : {}),
 			text: self ? message.content.replaceAll(`<@${self}>`, "").replaceAll(`<@!${self}>`, "").trim() : message.content,
 			messageId: message.id,
 			...(files.length ? { attachments: files } : {}),
