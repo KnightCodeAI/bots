@@ -22,10 +22,12 @@ test("a server that registers no apps asks for the client ID it issued, then con
 	await expect(page.getByLabel("Client ID")).toBeHidden();
 	await page.getByRole("button", { name: "Connect Team hub" }).click();
 	await expect(page.getByRole("alert")).toContainText("Add a client ID from its developer settings");
+	await expect(page.getByRole("alert")).toBeInViewport();
 	await expect(page.getByLabel("Callback address", { exact: true })).toHaveText("https://app.example/api/mcp/callback");
 	await page.getByLabel("Client ID").fill("issued-9");
 	await page.getByRole("button", { name: "Connect Team hub" }).click();
 	await expect(page.getByRole("button", { name: "Disconnect" })).toBeVisible();
+	await expect(page.locator("[data-ref=server-health]")).toContainText("Working · ");
 });
 for (const screen of ["catalog", "connector", "skills"])
 	test(`${screen} matches the reference`, async ({ page }) => compareToReference(page, screen));

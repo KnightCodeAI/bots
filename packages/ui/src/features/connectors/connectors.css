@@ -511,6 +511,9 @@
 .kb-add-server__advanced[open] summary {
 	margin-bottom: var(--kb-space-6);
 }
+.kb-connect-flow > .kb-create__error {
+	text-align: start;
+}
 .kb-client-id__callback {
 	display: grid;
 	gap: var(--kb-space-6);

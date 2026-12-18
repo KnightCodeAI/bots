@@ -53,6 +53,11 @@ export function ConnectFlow({
 			setBusy(false);
 		}
 	};
+	const refusal = problem && (
+		<p className="kb-create__error" role="alert">
+			{problem}
+		</p>
+	);
 	return (
 		<div className="kb-connect-flow">
 			{entry.skills.length > 0 && (
@@ -65,6 +70,7 @@ export function ConnectFlow({
 				</label>
 			)}
 			<KeyInputs entry={entry} keys={keys} />
+			{entry.signIn && refusal}
 			{entry.signIn && (
 				<ClientIdFields
 					client={client}
@@ -83,11 +89,7 @@ export function ConnectFlow({
 					{entry.notice}
 				</p>
 			)}
-			{problem && (
-				<p className="kb-create__error" role="alert">
-					{problem}
-				</p>
-			)}
+			{!entry.signIn && refusal}
 			{blocked && (
 				<p className="kb-connect-flow__notice" role="alert" data-testid="sign-in-blocked">
 					Your browser blocked the sign-in window.{" "}

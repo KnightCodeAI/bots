@@ -9,6 +9,8 @@ the bots follow, and then sets what the bots may do with it.
 - `connectors-search` filters the catalog by name.
 - `connectors-connect` connects an app with an optional usage note, after which it shows Disconnect and its
   permissions (Reads, Writes).
+- `connectors-client-id` asks for a client ID, with the callback address to register, when a server the user added
+  registers no apps by itself.
 
 ## How to get to it (user POV)
 
@@ -29,6 +31,10 @@ Preconditions:
 - **Note and connect.** `node .agents/skills/verify-heygofer/scripts/drive.ts fill --role textbox --name "Usage note" --value "Read issues only; never resolve them."`,
   then `node .agents/skills/verify-heygofer/scripts/drive.ts click --role button --name "Connect Sentry"`. `button "Your apps"` reads "7 connected", `button
   "Disconnect"` shows, and the permissions list has `combobox "Reads"` and `combobox "Writes"`.
+- **Client ID.** Add your own server with the address `https://no-registration.example/mcp` and Sign-in set to OAuth (the
+  fake backend refuses to register on hosts that start with `no-registration.`), then click `button "Connect <name>"`.
+  An `alert` says to add a client ID, above `textbox "Client ID"` and the callback address. Fill it and connect again:
+  `button "Disconnect"` shows.
 - **Proof.** `node .agents/skills/verify-heygofer/scripts/drive.ts snapshot --out .verify/evidence/connectors/connected.aria.txt` and
   `node .agents/skills/verify-heygofer/scripts/drive.ts screenshot .verify/evidence/connectors/connected.png`.
 

@@ -63,6 +63,10 @@ export function connectorHandlers(ctx: FakeContext, handlers: Handlers) {
 			if (entry.connection?.status !== "connected")
 				for (const one of state.bots) if (!one.appIds.includes(appId)) one.appIds = [...one.appIds, appId];
 			entry.connection = { status: "connected", connectedAt: now() };
+			if (entry.custom) {
+				entry.health = { status: "ok", checkedAt: now(), toolCount: FAKE_SERVER_TOOLS.length };
+				entry.tools = FAKE_SERVER_TOOLS;
+			}
 			markOnboarding("app");
 			if (skills)
 				for (const skill of entry.skills)
