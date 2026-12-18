@@ -34,9 +34,9 @@ and its failed tries are forgotten; its row in the chat shows "failed", as chat 
 ## Consequences
 
 A loop the owner does not steer costs at most four hours of steps. A real job longer than four hours stops once and goes
-on when the owner sends a message. Bots already working when this ships have no `working_since` and are not stopped by
-it until their next run. A routine run longer than four hours also stops, and the owner's reply goes on as an ordinary
-turn, without the routine's grant.
+on when the owner sends a message. For a bot already working when this ships, the four hours count from the moment it
+opens again. A routine run longer than four hours also stops, and the owner's reply goes on as an ordinary turn, without
+the routine's grant.
 
 The clock is the bot's, not one run's: a routine that starts beside 3 hours and 55 minutes of other work is stopped with
 it after five minutes, and messages queued for the bot at that moment are dropped with the run. A stopped observer check
