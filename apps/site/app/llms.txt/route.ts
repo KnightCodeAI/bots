@@ -12,7 +12,7 @@ export function GET() {
     "",
     `> ${SITE.summary}`,
     "",
-    `Each helper is called a gofer. It works on its own cloud computer, remembers what you tell it, runs routines on a schedule and can hand work to other gofers. It runs on your own AI provider account.`,
+    `Each helper is called a gofer. It works on a computer in the cloud, remembers what you tell it, runs routines on a schedule and can hand work to other gofers. It runs on your own AI provider account.`,
     "",
     `It is open source under the ${SITE.license} license (${SITE.github}). Anyone can run it on their own server: ${absolute("/self-host")}.`,
     "",

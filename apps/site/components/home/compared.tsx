@@ -1,6 +1,7 @@
 import { linkClass } from "@/components/compare/parts";
 import { HEYGOFER_LISTING as HEYGOFER, LISTINGS } from "@/content/compare/listings";
 import { altPath, vsPath } from "@/content/compare/registry";
+import { LAUNCHED } from "@/lib/site";
 
 const RIVALS = [
   ["chatgpt-dots", altPath("chatgpt-dots")],
@@ -70,7 +71,7 @@ export function Compared() {
           </table>
         </div>
         <p className="mt-4 max-w-3xl text-sm leading-relaxed text-pretty text-ink-mute">
-          We make HeyGofer, and the hosted plan is on a waitlist for now. The rest comes from each product&rsquo;s public pages, read in
+          We make HeyGofer{LAUNCHED ? "" : ", and the hosted plan is on a waitlist for now"}. The rest comes from each product&rsquo;s public pages, read in
           December 2026.{" "}
           <a href="/compare" className={linkClass}>
             See every comparison

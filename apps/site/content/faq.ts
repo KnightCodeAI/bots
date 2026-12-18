@@ -1,8 +1,9 @@
 import { PLAN } from "@/content/pricing";
+import { LAUNCHED } from "@/lib/site";
 
 export const COST = [
   "What does it cost?",
-  `HeyGofer is open source, so running it on your own server is free. The hosted plan is $${PLAN.price} a month and is on a waitlist for now. Either way it runs on your own AI provider account, and that provider bills you for model use.`,
+  `HeyGofer is open source, so running it on your own server is free. The hosted plan is $${PLAN.price} a month${LAUNCHED ? "" : " and is on a waitlist for now"}. Either way it runs on your own AI provider account, and that provider bills you for model use.`,
 ] as const;
 
 export const FAQ = [
@@ -28,7 +29,7 @@ export const FAQ = [
   ],
   [
     "What happens when I close my laptop?",
-    "Nothing changes. Your gofer works on its own computer in the cloud and sends you a notification when it needs you.",
+    "Nothing changes. Your gofer works on a computer in the cloud and sends you a notification when it needs you.",
   ],
   [
     "Which AI does it run on?",
