@@ -2,7 +2,8 @@
 
 - Status: accepted
 - Code: `packages/adapters/src/bots/stuck.ts` (`RUN_MAX_MS`, `checkStuck`), `packages/core/src/bots/bots.ts`
-  (`setBotStatus`, `noteOwnerRequest`, `working_since`), `packages/adapters/src/bots/alongside.ts` (`stopAlongside`)
+  (`setBotStatus`, `noteOwnerRequest`, `working_since`), `packages/adapters/src/bots/alongside.ts` (`stopAlongside`),
+  `packages/adapters/src/bots/nudges.ts` (`stopObserver`)
 
 ## Context
 
@@ -14,15 +15,18 @@ stopped it, and every step costs the owner model tokens. The spend cap stops it 
 
 When a bot starts working, `setBotStatus` records the time as `working_since`. Each message the owner sends while it
 works records it again (`noteOwnerRequest`), so the four hours count from the owner's latest word: a long session the
-owner keeps steering is not stopped. The worker's stuck check, which already runs for every working bot, stops a run
-that has worked for 4 hours, whatever its progress, posts "Stopped: <name> has worked on this for 4 hours. Send a
-message to carry on." in the chat and tells the owner. The check runs before the no-progress rules, so a run that has
-not reported progress yet is covered too.
+owner keeps steering is not stopped. Answers to cards (approvals, questions, takeovers, sign-ins) do not pass through
+`noteOwnerRequest`; they need none, because a run waiting on the owner ends, and the answer starts a new run with a new
+`working_since`. The worker's stuck check, which already runs for every working bot, stops a run that has worked for 4
+hours, whatever its progress, posts "Stopped: <name> has worked on this for 4 hours. Send a message to carry on." in the
+chat and tells the owner. The check runs before the no-progress rules, so a run that has not reported progress yet is
+covered too.
 
-"Working" covers every conversation of the bot, including a routine running beside the chat. A stop input therefore
-aborts that routine's conversation as well as the main chat. Without this, a looping routine kept the bot working while
-each stop hit only the chat. The same holds for the owner's Stop, pausing the bot and stopping a routine run, which
-before this left a routine beside the chat running.
+"Working" covers every conversation of the bot: the main chat, a routine running beside it and an observer check
+(`adapters/src/bots/nudges.ts`). A stop input therefore aborts all three. Without this, a looping routine or observer
+check kept the bot working while each stop hit only the chat. The same holds for the owner's Stop, pausing the bot and
+stopping a routine run, which before this left the other two running. A routine stopped this way is recorded as ended
+and stopped, not failed.
 
 ## Consequences
 

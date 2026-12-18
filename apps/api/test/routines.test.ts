@@ -236,7 +236,7 @@ describe.skipIf(!testServerUrl)("routines", () => {
 		let now = Date.UTC(2026, 0, 5, 10, 58);
 		setRoutineClock(() => now);
 		const { client, bot, accountId } = await owner("Besidestop");
-		await create(client, bot.id, { name: "Slow sweep", prompt: "Sweep everything.", triggers: [{ kind: "schedule", cron: "0 11 * * *", timeZone: "UTC" }], grant: reviewGrant });
+		const routine = await create(client, bot.id, { name: "Slow sweep", prompt: "Sweep everything.", triggers: [{ kind: "schedule", cron: "0 11 * * *", timeZone: "UTC" }], grant: reviewGrant });
 		await answering("Besidestop", [
 			{ tool: "set_status", args: { status: "Starting the long job" } },
 			{ tool: "set_status", args: { status: "Still on the long job" }, delayMs: 8_000 },
@@ -256,6 +256,8 @@ describe.skipIf(!testServerUrl)("routines", () => {
 		socket.send({ type: "stop", botId: bot.id });
 		await expect.poll(() => row(), { timeout: 10_000 }).toMatchObject({ status: "failed", messages: [] });
 		expect((await harness.database.query("SELECT 1 FROM bot_meta WHERE bot_id = $1 AND key = 'alongside_routine' AND value <> ''", [bot.id])).rowCount).toBe(0);
+		const ran = await harness.database.query<{ stopped: boolean; failed: boolean; ended: boolean }>("SELECT stopped, failed, ended_at IS NOT NULL AS ended FROM routine_runs WHERE routine_id = $1", [routine.id]);
+		expect(ran.rows).toEqual([{ stopped: true, failed: false, ended: true }]);
 		socket.ws.close();
 	}, 60_000);
 

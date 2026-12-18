@@ -109,6 +109,19 @@ describe.skipIf(!testServerUrl)("nudges", () => {
 		expect((await client.post("/api/prepared/prep_missing", { action: "dismiss" })).status).toBe(404);
 	}, 90_000);
 
+	it("stops a running observer check when the bot is stopped", async () => {
+		const { client, bot, accountId } = await watcher("Stopwatch");
+		await harness.models.script({ reset: true, forBot: { Stopwatch: [{ text: "Nothing to prepare.", delayMs: 20_000 }] } });
+		await runNudges(process().nudges, accountId, bot.id);
+		await expect.poll(async () => (await harness.database.query("SELECT 1 FROM bot_meta WHERE bot_id = $1 AND key = 'observer_check'", [bot.id])).rowCount, { timeout: 30_000 }).toBe(1);
+		const socket = await uiSocket(front, await socketTicket(client));
+		socket.send({ type: "subscribe", botId: bot.id });
+		await expect.poll(() => socket.view(bot.id), { timeout: 10_000 }).toBeDefined();
+		socket.send({ type: "stop", botId: bot.id });
+		await expect.poll(async () => (await checks(bot.id)).rows.map((row) => row.status), { timeout: 10_000 }).toEqual(["failed"]);
+		socket.ws.close();
+	}, 90_000);
+
 	const saveFor = (labels: string[], materialChange: string, summary = "Ana asks when overdue invoice INV-204 will be paid.") => ({
 		action: "save",
 		matterKey: "overdue INV-204",

@@ -384,6 +384,12 @@ export async function resumeObserverCheck(config: BotNudgesConfig, bot: RunningB
 		.catch((error: unknown) => console.error(`bot ${botId}: preparation check`, error));
 }
 
+export async function stopObserver(config: BotNudgesConfig, bot: RunningBot): Promise<void> {
+	const saved = await config.database.account(bot.accountId, (sql) => meta(sql, bot.botId, OBSERVER_KEY));
+	const stored = saved ? readObserverConversation(saved) : undefined;
+	if (stored) await (await bot.harness.conversation(stored.id, context))?.abort(context);
+}
+
 async function observerConversation(
 	config: BotNudgesConfig,
 	bot: RunningBot,

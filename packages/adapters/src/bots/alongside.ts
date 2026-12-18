@@ -196,6 +196,7 @@ async function settle(config: AlongsideConfig, bot: RunningBot, running: Running
 			.trim();
 	}
 	const ok = settled?.status === "done";
+	const stopped = settled?.status === "unanswered" && settled.reason === "aborted";
 	let followUp: (() => Promise<void>) | undefined;
 	await config.database.account(accountId, async (sql) => {
 		const store = new RoutineStore(sql, accountId, botId);
@@ -214,7 +215,10 @@ async function settle(config: AlongsideConfig, bot: RunningBot, running: Running
 			await sql.query("DELETE FROM routine_retries WHERE routine_id = $1", [running.routineId]);
 			if (verdict && "failed" in verdict) await store.markFailed(running.requestId, verdict.failed);
 			else if (text) followUp = await config.reported?.(sql, store, running, text);
-		} else await store.markFailed(running.requestId);
+		} else {
+			await store.markEnded(running.requestId, stopped);
+			if (!stopped) await store.markFailed(running.requestId);
+		}
 		await sql.query("DELETE FROM run_inputs WHERE request_id = $1", [running.requestId]);
 		await setMeta(sql, accountId, botId, ALONGSIDE, "");
 		const row = await hostEntry(sql, botId, runRowId(running.requestId));

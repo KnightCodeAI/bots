@@ -16,7 +16,7 @@ import { hostExtensions } from "./host-extensions.ts";
 import { type PushKeys, notifyOwner } from "./inbox.ts";
 import { learnFromRun, recallBeforeInput } from "./memory.ts";
 import { botRequestAdmitted, chainHop, returnResults } from "./messages.ts";
-import { type BotNudgesConfig, resumeObserverCheck, startObserverCheck } from "./nudges.ts";
+import { type BotNudgesConfig, resumeObserverCheck, startObserverCheck, stopObserver } from "./nudges.ts";
 import {
 	rearmBot,
 	routineInputAdmitted,
@@ -148,7 +148,10 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 				const extensions = opening.get(bot.botId)?.extensions ?? (await extensionsOf(bot.botId, bot.accountId));
 				await startAlongside(alongsideFor(bot.accountId), bot, input, extensions);
 			},
-			stopped: (bot) => stopAlongside(database, bot),
+			stopped: async (bot) => {
+				await stopAlongside(database, bot);
+				await stopObserver(nudges, bot);
+			},
 			onAdmitted: async (bot, input, id) => {
 				await channelInputAdmitted(database, bot, input, id);
 				await routineInputAdmitted(database, bot, input, id);
