@@ -263,7 +263,7 @@ async function botExport(deps: RouteDependencies, principal: Principal, botId: s
 	const accountId = principal.accountId;
 	const view = viewOfFrames(await framesSince(deps.pool, accountId, botId, undefined));
 	const chat = view.entries.flatMap((entry) =>
-		entry.kind === "message" && entry.text ? [{ role: entry.role, text: entry.text }] : [],
+		entry.kind === "message" && entry.text ? [{ role: entry.role, ...(entry.from ? { from: entry.from } : {}), text: entry.text }] : [],
 	);
 	return deps.database.account(accountId, async (sql) => {
 		await ownedBot(sql, botId);

@@ -39,7 +39,7 @@ export interface Proposal {
 
 export function reviewPrompt(input: {
 	botName: string;
-	messages: readonly { role: "user" | "assistant"; text: string }[];
+	messages: readonly { role: "user" | "assistant"; from?: string; text: string }[];
 	steps: readonly string[];
 	skills: readonly ReviewSkill[];
 }): { system: string; user: string } {
@@ -58,7 +58,10 @@ export function reviewPrompt(input: {
 	].join("\n");
 	const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
 	let chat = input.messages
-		.map((message) => `${message.role === "user" ? "Owner" : input.botName}: ${clip(message.text, 1_500)}`)
+		.map(
+			(message) =>
+				`${message.from ? `Not the owner (${message.from})` : message.role === "user" ? "Owner" : input.botName}: ${clip(message.text, 1_500)}`,
+		)
 		.join("\n\n");
 	if (chat.length > REVIEW_CHAT_MAX) chat = `…${chat.slice(chat.length - REVIEW_CHAT_MAX)}`;
 	const skills = input.skills.length

@@ -80,9 +80,9 @@ export function Message({
 	switch (entry.kind) {
 		case "message": {
 			const speakerName = entry.botId ? bots.get(entry.botId)?.name : undefined;
-			const isUser = entry.role === "user";
-			const speaker = isUser ? "your" : (speakerName ?? botName ?? "bot");
-			const pieces: ReplyPiece[] = isUser ? [{ text: entry.text }] : splitReply(entry.text);
+			const isUser = entry.role === "user" && !entry.from;
+			const speaker = isUser ? "your" : entry.from ? "this" : (speakerName ?? botName ?? "bot");
+			const pieces: ReplyPiece[] = entry.role === "user" ? [{ text: entry.text }] : splitReply(entry.text);
 			const first = pieces[0]!;
 			const bare = !("text" in first) && !entry.quote;
 			const prose = "text" in first ? first.text : "";
@@ -91,11 +91,11 @@ export function Message({
 			const big =
 				!entry.streaming && !entry.quote && !entry.attachments?.length && pieces.length === 1 && emojiOnly(prose);
 			const words = pieces.map((piece) => ("text" in piece ? piece.text : "")).join("\n");
-			const link = isUser || entry.streaming ? undefined : firstLink(words);
+			const link = entry.role === "user" || entry.streaming ? undefined : firstLink(words);
 			const author = !isUser && entry.botId ? bots.get(entry.botId) : undefined;
 			const opens = place === "first" || place === "single";
 			const closes = place === "last" || place === "single";
-			const answered = isUser || entry.streaming ? undefined : actions?.runAnswered?.(entry.id);
+			const answered = entry.role === "user" || entry.streaming ? undefined : actions?.runAnswered?.(entry.id);
 			return (
 				<div
 					className={`kb-entry kb-entry--message${isUser ? " kb-entry--user" : ""}${opens ? " kb-entry--opens" : ""}${author ? " kb-entry--authored" : ""}`}
@@ -117,6 +117,11 @@ export function Message({
 						>
 							<span className="kb-reply-quote__label">{previewLine(replyText, 300)}</span>
 						</button>
+					)}
+					{entry.from && opens && (
+						<span className="kb-author__name kb-author__name--other" title={entry.from} aria-hidden="true">
+							{entry.from}
+						</span>
 					)}
 					{author && opens && actions && (
 						<button
@@ -146,9 +151,17 @@ export function Message({
 							data-bot-color={isUser ? bots.get(botId ?? "")?.avatar.color : undefined}
 							data-streaming={entry.streaming ? "" : undefined}
 						>
-							<span className="kb-visually-hidden">{isUser ? "You" : (speakerName ?? botName ?? "Bot")}</span>
+							<span className="kb-visually-hidden">
+								{isUser ? "You" : (entry.from ?? speakerName ?? botName ?? "Bot")}
+							</span>
 							{entry.quote && <blockquote className="kb-bubble__quote">{entry.quote}</blockquote>}
-							{bare ? <PieceView piece={first} /> : <Markdown className="kb-prose" text={prose} breaks={isUser} />}
+							{entry.from ? (
+								<div className="kb-prose kb-prose--plain">{entry.text}</div>
+							) : bare ? (
+								<PieceView piece={first} />
+							) : (
+								<Markdown className="kb-prose" text={prose} breaks={isUser} />
+							)}
 							{actions && <Reactions entry={entry} onReact={(emoji) => actions.react(entry.id, emoji)} />}
 							{entry.streaming && (
 								<span data-testid="streaming" className="kb-typing" aria-label="Replying">
@@ -168,7 +181,7 @@ export function Message({
 						</div>
 					)}
 					{entry.attachments && entry.attachments.length > 0 && (
-						<FileList files={entry.attachments} caption={isUser ? undefined : entry.text} />
+						<FileList files={entry.attachments} caption={entry.role === "user" ? undefined : entry.text} />
 					)}
 					{entry.tools && bots.get(entry.botId ?? botId ?? "")?.showTools && <ToolActivity tools={entry.tools} />}
 					{link && <LinkPreview url={link} />}

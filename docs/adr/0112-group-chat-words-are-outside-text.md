@@ -1,7 +1,8 @@
 # 0112. In a group chat only the owner's own messages are the owner's words; the rest is outside text
 
 - Status: accepted
-- Code: `packages/core/src/channels/inbound.ts` (`telegramMessages`, `slackChannelPost`), `packages/core/src/channels/chat-apps.ts` (`chatAppMessages`, `ChatAppMessage.directChat`)
+- Code: `packages/core/src/channels/inbound.ts` (`telegramMessages`, `slackChannelPost`), `packages/core/src/channels/chat-apps.ts` (`chatAppMessages`, `ChatAppMessage.directChat`),
+  `packages/core/src/threads/live-view.ts` (`messageSource`, `project`, `hostNote`)
 
 ## Context
 
@@ -16,6 +17,13 @@ owner's linked private chat (a private chat's id is the user's id; group ids are
 sender's own direct chat (`directChat`, e.g. Discord `dm:<user>`) is linked to the same account; in Slack, the sender
 is the user who installed the app. Everything else is outside text. Groups start in "Mentions only" and the bots
 answer only when named unless the owner chose Listen. Other bots' posts reach a bot only when they name it.
+
+A chat entry someone else wrote carries `from` ("Email from ada@example.com", "Someone on Slack") and keeps the role
+`user`, because it still starts a turn. Anything that speaks of the owner's words checks `from` first: the chat shows
+the sender's name and the text plain (Markdown can draw cards that look like the app's own), the API says `other`, and
+a live call, a routine run beside the chat and the quick updates leave it out. What the host tells a bot goes through
+`hostNote`, so it never shows as the owner's message either. Without this a stranger's mail sat in the chat as the
+owner's own bubble and reached the quick-update writer as "The owner's message".
 
 ## Consequences
 

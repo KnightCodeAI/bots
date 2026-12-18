@@ -51,7 +51,7 @@ export function chatMarkdown(
 		switch (entry.kind) {
 			case "message": {
 				if (entry.streaming) continue;
-				lines.push(`### ${entry.role === "user" ? owner : nameOf(entry.botId)} · ${at}`, "");
+				lines.push(`### ${entry.from ?? (entry.role === "user" ? owner : nameOf(entry.botId))} · ${at}`, "");
 				if (entry.quote) lines.push(...entry.quote.split("\n").map((line) => `> ${line}`), "");
 				lines.push(entry.text);
 				for (const file of entry.attachments ?? []) lines.push("", `📎 ${file.name}`);

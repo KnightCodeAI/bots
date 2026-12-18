@@ -40,6 +40,8 @@ describe("namedBot", () => {
 		expect(namedBot("I'll ask Pip later", all)).toBeUndefined();
 		expect(namedBot("adagio tempo please", all)).toBeUndefined();
 		expect(namedBot("email @pipeline team", all)).toBeUndefined();
+		expect(namedBot("write to me@pip.com", all)).toBeUndefined();
+		expect(namedBot("(@Pip) please", all)?.id).toBe("b2");
 	});
 	it("prefers the longer name and refuses two different bots", () => {
 		expect(namedBot("Alex, how much did I spend?", all)?.id).toBe("b4");

@@ -7,6 +7,7 @@ A user writes to a bot in its conversation and the bot's reply streams in below,
 - `chat-send` sends the composer's text as the user's message.
 - `chat-stream` shows the reply as it streams, and Stop while it does.
 - `chat-done` leaves the finished reply with its message actions.
+- `chat-sender` names who wrote a message that came in by mail or from someone else in a chat app.
 
 ## How to get to it (user POV)
 
@@ -26,6 +27,8 @@ Preconditions:
   `node .agents/skills/verify-heygofer/scripts/drive.ts screenshot .verify/evidence/chat/streaming.png`.
 - **Done.** `node .agents/skills/verify-heygofer/scripts/drive.ts wait --role button --name Stop --exact --gone --timeout 30000`. An `article` from
   "Reviewer" starts "On it. I'll pull the branch".
+- **Sender.** `node .agents/skills/verify-heygofer/scripts/drive.ts goto bots/inbox`. The first `article` reads "Email from
+  dana@example.com", on the bot's side, and not "You".
 - **Proof.** `node .agents/skills/verify-heygofer/scripts/drive.ts snapshot --within main --out .verify/evidence/chat/replied.aria.txt` and
   `node .agents/skills/verify-heygofer/scripts/drive.ts screenshot .verify/evidence/chat/replied.png`.
 

@@ -57,7 +57,9 @@ export async function startAlongside(
 	const { accountId, botId, harness } = bot;
 	const recent = viewOfFrames(await framesSince(config.pool, accountId, botId, undefined))
 		.entries.flatMap((entry) =>
-			entry.kind === "message" ? [`${entry.role === "user" ? "Owner" : "You"}: ${entry.text.slice(0, 600)}`] : [],
+			entry.kind === "message" && !entry.from
+				? [`${entry.role === "user" ? "Owner" : "You"}: ${entry.text.slice(0, 600)}`]
+				: [],
 		)
 		.slice(-RECENT);
 	const content = [

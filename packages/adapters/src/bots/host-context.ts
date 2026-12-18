@@ -121,7 +121,7 @@ export function hostContext(pool: pg.Pool, config: BotHostConfig) {
 	const startQuickUpdates = async (entry: Hosted, accountId: string, botId: string) => {
 		const view = entry.view!;
 		const newest = [...view().entries].reverse().find((item) => item.kind === "message" && item.role === "user");
-		if (!newest || Date.now() - newest.createdAt > 60_000) return;
+		if (newest?.kind !== "message" || newest.from || Date.now() - newest.createdAt > 60_000) return;
 		if (entry.updatesFor === newest.id) return;
 		entry.updatesFor = newest.id;
 		const run = entry.runsEnded ?? 0;

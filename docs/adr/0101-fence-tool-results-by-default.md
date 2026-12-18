@@ -13,8 +13,8 @@ New app and MCP tools appear without code changes.
 
 Deny by default: a result passes as-is only for the bot's own tools in `TRUSTED_TOOLS` (their output is the bot's
 state or the product's words; conversation history is included because it holds the owner's words and outside parts
-were fenced on arrival; `start_coding_task` returns only the product's words, and the run's later summary is fenced
-where it arrives). Everything else is wrapped with an opening and closing notice. Text that spells the fence is
+were fenced on arrival, and a piece cut from a longer fenced message gets a fence of its own; `start_coding_task`
+returns only the product's words, and the run's later summary is fenced where it arrives). Everything else is wrapped with an opening and closing notice. Text that spells the fence is
 broken up so a page cannot close the block. The notice stands at both ends because output limits run after this hook
 and keep either the head or the tail. Errors, control results, exact card replies other code matches on, and nested
 calls (whose caller's result is fenced) pass unchanged.

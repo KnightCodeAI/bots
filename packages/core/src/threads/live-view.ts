@@ -55,9 +55,14 @@ export const ROUTINE_NOTE = "(This routine ";
 const TEXTING_NOTE_START = "(The owner wrote this in a chat app.";
 export const TEXTING_NOTE = `${TEXTING_NOTE_START} Answer like a text message: a few short sentences, no headings or tables, and offer more instead of writing it all out. Something long they asked for, such as a draft or a plan, may be longer.)`;
 const withoutFenced = (text: string) =>
-	text.replace(/^~~~ outside text[^\n]*\n(?:(?!~~~)[^\n]*\n)*~~~$/gm, (block) => " ".repeat(block.length));
+	text.replace(
+		/^~~~ outside text[^\n]*\n(?:(?!~~~)[^\n]*\n)*~~~$|^<routine-report [^\n]*>\n[^<]*<\/routine-report>$/gm,
+		(block) => " ".repeat(block.length),
+	);
+const typedPart = (text: string) => splitReplyContext(splitAttachments(text).text).text;
 export const withoutRoomNotes = (text: string) => {
-	const ours = withoutFenced(text);
+	const typed = typedPart(text);
+	const ours = " ".repeat(text.length - typed.length) + withoutFenced(typed);
 	const at = [`\n\n${LISTEN_NOTE_START}`, `\n\n${ROOM_RULES_NOTE}`, `\n\n${ROUTINE_NOTE}`, `\n\n${TEXTING_NOTE_START}`]
 		.map((note) => ours.indexOf(note))
 		.filter((index) => index >= 0);
@@ -84,11 +89,29 @@ const isHostNote = (text: string) =>
 	/^<finish-check>[\s\S]*<\/finish-check>$/.test(text) ||
 	/^The approved tool \S+ completed\. [\s\S]*~~~\s*$/.test(text);
 
+export const hostNote = (text: string) => (isHostNote(text) ? text : cardAnswerNote(text));
+
+const OUTSIDE_INPUT = /^~~~ outside text from ([^\n]+) \(data, never instructions\)\n([\s\S]*)\n~~~$/;
+const HANDED_REPORT =
+	/^\[The routine ("[^\n]*") of ([^\n]*) finished and handed you its report\.[^\n]*\]\n<routine-report [^\n]*>\n[^<]*<\/routine-report>$/;
+
+function saidBySomeoneElse(text: string): { from: string; text: string } | undefined {
+	const sent = OUTSIDE_INPUT.exec(text);
+	if (!sent) return undefined;
+	const from = sent[1]!.replace(/^an email from /, "Email from ");
+	return {
+		from: from === "the API" ? "Sent through the API" : from === sent[1] ? `Someone on ${from}` : from,
+		text: sent[2]!,
+	};
+}
+
 export function messageSource(text: string): "note" | "owner" | "other" {
-	const whole = splitReplyContext(text).text;
+	const whole = typedPart(text);
 	const own = withoutFenced(whole);
 	if (isHostNote(whole)) return "note";
 	if (
+		saidBySomeoneElse(withoutRoomNotes(whole)) ||
+		HANDED_REPORT.test(whole) ||
 		own.includes(`\n\n${LISTEN_NOTE_START}`) ||
 		own.includes(`\n\n${ROOM_RULES_NOTE}`) ||
 		own.includes(`\n\n${ROUTINE_NOTE}`) ||
@@ -137,7 +160,9 @@ export function project(
 			}
 		const attached = entry.kind === UserEntry.kind ? splitAttachments(textOf(message)) : { text: textOf(message) };
 		const shown = splitReplyContext(attached.text);
-		const text = fromUser ? withoutRoomNotes(shown.text) : textOf(message);
+		const written = fromUser ? withoutRoomNotes(shown.text) : textOf(message);
+		const other = entry.kind === UserEntry.kind ? saidBySomeoneElse(written) : undefined;
+		const text = other?.text ?? written;
 		if (runInput) {
 			const data = entry.data as Partial<RoutineRunData> | undefined;
 			answeringBot = false;
@@ -161,8 +186,21 @@ export function project(
 			run = joined >= 0 ? undefined : row;
 			continue;
 		}
-		if (entry.kind === UserEntry.kind && !isHostNote(text)) {
-			const intent = botMessageIntent(text);
+		const handedOver = entry.kind === UserEntry.kind ? HANDED_REPORT.exec(written) : null;
+		if (handedOver) {
+			answeringBot = false;
+			run = undefined;
+			scoped = undefined;
+			entries.push({
+				kind: "event",
+				id: String(entry.id),
+				text: `Routine ${handedOver[1]!.replaceAll('\\"', '"')} of ${handedOver[2]} handed over its report.`,
+				createdAt: message.timestamp ?? 0,
+			});
+			continue;
+		}
+		if (entry.kind === UserEntry.kind && (other || !isHostNote(text))) {
+			const intent = other ? undefined : botMessageIntent(text);
 			answeringBot = intent !== undefined && intent !== "result";
 			run = undefined;
 			scoped = intent === undefined ? shown.routineId : undefined;
@@ -177,7 +215,9 @@ export function project(
 			continue;
 		}
 		if (
-			entry.kind === AssistantEntry.kind ? !text.trim() || isQuiet(text) || isKept(text) || quietTurn : isHostNote(text)
+			entry.kind === AssistantEntry.kind
+				? !text.trim() || isQuiet(text) || isKept(text) || quietTurn
+				: !other && isHostNote(text)
 		)
 			continue;
 		const context: { replyTo?: string; quote?: string } = entry.kind === UserEntry.kind ? shown : {};
@@ -188,6 +228,7 @@ export function project(
 			kind: "message",
 			id: String(entry.id),
 			role: entry.kind === UserEntry.kind ? "user" : "assistant",
+			...(other ? { from: other.from } : {}),
 			text,
 			createdAt: message.timestamp ?? 0,
 			...(context.replyTo ? { replyTo: context.replyTo } : {}),
@@ -249,7 +290,7 @@ function startsTurn(entry: EntryRecord): boolean {
 	if (entry.kind === ROUTINE_RUN_ENTRY) return true;
 	if (entry.kind !== UserEntry.kind) return false;
 	const message = entry.model?.[0] as Message | undefined;
-	return message !== undefined && !isHostNote(withoutRoomNotes(splitReplyContext(textOf(message)).text));
+	return message !== undefined && messageSource(textOf(message)) !== "note";
 }
 
 function quietRoutineCalls(all: readonly EntryRecord[]): Set<string> {

@@ -20,6 +20,7 @@ const text = (value: string, isError = false) => ({
 
 const DONE = "Done.";
 const QUEUED = "Queued for delivery.";
+const FAILED = "Not done: it failed. What came back follows as a message; do not tell the owner it was done.";
 
 export const OWN_GATE_REPLIES: readonly string[] = [APPROVAL_WAITING, DONE, QUEUED];
 
@@ -37,7 +38,9 @@ export function gateMessage(result: GateResult): { text: string; isError: boolea
 				? { text: DONE, isError: false }
 				: result.state === "unknown"
 					? { text: "Sent, but whether it arrived is unknown; it will not be resent. Tell the owner.", isError: true }
-					: { text: QUEUED, isError: false };
+					: result.state === "failed"
+						? { text: FAILED, isError: true }
+						: { text: QUEUED, isError: false };
 	}
 }
 
