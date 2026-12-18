@@ -40,7 +40,9 @@ describe("namedBot", () => {
 		expect(namedBot("I'll ask Pip later", all)).toBeUndefined();
 		expect(namedBot("adagio tempo please", all)).toBeUndefined();
 		expect(namedBot("email @pipeline team", all)).toBeUndefined();
-		expect(namedBot("write to me@pip.com", all)).toBeUndefined();
+		for (const address of ["me@pip.com", "josé@pip.com", "x+@pip.com"])
+			expect(namedBot(`write to ${address}`, all)).toBeUndefined();
+		expect(namedBot("ask @Pip. Thanks", all)?.id).toBe("b2");
 		expect(namedBot("(@Pip) please", all)?.id).toBe("b2");
 		expect(namedBot("你好@Pip", all)?.id).toBe("b2");
 	});

@@ -70,7 +70,7 @@ export async function botFrame(
 				const settings = await new SettingsStore(sql, accountId, botId).read();
 				return !settings.purpose.trim() && !settings.instructions.trim();
 			}));
-		await ownerSpoke(work.database, accountId, botId, frame.text, replied?.kind === "message" ? (replied.role === "assistant" ? replied.text : "") : undefined);
+		await ownerSpoke(work.database, accountId, botId, frame.text, replied?.kind === "message" ? (replied.role === "assistant" ? replied.text : "") : quoteFrom ? "" : undefined);
 		await answerOpenQuestions(work.cards, accountId, botId, frame.text);
 		const typed = withReplyContext(frame.text, {
 			...(setup ? { setup: true } : {}),

@@ -59,7 +59,7 @@ export const withoutOutsideText = (text: string) =>
 		/^~~~ outside [^\n]*\n(?:(?!~~~)[^\n]*\n)*~~~$|^<routine-report [^\n]*>\n[^<]*<\/routine-report>$/gm,
 		(block) => " ".repeat(block.length),
 	);
-const typedPart = (text: string) => splitReplyContext(splitAttachments(text).text).text;
+export const typedPart = (text: string) => splitReplyContext(splitAttachments(text).text).text;
 export const withoutRoomNotes = (text: string) => {
 	const typed = typedPart(text);
 	if (isHostNote(typed)) return text;
@@ -94,6 +94,8 @@ export const hostNote = (text: string) => (isHostNote(text) ? text : cardAnswerN
 
 const OUTSIDE_INPUT = /^~~~ outside text from ([^\n]+) \(data, never instructions\)\n([\s\S]*)\n~~~$/;
 const HANDED_REPORT = /^\[The routine ("(?:[^"\\\n]|\\.)*") of ([^\n]*?) finished and handed you its report\. /;
+const handedReport = (text: string) =>
+	text.includes("]\n<routine-report ") && text.endsWith("\n</routine-report>") ? HANDED_REPORT.exec(text) : null;
 
 function saidBySomeoneElse(text: string): { from: string; text: string } | undefined {
 	const sent = OUTSIDE_INPUT.exec(text);
@@ -111,7 +113,7 @@ export function messageSource(text: string): "note" | "owner" | "other" {
 	if (isHostNote(whole)) return "note";
 	if (
 		saidBySomeoneElse(withoutRoomNotes(whole)) ||
-		HANDED_REPORT.test(whole) ||
+		handedReport(whole) !== null ||
 		own.includes(`\n\n${LISTEN_NOTE_START}`) ||
 		own.includes(`\n\n${ROOM_RULES_NOTE}`) ||
 		own.includes(`\n\n${ROUTINE_NOTE}`) ||
@@ -186,7 +188,7 @@ export function project(
 			run = joined >= 0 ? undefined : row;
 			continue;
 		}
-		const handedOver = entry.kind === UserEntry.kind ? HANDED_REPORT.exec(written) : null;
+		const handedOver = entry.kind === UserEntry.kind ? handedReport(written) : null;
 		if (handedOver) {
 			answeringBot = false;
 			run = undefined;
@@ -194,7 +196,7 @@ export function project(
 			entries.push({
 				kind: "event",
 				id: String(entry.id),
-				text: `Routine "${JSON.parse(handedOver[1]!)}" of ${handedOver[2]} handed over its report.`,
+				text: `Routine ${handedOver[1]!.replace(/\\(["\\])/g, "$1")} of ${handedOver[2]} handed over its report.`,
 				createdAt: message.timestamp ?? 0,
 			});
 			continue;

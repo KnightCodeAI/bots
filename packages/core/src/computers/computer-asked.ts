@@ -1,4 +1,4 @@
-import { messageSource, withoutOutsideText } from "../threads/live-view.ts";
+import { messageSource, typedPart, withoutOutsideText } from "../threads/live-view.ts";
 
 const ASKS =
 	/\b(?:use|using|with|on|in|via|through|from|open\w*(?:\s+\S+){0,3}\s+(?:in|on|with))\s+(?:your|the|ur)\s+(?:own\s+)?(?:computer|browser|desktop|screen|chrome|machine|pc)\b/i;
@@ -24,7 +24,7 @@ export function latestUserText(messages: readonly { role: string; content?: unkn
 		const message = messages[index]!;
 		if (message.role !== "user") continue;
 		const text = textOf(message.content);
-		if (messageSource(text) !== "note") return withoutOutsideText(text);
+		return messageSource(text) === "note" ? "" : withoutOutsideText(typedPart(text));
 	}
 	return "";
 }
