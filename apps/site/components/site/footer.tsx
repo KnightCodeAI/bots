@@ -92,7 +92,7 @@ export function Footer() {
               <Wordmark className="text-2xl" />
             </a>
             <p className="mt-3 text-[15px] leading-relaxed text-ink-soft">
-              A helper with its own computer. Text it what you need, and get on with your day.
+              An AI assistant with its own computer. Text it what you need, and get on with your day.
             </p>
           </div>
           {columns.map((column) => (

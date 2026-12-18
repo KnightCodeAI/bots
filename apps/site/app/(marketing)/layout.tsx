@@ -1,16 +1,18 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Analytics } from "@/components/site/analytics";
-import { Bricolage_Grotesque, Caveat, Libre_Franklin } from "next/font/google";
+import { Libre_Franklin } from "next/font/google";
+import localFont from "next/font/local";
 import { Footer } from "@/components/site/footer";
 import { Header } from "@/components/site/header";
 import { SITE } from "@/lib/site";
 import "../globals.css";
 
-const display = Bricolage_Grotesque({
+const display = localFont({
+  src: "../../assets/fonts/bricolage-grotesque-display.woff2",
   variable: "--font-bricolage",
-  subsets: ["latin"],
-  axes: ["opsz", "wdth"],
+  weight: "760",
+  declarations: [{ prop: "font-stretch", value: "94%" }],
 });
 
 const body = Libre_Franklin({
@@ -18,9 +20,10 @@ const body = Libre_Franklin({
   subsets: ["latin"],
 });
 
-const hand = Caveat({
+const hand = localFont({
+  src: "../../assets/fonts/caveat-semibold.woff2",
   variable: "--font-caveat",
-  subsets: ["latin"],
+  weight: "600",
   preload: false,
 });
 

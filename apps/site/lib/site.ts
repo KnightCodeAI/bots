@@ -5,7 +5,7 @@ export const SITE = {
   github: "https://github.com/KnightCodeAI/heygofer",
   license: "AGPL-3.0",
   summary:
-    "An AI helper with its own computer in the cloud. Text it from the chat app you already use, and it signs in to your sites, gets the errand done and asks before it pays for anything.",
+    "An open source AI personal assistant with its own computer in the cloud. Text it from the chat app you already use, and it signs in to your sites, gets the errand done and asks before it pays for anything.",
 } as const;
 
 const appOrigin = process.env.NEXT_PUBLIC_APP_URL;

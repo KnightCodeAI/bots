@@ -312,10 +312,10 @@ export function HeroHeadline() {
       onPointerLeave={() => setHolding(false)}
       onFocus={() => setHolding(true)}
       onBlur={() => setHolding(false)}
-      className="display relative mx-auto mt-6 max-w-5xl text-[clamp(1.6rem,7.4vw,4.6rem)] leading-[1.14] text-balance text-ink-mute max-sm:min-h-[5.6em] max-sm:leading-[1.4] sm:mt-8 xl:mt-0"
+      className="display relative mx-auto mt-6 max-w-5xl text-[clamp(1.6rem,7.4vw,4.1rem)] xl:text-[clamp(3.8rem,4.85vw,4.1rem)] leading-[1.14] text-balance text-ink-mute max-sm:min-h-[5.6em] max-sm:leading-[1.4] sm:mt-8 xl:mt-0"
     >
       <span className="block text-ink">
-        Text a gofer on{" "}
+        Text an AI gofer on{" "}
         <Chip
           lead={<AppLogo name={app.logo} className="size-[0.72em] shrink-0 translate-y-[0.03em]" />}
           label={app.label}

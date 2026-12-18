@@ -26,7 +26,7 @@ export const PAGES = {
       "An AI personal assistant you text on iMessage, WhatsApp, Telegram or Slack. It has its own computer, signs in to sites, books, and asks before it pays.",
     share: {
       title: "Text a gofer. It runs the errand.",
-      description: "An AI helper with its own computer. Text it from the chat app you already use and it gets the errand done.",
+      description: "An open source AI personal assistant with its own computer. Text it from the chat app you already use.",
     },
   },
   pricing: {

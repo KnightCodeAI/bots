@@ -19,7 +19,7 @@ export function GET() {
     "## Pages",
     "",
     ...indexedPages().map((page) => `- [${fullTitle(page)}](${absolute(page.path)}): ${page.description}`),
-    LAUNCHED ? `- [Sign up or sign in](${APP_URL})` : `- [Join the waitlist for the hosted version](${APP_URL})`,
+    LAUNCHED ? `- [Sign up or sign in](${APP_URL})` : `- The hosted version is on a waitlist. To join, email ${SITE.supportEmail}.`,
     "",
     "## Pricing",
     "",

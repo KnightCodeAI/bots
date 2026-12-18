@@ -19,6 +19,7 @@ export const website: Node = {
   "@type": "WebSite",
   "@id": `${SITE.url}/#website`,
   name: SITE.name,
+  alternateName: "Hey Gofer",
   url: SITE.url,
   publisher: { "@id": organizationId },
 };

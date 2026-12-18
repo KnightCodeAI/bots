@@ -1,12 +1,13 @@
 "use client";
 
-import { type AvatarState, BotAvatarView } from "@heygofer/ui/avatar";
-import { useEffect, useRef, useState } from "react";
+import type { AvatarState } from "@heygofer/ui/avatar";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { avatarColors } from "@heygofer/ui/tokens";
 import { BOTS, bubbleOf, inkOf, type SiteBot } from "@/components/brand/crew";
 
 export { BOTS, bubbleOf, inkOf, type SiteBot };
 
+const BotAvatarView = lazy(async () => ({ default: (await import("@heygofer/ui/avatar")).BotAvatarView }));
 
 export function Face({
   bot,
@@ -38,12 +39,16 @@ export function Face({
     return () => observer.disconnect();
   }, []);
 
+  const blank = <span aria-hidden style={{ display: "inline-block", verticalAlign: "middle", width: size, height: size }} />;
+
   return (
     <span ref={host} className={className} style={{ position: "relative", display: "inline-block", lineHeight: 0 }}>
       {near ? (
-        <BotAvatarView shape={bot.shape} color={bot.color} ink={inkOf(bot)} size={size} state={state} hasOutline={outline} />
+        <Suspense fallback={blank}>
+          <BotAvatarView shape={bot.shape} color={bot.color} ink={inkOf(bot)} size={size} state={state} hasOutline={outline} />
+        </Suspense>
       ) : (
-        <span aria-hidden style={{ display: "inline-block", verticalAlign: "middle", width: size, height: size }} />
+        blank
       )}
       {bot.manager && (
         <svg
