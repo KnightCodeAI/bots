@@ -43,6 +43,7 @@ type Row = {
 };
 
 const SENDING_MS = 5 * 60_000;
+const SENDS_MAX = 10;
 
 const toRecord = (row: Row): ActionRecord => ({
 	id: row.id,
@@ -129,21 +130,22 @@ export async function dispatch(
 		),
 	);
 	if (!claimed.rowCount) return (await inAccount((sql) => getAction(sql, actionId)))?.state ?? "failed";
+	const last = current.attempts + 1 >= SENDS_MAX;
 	let result: DeliveryResult;
 	try {
 		result = await adapter.send({ ...current, state: "unknown", attempts: current.attempts + 1 });
 	} catch (error) {
-		await inAccount((sql) =>
-			setState(sql, current.id, "unknown", error instanceof Error ? error.message : String(error)),
-		);
-		return "unknown";
+		const state = last && adapter.kind === "idempotent" ? "failed" : "unknown";
+		await inAccount((sql) => setState(sql, current.id, state, error instanceof Error ? error.message : String(error)));
+		return state;
 	}
 	if (result.ok) {
 		const state = result.confirmed ? "confirmed" : "sent";
 		await inAccount((sql) => setState(sql, current.id, state));
 		return state;
 	}
-	const state = result.retryable === false ? "failed" : "pending";
+	const again = adapter.kind === "neither" ? result.retryable === true : result.retryable !== false;
+	const state = again && !last ? "pending" : "failed";
 	await inAccount((sql) => setState(sql, current.id, state, result.error));
 	return state;
 }

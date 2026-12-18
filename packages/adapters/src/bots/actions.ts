@@ -1,6 +1,6 @@
 import { fenceSafe } from "@heygofer/core/web";
 import type { Approval } from "@heygofer/protocol";
-import type { WriteAdapter } from "@heygofer/core/actions";
+import { OutcomeUnknown, type WriteAdapter } from "@heygofer/core/actions";
 import {
 	APPROVAL_TTL_MS,
 	approvalSettings,
@@ -155,6 +155,7 @@ function githubCommentAdapter(database: Database, app: GithubAppConfig, accountI
 				});
 				return { ok: true, confirmed: true };
 			} catch (error) {
+				if (error instanceof OutcomeUnknown) throw error;
 				return { ok: false, error: error instanceof Error ? error.message : String(error) };
 			}
 		},

@@ -1,4 +1,5 @@
 import { createPrivateKey } from "node:crypto";
+import { OutcomeUnknown } from "@heygofer/core/actions";
 
 export interface GithubAppConfig {
 	appId: string;
@@ -34,7 +35,7 @@ export async function appJwt(appId: string, privateKeyPem: string, now = Date.no
 export async function commentAsApp(
 	app: GithubAppConfig,
 	input: { installationId: string; repo: string; number: number; body: string },
-): Promise<{ id: number }> {
+): Promise<void> {
 	const api = app.apiUrl ?? "https://api.github.com";
 	const headers = { accept: "application/vnd.github+json", "user-agent": "heygofer" };
 	const tokenResponse = await fetch(`${api}/app/installations/${input.installationId}/access_tokens`, {
@@ -47,9 +48,11 @@ export async function commentAsApp(
 		method: "POST",
 		headers: { ...headers, authorization: `Bearer ${token}`, "content-type": "application/json" },
 		body: JSON.stringify({ body: input.body }),
+	}).catch((error: unknown) => {
+		throw new OutcomeUnknown("The connection to GitHub broke while the comment was being posted.", { cause: error });
 	});
+	if (response.status >= 500) throw new OutcomeUnknown(`GitHub failed while posting the comment (${response.status})`);
 	if (!response.ok) throw new Error(`GitHub refused the comment (${response.status})`);
-	return (await response.json()) as { id: number };
 }
 
 export class GitHubRefused extends Error {

@@ -18,6 +18,7 @@ describe.skipIf(!testServerUrl)("secret requests and credentialed calls", () => 
 			const auth = request.headers.authorization ?? "";
 			received.push({ method: request.method ?? "", path: request.url ?? "", auth });
 			response.setHeader("content-type", "application/json");
+			if (request.url?.startsWith("/status/")) response.statusCode = Number(request.url.slice(8));
 			response.end(JSON.stringify({ created: true, echoed: auth }));
 		});
 		await new Promise<void>((resolve) => service.listen(0, "127.0.0.1", resolve));
@@ -157,6 +158,56 @@ describe.skipIf(!testServerUrl)("secret requests and credentialed calls", () => 
 		const told = (await requests("Caller")).at(-1)!.recent;
 		expect(told).toContain('"created":true');
 		expect(told).not.toContain(value);
+		socket.ws.close();
+	}, 90_000);
+
+	it("sends a refused or failed credentialed write once, and tells the bot which it was", async () => {
+		const { client, bot, accountId } = await accountWithBot(front, "Poster");
+		await client.patch(`/api/bots/${bot.id}`, { approvals: "never" });
+		await client.post("/api/vault", { kind: "api", name: "Shop API", origin: serviceOrigin, injection: "bearer", value: "sk_test_x1" });
+		const post = (status: number) => ({ tool: "call_with_secret", args: { name: "Shop API", url: `${serviceOrigin}/status/${status}`, method: "POST", body: "{}" } });
+		await script("Poster", [{ tool: "tool_search", args: { query: "call_with_secret call an API with a vault credential" } }, post(400), "Refused."]);
+		const socket = await open(client, bot.id, "order once");
+		await expect.poll(() => socket.messages(bot.id), { timeout: 30_000 }).toContain("assistant: Refused.");
+		expect((await requests("Poster")).at(-1)!.recent).toContain("HTTP 400");
+		await script("Poster", [post(500), "It broke."]);
+		socket.send({ type: "submit", botId: bot.id, text: "order again", requestId: `r-${crypto.randomUUID()}` });
+		await expect.poll(() => socket.messages(bot.id), { timeout: 30_000 }).toContain("assistant: It broke.");
+		const { rows } = await harness.database.query<{ path: string; state: string }>(
+			"SELECT intent->'args'->>'url' AS path, state FROM actions WHERE account_id = $1 ORDER BY created_at",
+			[accountId],
+		);
+		expect(rows.map((row) => [row.path.slice(serviceOrigin.length), row.state])).toEqual([
+			["/status/400", "failed"],
+			["/status/500", "unknown"],
+		]);
+		expect(received.filter((one) => one.path.startsWith("/status/"))).toHaveLength(2);
+		const told = (await requests("Poster")).at(-1)!.recent;
+		expect(told).toMatch(/HTTP 500[\s\S]*whether it took effect is unknown/);
+		await expect.poll(() => socket.view(bot.id)?.running, { timeout: 15_000 }).toBe(false);
+		expect(socket.messages(bot.id).filter((message) => message.startsWith("assistant:"))).toEqual(["assistant: Refused.", "assistant: It broke."]);
+		socket.ws.close();
+	}, 90_000);
+
+	it("tells the bot once when an allowed write is refused", async () => {
+		const { client, bot } = await accountWithBot(front, "Asker");
+		await client.patch(`/api/bots/${bot.id}`, { approvals: "ask" });
+		await client.post("/api/vault", { kind: "api", name: "Shop API", origin: serviceOrigin, injection: "bearer", value: "sk_test_x2" });
+		await script("Asker", [
+			{ tool: "tool_search", args: { query: "call_with_secret call an API with a vault credential" } },
+			{ tool: "call_with_secret", args: { name: "Shop API", url: `${serviceOrigin}/status/422`, method: "POST", body: "{}" } },
+			"The shop refused it.",
+			"SECOND ANSWER",
+		]);
+		const socket = await open(client, bot.id, "order tea");
+		const pending = async () => ((await (await client.post("/api/approvals", { botId: bot.id })).json()) as { approvals: Approval[] }).approvals.filter((approval) => approval.state === "pending");
+		await expect.poll(async () => (await pending()).length, { timeout: 30_000 }).toBe(1);
+		await expect.poll(() => socket.view(bot.id)?.running, { timeout: 30_000 }).toBe(false);
+		await client.post(`/api/approvals/${(await pending())[0]!.id}`, { decision: "allow" });
+		await expect.poll(() => socket.messages(bot.id), { timeout: 30_000 }).toContain("assistant: The shop refused it.");
+		expect((await requests("Asker")).at(-1)!.recent).toMatch(/could not be done[\s\S]*HTTP 422/);
+		await new Promise((resolve) => setTimeout(resolve, 1_500));
+		expect(socket.messages(bot.id)).not.toContain("assistant: SECOND ANSWER");
 		socket.ws.close();
 	}, 90_000);
 });

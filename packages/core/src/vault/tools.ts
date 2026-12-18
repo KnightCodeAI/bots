@@ -94,8 +94,9 @@ export async function callWithSecret(
 	request: { method: string; url: string; body?: string },
 	localOrigins: readonly string[] = [],
 	transport?: FetchPolicy["fetch"],
-): Promise<{ ok: boolean; text: string }> {
+): Promise<{ ok: boolean; text: string; unknown?: true }> {
 	const { headers, secrets } = injection(item, value);
+	let sent = false;
 	try {
 		const response = await guardedFetch(
 			request.url,
@@ -107,17 +108,25 @@ export async function callWithSecret(
 			{
 				allowPrivate: localOrigins.includes(new URL(request.url).origin) ? [new URL(request.url).host] : [],
 				sameOrigin: true,
-				...(transport ? { fetch: transport } : {}),
+				fetch: (url, init) => {
+					sent = true;
+					return (transport ?? fetch)(url, init);
+				},
 			},
 		);
 		const body = (await response.text()).slice(0, RESPONSE_MAX);
 		const type = response.headers.get("content-type");
 		return {
 			ok: response.ok,
+			...(response.status >= 500 || response.status === 408 ? { unknown: true } : {}),
 			text: scrub(`HTTP ${response.status}${type ? `\ncontent-type: ${type}` : ""}\n\n${body}`, secrets),
 		};
 	} catch (error) {
-		return { ok: false, text: scrub(error instanceof Error ? error.message : String(error), secrets) };
+		return {
+			ok: false,
+			text: scrub(error instanceof Error ? error.message : String(error), secrets),
+			...(sent ? { unknown: true } : {}),
+		};
 	}
 }
 
