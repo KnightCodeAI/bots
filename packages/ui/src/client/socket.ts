@@ -37,7 +37,7 @@ export class ThreadSocket {
 	private ready = false;
 	private attempts = 0;
 	private closed = false;
-	signedOut = false;
+	private ended = false;
 	private lostStop = false;
 	private retryTimer: ReturnType<typeof setTimeout> | undefined;
 	private readonly watches = new Map<string, Watch>();
@@ -84,6 +84,10 @@ export class ThreadSocket {
 	onDisconnect(listener: () => void): () => void {
 		this.downListeners.add(listener);
 		return () => this.downListeners.delete(listener);
+	}
+
+	get signedOut(): boolean {
+		return this.ended;
 	}
 
 	get unsent(): { message: boolean; stop: boolean } {
@@ -136,7 +140,7 @@ export class ThreadSocket {
 
 	close(): void {
 		this.closed = true;
-		this.signedOut = false;
+		this.ended = false;
 		clearTimeout(this.retryTimer);
 		this.retryTimer = undefined;
 		const socket = this.socket;
@@ -148,12 +152,12 @@ export class ThreadSocket {
 	reopen(): void {
 		if (!this.closed) return;
 		this.closed = false;
-		this.signedOut = false;
+		this.ended = false;
 		if (this.watches.size > 0 || this.queue.length > 0) void this.open();
 	}
 
 	resume(): void {
-		if (this.signedOut) this.reopen();
+		if (this.ended) this.reopen();
 	}
 
 	private send(frame: ClientFrame): void {
@@ -219,7 +223,7 @@ export class ThreadSocket {
 
 	private endSession(): void {
 		this.close();
-		this.signedOut = true;
+		this.ended = true;
 		const dropped = this.queue.splice(0);
 		this.queue.push(...dropped.filter(isAcked));
 		this.lostStop ||= dropped.some((frame) => frame.type === "stop");

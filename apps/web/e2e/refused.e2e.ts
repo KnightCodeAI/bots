@@ -58,7 +58,7 @@ test.describe("a call the server refuses", () => {
 
 	for (const [refuse, said] of [
 		["uploadFile", "Refused for this test."],
-		["uploadFile:401", "back in the box. Copy it before you sign in"],
+		["uploadFile:401", "Signing in empties the message box. Copy what is in it first."],
 	] as const)
 		test(`puts a message back in the box when its file does not upload: ${refuse}`, async ({ page }) => {
 			await page.goto(`/bots/reviewer?refuse=${refuse}`);
@@ -71,6 +71,31 @@ test.describe("a call the server refuses", () => {
 			await expect(box).toHaveValue("Read this");
 			await expect(page.locator(".kb-composer").getByText("notes.txt")).toBeVisible();
 		});
+
+	test("says signing in empties the message box while it holds something, and keeps another refusal's reason", async ({ page }) => {
+		await page.goto("/bots/reviewer?refuse=react:401,pinMessage:500");
+		const box = page.getByRole("textbox", { name: /Message/ });
+		const toast = page.locator("[data-sileo-toast]:not([data-exiting=true])");
+		const message = page.locator(".kb-bubble", { hasText: "I left both as review comments." });
+		const react = async () => {
+			await message.hover();
+			await page.getByRole("button", { name: "Add reaction" }).last().click();
+			await page.getByRole("button", { name: /^React with/ }).first().click();
+		};
+		await react();
+		await expect(toast).toContainText("Sign in again to go on.");
+		await box.fill("Read this");
+		await react();
+		await expect(toast).toContainText("Signing in empties the message box.");
+		await message.hover();
+		await page.getByRole("button", { name: "More message actions" }).last().click();
+		await page.getByRole("menuitem", { name: "Pin" }).click();
+		await expect(toast).toContainText("You are signed out");
+		await expect(toast).toContainText("Refused for this test. Signing in empties the message box.");
+		await box.fill("");
+		await react();
+		await expect(toast).toContainText("Sign in again to go on.");
+	});
 
 	test("takes someone who is signed out to the page that signs them in", async ({ page }) => {
 		await page.goto("/bots/reviewer?refuse=issueTicket:401");
