@@ -60,7 +60,7 @@ test.describe("the address a sign-in goes on to", () => {
 			await expect(page.locator(".kb-alert")).toContainText("GitHub was not linked");
 			await expect(page.locator(".kb-alert")).toContainText(said);
 			await page.reload();
-			await expect(page.getByRole("button", { name: "Add a passkey" })).toBeVisible();
+			await expect(page.getByText("Not linked").first()).toBeVisible();
 			await expect(page.locator(".kb-alert")).toHaveCount(0);
 		});
 

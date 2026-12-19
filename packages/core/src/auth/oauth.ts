@@ -2,6 +2,7 @@ import type { Database } from "@heygofer/ports";
 import {
 	type AccountRef,
 	accountForIdentity,
+	EmailUnread,
 	handleOf,
 	linkIdentity,
 	type Signups,
@@ -93,7 +94,8 @@ export async function startOAuth(
 	};
 }
 
-export type OAuthFailure = "provider" | "state" | "denied" | "unreachable" | "profile" | "signups_closed" | "elsewhere";
+export type OAuthFailure =
+	"provider" | "state" | "denied" | "unreachable" | "profile" | "email" | "signups_closed" | "elsewhere";
 
 function failed(reason: OAuthFailure, next = "/"): Redirect {
 	return {
@@ -116,21 +118,26 @@ interface ProviderIdentity {
 	subject: string;
 	email?: string | undefined;
 	emailVerified: boolean;
+	emailUnread?: "unreachable" | "email" | undefined;
 	name?: string | undefined;
 }
+
+const EXPIRED_CODE = new Set(["bad_verification_code", "invalid_grant"]);
 
 async function readIdentity(
 	config: OAuthConfig,
 	provider: OAuthProvider,
 	code: string,
-): Promise<ProviderIdentity | "unreachable" | "profile"> {
+): Promise<ProviderIdentity | "unreachable" | "profile" | "state"> {
 	const endpoint = endpoints(config, provider);
 	const ask = async (url: string, init: RequestInit) => {
 		try {
 			const response = await (config.fetch ?? fetch)(url, { ...init, signal: AbortSignal.timeout(PROVIDER_WAIT_MS) });
+			const limited = response.status === 403 && response.headers.get("x-ratelimit-remaining") === "0";
 			return {
 				status: response.status,
 				ok: response.ok,
+				busy: response.status >= 500 || response.status === 429 || limited,
 				body: (await response.json().catch(() => undefined)) as unknown,
 			};
 		} catch (error) {
@@ -138,7 +145,6 @@ async function readIdentity(
 			return undefined;
 		}
 	};
-	const busy = (answer: { status: number } | undefined) => !answer || answer.status >= 500 || answer.status === 429;
 
 	const token = await ask(endpoint.token, {
 		method: "POST",
@@ -154,7 +160,7 @@ async function readIdentity(
 	const grant = token?.body as { access_token?: string; error?: string } | null | undefined;
 	if (!token?.ok || !grant?.access_token) {
 		if (token) console.error(`sign-in: ${provider} gave no token`, token.status, grant?.error);
-		return "unreachable";
+		return EXPIRED_CODE.has(grant?.error ?? "") ? "state" : "unreachable";
 	}
 	const headers = {
 		authorization: `Bearer ${grant.access_token}`,
@@ -163,10 +169,10 @@ async function readIdentity(
 	};
 
 	const answer = await ask(endpoint.profile, { headers });
-	if (busy(answer)) return "unreachable";
-	const profile = answer?.body as Record<string, unknown> | undefined;
+	if (!answer || answer.busy) return "unreachable";
+	const profile = answer.body as Record<string, unknown> | undefined;
 	const id = provider === "github" ? profile?.id : (profile?.sub ?? profile?.id);
-	if (!answer?.ok || !profile || !id) return "profile";
+	if (!answer.ok || !profile || !id) return "profile";
 	if (provider === "google")
 		return {
 			subject: String(id),
@@ -175,14 +181,15 @@ async function readIdentity(
 			name: typeof profile.name === "string" ? profile.name : undefined,
 		};
 	const emails = endpoint.emails ? await ask(endpoint.emails, { headers }) : undefined;
-	if (busy(emails)) return "unreachable";
-	const listed = emails?.ok && Array.isArray(emails.body) ? emails.body : [];
-	const list = listed as { email: string; primary: boolean; verified: boolean }[];
+	const read = emails?.ok === true && Array.isArray(emails.body);
+	if (emails && !read) console.error("sign-in: github gave no readable email list", emails.status);
+	const list = (read ? emails.body : []) as { email: string; primary: boolean; verified: boolean }[];
 	const primary = list.find((entry) => entry.primary) ?? list[0];
 	return {
 		subject: String(id),
 		email: primary?.email,
 		emailVerified: primary?.verified === true,
+		emailUnread: read ? undefined : !emails || emails.busy ? "unreachable" : "email",
 		name: typeof profile.name === "string" ? profile.name : String(profile.login ?? ""),
 	};
 }
@@ -221,7 +228,11 @@ export async function completeOAuth(
 	const refuse = (reason: OAuthFailure) =>
 		linking ? linkFailed(stored.next, provider, reason) : failed(reason, stored.next);
 	if (Date.now() - Number(stored.created_at) > STATE_TTL_MS) return refuse("state");
-	if (!code) return refuse(callback.error === "access_denied" ? "denied" : "unreachable");
+	if (!code) {
+		if (callback.error === "access_denied") return refuse("denied");
+		console.error(`sign-in: ${provider} sent the person back without a code`, callback.error);
+		return refuse("unreachable");
+	}
 
 	const identity = await readIdentity(config, provider, code);
 	if (typeof identity === "string") return refuse(identity);
@@ -243,9 +254,12 @@ export async function completeOAuth(
 		account = await db.system("sign in", (sql) => accountForIdentity(sql, { provider, ...identity }, config.signups));
 	} catch (error) {
 		if (error instanceof SignupsClosed) return refuse("signups_closed");
+		if (error instanceof EmailUnread) return refuse(identity.emailUnread ?? "email");
 		throw error;
 	}
-	if (account.linked) await identified?.(account.accountId, provider, identity.subject);
+	await identified?.(account.accountId, provider, identity.subject).catch((error: unknown) =>
+		console.error("sign-in: what comes with the identity", error),
+	);
 	const session = await issueSession(db, account.accountId, "web", callback.userAgent);
 	await signedIn?.(account.accountId, provider, false).catch((error: unknown) => console.error("security log", error));
 	const handle = await db.account(account.accountId, (sql) => handleOf(sql, account.accountId));

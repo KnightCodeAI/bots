@@ -136,7 +136,13 @@ describe.skipIf(!testServerUrl)("sign-in", () => {
 		let broken = "";
 		const oauthFetch: typeof fetch = async (url, init) => {
 			if (broken === "down" && String(url).endsWith("/access_token")) throw new TypeError("fetch failed");
-			if (broken === "emails" && String(url).endsWith("/user/emails")) return new Response("<html>Unicorn!</html>", { status: 502 });
+			if (broken === "expired" && String(url).endsWith("/access_token")) return Response.json({ error: "bad_verification_code" });
+			if (String(url).endsWith("/user/emails")) {
+				if (broken === "emails") return new Response("<html>Unicorn!</html>", { status: 502 });
+				if (broken === "limited") return Response.json({ message: "API rate limit exceeded" }, { status: 403, headers: { "x-ratelimit-remaining": "0" } });
+				if (broken === "garbled") return new Response('[{"email":"ada@ex', { status: 200 });
+				if (broken === "barred") return Response.json({ message: "Resource not accessible by integration" }, { status: 403 });
+			}
 			return fetch(url, init);
 		};
 		const flaky = (await harness.start({ oauthFetch })).base;
@@ -153,8 +159,12 @@ describe.skipIf(!testServerUrl)("sign-in", () => {
 			expect(await refused(person, await person.get(`/auth/github?next=${encodeURIComponent(goal)}`))).toBe(`/signin?error=denied${kept}`);
 			broken = "down";
 			expect(await signInWithGitHub(person, goal)).toBe(`/signin?error=unreachable${kept}`);
-			broken = "emails";
-			expect(await signInWithGitHub(person, goal)).toBe(`/signin?error=unreachable${kept}`);
+			broken = "expired";
+			expect(await signInWithGitHub(person, goal)).toBe(`/signin?error=state${kept}`);
+			for (const [why, reason] of [["emails", "unreachable"], ["limited", "unreachable"], ["garbled", "email"], ["barred", "email"]] as const) {
+				broken = why;
+				expect(await signInWithGitHub(person, goal), why).toBe(`/signin?error=${reason}${kept}`);
+			}
 			expect(await accounts()).toBe(before);
 
 			const member = browser(flaky);
@@ -163,8 +173,11 @@ describe.skipIf(!testServerUrl)("sign-in", () => {
 			expect(await refused(member, await member.submit("/auth/github/link"))).toBe("/settings/account?link_error=denied&link=github");
 			broken = "down";
 			expect(await linkGitHub(member)).toBe("/settings/account?link_error=unreachable&link=github");
-			broken = "";
+			broken = "barred";
 			expect(await linkGitHub(member)).toBe("/settings/account");
+			const again = browser(flaky);
+			expect(await signInWithGitHub(again)).toBe("/handle?next=%2F");
+			expect((await json<{ id: string }>(await again.get("/api/account"))).id).toBe((await json<{ id: string }>(await member.get("/api/account"))).id);
 		} finally {
 			logged.mockRestore();
 		}
