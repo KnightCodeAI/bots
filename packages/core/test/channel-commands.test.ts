@@ -43,6 +43,7 @@ it("says the bot's model use this month, and lists what it remembers with what w
 	expect(usageText({ ...usage, runs: 0, inputTokens: 900, outputTokens: 20, costUsd: 0.02 })).toContain(
 		"0 runs, 900 tokens read, 20 written, $0.020",
 	);
+	expect(usageText({ ...usage, runs: 12, inputTokens: 0, outputTokens: 0, costUsd: 0 })).toContain("12 runs");
 	expect(usageText({ ...usage, runs: 0, inputTokens: 0, outputTokens: 0, costUsd: 0 })).toBe(
 		"Ava has not used a model in November 2026.",
 	);

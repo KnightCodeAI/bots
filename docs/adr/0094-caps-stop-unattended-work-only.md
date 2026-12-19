@@ -19,8 +19,9 @@ Periods are UTC days and months so the numbers match the usage page.
 Every language or image model call made for a bot counts: its runs, its answers in a group chat, and the calls around
 them (reviewing an action, recalling and writing memory, choosing who answers, quick updates, shortening a long chat,
 making an image). The calls around a run are marked `helper`: their cost and tokens count, and they are not runs.
-`countedModels` saves each one as it ends; code that calls a model for a bot uses it, not `accountModels`. A call beside
-the bot's run (a group chat, routing, preparation) is never charged to the routine that run belongs to.
+`countedModels` saves each one as it ends; code that calls a model for a bot uses it, not `accountModels`. A routine is
+charged for its own replies, also when it runs beside the chat, and for the calls around its run. Other work at the same
+time (a group chat, routing, preparation, what the bot learns after a run) is not charged to it.
 
 Not counted: speech and transcription, whose services report no price; a reply stopped halfway; and trying out a
 provider's key, which is nobody's work.

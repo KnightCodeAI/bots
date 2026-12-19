@@ -12,7 +12,7 @@ export interface CountedConfig {
 
 export interface CallKind {
 	helper?: boolean;
-	besideRuns?: boolean;
+	routineId?: string | null;
 }
 
 export async function countUsage(
@@ -20,7 +20,7 @@ export async function countUsage(
 	accountId: string,
 	botId: string,
 	messages: Parameters<typeof usageByModel>[0],
-	{ helper = false, besideRuns = false }: CallKind = {},
+	{ helper = false, routineId }: CallKind = {},
 ): Promise<void> {
 	const deltas = usageByModel(messages);
 	if (deltas.length === 0) return;
@@ -32,16 +32,18 @@ export async function countUsage(
 				.map((item) => item.providerId),
 		);
 		await database.account(accountId, async (sql) => {
-			const routine = JSON.parse((!besideRuns && (await meta(sql, botId, "routine_input"))) || "null") as {
-				routineId?: string;
-			} | null;
+			const charged =
+				routineId === undefined
+					? (JSON.parse((await meta(sql, botId, "routine_input")) || "null") as { routineId?: string } | null)
+							?.routineId
+					: routineId;
 			await recordUsage(
 				sql,
 				accountId,
 				planCovered(deltas, plans).map((delta) => ({
 					...delta,
 					botId,
-					...(routine?.routineId ? { routineId: routine.routineId } : {}),
+					...(charged ? { routineId: charged } : {}),
 					...(helper ? { helper } : {}),
 				})),
 			);

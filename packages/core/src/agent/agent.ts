@@ -34,7 +34,7 @@ export interface BotAgent {
 	knowledge: Knowledge;
 	gate: Gate;
 	onReply(text: string): void;
-	onResponse?(message: AssistantMessage): void;
+	onResponse?(message: AssistantMessage, conversationId: string): void | Promise<void>;
 	onToolCalls?(names: readonly string[]): void;
 	apps?: { tools: readonly ToolRegistration[]; text(): Promise<string | undefined> };
 	tools?: readonly ToolRegistration[];
@@ -193,10 +193,10 @@ function botExtension(agent: BotAgent): Extension {
 					asked.computer = agent.computer === true && asksForComputer(latestUserText(messages));
 					return { messages: reasoning.messages(shortenOld(api.conversationId, request.messages, api.now())) };
 				},
-				afterResponse: async (message) => {
+				afterResponse: async (message, api) => {
 					maskResponse(message as AssistantMessage, await currentSecrets());
 					reasoning.response(message as AssistantMessage);
-					agent.onResponse?.(message as AssistantMessage);
+					await agent.onResponse?.(message as AssistantMessage, String(api.conversationId));
 					guardModelReply(message as AssistantMessage, waitingForOwner);
 					const content = (message as { content?: unknown }).content;
 					const blocks = Array.isArray(content) ? (content as { type?: string; text?: string; name?: string }[]) : [];

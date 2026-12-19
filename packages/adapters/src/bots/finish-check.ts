@@ -102,7 +102,7 @@ export async function checkFinished(config: FinishCheckConfig, bot: RunningBot, 
 	if (count >= FINISH_CHECK_MAX) return false;
 	const earlier = same ? (state.count!.steps ?? []) : [];
 	if (count > 0 && run.steps.length > 0 && run.steps.every((step) => earlier.includes(step))) return false;
-	const helper = await helperOf(config, accountId, botId);
+	const helper = await helperOf(config, accountId, botId, { helper: true, routineId: null });
 	if (!helper) return false;
 	const verdict = parseFinishVerdict(
 		await helper(

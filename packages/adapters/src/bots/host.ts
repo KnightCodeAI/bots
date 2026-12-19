@@ -257,7 +257,9 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 				stopCards: () => undefined,
 				stopTools: () => undefined,
 				writing: Promise.resolve(),
+				root: String(root.id),
 				responses: [],
+				counted: new WeakSet(),
 				view: () => live.view,
 				recentAcks: [],
 			};
@@ -351,7 +353,12 @@ export function createBotHost(pool: pg.Pool, config: BotHostConfig): BotHost {
 			const responses = entry?.responses.splice(0) ?? [];
 			const steps = stepLines(responses);
 			const stopReason = (responses.at(-1) as { stopReason?: string } | undefined)?.stopReason;
-			await countUsage({ database, kek: config.kek }, accountId, botId, responses);
+			await countUsage(
+				{ database, kek: config.kek },
+				accountId,
+				botId,
+				responses.filter((message) => !entry?.counted.has(message)),
+			);
 			const channels = config.channels;
 			let goingOn = false;
 			let byRoutine = false;

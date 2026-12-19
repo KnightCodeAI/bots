@@ -175,7 +175,7 @@ async function attention(
 ): Promise<boolean> {
 	const { database } = config;
 	const ref = await database.account(accountId, (sql) => botModel(sql, botId));
-	const models = countedModels(config, accountId, botId, { helper: true, besideRuns: true });
+	const models = countedModels(config, accountId, botId, { helper: true, routineId: null });
 	const model = ref && models.getModel(ref.provider, ref.modelId);
 	if (!model) return true;
 	const user = JSON.stringify(input);
@@ -207,7 +207,7 @@ export interface ObserverPersona {
 	identity(): Promise<string>;
 	shared?(): Promise<string | undefined>;
 	own?(): Promise<string | undefined>;
-	onResponse?(message: AssistantMessage): void;
+	onResponse?(message: AssistantMessage): Promise<void>;
 }
 
 export function observerExtension(
@@ -238,7 +238,7 @@ export function observerExtension(
 					return undefined;
 				},
 				afterResponse: async (message) => {
-					persona.onResponse?.(message as AssistantMessage);
+					await persona.onResponse?.(message as AssistantMessage);
 					const cost = (message as AssistantMessage).usage?.cost?.total ?? 0;
 					const settling = held;
 					held = [];

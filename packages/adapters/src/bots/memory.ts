@@ -1,5 +1,5 @@
 import { BACKGROUND_CONTEXT } from "@knightcode/chord/context";
-import { countedModels } from "./counted-models.ts";
+import { type CallKind, countedModels } from "./counted-models.ts";
 import { readDoc } from "@heygofer/core/account";
 import { accountBotIds, botModel, type ModelsConfig } from "@heygofer/core/bots";
 import {
@@ -76,9 +76,14 @@ export function memoryAgent(
 	};
 }
 
-export async function helperOf(config: BotMemoryConfig, accountId: string, botId: string): Promise<Helper | undefined> {
+export async function helperOf(
+	config: BotMemoryConfig,
+	accountId: string,
+	botId: string,
+	kind: CallKind = { helper: true },
+): Promise<Helper | undefined> {
 	const model = await config.database.account(accountId, (sql) => botModel(sql, botId));
-	return model ? modelHelper(countedModels(config, accountId, botId), model) : undefined;
+	return model ? modelHelper(countedModels(config, accountId, botId, kind), model) : undefined;
 }
 
 export async function accountHelper(config: BotMemoryConfig, accountId: string): Promise<Helper | undefined> {
@@ -90,7 +95,7 @@ export async function accountHelper(config: BotMemoryConfig, accountId: string):
 		return undefined;
 	});
 	return found
-		? modelHelper(countedModels(config, accountId, found.botId, { helper: true, besideRuns: true }), found.model)
+		? modelHelper(countedModels(config, accountId, found.botId, { helper: true, routineId: null }), found.model)
 		: undefined;
 }
 
@@ -124,7 +129,7 @@ export async function learnFromRun(
 ): Promise<void> {
 	const { database } = config;
 	const { accountId, botId } = bot;
-	const helper = await helperOf(config, accountId, botId);
+	const helper = await helperOf(config, accountId, botId, { helper: true, routineId: null });
 	if (!helper) return;
 	const root = await bot.harness.root(context);
 	const through = Number((await database.account(accountId, (sql) => meta(sql, botId, "extracted_through"))) ?? -1);

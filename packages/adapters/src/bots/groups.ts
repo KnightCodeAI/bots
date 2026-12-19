@@ -185,7 +185,7 @@ async function pickAnswerer(
 			text: row.text,
 		}));
 		const { system, user } = routePrompt(route, recent, text);
-		const helper = modelHelper(countedModels(config, accountId, leadId, { helper: true, besideRuns: true }), model);
+		const helper = modelHelper(countedModels(config, accountId, leadId, { helper: true, routineId: null }), model);
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		const answer = await Promise.race([
 			helper(system, user),
@@ -214,7 +214,7 @@ export async function groupTurn(
 		model: await botModel(sql, botId),
 	}));
 	if (!model) throw new Error("this bot's model is unavailable");
-	const helper = modelHelper(countedModels(config, accountId, botId, { besideRuns: true }), model);
+	const helper = modelHelper(countedModels(config, accountId, botId, { routineId: null }), model);
 	const system = [
 		`You are ${settings.name}${settings.purpose ? `, ${settings.purpose}` : ""}.`,
 		...(settings.instructions ? [settings.instructions] : []),

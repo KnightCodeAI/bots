@@ -43,7 +43,7 @@ export function usageText(input: {
 	costUsd: number;
 	where: string;
 }): string {
-	if (input.inputTokens + input.outputTokens + input.costUsd === 0)
+	if (input.runs + input.inputTokens + input.outputTokens + input.costUsd === 0)
 		return `${input.name} has not used a model in ${input.month}.`;
 	return [
 		`${input.name} in ${input.month}: ${input.runs === 1 ? "1 run" : `${input.runs} runs`}, ${tokens(input.inputTokens)} tokens read, ${tokens(input.outputTokens)} written, ${dollars(input.costUsd)} at your providers' prices.`,

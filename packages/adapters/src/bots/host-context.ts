@@ -209,7 +209,10 @@ export interface Hosted {
 	writing: Promise<void>;
 	lastReply?: string;
 	quiet?: boolean;
+	root: string;
 	responses: AssistantMessage[];
+	counted: WeakSet<AssistantMessage>;
+	sideRun?: string;
 	view?: () => ConversationView;
 	stopUpdates?: () => void;
 	runsEnded?: number;

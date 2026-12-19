@@ -61,7 +61,7 @@ describe.skipIf(!testServerUrl)("model calls beside a run", () => {
 			setMeta(sql, ACCOUNT, "b1", "routine_input", JSON.stringify({ routineId: "rt_1" })),
 		);
 		await call("generateImages");
-		await countUsage({ database: db, kek }, ACCOUNT, "b1", [reply(1, 0)], { besideRuns: true });
+		await countUsage({ database: db, kek }, ACCOUNT, "b1", [reply(1, 0)], { routineId: null });
 		expect(call("streamSimple")).toBe("stream");
 		expect((models.getModel as () => unknown)()).toBe("model");
 		const { summary, rows, caps } = await db.account(ACCOUNT, async (sql) => {

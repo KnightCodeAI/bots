@@ -229,6 +229,8 @@ describe.skipIf(!testServerUrl)("routines", () => {
 		expect(requests.some((request) => /^Routine "Price check" is running now[\s\S]*running beside your chat[\s\S]*Owner: Do the long job/.test(request.user))).toBe(true);
 		await expect.poll(async () => (await runsOf(client, routine.id))[0]?.endedAt, { timeout: 10_000 }).toBeDefined();
 		expect((await harness.database.query("SELECT 1 FROM bot_meta WHERE bot_id = $1 AND key = 'alongside_routine' AND value <> ''", [bot.id])).rowCount).toBe(0);
+		const counted = async () => (await harness.database.query("SELECT routine_id, helper FROM usage WHERE bot_id = $1 AND NOT helper ORDER BY at", [bot.id])).rows;
+		await expect.poll(counted, { timeout: 10_000 }).toEqual([{ routine_id: routine.id, helper: false }, { routine_id: null, helper: false }]);
 		socket.ws.close();
 	}, 90_000);
 
