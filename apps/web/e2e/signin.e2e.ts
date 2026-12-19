@@ -1,0 +1,40 @@
+import { expect, REAL, test } from "./fixtures.ts";
+
+const OUTSIDE = ["javascript:document.documentElement.dataset.ran='yes'", "https://evil.example/", "//evil.example/", "/\\evil.example/"];
+
+test.describe("the address a sign-in goes on to", () => {
+	test.skip(REAL, "the passkey and the server's answers are made here");
+
+	test.beforeEach(async ({ page }) => {
+		await page.addInitScript(() => {
+			const bytes = new Uint8Array([1]).buffer;
+			const credential = {
+				id: "AQ",
+				rawId: bytes,
+				type: "public-key",
+				response: { clientDataJSON: bytes, authenticatorData: bytes, signature: bytes, userHandle: null },
+				getClientExtensionResults: () => ({}),
+			};
+			Object.defineProperty(navigator.credentials, "get", { value: () => Promise.resolve(credential) });
+		});
+		await page.route("**/auth/options", (route) => route.fulfill({ json: { github: false, google: false, mail: true } }));
+		await page.route("**/auth/passkey/options", (route) => route.fulfill({ json: { challenge: "AQ" } }));
+		await page.route("**/auth/passkey", (route) => route.fulfill({ json: { ok: true } }));
+		await page.route("https://evil.example/**", (route) => route.fulfill({ contentType: "text/html", body: "outside" }));
+	});
+
+	for (const next of OUTSIDE)
+		test(`is HeyGofer's own page when the link says ${next.slice(0, 11)}`, async ({ page, baseURL }) => {
+			await page.goto(`/signin?next=${encodeURIComponent(next)}`);
+			await page.getByRole("button", { name: "Sign in with a passkey" }).click();
+			await expect.poll(() => new URL(page.url()).pathname === "/signin", { message: "still on the sign-in page", timeout: 5_000 }).toBe(false);
+			expect(new URL(page.url()).origin).toBe(baseURL);
+			await expect(page.locator("html")).not.toHaveAttribute("data-ran");
+		});
+
+	test("is the page the person came for", async ({ page }) => {
+		await page.goto(`/signin?next=${encodeURIComponent("/settings/usage")}`);
+		await page.getByRole("button", { name: "Sign in with a passkey" }).click();
+		await expect(page).toHaveURL(/\/settings\/usage$/);
+	});
+});

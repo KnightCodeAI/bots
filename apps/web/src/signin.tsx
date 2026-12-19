@@ -1,9 +1,9 @@
-import { type ApiClient, ApiError } from "@heygofer/protocol";
+import { type ApiClient, ApiError, safeNext } from "@heygofer/protocol";
 import { Button, currentHref, Input, passkeyCredentialJson, passkeyRequestOptions, viewParam } from "@heygofer/ui";
 import { type FormEvent, useState } from "react";
 import "./signin.css";
 
-const next = () => viewParam("next") ?? (location.pathname === "/signin" ? "/" : currentHref());
+const next = () => safeNext(viewParam("next") ?? (location.pathname === "/signin" ? "/" : currentHref()));
 
 const ERRORS: Record<string, string> = {
 	state: "That sign-in expired. Try again.",
