@@ -74,8 +74,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 		return false;
 	}, saying !== undefined);
 
+	const slot = useRef(0);
 	const present = (message: ToastMessage) => {
 		const tone = message.tone ?? "info";
+		if (host?.querySelector("[data-sileo-toast][data-exiting=true]")) slot.current++;
 		if (host) {
 			place(host);
 			// The top layer stacks in the order things were shown: showing the host again puts it over a dialog or sheet
@@ -83,7 +85,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 			if (host.matches(":popover-open")) host.hidePopover?.();
 			host.showPopover?.();
 		}
-		const options: SileoOptions = {
+		const options: SileoOptions & { id: string } = {
+			id: `kb-${slot.current}`,
 			title: message.text,
 			description: message.detail,
 			icon: message.bot ? (

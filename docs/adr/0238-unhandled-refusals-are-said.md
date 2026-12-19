@@ -17,10 +17,13 @@ a room rule looked saved and was gone on the next load.
 - A 401 is said as "You are signed out", with a button that loads the sign-in page. The live connection
   (`packages/ui/src/client/socket.ts`) stops at a 401. It tries once more when something is sent or the tab is used
   again, so a tab goes on after a sign-in in another one.
-- The desktop app asks for a fresh ticket before it passes a 401 on (`apps/desktop/src/renderer/backend.ts`): a ticket it
-  kept too long is refused the same way as an ended session.
+- The desktop app asks for a fresh ticket before it passes a 401 on (`apps/desktop/src/renderer/backend.ts`): a ticket
+  it kept too long is refused the same way as an ended session.
 - A call the app makes by itself, not for a click, must catch its refusal; `useResource` and `usePromise` do when the
   call is awaited.
+
+- A notice gets an id of its own when it comes while the last one is leaving (`packages/ui/src/primitives/Toast.tsx`):
+  the library (sileo 0.1.6) removes a leaving notice by id, and all of them had the same one.
 
 ## Consequences
 

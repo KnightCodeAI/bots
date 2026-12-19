@@ -20,7 +20,7 @@ export function useUnhandledRefusals(): void {
 		say({
 			text: "You are signed out",
 			detail: unsent
-				? "Your message was not sent. Copy it, then sign in and send it again."
+				? "Your last message may not have been sent. Look for it once you have signed in."
 				: "Sign in again to go on.",
 			tone: "warning",
 			action: { label: "Sign in", onAction: () => location.reload() },

@@ -131,6 +131,7 @@ export class ThreadSocket {
 
 	close(): void {
 		this.closed = true;
+		this.signedOut = false;
 		clearTimeout(this.retryTimer);
 		this.retryTimer = undefined;
 		const socket = this.socket;
@@ -212,8 +213,9 @@ export class ThreadSocket {
 	}
 
 	private endSession(): void {
-		this.signedOut = true;
 		this.close();
+		this.signedOut = true;
+		this.queue.splice(0, Infinity, ...this.queue.filter(isAcked));
 		for (const listener of this.signedOutListeners) listener(this.unacked.size > 0);
 	}
 
