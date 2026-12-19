@@ -1,6 +1,6 @@
 import type { OutgoingMail } from "@heygofer/ports";
 import { hmacHex } from "@heygofer/core/auth";
-import { emailSender, NEW_RECIPIENTS_PER_DAY, sendMail, waitingChats } from "@heygofer/core/channels";
+import { chatMessages, emailSender, NEW_RECIPIENTS_PER_DAY, sendMail, waitingChats } from "@heygofer/core/channels";
 import { scopedDatabase } from "@heygofer/db";
 import pg from "pg";
 import { withoutRoomNotes } from "@heygofer/core/threads";
@@ -318,9 +318,11 @@ describe.skipIf(!testServerUrl)("channels", () => {
 				JSON.stringify({ channel: "telegram", externalChat: chat, accountId, botId: bot.id, mode: "direct" }),
 			]);
 		const pool = new pg.Pool({ connectionString: harness.database.runtimeUrl, max: 2 });
-		const chats = await scopedDatabase(pool).account(accountId, (sql) => waitingChats(sql, bot.id));
+		await harness.database.query("UPDATE channel_replies SET submission_id = '1', reply_to = '9' WHERE bot_id = $1", [bot.id]);
+		const [chats, messages] = await scopedDatabase(pool).account(accountId, async (sql) => [await waitingChats(sql, bot.id), await chatMessages(sql, bot.id)] as const);
 		await pool.end();
 		expect(chats.map((chat) => chat.externalChat)).toEqual(["5182"]);
+		expect(messages.map((message) => message.link.externalChat)).toEqual(["5182"]);
 	}, 60_000);
 
 	it("answers the waiting approval with yes or no from the owner's direct chat, never from a room", async () => {
@@ -613,6 +615,11 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		expect(await userMessages("Direct")).not.toContain("echo");
 		expect(await userMessages("Direct")).not.toContain("from a coworker");
 		expect((await fetch(`${front}/hooks/slack`, { method: "POST", body: "{}" })).status).toBe(401);
+		const second = await owner("Direct Two");
+		await harness.database.query("INSERT INTO slack_teams (team_id, account_id, owner_user_id) VALUES ('T9', $1, 'U9')", [second.accountId]);
+		expect((await second.client.post("/api/channels/slack/dms", {})).status).toBe(200);
+		expect(await link(accountId, "slack", "T9:U9")).toBeUndefined();
+		expect(await link(second.accountId, "slack", "T9:U9")).toEqual({ bot_id: null, mode: "direct" });
 		expect(await (await postSlack(front, { type: "url_verification", challenge: "c-1" })).json()).toEqual({ challenge: "c-1" });
 	}, 60_000);
 

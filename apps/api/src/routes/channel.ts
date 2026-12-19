@@ -85,7 +85,7 @@ export const CHANNEL_HANDLERS: Handlers = {
 		if (!installUrl) throw new HttpError(503, "unavailable", "Slack is not set up");
 		return { url: await installUrl(principal.accountId) };
 	},
-	linkSlackDms: async (deps, principal) => inAccount(deps, principal, async (sql) => linkSlackDms(sql, principal.accountId)),
+	linkSlackDms: async (deps, principal) => deps.database.system("slack: link direct messages", (sql) => linkSlackDms(sql, principal.accountId)),
 	updateChannelLink: async (deps, principal, { id, botId, mode, rules }) => {
 		const link = await inAccount(deps, principal, async (sql) => {
 			if (botId) await ownedBot(sql, botId);

@@ -29,7 +29,7 @@ const SLACK_NAMES_HELD = 5_000;
 
 export type SlackInstall =
 	| { outcome: "installed"; accountId: string; team: string; token: string; scope?: string; ownerUserId?: string }
-	| { outcome: "failed" | "expired" };
+	| { outcome: "failed" | "expired" | "other_account" };
 
 const SLACK_EMOJI: Record<string, string> = {
 	"❤": "heart",
@@ -211,7 +211,7 @@ export function slack(config: SlackConfig) {
 			url.searchParams.set("state", `${payload}.${await hmac(config.sessionSecret, `slack:${payload}`)}`);
 			return url.href;
 		},
-		async completeInstall(query: { state?: string; code?: string }): Promise<SlackInstall> {
+		async completeInstall(query: { state?: string; code?: string; signedInAs: string }): Promise<SlackInstall> {
 			const parts = (query.state ?? "").split(".");
 			if (parts.length !== 4 || !query.code) return { outcome: "failed" };
 			const [accountId, expires, nonce, signature] = parts as [string, string, string, string];
@@ -220,6 +220,7 @@ export function slack(config: SlackConfig) {
 				Number(expires) < Date.now()
 			)
 				return { outcome: "expired" };
+			if (accountId !== query.signedInAs) return { outcome: "other_account" };
 			const response = await fetch(`${api}/oauth.v2.access`, {
 				method: "POST",
 				headers: { "content-type": "application/x-www-form-urlencoded" },
