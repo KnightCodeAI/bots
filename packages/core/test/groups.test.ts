@@ -32,6 +32,8 @@ it("asks those @mentioned, everyone for @everyone or @all, else the lead", () =>
 		expect(addressees(all, pair, "a")).toEqual(["a", "b"]);
 	expect(addressees("@allison hi", pair, "a")).toEqual(["a"]);
 	expect(addressees("hello", pair, "a")).toEqual(["a"]);
+	expect(addressees("hello", pair, "resting-lead")).toEqual(["a"]);
+	expect(addressees("hello", [], "resting-lead")).toEqual([]);
 });
 
 it("asks the router for one member by its purpose, and takes only a member's name for an answer", async () => {

@@ -100,6 +100,12 @@ export async function runGroup(
 			);
 			const members = group.memberIds.filter((id) => !resting.has(id)).map((id) => ({ id, name: names.get(id) ?? id }));
 			const queue = addressees(text, members, group.leadId);
+			if (queue.length === 0)
+				await turns.post(
+					groupId,
+					GROUP_EVENT,
+					"Nobody here can answer now: each bot is paused, archived or at its usage cap.",
+				);
 			const addressed = new Set(/@/.test(text) ? queue : []);
 			if (group.autoAnswer && namedIn(text, members).length === 0 && members.length > 1) {
 				const picked = await pickAnswerer(config, accountId, groupId, group.leadId, members, names, text);

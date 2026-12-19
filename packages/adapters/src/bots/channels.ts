@@ -41,7 +41,7 @@ import { type FileStore, getFile } from "@heygofer/core/files";
 import { capName, capResets, reachedCap } from "@heygofer/core/billing";
 import { noteCap } from "./caps.ts";
 import { type ChannelFilesConfig, receiveChannelFiles } from "./channel-files.ts";
-import { isPaused, meta, restingText, SettingsStore } from "@heygofer/core/bots";
+import { isArchived, isPaused, meta, restingText, SettingsStore } from "@heygofer/core/bots";
 import { botWaitingCount } from "@heygofer/core/inbox";
 import { NotesStore, OpenWork } from "@heygofer/core/memory";
 import { usageRows } from "@heygofer/core/billing";
@@ -243,6 +243,7 @@ async function answerCommand(
 	const state = await database.account(accountId, async (sql) => ({
 		name: (await new SettingsStore(sql, accountId, botId).read()).name,
 		paused: await isPaused(sql, accountId, botId),
+		archived: (await isArchived(sql, accountId, botId)) ? await restingText(sql, accountId, botId) : undefined,
 		working: (await meta(sql, botId, "status")) === "working",
 		waiting: await botWaitingCount(sql, botId),
 		openWork: (await new OpenWork(sql, accountId, botId).list()).filter((item) => !item.done).map((item) => item.text),
@@ -252,6 +253,7 @@ async function answerCommand(
 		await wakeRun(pool, runner, accountId, botId, { kind: "stop", requestId: crypto.randomUUID() });
 		return `Stopped ${state.name}.`;
 	}
+	if (state.archived) return state.archived;
 	if (command === "pause") {
 		if (state.paused) return `${state.name} is already paused. Send /resume to give it work again.`;
 		await setPaused(pool, database, runner, accountId, botId, true);

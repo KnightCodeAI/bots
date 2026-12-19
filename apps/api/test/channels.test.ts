@@ -401,6 +401,8 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		expect((await client.post(`/api/bots/${bot.id}/archive`, {})).ok).toBe(true);
 		await postTelegramUpdate(front, 5170, "Are you there?");
 		await expect.poll(async () => (await telegramSent(5170)).map((m) => m.text), { timeout: 20_000 }).toEqual(["Retired is archived. Restore it in HeyGofer to give it work."]);
+		await postTelegramUpdate(front, 5170, "/resume");
+		await expect.poll(async () => (await telegramSent(5170)).map((m) => m.text), { timeout: 20_000 }).toEqual(Array(2).fill("Retired is archived. Restore it in HeyGofer to give it work."));
 		await postTelegramUpdate(front, -5171, "Anyone here?", undefined, { type: "group", from: 99 });
 		await new Promise((resolve) => setTimeout(resolve, 1_500));
 		expect(await telegramSent(-5171)).toEqual([]);
@@ -792,6 +794,11 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		expect((await harness.database.query("SELECT count(*)::int AS n FROM bot_mail WHERE account_id = $1 AND sender = 'promo@example.com'", [accountId])).rows[0]).toEqual({ n: 1 });
 		await postMail(front, { from: "kim@example.com", to: `${handle}+writer@bots.knightcode.dev`, raw: rawMail({ subject: "Direct", messageId: "<k3@example.com>", body: "tagged for you" }) });
 		await expect.poll(async () => (await userMessages("Writer")).find((text) => text.includes("tagged for you")), { timeout: 20_000 }).toBeDefined();
+		const writer = (await harness.database.query<{ id: string }>("SELECT id FROM bots WHERE account_id = $1 AND name = 'Writer'", [accountId])).rows[0]!.id;
+		expect((await client.post(`/api/bots/${writer}/archive`, {})).ok).toBe(true);
+		await postMail(front, { from: "kim@example.com", to: address, raw: rawMail({ subject: "Re: Newsletter", messageId: "<k4@example.com>", references: "<k1@example.com>", body: "One more issue please" }) });
+		await expect.poll(async () => (await userMessages("Mailer")).find((text) => text.includes("One more issue please")), { timeout: 20_000 }).toBeDefined();
+		expect((await userMessages("Writer")).find((text) => text.includes("One more issue please"))).toBeUndefined();
 	}, 120_000);
 
 	async function withoutAddress(accountId: string): Promise<void> {

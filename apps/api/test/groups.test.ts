@@ -264,6 +264,16 @@ describe.skipIf(!testServerUrl)("groups", () => {
 		socket.send({ type: "submit", groupId: group.id, text: "@everyone hello", requestId: `g-${crypto.randomUUID()}` });
 		await expect.poll(async () => (await requests()).some((request) => request.bot === "Asker"), { timeout: 30_000 }).toBe(true);
 		await expect.poll(() => socket.groupView(group.id)?.running, { timeout: 30_000 }).toBe(false);
+		const asked = async () => (await requests()).filter((request) => request.bot === "Asker").length;
+		const before = await asked();
+		socket.send({ type: "submit", groupId: group.id, text: "hello team", requestId: `g-${crypto.randomUUID()}` });
+		await expect.poll(asked, { timeout: 30_000 }).toBeGreaterThan(before);
+		await expect.poll(() => socket.groupView(group.id)?.running, { timeout: 30_000 }).toBe(false);
+		expect((await client.post(`/api/bots/${asker!.id}/archive`, {})).ok).toBe(true);
+		socket.send({ type: "submit", groupId: group.id, text: "anyone left?", requestId: `g-${crypto.randomUUID()}` });
+		await expect
+			.poll(() => socket.groupView(group.id)?.entries.some((entry) => entry.kind === "event" && entry.text.startsWith("Nobody here can answer now")), { timeout: 30_000 })
+			.toBe(true);
 		expect((await requests()).filter((request) => request.bot === "Shelved")).toEqual([]);
 		socket.ws.close();
 	}, 60_000);

@@ -1,3 +1,4 @@
+import { isArchived } from "../bots/bots.ts";
 import type { Database } from "@heygofer/ports";
 import { markOnboarding } from "../account/account.ts";
 import { mailOwner } from "./mail-addresses.ts";
@@ -183,9 +184,10 @@ export async function receiveMail(
 	});
 	const botId =
 		earlier ??
-		(await database.account(accountId, (sql) =>
-			mailConversationBot(sql, accountId, from, [...inReplyTo, ...references]),
-		)) ??
+		(await database.account(accountId, async (sql) => {
+			const talked = await mailConversationBot(sql, accountId, from, [...inReplyTo, ...references]);
+			return talked && (await isArchived(sql, accountId, talked)) ? undefined : talked;
+		})) ??
 		(
 			await pickBot(database, routing.judge, {
 				accountId,
