@@ -15,7 +15,7 @@ import {
 	recordMailRoute,
 } from "./mail.ts";
 import type { ChannelLink, InboundMessage, StoredLink } from "./contract.ts";
-import { consumeLinkCode, linkFor, slackInstaller } from "./linking.ts";
+import { consumeLinkCode, linkFor, ROOM_TAKEN, slackInstaller, unlink } from "./linking.ts";
 import { namedBot, pickBot, routeCandidates, type RouteJudge, routeChat } from "./router.ts";
 import { setChannelTitle } from "./settings.ts";
 
@@ -54,6 +54,10 @@ export async function telegramMessages(routing: ChannelRouting, messages: Inboun
 		const linked = await database.system("telegram: link code", (sql) =>
 			consumeLinkCode(sql, { channel: "telegram", code: message.text, externalChat: message.externalChat }),
 		);
+		if (linked === "taken") {
+			await routing.telegramNotice(message.externalChat, ROOM_TAKEN);
+			continue;
+		}
 		const stored = linked
 			? undefined
 			: await database.system("telegram: route", (sql) => linkFor(sql, "telegram", message.externalChat));
@@ -94,29 +98,28 @@ export async function slackDirect(routing: ChannelRouting, messages: InboundMess
 	}
 }
 
-class NotInstaller extends Error {}
-
 export async function slackChannelPost(routing: ChannelRouting, message: InboundMessage): Promise<void> {
 	const { database } = routing;
 	const [team] = message.externalChat.split(":");
 	if (message.mentioned) {
 		const code = message.text.replace(/<@[A-Z0-9]+>/g, "").trim();
-		const linked = await database
-			.system("slack: link code", async (sql) => {
-				const link = await consumeLinkCode(sql, {
-					channel: "slack",
-					code,
-					externalChat: message.externalChat,
-					group: true,
-				});
-				if (link && !(await slackInstaller(sql, team!, link.accountId))) throw new NotInstaller();
-				return link;
-			})
-			.catch((error: unknown) => {
-				if (error instanceof NotInstaller) return null;
-				throw error;
+		const linked = await database.system("slack: link code", async (sql) => {
+			const link = await consumeLinkCode(sql, {
+				channel: "slack",
+				code,
+				externalChat: message.externalChat,
+				group: true,
 			});
-		if (linked === null) return;
+			if (!link || link === "taken" || (await slackInstaller(sql, team!, link.accountId))) return link;
+			await unlink(sql, link.accountId, "slack", message.externalChat);
+			return "refused";
+		});
+		if (linked === "refused") return;
+		if (linked === "taken") {
+			const held = await database.system("slack: route", (sql) => linkFor(sql, "slack", message.externalChat));
+			if (held) await routing.slackNotice(held.accountId, message.externalChat, ROOM_TAKEN);
+			return;
+		}
 		if (linked) {
 			const name = await routing.slackChannelName(linked.accountId, message.externalChat);
 			await database.account(linked.accountId, async (sql) => {
