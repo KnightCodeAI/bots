@@ -523,7 +523,7 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		const { client, bot, accountId } = await owner("Grower");
 		await postTelegramUpdate(front, -4700, await code(client, "telegram"), undefined, { type: "group", from: 70 });
 		expect((await client.patch(`/api/channels/links/${encodeURIComponent("telegram:-4700")}`, { mode: "listen", rules: "Be brief" })).status).toBe(200);
-		await harness.database.query("INSERT INTO channel_replies (request_id, account_id, bot_id, link, created_at) VALUES ('channel:telegram:-4700:1', $1, $2, $3, 0)", [
+		await harness.database.query("INSERT INTO channel_replies (request_id, account_id, bot_id, link, reply_to, created_at) VALUES ('channel:telegram:-4700:1', $1, $2, $3, '12', 0)", [
 			accountId,
 			bot.id,
 			JSON.stringify({ channel: "telegram", externalChat: "-4700", accountId, botId: bot.id, mode: "listen" }),
@@ -534,7 +534,7 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		expect(await link(accountId, "telegram", "-4700")).toBeUndefined();
 		const { links } = (await (await client.get("/api/channels")).json()) as Channels;
 		expect(links.find((entry) => entry.id === "telegram:-1004700")).toMatchObject({ mode: "listen", rules: "Be brief" });
-		expect((await harness.database.query("SELECT link ->> 'externalChat' AS chat FROM channel_replies WHERE bot_id = $1", [bot.id])).rows).toEqual([{ chat: "-1004700" }]);
+		expect((await harness.database.query("SELECT link ->> 'externalChat' AS chat, reply_to FROM channel_replies WHERE bot_id = $1", [bot.id])).rows).toEqual([{ chat: "-1004700", reply_to: null }]);
 	});
 
 	it("links a Telegram group in Mentions only, and passes on only what names the bot or answers it", async () => {
@@ -671,6 +671,11 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		expect((await second.client.post("/api/channels/slack/dms", {})).status).toBe(200);
 		expect(await link(accountId, "slack", "T9:U9")).toBeUndefined();
 		expect(await link(second.accountId, "slack", "T9:U9")).toEqual({ bot_id: null, mode: "direct" });
+		await harness.database.query("INSERT INTO slack_teams (team_id, account_id, owner_user_id) VALUES ('T1', $1, 'U1'), ('T2', $1, NULL)", [second.accountId]);
+		expect((await second.client.patch(`/api/channels/links/${encodeURIComponent("slack:T9:U9")}`, { botId: second.bot.id })).status).toBe(200);
+		expect((await second.client.post("/api/channels/slack/dms", {})).status).toBe(200);
+		expect(await link(second.accountId, "slack", "T1:U1")).toEqual({ bot_id: null, mode: "direct" });
+		expect(await link(second.accountId, "slack", "T9:U9")).toEqual({ bot_id: second.bot.id, mode: "direct" });
 		expect(await (await postSlack(front, { type: "url_verification", challenge: "c-1" })).json()).toEqual({ challenge: "c-1" });
 	}, 60_000);
 
