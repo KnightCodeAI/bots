@@ -2,7 +2,7 @@ import type { Database, Sql } from "@heygofer/ports";
 import { markOnboarding } from "../account/account.ts";
 import { sha256 } from "../auth/util.ts";
 import type { ChannelId, InboundMessage } from "./contract.ts";
-import { consumeLinkCode, linkFor } from "./linking.ts";
+import { consumeLinkCode, linkFor, ROOM_TAKEN } from "./linking.ts";
 import { setChannelTitle } from "./settings.ts";
 import { type ChannelRouting, linkedText, namedInRoom } from "./inbound.ts";
 import { routeChat } from "./router.ts";
@@ -57,6 +57,12 @@ export async function chatAppMessages(
 				group: message.group,
 			});
 		});
+		if (linked === "taken") {
+			await routing
+				.notice(message.channel, message.externalChat, ROOM_TAKEN)
+				.catch((error: unknown) => console.error(`${message.channel}: notice`, error));
+			continue;
+		}
 		const found = linked
 			? undefined
 			: await database.system("chat app: route", (sql) => linkFor(sql, message.channel, message.externalChat));

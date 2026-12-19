@@ -484,6 +484,17 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		expect((await telegramSent(556)).map((m) => m.text)).toEqual([expect.stringMatching(/^Linked/), expect.stringMatching(/^Linked/)]);
 		expect(await link(first.accountId, "telegram", "556")).toBeUndefined();
 		expect(await link(next.accountId, "telegram", "556")).toEqual({ bot_id: null, mode: "direct" });
+		const room = (text: string) => postTelegramUpdate(front, -4556, text, undefined, { type: "group", from: 556 });
+		await room(await code(first.client, "telegram"));
+		const taking = await code(next.client, "telegram");
+		await room(taking);
+		expect((await telegramSent(-4556)).at(-1)?.text).toMatch(/linked to another HeyGofer account/);
+		expect(await link(first.accountId, "telegram", "-4556")).toEqual({ bot_id: null, mode: "mentions" });
+		expect((await first.client.delete(`/api/channels/links/${encodeURIComponent("telegram:-4556")}`)).ok).toBe(true);
+		await postTelegramUpdate(front, 4557, taking);
+		expect(await link(next.accountId, "telegram", "4557")).toBeUndefined();
+		await room(await code(next.client, "telegram"));
+		expect(await link(next.accountId, "telegram", "-4556")).toEqual({ bot_id: null, mode: "mentions" });
 	});
 
 	it("links a Telegram group in Mentions only, and passes on only what names the bot or answers it", async () => {
