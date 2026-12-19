@@ -394,6 +394,13 @@ export async function isArchived(sql: Sql, accountId: string, botId: string): Pr
 
 export const pausedText = (name: string) => `${name} is paused. Resume it to give it work.`;
 
+export async function restingText(sql: Sql, accountId: string, botId: string): Promise<string | undefined> {
+	const archived = await isArchived(sql, accountId, botId);
+	if (!archived && !(await isPaused(sql, accountId, botId))) return undefined;
+	const { name } = await new SettingsStore(sql, accountId, botId).read();
+	return archived ? `${name} is archived. Restore it in HeyGofer to give it work.` : pausedText(name);
+}
+
 export async function lockStatus(sql: Sql, botId: string): Promise<void> {
 	await sql.query("SELECT 1 FROM bot_meta WHERE bot_id = $1 AND key = 'status' FOR UPDATE", [botId]);
 }

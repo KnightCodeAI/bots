@@ -394,6 +394,21 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		await expect.poll(async () => (await question()).rows[0]?.answer, { timeout: 30_000 }).toBe("Rome");
 	}, 60_000);
 
+	it("gives an archived bot nothing from its chats, and tells the owner why in their own", async () => {
+		const { client, bot, accountId } = await owner("Retired");
+		await setLink(accountId, bot.id, "telegram", "5170");
+		await setLink(accountId, bot.id, "telegram", "-5171", "all");
+		expect((await client.post(`/api/bots/${bot.id}/archive`, {})).ok).toBe(true);
+		await postTelegramUpdate(front, 5170, "Are you there?");
+		await expect.poll(async () => (await telegramSent(5170)).map((m) => m.text), { timeout: 20_000 }).toEqual(["Retired is archived. Restore it in HeyGofer to give it work."]);
+		await postTelegramUpdate(front, 5170, "/resume");
+		await expect.poll(async () => (await telegramSent(5170)).map((m) => m.text), { timeout: 20_000 }).toEqual(Array(2).fill("Retired is archived. Restore it in HeyGofer to give it work."));
+		await postTelegramUpdate(front, -5171, "Anyone here?", undefined, { type: "group", from: 99 });
+		await new Promise((resolve) => setTimeout(resolve, 1_500));
+		expect(await telegramSent(-5171)).toEqual([]);
+		expect((await harness.database.query("SELECT 1 FROM channel_replies WHERE bot_id = $1", [bot.id])).rowCount).toBe(0);
+	}, 60_000);
+
 	it("posts what the bot says between steps to the chat, at most one line every 20 seconds", async () => {
 		const { bot, accountId } = await owner("Stepper");
 		await answering("Stepper", [
@@ -779,6 +794,16 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		expect((await harness.database.query("SELECT count(*)::int AS n FROM bot_mail WHERE account_id = $1 AND sender = 'promo@example.com'", [accountId])).rows[0]).toEqual({ n: 1 });
 		await postMail(front, { from: "kim@example.com", to: `${handle}+writer@bots.knightcode.dev`, raw: rawMail({ subject: "Direct", messageId: "<k3@example.com>", body: "tagged for you" }) });
 		await expect.poll(async () => (await userMessages("Writer")).find((text) => text.includes("tagged for you")), { timeout: 20_000 }).toBeDefined();
+		const writer = (await harness.database.query<{ id: string }>("SELECT id FROM bots WHERE account_id = $1 AND name = 'Writer'", [accountId])).rows[0]!.id;
+		expect((await client.post(`/api/bots/${writer}/archive`, {})).ok).toBe(true);
+		await postMail(front, { from: "kim@example.com", to: address, raw: rawMail({ subject: "Re: Newsletter", messageId: "<k4@example.com>", references: "<k1@example.com>", body: "One more issue please" }) });
+		await expect.poll(async () => (await userMessages("Mailer")).find((text) => text.includes("One more issue please")), { timeout: 20_000 }).toBeDefined();
+		expect((await userMessages("Writer")).find((text) => text.includes("One more issue please"))).toBeUndefined();
+		expect((await client.post(`/api/bots/${bot.id}/archive`, {})).ok).toBe(true);
+		const kept = await postMail(front, { from: "kim@example.com", to: address, raw: rawMail({ subject: "Re: Newsletter", messageId: "<k5@example.com>", references: "<k4@example.com>", body: "Anyone still there?" }) });
+		expect(await kept.json()).toMatchObject({ delivered: true });
+		expect((await harness.database.query("SELECT started FROM bot_mail WHERE account_id = $1 AND text LIKE '%Anyone still there?%'", [accountId])).rowCount).toBe(1);
+		expect((await userMessages("Mailer")).find((text) => text.includes("Anyone still there?"))).toBeUndefined();
 	}, 120_000);
 
 	async function withoutAddress(accountId: string): Promise<void> {
