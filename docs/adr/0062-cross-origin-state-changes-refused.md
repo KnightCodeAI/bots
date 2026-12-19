@@ -23,9 +23,11 @@ that arrive through a proxy or tunnel.
   `state`.
 - The return from a Slack install completes only if the account that asked for it, named in the signed `state`, is the one
   signed in. Otherwise a stranger could send their own install link, and the Slack user who approves it would hand their
-  direct messages to the stranger's account. The code Slack sent is used up even when the install is refused, so the
-  stranger cannot finish with it later; the token it gives is dropped, not revoked, because the workspace's other
-  installs share it.
+  direct messages to the stranger's account.
+- The code Slack sends is exchanged before anything else is checked, signed out or not, whatever the `state`. Slack does
+  not tie a code to a `state`, and the stranger writes the link, so a code left unused on any refusal could be finished
+  with a fresh `state` of the stranger's own. The token of a refused install is dropped, not revoked, because the
+  workspace's other installs share it. The return has no rate limit: refusing an exchange would leave its code usable.
 
 ## Consequences
 

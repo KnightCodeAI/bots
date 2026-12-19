@@ -23,7 +23,7 @@ describe.skipIf(!testServerUrl)("routine events", () => {
 	let harness: ApiHarness;
 	let composio: Awaited<ReturnType<typeof startComposio>>;
 	let slackApi: Server;
-	const slackCodes = new Map<string, { team: string; name: string }>();
+	const slackCodes = new Map<string, { name: string; user: string }>();
 	let front = "";
 	let other = "";
 
@@ -37,7 +37,7 @@ describe.skipIf(!testServerUrl)("routine events", () => {
 				const code = new URLSearchParams(await bodyOf(request)).get("code") ?? "";
 				const install = slackCodes.get(code);
 				if (!install || !slackCodes.delete(code)) return answer({ ok: false, error: "invalid_code" });
-				return answer({ ok: true, access_token: SLACK_TOKEN, team: { id: install.team, name: install.name }, authed_user: { id: "U-ALICE" } });
+				return answer({ ok: true, access_token: SLACK_TOKEN, team: { id: "T-INSTALL", name: install.name }, authed_user: { id: install.user } });
 			}
 			if (request.headers.authorization !== `Bearer ${SLACK_TOKEN}`) return answer({ ok: false, error: "invalid_auth" });
 			if (url.pathname === "/conversations.info" && url.searchParams.get("channel") === "C7") return answer({ ok: true, channel: { name: "deploys" } });
@@ -64,23 +64,34 @@ describe.skipIf(!testServerUrl)("routine events", () => {
 	it("connects Slack only for the account that is signed in when Slack sends the person back", async () => {
 		const mallory = await accountWithBot(front, "Mallory");
 		const alice = await accountWithBot(front, "Alice");
-		const { url } = (await (await mallory.client.post("/api/channels/slack/install", {})).json()) as { url: string };
-		const state = encodeURIComponent(new URL(url).searchParams.get("state")!);
-		const back = `/auth/slack/callback?state=${state}&code=from-alice`;
-		slackCodes.set("from-alice", { team: "T-INSTALL", name: "Acme" }).set("from-mallory", { team: "T-INSTALL", name: `${"a".repeat(199)}\u{1F600}b` });
+		const freshState = async () => {
+			const { url } = (await (await mallory.client.post("/api/channels/slack/install", {})).json()) as { url: string };
+			return encodeURIComponent(new URL(url).searchParams.get("state")!);
+		};
+		const back = (state: string, code: string) => `/auth/slack/callback?state=${state}&code=${code}`;
 		const installed = async () => (await harness.database.query("SELECT account_id, owner_user_id FROM slack_teams WHERE team_id = 'T-INSTALL'")).rows;
-		const tricked = await alice.client.get(back);
-		expect([tricked.status, await tricked.text()]).toEqual([403, expect.stringMatching(/another HeyGofer account/)]);
-		const nobody = await fetch(`${front}${back}`, { redirect: "manual" });
-		expect(nobody.status).toBe(302);
-		expect(new URL(nobody.headers.get("location")!).searchParams.get("next")).toBe(back);
-		expect(await installed()).toEqual([]);
-		const replayed = await mallory.client.get(back);
-		expect(replayed.headers.get("location")).not.toMatch(/slack=installed/);
-		expect(await installed()).toEqual([]);
-		const own = await mallory.client.get(`/auth/slack/callback?state=${state}&code=from-mallory`);
-		expect(own.headers.get("location")).toMatch(/\/settings\/channels\?slack=installed$/);
-		expect(await installed()).toEqual([{ account_id: mallory.accountId, owner_user_id: "U-ALICE" }]);
+		const state = await freshState();
+		const approvals = {
+			"signed-in": async (path: string) => {
+				const tricked = await alice.client.get(path);
+				expect([tricked.status, await tricked.text()]).toEqual([403, expect.stringMatching(/another HeyGofer account/)]);
+			},
+			"signed-out": async (path: string) => {
+				const nobody = await fetch(`${front}${path}`, { redirect: "manual" });
+				expect([nobody.status, await nobody.text()]).toEqual([401, expect.stringMatching(/not signed in/)]);
+			},
+			"broken-state": async (path: string) => expect((await alice.client.get(path.replace("state=", "state=x"))).headers.get("location")).toMatch(/slack=expired$/),
+			"no-state": async (path: string) => expect((await alice.client.get(path.replace(/state=[^&]*/, ""))).headers.get("location")).toMatch(/slack=failed$/),
+		};
+		for (const [code, approve] of Object.entries(approvals)) {
+			slackCodes.set(code, { name: "Acme", user: "U-ALICE" });
+			await approve(back(state, code));
+			expect((await mallory.client.get(back(await freshState(), code))).headers.get("location"), code).toMatch(/slack=failed$/);
+			expect(await installed(), code).toEqual([]);
+		}
+		slackCodes.set("own", { name: `${"a".repeat(199)}\u{1F600}b`, user: "U-MALLORY" });
+		expect((await mallory.client.get(back(state, "own"))).headers.get("location")).toMatch(/\/settings\/channels\?slack=installed$/);
+		expect(await installed()).toEqual([{ account_id: mallory.accountId, owner_user_id: "U-MALLORY" }]);
 		expect((await mallory.client.post("/api/channels/slack/dms", {})).status).toBe(200);
 		const { links } = (await (await mallory.client.get("/api/channels")).json()) as { links: { label: string }[] };
 		expect(links.map((link) => link.label)).toEqual([`Direct messages in ${"a".repeat(199)}\u{1F600}`]);

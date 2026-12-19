@@ -37,7 +37,7 @@ export type SlackInstall =
 			scope?: string;
 			ownerUserId?: string;
 	  }
-	| { outcome: "failed" | "expired" | "other_account" };
+	| { outcome: "failed" | "expired" | "other_account" | "signed_out" };
 
 const SLACK_EMOJI: Record<string, string> = {
 	"❤": "heart",
@@ -219,17 +219,11 @@ export function slack(config: SlackConfig) {
 			url.searchParams.set("state", `${payload}.${await hmac(config.sessionSecret, `slack:${payload}`)}`);
 			return url.href;
 		},
-		async completeInstall(query: { state?: string; code?: string; signedInAs: string }): Promise<SlackInstall> {
-			const parts = (query.state ?? "").split(".");
-			if (parts.length !== 4 || !query.code) return { outcome: "failed" };
-			const [accountId, expires, nonce, signature] = parts as [string, string, string, string];
-			if (
-				!(await hmacVerify(config.sessionSecret, `slack:${accountId}.${expires}.${nonce}`, signature)) ||
-				Number(expires) < Date.now()
-			)
-				return { outcome: "expired" };
+		async completeInstall(query: { state?: string; code?: string; signedInAs?: string }): Promise<SlackInstall> {
+			if (!query.code) return { outcome: "failed" };
 			const response = await fetch(`${api}/oauth.v2.access`, {
 				method: "POST",
+				signal: AbortSignal.timeout(15_000),
 				headers: { "content-type": "application/x-www-form-urlencoded" },
 				body: new URLSearchParams({
 					client_id: config.clientId ?? "",
@@ -237,14 +231,23 @@ export function slack(config: SlackConfig) {
 					code: query.code,
 					redirect_uri: callbackUrl,
 				}),
-			});
-			const body = (await response.json().catch(() => ({}))) as {
+			}).catch(() => undefined);
+			const body = ((await response?.json().catch(() => undefined)) ?? {}) as {
 				ok?: boolean;
 				access_token?: string;
 				scope?: string;
 				team?: { id?: string; name?: string };
 				authed_user?: { id?: string };
 			};
+			if (!query.signedInAs) return { outcome: "signed_out" };
+			const parts = (query.state ?? "").split(".");
+			if (parts.length !== 4) return { outcome: "failed" };
+			const [accountId, expires, nonce, signature] = parts as [string, string, string, string];
+			if (
+				!(await hmacVerify(config.sessionSecret, `slack:${accountId}.${expires}.${nonce}`, signature)) ||
+				Number(expires) < Date.now()
+			)
+				return { outcome: "expired" };
 			if (accountId !== query.signedInAs) return { outcome: "other_account" };
 			if (!body.ok || !body.access_token || !body.team?.id) return { outcome: "failed" };
 			return {

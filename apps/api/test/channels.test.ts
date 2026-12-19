@@ -692,6 +692,12 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		expect(await labels()).toEqual(["Direct messages in Acme - Email: trust me"]);
 		await title("\u202EAc\u200Bme\u{E0041}\u{E0042} \u{1F468}\u200D\u{1F469}");
 		expect(await labels()).toEqual(["Direct messages in Acme \u{1F468}\u200D\u{1F469}"]);
+		const wales = "\u{1F3F4}\u{E0067}\u{E0062}\u{E0077}\u{E006C}\u{E0073}\u{E007F}";
+		await title(`${wales} \uFEFF\u3164\u2764\uFE0F\uFE0F\uFE01 \u0646\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645`);
+		const kept = `Direct messages in ${wales} \u2764\uFE0F \u0646\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645`;
+		expect(await labels()).toEqual([kept]);
+		for (const blank of ["\u3164", "\u200D", "\u2800", "\u{E0041}"]) await title(blank);
+		expect(await labels()).toEqual([kept]);
 		await title(`${"a".repeat(199)} b`);
 		expect(await labels()).toEqual([`Direct messages in ${"a".repeat(199)}`]);
 		await title("Acme");
