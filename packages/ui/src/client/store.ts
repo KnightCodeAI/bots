@@ -14,7 +14,7 @@ import {
 	useSyncExternalStore,
 } from "react";
 import { type BotCursor, cursorKey, type ScreenStep, screenStepKey, stepCursor, stepScreen } from "./cursor.ts";
-import { ThreadSocket, type ThreadTarget, type Unsent } from "./socket.ts";
+import { ThreadSocket, type ThreadTarget } from "./socket.ts";
 
 type Entry = { data?: unknown; error?: Error; pending?: Promise<void>; loader?: () => Promise<unknown> };
 
@@ -309,13 +309,13 @@ export function useSocketErrors(listener: (code: string, message: string) => voi
 	useEffect(() => store.socket.onError((code, message) => latest.current(code, message)), [store]);
 }
 
-export function useSignedOut(listener: (unsent: Unsent) => void): void {
+export function useSignedOut(listener: () => void): void {
 	const store = useStore();
 	const latest = useRef(listener);
 	useLayoutEffect(() => {
 		latest.current = listener;
 	});
-	useEffect(() => store.socket.onSignedOut((unsent) => latest.current(unsent)), [store]);
+	useEffect(() => store.socket.onSignedOut(() => latest.current()), [store]);
 }
 
 export interface BotsClient {

@@ -1,20 +1,17 @@
 import { ApiError } from "@heygofer/protocol";
 import { useRef } from "react";
-import type { Unsent } from "../client/socket.ts";
-import { useSignedOut } from "../client/store.ts";
+import { useSignedOut, useStore } from "../client/store.ts";
 import { pageWindow, useEventListener } from "../framework/hooks.ts";
 import { type ToastMessage, useToast } from "../primitives/Toast.tsx";
 
 const REPEAT_MS = 5_000;
 
-const SIGNED_OUT = {
-	message:
-		"What you sent may not have arrived. Copy it before you sign in, and send it again if the chat does not have it.",
-	stop: "Your Stop did not go through. Press it again once you have signed in.",
-	nothing: "Sign in again to go on.",
-};
+const MESSAGE_WAITS =
+	"What you sent may not have arrived. Copy it before you sign in, and send it again if the chat does not have it.";
+const STOP_LOST = "Your Stop did not go through. Press it again once you have signed in.";
 
 export function useUnhandledRefusals(): void {
+	const { socket } = useStore();
 	const toast = useToast();
 	const last = useRef({ text: "", at: 0 });
 	const say = (message: ToastMessage) => {
@@ -24,13 +21,16 @@ export function useUnhandledRefusals(): void {
 		last.current = { text, at: now };
 		toast(message);
 	};
-	const saySignedOut = (unsent?: Unsent) =>
+	const saySignedOut = () => {
+		const { message, stop } = socket.unsent;
+		const detail = [message && MESSAGE_WAITS, stop && STOP_LOST].filter(Boolean).join(" ");
 		say({
 			text: "You are signed out",
-			detail: SIGNED_OUT[unsent ?? "nothing"],
+			detail: detail || "Sign in again to go on.",
 			tone: "warning",
 			action: { label: "Sign in", onAction: () => location.reload() },
 		});
+	};
 	useSignedOut(saySignedOut);
 	useEventListener<PromiseRejectionEvent>(pageWindow, "unhandledrejection", ({ reason }) => {
 		if (!(reason instanceof ApiError)) return;

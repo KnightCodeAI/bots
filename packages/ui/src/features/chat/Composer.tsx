@@ -37,7 +37,7 @@ export interface Draft {
 export interface ComposerProps {
 	placeholder: string;
 	running: boolean;
-	onSend: (text: string, draft: Draft) => void;
+	onSend: (text: string, draft: Draft) => Promise<void>;
 	onStop: () => void;
 	mentions: Suggestion[];
 	skills: Suggestion[];
@@ -191,7 +191,13 @@ export function Composer({
 	const send = () => {
 		const trimmed = text.trim();
 		if ((!trimmed && files.length === 0) || blocked || listening) return;
-		onSend(trimmed, { files, replyTo, quote });
+		void onSend(trimmed, { files, replyTo, quote }).catch((error: unknown) => {
+			setText((current) => [trimmed, current].filter((part) => part.trim()).join("\n"));
+			setFiles((current) => [...files, ...current]);
+			setReplyTo((current) => current ?? replyTo);
+			setQuote((current) => current ?? quote);
+			throw error;
+		});
 		setText("");
 		setFiles([]);
 		setReplyTo(undefined);

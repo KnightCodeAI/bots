@@ -56,6 +56,18 @@ test.describe("a call the server refuses", () => {
 		await expect(page.getByRole("main").getByText("Please check the last pull request")).toBeVisible();
 	});
 
+	test("puts a message back in the box when its file does not upload", async ({ page }) => {
+		await page.goto("/bots/reviewer?refuse=uploadFile");
+		const box = page.getByRole("textbox", { name: /Message/ });
+		await box.fill("Read this");
+		await page.locator("input[type=file]").first().setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("notes") });
+		await expect(page.locator(".kb-composer").getByText("notes.txt")).toBeVisible();
+		await page.keyboard.press("Enter");
+		await expect(page.locator("[data-sileo-toast]")).toContainText("Refused for this test.");
+		await expect(box).toHaveValue("Read this");
+		await expect(page.locator(".kb-composer").getByText("notes.txt")).toBeVisible();
+	});
+
 	test("takes someone who is signed out to the page that signs them in", async ({ page }) => {
 		await page.goto("/bots/reviewer?refuse=issueTicket:401");
 		const loaded = page.waitForEvent("load");
