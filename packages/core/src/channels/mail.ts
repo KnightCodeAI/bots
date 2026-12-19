@@ -1,4 +1,4 @@
-import type { Database, MailSender, Sql } from "@heygofer/ports";
+import type { Database, MailSender, OutgoingMail, Sql } from "@heygofer/ports";
 import { SettingsStore } from "../bots/settings.ts";
 import { accountAddress, namedAddress, taggedAddress } from "./mail-addresses.ts";
 import { hmacHex, sameSignature } from "../auth/util.ts";
@@ -15,6 +15,16 @@ export interface MailConfig {
 	database: Database;
 	sender: MailSender | undefined;
 	domain: string;
+}
+
+export class MailNotSent extends Error {
+	readonly waitMs: number | undefined;
+
+	constructor(message: string, options: ErrorOptions & { waitMs?: number } = {}) {
+		super(message, options);
+		this.name = "MailNotSent";
+		this.waitMs = options.waitMs;
+	}
 }
 
 function entity(raw: string): { headers: Map<string, string>; body: string } {
@@ -271,7 +281,7 @@ export async function sendMail(
 	const admitted = await config.database.account(input.accountId, (sql) => admitSend(sql, input.accountId, input.to));
 	if (!admitted.ok) return { ok: false, error: admitted.error, retryable: false };
 	const id = messageId(config.domain);
-	const sent = await config.sender.send({
+	const mail: OutgoingMail = {
 		to: input.to,
 		from: input.from,
 		subject: input.subject,
@@ -291,8 +301,19 @@ export async function sendMail(
 					],
 				}
 			: {}),
-	});
-	return { ok: true, messageId: (sent && sent.messageId) || id };
+	};
+	try {
+		const sent = await config.sender.send(mail);
+		return { ok: true, messageId: (sent && sent.messageId) || id };
+	} catch (error) {
+		if (!(error instanceof MailNotSent)) throw error;
+		return {
+			ok: false,
+			error: error.message,
+			retryable: error.waitMs !== undefined,
+			...(error.waitMs !== undefined ? { waitMs: error.waitMs } : {}),
+		};
+	}
 }
 
 export async function botSender(
