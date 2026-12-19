@@ -1,3 +1,5 @@
+export { safeNext } from "@heygofer/protocol";
+
 const encoder = new TextEncoder();
 
 export function base64url(bytes: Uint8Array): string {
@@ -60,18 +62,6 @@ export function readCookie(request: Request, name: string): string | undefined {
 
 export function cookie(name: string, value: string, options: { path?: string; maxAgeSeconds: number }): string {
 	return `${name}=${value}; Path=${options.path ?? "/"}; Max-Age=${options.maxAgeSeconds}; HttpOnly; Secure; SameSite=Lax`;
-}
-
-export function safeNext(next: string | null | undefined): string {
-	if (!next || !next.startsWith("/")) return "/";
-	const base = "https://bots.invalid";
-	let url: URL;
-	try {
-		url = new URL(next, base);
-	} catch {
-		return "/";
-	}
-	return url.origin === base && !url.pathname.startsWith("//") ? `${url.pathname}${url.search}${url.hash}` : "/";
 }
 
 export function sameSignature(a: string, b: string): boolean {
