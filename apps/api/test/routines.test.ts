@@ -1,6 +1,7 @@
 import type { ActionRecord, WriteAdapter } from "@heygofer/core/actions";
-import { fireDue, type BotRoutinesConfig } from "@heygofer/adapters";
-import { setMeta } from "@heygofer/core/bots";
+import { dispatchEvent, fireDue, type BotRoutinesConfig } from "@heygofer/adapters";
+import { applyBilling } from "@heygofer/core/billing";
+import { setBotFlags, setMeta } from "@heygofer/core/bots";
 import { NotesStore } from "@heygofer/core/memory";
 import { myRoutinesTool, routineInput, setRoutineClock, settleRunItems } from "@heygofer/core/routines";
 import { hostEntries } from "@heygofer/core/threads";
@@ -392,6 +393,66 @@ describe.skipIf(!testServerUrl)("routines", () => {
 		await fireDue(routines, accountId, bot.id);
 		expect(await runsOf(client, routine.id)).toHaveLength(2);
 		expect(await notes()).toHaveLength(1);
+	}, 60_000);
+
+	it("moves a lapsed account's routines to their next time, says once that they are off, and runs them again after it pays", async () => {
+		let now = Date.UTC(2026, 0, 5, 10, 30);
+		setRoutineClock(() => now);
+		const { client, bot, accountId } = await owner("Lapsed");
+		const routine = await create(client, bot.id, { name: "Hourly", prompt: "Check the queue.", triggers: [{ kind: "schedule", cron: "0 * * * *", timeZone: "UTC" }], grant: noGrant });
+		const billed = (status: "active" | "lapsed", at: number) => scopedDatabase(pool).account(accountId, (sql) => applyBilling(sql, accountId, [{ type: "plan", status, at }]));
+		const next = async () => ((await (await client.get(`/api/routines/${routine.id}`)).json()) as Routine).nextRunAt;
+		const notes = async () => (await harness.database.query<{ entry: { text: string } }>("SELECT entry FROM host_entries WHERE bot_id = $1 AND id LIKE 'plan-lapsed-%'", [bot.id])).rows.map((row) => row.entry.text);
+		await billed("lapsed", 10);
+		now += 60 * 60_000;
+		await fireDue(routines, accountId, bot.id);
+		expect(await next()).toBe(Date.UTC(2026, 0, 5, 12, 0));
+		await billed("lapsed", 20);
+		now += 60 * 60_000;
+		await fireDue(routines, accountId, bot.id);
+		expect(await next()).toBe(Date.UTC(2026, 0, 5, 13, 0));
+		expect(await runsOf(client, routine.id)).toHaveLength(0);
+		expect(await notes()).toEqual([expect.stringMatching(/^Routine "Hourly" did not run: your plan has lapsed/)]);
+		await billed("active", 30);
+		now += 60 * 60_000;
+		await fireDue(routines, accountId, bot.id);
+		expect(await runsOf(client, routine.id)).toHaveLength(1);
+		await billed("lapsed", 40);
+		now += 60 * 60_000;
+		await fireDue(routines, accountId, bot.id);
+		expect(await notes()).toHaveLength(2);
+	}, 60_000);
+
+	it("says why a Test run or a webhook ran nothing, and never shows an older run as the test", async () => {
+		const { client, bot, accountId } = await owner("Resting");
+		const routine = await create(client, bot.id, { name: "Orders", prompt: "Look at the order.", triggers: [{ kind: "webhook" }], grant: noGrant });
+		const { url } = (await (await client.post(`/api/routines/${routine.id}/webhook`, {})).json()) as { url: string };
+		expect((await client.post(`/api/routines/${routine.id}/test`, {})).status).toBe(200);
+		await scopedDatabase(pool).account(accountId, (sql) => setBotFlags(sql, accountId, bot.id, { paused: true }));
+		const tested = await client.post(`/api/routines/${routine.id}/test`, {});
+		expect([tested.status, await tested.json()]).toEqual([409, { error: "not_run", message: '"Orders" did not run: its bot is paused.' }]);
+		expect(await (await client.post(`/api/routines/${routine.id}/webhook/test`, {})).json()).toEqual({ fired: 0, ignored: "Not run: its bot is paused." });
+		const posted = await fetch(url.replace(/^https?:\/\/[^/]+/, other), { method: "POST", body: "{}" });
+		expect(await posted.json()).toEqual({ ok: true, fired: 0, ignored: "Not run: its bot is paused." });
+		expect(await runsOf(client, routine.id)).toHaveLength(1);
+	}, 60_000);
+
+	it("gives an event to every account's routines although one account's fails", async () => {
+		const made = await Promise.all(["Breaks", "Works"].map((name) => owner(name)));
+		for (const { accountId } of made)
+			await harness.database.query("INSERT INTO slack_teams (team_id, account_id, owner_user_id) VALUES ('TSHARED', $1, 'U1')", [accountId]);
+		const watching = await Promise.all(made.map(({ client, bot }) => create(client, bot.id, { name: "Watch", prompt: "Watch.", triggers: [{ kind: "slack", match: "any" }], grant: noGrant })));
+		const event = { kind: "slack" as const, routeKey: "TSHARED", title: "Slack message", text: "hello", fields: { type: "message", channel: "C1", user: "U2", text: "hello" } };
+		for (const broken of made) {
+			const before = await Promise.all(made.map(({ client }, i) => runsOf(client, watching[i]!.id).then((runs) => runs.length)));
+			const perAccount = async (accountId: string) => {
+				if (accountId === broken.accountId) throw new Error("no such token");
+				return {};
+			};
+			expect(await dispatchEvent(routines, event, perAccount)).toMatchObject({ fired: 1 });
+			const after = await Promise.all(made.map(({ client }, i) => runsOf(client, watching[i]!.id).then((runs) => runs.length)));
+			expect(after.map((count, i) => count - before[i]!)).toEqual(made.map((one) => (one === broken ? 0 : 1)));
+		}
 	}, 60_000);
 
 	it("lays out the account's scheduled runs for the calendar, across its bots, within six weeks at most", async () => {
