@@ -3,10 +3,13 @@ import { Trash2, X } from "../../primitives/icons/index.ts";
 import { useState } from "react";
 import { ModelPicker, modelKey, useModels } from "../../shared/models/ModelPicker.tsx";
 import { formatTime } from "../../framework/time.ts";
+import { useTakenParam } from "../../framework/routes.ts";
 import { Button } from "../../primitives/Button.tsx";
 import { CopyButton } from "../../primitives/CopyButton.tsx";
+import { Alert } from "../../primitives/Feedback.tsx";
 import { Input } from "../../primitives/Input.tsx";
 import { Select } from "../../primitives/Select.tsx";
+import { useToast } from "../../primitives/Toast.tsx";
 import { useBots, useResource, useStore } from "../../client/store.ts";
 import { ChatApps } from "./ChatApps.tsx";
 import { NotLoaded, SettingsCard, SettingsRow, SettingsSection } from "../../primitives/settings-parts.tsx";
@@ -21,18 +24,51 @@ const CHANNEL_NAMES: Record<ChannelLink["channel"], string> = {
 	imessage: "iMessage",
 };
 
+const SLACK_NOT_CONNECTED = new Map([
+	["failed", "Slack did not finish the install."],
+	["cancelled", "You cancelled on Slack's page."],
+	["expired", "The install link had expired or was not valid."],
+	["signed_out", "You were signed out of HeyGofer in this browser when Slack sent you back."],
+	[
+		"other_account",
+		"This install was started in another HeyGofer account. If it was meant for that one, sign in to it and start there.",
+	],
+]);
+
+const NO_CODE = "No code could be made";
+
 export function Channels() {
 	const store = useStore();
+	const toast = useToast();
 	const { data, error, reload } = useResource("channels", (api) => api.getChannels({}));
+	const slackReturn = useTakenParam("slack", data !== undefined);
+	const [startedAgain, setStartedAgain] = useState(false);
 	const { data: bots } = useBots();
 	const active = (bots?.bots ?? []).filter((b) => !b.archived);
 	const [code, setCode] = useState<{ code: string; expiresAt: number }>();
 	const [slackCode, setSlackCode] = useState<{ code: string; expiresAt: number }>();
 	const refresh = () => store.reload("channels");
 	const name = (botId: string) => (bots?.bots ?? []).find((b) => b.id === botId)?.name ?? botId;
+	const orSay = (text: string, work: () => Promise<unknown>) =>
+		void work().catch((cause: unknown) =>
+			toast({ text, detail: cause instanceof Error ? cause.message : undefined, tone: "error" }),
+		);
 	if (!data) return <NotLoaded error={error} onRetry={reload} />;
+	const slackButton = data.slackInstalled ? "Reinstall" : "Add to Slack";
+	const notConnected = SLACK_NOT_CONNECTED.get(slackReturn ?? "");
 	return (
 		<>
+			{notConnected && !startedAgain && !data.slackOff && (
+				<Alert tone={slackReturn === "cancelled" ? "neutral" : "danger"} title="Slack was not connected">
+					{notConnected} Choose {slackButton} below to{" "}
+					{slackReturn === "other_account" ? "connect this account" : "start again"}.
+				</Alert>
+			)}
+			{slackReturn === "installed" && data.slackInstalled && (
+				<Alert tone="accent" title="Slack is connected">
+					Choose Link DMs below to message your bots there.
+				</Alert>
+			)}
 			<SettingsSection
 				title="How messages find a bot"
 				hint='Each app is linked once, and all your bots answer through it. Name a bot to reach it ("Ada, ..." or "@Ada"); otherwise each message goes to the bot it is for. Pin a conversation below to keep it with one bot.'
@@ -69,7 +105,11 @@ export function Channels() {
 						<SettingsRow
 							title="Link a chat"
 							control={
-								<Button variant="subtle" size="sm" onClick={() => void store.api.createTelegramCode({}).then(setCode)}>
+								<Button
+									variant="subtle"
+									size="sm"
+									onClick={() => orSay(NO_CODE, () => store.api.createTelegramCode({}).then(setCode))}
+								>
 									Get code
 								</Button>
 							}
@@ -89,24 +129,40 @@ export function Channels() {
 				<SettingsSection title="Slack">
 					<SettingsCard>
 						<SettingsRow
-							title={data.slackInstalled ? "Installed in your workspace" : "Not installed"}
-							hint={data.slackInstalled ? "Reinstall once to have each bot answer under its own name." : undefined}
+							title={data.slackInstalled ? "Installed" : "Not installed"}
+							hint={
+								data.slackInstalled
+									? "Reinstall to add another workspace, or once to have each bot answer under its own name."
+									: undefined
+							}
 							control={
 								<Button
 									variant="subtle"
 									size="sm"
-									onClick={() => void store.api.slackInstall({}).then((r) => window.open(r.url, "_blank", "noopener"))}
+									onClick={() =>
+										orSay("Slack could not be opened", async () => {
+											const { url } = await store.api.slackInstall({});
+											window.open(url, "_blank", "noopener");
+											setStartedAgain(true);
+										})
+									}
 								>
-									{data.slackInstalled ? "Reinstall" : "Add to Slack"}
+									{slackButton}
 								</Button>
 							}
 						/>
 						{data.slackInstalled && (
 							<SettingsRow
 								title="Your direct messages"
-								hint="Your DMs with the app reach your bots."
+								hint="Your DMs with the app reach your bots, in every workspace installed so far."
 								control={
-									<Button variant="subtle" size="sm" onClick={() => void store.api.linkSlackDms({}).then(refresh)}>
+									<Button
+										variant="subtle"
+										size="sm"
+										onClick={() =>
+											orSay("Your direct messages were not linked", () => store.api.linkSlackDms({}).then(refresh))
+										}
+									>
 										Link DMs
 									</Button>
 								}
@@ -120,7 +176,7 @@ export function Channels() {
 									<Button
 										variant="subtle"
 										size="sm"
-										onClick={() => void store.api.createSlackChannelCode({}).then(setSlackCode)}
+										onClick={() => orSay(NO_CODE, () => store.api.createSlackChannelCode({}).then(setSlackCode))}
 									>
 										Get code
 									</Button>

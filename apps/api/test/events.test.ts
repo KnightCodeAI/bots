@@ -34,7 +34,7 @@ describe.skipIf(!testServerUrl)("routine events", () => {
 			const url = new URL(request.url ?? "/", "http://slack");
 			const answer = (body: unknown) => response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(body));
 			if (url.pathname === "/oauth.v2.access") {
-				const code = new URLSearchParams(await bodyOf(request)).get("code") ?? "";
+				const code = new URLSearchParams(await bodyOf(request)).get("code")?.toLowerCase() ?? "";
 				const install = slackCodes.get(code);
 				if (!install || !slackCodes.delete(code)) return answer({ ok: false, error: "invalid_code" });
 				return answer({ ok: true, access_token: SLACK_TOKEN, team: { id: "T-INSTALL", name: install.name }, authed_user: { id: install.user } });
@@ -73,16 +73,18 @@ describe.skipIf(!testServerUrl)("routine events", () => {
 		const state = await freshState();
 		const approvals = {
 			"signed-in": async (path: string) => {
-				const tricked = await alice.client.get(path);
-				expect([tricked.status, await tricked.text()]).toEqual([403, expect.stringMatching(/another HeyGofer account/)]);
+				expect((await alice.client.get(path)).headers.get("location")).toMatch(/\/settings\/channels\?slack=other_account$/);
 			},
 			"signed-out": async (path: string) => {
 				const nobody = await fetch(`${front}${path}`, { redirect: "manual" });
-				expect([nobody.status, await nobody.text()]).toEqual([401, expect.stringMatching(/not signed in/)]);
+				const sent = new URL(nobody.headers.get("location")!);
+				expect([nobody.status, sent.origin, sent.pathname, [...sent.searchParams]]).toEqual([302, harness.origin, "/signin", [["next", "/settings/channels?slack=signed_out"]]]);
 			},
 			"broken-state": async (path: string) => expect((await alice.client.get(path.replace("state=", "state=x"))).headers.get("location")).toMatch(/slack=expired$/),
 			"no-state": async (path: string) => expect((await alice.client.get(path.replace(/state=[^&]*/, ""))).headers.get("location")).toMatch(/slack=failed$/),
 		};
+		const cancelled = await mallory.client.get(`/auth/slack/callback?error=access_denied&state=${state}`);
+		expect(cancelled.headers.get("location")).toMatch(/\/settings\/channels\?slack=cancelled$/);
 		for (const [code, approve] of Object.entries(approvals)) {
 			slackCodes.set(code, { name: "Acme", user: "U-ALICE" });
 			await approve(back(state, code));

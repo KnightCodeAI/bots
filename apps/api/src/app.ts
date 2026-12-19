@@ -334,13 +334,13 @@ function mountAuth(app: Hono, routes: Routes): void {
 		return c.json({ ok: true, next: safeNext(typeof next === "string" ? next : "/") });
 	});
 	app.get("/auth/slack/callback", async (c) => {
+		const settled = (outcome: string) => c.redirect(new URL(`/settings/channels?slack=${outcome}`, routes.appOrigin).href, 302);
+		if (c.req.query("error") === "access_denied" && !c.req.query("code")) return settled("cancelled");
 		const principal = await readSession(routes.database, credentials(c));
 		const outcome = await routes.channels.completeSlackInstall({ state: c.req.query("state") ?? "", code: c.req.query("code") ?? "", ...(principal ? { signedInAs: principal.accountId } : {}) });
 		if (outcome === "signed_out")
-			return c.text("You are not signed in to HeyGofer in this browser, so nothing was connected. Sign in here, then choose Add to Slack (or Reinstall) again in Settings, Chat apps.", 401);
-		if (outcome === "other_account")
-			return c.text("This Slack link was made for another HeyGofer account, so nothing was connected. If it is yours, sign in to that account and choose Add to Slack (or Reinstall) again.", 403);
-		return c.redirect(new URL(`/settings/channels?slack=${outcome}`, routes.appOrigin).href, 302);
+			return c.redirect(new URL(`/signin?next=${encodeURIComponent("/settings/channels?slack=signed_out")}`, routes.appOrigin).href, 302);
+		return settled(outcome);
 	});
 	app.post("/auth/sign-out", async (c) => {
 		await revokeSession(routes.database, cookieOf(c, SESSION_COOKIE));

@@ -86,8 +86,8 @@ desktop apps.
   HeyGofer Telegram bot.
 - Slack: Add to Slack installs the app in your workspace; Link DMs sends your
   direct messages with it to your bots, in every workspace you have installed it
-  in so far. Press it again after adding a workspace. Choose one bot for a
-  workspace in its row.
+  in so far. Reinstall adds another workspace: choose it on Slack's page, then
+  press Link DMs again. Choose one bot for a workspace in its row.
 - Discord, WhatsApp, Microsoft Teams and Google Chat link the same way: in
   Settings, Chat apps, pick a bot, get a code and send it from the chat (a
   direct message, or mention the app with it in a server channel, team or

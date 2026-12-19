@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 export type PaneView = "details" | "library" | "computer" | "settings" | "memory" | "routines" | "routine-new";
 
@@ -200,4 +200,12 @@ export function setViewParam(name: string, value: string | null, options: { repl
 export function useViewParam(name: string): string | null {
 	const href = useSyncExternalStore(subscribe, snapshot, snapshot);
 	return new URL(href, "http://local").searchParams.get(name);
+}
+
+export function useTakenParam(name: string, shown: boolean): string | null {
+	const [taken] = useState(() => viewParam(name));
+	useEffect(() => {
+		if (shown && taken !== null) setViewParam(name, null, { replace: true });
+	}, [name, shown, taken]);
+	return taken;
 }
