@@ -258,6 +258,26 @@ describe.skipIf(!testServerUrl)("groups", () => {
 		expect((await otherBots(messages.database, accountId, asker!.id)).map((bot) => bot.name)).not.toContain("Shelved");
 		const sent = await sendBotMessage(messages, accountId, asker!.id, { toBot: shelved!.id, text: "Still there?", intent: "request" });
 		expect(sent).toMatchObject({ ok: false, reason: expect.stringMatching(/archived/) });
+		const requests = async () => ((await (await fetch(`${models()}/__requests`)).json()) as { requests: { bot?: string }[] }).requests;
+		const group = await groupOf(client, "Pair", [shelved!.id, asker!.id]);
+		const socket = await uiSocket(front, await socketTicket(client));
+		socket.send({ type: "subscribe", groupId: group.id });
+		await expect.poll(() => socket.groupView(group.id), { timeout: 10_000 }).toBeDefined();
+		socket.send({ type: "submit", groupId: group.id, text: "@everyone hello", requestId: `g-${crypto.randomUUID()}` });
+		await expect.poll(async () => (await requests()).some((request) => request.bot === "Asker"), { timeout: 30_000 }).toBe(true);
+		await expect.poll(() => socket.groupView(group.id)?.running, { timeout: 30_000 }).toBe(false);
+		const asked = async () => (await requests()).filter((request) => request.bot === "Asker").length;
+		const before = await asked();
+		socket.send({ type: "submit", groupId: group.id, text: "hello team", requestId: `g-${crypto.randomUUID()}` });
+		await expect.poll(asked, { timeout: 30_000 }).toBeGreaterThan(before);
+		await expect.poll(() => socket.groupView(group.id)?.running, { timeout: 30_000 }).toBe(false);
+		expect((await client.post(`/api/bots/${asker!.id}/archive`, {})).ok).toBe(true);
+		socket.send({ type: "submit", groupId: group.id, text: "anyone left?", requestId: `g-${crypto.randomUUID()}` });
+		await expect
+			.poll(() => socket.groupView(group.id)?.entries.some((entry) => entry.kind === "event" && entry.text.startsWith("Nobody here can answer now")), { timeout: 30_000 })
+			.toBe(true);
+		expect((await requests()).filter((request) => request.bot === "Shelved")).toEqual([]);
+		socket.ws.close();
 	}, 60_000);
 
 	it("holds messages from other bots at a usage cap, and the owner's own only when their caps stop everything", async () => {

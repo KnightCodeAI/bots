@@ -32,7 +32,8 @@ export function namedIn(text: string, members: { id: string; name: string }[]): 
 
 export function addressees(text: string, members: { id: string; name: string }[], lead: string): string[] {
 	const named = namedIn(text, members);
-	return named.length > 0 ? named : [lead];
+	if (named.length > 0) return named;
+	return members.some((member) => member.id === lead) ? [lead] : members.slice(0, 1).map((member) => member.id);
 }
 
 export class GroupTurns {
