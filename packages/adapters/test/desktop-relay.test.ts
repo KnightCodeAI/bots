@@ -204,6 +204,29 @@ describe.skipIf(!testServerUrl)("desktop relay", () => {
 		expect(replayed).toBe(0);
 	}, 30_000);
 
+	it("carries output full of quotes, line breaks and non-Latin text whole", async () => {
+		const account = "acct-output";
+		const holder = await process();
+		const runner = await process();
+		const outputs = [
+			"\u6f22\u5b57".repeat(7_000),
+			JSON.stringify({ a: '"\\\n' }, undefined, 2).repeat(1_500),
+			"\u{1f600}".repeat(5_000),
+		];
+		await withLease(holder.pool, `desktop:${account}`, { ttlMs: 5_000 }, async (lease) => {
+			const stop = holder.relay.hold(account, lease, async function* (request) {
+				if (request.kind === "exec") yield outputs[Number(request.command)]!;
+			});
+			for (const [index, output] of outputs.entries())
+				expect(
+					(await collect(
+						runner.relay.ask(account, { kind: "exec", botId: "b1", session: "s1", command: String(index) }),
+					)) === output,
+				).toBe(true);
+			stop();
+		});
+	}, 30_000);
+
 	it("fails a request at once as offline when it comes just after the desktop's socket closed", async () => {
 		const holder = await process();
 		const runner = await process();

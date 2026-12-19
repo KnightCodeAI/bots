@@ -14,6 +14,8 @@ export type ReplyChunk = { seq: number; data: string } | { seq: number; end: tru
 export const CHUNK_BYTES = 6_000;
 export const LEASE_CHECK_MS = 1_000;
 const TAKE_WITHIN_MS = 60_000;
+const NOTIFIED_MAX = 7_000;
+const notifiedBytes = (text: string) => Buffer.byteLength(JSON.stringify(JSON.stringify(text)));
 
 export interface DesktopRelay {
 	ask(accountId: string, request: DesktopRequest, options?: { timeoutMs?: number }): AsyncIterable<string>;
@@ -110,7 +112,7 @@ export function createDesktopRelay(pool: pg.Pool, fanout: Fanout): DesktopRelay 
 			let taking = inAccount(pool, accountId, (db) =>
 				db.query(
 					`DELETE FROM desktop_requests WHERE account_id = $1 AND CASE WHEN state = 'queued'
-					 THEN created_at < now() - $2 * interval '1 millisecond' ELSE taken_fence IS DISTINCT FROM $3 END`,
+					 THEN created_at < now() - $2 * interval '1 millisecond' ELSE COALESCE(taken_fence, 0) < $3 END`,
 					[accountId, TAKE_WITHIN_MS, lease.fence],
 				),
 			).then(
@@ -141,16 +143,23 @@ export function createDesktopRelay(pool: pg.Pool, fanout: Fanout): DesktopRelay 
 			};
 			const serve = async (id: string, request: DesktopRequest) => {
 				let seq = 0;
-				const send = (chunk: Omit<ReplyChunk, "seq">) =>
-					publish(pool, { topic: topics.desktopReply(id), detail: JSON.stringify({ seq: seq++, ...chunk }) });
+				const send = async (chunk: Omit<ReplyChunk, "seq">) => {
+					await publish(pool, { topic: topics.desktopReply(id), detail: JSON.stringify({ seq, ...chunk }) });
+					seq++;
+				};
 				try {
 					for await (const piece of answer(request)) {
-						for (let at = 0; at < piece.length; at += CHUNK_BYTES)
-							await send({ data: piece.slice(at, at + CHUNK_BYTES) });
+						for (let at = 0, size = 0; at < piece.length; at += size) {
+							size = CHUNK_BYTES;
+							while (notifiedBytes(piece.slice(at, at + size)) > NOTIFIED_MAX) size = Math.floor(size / 2);
+							await send({ data: piece.slice(at, at + size) });
+						}
 					}
 					await send({ end: true });
 				} catch (error) {
-					await send({ error: error instanceof Error ? error.message : String(error) }).catch(() => undefined);
+					await send({ error: (error instanceof Error ? error.message : String(error)).slice(0, 500) }).catch(
+						() => undefined,
+					);
 				}
 				await forget(accountId, id);
 			};
