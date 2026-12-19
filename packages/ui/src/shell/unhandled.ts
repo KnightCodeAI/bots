@@ -1,10 +1,18 @@
 import { ApiError } from "@heygofer/protocol";
 import { useRef } from "react";
+import type { Unsent } from "../client/socket.ts";
 import { useSignedOut } from "../client/store.ts";
 import { pageWindow, useEventListener } from "../framework/hooks.ts";
 import { type ToastMessage, useToast } from "../primitives/Toast.tsx";
 
 const REPEAT_MS = 5_000;
+
+const SIGNED_OUT = {
+	message:
+		"What you sent may not have arrived. Copy it before you sign in, and send it again if the chat does not have it.",
+	stop: "Your Stop did not go through. Press it again once you have signed in.",
+	nothing: "Sign in again to go on.",
+};
 
 export function useUnhandledRefusals(): void {
 	const toast = useToast();
@@ -16,12 +24,10 @@ export function useUnhandledRefusals(): void {
 		last.current = { text, at: now };
 		toast(message);
 	};
-	const saySignedOut = (unsent = false) =>
+	const saySignedOut = (unsent?: Unsent) =>
 		say({
 			text: "You are signed out",
-			detail: unsent
-				? "Your last message may not have been sent. Look for it once you have signed in."
-				: "Sign in again to go on.",
+			detail: SIGNED_OUT[unsent ?? "nothing"],
 			tone: "warning",
 			action: { label: "Sign in", onAction: () => location.reload() },
 		});

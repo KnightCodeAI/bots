@@ -52,7 +52,8 @@ test.describe("a call the server refuses", () => {
 		await page.locator("[data-sileo-toast][data-exiting=true]").waitFor({ state: "attached", timeout: 20_000 });
 		await page.keyboard.press("Enter");
 		await page.waitForTimeout(1_500);
-		await expect(page.locator("[data-sileo-toast]")).toContainText("may not have been sent");
+		await expect(page.locator("[data-sileo-toast]")).toContainText("Copy it before you sign in");
+		await expect(page.getByRole("main").getByText("Please check the last pull request")).toBeVisible();
 	});
 
 	test("takes someone who is signed out to the page that signs them in", async ({ page }) => {

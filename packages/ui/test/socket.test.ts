@@ -169,12 +169,13 @@ describe("ThreadSocket without a connection", () => {
 		expect([sockets.length, live().length, said.mock.calls.length]).toEqual([1, 0, 1]);
 		socket.submit({ botId: "inbox" }, "hello");
 		await vi.advanceTimersByTimeAsync(60_000);
-		expect([sockets.length, live().length, said.mock.calls]).toEqual([2, 0, [[false], [true]]]);
+		expect([sockets.length, live().length, said.mock.calls]).toEqual([2, 0, [[undefined], ["message"]]]);
 	});
 
 	it.each([
 		["the tab is used again", (socket: ThreadSocket) => socket.resume()],
 		["something is sent", (socket: ThreadSocket) => socket.submit({ botId: "inbox" }, "again")],
+		["Stop is pressed", (socket: ThreadSocket) => socket.stop({ botId: "inbox" })],
 	])("goes on after a new sign-in once %s, with what was not sent", async (_, act) => {
 		let signedIn = false;
 		const { socket, live } = scripted(() =>
@@ -201,8 +202,11 @@ describe("ThreadSocket without a connection", () => {
 		);
 		socket.watch({ botId: "inbox" }, () => undefined);
 		await vi.advanceTimersByTimeAsync(1_000);
+		const said = vi.fn();
+		socket.onSignedOut(said);
 		socket.stop({ botId: "inbox" });
 		await vi.advanceTimersByTimeAsync(1_000);
+		expect(said.mock.calls).toEqual([["stop"]]);
 		signedIn = true;
 		socket.resume();
 		await vi.advanceTimersByTimeAsync(1_000);

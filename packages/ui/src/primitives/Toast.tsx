@@ -75,9 +75,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 	}, saying !== undefined);
 
 	const slot = useRef(0);
+	const left = useRef(new WeakSet<Element>());
 	const present = (message: ToastMessage) => {
 		const tone = message.tone ?? "info";
-		if (host?.querySelector("[data-sileo-toast][data-exiting=true]")) slot.current++;
+		const leaving = [...(host?.querySelectorAll("[data-sileo-toast][data-exiting=true]") ?? [])];
+		if (leaving.some((notice) => !left.current.has(notice))) slot.current++;
+		for (const notice of leaving) left.current.add(notice);
 		if (host) {
 			place(host);
 			// The top layer stacks in the order things were shown: showing the host again puts it over a dialog or sheet

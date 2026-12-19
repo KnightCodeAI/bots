@@ -320,11 +320,13 @@ export function Thread({
 	if (pending && unconfirmed.length === 0) setPending(undefined);
 	useSocketErrors(() => setPending(undefined));
 	const shown: ConversationView | undefined =
-		view && unconfirmed.length
+		unconfirmed.length > 0
 			? {
+					running: false,
+					hasEarlier: false,
 					...view,
 					entries: [
-						...view.entries,
+						...(view?.entries ?? []),
 						...unconfirmed.map((row) => ({
 							kind: "message" as const,
 							id: `pending:${row.id}`,
