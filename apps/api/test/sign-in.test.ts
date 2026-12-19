@@ -130,6 +130,46 @@ describe.skipIf(!testServerUrl)("sign-in", () => {
 		expect((await owner.get("/api/account")).status).toBe(200);
 	});
 
+	it("keeps where the person was going when GitHub's sign-in fails, and says which way it failed", async () => {
+		await harness.database.query("DELETE FROM identities WHERE provider = 'github'");
+		const accounts = async () => Number((await harness.database.query<{ n: string }>("SELECT count(*) AS n FROM accounts")).rows[0]!.n);
+		let broken = "";
+		const oauthFetch: typeof fetch = async (url, init) => {
+			if (broken === "down" && String(url).endsWith("/access_token")) throw new TypeError("fetch failed");
+			if (broken === "emails" && String(url).endsWith("/user/emails")) return new Response("<html>Unicorn!</html>", { status: 502 });
+			return fetch(url, init);
+		};
+		const flaky = (await harness.start({ oauthFetch })).base;
+		const goal = "/auth/desktop?state=abcdefghijklmnopqrstuv";
+		const kept = `&next=${encodeURIComponent(goal)}`;
+		const refused = async (client: ReturnType<typeof browser>, start: Response) => {
+			const state = new URL(start.headers.get("location")!).searchParams.get("state")!;
+			return (await client.get(`/auth/github/callback?error=access_denied&state=${state}`)).headers.get("location");
+		};
+		const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+		try {
+			const before = await accounts();
+			const person = browser(flaky);
+			expect(await refused(person, await person.get(`/auth/github?next=${encodeURIComponent(goal)}`))).toBe(`/signin?error=denied${kept}`);
+			broken = "down";
+			expect(await signInWithGitHub(person, goal)).toBe(`/signin?error=unreachable${kept}`);
+			broken = "emails";
+			expect(await signInWithGitHub(person, goal)).toBe(`/signin?error=unreachable${kept}`);
+			expect(await accounts()).toBe(before);
+
+			const member = browser(flaky);
+			await member.post("/__dev/session", { email: `${crypto.randomUUID()}@example.com` });
+			expect(await json(await member.get("/api/account/sign-in"))).toMatchObject({ linkable: ["github"] });
+			expect(await refused(member, await member.submit("/auth/github/link"))).toBe("/settings/account?link_error=denied&link=github");
+			broken = "down";
+			expect(await linkGitHub(member)).toBe("/settings/account?link_error=unreachable&link=github");
+			broken = "";
+			expect(await linkGitHub(member)).toBe("/settings/account");
+		} finally {
+			logged.mockRestore();
+		}
+	});
+
 	it("links a GitHub sign-in to the signed-in account from settings, whatever its email, and never moves one", async () => {
 		await harness.database.query("DELETE FROM identities WHERE provider = 'github'");
 		const owner = browser(open);
@@ -149,7 +189,7 @@ describe.skipIf(!testServerUrl)("sign-in", () => {
 		await other.post("/__dev/session", { email: `${crypto.randomUUID()}@example.com` });
 		expect(await linkGitHub(other)).toBe("/settings/account?link_error=elsewhere&link=github");
 		expect(await methods(other)).not.toContain("github");
-		expect((await browser(open).submit("/auth/github/link")).headers.get("location")).toBe("/signin");
+		expect((await browser(open).submit("/auth/github/link")).headers.get("location")).toBe("/signin?next=%2Fsettings%2Faccount");
 		const forged = await fetch(`${open}/auth/github/link`, { method: "POST", headers: { origin: "https://evil.example", cookie: owner.cookie() }, redirect: "manual" });
 		expect(forged.status).toBe(403);
 	});
