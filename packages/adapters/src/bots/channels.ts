@@ -335,7 +335,8 @@ export async function deliverReplies(
 				MODEL_FAILURES.has(record.reason) &&
 				row.link.channel !== "email" &&
 				row.link.mode !== "listen" &&
-				!delivered.has(`${row.link.channel}:${row.link.externalChat}:failed`)
+				!delivered.has(`${row.link.channel}:${row.link.externalChat}:failed`) &&
+				(await database.account(accountId, (sql) => stillLinked(sql, row.link)))
 			) {
 				delivered.add(`${row.link.channel}:${row.link.externalChat}:failed`);
 				const name = await database.account(

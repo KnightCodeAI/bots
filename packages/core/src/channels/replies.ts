@@ -189,11 +189,13 @@ export async function chatMessages(
 
 export async function waitingChats(sql: Sql, botId: string): Promise<ChannelLink[]> {
 	const { rows } = await sql.query<{ link: ChannelLink }>(
-		"SELECT link FROM channel_replies WHERE bot_id = $1 ORDER BY created_at",
+		`SELECT r.link FROM channel_replies r WHERE r.bot_id = $1 AND (r.link ->> 'channel' = 'api' OR EXISTS (
+		   SELECT 1 FROM channel_links l WHERE l.channel = r.link ->> 'channel' AND l.external_chat = r.link ->> 'externalChat'
+		     AND l.account_id = r.account_id)) ORDER BY r.created_at`,
 		[botId],
 	);
 	const links = new Map<string, ChannelLink>();
-	for (const { link } of rows) if (link.channel !== "email") links.set(`${link.channel}:${link.externalChat}`, link);
+	for (const { link } of rows) links.set(`${link.channel}:${link.externalChat}`, link);
 	return [...links.values()];
 }
 

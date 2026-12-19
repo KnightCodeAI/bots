@@ -1,6 +1,6 @@
 import type { OutgoingMail } from "@heygofer/ports";
 import { hmacHex } from "@heygofer/core/auth";
-import { emailSender, NEW_RECIPIENTS_PER_DAY, sendMail } from "@heygofer/core/channels";
+import { emailSender, NEW_RECIPIENTS_PER_DAY, sendMail, waitingChats } from "@heygofer/core/channels";
 import { scopedDatabase } from "@heygofer/db";
 import pg from "pg";
 import { withoutRoomNotes } from "@heygofer/core/threads";
@@ -304,6 +304,24 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		socket.ws.close();
 		for (const chat of [5180, 5181]) expect((await telegramSent(chat)).map((m) => m.text)).not.toContain("The secret plan is ready.");
 	}, 90_000);
+
+	it("tells a chat another account took over neither progress nor a waiting card, whatever still waits for it", async () => {
+		const { bot, accountId } = await owner("Formerly");
+		const next = await owner("Latterly");
+		await setLink(accountId, bot.id, "telegram", "5182");
+		await setLink(next.accountId, next.bot.id, "telegram", "5183");
+		for (const chat of ["5182", "5183"])
+			await harness.database.query("INSERT INTO channel_replies (request_id, account_id, bot_id, link, created_at) VALUES ($1, $2, $3, $4, 0)", [
+				`channel:telegram:${chat}:1`,
+				accountId,
+				bot.id,
+				JSON.stringify({ channel: "telegram", externalChat: chat, accountId, botId: bot.id, mode: "direct" }),
+			]);
+		const pool = new pg.Pool({ connectionString: harness.database.runtimeUrl, max: 2 });
+		const chats = await scopedDatabase(pool).account(accountId, (sql) => waitingChats(sql, bot.id));
+		await pool.end();
+		expect(chats.map((chat) => chat.externalChat)).toEqual(["5182"]);
+	}, 60_000);
 
 	it("answers the waiting approval with yes or no from the owner's direct chat, never from a room", async () => {
 		const { client, bot, accountId } = await owner("Replier");
