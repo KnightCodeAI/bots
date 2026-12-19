@@ -26,8 +26,9 @@ async function retried<T>(work: () => Promise<T>): Promise<T> {
 async function bytesOf(blob: Blob, name: string): Promise<Uint8Array> {
 	try {
 		return new Uint8Array(await blob.arrayBuffer());
-	} catch {
-		throw new ApiError(400, "unreadable_file", `${name} could not be read. Attach it again.`);
+	} catch (cause) {
+		const error = new ApiError(400, "unreadable_file", `${name} could not be read. Remove it, then add it again.`);
+		throw Object.assign(error, { cause });
 	}
 }
 

@@ -3,6 +3,7 @@ import { getPrefs } from "../../framework/prefs.ts";
 import { Check, FileText, Paperclip, RecordMark, X } from "../../primitives/icons/index.ts";
 import { type ReactNode, useMemo, useRef, useState } from "react";
 import { Menu, MenuItem } from "../../primitives/Menu.tsx";
+import { useStore } from "../../client/store.ts";
 import { useToast } from "../../primitives/Toast.tsx";
 import { dictationShortcut, useDictation } from "./voice/useDictation.ts";
 import { VoiceStrip } from "./voice/VoiceStrip.tsx";
@@ -91,6 +92,7 @@ export function Composer({
 }: ComposerProps) {
 	const [text, setText] = useState(() => takeDraftFor(shareFor) ?? "");
 	const toast = useToast();
+	const store = useStore();
 	const dictation = useDictation({
 		dictate,
 		onWords: (words) => {
@@ -191,7 +193,9 @@ export function Composer({
 	const send = () => {
 		const trimmed = text.trim();
 		if ((!trimmed && files.length === 0) || blocked || listening) return;
+		store.putDraftBack(undefined);
 		void onSend(trimmed, { files, replyTo, quote }).catch((error: unknown) => {
+			store.putDraftBack(() => field.current !== null);
 			setText((current) => [trimmed, current].filter((part) => part.trim()).join("\n"));
 			setFiles((current) => [...files, ...current]);
 			setReplyTo((current) => current ?? replyTo);
@@ -348,6 +352,7 @@ export function Composer({
 								value={text}
 								onChange={(event) => {
 									setText(event.target.value);
+									if (!event.target.value && files.length === 0) store.putDraftBack(undefined);
 									setCaret(event.target.selectionStart);
 									setDismissed(undefined);
 									onType?.();

@@ -37,7 +37,7 @@ export class ThreadSocket {
 	private ready = false;
 	private attempts = 0;
 	private closed = false;
-	private signedOut = false;
+	signedOut = false;
 	private lostStop = false;
 	private retryTimer: ReturnType<typeof setTimeout> | undefined;
 	private readonly watches = new Map<string, Watch>();

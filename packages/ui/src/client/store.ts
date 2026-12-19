@@ -27,9 +27,18 @@ const FIXED_KEYS = ["link:", "file:", "page-versions:", "instructions:", "bot-to
 export class BotsStore {
 	readonly api: ApiClient;
 	readonly socket: ThreadSocket;
+	private heldDraft: (() => boolean) | undefined;
 	private readonly entries = new Map<string, Entry>();
 	private readonly listeners = new Set<() => void>();
 	private version = 0;
+
+	get draftPutBack(): boolean {
+		return this.heldDraft?.() ?? false;
+	}
+
+	putDraftBack(stillThere: (() => boolean) | undefined): void {
+		this.heldDraft = stillThere;
+	}
 
 	constructor(api: ApiClient, socket: ThreadSocket) {
 		this.api = api;
