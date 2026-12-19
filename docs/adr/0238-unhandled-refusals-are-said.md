@@ -15,10 +15,12 @@ a room rule looked saved and was gone on the next load.
   `ApiError` only. The same reason is not shown again within 5 seconds.
 - A call that never reached the server is an `ApiError` too (`unreachable`), so it has words a person can read.
 - A button that can say something more useful catches the refusal itself, and the listener stays silent.
-- A 401 is said as "You are signed out", with a button that loads the sign-in page. The live connection
-  (`packages/ui/src/client/socket.ts`) stops at a 401. It tries once more when something is sent or the tab is used
-  again, so a tab goes on after a sign-in in another one. Messages and answers wait for that; a Stop or Retry does
-  not, since it could reach a later run, and the notice says when a Stop did not go through.
+- A 401 is said as "You are signed out", with a button that loads the sign-in page. Loading it empties the message
+  boxes, so the notice says so when one holds something. Another refusal while signed out adds its reason to that notice
+  and does not replace it.
+- The live connection (`packages/ui/src/client/socket.ts`) stops at a 401. It tries once more when something is sent or
+  the tab is used again, so a tab goes on after a sign-in in another one. Messages and answers wait for that; a Stop or
+  Retry does not, since it could reach a later run, and the notice says when a Stop did not go through.
 - The desktop app asks for a fresh ticket before it passes a 401 on (`apps/desktop/src/renderer/backend.ts`): a ticket
   it kept too long is refused the same way as an ended session.
 - A call the app makes by itself, not for a click, must catch its refusal; `useResource` and `usePromise` do when the

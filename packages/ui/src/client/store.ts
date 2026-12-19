@@ -14,7 +14,7 @@ import {
 	useSyncExternalStore,
 } from "react";
 import { type BotCursor, cursorKey, type ScreenStep, screenStepKey, stepCursor, stepScreen } from "./cursor.ts";
-import { ThreadSocket, type ThreadTarget, type Unsent } from "./socket.ts";
+import { ThreadSocket, type ThreadTarget } from "./socket.ts";
 
 type Entry = { data?: unknown; error?: Error; pending?: Promise<void>; loader?: () => Promise<unknown> };
 
@@ -27,9 +27,19 @@ const FIXED_KEYS = ["link:", "file:", "page-versions:", "instructions:", "bot-to
 export class BotsStore {
 	readonly api: ApiClient;
 	readonly socket: ThreadSocket;
+	private readonly messageBoxes = new Set<() => boolean>();
 	private readonly entries = new Map<string, Entry>();
 	private readonly listeners = new Set<() => void>();
 	private version = 0;
+
+	get draftInBox(): boolean {
+		return [...this.messageBoxes].some((filled) => filled());
+	}
+
+	addMessageBox(filled: () => boolean): () => void {
+		this.messageBoxes.add(filled);
+		return () => void this.messageBoxes.delete(filled);
+	}
 
 	constructor(api: ApiClient, socket: ThreadSocket) {
 		this.api = api;
@@ -309,13 +319,22 @@ export function useSocketErrors(listener: (code: string, message: string) => voi
 	useEffect(() => store.socket.onError((code, message) => latest.current(code, message)), [store]);
 }
 
-export function useSignedOut(listener: (unsent: Unsent) => void): void {
+export function useMessageBox(filled: boolean): void {
+	const store = useStore();
+	const latest = useRef(filled);
+	useLayoutEffect(() => {
+		latest.current = filled;
+	});
+	useEffect(() => store.addMessageBox(() => latest.current), [store]);
+}
+
+export function useSignedOut(listener: () => void): void {
 	const store = useStore();
 	const latest = useRef(listener);
 	useLayoutEffect(() => {
 		latest.current = listener;
 	});
-	useEffect(() => store.socket.onSignedOut((unsent) => latest.current(unsent)), [store]);
+	useEffect(() => store.socket.onSignedOut(() => latest.current()), [store]);
 }
 
 export interface BotsClient {

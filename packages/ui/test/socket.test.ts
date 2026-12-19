@@ -169,7 +169,11 @@ describe("ThreadSocket without a connection", () => {
 		expect([sockets.length, live().length, said.mock.calls.length]).toEqual([1, 0, 1]);
 		socket.submit({ botId: "inbox" }, "hello");
 		await vi.advanceTimersByTimeAsync(60_000);
-		expect([sockets.length, live().length, said.mock.calls]).toEqual([2, 0, [[undefined], ["message"]]]);
+		expect([sockets.length, live().length, said.mock.calls.length]).toEqual([2, 0, 2]);
+		expect(socket.unsent).toEqual({ message: true, stop: false });
+		socket.stop({ botId: "inbox" });
+		await vi.advanceTimersByTimeAsync(1_000);
+		expect(socket.unsent).toEqual({ message: true, stop: true });
 	});
 
 	it.each([
@@ -206,12 +210,14 @@ describe("ThreadSocket without a connection", () => {
 		socket.onSignedOut(said);
 		socket.stop({ botId: "inbox" });
 		await vi.advanceTimersByTimeAsync(1_000);
-		expect(said.mock.calls).toEqual([["stop"]]);
+		expect(said).toHaveBeenCalledOnce();
+		expect(socket.unsent).toEqual({ message: false, stop: true });
 		signedIn = true;
 		socket.resume();
 		await vi.advanceTimersByTimeAsync(1_000);
 		live()[0]!.say({ type: "ready", accountId: "a1" });
 		expect(live()[0]!.sent.map((frame) => frame.type)).toEqual(["auth", "subscribe"]);
+		expect(socket.unsent).toEqual({ message: false, stop: false });
 	});
 
 	it.each([

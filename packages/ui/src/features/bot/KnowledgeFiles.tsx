@@ -16,8 +16,8 @@ export function KnowledgeFiles({ bot }: { bot: Bot }) {
 		setBusy(true);
 		try {
 			for (const file of Array.from(files)) await uploadPicked(store.api, file, { kind: "knowledge", botId: bot.id });
-			store.reload(key);
 		} finally {
+			store.reload(key);
 			setBusy(false);
 		}
 	};
@@ -50,7 +50,7 @@ export function KnowledgeFiles({ bot }: { bot: Bot }) {
 				type="file"
 				multiple
 				hidden
-				onChange={(event) => void add(event.target.files).then(() => (event.target.value = ""))}
+				onChange={(event) => void add(event.target.files).finally(() => (event.target.value = ""))}
 			/>
 		</div>
 	);

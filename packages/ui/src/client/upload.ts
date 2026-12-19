@@ -1,4 +1,4 @@
-import type { ApiClient, FileKind, FileRef } from "@heygofer/protocol";
+import { type ApiClient, ApiError, type FileKind, type FileRef } from "@heygofer/protocol";
 
 export const ONE_REQUEST_MAX = 4 * 1024 * 1024;
 const TRIES = 3;
@@ -23,6 +23,19 @@ async function retried<T>(work: () => Promise<T>): Promise<T> {
 	}
 }
 
+async function bytesOf(blob: Blob, name: string): Promise<Uint8Array> {
+	try {
+		return new Uint8Array(await blob.arrayBuffer());
+	} catch (cause) {
+		const error = new ApiError(
+			400,
+			"unreadable_file",
+			`${name} could not be read. Remove it if it is still attached, then add it again.`,
+		);
+		throw Object.assign(error, { cause });
+	}
+}
+
 export async function uploadPicked(
 	api: Pick<ApiClient, "uploadFile" | "startUpload" | "uploadPart" | "finishUpload">,
 	file: Blob & { name: string },
@@ -36,7 +49,7 @@ export async function uploadPicked(
 		...(meta.botId ? { botId: meta.botId } : {}),
 	};
 	if (file.size <= ONE_REQUEST_MAX) {
-		const data = bytesToBase64(new Uint8Array(await file.arrayBuffer()));
+		const data = bytesToBase64(await bytesOf(file, file.name));
 		const ref = await retried(() => api.uploadFile({ ...fields, data }));
 		onProgress?.(1);
 		return ref;
@@ -44,7 +57,7 @@ export async function uploadPicked(
 	const upload = await retried(() => api.startUpload({ ...fields, size: file.size }));
 	for (let index = 0; index < upload.parts; index++) {
 		const start = index * upload.partBytes;
-		const part = new Uint8Array(await file.slice(start, start + upload.partBytes).arrayBuffer());
+		const part = await bytesOf(file.slice(start, start + upload.partBytes), file.name);
 		const data = bytesToBase64(part);
 		await retried(() => api.uploadPart({ id: upload.id, index, data }));
 		onProgress?.((index + 1) / upload.parts);

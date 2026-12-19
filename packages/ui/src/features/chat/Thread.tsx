@@ -384,7 +384,7 @@ export function Thread({
 								: (placeholder ?? `Message ${name}`)
 						}
 						running={view?.running ?? false}
-						onSend={(text, draft) => void send(text, draft)}
+						onSend={send}
 						onStop={() => store.socket.stop(target)}
 						blocked={pausedBot !== undefined}
 						model={composerModel}

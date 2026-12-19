@@ -3,6 +3,7 @@ import { getPrefs } from "../../framework/prefs.ts";
 import { Check, FileText, Paperclip, RecordMark, X } from "../../primitives/icons/index.ts";
 import { type ReactNode, useMemo, useRef, useState } from "react";
 import { Menu, MenuItem } from "../../primitives/Menu.tsx";
+import { useMessageBox } from "../../client/store.ts";
 import { useToast } from "../../primitives/Toast.tsx";
 import { dictationShortcut, useDictation } from "./voice/useDictation.ts";
 import { VoiceStrip } from "./voice/VoiceStrip.tsx";
@@ -37,7 +38,7 @@ export interface Draft {
 export interface ComposerProps {
 	placeholder: string;
 	running: boolean;
-	onSend: (text: string, draft: Draft) => void;
+	onSend: (text: string, draft: Draft) => Promise<void>;
 	onStop: () => void;
 	mentions: Suggestion[];
 	skills: Suggestion[];
@@ -178,6 +179,7 @@ export function Composer({
 		field.current?.setSelectionRange(position, position);
 	};
 	const filled = text.trim() !== "" || files.length > 0;
+	useMessageBox(filled);
 	const stacked = useStackedField(field, text) || files.length > 0;
 	const multiline = stacked || Boolean(replyTo) || Boolean(quote);
 	useSlideOnChange(() => field.current, stacked);
@@ -191,7 +193,15 @@ export function Composer({
 	const send = () => {
 		const trimmed = text.trim();
 		if ((!trimmed && files.length === 0) || blocked || listening) return;
-		onSend(trimmed, { files, replyTo, quote });
+		void onSend(trimmed, { files, replyTo, quote }).catch((error: unknown) => {
+			flushSync(() => {
+				setText((current) => [trimmed, current].filter((part) => part.trim()).join("\n"));
+				setFiles((current) => [...files, ...current]);
+				setReplyTo((current) => current ?? replyTo);
+				setQuote((current) => current ?? quote);
+			});
+			throw error;
+		});
 		setText("");
 		setFiles([]);
 		setReplyTo(undefined);

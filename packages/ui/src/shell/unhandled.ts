@@ -1,20 +1,19 @@
 import { ApiError } from "@heygofer/protocol";
 import { useRef } from "react";
-import type { Unsent } from "../client/socket.ts";
-import { useSignedOut } from "../client/store.ts";
+import { useSignedOut, useStore } from "../client/store.ts";
 import { pageWindow, useEventListener } from "../framework/hooks.ts";
 import { type ToastMessage, useToast } from "../primitives/Toast.tsx";
 
 const REPEAT_MS = 5_000;
+const SIGNED_OUT_MS = 20_000;
 
-const SIGNED_OUT = {
-	message:
-		"What you sent may not have arrived. Copy it before you sign in, and send it again if the chat does not have it.",
-	stop: "Your Stop did not go through. Press it again once you have signed in.",
-	nothing: "Sign in again to go on.",
-};
+const MESSAGE_WAITS =
+	"What you sent may not have arrived. Copy it before you sign in, and send it again if the chat does not have it.";
+const IN_BOX = "Signing in empties the message box. Copy what is in it first.";
+const STOP_LOST = "Your Stop did not go through. Press it again once you have signed in.";
 
 export function useUnhandledRefusals(): void {
+	const store = useStore();
 	const toast = useToast();
 	const last = useRef({ text: "", at: 0 });
 	const say = (message: ToastMessage) => {
@@ -24,17 +23,27 @@ export function useUnhandledRefusals(): void {
 		last.current = { text, at: now };
 		toast(message);
 	};
-	const saySignedOut = (unsent?: Unsent) =>
+	const refusedAt = useRef(-SIGNED_OUT_MS);
+	const saySignedOut = (reason?: string) => {
+		const { message, stop } = store.socket.unsent;
+		const detail = [reason, message && MESSAGE_WAITS, store.draftInBox && IN_BOX, stop && STOP_LOST]
+			.filter(Boolean)
+			.join(" ");
 		say({
 			text: "You are signed out",
-			detail: SIGNED_OUT[unsent ?? "nothing"],
+			detail: detail || "Sign in again to go on.",
 			tone: "warning",
 			action: { label: "Sign in", onAction: () => location.reload() },
 		});
-	useSignedOut(saySignedOut);
+	};
+	useSignedOut(() => saySignedOut());
 	useEventListener<PromiseRejectionEvent>(pageWindow, "unhandledrejection", ({ reason }) => {
 		if (!(reason instanceof ApiError)) return;
-		if (reason.status === 401) saySignedOut();
+		if (reason.status === 401) {
+			refusedAt.current = performance.now();
+			saySignedOut();
+		} else if (store.socket.signedOut || performance.now() - refusedAt.current < SIGNED_OUT_MS)
+			saySignedOut(reason.message);
 		else say({ text: "That did not work", detail: reason.message, tone: "error" });
 	});
 }

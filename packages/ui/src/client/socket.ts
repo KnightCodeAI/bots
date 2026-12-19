@@ -11,8 +11,6 @@ import {
 import { applyImmutable } from "@knightcode/chord/delta";
 import { getPrefs } from "../framework/prefs.ts";
 
-export type Unsent = "message" | "stop" | undefined;
-
 export type ThreadTarget = { botId: string } | { groupId: string };
 
 type Watch = {
@@ -39,13 +37,14 @@ export class ThreadSocket {
 	private ready = false;
 	private attempts = 0;
 	private closed = false;
-	private signedOut = false;
+	private ended = false;
+	private lostStop = false;
 	private retryTimer: ReturnType<typeof setTimeout> | undefined;
 	private readonly watches = new Map<string, Watch>();
 	private readonly eventListeners = new Set<(event: ServerEvent) => void>();
 	private readonly readyListeners = new Set<(resumed: boolean) => void>();
 	private readonly downListeners = new Set<() => void>();
-	private readonly signedOutListeners = new Set<(unsent: Unsent) => void>();
+	private readonly signedOutListeners = new Set<() => void>();
 	private wasReady = false;
 	private readonly errorListeners = new Set<(code: string, message: string) => void>();
 	private readonly queue: ClientFrame[] = [];
@@ -87,7 +86,15 @@ export class ThreadSocket {
 		return () => this.downListeners.delete(listener);
 	}
 
-	onSignedOut(listener: (unsent: Unsent) => void): () => void {
+	get signedOut(): boolean {
+		return this.ended;
+	}
+
+	get unsent(): { message: boolean; stop: boolean } {
+		return { message: this.unacked.size > 0, stop: this.lostStop };
+	}
+
+	onSignedOut(listener: () => void): () => void {
 		this.signedOutListeners.add(listener);
 		return () => this.signedOutListeners.delete(listener);
 	}
@@ -133,7 +140,7 @@ export class ThreadSocket {
 
 	close(): void {
 		this.closed = true;
-		this.signedOut = false;
+		this.ended = false;
 		clearTimeout(this.retryTimer);
 		this.retryTimer = undefined;
 		const socket = this.socket;
@@ -145,12 +152,12 @@ export class ThreadSocket {
 	reopen(): void {
 		if (!this.closed) return;
 		this.closed = false;
-		this.signedOut = false;
+		this.ended = false;
 		if (this.watches.size > 0 || this.queue.length > 0) void this.open();
 	}
 
 	resume(): void {
-		if (this.signedOut) this.reopen();
+		if (this.ended) this.reopen();
 	}
 
 	private send(frame: ClientFrame): void {
@@ -216,11 +223,11 @@ export class ThreadSocket {
 
 	private endSession(): void {
 		this.close();
-		this.signedOut = true;
+		this.ended = true;
 		const dropped = this.queue.splice(0);
 		this.queue.push(...dropped.filter(isAcked));
-		const stop = dropped.some((frame) => frame.type === "stop") ? "stop" : undefined;
-		for (const listener of this.signedOutListeners) listener(this.unacked.size > 0 ? "message" : stop);
+		this.lostStop ||= dropped.some((frame) => frame.type === "stop");
+		for (const listener of this.signedOutListeners) listener();
 	}
 
 	private reconnect(socket: WebSocketLike): void {
@@ -245,6 +252,7 @@ export class ThreadSocket {
 		if (frame.type === "ready") {
 			this.ready = true;
 			this.attempts = 0;
+			this.lostStop = false;
 			this.flush();
 			const resumed = this.wasReady;
 			this.wasReady = true;
