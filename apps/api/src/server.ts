@@ -49,7 +49,7 @@ import { jobKeys } from "@heygofer/ports";
 import { framesSince, publish, scopedDatabase, topics } from "@heygofer/db";
 import { createApp } from "./app.ts";
 import { answerOpenQuestions, holdDiscordGateway } from "@heygofer/adapters";
-import { type ChatAppRouting, type RouteJudge, setChannelTitle } from "@heygofer/core/channels";
+import { type ChatAppRouting, type RouteJudge, setChannelTitle, spendSlackCode } from "@heygofer/core/channels";
 import { modelHelper } from "@heygofer/core/memory";
 import { botFrame, botModelChanged, type BotWork, channelFiles } from "./bot-frames.ts";
 import { askDuringCall } from "./live-ask.ts";
@@ -385,6 +385,7 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 					imessage: channels.imessage,
 				},
 				completeSlackInstall: async (query) => {
+					if (!(await database.system("slack: use up an install code", (sql) => spendSlackCode(sql, query.code ?? "")))) return "failed";
 					const install = await channels.slack.completeInstall(query);
 					if (install.outcome !== "installed") return install.outcome;
 					await database.account(install.accountId, async (sql) => {

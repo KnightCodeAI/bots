@@ -337,9 +337,9 @@ function mountAuth(app: Hono, routes: Routes): void {
 		const principal = await readSession(routes.database, credentials(c));
 		const outcome = await routes.channels.completeSlackInstall({ state: c.req.query("state") ?? "", code: c.req.query("code") ?? "", ...(principal ? { signedInAs: principal.accountId } : {}) });
 		if (outcome === "signed_out")
-			return c.text("You are not signed in to HeyGofer in this browser, so nothing was connected. Sign in here, then choose Add to Slack again in Settings, Chat apps.", 401);
+			return c.text("You are not signed in to HeyGofer in this browser, so nothing was connected. Sign in here, then choose Add to Slack (or Reinstall) again in Settings, Chat apps.", 401);
 		if (outcome === "other_account")
-			return c.text("This Slack link was made for another HeyGofer account, so nothing was connected. If it is yours, sign in to that account and choose Add to Slack again.", 403);
+			return c.text("This Slack link was made for another HeyGofer account, so nothing was connected. If it is yours, sign in to that account and choose Add to Slack (or Reinstall) again.", 403);
 		return c.redirect(new URL(`/settings/channels?slack=${outcome}`, routes.appOrigin).href, 302);
 	});
 	app.post("/auth/sign-out", async (c) => {

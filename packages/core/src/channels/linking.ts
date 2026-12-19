@@ -22,6 +22,16 @@ export async function issueLinkCode(
 	return { code, expiresAt };
 }
 
+export async function spendSlackCode(sql: Sql, code: string, now = Date.now()): Promise<boolean> {
+	if (!/^[\w.-]{1,512}$/.test(code)) return false;
+	await sql.query("DELETE FROM slack_codes WHERE seen_at < $1", [now - 2 * CODE_TTL_MS]);
+	const { rows } = await sql.query(
+		"INSERT INTO slack_codes (code_hash, seen_at) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING code_hash",
+		[await sha256(code.toLowerCase()), now],
+	);
+	return rows.length > 0;
+}
+
 export const ROOM_TAKEN =
 	"This room is linked to another HeyGofer account. Unlink it there first, then send a new code.";
 

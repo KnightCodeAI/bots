@@ -6,6 +6,7 @@ import { BotError } from "../bots/bots.ts";
 import type { ChannelId } from "./contract.ts";
 import { accountAddress } from "./mail-addresses.ts";
 import { issueLinkCode, lockChat, setLink, stillLinked, unlink } from "./linking.ts";
+import { cleanTitle } from "./title.ts";
 
 type Extras = Record<string, { rules?: string; title?: string }>;
 const EXTRAS = "channel-links";
@@ -131,13 +132,10 @@ export async function moveChat(sql: Sql, channel: ChannelId, from: string, to: s
 }
 
 export async function setChannelTitle(sql: Sql, accountId: string, id: string, title: string): Promise<void> {
-	const line = title
-		.replace(/(\p{RGI_Emoji_Tag_Sequence})|[\p{DI}--[\u200C-\u200F\p{VS}]]|(?<=\p{VS})\p{VS}/gv, "$1")
-		.replace(/[\s\p{Cc}\p{Cs}]+/gu, " ")
-		.trim();
-	if (!/[^\s\u200C-\u200F\u2800]/.test(line)) return;
+	const clean = cleanTitle(title);
+	if (!clean) return;
 	await updateDoc(sql, accountId, EXTRAS, noExtras, (extras) => {
-		extras[id] = { ...extras[id], title: [...line].slice(0, 200).join("").trimEnd() };
+		extras[id] = { ...extras[id], title: clean };
 	});
 }
 

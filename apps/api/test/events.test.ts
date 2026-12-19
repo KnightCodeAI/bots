@@ -86,7 +86,9 @@ describe.skipIf(!testServerUrl)("routine events", () => {
 		for (const [code, approve] of Object.entries(approvals)) {
 			slackCodes.set(code, { name: "Acme", user: "U-ALICE" });
 			await approve(back(state, code));
+			expect(slackCodes.has(code), `${code} never reached Slack`).toBe(true);
 			expect((await mallory.client.get(back(await freshState(), code))).headers.get("location"), code).toMatch(/slack=failed$/);
+			expect((await mallory.client.get(back(await freshState(), code.toUpperCase()))).headers.get("location"), code).toMatch(/slack=failed$/);
 			expect(await installed(), code).toEqual([]);
 		}
 		slackCodes.set("own", { name: `${"a".repeat(199)}\u{1F600}b`, user: "U-MALLORY" });
