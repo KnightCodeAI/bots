@@ -144,7 +144,7 @@ export function VoiceCallBar({ bot, onSend, onEnd }: { bot: Bot; onSend: (words:
 					return;
 				said.text = activity;
 				said.at = now;
-				void sayAloud(store.api, "call", activity, bot.id);
+				void sayAloud(store.api, "call", activity, bot.id).catch(() => undefined);
 			};
 			const stopWatching = store.socket.watch({ botId: bot.id }, (view) => {
 				latest = view;

@@ -12,8 +12,8 @@ export function useUnhandledRefusals(): void {
 		if (!(reason instanceof ApiError)) return;
 		const { message, at } = last.current;
 		const now = Date.now();
+		if (message === reason.message && now - at < REPEAT_MS) return;
 		last.current = { message: reason.message, at: now };
-		if (message !== reason.message || now - at > REPEAT_MS)
-			toast({ text: "That did not work", detail: reason.message, tone: "error" });
+		toast({ text: "That did not work", detail: reason.message, tone: "error" });
 	});
 }

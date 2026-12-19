@@ -349,6 +349,8 @@ function session(base: string): Client {
 			...init,
 			headers: { ...(init.headers as Record<string, string> | undefined), cookie: cookie(), origin: base },
 			redirect: "manual",
+		}).catch((cause: Error) => {
+			throw new Error(cause.message, { cause });
 		});
 		for (const header of response.headers.getSetCookie()) {
 			const [pair] = header.split(";");

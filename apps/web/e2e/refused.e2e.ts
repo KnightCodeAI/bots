@@ -18,9 +18,17 @@ test.describe("a call the server refuses", () => {
 		await expect(page.getByText("That did not work")).toHaveCount(0);
 	});
 
-	test("is not said for what the app loads by itself", async ({ page }) => {
-		await page.goto("/settings/channels?refuse=getChannels");
-		await expect(page.getByText("This page could not load")).toBeVisible();
-		await expect(page.getByText("That did not work")).toHaveCount(0);
-	});
+	for (const [refused, path] of [
+		["getChannels", "/settings/channels"],
+		["issueTicket", "/bots/reviewer"],
+		["setControl", "/bots/social/computer?full=1"],
+	] as const)
+		test(`is not said for what the app does by itself: ${refused}`, async ({ page }) => {
+			const unhandled: string[] = [];
+			page.on("pageerror", (error) => unhandled.push(error.message));
+			await page.goto(`${path}${path.includes("?") ? "&" : "?"}refuse=${refused}`);
+			await page.waitForTimeout(2_500);
+			expect(unhandled).toEqual([]);
+			await expect(page.getByText("That did not work")).toHaveCount(0);
+		});
 });

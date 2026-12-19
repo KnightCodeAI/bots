@@ -167,7 +167,10 @@ export class ThreadSocket {
 		const start = async () => {
 			if (started) return;
 			started = true;
-			socket.send(encodeFrame({ type: "auth", ticket: await this.ticket() }));
+			const ticket = await this.ticket().catch(() => undefined);
+			if (ticket !== undefined) return socket.send(encodeFrame({ type: "auth", ticket }));
+			this.reconnect(socket);
+			socket.close();
 		};
 		socket.addEventListener("message", (event) => this.receive(String(event.data)));
 		socket.addEventListener("close", () => this.reconnect(socket));

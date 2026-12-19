@@ -53,6 +53,32 @@ describe("ThreadSocket", () => {
 		expect(lastText(view)).toBe(fake.state.replies.inbox);
 	});
 
+	it("tries again on a new connection when it gets no ticket, and then sends what waited", async () => {
+		const fake = createFakeBackend();
+		const sockets: WebSocketLike[] = [];
+		let refusals = 1;
+		const socket = new ThreadSocket(
+			() => {
+				const opened = fake.connect();
+				sockets.push(opened);
+				return opened;
+			},
+			async () => {
+				if (refusals-- > 0) throw new Error("refused");
+				return "ticket";
+			},
+		);
+		let view: ConversationView | undefined;
+		socket.watch({ botId: "inbox" }, (next) => {
+			view = next;
+		});
+		await fake.clock.runAll();
+		expect(view).toBeUndefined();
+		await vi.waitFor(() => expect(sockets.length).toBe(2));
+		await fake.clock.runAll();
+		expect(view?.entries.length).toBeGreaterThan(0);
+	});
+
 	it("sends a message again on a new connection when the first died without closing", async () => {
 		vi.useFakeTimers({ toFake: ["setTimeout"] });
 		try {
