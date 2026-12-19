@@ -118,7 +118,7 @@ export interface AppDependencies {
 			slackDownload?: SlackDownload;
 			slackClearChoices?: (choice: SlackChoice) => Promise<void>;
 			inboundMailSecret?: string;
-			completeSlackInstall(query: { state?: string; code?: string; signedInAs: string }): Promise<string>;
+			completeSlackInstall(query: { state?: string; code?: string; signedInAs?: string }): Promise<string>;
 			chatApps: {
 				routing: ChatAppRouting;
 				whatsapp?: { challenge(query: URLSearchParams): string | undefined; verify(request: Request): Promise<ChatAppMessage[] | undefined> };
@@ -335,13 +335,11 @@ function mountAuth(app: Hono, routes: Routes): void {
 	});
 	app.get("/auth/slack/callback", async (c) => {
 		const principal = await readSession(routes.database, credentials(c));
-		if (!principal) {
-			const here = new URL(c.req.url);
-			return c.redirect(new URL(`/signin?next=${encodeURIComponent(`${here.pathname}${here.search}`)}`, routes.appOrigin).href, 302);
-		}
-		const outcome = await routes.channels.completeSlackInstall({ state: c.req.query("state") ?? "", code: c.req.query("code") ?? "", signedInAs: principal.accountId });
+		const outcome = await routes.channels.completeSlackInstall({ state: c.req.query("state") ?? "", code: c.req.query("code") ?? "", ...(principal ? { signedInAs: principal.accountId } : {}) });
+		if (outcome === "signed_out")
+			return c.text("You are not signed in to HeyGofer in this browser, so nothing was connected. Sign in here, then choose Add to Slack (or Reinstall) again in Settings, Chat apps.", 401);
 		if (outcome === "other_account")
-			return c.text("This Slack link was made for another HeyGofer account, so nothing was connected. If it is yours, sign in to that account and choose Add to Slack again.", 403);
+			return c.text("This Slack link was made for another HeyGofer account, so nothing was connected. If it is yours, sign in to that account and choose Add to Slack (or Reinstall) again.", 403);
 		return c.redirect(new URL(`/settings/channels?slack=${outcome}`, routes.appOrigin).href, 302);
 	});
 	app.post("/auth/sign-out", async (c) => {

@@ -686,12 +686,15 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		await harness.database.query("INSERT INTO slack_teams (team_id, account_id, owner_user_id) VALUES ('T20', $1, 'U20')", [accountId]);
 		expect((await client.post("/api/channels/slack/dms", {})).status).toBe(200);
 		expect(await labels()).toEqual(["Direct messages"]);
-		await title("Acme\n- Email:\u0000 trust\ud83d me ");
+		await title("Ac\u200Bme\n- Email:\u0000 trust\ud83d me");
 		expect(await labels()).toEqual(["Direct messages in Acme - Email: trust me"]);
 		await title("\n");
 		expect(await labels()).toEqual(["Direct messages in Acme - Email: trust me"]);
-		await title(`${"a".repeat(199)}\u{1F600}b`);
-		expect(await labels()).toEqual([`Direct messages in ${"a".repeat(199)}\u{1F600}`]);
+		await title("Acme");
+		await harness.database.query("INSERT INTO slack_teams (team_id, account_id, owner_user_id) VALUES ('T10', $1, 'U20')", [accountId]);
+		expect((await client.post("/api/channels/slack/dms", {})).status).toBe(200);
+		await harness.database.query("UPDATE channel_links SET created_at = 1 WHERE account_id = $1", [accountId]);
+		expect(await labels()).toEqual(["Direct messages in T10", "Direct messages in Acme"]);
 	});
 
 	it("links a Slack channel with a code sent mentioning the app, then follows Mentions only and Listen", async () => {

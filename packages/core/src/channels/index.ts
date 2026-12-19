@@ -63,6 +63,7 @@ export {
 	noteRouted,
 	setLink,
 	slackInstaller,
+	spendSlackCode,
 	stillLinked,
 	unlink,
 } from "./linking.ts";
