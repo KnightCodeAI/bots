@@ -1,4 +1,5 @@
 import { type BotActionsConfig, cardsChanged } from "./actions.ts";
+import { countedModels } from "./counted-models.ts";
 import type { AlongsideConfig } from "./alongside.ts";
 import { type BotComputer, botComputer } from "./bot-computer.ts";
 import { accountConnectors } from "./connectors.ts";
@@ -9,12 +10,12 @@ import type { BotNudgesConfig } from "./nudges.ts";
 import { watchQuickUpdates } from "./quick-updates.ts";
 import { type BotRoutinesConfig, chainedReport } from "./routines.ts";
 import { AccountState } from "@heygofer/core/account";
-import { SettingsStore, accountModels, meta } from "@heygofer/core/bots";
+import { SettingsStore, meta } from "@heygofer/core/bots";
 import { pendingReplies } from "@heygofer/core/channels";
 import type { ConnectorsConfig } from "@heygofer/core/connectors";
 import { modelHelper } from "@heygofer/core/memory";
 import { addHostEntry } from "@heygofer/core/threads";
-import { accountCredentials, vaultMaskValues } from "@heygofer/core/vault";
+import { vaultMaskValues } from "@heygofer/core/vault";
 import { scopedDatabase } from "@heygofer/db";
 import type { Database } from "@heygofer/ports";
 import type { ConversationView } from "@heygofer/protocol";
@@ -136,7 +137,7 @@ export function hostContext(pool: pg.Pool, config: BotHostConfig) {
 		if (!setup || (await chainHop(database, accountId, botId)) > 0) return;
 		if ((entry.runsEnded ?? 0) !== run || entry.stopUpdates) return;
 		const helper = modelHelper(
-			accountModels(config.models, accountCredentials(database, config.kek, accountId)),
+			countedModels({ database, models: config.models, kek: config.kek }, accountId, botId),
 			setup.model,
 		);
 		entry.stopUpdates = watchQuickUpdates({
@@ -208,7 +209,10 @@ export interface Hosted {
 	writing: Promise<void>;
 	lastReply?: string;
 	quiet?: boolean;
+	root: string;
 	responses: AssistantMessage[];
+	counted: WeakSet<AssistantMessage>;
+	sideRun?: string;
 	view?: () => ConversationView;
 	stopUpdates?: () => void;
 	runsEnded?: number;

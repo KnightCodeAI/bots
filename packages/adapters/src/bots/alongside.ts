@@ -20,6 +20,11 @@ export type AlongsideInput = Extract<BotInput, { kind: "alongside" }>;
 
 type Running = { requestId: string; routineId: string; name: string; submissionId?: number; conversationId?: string };
 
+export async function sideRoutine(sql: Sql, botId: string, conversationId: string): Promise<string | undefined> {
+	const running = JSON.parse((await meta(sql, botId, ALONGSIDE)) || "null") as Running | null;
+	return running && (running.conversationId ?? conversationId) === conversationId ? running.routineId : undefined;
+}
+
 export interface AlongsideConfig {
 	pool: pg.Pool;
 	database: Database;

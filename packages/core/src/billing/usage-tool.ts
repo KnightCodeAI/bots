@@ -27,7 +27,7 @@ type Total = { key: string; runs: number; tokens: number; cost: number };
 
 async function totals(sql: Sql, column: "bot_id" | "routine_id" | "model", since: number): Promise<Total[]> {
 	const { rows } = await sql.query<{ key: string; runs: string; tokens: string; cost: number | string }>(
-		`SELECT ${column} AS key, COUNT(*) AS runs, SUM(input + output) AS tokens, SUM(cost) AS cost FROM usage
+		`SELECT ${column} AS key, COUNT(*) FILTER (WHERE NOT helper) AS runs, SUM(input + output) AS tokens, SUM(cost) AS cost FROM usage
 		 WHERE at >= $1 AND ${column} IS NOT NULL GROUP BY ${column} ORDER BY SUM(cost) DESC, SUM(input + output) DESC`,
 		[since],
 	);

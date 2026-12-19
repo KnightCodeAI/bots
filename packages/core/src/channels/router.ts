@@ -12,7 +12,13 @@ export const ROUTER_MIN_CONFIDENCE = 0.6;
 export const ROUTER_TIMEOUT_MS = 8_000;
 const ROUTER_TEXT_MAX = 2_000;
 
-export type RouteJudge = (accountId: string, model: ModelRef, system: string, user: string) => Promise<string>;
+export type RouteJudge = (
+	accountId: string,
+	model: ModelRef,
+	system: string,
+	user: string,
+	botId: string,
+) => Promise<string>;
 
 export interface RouteCandidate {
 	id: string;
@@ -203,7 +209,7 @@ export async function pickBot(
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	try {
 		answer = await Promise.race([
-			judge(input.accountId, model, system, user),
+			judge(input.accountId, model, system, user, main.id),
 			new Promise<never>((_, reject) => {
 				timer = setTimeout(() => reject(new Error("timed out")), ROUTER_TIMEOUT_MS);
 			}),

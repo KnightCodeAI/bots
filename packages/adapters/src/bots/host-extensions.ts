@@ -1,4 +1,6 @@
 import { desktopExec, desktopScreen } from "../desktop/desktop.ts";
+import { sideRoutine } from "./alongside.ts";
+import { countedModels, countUsage } from "./counted-models.ts";
 import { publicOnlyFetch } from "../network/public-fetch.ts";
 import { transcribeFile } from "../voice/transcribe.ts";
 import { NoVoiceKey } from "../voice/index.ts";
@@ -117,7 +119,7 @@ export function hostExtensions(ctx: HostContext) {
 			presets: async () => (connectors ? accountConnectors(connectors, config.kek, accountId).helperPresets() : []),
 			changed: () => cardsChanged(pool, botId),
 		});
-		const cloudModels = accountModels(config.models, accountCredentials(database, config.kek, accountId));
+		const cloudModels = countedModels({ database, models: config.models, kek: config.kek }, accountId, botId);
 		const images = await availableImageModels(cloudModels);
 		let ownTools: readonly ToolRegistration[] = [];
 		const helper = {
@@ -424,8 +426,7 @@ export function hostExtensions(ctx: HostContext) {
 						console.error(`bot ${botId}: computer model`, error),
 					);
 			},
-			onResponse: (message) => {
-				hosted.get(botId)?.responses.push(message);
+			onResponse: async (message, conversationId) => {
 				if (Date.now() - (aliveAt.get(botId) ?? 0) >= 60_000) {
 					aliveAt.set(botId, Date.now());
 					void database
@@ -434,11 +435,26 @@ export function hostExtensions(ctx: HostContext) {
 				}
 				const line = progressLine(message);
 				const channels = config.channels;
-				if (!line || !channels || Date.now() - (progressAt.get(botId) ?? 0) < PROGRESS_GAP_MS) return;
-				progressAt.set(botId, Date.now());
-				void sendProgress(database, channels, accountId, botId, line).catch((error: unknown) =>
-					console.error(`bot ${botId}: progress`, error),
-				);
+				if (line && channels && Date.now() - (progressAt.get(botId) ?? 0) >= PROGRESS_GAP_MS) {
+					progressAt.set(botId, Date.now());
+					void sendProgress(database, channels, accountId, botId, line).catch((error: unknown) =>
+						console.error(`bot ${botId}: progress`, error),
+					);
+				}
+				const entry = hosted.get(botId);
+				if (!entry) return;
+				const routineId =
+					conversationId === entry.root
+						? undefined
+						: await database
+								.account(accountId, (sql) => sideRoutine(sql, botId, conversationId))
+								.catch(() => undefined);
+				if (routineId) entry.counted.add(message);
+				entry.responses.push(message);
+				if (!routineId) return;
+				const helper = entry.sideRun === conversationId;
+				entry.sideRun = conversationId;
+				await countUsage({ database, kek: config.kek }, accountId, botId, [message], { helper, routineId });
 			},
 		};
 		choices.set(
@@ -459,7 +475,15 @@ export function hostExtensions(ctx: HostContext) {
 				},
 				shared: memory.memory.shared,
 				own: memory.memory.own,
-				onResponse: (message) => hosted.get(botId)?.responses.push(message),
+				onResponse: async (message) => {
+					const entry = hosted.get(botId);
+					entry?.counted.add(message);
+					entry?.responses.push(message);
+					await countUsage({ database, kek: config.kek }, accountId, botId, [message], {
+						helper: true,
+						routineId: null,
+					});
+				},
 			}),
 		);
 		return [core, toolSearch];

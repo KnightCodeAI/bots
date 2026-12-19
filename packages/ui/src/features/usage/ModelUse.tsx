@@ -224,7 +224,7 @@ function UseRow({
 		[open],
 	);
 	const nearest = [...states].sort((a, b) => b.percent - a.percent)[0];
-	const used = totals && totals.runs > 0;
+	const used = totals && (totals.tokens > 0 || totals.cost > 0);
 	const avatar = who.kind === "account" ? undefined : who.kind === "bot" ? who.bot : who.bot;
 	return (
 		<div
