@@ -41,7 +41,7 @@ import { type FileStore, getFile } from "@heygofer/core/files";
 import { capName, capResets, reachedCap } from "@heygofer/core/billing";
 import { noteCap } from "./caps.ts";
 import { type ChannelFilesConfig, receiveChannelFiles } from "./channel-files.ts";
-import { isPaused, meta, pausedText, SettingsStore } from "@heygofer/core/bots";
+import { isPaused, meta, restingText, SettingsStore } from "@heygofer/core/bots";
 import { botWaitingCount } from "@heygofer/core/inbox";
 import { NotesStore, OpenWork } from "@heygofer/core/memory";
 import { usageRows } from "@heygofer/core/billing";
@@ -103,13 +103,11 @@ export async function channelToBot(
 			return;
 		}
 	}
-	const paused = await database.account(accountId, async (sql) =>
-		(await isPaused(sql, accountId, botId)) ? (await new SettingsStore(sql, accountId, botId).read()).name : undefined,
-	);
-	if (paused !== undefined) {
+	const resting = await database.account(accountId, (sql) => restingText(sql, accountId, botId));
+	if (resting !== undefined) {
 		if (commands && link.mode === "direct" && inbound.channel !== "email")
 			await commands.senders[link.channel]
-				.send(link, { text: pausedText(paused), purpose: "refused" })
+				.send(link, { text: resting, purpose: "refused" })
 				.catch((error: unknown) => console.error(`bot ${botId}: paused reply`, error));
 		return;
 	}

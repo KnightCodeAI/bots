@@ -394,6 +394,19 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		await expect.poll(async () => (await question()).rows[0]?.answer, { timeout: 30_000 }).toBe("Rome");
 	}, 60_000);
 
+	it("gives an archived bot nothing from its chats, and tells the owner why in their own", async () => {
+		const { client, bot, accountId } = await owner("Retired");
+		await setLink(accountId, bot.id, "telegram", "5170");
+		await setLink(accountId, bot.id, "telegram", "-5171", "all");
+		expect((await client.post(`/api/bots/${bot.id}/archive`, {})).ok).toBe(true);
+		await postTelegramUpdate(front, 5170, "Are you there?");
+		await expect.poll(async () => (await telegramSent(5170)).map((m) => m.text), { timeout: 20_000 }).toEqual(["Retired is archived. Restore it in HeyGofer to give it work."]);
+		await postTelegramUpdate(front, -5171, "Anyone here?", undefined, { type: "group", from: 99 });
+		await new Promise((resolve) => setTimeout(resolve, 1_500));
+		expect(await telegramSent(-5171)).toEqual([]);
+		expect((await harness.database.query("SELECT 1 FROM channel_replies WHERE bot_id = $1", [bot.id])).rowCount).toBe(0);
+	}, 60_000);
+
 	it("posts what the bot says between steps to the chat, at most one line every 20 seconds", async () => {
 		const { bot, accountId } = await owner("Stepper");
 		await answering("Stepper", [

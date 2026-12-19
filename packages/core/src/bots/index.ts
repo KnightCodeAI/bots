@@ -25,6 +25,7 @@ export {
 	isArchived,
 	isPaused,
 	pausedText,
+	restingText,
 	ownerSpokeAt,
 	ownerTexts,
 	type OwnerWords,

@@ -1,4 +1,4 @@
-import { accountModels, botModel, isPaused, type ModelsConfig, SettingsStore } from "@heygofer/core/bots";
+import { accountModels, botModel, restingText, type ModelsConfig, SettingsStore } from "@heygofer/core/bots";
 import {
 	addressees,
 	GROUP_EVENT,
@@ -90,15 +90,15 @@ export async function runGroup(
 			);
 			const names = new Map(rows.map((row) => [row.id, row.name] as const));
 			await groupChanged(config, accountId, groupId);
-			const paused = new Set(
+			const resting = new Set(
 				await config.database.account(accountId, async (sql) => {
 					const out: string[] = [];
 					for (const id of group.memberIds)
-						if ((await isPaused(sql, accountId, id)) || (await reachedCap(sql, accountId, id, true))) out.push(id);
+						if ((await restingText(sql, accountId, id)) || (await reachedCap(sql, accountId, id, true))) out.push(id);
 					return out;
 				}),
 			);
-			const members = group.memberIds.filter((id) => !paused.has(id)).map((id) => ({ id, name: names.get(id) ?? id }));
+			const members = group.memberIds.filter((id) => !resting.has(id)).map((id) => ({ id, name: names.get(id) ?? id }));
 			const queue = addressees(text, members, group.leadId);
 			const addressed = new Set(/@/.test(text) ? queue : []);
 			if (group.autoAnswer && namedIn(text, members).length === 0 && members.length > 1) {
