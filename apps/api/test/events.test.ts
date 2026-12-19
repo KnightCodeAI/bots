@@ -1,5 +1,6 @@
 import { ComposioClient } from "@heygofer/adapters/providers/integration/composio";
 import { createServer, type Server } from "node:http";
+import { text as bodyOf } from "node:stream/consumers";
 import { hmacHex } from "@heygofer/core/auth";
 import { accountCredentials } from "@heygofer/core/vault";
 import { scopedDatabase } from "@heygofer/db";
@@ -22,16 +23,22 @@ describe.skipIf(!testServerUrl)("routine events", () => {
 	let harness: ApiHarness;
 	let composio: Awaited<ReturnType<typeof startComposio>>;
 	let slackApi: Server;
+	const slackCodes = new Map<string, { team: string; name: string }>();
 	let front = "";
 	let other = "";
 
 	beforeAll(async () => {
 		harness = await openApiHarness();
 		composio = await startComposio();
-		slackApi = createServer((request, response) => {
+		slackApi = createServer(async (request, response) => {
 			const url = new URL(request.url ?? "/", "http://slack");
 			const answer = (body: unknown) => response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(body));
-			if (url.pathname === "/oauth.v2.access") return answer({ ok: true, access_token: SLACK_TOKEN, team: { id: "T-INSTALL", name: "Acme" }, authed_user: { id: "U-ALICE" } });
+			if (url.pathname === "/oauth.v2.access") {
+				const code = new URLSearchParams(await bodyOf(request)).get("code") ?? "";
+				const install = slackCodes.get(code);
+				if (!install || !slackCodes.delete(code)) return answer({ ok: false, error: "invalid_code" });
+				return answer({ ok: true, access_token: SLACK_TOKEN, team: { id: install.team, name: install.name }, authed_user: { id: "U-ALICE" } });
+			}
 			if (request.headers.authorization !== `Bearer ${SLACK_TOKEN}`) return answer({ ok: false, error: "invalid_auth" });
 			if (url.pathname === "/conversations.info" && url.searchParams.get("channel") === "C7") return answer({ ok: true, channel: { name: "deploys" } });
 			if (url.pathname === "/users.info" && url.searchParams.get("user") === "U7") return answer({ ok: true, user: { real_name: "Asha Rao", profile: { display_name: "asha" } } });
@@ -58,7 +65,9 @@ describe.skipIf(!testServerUrl)("routine events", () => {
 		const mallory = await accountWithBot(front, "Mallory");
 		const alice = await accountWithBot(front, "Alice");
 		const { url } = (await (await mallory.client.post("/api/channels/slack/install", {})).json()) as { url: string };
-		const back = `/auth/slack/callback?state=${encodeURIComponent(new URL(url).searchParams.get("state")!)}&code=from-slack`;
+		const state = encodeURIComponent(new URL(url).searchParams.get("state")!);
+		const back = `/auth/slack/callback?state=${state}&code=from-alice`;
+		slackCodes.set("from-alice", { team: "T-INSTALL", name: "Acme" }).set("from-mallory", { team: "T-INSTALL", name: `${"a".repeat(199)}\u{1F600}b` });
 		const installed = async () => (await harness.database.query("SELECT account_id, owner_user_id FROM slack_teams WHERE team_id = 'T-INSTALL'")).rows;
 		const tricked = await alice.client.get(back);
 		expect([tricked.status, await tricked.text()]).toEqual([403, expect.stringMatching(/another HeyGofer account/)]);
@@ -66,13 +75,15 @@ describe.skipIf(!testServerUrl)("routine events", () => {
 		expect(nobody.status).toBe(302);
 		expect(new URL(nobody.headers.get("location")!).searchParams.get("next")).toBe(back);
 		expect(await installed()).toEqual([]);
-		const own = await mallory.client.get(back);
+		const replayed = await mallory.client.get(back);
+		expect(replayed.headers.get("location")).not.toMatch(/slack=installed/);
+		expect(await installed()).toEqual([]);
+		const own = await mallory.client.get(`/auth/slack/callback?state=${state}&code=from-mallory`);
 		expect(own.headers.get("location")).toMatch(/\/settings\/channels\?slack=installed$/);
 		expect(await installed()).toEqual([{ account_id: mallory.accountId, owner_user_id: "U-ALICE" }]);
-		await harness.database.query("INSERT INTO slack_teams (team_id, account_id, owner_user_id) VALUES ('T-OTHER', $1, 'U-ALICE')", [mallory.accountId]);
 		expect((await mallory.client.post("/api/channels/slack/dms", {})).status).toBe(200);
 		const { links } = (await (await mallory.client.get("/api/channels")).json()) as { links: { label: string }[] };
-		expect(links.map((link) => link.label)).toEqual(["Direct messages in Acme", "Direct messages in T-OTHER"]);
+		expect(links.map((link) => link.label)).toEqual([`Direct messages in ${"a".repeat(199)}\u{1F600}`]);
 	}, 60_000);
 
 	const create = async (client: Browser, botId: string, fields: Pick<Routine, "name" | "prompt" | "triggers"> & { active?: boolean }) =>

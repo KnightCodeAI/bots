@@ -228,7 +228,6 @@ export function slack(config: SlackConfig) {
 				Number(expires) < Date.now()
 			)
 				return { outcome: "expired" };
-			if (accountId !== query.signedInAs) return { outcome: "other_account" };
 			const response = await fetch(`${api}/oauth.v2.access`, {
 				method: "POST",
 				headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -246,6 +245,7 @@ export function slack(config: SlackConfig) {
 				team?: { id?: string; name?: string };
 				authed_user?: { id?: string };
 			};
+			if (accountId !== query.signedInAs) return { outcome: "other_account" };
 			if (!body.ok || !body.access_token || !body.team?.id) return { outcome: "failed" };
 			return {
 				outcome: "installed",

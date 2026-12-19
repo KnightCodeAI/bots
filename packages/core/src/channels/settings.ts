@@ -131,10 +131,13 @@ export async function moveChat(sql: Sql, channel: ChannelId, from: string, to: s
 }
 
 export async function setChannelTitle(sql: Sql, accountId: string, id: string, title: string): Promise<void> {
-	const line = title.replace(/[\s\p{Cc}\p{Cs}]+/gu, " ").trim();
+	const line = title
+		.replace(/[\u200B\u2060\u202A-\u202E\u2066-\u2069\u{E0000}-\u{E007F}]/gu, "")
+		.replace(/[\s\p{Cc}\p{Cs}]+/gu, " ")
+		.trim();
 	if (!line) return;
 	await updateDoc(sql, accountId, EXTRAS, noExtras, (extras) => {
-		extras[id] = { ...extras[id], title: [...line].slice(0, 200).join("") };
+		extras[id] = { ...extras[id], title: [...line].slice(0, 200).join("").trimEnd() };
 	});
 }
 
