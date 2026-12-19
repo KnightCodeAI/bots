@@ -1,4 +1,7 @@
+import { MailNotSent } from "@heygofer/core/channels";
+import { neverConnected } from "@heygofer/core/web";
 import type { MailSender, OutgoingMail } from "@heygofer/ports";
+import { askedWait, WAIT_MS } from "../../../channels/refused.ts";
 
 export interface CloudflareMailConfig {
 	accountId: string;
@@ -38,11 +41,16 @@ export function cloudflareMail(config: CloudflareMailConfig): MailSender {
 						: {}),
 				}),
 				signal: AbortSignal.timeout(30_000),
+			}).catch((error: unknown) => {
+				if (neverConnected(error))
+					throw new MailNotSent("the mail provider could not be reached", { cause: error, waitMs: WAIT_MS });
+				throw error;
 			});
-			if (!response.ok)
-				throw new Error(
-					`mail provider answered ${response.status}: ${(await response.text().catch(() => "")).slice(0, 300)}`,
-				);
+			if (!response.ok) {
+				const said = `mail provider answered ${response.status}: ${(await response.text().catch(() => "")).slice(0, 300)}`;
+				if (response.status >= 500 || response.status === 408) throw new Error(said);
+				throw new MailNotSent(said, response.status === 429 ? { waitMs: askedWait(response) } : {});
+			}
 			const body = (await response.json().catch(() => ({}))) as { result?: { message_id?: unknown } };
 			const messageId = body.result?.message_id;
 			return typeof messageId === "string" ? { messageId } : {};

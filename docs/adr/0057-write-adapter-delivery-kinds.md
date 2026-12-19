@@ -41,6 +41,12 @@ lease has passed the outcome is `unknown`, and `deliverAction` tells the bot, wh
 job is queued before the action is marked approved, and drops an action that never was: queued after, a crash between
 the two left an approved action that nothing sent and nobody heard about.
 
+`github.comment` and `email.send` say `retryable: true` when nothing was taken and it may be later: GitHub or the mail
+provider could not be reached, answered 429 (GitHub also says it with a 403), or failed before the comment itself was
+asked for. Any other refusal is `failed`, with the provider's words. A mail sender throws `MailNotSent` for both and
+anything else for a mail that may have gone out. A comment goes through the installation GitHub names for its
+repository, and only when that installation is linked to the account: an account can hold several.
+
 The rejected alternative is a blanket retry policy; it double-sends anything not naturally idempotent.
 
 ## Consequences

@@ -206,14 +206,25 @@ describe.skipIf(!testServerUrl)("actions and approvals", () => {
 		}
 	});
 
-	it("posts a GitHub comment once, whatever GitHub answers", async () => {
+	it("posts a GitHub comment once, through the repository's own installation, and again only when GitHub took nothing", async () => {
 		let answer = 201;
+		let token = 201;
+		let said: object = { id: 1 };
 		const posts: string[] = [];
+		const INSTALLED: Record<string, number> = { "mine/app": 1, "work/app": 2, "stranger/app": 3 };
 		const github = createServer((request, response) => {
-			if (request.url?.endsWith("/access_tokens")) return response.writeHead(201).end('{"token":"t"}');
-			posts.push(request.url ?? "");
+			const repo = /^\/repos\/(.+)\/installation$/.exec(request.url ?? "")?.[1];
+			if (repo) {
+				const id = INSTALLED[repo];
+				return response.writeHead(id ? 200 : 404).end(JSON.stringify(id ? { id } : { message: "Not Found" }));
+			}
+			const asked = /installations\/(\d+)\/access_tokens$/.exec(request.url ?? "")?.[1];
+			if (asked) return response.writeHead(token).end(JSON.stringify({ token: `t${asked}` }));
+			posts.push(`${request.headers.authorization} ${request.url}`);
+			if (request.method === "GET") return response.writeHead(200).end("[]");
 			if (answer === 0) return request.socket.destroy();
-			response.writeHead(answer).end('{"id":1}');
+			if (answer === 301) response.setHeader("location", "/repositories/7/issues/1/comments");
+			response.writeHead(answer).end(JSON.stringify(said));
 		});
 		await new Promise<void>((resolve) => github.listen(0, "127.0.0.1", resolve));
 		const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -231,16 +242,52 @@ describe.skipIf(!testServerUrl)("actions and approvals", () => {
 			"github.comment",
 		)!;
 		await withSql((sql) =>
-			sql.query("INSERT INTO source_control_installations (installation_id, account_id) VALUES ('1', $1)", [ACCOUNT]),
+			sql.query("INSERT INTO source_control_installations (installation_id, account_id) VALUES ('1', $1), ('2', $1)", [
+				ACCOUNT,
+			]),
 		);
 		const states: string[] = [];
 		for (answer of [201, 404, 408, 502, 0]) {
-			const actionId = await recordAndDeliver(adapter, commentOnPr("owner/repo"));
+			const actionId = await recordAndDeliver(adapter, commentOnPr("mine/app"));
 			await deliverWithRetries(first, ACCOUNT, actionId, adapter);
 			states.push(String(await actionState(actionId)));
 		}
 		expect(states).toEqual(["confirmed", "failed", "unknown", "unknown", "unknown"]);
 		expect(posts).toHaveLength(5);
+
+		answer = 201;
+		expect(await actionState(await recordAndDeliver(adapter, commentOnPr("work/app")))).toBe("confirmed");
+		expect(posts.splice(0).at(-1)).toMatch(/^Bearer t2 \/repos\/work\/app\//);
+		const errorOf = (id: string) => withSql(async (sql) => (await getAction(sql, id))?.error);
+		for (const [repo, why] of [
+			["stranger/app", /not linked to this HeyGofer account/],
+			["nobody/app", /not installed on nobody\/app/],
+		] as const) {
+			const refusedId = await recordAndDeliver(adapter, commentOnPr(repo));
+			expect(await actionState(refusedId)).toBe("failed");
+			expect(await errorOf(refusedId)).toMatch(why);
+		}
+		expect(posts).toEqual([]);
+
+		token = 503;
+		const early = await recordAndDeliver(adapter, commentOnPr("mine/app"));
+		expect([await actionState(early), posts.length]).toEqual(["pending", 0]);
+		token = 201;
+		answer = 403;
+		said = { message: "You have exceeded a secondary rate limit." };
+		await deliverWithRetries(first, ACCOUNT, early, adapter, 1);
+		expect([await actionState(early), posts.length]).toEqual(["pending", 1]);
+		answer = 201;
+		expect(await deliverWithRetries(first, ACCOUNT, early, adapter, 1)).toBe("confirmed");
+		answer = 301;
+		const moved = await recordAndDeliver(adapter, commentOnPr("mine/app"));
+		expect(await actionState(moved)).toBe("failed");
+		expect(await errorOf(moved)).toContain("has moved");
+		answer = 403;
+		said = { message: "Resource not accessible by integration" };
+		const barred = await recordAndDeliver(adapter, commentOnPr("mine/app"));
+		expect(await actionState(barred)).toBe("failed");
+		expect(await errorOf(barred)).toContain("Resource not accessible by integration");
 		await new Promise((resolve) => github.close(resolve));
 	});
 

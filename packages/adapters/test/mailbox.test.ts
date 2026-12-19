@@ -1,9 +1,11 @@
 import {
 	receiveMail,
 	admitSend,
+	emailSender,
 	INBOX_DAILY_LIMIT,
 	inboxTools,
 	keepMail,
+	MailNotSent,
 	type ChannelOutbound,
 	type ChannelSenders,
 } from "@heygofer/core/channels";
@@ -234,6 +236,29 @@ Lunch?`,
 			await other.send({ intent: { args: { to: "jo@else.com", subject: "x", body: "y", inReplyTo: id } } } as never),
 		).toMatchObject({ ok: false, retryable: false });
 		expect(sent).toHaveLength(1);
+	});
+
+	it("sends a mail again only when the provider took nothing and may take it later", async () => {
+		const outcomes: unknown[] = [];
+		for (const failure of [
+			new MailNotSent("busy", { waitMs: 20_000 }),
+			new MailNotSent("the address is not allowed"),
+			new Error("the connection broke"),
+		]) {
+			const mail = emailSender({
+				database: db,
+				sender: { send: () => Promise.reject(failure) },
+				domain: "bots.example",
+			});
+			const adapter = emailWriteAdapter({ email: mail } as unknown as ChannelSenders, db, ACCOUNT, "mb");
+			const write = { intent: { args: { to: "jo@else.com", subject: "Plans", body: "Yes" } } } as never;
+			outcomes.push(await adapter.send(write).catch((error: Error) => `unknown: ${error.message}`));
+		}
+		expect(outcomes).toEqual([
+			{ ok: false, error: "busy", retryable: true },
+			{ ok: false, error: "the address is not allowed", retryable: false },
+			"unknown: the connection broke",
+		]);
 	});
 
 	it("keeps the files of mail that starts the bot as its library files, and only names a stranger's", async () => {

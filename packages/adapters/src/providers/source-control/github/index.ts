@@ -33,36 +33,83 @@ export async function appJwt(appId: string, privateKeyPem: string, now = Date.no
 	return `${unsigned}.${b64url(signature)}`;
 }
 
-export async function commentAsApp(
-	app: GithubAppConfig,
-	input: { installationId: string; repo: string; number: number; body: string },
-): Promise<void> {
-	const api = app.apiUrl ?? "https://api.github.com";
-	const headers = { accept: "application/vnd.github+json", "user-agent": "heygofer" };
-	const tokenResponse = await fetch(`${api}/app/installations/${input.installationId}/access_tokens`, {
-		method: "POST",
-		headers: { ...headers, authorization: `Bearer ${await appJwt(app.appId, app.privateKey)}` },
-	});
-	if (!tokenResponse.ok) throw new Error(`GitHub refused the installation token (${tokenResponse.status})`);
-	const { token } = (await tokenResponse.json()) as { token: string };
-	const response = await fetch(`${api}/repos/${input.repo}/issues/${input.number}/comments`, {
-		method: "POST",
-		headers: { ...headers, authorization: `Bearer ${token}`, "content-type": "application/json" },
-		body: JSON.stringify({ body: input.body }),
-	}).catch((error: unknown) => {
-		if (neverConnected(error)) throw new Error("GitHub could not be reached.", { cause: error });
-		throw new OutcomeUnknown("The connection to GitHub broke while the comment was being posted.", { cause: error });
-	});
-	if (response.status >= 500 || response.status === 408)
-		throw new OutcomeUnknown(`GitHub failed while posting the comment (${response.status})`);
-	if (!response.ok) throw new Error(`GitHub refused the comment (${response.status})`);
-}
-
 export class GitHubRefused extends Error {
 	constructor(message: string) {
 		super(message);
 		this.name = "GitHubRefused";
 	}
+}
+
+export class GitHubBusy extends Error {
+	constructor(message: string, options?: ErrorOptions) {
+		super(message, options);
+		this.name = "GitHubBusy";
+	}
+}
+
+const ANSWER_WAIT_MS = 30_000;
+
+const reasonOf = (body: string): string => {
+	try {
+		const { message } = JSON.parse(body) as { message?: unknown };
+		return typeof message === "string" ? message.slice(0, 300) : "";
+	} catch {
+		return "";
+	}
+};
+
+const rateLimited = (response: Response, body: string) =>
+	response.status === 429 ||
+	(response.status === 403 &&
+		(response.headers.has("retry-after") ||
+			response.headers.get("x-ratelimit-remaining") === "0" ||
+			/rate limit/i.test(reasonOf(body))));
+
+const said = (response: Response, body: string) => `${response.status}${reasonOf(body) ? `: ${reasonOf(body)}` : ""}`;
+
+async function askFirst(url: string, init: RequestInit): Promise<{ response: Response; body: string }> {
+	try {
+		const response = await fetch(url, { ...init, signal: AbortSignal.timeout(ANSWER_WAIT_MS) });
+		const body = await response.text();
+		if (response.status >= 500 || response.status === 408 || rateLimited(response, body))
+			throw new GitHubBusy(`GitHub is busy (${said(response, body)}).`);
+		return { response, body };
+	} catch (error) {
+		if (error instanceof GitHubBusy) throw error;
+		throw new GitHubBusy("GitHub could not be reached.", { cause: error });
+	}
+}
+
+export async function commentAsApp(
+	app: GithubAppConfig,
+	input: { repo: string; number: number; body: string },
+	owns: (installationId: string) => Promise<boolean>,
+): Promise<void> {
+	const installation = await installationFor(app, input.repo, owns);
+	const granted = await askFirst(`${apiOf(app)}/app/installations/${installation}/access_tokens`, {
+		method: "POST",
+		headers: await asApp(app),
+	});
+	if (!granted.response.ok)
+		throw new GitHubRefused(`GitHub refused the installation token (${said(granted.response, granted.body)})`);
+	const { token } = JSON.parse(granted.body) as { token: string };
+	const response = await fetch(`${apiOf(app)}/repos/${input.repo}/issues/${input.number}/comments`, {
+		method: "POST",
+		headers: { ...HEADERS, authorization: `Bearer ${token}`, "content-type": "application/json" },
+		body: JSON.stringify({ body: input.body }),
+		signal: AbortSignal.timeout(ANSWER_WAIT_MS),
+	}).catch((error: unknown) => {
+		if (neverConnected(error)) throw new GitHubBusy("GitHub could not be reached.", { cause: error });
+		throw new OutcomeUnknown("The connection to GitHub broke while the comment was being posted.", { cause: error });
+	});
+	if (response.status === 201) return;
+	if (response.ok)
+		throw new GitHubRefused(`GitHub posted no comment: ${input.repo} has moved. Use the repository's new name.`);
+	const body = await response.text().catch(() => "");
+	if (response.status >= 500 || response.status === 408)
+		throw new OutcomeUnknown(`GitHub failed while posting the comment (${response.status})`);
+	if (rateLimited(response, body)) throw new GitHubBusy(`GitHub is busy (${said(response, body)}).`);
+	throw new GitHubRefused(`GitHub refused the comment (${said(response, body)})`);
 }
 
 const HEADERS = {
@@ -126,14 +173,17 @@ export async function installationFor(
 	repo: string,
 	owns: (installationId: string) => Promise<boolean>,
 ): Promise<string> {
-	const response = await fetch(`${apiOf(app)}/repos/${repo}/installation`, { headers: await asApp(app) });
+	const { response, body } = await askFirst(`${apiOf(app)}/repos/${repo}/installation`, { headers: await asApp(app) });
 	if (response.status === 404)
 		throw new GitHubRefused(
-			`The HeyGofer GitHub App is not installed on ${repo}. The owner adds it in Settings > Coding (Add GitHub App) and picks that repository.`,
+			`The HeyGofer GitHub App is not installed on ${repo}. The owner adds it in Settings > GitHub (Add GitHub App) and picks that repository.`,
 		);
-	if (!response.ok) throw new GitHubRefused(`GitHub did not say who can reach ${repo} (${response.status}).`);
-	const { id } = (await response.json()) as { id: number };
-	if (!(await owns(String(id)))) throw new GitHubRefused(`${repo} is installed for another HeyGofer account.`);
+	if (!response.ok) throw new GitHubRefused(`GitHub did not say who can reach ${repo} (${said(response, body)}).`);
+	const { id } = JSON.parse(body) as { id: number };
+	if (!(await owns(String(id))))
+		throw new GitHubRefused(
+			`The HeyGofer GitHub App on ${repo} was installed by a GitHub account that is not linked to this HeyGofer account.`,
+		);
 	return String(id);
 }
 
