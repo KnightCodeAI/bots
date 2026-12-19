@@ -58,7 +58,7 @@ test.describe("a call the server refuses", () => {
 
 	for (const [refuse, said] of [
 		["uploadFile", "Refused for this test."],
-		["uploadFile:401", "Signing in empties the message box. Copy what is in it first."],
+		["uploadFile:401", "Signing in empties your message boxes"],
 	] as const)
 		test(`puts a message back in the box when its file does not upload: ${refuse}`, async ({ page }) => {
 			await page.goto(`/bots/reviewer?refuse=${refuse}`);
@@ -105,13 +105,17 @@ test.describe("a call the server refuses", () => {
 		await expect(toast).toContainText("Sign in again to go on.");
 		await box.fill("Read this");
 		await react();
-		await expect(toast).toContainText("Signing in empties the message box.");
+		await expect(toast).toContainText("Signing in empties your message boxes");
 		await message.hover();
 		await page.getByRole("button", { name: "More message actions" }).last().click();
 		await page.getByRole("menuitem", { name: "Pin" }).click();
 		await expect(toast).toContainText("You are signed out");
-		await expect(toast).toContainText("Refused for this test. Signing in empties the message box.");
+		await expect(toast).toContainText("Refused for this test. Signing in empties your message boxes");
 		await box.fill("");
+		await page.locator("input[type=file]").first().setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("notes") });
+		await react();
+		await expect(toast).toContainText("Signing in empties your message boxes");
+		await page.getByRole("button", { name: /^Remove notes/ }).click();
 		await react();
 		await expect(toast).toContainText("Sign in again to go on.");
 	});
