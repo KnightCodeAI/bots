@@ -5,7 +5,7 @@ import { readDoc, updateDoc } from "../account/docs.ts";
 import { BotError } from "../bots/bots.ts";
 import type { ChannelId } from "./contract.ts";
 import { accountAddress } from "./mail-addresses.ts";
-import { issueLinkCode, unlink } from "./linking.ts";
+import { issueLinkCode, setLink, unlink } from "./linking.ts";
 
 type Extras = Record<string, { rules?: string; title?: string }>;
 const EXTRAS = "channel-links";
@@ -66,11 +66,7 @@ export async function linkSlackDms(sql: Sql, accountId: string, now = Date.now()
 	if (!team.owner_user_id)
 		throw new BotError(400, "slack_reinstall", "Reinstall the Slack app to link your direct messages");
 	const externalChat = `${team.team_id}:${team.owner_user_id}`;
-	await sql.query(
-		"INSERT INTO channel_links (channel, external_chat, account_id, mode, created_at) VALUES ('slack', $1, $2, 'direct', $3) " +
-			"ON CONFLICT (channel, external_chat) DO UPDATE SET account_id = excluded.account_id, bot_id = NULL, mode = 'direct', created_at = excluded.created_at, last_bot_id = NULL, last_routed_at = NULL",
-		[externalChat, accountId, now],
-	);
+	await setLink(sql, { channel: "slack", externalChat, accountId, mode: "direct" }, now);
 	await markOnboarding(sql, accountId, "chat-app");
 	return {
 		id: `slack:${externalChat}`,
