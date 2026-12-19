@@ -25,6 +25,10 @@ export async function issueLinkCode(
 export const ROOM_TAKEN =
 	"This room is linked to another HeyGofer account. Unlink it there first, then send a new code.";
 
+export async function lockChat(sql: Sql, channel: ChannelId, externalChat: string): Promise<void> {
+	await sql.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`chat-link:${channel}:${externalChat}`]);
+}
+
 export async function consumeLinkCode(
 	sql: Sql,
 	input: { channel: ChannelId; code: string; externalChat: string; group?: boolean },
@@ -41,6 +45,7 @@ export async function consumeLinkCode(
 	// A group (a Telegram group's negative id, a Slack channel) starts with the bot answering only when it is named.
 	const mode = (input.group ?? input.externalChat.startsWith("-")) ? "mentions" : "direct";
 	if (mode === "mentions") {
+		await lockChat(sql, input.channel, input.externalChat);
 		const held = await linkFor(sql, input.channel, input.externalChat);
 		if (held && held.accountId !== row.account_id) return "taken";
 	}

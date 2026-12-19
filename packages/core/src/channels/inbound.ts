@@ -17,7 +17,7 @@ import {
 import type { ChannelLink, InboundMessage, StoredLink } from "./contract.ts";
 import { consumeLinkCode, linkFor, ROOM_TAKEN, slackInstaller, unlink } from "./linking.ts";
 import { namedBot, pickBot, routeCandidates, type RouteJudge, routeChat } from "./router.ts";
-import { setChannelTitle } from "./settings.ts";
+import { moveChat, setChannelTitle } from "./settings.ts";
 
 export interface ChannelRouting {
 	database: Database;
@@ -51,6 +51,11 @@ export async function namesABot(database: Database, stored: StoredLink, text: st
 export async function telegramMessages(routing: ChannelRouting, messages: InboundMessage[]): Promise<void> {
 	const { database } = routing;
 	for (const message of messages) {
+		const { movedTo } = message;
+		if (movedTo) {
+			await database.system("telegram: group moved", (sql) => moveChat(sql, "telegram", message.externalChat, movedTo));
+			continue;
+		}
 		const linked = await database.system("telegram: link code", (sql) =>
 			consumeLinkCode(sql, { channel: "telegram", code: message.text, externalChat: message.externalChat }),
 		);

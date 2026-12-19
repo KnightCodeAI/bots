@@ -1,6 +1,6 @@
 import type { OutgoingMail } from "@heygofer/ports";
 import { hmacHex } from "@heygofer/core/auth";
-import { chatMessages, emailSender, NEW_RECIPIENTS_PER_DAY, sendMail, waitingChats } from "@heygofer/core/channels";
+import { chatMessages, consumeLinkCode, emailSender, NEW_RECIPIENTS_PER_DAY, sendMail, waitingChats } from "@heygofer/core/channels";
 import { scopedDatabase } from "@heygofer/db";
 import pg from "pg";
 import { withoutRoomNotes } from "@heygofer/core/threads";
@@ -495,6 +495,46 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		expect(await link(next.accountId, "telegram", "4557")).toBeUndefined();
 		await room(await code(next.client, "telegram"));
 		expect(await link(next.accountId, "telegram", "-4556")).toEqual({ bot_id: null, mode: "mentions" });
+	});
+
+	it("links a new room to one account when two codes for it overlap", async () => {
+		const [one, two] = [await owner("Firsthand"), await owner("Secondhand")];
+		const codes = [await code(one.client, "telegram"), await code(two.client, "telegram")];
+		const pool = new pg.Pool({ connectionString: harness.database.runtimeUrl, max: 2 });
+		const database = scopedDatabase(pool);
+		const send = (text: string, then: () => Promise<void>) =>
+			database.system("test: link code", async (sql) => {
+				const linked = await consumeLinkCode(sql, { channel: "telegram", code: text, externalChat: "-4600" });
+				await then();
+				return linked;
+			});
+		let second: Promise<unknown> | undefined;
+		const first = await send(codes[0]!, async () => {
+			second = send(codes[1]!, async () => undefined);
+			await new Promise((resolve) => setTimeout(resolve, 500));
+		});
+		expect(first).toMatchObject({ accountId: one.accountId });
+		expect(await second).toBe("taken");
+		await pool.end();
+		expect(await link(one.accountId, "telegram", "-4600")).toBeDefined();
+	});
+
+	it("keeps a Telegram group linked, with its rules and waiting answers, when it becomes a supergroup", async () => {
+		const { client, bot, accountId } = await owner("Grower");
+		await postTelegramUpdate(front, -4700, await code(client, "telegram"), undefined, { type: "group", from: 70 });
+		expect((await client.patch(`/api/channels/links/${encodeURIComponent("telegram:-4700")}`, { mode: "listen", rules: "Be brief" })).status).toBe(200);
+		await harness.database.query("INSERT INTO channel_replies (request_id, account_id, bot_id, link, created_at) VALUES ('channel:telegram:-4700:1', $1, $2, $3, 0)", [
+			accountId,
+			bot.id,
+			JSON.stringify({ channel: "telegram", externalChat: "-4700", accountId, botId: bot.id, mode: "listen" }),
+		]);
+		const grown = { type: "group", from: 70, migrate_to_chat_id: -1004700, text: undefined };
+		await postTelegramUpdate(front, -4700, "", undefined, grown);
+		await postTelegramUpdate(other, -4700, "", undefined, grown);
+		expect(await link(accountId, "telegram", "-4700")).toBeUndefined();
+		const { links } = (await (await client.get("/api/channels")).json()) as Channels;
+		expect(links.find((entry) => entry.id === "telegram:-1004700")).toMatchObject({ mode: "listen", rules: "Be brief" });
+		expect((await harness.database.query("SELECT link ->> 'externalChat' AS chat FROM channel_replies WHERE bot_id = $1", [bot.id])).rows).toEqual([{ chat: "-1004700" }]);
 	});
 
 	it("links a Telegram group in Mentions only, and passes on only what names the bot or answers it", async () => {

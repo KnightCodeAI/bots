@@ -12,6 +12,7 @@ export interface InboundMessage {
 	subject?: string;
 	mentioned?: boolean;
 	title?: string;
+	movedTo?: string;
 	attachments?: InboundAttachment[];
 }
 

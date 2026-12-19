@@ -5,7 +5,7 @@ import { readDoc, updateDoc } from "../account/docs.ts";
 import { BotError } from "../bots/bots.ts";
 import type { ChannelId } from "./contract.ts";
 import { accountAddress } from "./mail-addresses.ts";
-import { issueLinkCode, setLink, unlink } from "./linking.ts";
+import { issueLinkCode, lockChat, setLink, unlink } from "./linking.ts";
 
 type Extras = Record<string, { rules?: string; title?: string }>;
 const EXTRAS = "channel-links";
@@ -100,6 +100,27 @@ export async function updateChannelLink(
 			extras[id] = { ...extras[id], rules: patch.rules };
 		});
 	return (await channels(sql, accountId)).links.find((link) => link.id === id);
+}
+
+export async function moveChat(sql: Sql, channel: ChannelId, from: string, to: string): Promise<void> {
+	await lockChat(sql, channel, to);
+	const { rows } = await sql.query<{ account_id: string }>(
+		`UPDATE channel_links SET external_chat = $3 WHERE channel = $1 AND external_chat = $2
+		 AND NOT EXISTS (SELECT 1 FROM channel_links WHERE channel = $1 AND external_chat = $3) RETURNING account_id`,
+		[channel, from, to],
+	);
+	const accountId = rows[0]?.account_id;
+	if (!accountId) return;
+	await sql.query(
+		`UPDATE channel_replies SET link = jsonb_set(link, '{externalChat}', to_jsonb($3::text))
+		 WHERE account_id = $4 AND link ->> 'channel' = $1 AND link ->> 'externalChat' = $2`,
+		[channel, from, to, accountId],
+	);
+	await updateDoc(sql, accountId, EXTRAS, noExtras, (extras) => {
+		const kept = extras[`${channel}:${from}`];
+		if (kept) extras[`${channel}:${to}`] = kept;
+		delete extras[`${channel}:${from}`];
+	});
 }
 
 export async function setChannelTitle(sql: Sql, accountId: string, id: string, title: string): Promise<void> {
