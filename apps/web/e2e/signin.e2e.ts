@@ -37,4 +37,11 @@ test.describe("the address a sign-in goes on to", () => {
 		await page.getByRole("button", { name: "Sign in with a passkey" }).click();
 		await expect(page).toHaveURL(/\/settings\/usage$/);
 	});
+
+	test("says why Slack was not connected when Slack sent back someone signed out", async ({ page }) => {
+		await page.goto(`/signin?next=${encodeURIComponent("/settings/channels?slack=signed_out")}`);
+		await page.getByRole("button", { name: "Sign in with a passkey" }).click();
+		await expect(page.getByRole("alert")).toContainText("Slack was not connected");
+		await expect(page.getByRole("alert")).toContainText("signed out");
+	});
 });
