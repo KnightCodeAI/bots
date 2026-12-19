@@ -29,8 +29,13 @@ const isAcked = (frame: ClientFrame): frame is Acked => frame.type === "submit" 
 type Waiting = { frame: Acked; accept: () => void; refuse: (error: ApiError) => void };
 
 const REFUSED = { submit: "Your message was not accepted.", answer: "Your answer was not accepted." };
+const BECAUSE: Record<string, string> = {
+	not_found: "This chat no longer exists.",
+	bad_frame: "It cannot be sent as it is.",
+	held: "The last line in the chat says why.",
+};
 const refusal = (type: Acked["type"], code: string) =>
-	new ApiError(400, code, `${REFUSED[type]} ${code === "not_found" ? "This chat no longer exists." : "Try again."}`);
+	new ApiError(400, code, `${REFUSED[type]} ${BECAUSE[code] ?? "Try again."}`);
 
 export const threadKey = (target: ThreadTarget) =>
 	"botId" in target ? `bot:${target.botId}` : `group:${target.groupId}`;

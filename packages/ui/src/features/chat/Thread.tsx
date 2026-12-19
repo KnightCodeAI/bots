@@ -276,10 +276,6 @@ export function Thread({
 	};
 
 	const send = async (text: string, draft: Draft) => {
-		if (draft.files.length > 0) onUploading?.(true);
-		const attachments = await Promise.all(
-			draft.files.map(async (file) => (await uploadPicked(store.api, file, { kind: "attachment", botId })).id),
-		).finally(() => onUploading?.(false));
 		if (botId && "botId" in target) text = commandWords(text) ?? text;
 		if (text.length > MAX_MESSAGE_CHARS)
 			throw new ApiError(
@@ -287,6 +283,10 @@ export function Thread({
 				"too_long",
 				`A message can be ${MAX_MESSAGE_CHARS.toLocaleString("en")} characters at most. Shorten it, or attach it as a file.`,
 			);
+		if (draft.files.length > 0) onUploading?.(true);
+		const attachments = await Promise.all(
+			draft.files.map(async (file) => (await uploadPicked(store.api, file, { kind: "attachment", botId })).id),
+		).finally(() => onUploading?.(false));
 		const submitted = store.socket.submit(target, text, {
 			attachments: attachments.length ? attachments : undefined,
 			replyTo: draft.replyTo?.id,
@@ -358,7 +358,7 @@ export function Thread({
 				{openPage ? (
 					<PageStage pageId={openPage} onClose={() => setViewParam("page", null)} />
 				) : (
-					<AnswerSend.Provider value={(text) => void send(text, { files: [] })}>
+					<AnswerSend.Provider value={(text) => send(text, { files: [] })}>
 						<Transcript
 							view={streamReplies || !shown ? shown : withoutStreaming(shown)}
 							bots={bots}
@@ -385,11 +385,7 @@ export function Thread({
 				{calling && callBot && liveCalls && !turnsThisCall ? (
 					<LiveCallBar bot={callBot} onEnd={() => setCalling(false)} onTakeTurns={() => setTurnsThisCall(true)} />
 				) : calling && callBot ? (
-					<VoiceCallBar
-						bot={callBot}
-						onSend={(words) => void send(words, { files: [] })}
-						onEnd={() => setCalling(false)}
-					/>
+					<VoiceCallBar bot={callBot} onSend={(words) => send(words, { files: [] })} onEnd={() => setCalling(false)} />
 				) : (
 					<Composer
 						placeholder={

@@ -87,7 +87,9 @@ export async function postToGroup(
 	requestId: string,
 ): Promise<void> {
 	await new GroupTurns(config.database, accountId).ask(groupId, text, requestId);
-	await groupChanged(config, accountId, groupId);
+	await groupChanged(config, accountId, groupId).catch((error: unknown) =>
+		console.error(`group ${groupId}: a stored message was not announced`, error),
+	);
 }
 
 export async function stopGroup(config: BotGroupsConfig, accountId: string, groupId: string): Promise<void> {
