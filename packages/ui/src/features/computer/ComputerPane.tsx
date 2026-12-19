@@ -144,9 +144,9 @@ export function ComputerPane({ bot }: { bot: Bot }) {
 		async () => {
 			if (!takeoverId || handedOver.current.has(takeoverId)) return;
 			handedOver.current.add(takeoverId);
-			if (!controlling) void setControl(store, bot.id, true);
 			if (handoff !== takeoverId)
 				navigate(`${path}?full=1&handoff=${encodeURIComponent(takeoverId)}`, { replace: true });
+			if (!controlling) await setControl(store, bot.id, true);
 		},
 		full && takeoverId && status === "awake" ? [takeoverId] : null,
 	);

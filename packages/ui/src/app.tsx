@@ -27,6 +27,7 @@ import { SkillsLibrary } from "./features/skills/Library.tsx";
 import { RoutineCalendar } from "./features/routines/RoutineCalendar.tsx";
 import { Button } from "./primitives/Button.tsx";
 import { ToastProvider } from "./primitives/Toast.tsx";
+import { useUnhandledRefusals } from "./shell/unhandled.ts";
 import { useAppBadge, useInputModality, useScrollHover, useThemeOnPage } from "./framework/document.ts";
 import { CommandK, useCommandKShortcut } from "./shell/CommandK.tsx";
 import { InfoPane } from "./shell/InfoPane.tsx";
@@ -77,6 +78,7 @@ export function BotsApp({ api, connect, platform, sidebarHeader, desktop }: Bots
 }
 
 function Shell({ sidebarHeader }: { sidebarHeader?: ReactNode }) {
+	useUnhandledRefusals();
 	const [shared, setShared] = useState(takeShareFromLocation);
 	const route = useRoute();
 	const { data } = useBots();

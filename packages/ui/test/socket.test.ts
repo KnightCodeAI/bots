@@ -1,5 +1,11 @@
-import { type ConversationView, createFakeBackend, type WebSocketLike } from "@heygofer/protocol";
-import { describe, expect, it, vi } from "vitest";
+import {
+	ApiError,
+	type ClientFrame,
+	type ConversationView,
+	createFakeBackend,
+	type WebSocketLike,
+} from "@heygofer/protocol";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ACK_MS, ThreadSocket } from "../src/client/socket.ts";
 
 const lastText = (view: ConversationView | undefined) => {
@@ -53,6 +59,32 @@ describe("ThreadSocket", () => {
 		expect(lastText(view)).toBe(fake.state.replies.inbox);
 	});
 
+	it("tries again on a new connection when it gets no ticket, and then sends what waited", async () => {
+		const fake = createFakeBackend();
+		const sockets: WebSocketLike[] = [];
+		let refusals = 1;
+		const socket = new ThreadSocket(
+			() => {
+				const opened = fake.connect();
+				sockets.push(opened);
+				return opened;
+			},
+			async () => {
+				if (refusals-- > 0) throw new Error("refused");
+				return "ticket";
+			},
+		);
+		let view: ConversationView | undefined;
+		socket.watch({ botId: "inbox" }, (next) => {
+			view = next;
+		});
+		await fake.clock.runAll();
+		expect(view).toBeUndefined();
+		await vi.waitFor(() => expect(sockets.length).toBe(2));
+		await fake.clock.runAll();
+		expect(view?.entries.length).toBeGreaterThan(0);
+	});
+
 	it("sends a message again on a new connection when the first died without closing", async () => {
 		vi.useFakeTimers({ toFake: ["setTimeout"] });
 		try {
@@ -94,5 +126,121 @@ describe("ThreadSocket", () => {
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+});
+
+describe("ThreadSocket without a connection", () => {
+	const scripted = (ticket: () => Promise<string>) => {
+		const sockets: { socket: WebSocketLike; sent: ClientFrame[]; open: boolean; say: (frame: object) => void }[] = [];
+		const socket = new ThreadSocket(() => {
+			const listeners = new Map<string, ((event: { data: unknown }) => void)[]>();
+			const emit = (type: string, data?: unknown) => listeners.get(type)?.forEach((listener) => listener({ data }));
+			const one = {
+				sent: [] as ClientFrame[],
+				open: true,
+				say: (frame: object) => emit("message", JSON.stringify(frame)),
+				socket: {
+					readyState: 1,
+					send: (data: string) => void one.sent.push(JSON.parse(data) as ClientFrame),
+					close: () => {
+						if (!one.open) return;
+						one.open = false;
+						emit("close");
+					},
+					addEventListener: (type: string, listener: (event: { data: unknown }) => void) =>
+						listeners.set(type, [...(listeners.get(type) ?? []), listener]),
+				} as unknown as WebSocketLike,
+			};
+			sockets.push(one);
+			return one.socket;
+		}, ticket);
+		return { socket, sockets, live: () => sockets.filter((one) => one.open) };
+	};
+
+	beforeEach(() => void vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }));
+	afterEach(() => void vi.useRealTimers());
+
+	it("stops for good when the session has ended, and tries once more for each message", async () => {
+		const { socket, sockets, live } = scripted(() => Promise.reject(new ApiError(401, "unauthorized")));
+		const said = vi.fn();
+		socket.onSignedOut(said);
+		socket.watch({ botId: "inbox" }, () => undefined);
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect([sockets.length, live().length, said.mock.calls.length]).toEqual([1, 0, 1]);
+		socket.submit({ botId: "inbox" }, "hello");
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect([sockets.length, live().length, said.mock.calls]).toEqual([2, 0, [[false], [true]]]);
+	});
+
+	it.each([
+		["the tab is used again", (socket: ThreadSocket) => socket.resume()],
+		["something is sent", (socket: ThreadSocket) => socket.stop({ botId: "inbox" })],
+	])("goes on after a new sign-in once %s, with what was not sent", async (_, act) => {
+		let signedIn = false;
+		const { socket, live } = scripted(() =>
+			signedIn ? Promise.resolve("t") : Promise.reject(new ApiError(401, "unauthorized")),
+		);
+		socket.watch({ botId: "inbox" }, () => undefined);
+		socket.submit({ botId: "inbox" }, "hello");
+		await vi.advanceTimersByTimeAsync(60_000);
+		signedIn = true;
+		act(socket);
+		await vi.advanceTimersByTimeAsync(1_000);
+		live()[0]!.say({ type: "ready", accountId: "a1" });
+		expect(
+			live()[0]!
+				.sent.map((frame) => frame.type)
+				.slice(0, 3),
+		).toEqual(["auth", "subscribe", "submit"]);
+	});
+
+	it("stays closed when the app closed it, whatever the tab does", async () => {
+		const { socket, sockets } = scripted(() => Promise.resolve("t"));
+		socket.watch({ botId: "inbox" }, () => undefined);
+		socket.close();
+		socket.resume();
+		await vi.advanceTimersByTimeAsync(30_000);
+		expect(sockets).toHaveLength(1);
+	});
+
+	it("opens one connection at a time however much is sent while it waits, and then sends it all once", async () => {
+		let down = true;
+		const { socket, sockets, live } = scripted(() => (down ? Promise.reject(new Error("down")) : Promise.resolve("t")));
+		socket.watch({ botId: "inbox" }, () => undefined);
+		for (let second = 0; second < 60; second++) {
+			if (second < 20) socket.submit({ botId: "inbox" }, `message ${second}`);
+			await vi.advanceTimersByTimeAsync(1_000);
+		}
+		socket.stop({ botId: "inbox" });
+		expect(sockets.length).toBeLessThan(20);
+		down = false;
+		await vi.advanceTimersByTimeAsync(5_000);
+		expect(live()).toHaveLength(1);
+		live()[0]!.say({ type: "ready", accountId: "a1" });
+		expect(live()[0]!.sent.map((frame) => frame.type)).toEqual([
+			"auth",
+			"subscribe",
+			...Array.from({ length: 20 }, () => "submit"),
+			"stop",
+		]);
+	});
+
+	it("gives up on a ticket that never comes, and tries again", async () => {
+		const { socket, sockets, live } = scripted(() => new Promise(() => undefined));
+		const down = vi.fn();
+		socket.onDisconnect(down);
+		socket.watch({ botId: "inbox" }, () => undefined);
+		await vi.advanceTimersByTimeAsync(ACK_MS + 1_000);
+		expect([sockets.length, live().length, down.mock.calls.length]).toEqual([2, 1, 1]);
+	});
+
+	it("never signs in on a connection it has closed", async () => {
+		let give = (_: string) => undefined as void;
+		const { socket, sockets, live } = scripted(() => new Promise((resolve) => (give = resolve)));
+		socket.watch({ botId: "inbox" }, () => undefined);
+		socket.close();
+		give("late");
+		await vi.advanceTimersByTimeAsync(30_000);
+		expect([sockets.length, live().length, sockets[0]!.sent]).toEqual([1, 0, []]);
 	});
 });

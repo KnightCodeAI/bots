@@ -38,10 +38,21 @@ function realBackend(origin: string, accountId: string): BotsBackend {
 		if (!ticket || ticket.expiresAt - Date.now() < 10_000) ticket = await host().call("bots/ticket", { scope: "api" });
 		return ticket.ticket;
 	};
-	const send: typeof fetch = async (input, init) => {
+	const sendOnce: typeof fetch = async (input, init) => {
 		const headers = new Headers(init?.headers);
 		headers.set("authorization", `Ticket ${await apiTicket()}`);
 		return fetch(input, { ...init, headers });
+	};
+	const send: typeof fetch = async (input, init) => {
+		try {
+			const response = await sendOnce(input, init);
+			if (response.status !== 401) return response;
+			ticket = undefined;
+			return await sendOnce(input, init);
+		} catch (error) {
+			if ((await host().call("bots/status", {})).signedIn) throw error;
+			return Response.json({ error: "unauthorized" }, { status: 401 });
+		}
 	};
 	const sockets = origin.replace(/^http/, "ws");
 	return {

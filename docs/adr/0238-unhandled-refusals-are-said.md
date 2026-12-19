@@ -1,0 +1,28 @@
+# 0238. A refused call that no button handles is said by the shell
+
+- Status: accepted
+- Code: `packages/ui/src/shell/unhandled.ts`, `packages/protocol/src/api.ts` (`call`)
+
+## Context
+
+About 70 buttons and switches call the API without handling a refusal. When one failed, nothing on the screen said so:
+a room rule looked saved and was gone on the next load.
+
+## Decision
+
+- One listener for `unhandledrejection` in the shell shows "That did not work" with the server's reason, for an
+  `ApiError` only. The same reason is not shown again within 5 seconds.
+- A call that never reached the server is an `ApiError` too (`unreachable`), so it has words a person can read.
+- A button that can say something more useful catches the refusal itself, and the listener stays silent.
+- A 401 is said as "You are signed out", with a button that loads the sign-in page. The live connection
+  (`packages/ui/src/client/socket.ts`) stops at a 401. It tries once more when something is sent or the tab is used
+  again, so a tab goes on after a sign-in in another one.
+- The desktop app asks for a fresh ticket before it passes a 401 on (`apps/desktop/src/renderer/backend.ts`): a ticket it
+  kept too long is refused the same way as an ended session.
+- A call the app makes by itself, not for a click, must catch its refusal; `useResource` and `usePromise` do when the
+  call is awaited.
+
+## Consequences
+
+A new button needs no code to report a plain failure. A background call without a catch would show a message nobody
+asked for.

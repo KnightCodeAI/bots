@@ -1,0 +1,55 @@
+import { expect, REAL, test } from "./fixtures.ts";
+
+test.describe("a call the server refuses", () => {
+	test.skip(REAL, "the fake backend refuses the call");
+
+	test("is said when the button has no words of its own", async ({ page }) => {
+		await page.goto("/settings/channels?refuse=deleteChannelLink");
+		await page.getByRole("button", { name: /^Remove/ }).first().click();
+		await expect(page.locator("[data-sileo-toast]")).toContainText("That did not work");
+		await expect(page.locator("[data-sileo-toast]")).toContainText("Refused for this test.");
+		await expect(page.getByText("@raghav on Telegram")).toBeVisible();
+	});
+
+	test("is said once, in the button's own words when it has them", async ({ page }) => {
+		await page.goto("/settings/channels?refuse=linkSlackDms");
+		await page.getByRole("button", { name: "Link DMs" }).click();
+		await expect(page.locator("[data-sileo-toast]")).toContainText("Your direct messages were not linked");
+		await expect(page.getByText("That did not work")).toHaveCount(0);
+	});
+
+	for (const [refused, path] of [
+		["getChannels", "/settings/channels"],
+		["issueTicket", "/bots/reviewer"],
+		["setControl", "/bots/social/computer?full=1"],
+	] as const)
+		test(`is not said for what the app does by itself: ${refused}`, async ({ page }) => {
+			const unhandled: string[] = [];
+			const refusals: string[] = [];
+			page.on("pageerror", (error) => unhandled.push(error.message));
+			page.on("console", (line) => line.text() === `refused ${refused}` && refusals.push(refused));
+			await page.goto(`${path}${path.includes("?") ? "&" : "?"}refuse=${refused}`);
+			await expect.poll(() => refusals.length).toBeGreaterThan(0);
+			await page.waitForTimeout(1_000);
+			expect(unhandled).toEqual([]);
+			await expect(page.getByText("That did not work")).toHaveCount(0);
+		});
+
+	test("says the person is signed out, once, and stops trying", async ({ page }) => {
+		const refusals: string[] = [];
+		page.on("console", (line) => line.text() === "refused issueTicket" && refusals.push("issueTicket"));
+		await page.goto("/bots/reviewer?refuse=issueTicket:401");
+		await expect(page.locator("[data-sileo-toast]")).toContainText("You are signed out");
+		const tries = refusals.length;
+		await page.waitForTimeout(6_000);
+		expect(refusals.length).toBe(tries);
+		await expect(page.getByText("Couldn't reach the server")).toHaveCount(0);
+	});
+
+	test("takes someone who is signed out to the page that signs them in", async ({ page }) => {
+		await page.goto("/bots/reviewer?refuse=issueTicket:401");
+		const loaded = page.waitForEvent("load");
+		await page.getByRole("button", { name: "Sign in" }).click();
+		await loaded;
+	});
+});

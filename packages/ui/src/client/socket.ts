@@ -1,4 +1,5 @@
 import {
+	ApiError,
 	type ClientFrame,
 	type ConversationView,
 	decodeFrame,
@@ -36,10 +37,13 @@ export class ThreadSocket {
 	private ready = false;
 	private attempts = 0;
 	private closed = false;
+	private signedOut = false;
+	private retryTimer: ReturnType<typeof setTimeout> | undefined;
 	private readonly watches = new Map<string, Watch>();
 	private readonly eventListeners = new Set<(event: ServerEvent) => void>();
 	private readonly readyListeners = new Set<(resumed: boolean) => void>();
 	private readonly downListeners = new Set<() => void>();
+	private readonly signedOutListeners = new Set<(unsent: boolean) => void>();
 	private wasReady = false;
 	private readonly errorListeners = new Set<(code: string, message: string) => void>();
 	private readonly queue: ClientFrame[] = [];
@@ -79,6 +83,11 @@ export class ThreadSocket {
 	onDisconnect(listener: () => void): () => void {
 		this.downListeners.add(listener);
 		return () => this.downListeners.delete(listener);
+	}
+
+	onSignedOut(listener: (unsent: boolean) => void): () => void {
+		this.signedOutListeners.add(listener);
+		return () => this.signedOutListeners.delete(listener);
 	}
 
 	onReady(listener: (resumed: boolean) => void): () => void {
@@ -122,6 +131,8 @@ export class ThreadSocket {
 
 	close(): void {
 		this.closed = true;
+		clearTimeout(this.retryTimer);
+		this.retryTimer = undefined;
 		const socket = this.socket;
 		this.socket = undefined;
 		this.ready = false;
@@ -131,17 +142,28 @@ export class ThreadSocket {
 	reopen(): void {
 		if (!this.closed) return;
 		this.closed = false;
-		if (this.watches.size === 0 && this.queue.length === 0) return;
-		for (const watch of this.watches.values())
-			this.queue.unshift({ type: "subscribe", ...watch.target, since: watch.version });
-		void this.open();
+		this.signedOut = false;
+		if (this.watches.size > 0 || this.queue.length > 0) void this.open();
+	}
+
+	resume(): void {
+		if (this.signedOut) this.reopen();
 	}
 
 	private send(frame: ClientFrame): void {
 		if (isAcked(frame)) this.unacked.set(frame.requestId, frame);
 		this.queue.push(frame);
-		if (!this.socket) void this.open();
-		else this.flush();
+		if (frame.type !== "subscribe" && frame.type !== "unsubscribe") this.resume();
+		if (this.socket) this.flush();
+		else if (!this.closed && this.retryTimer === undefined) void this.open();
+	}
+
+	private requeue(): void {
+		const waiting = this.queue.splice(0).filter((frame) => frame.type !== "subscribe" && frame.type !== "unsubscribe");
+		for (const watch of this.watches.values())
+			this.queue.push({ type: "subscribe", ...watch.target, since: watch.version });
+		for (const frame of this.unacked.values()) if (!waiting.includes(frame)) this.queue.push(frame);
+		this.queue.push(...waiting);
 	}
 
 	private flush(): void {
@@ -160,6 +182,7 @@ export class ThreadSocket {
 	}
 
 	private async open(): Promise<void> {
+		this.requeue();
 		const socket = this.connect();
 		this.socket = socket;
 		this.ready = false;
@@ -167,27 +190,43 @@ export class ThreadSocket {
 		const start = async () => {
 			if (started) return;
 			started = true;
-			socket.send(encodeFrame({ type: "auth", ticket: await this.ticket() }));
+			const ticket = await this.ticketInTime().catch((error: unknown) => {
+				if (socket === this.socket && error instanceof ApiError && error.status === 401) this.endSession();
+				return undefined;
+			});
+			if (socket === this.socket && ticket !== undefined) return socket.send(encodeFrame({ type: "auth", ticket }));
+			this.reconnect(socket);
+			socket.close();
 		};
-		socket.addEventListener("message", (event) => this.receive(String(event.data)));
+		socket.addEventListener("message", (event) => socket === this.socket && this.receive(String(event.data)));
 		socket.addEventListener("close", () => this.reconnect(socket));
 		socket.addEventListener("open", () => void start());
 		if (socket.readyState === OPEN) await start();
+	}
+
+	private ticketInTime(): Promise<string> {
+		return Promise.race([
+			this.ticket(),
+			new Promise<never>((_, reject) => setTimeout(() => reject(new Error("no ticket in time")), ACK_MS)),
+		]);
+	}
+
+	private endSession(): void {
+		this.signedOut = true;
+		this.close();
+		for (const listener of this.signedOutListeners) listener(this.unacked.size > 0);
 	}
 
 	private reconnect(socket: WebSocketLike): void {
 		if (this.closed || socket !== this.socket) return;
 		this.socket = undefined;
 		this.ready = false;
-		for (const listener of this.downListeners) listener();
 		const delay = RECONNECT_MS[Math.min(this.attempts++, RECONNECT_MS.length - 1)];
-		setTimeout(() => {
-			if (this.closed) return;
-			for (const watch of this.watches.values())
-				this.queue.push({ type: "subscribe", ...watch.target, since: watch.version });
-			for (const frame of this.unacked.values()) if (!this.queue.includes(frame)) this.queue.push(frame);
+		this.retryTimer = setTimeout(() => {
+			this.retryTimer = undefined;
 			void this.open();
 		}, delay);
+		for (const listener of this.downListeners) listener();
 	}
 
 	private receive(text: string): void {
