@@ -799,6 +799,11 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		await postMail(front, { from: "kim@example.com", to: address, raw: rawMail({ subject: "Re: Newsletter", messageId: "<k4@example.com>", references: "<k1@example.com>", body: "One more issue please" }) });
 		await expect.poll(async () => (await userMessages("Mailer")).find((text) => text.includes("One more issue please")), { timeout: 20_000 }).toBeDefined();
 		expect((await userMessages("Writer")).find((text) => text.includes("One more issue please"))).toBeUndefined();
+		expect((await client.post(`/api/bots/${bot.id}/archive`, {})).ok).toBe(true);
+		const kept = await postMail(front, { from: "kim@example.com", to: address, raw: rawMail({ subject: "Re: Newsletter", messageId: "<k5@example.com>", references: "<k4@example.com>", body: "Anyone still there?" }) });
+		expect(await kept.json()).toMatchObject({ delivered: true });
+		expect((await harness.database.query("SELECT started FROM bot_mail WHERE account_id = $1 AND text LIKE '%Anyone still there?%'", [accountId])).rowCount).toBe(1);
+		expect((await userMessages("Mailer")).find((text) => text.includes("Anyone still there?"))).toBeUndefined();
 	}, 120_000);
 
 	async function withoutAddress(accountId: string): Promise<void> {
