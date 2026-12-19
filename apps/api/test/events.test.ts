@@ -78,7 +78,7 @@ describe.skipIf(!testServerUrl)("routine events", () => {
 			"signed-out": async (path: string) => {
 				const nobody = await fetch(`${front}${path}`, { redirect: "manual" });
 				const sent = new URL(nobody.headers.get("location")!);
-				expect([nobody.status, sent.pathname, [...sent.searchParams]]).toEqual([302, "/signin", [["next", "/settings/channels?slack=signed_out"]]]);
+				expect([nobody.status, sent.origin, sent.pathname, [...sent.searchParams]]).toEqual([302, harness.origin, "/signin", [["next", "/settings/channels?slack=signed_out"]]]);
 			},
 			"broken-state": async (path: string) => expect((await alice.client.get(path.replace("state=", "state=x"))).headers.get("location")).toMatch(/slack=expired$/),
 			"no-state": async (path: string) => expect((await alice.client.get(path.replace(/state=[^&]*/, ""))).headers.get("location")).toMatch(/slack=failed$/),

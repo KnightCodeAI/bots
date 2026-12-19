@@ -65,6 +65,15 @@ test.describe("the address a sign-in goes on to", () => {
 			await expect(page.locator(".kb-alert")).toContainText(said);
 		});
 
+	test("stops saying Slack was not connected once the person starts again", async ({ page }) => {
+		await page.goto("/settings/channels?slack=cancelled");
+		await expect(page.locator(".kb-alert")).toContainText("You cancelled");
+		const popup = page.waitForEvent("popup");
+		await page.getByRole("button", { name: "Reinstall" }).click();
+		await (await popup).close();
+		await expect(page.locator(".kb-alert")).toHaveCount(0);
+	});
+
 	for (const made of ["__proto__", "constructor", "toString"])
 		test(`says nothing for a made-up ${made}`, async ({ page }) => {
 			await page.goto(`/settings/channels?slack=${made}`);

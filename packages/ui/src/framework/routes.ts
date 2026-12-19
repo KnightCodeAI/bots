@@ -202,10 +202,10 @@ export function useViewParam(name: string): string | null {
 	return new URL(href, "http://local").searchParams.get(name);
 }
 
-export function useTakenParam(name: string): string | null {
+export function useTakenParam(name: string, shown: boolean): string | null {
 	const [taken] = useState(() => viewParam(name));
 	useEffect(() => {
-		if (taken !== null) setViewParam(name, null, { replace: true });
-	}, [name, taken]);
+		if (shown && taken !== null) setViewParam(name, null, { replace: true });
+	}, [name, shown, taken]);
 	return taken;
 }

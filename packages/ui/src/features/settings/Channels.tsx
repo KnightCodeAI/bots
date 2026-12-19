@@ -29,14 +29,20 @@ const SLACK_NOT_CONNECTED = new Map([
 	["cancelled", "You cancelled on Slack's page."],
 	["expired", "The install link had expired or was not valid."],
 	["signed_out", "You were signed out of HeyGofer in this browser when Slack sent you back."],
-	["other_account", "This install was started in another HeyGofer account, not the one you are signed in to."],
+	[
+		"other_account",
+		"This install was started in another HeyGofer account. If it was meant for that one, sign in to it and start there.",
+	],
 ]);
+
+const NO_CODE = "No code could be made";
 
 export function Channels() {
 	const store = useStore();
 	const toast = useToast();
-	const slackReturn = useTakenParam("slack");
 	const { data, error, reload } = useResource("channels", (api) => api.getChannels({}));
+	const slackReturn = useTakenParam("slack", data !== undefined);
+	const [startedAgain, setStartedAgain] = useState(false);
 	const { data: bots } = useBots();
 	const active = (bots?.bots ?? []).filter((b) => !b.archived);
 	const [code, setCode] = useState<{ code: string; expiresAt: number }>();
@@ -52,9 +58,10 @@ export function Channels() {
 	const notConnected = SLACK_NOT_CONNECTED.get(slackReturn ?? "");
 	return (
 		<>
-			{notConnected && (
+			{notConnected && !startedAgain && !data.slackOff && (
 				<Alert tone={slackReturn === "cancelled" ? "neutral" : "danger"} title="Slack was not connected">
-					{notConnected} Choose {slackButton} below to start again.
+					{notConnected} Choose {slackButton} below to{" "}
+					{slackReturn === "other_account" ? "connect this account" : "start again"}.
 				</Alert>
 			)}
 			{slackReturn === "installed" && data.slackInstalled && (
@@ -98,7 +105,11 @@ export function Channels() {
 						<SettingsRow
 							title="Link a chat"
 							control={
-								<Button variant="subtle" size="sm" onClick={() => void store.api.createTelegramCode({}).then(setCode)}>
+								<Button
+									variant="subtle"
+									size="sm"
+									onClick={() => orSay(NO_CODE, () => store.api.createTelegramCode({}).then(setCode))}
+								>
 									Get code
 								</Button>
 							}
@@ -129,9 +140,11 @@ export function Channels() {
 									variant="subtle"
 									size="sm"
 									onClick={() =>
-										orSay("Slack could not be opened", () =>
-											store.api.slackInstall({}).then((r) => window.open(r.url, "_blank", "noopener")),
-										)
+										orSay("Slack could not be opened", async () => {
+											const { url } = await store.api.slackInstall({});
+											window.open(url, "_blank", "noopener");
+											setStartedAgain(true);
+										})
 									}
 								>
 									{slackButton}
@@ -163,7 +176,7 @@ export function Channels() {
 									<Button
 										variant="subtle"
 										size="sm"
-										onClick={() => void store.api.createSlackChannelCode({}).then(setSlackCode)}
+										onClick={() => orSay(NO_CODE, () => store.api.createSlackChannelCode({}).then(setSlackCode))}
 									>
 										Get code
 									</Button>
