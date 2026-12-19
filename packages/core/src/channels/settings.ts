@@ -5,7 +5,7 @@ import { readDoc, updateDoc } from "../account/docs.ts";
 import { BotError } from "../bots/bots.ts";
 import type { ChannelId } from "./contract.ts";
 import { accountAddress } from "./mail-addresses.ts";
-import { issueLinkCode } from "./linking.ts";
+import { issueLinkCode, unlink } from "./linking.ts";
 
 type Extras = Record<string, { rules?: string; title?: string }>;
 const EXTRAS = "channel-links";
@@ -122,9 +122,5 @@ export async function channelRules(sql: Sql, accountId: string, id: string): Pro
 
 export async function deleteChannelLink(sql: Sql, accountId: string, id: string): Promise<void> {
 	const [channel, ...rest] = id.split(":");
-	await sql.query("DELETE FROM channel_links WHERE channel = $1 AND external_chat = $2 AND account_id = $3", [
-		channel,
-		rest.join(":"),
-		accountId,
-	]);
+	await unlink(sql, accountId, channel as ChannelId, rest.join(":"));
 }

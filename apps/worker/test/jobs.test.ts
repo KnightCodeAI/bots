@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { jobQueueTemplateVariant, migrateJobQueue, openJobAdder, startWorker } from "@heygofer/adapters/providers/jobs/graphile";
 import { RUNTIME_ROLE, scopedDatabase } from "@heygofer/db";
 import { recordAction, type WriteAdapter } from "@heygofer/core/actions";
-import type { ChannelSender, ChannelSenders } from "@heygofer/core/channels";
+import { type ChannelSender, type ChannelSenders, setLink as linkChat, unlink } from "@heygofer/core/channels";
 import { hostEntries } from "@heygofer/core/threads";
 import type { JobPayloads } from "@heygofer/ports";
 import { gate } from "@heygofer/core/approvals";
@@ -78,6 +78,8 @@ describe.skipIf(!testServerUrl)("jobs", () => {
 		await owner.query("INSERT INTO bots (id, account_id, name, purpose, created_at) VALUES ('bot-reply', 'acct-reply', 'Bot', '', 0)");
 		await owner.end();
 		const pool = new pg.Pool({ connectionString: database.runtimeUrl, max: 4 });
+		const chat = { channel: "telegram", externalChat: "1", accountId: "acct-reply" } as const;
+		await scopedDatabase(pool).system("test: link", (sql) => linkChat(sql, { ...chat, mode: "direct" }));
 		const sends: string[] = [];
 		let busy = 1;
 		const telegram: ChannelSender = {
@@ -112,6 +114,10 @@ describe.skipIf(!testServerUrl)("jobs", () => {
 			const system = vi.spyOn(actions.database, "system").mockRejectedValueOnce(new Error("the database did not answer"));
 			await handler(job(2));
 			system.mockRestore();
+			expect(sends).toHaveLength(2);
+			await actions.database.account("acct-reply", (sql) => unlink(sql, "acct-reply", "telegram", "1"));
+			await handler(job(2));
+			await actions.database.system("test: link", (sql) => linkChat(sql, { ...chat, mode: "direct" }));
 			expect(sends).toHaveLength(2);
 			expect(added.splice(1)).toMatchObject([{ payload: { reply: { text: "It is at nine.", attempt: 3 } } }]);
 			busy = 1;

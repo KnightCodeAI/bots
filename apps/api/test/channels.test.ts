@@ -1,6 +1,6 @@
 import type { OutgoingMail } from "@heygofer/ports";
 import { hmacHex } from "@heygofer/core/auth";
-import { emailSender, NEW_RECIPIENTS_PER_DAY, sendMail } from "@heygofer/core/channels";
+import { emailSender, NEW_RECIPIENTS_PER_DAY, sendMail, waitingChats } from "@heygofer/core/channels";
 import { scopedDatabase } from "@heygofer/db";
 import pg from "pg";
 import { withoutRoomNotes } from "@heygofer/core/threads";
@@ -278,6 +278,49 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		const answered = await fetch(`${other}/api/approvals/${approval!.id}`, { method: "POST", headers: { cookie: client.cookie(), origin: other, "content-type": "application/json" }, body: JSON.stringify({ decision: "allow" }) });
 		expect(answered.status).toBe(200);
 		await expect.poll(async () => (await telegramSent(558)).map((m) => m.text), { timeout: 30_000 }).toContain("Sorry, the mail could not go.");
+	}, 60_000);
+
+	it("sends a chat nothing more once it is unlinked or moved to another account, even when a card is answered later", async () => {
+		const { client, bot, accountId } = await owner("Leaver");
+		const next = await owner("Newcomer");
+		await withoutAddress(accountId);
+		await answering("Leaver", [{ tool: "send_email", args: { to: "dana@example.com", subject: "Hi", body: "hello" } }, "", "The secret plan is ready."]);
+		for (const chat of ["5180", "5181"]) await setLink(accountId, bot.id, "telegram", chat);
+		await postTelegramUpdate(front, 5180, "Mail Dana");
+		await expect.poll(async () => (await telegramSent(5180)).find((m) => m.text.startsWith("Email dana@example.com")), { timeout: 20_000 }).toBeDefined();
+		await harness.database.query(
+			"INSERT INTO channel_replies (request_id, account_id, bot_id, submission_id, after_card, link, created_at) SELECT 'channel:telegram:5181:1', account_id, bot_id, submission_id, after_card, jsonb_set(link, '{externalChat}', '\"5181\"'), created_at FROM channel_replies WHERE bot_id = $1",
+			[bot.id],
+		);
+		expect((await client.delete(`/api/channels/links/${encodeURIComponent("telegram:5180")}`)).ok).toBe(true);
+		await postTelegramUpdate(front, 5181, await code(next.client, "telegram"));
+		expect(await link(next.accountId, "telegram", "5181")).toBeDefined();
+		const [approval] = ((await (await client.post("/api/approvals", { botId: bot.id })).json()) as { approvals: Approval[] }).approvals;
+		expect((await client.post(`/api/approvals/${approval!.id}`, { decision: "allow" })).status).toBe(200);
+		const socket = await uiSocket(front, await socketTicket(client));
+		socket.send({ type: "subscribe", botId: bot.id });
+		await expect.poll(() => socket.view(bot.id)?.entries.some((entry) => entry.kind === "message" && entry.text === "The secret plan is ready."), { timeout: 30_000 }).toBe(true);
+		await new Promise((resolve) => setTimeout(resolve, 3_000));
+		socket.ws.close();
+		for (const chat of [5180, 5181]) expect((await telegramSent(chat)).map((m) => m.text)).not.toContain("The secret plan is ready.");
+	}, 90_000);
+
+	it("tells a chat another account took over neither progress nor a waiting card, whatever still waits for it", async () => {
+		const { bot, accountId } = await owner("Formerly");
+		const next = await owner("Latterly");
+		await setLink(accountId, bot.id, "telegram", "5182");
+		await setLink(next.accountId, next.bot.id, "telegram", "5183");
+		for (const chat of ["5182", "5183"])
+			await harness.database.query("INSERT INTO channel_replies (request_id, account_id, bot_id, link, created_at) VALUES ($1, $2, $3, $4, 0)", [
+				`channel:telegram:${chat}:1`,
+				accountId,
+				bot.id,
+				JSON.stringify({ channel: "telegram", externalChat: chat, accountId, botId: bot.id, mode: "direct" }),
+			]);
+		const pool = new pg.Pool({ connectionString: harness.database.runtimeUrl, max: 2 });
+		const chats = await scopedDatabase(pool).account(accountId, (sql) => waitingChats(sql, bot.id));
+		await pool.end();
+		expect(chats.map((chat) => chat.externalChat)).toEqual(["5182"]);
 	}, 60_000);
 
 	it("answers the waiting approval with yes or no from the owner's direct chat, never from a room", async () => {
@@ -589,6 +632,8 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		expect(await link(stranger.accountId, "slack", "T8:C5")).toBeUndefined();
 
 		await post("U9", `<@UAPP> ${await code(client, "slack")}`);
+		expect((await link(accountId, "slack", "T8:C5"))?.mode).toBe("mentions");
+		await post("U7", `<@UAPP> ${await code(stranger.client, "slack")}`);
 		expect((await link(accountId, "slack", "T8:C5"))?.mode).toBe("mentions");
 		await post("U7", "lunch at one?");
 		await post("U9", "<@UAPP> what is 2+2?");

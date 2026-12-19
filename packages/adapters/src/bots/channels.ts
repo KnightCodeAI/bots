@@ -27,6 +27,7 @@ import {
 	type OutboundAudio,
 	pendingReplies,
 	voiceNotesAnswering,
+	stillLinked,
 	recordChannelReply,
 	replyAdmitted,
 	replyAfterCard,
@@ -334,7 +335,8 @@ export async function deliverReplies(
 				MODEL_FAILURES.has(record.reason) &&
 				row.link.channel !== "email" &&
 				row.link.mode !== "listen" &&
-				!delivered.has(`${row.link.channel}:${row.link.externalChat}:failed`)
+				!delivered.has(`${row.link.channel}:${row.link.externalChat}:failed`) &&
+				(await database.account(accountId, (sql) => stillLinked(sql, row.link)))
 			) {
 				delivered.add(`${row.link.channel}:${row.link.externalChat}:failed`);
 				const name = await database.account(
@@ -394,7 +396,8 @@ export async function sendReply(
 	const api = link.channel === "api";
 	const made = await (async () => {
 		if (attempt > 1 && (await database.system("chat reply: deleted?", (sql) => isDeleted(sql, accountId))))
-			return "deleted";
+			return "gone";
+		if (!(await database.account(accountId, (sql) => stillLinked(sql, link)))) return "gone";
 		if (api) return { text: reply.text, images: [], audio: [] };
 		const audio = voiceNotes ?? (await voiceNotesFor(database, config, bot, reply));
 		return { ...(await replyWithCharts(reply.text, link.channel === "email")), audio };
@@ -402,7 +405,7 @@ export async function sendReply(
 		console.error(`bot ${botId}: the ${link.channel} reply was not made ready`, error);
 		return undefined;
 	});
-	if (made === "deleted") return false;
+	if (made === "gone") return false;
 	const sent: ChannelDelivery = !made
 		? { ok: false, error: "it could not be made ready", retryable: true, waitMs: REPLY_READ_AGAIN_MS }
 		: await config.senders[link.channel]

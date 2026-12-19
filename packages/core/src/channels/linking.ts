@@ -51,6 +51,10 @@ export async function setLink(sql: Sql, link: StoredLink, now = Date.now()): Pro
 			"ON CONFLICT (channel, external_chat) DO UPDATE SET account_id = excluded.account_id, bot_id = excluded.bot_id, mode = excluded.mode, last_bot_id = NULL, last_routed_at = NULL",
 		[link.channel, link.externalChat, link.accountId, link.botId ?? null, link.mode, now],
 	);
+	await sql.query(
+		"DELETE FROM channel_replies WHERE link ->> 'channel' = $1 AND link ->> 'externalChat' = $2 AND account_id <> $3",
+		[link.channel, link.externalChat, link.accountId],
+	);
 	return {
 		channel: link.channel,
 		externalChat: link.externalChat,
@@ -58,6 +62,30 @@ export async function setLink(sql: Sql, link: StoredLink, now = Date.now()): Pro
 		mode: link.mode,
 		...(link.botId ? { botId: link.botId } : {}),
 	};
+}
+
+export async function unlink(
+	sql: Sql,
+	accountId: string,
+	channel: ChannelId,
+	externalChat: string | null = null,
+): Promise<void> {
+	await sql.query(
+		"DELETE FROM channel_links WHERE account_id = $1 AND channel = $2 AND external_chat = COALESCE($3, external_chat)",
+		[accountId, channel, externalChat],
+	);
+	await sql.query(
+		"DELETE FROM channel_replies WHERE account_id = $1 AND link ->> 'channel' = $2 AND link ->> 'externalChat' = COALESCE($3, link ->> 'externalChat')",
+		[accountId, channel, externalChat],
+	);
+}
+
+export async function stillLinked(
+	sql: Sql,
+	link: { channel: ChannelId; externalChat: string; accountId: string },
+): Promise<boolean> {
+	if (link.channel === "email" || link.channel === "api") return true;
+	return (await linkFor(sql, link.channel, link.externalChat))?.accountId === link.accountId;
 }
 
 export async function linkFor(sql: Sql, channel: ChannelId, externalChat: string): Promise<StoredLink | undefined> {
