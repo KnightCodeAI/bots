@@ -28,8 +28,13 @@ export async function channels(sql: Sql, accountId: string, mailDomain?: string)
 		.rows[0]?.handle;
 	const label = (row: { channel: string; external_chat: string; mode: string }) => {
 		if (row.channel === "email") return row.external_chat;
-		if (row.mode === "direct") return "Direct messages";
 		const title = extras[`${row.channel}:${row.external_chat}`]?.title;
+		if (row.mode === "direct") {
+			if (row.channel !== "slack") return "Direct messages";
+			const several = links.rows.filter((other) => other.channel === "slack" && other.mode === "direct").length > 1;
+			const workspace = title ?? (several ? row.external_chat.split(":")[0] : undefined);
+			return workspace ? `Direct messages in ${workspace}` : "Direct messages";
+		}
 		if (row.channel === "slack") return title ? `#${title}` : `Channel ${row.external_chat.split(":")[1]}`;
 		return title ?? `Group ${row.external_chat}`;
 	};
