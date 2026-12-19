@@ -28,7 +28,15 @@ export const SLACK_NAME_TTL_MS = 10 * 60_000;
 const SLACK_NAMES_HELD = 5_000;
 
 export type SlackInstall =
-	| { outcome: "installed"; accountId: string; team: string; token: string; scope?: string; ownerUserId?: string }
+	| {
+			outcome: "installed";
+			accountId: string;
+			team: string;
+			teamName?: string;
+			token: string;
+			scope?: string;
+			ownerUserId?: string;
+	  }
 	| { outcome: "failed" | "expired" | "other_account" };
 
 const SLACK_EMOJI: Record<string, string> = {
@@ -235,7 +243,7 @@ export function slack(config: SlackConfig) {
 				ok?: boolean;
 				access_token?: string;
 				scope?: string;
-				team?: { id?: string };
+				team?: { id?: string; name?: string };
 				authed_user?: { id?: string };
 			};
 			if (!body.ok || !body.access_token || !body.team?.id) return { outcome: "failed" };
@@ -243,6 +251,7 @@ export function slack(config: SlackConfig) {
 				outcome: "installed",
 				accountId,
 				team: body.team.id,
+				...(body.team.name ? { teamName: body.team.name } : {}),
 				token: body.access_token,
 				...(body.scope ? { scope: body.scope } : {}),
 				...(body.authed_user?.id ? { ownerUserId: body.authed_user.id } : {}),

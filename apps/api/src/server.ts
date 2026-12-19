@@ -49,7 +49,7 @@ import { jobKeys } from "@heygofer/ports";
 import { framesSince, publish, scopedDatabase, topics } from "@heygofer/db";
 import { createApp } from "./app.ts";
 import { answerOpenQuestions, holdDiscordGateway } from "@heygofer/adapters";
-import { type ChatAppRouting, type RouteJudge } from "@heygofer/core/channels";
+import { type ChatAppRouting, type RouteJudge, setChannelTitle } from "@heygofer/core/channels";
 import { modelHelper } from "@heygofer/core/memory";
 import { botFrame, botModelChanged, type BotWork, channelFiles } from "./bot-frames.ts";
 import { askDuringCall } from "./live-ask.ts";
@@ -387,12 +387,14 @@ export async function startApi(composition: ApiComposition, options: ApiServerOp
 				completeSlackInstall: async (query) => {
 					const install = await channels.slack.completeInstall(query);
 					if (install.outcome !== "installed") return install.outcome;
-					await database.account(install.accountId, (sql) =>
-						sql.query(
+					await database.account(install.accountId, async (sql) => {
+						await sql.query(
 							"INSERT INTO slack_teams (team_id, account_id, owner_user_id) VALUES ($1, $2, $3) ON CONFLICT (team_id, account_id) DO UPDATE SET owner_user_id = excluded.owner_user_id",
 							[install.team, install.accountId, install.ownerUserId ?? null],
-						),
-					);
+						);
+						if (install.teamName && install.ownerUserId)
+							await setChannelTitle(sql, install.accountId, `slack:${install.team}:${install.ownerUserId}`, install.teamName);
+					});
 					await credentials(install.accountId).modify(`slack:${install.team}`, async () => ({ type: "api_key", key: install.token, ...(install.scope ? { scope: install.scope } : {}) }));
 					return "installed";
 				},

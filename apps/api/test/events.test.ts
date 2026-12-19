@@ -31,7 +31,7 @@ describe.skipIf(!testServerUrl)("routine events", () => {
 		slackApi = createServer((request, response) => {
 			const url = new URL(request.url ?? "/", "http://slack");
 			const answer = (body: unknown) => response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(body));
-			if (url.pathname === "/oauth.v2.access") return answer({ ok: true, access_token: SLACK_TOKEN, team: { id: "T-INSTALL" }, authed_user: { id: "U-ALICE" } });
+			if (url.pathname === "/oauth.v2.access") return answer({ ok: true, access_token: SLACK_TOKEN, team: { id: "T-INSTALL", name: "Acme" }, authed_user: { id: "U-ALICE" } });
 			if (request.headers.authorization !== `Bearer ${SLACK_TOKEN}`) return answer({ ok: false, error: "invalid_auth" });
 			if (url.pathname === "/conversations.info" && url.searchParams.get("channel") === "C7") return answer({ ok: true, channel: { name: "deploys" } });
 			if (url.pathname === "/users.info" && url.searchParams.get("user") === "U7") return answer({ ok: true, user: { real_name: "Asha Rao", profile: { display_name: "asha" } } });
@@ -69,6 +69,10 @@ describe.skipIf(!testServerUrl)("routine events", () => {
 		const own = await mallory.client.get(back);
 		expect(own.headers.get("location")).toMatch(/\/settings\/channels\?slack=installed$/);
 		expect(await installed()).toEqual([{ account_id: mallory.accountId, owner_user_id: "U-ALICE" }]);
+		await harness.database.query("INSERT INTO slack_teams (team_id, account_id, owner_user_id) VALUES ('T-OTHER', $1, 'U-ALICE')", [mallory.accountId]);
+		expect((await mallory.client.post("/api/channels/slack/dms", {})).status).toBe(200);
+		const { links } = (await (await mallory.client.get("/api/channels")).json()) as { links: { label: string }[] };
+		expect(links.map((link) => link.label)).toEqual(["Direct messages in Acme", "Direct messages in T-OTHER"]);
 	}, 60_000);
 
 	const create = async (client: Browser, botId: string, fields: Pick<Routine, "name" | "prompt" | "triggers"> & { active?: boolean }) =>
