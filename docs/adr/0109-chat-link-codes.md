@@ -20,8 +20,10 @@ drive someone's bots, or let one account take over another's Slack channel.
 - A group chat or channel already linked to another account stays there: anyone in the room can post a code, so a code
   alone must not take the room. The room is told to unlink first. A direct chat does move, because only its owner can
   write in it.
-- A code that was sent is used up even when it is refused. Others in the room have read it, and whoever sends a live code
+- A code the app recognises is used up even when it is refused. Others in the room have read it, and whoever sends a live code
   from a direct chat speaks to that account's bots as the owner.
+- Telegram gives a group a new id when it becomes a supergroup, and says so once. The link, its rules and the answers it
+  waits for move to the new id, or the bots would go quiet and anyone in the group could link it afresh.
 - For an app the owner runs on their own computer (iMessage), only that account's codes and chats count.
 
 ## Consequences

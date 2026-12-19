@@ -37,6 +37,7 @@ type Message = {
 	photo?: (TelegramFile & { width: number; height: number })[];
 	document?: TelegramFile;
 	reply_to_message?: { from?: { id: number } };
+	migrate_to_chat_id?: number;
 };
 type CallbackQuery = {
 	id: string;
@@ -239,6 +240,16 @@ export function telegram(config: TelegramConfig) {
 			const tapped = update.callback_query;
 			if (tapped) return tap(tapped);
 			const message = update.message;
+			if (message?.migrate_to_chat_id)
+				return [
+					{
+						channel: "telegram",
+						externalChat: String(message.chat.id),
+						externalUser: "",
+						text: "",
+						movedTo: String(message.migrate_to_chat_id),
+					},
+				];
 			if (!message?.from) return [];
 			const files = attachments(message);
 			const text = message.text ?? message.caption ?? "";
