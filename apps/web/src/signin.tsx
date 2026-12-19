@@ -5,12 +5,12 @@ import "./signin.css";
 
 const next = () => safeNext(viewParam("next") ?? (location.pathname === "/signin" ? "/" : currentHref()));
 
-const ERRORS: Record<string, string> = {
-	state: "That sign-in expired. Try again.",
-	denied: "Sign-in was cancelled.",
-	profile: "We could not read your profile. Try again.",
-	signups_closed: "Registration is closed.",
-};
+const ERRORS = new Map([
+	["state", "That sign-in expired. Try again."],
+	["denied", "Sign-in was cancelled."],
+	["profile", "We could not read your profile. Try again."],
+	["signups_closed", "Registration is closed."],
+]);
 
 const UNAVAILABLE = "Sign-in is unavailable right now. Your details are kept; try again in a moment.";
 
@@ -21,7 +21,7 @@ export function SignIn({ options = { github: true, google: true, mail: true } }:
 	const [code, setCode] = useState("");
 	const [sentTo, setSentTo] = useState<string>();
 	const sent = sentTo !== undefined;
-	const [error, setError] = useState(() => ERRORS[viewParam("error") ?? ""] ?? "");
+	const [error, setError] = useState(() => ERRORS.get(viewParam("error") ?? "") ?? "");
 	const [busy, setBusy] = useState<"passkey" | "send" | "verify">();
 	const pending = busy !== undefined;
 	const post = (path: string, body: unknown) =>
@@ -44,7 +44,7 @@ export function SignIn({ options = { github: true, google: true, mail: true } }:
 			const response = await post("/auth/email", { email: to });
 			if (response.ok) setSentTo(to);
 			else if (response.status === 429) setError("Too many codes; wait a little.");
-			else if (response.status === 403) setError(ERRORS.signups_closed!);
+			else if (response.status === 403) setError(ERRORS.get("signups_closed")!);
 			else if (response.status >= 500) setError(UNAVAILABLE);
 			else setError("We could not send a code to that address.");
 		});

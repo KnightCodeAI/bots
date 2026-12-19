@@ -38,10 +38,37 @@ test.describe("the address a sign-in goes on to", () => {
 		await expect(page).toHaveURL(/\/settings\/usage$/);
 	});
 
+	test("opens with a made-up error in the address", async ({ page }) => {
+		await page.goto("/signin?error=__proto__");
+		await expect(page.getByRole("button", { name: "Sign in with a passkey" })).toBeVisible();
+	});
+
 	test("says why Slack was not connected when Slack sent back someone signed out", async ({ page }) => {
 		await page.goto(`/signin?next=${encodeURIComponent("/settings/channels?slack=signed_out")}`);
 		await page.getByRole("button", { name: "Sign in with a passkey" }).click();
 		await expect(page.getByRole("alert")).toContainText("Slack was not connected");
 		await expect(page.getByRole("alert")).toContainText("signed out");
+		await page.reload();
+		await expect(page.getByRole("button", { name: "Link DMs" })).toBeVisible();
+		await expect(page.getByText("Slack was not connected")).toHaveCount(0);
 	});
+
+	for (const [outcome, said] of [
+		["failed", "did not finish"],
+		["cancelled", "You cancelled"],
+		["expired", "expired"],
+		["other_account", "another HeyGofer account"],
+		["installed", "Slack is connected"],
+	] as const)
+		test(`says how a Slack install ended: ${outcome}`, async ({ page }) => {
+			await page.goto(`/settings/channels?slack=${outcome}`);
+			await expect(page.locator(".kb-alert")).toContainText(said);
+		});
+
+	for (const made of ["__proto__", "constructor", "toString"])
+		test(`says nothing for a made-up ${made}`, async ({ page }) => {
+			await page.goto(`/settings/channels?slack=${made}`);
+			await expect(page.getByRole("button", { name: "Link DMs" })).toBeVisible();
+			await expect(page.locator(".kb-alert")).toHaveCount(0);
+		});
 });

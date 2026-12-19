@@ -3,7 +3,7 @@ import { Trash2, X } from "../../primitives/icons/index.ts";
 import { useState } from "react";
 import { ModelPicker, modelKey, useModels } from "../../shared/models/ModelPicker.tsx";
 import { formatTime } from "../../framework/time.ts";
-import { viewParam } from "../../framework/routes.ts";
+import { useTakenParam } from "../../framework/routes.ts";
 import { Button } from "../../primitives/Button.tsx";
 import { CopyButton } from "../../primitives/CopyButton.tsx";
 import { Alert } from "../../primitives/Feedback.tsx";
@@ -24,16 +24,18 @@ const CHANNEL_NAMES: Record<ChannelLink["channel"], string> = {
 	imessage: "iMessage",
 };
 
-const SLACK_NOT_CONNECTED: Record<string, string> = {
-	failed: "Slack did not finish the install.",
-	expired: "The install took longer than 10 minutes.",
-	signed_out: "You were signed out of HeyGofer in this browser when Slack sent you back.",
-};
+const SLACK_NOT_CONNECTED = new Map([
+	["failed", "Slack did not finish the install."],
+	["cancelled", "You cancelled on Slack's page."],
+	["expired", "The install link had expired or was not valid."],
+	["signed_out", "You were signed out of HeyGofer in this browser when Slack sent you back."],
+	["other_account", "This install was started in another HeyGofer account, not the one you are signed in to."],
+]);
 
 export function Channels() {
 	const store = useStore();
 	const toast = useToast();
-	const [slackReturn] = useState(() => viewParam("slack"));
+	const slackReturn = useTakenParam("slack");
 	const { data, error, reload } = useResource("channels", (api) => api.getChannels({}));
 	const { data: bots } = useBots();
 	const active = (bots?.bots ?? []).filter((b) => !b.archived);
@@ -41,29 +43,21 @@ export function Channels() {
 	const [slackCode, setSlackCode] = useState<{ code: string; expiresAt: number }>();
 	const refresh = () => store.reload("channels");
 	const name = (botId: string) => (bots?.bots ?? []).find((b) => b.id === botId)?.name ?? botId;
-	const linkDms = async () => {
-		try {
-			await store.api.linkSlackDms({});
-			refresh();
-		} catch (cause) {
-			toast({
-				text: "Your direct messages were not linked",
-				detail: cause instanceof Error ? cause.message : undefined,
-				tone: "error",
-			});
-		}
-	};
+	const orSay = (text: string, work: () => Promise<unknown>) =>
+		void work().catch((cause: unknown) =>
+			toast({ text, detail: cause instanceof Error ? cause.message : undefined, tone: "error" }),
+		);
 	if (!data) return <NotLoaded error={error} onRetry={reload} />;
 	const slackButton = data.slackInstalled ? "Reinstall" : "Add to Slack";
-	const notConnected = slackReturn ? SLACK_NOT_CONNECTED[slackReturn] : undefined;
+	const notConnected = SLACK_NOT_CONNECTED.get(slackReturn ?? "");
 	return (
 		<>
 			{notConnected && (
-				<Alert tone="danger" title="Slack was not connected">
-					{notConnected} Choose {slackButton} below to try again.
+				<Alert tone={slackReturn === "cancelled" ? "neutral" : "danger"} title="Slack was not connected">
+					{notConnected} Choose {slackButton} below to start again.
 				</Alert>
 			)}
-			{slackReturn === "installed" && (
+			{slackReturn === "installed" && data.slackInstalled && (
 				<Alert tone="accent" title="Slack is connected">
 					Choose Link DMs below to message your bots there.
 				</Alert>
@@ -134,7 +128,11 @@ export function Channels() {
 								<Button
 									variant="subtle"
 									size="sm"
-									onClick={() => void store.api.slackInstall({}).then((r) => window.open(r.url, "_blank", "noopener"))}
+									onClick={() =>
+										orSay("Slack could not be opened", () =>
+											store.api.slackInstall({}).then((r) => window.open(r.url, "_blank", "noopener")),
+										)
+									}
 								>
 									{slackButton}
 								</Button>
@@ -145,7 +143,13 @@ export function Channels() {
 								title="Your direct messages"
 								hint="Your DMs with the app reach your bots, in every workspace installed so far."
 								control={
-									<Button variant="subtle" size="sm" onClick={() => void linkDms()}>
+									<Button
+										variant="subtle"
+										size="sm"
+										onClick={() =>
+											orSay("Your direct messages were not linked", () => store.api.linkSlackDms({}).then(refresh))
+										}
+									>
 										Link DMs
 									</Button>
 								}
