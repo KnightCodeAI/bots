@@ -14,7 +14,7 @@ export type ReplyChunk = { seq: number; data: string } | { seq: number; end: tru
 export const CHUNK_BYTES = 6_000;
 export const LEASE_CHECK_MS = 1_000;
 const TAKE_WITHIN_MS = 60_000;
-const NOTIFIED_MAX = 7_000;
+const NOTIFIED_MAX = 6_500;
 const notifiedBytes = (text: string) => Buffer.byteLength(JSON.stringify(JSON.stringify(text)));
 
 export interface DesktopRelay {

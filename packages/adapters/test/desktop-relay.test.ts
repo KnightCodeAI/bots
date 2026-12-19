@@ -212,6 +212,7 @@ describe.skipIf(!testServerUrl)("desktop relay", () => {
 			"\u6f22\u5b57".repeat(7_000),
 			JSON.stringify({ a: '"\\\n' }, undefined, 2).repeat(1_500),
 			"\u{1f600}".repeat(5_000),
+			...[300, 318, 331, 340].map((quotes) => "a".repeat(6_000 - quotes) + '"'.repeat(quotes)),
 		];
 		await withLease(holder.pool, `desktop:${account}`, { ttlMs: 5_000 }, async (lease) => {
 			const stop = holder.relay.hold(account, lease, async function* (request) {
