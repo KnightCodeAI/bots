@@ -9,7 +9,8 @@ const SIGNED_OUT_MS = 20_000;
 
 const MESSAGE_WAITS =
 	"What you sent may not have arrived. Copy it before you sign in, and send it again if the chat does not have it.";
-const IN_BOX = "Signing in empties the message box. Copy what is in it first.";
+const IN_BOX =
+	"Signing in empties your message boxes, including one behind an open sheet. Copy the text first, and attach files again after.";
 const STOP_LOST = "Your Stop did not go through. Press it again once you have signed in.";
 
 export function useUnhandledRefusals(): void {
