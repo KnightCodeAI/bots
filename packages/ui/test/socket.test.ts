@@ -280,7 +280,7 @@ describe("ThreadSocket without a connection", () => {
 		say({ type: "error", code: "not_found", message: "no such bot", requestId: answer.requestId });
 		expect(await results).toMatchObject([
 			{ status: "fulfilled" },
-			{ status: "rejected", reason: { message: "Your message was not accepted. Try again." } },
+			{ status: "rejected", reason: { message: "Your message was not accepted. It cannot be sent as it is." } },
 			{ status: "rejected", reason: { message: "Your answer was not accepted. This chat no longer exists." } },
 		]);
 		expect(socket.unsent.message).toBe(false);

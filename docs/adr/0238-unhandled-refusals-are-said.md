@@ -26,9 +26,13 @@ a room rule looked saved and was gone on the next load.
   it kept too long is refused the same way as an ended session.
 - A call the app makes by itself, not for a click, must catch its refusal; `useResource` and `usePromise` do when the
   call is awaited.
-- Each message and answer ends with the server's word for it: `submit` and `answer` of the live connection give a promise
-  that fails when the server refuses that one, by request id, also for a frame it cannot read. The composer then puts
-  the message back, and the shell says why. A Stop or Retry that fails has no request id and is said as a plain failure.
+- Each message and answer ends with the server's word for it: `submit` and `answer` of the live connection give a
+  promise that fails when the server refuses that one, by request id, also for a frame it cannot read. The composer then
+  puts the message back, and the shell says why. A Stop or Retry that fails has no request id and is said as a plain
+  failure.
+- The server refuses only what it did not store, since the person is told to send it again. Once an input is stored
+  (`packages/adapters/src/runs/wake.ts`, `wakeRun`) it is accepted: a bot that does not start is logged and woken again,
+  three times, and takes the input at its next start in any case.
 - A notice gets an id of its own when it comes while the last one is leaving (`packages/ui/src/primitives/Toast.tsx`):
   the library (sileo 0.1.6) removes a leaving notice by id, and all of them had the same one.
 

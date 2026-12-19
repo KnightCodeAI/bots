@@ -16,7 +16,7 @@ export interface BotSocketDependencies {
 	pool: pg.Pool;
 	hub: SocketHub;
 	verifyTicket(ticket: string, botId: string): Promise<SocketPrincipal | undefined>;
-	handle(principal: SocketPrincipal, botId: string, frame: Extract<ClientFrame, { botId: string }>): Promise<void>;
+	handle(principal: SocketPrincipal, botId: string, frame: Extract<ClientFrame, { botId: string }>): Promise<boolean>;
 	open?(principal: SocketPrincipal, botId: string): Promise<void>;
 }
 
