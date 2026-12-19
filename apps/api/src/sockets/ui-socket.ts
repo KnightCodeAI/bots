@@ -1,4 +1,4 @@
-import { type ClientFrame, type ConversationView, decodeFrame, encodeFrame, ProtocolError, type ServerEvent, type ServerFrame } from "@heygofer/protocol";
+import { type ClientFrame, type ConversationView, decodeFrame, encodeFrame, ProtocolError, requestIdIn, type ServerEvent, type ServerFrame } from "@heygofer/protocol";
 import { accountEventsSince, framesSince, latestAccountEvent, topics } from "@heygofer/db";
 import type pg from "pg";
 import type { ServerSocket, SocketPrincipal } from "./bot-socket.ts";
@@ -57,7 +57,7 @@ export function uiSocket(socket: ServerSocket, dependencies: UiSocketDependencie
 		const groupId = frame.groupId;
 		if (frame.type === "unsubscribe") return unwatchGroup(groupId);
 		if (!dependencies.groups || !principal || !(await dependencies.groups.view(principal, groupId))) {
-			send({ type: "error", code: "not_found", message: "no such group" });
+			send({ type: "error", code: "not_found", message: "no such group", ...("requestId" in frame ? { requestId: frame.requestId } : {}) });
 			return;
 		}
 		if (frame.type === "subscribe") {
@@ -120,7 +120,13 @@ export function uiSocket(socket: ServerSocket, dependencies: UiSocketDependencie
 			try {
 				frame = decodeFrame(text) as ClientFrame;
 			} catch (error) {
-				send({ type: "error", code: "bad_frame", message: error instanceof ProtocolError ? error.message : "bad frame" });
+				const requestId = requestIdIn(text);
+				send({
+					type: "error",
+					code: "bad_frame",
+					message: error instanceof ProtocolError ? error.message : "bad frame",
+					...(requestId ? { requestId } : {}),
+				});
 				return;
 			}
 			if (!principal) {
@@ -162,6 +168,7 @@ export function uiSocket(socket: ServerSocket, dependencies: UiSocketDependencie
 				if ("requestId" in frame) send({ type: "ack", requestId: frame.requestId });
 			} catch (error) {
 				const notFound = dependencies.isNotFound(error);
+				if (!notFound) console.error(`ui socket: ${frame.type} for ${botId} failed`, error);
 				send({
 					type: "error",
 					code: notFound ? "not_found" : "failed",

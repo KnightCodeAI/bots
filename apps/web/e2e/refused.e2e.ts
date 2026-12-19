@@ -72,6 +72,25 @@ test.describe("a call the server refuses", () => {
 			await expect(page.locator(".kb-composer").getByText("notes.txt")).toBeVisible();
 		});
 
+	test("puts a message back in the box when the server does not take it", async ({ page }) => {
+		await page.goto("/bots/reviewer?refuse=submit");
+		const box = page.getByRole("textbox", { name: /Message/ });
+		await box.fill("Please check the last pull request");
+		await page.keyboard.press("Enter");
+		await expect(page.locator("[data-sileo-toast]")).toContainText("Your message was not accepted");
+		await expect(box).toHaveValue("Please check the last pull request");
+		await expect(page.getByRole("main").locator(".kb-bubble", { hasText: "Please check the last" })).toHaveCount(0);
+	});
+
+	test("says a message is too long, and keeps it", async ({ page }) => {
+		await page.goto("/bots/reviewer");
+		const box = page.getByRole("textbox", { name: /Message/ });
+		await box.fill("a".repeat(100_001));
+		await page.keyboard.press("Enter");
+		await expect(page.locator("[data-sileo-toast]")).toContainText("100,000 characters at most");
+		expect((await box.inputValue()).length).toBe(100_001);
+	});
+
 	test("takes someone who is signed out to the page that signs them in", async ({ page }) => {
 		await page.goto("/bots/reviewer?refuse=issueTicket:401");
 		const loaded = page.waitForEvent("load");

@@ -1,6 +1,6 @@
 import { ApiError } from "@heygofer/protocol";
 import { useRef } from "react";
-import { useSignedOut, useStore } from "../client/store.ts";
+import { useSignedOut, useSocketErrors, useStore } from "../client/store.ts";
 import { pageWindow, useEventListener } from "../framework/hooks.ts";
 import { type ToastMessage, useToast } from "../primitives/Toast.tsx";
 
@@ -35,6 +35,9 @@ export function useUnhandledRefusals(): void {
 		});
 	};
 	useSignedOut(saySignedOut);
+	useSocketErrors((code) => {
+		if (code === "failed") say({ text: "That did not work", detail: "Try again.", tone: "error" });
+	});
 	useEventListener<PromiseRejectionEvent>(pageWindow, "unhandledrejection", ({ reason }) => {
 		if (!(reason instanceof ApiError)) return;
 		if (reason.status === 401 || store.socket.signedOut) saySignedOut();
