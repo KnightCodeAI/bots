@@ -42,6 +42,7 @@ export class BotsStore {
 				if (document.visibilityState === "hidden") hiddenAt = Date.now();
 				else if (hiddenAt !== undefined && Date.now() - hiddenAt >= HIDDEN_REFRESH_MS) {
 					hiddenAt = undefined;
+					this.socket.resume();
 					this.refreshAll();
 				} else hiddenAt = undefined;
 			});
@@ -308,13 +309,13 @@ export function useSocketErrors(listener: (code: string, message: string) => voi
 	useEffect(() => store.socket.onError((code, message) => latest.current(code, message)), [store]);
 }
 
-export function useSignedOut(listener: () => void): void {
+export function useSignedOut(listener: (unsent: boolean) => void): void {
 	const store = useStore();
 	const latest = useRef(listener);
 	useLayoutEffect(() => {
 		latest.current = listener;
 	});
-	useEffect(() => store.socket.onSignedOut(() => latest.current()), [store]);
+	useEffect(() => store.socket.onSignedOut((unsent) => latest.current(unsent)), [store]);
 }
 
 export interface BotsClient {

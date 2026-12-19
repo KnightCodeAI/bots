@@ -160,7 +160,7 @@ describe("ThreadSocket without a connection", () => {
 	beforeEach(() => void vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }));
 	afterEach(() => void vi.useRealTimers());
 
-	it("stops for good when the session has ended, and says so again for each message", async () => {
+	it("stops for good when the session has ended, and tries once more for each message", async () => {
 		const { socket, sockets, live } = scripted(() => Promise.reject(new ApiError(401, "unauthorized")));
 		const said = vi.fn();
 		socket.onSignedOut(said);
@@ -169,7 +169,38 @@ describe("ThreadSocket without a connection", () => {
 		expect([sockets.length, live().length, said.mock.calls.length]).toEqual([1, 0, 1]);
 		socket.submit({ botId: "inbox" }, "hello");
 		await vi.advanceTimersByTimeAsync(60_000);
-		expect([sockets.length, said.mock.calls.length]).toEqual([1, 2]);
+		expect([sockets.length, live().length, said.mock.calls]).toEqual([2, 0, [[false], [true]]]);
+	});
+
+	it.each([
+		["the tab is used again", (socket: ThreadSocket) => socket.resume()],
+		["something is sent", (socket: ThreadSocket) => socket.stop({ botId: "inbox" })],
+	])("goes on after a new sign-in once %s, with what was not sent", async (_, act) => {
+		let signedIn = false;
+		const { socket, live } = scripted(() =>
+			signedIn ? Promise.resolve("t") : Promise.reject(new ApiError(401, "unauthorized")),
+		);
+		socket.watch({ botId: "inbox" }, () => undefined);
+		socket.submit({ botId: "inbox" }, "hello");
+		await vi.advanceTimersByTimeAsync(60_000);
+		signedIn = true;
+		act(socket);
+		await vi.advanceTimersByTimeAsync(1_000);
+		live()[0]!.say({ type: "ready", accountId: "a1" });
+		expect(
+			live()[0]!
+				.sent.map((frame) => frame.type)
+				.slice(0, 3),
+		).toEqual(["auth", "subscribe", "submit"]);
+	});
+
+	it("stays closed when the app closed it, whatever the tab does", async () => {
+		const { socket, sockets } = scripted(() => Promise.resolve("t"));
+		socket.watch({ botId: "inbox" }, () => undefined);
+		socket.close();
+		socket.resume();
+		await vi.advanceTimersByTimeAsync(30_000);
+		expect(sockets).toHaveLength(1);
 	});
 
 	it("opens one connection at a time however much is sent while it waits, and then sends it all once", async () => {

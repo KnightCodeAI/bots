@@ -43,7 +43,7 @@ export class ThreadSocket {
 	private readonly eventListeners = new Set<(event: ServerEvent) => void>();
 	private readonly readyListeners = new Set<(resumed: boolean) => void>();
 	private readonly downListeners = new Set<() => void>();
-	private readonly signedOutListeners = new Set<() => void>();
+	private readonly signedOutListeners = new Set<(unsent: boolean) => void>();
 	private wasReady = false;
 	private readonly errorListeners = new Set<(code: string, message: string) => void>();
 	private readonly queue: ClientFrame[] = [];
@@ -85,7 +85,7 @@ export class ThreadSocket {
 		return () => this.downListeners.delete(listener);
 	}
 
-	onSignedOut(listener: () => void): () => void {
+	onSignedOut(listener: (unsent: boolean) => void): () => void {
 		this.signedOutListeners.add(listener);
 		return () => this.signedOutListeners.delete(listener);
 	}
@@ -140,15 +140,20 @@ export class ThreadSocket {
 	}
 
 	reopen(): void {
-		if (!this.closed || this.signedOut) return;
+		if (!this.closed) return;
 		this.closed = false;
+		this.signedOut = false;
 		if (this.watches.size > 0 || this.queue.length > 0) void this.open();
+	}
+
+	resume(): void {
+		if (this.signedOut) this.reopen();
 	}
 
 	private send(frame: ClientFrame): void {
 		if (isAcked(frame)) this.unacked.set(frame.requestId, frame);
 		this.queue.push(frame);
-		if (this.signedOut && isAcked(frame)) for (const listener of this.signedOutListeners) listener();
+		if (frame.type !== "subscribe" && frame.type !== "unsubscribe") this.resume();
 		if (this.socket) this.flush();
 		else if (!this.closed && this.retryTimer === undefined) void this.open();
 	}
@@ -209,7 +214,7 @@ export class ThreadSocket {
 	private endSession(): void {
 		this.signedOut = true;
 		this.close();
-		for (const listener of this.signedOutListeners) listener();
+		for (const listener of this.signedOutListeners) listener(this.unacked.size > 0);
 	}
 
 	private reconnect(socket: WebSocketLike): void {
