@@ -56,7 +56,16 @@ export {
 	slackDirect,
 	telegramMessages,
 } from "./inbound.ts";
-export { consumeLinkCode, issueLinkCode, linkFor, noteRouted, setLink, slackInstaller } from "./linking.ts";
+export {
+	consumeLinkCode,
+	issueLinkCode,
+	linkFor,
+	noteRouted,
+	setLink,
+	slackInstaller,
+	stillLinked,
+	unlink,
+} from "./linking.ts";
 export {
 	FOLLOW_UP_MS,
 	mainBot,

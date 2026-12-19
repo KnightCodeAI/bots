@@ -93,26 +93,28 @@ export async function slackDirect(routing: ChannelRouting, messages: InboundMess
 	}
 }
 
+class NotInstaller extends Error {}
+
 export async function slackChannelPost(routing: ChannelRouting, message: InboundMessage): Promise<void> {
 	const { database } = routing;
 	const [team] = message.externalChat.split(":");
 	if (message.mentioned) {
 		const code = message.text.replace(/<@[A-Z0-9]+>/g, "").trim();
-		const linked = await database.system("slack: link code", async (sql) => {
-			const link = await consumeLinkCode(sql, {
-				channel: "slack",
-				code,
-				externalChat: message.externalChat,
-				group: true,
+		const linked = await database
+			.system("slack: link code", async (sql) => {
+				const link = await consumeLinkCode(sql, {
+					channel: "slack",
+					code,
+					externalChat: message.externalChat,
+					group: true,
+				});
+				if (link && !(await slackInstaller(sql, team!, link.accountId))) throw new NotInstaller();
+				return link;
+			})
+			.catch((error: unknown) => {
+				if (error instanceof NotInstaller) return null;
+				throw error;
 			});
-			if (link && !(await slackInstaller(sql, team!, link.accountId))) {
-				await sql.query("DELETE FROM channel_links WHERE channel = 'slack' AND external_chat = $1", [
-					message.externalChat,
-				]);
-				return null;
-			}
-			return link;
-		});
 		if (linked === null) return;
 		if (linked) {
 			const name = await routing.slackChannelName(linked.accountId, message.externalChat);

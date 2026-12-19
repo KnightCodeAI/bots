@@ -7,6 +7,7 @@ import {
 	deleteChannelLink,
 	linkCode,
 	linkSlackDms,
+	unlink,
 	updateChannelLink,
 } from "@heygofer/core/channels";
 import { recordSecurityEvent } from "@heygofer/core/account";
@@ -72,7 +73,7 @@ export const CHANNEL_HANDLERS: Handlers = {
 	disconnectIMessage: async (deps, principal) => {
 		await deps.channelRoutes.imessage.disconnect(principal.accountId);
 		await inAccount(deps, principal, async (sql) => {
-			await sql.query("DELETE FROM channel_links WHERE channel = 'imessage' AND account_id = $1", [principal.accountId]);
+			await unlink(sql, principal.accountId, "imessage");
 			await recordSecurityEvent(sql, principal.accountId, { kind: "app", text: "Disconnected iMessage" });
 		});
 		return { ok: true };
