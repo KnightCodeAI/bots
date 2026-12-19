@@ -69,6 +69,9 @@ async function call(
 		method: route.method,
 		headers: hasBody ? { "content-type": "application/json" } : undefined,
 		body: hasBody ? JSON.stringify(rest) : undefined,
+	}).catch((cause: unknown) => {
+		if (!(cause instanceof TypeError)) throw cause;
+		throw Object.assign(new ApiError(503, "unreachable"), { cause });
 	});
 	if (!response.ok) {
 		const body: unknown = await response.json().catch(() => undefined);

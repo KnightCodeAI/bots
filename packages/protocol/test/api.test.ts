@@ -42,6 +42,18 @@ describe("createApiClient", () => {
 		await expect(failure).rejects.toBeInstanceOf(ApiError);
 		await expect(failure).rejects.toMatchObject({ status: 404, code: "not_found" });
 	});
+
+	it("says the server did not answer when there is no connection, and passes any other failure on", async () => {
+		const failing = (cause: Error) =>
+			createApiClient(() => Promise.reject(cause), "https://bots.test").getBot({ botId: "x" });
+		const offline = new TypeError("Failed to fetch");
+		await expect(failing(offline)).rejects.toMatchObject({
+			code: "unreachable",
+			message: "The server did not answer. Try again in a moment.",
+			cause: offline,
+		});
+		await expect(failing(new Error("Sign in first"))).rejects.toThrow("Sign in first");
+	});
 });
 
 describe("a success whose body is broken", () => {

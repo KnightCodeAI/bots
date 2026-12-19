@@ -349,6 +349,7 @@ The `/delete-comment` skill moves decision comments here.
 - [0223. Secrets and secret links are shown once and never read back](0223-secrets-are-shown-once.md)
 - [0224. Token colours are chosen for WCAG contrast, not only to match the reference](0224-token-colours-meet-wcag-contrast.md)
 - [0225. The UI restores browser defaults inside its own root at zero specificity](0225-ui-styles-inside-a-host.md)
+- [0238. A refused call that no button handles is said by the shell](0238-unhandled-refusals-are-said.md)
 
 ### web
 

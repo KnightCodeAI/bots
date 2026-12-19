@@ -4,6 +4,7 @@ import {
 	createFakeBackend,
 	defaultSeed,
 	type FakeSeed,
+	matchRoute,
 	realtimeClock,
 	seedFrom,
 	type WebSocketLike,
@@ -25,7 +26,13 @@ export async function createClient(): Promise<Client> {
 	const seed = await chooseSeed();
 	if (seed.templates.length === 0) seed.templates = TEMPLATES;
 	const fake = createFakeBackend(seed, { clock: realtimeClock() });
-	return { api: createApiClient(fake.fetch, location.origin), connect: () => fake.connect() };
+	const refused = viewParam("refuse");
+	const answer: typeof fetch = async (input, init) => {
+		const request = new Request(input, init);
+		const route = matchRoute(request.method, new URL(request.url).pathname)?.route.name;
+		return route === refused ? Response.json({ error: "refused", message: "Refused for this test." }, { status: 403 }) : fake.fetch(input, init);
+	};
+	return { api: createApiClient(refused ? answer : fake.fetch, location.origin), connect: () => fake.connect() };
 }
 
 async function chooseSeed(): Promise<FakeSeed> {
