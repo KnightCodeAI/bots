@@ -21,6 +21,9 @@ that arrive through a proxy or tunnel.
 - Linking a sign-in provider is a form POST, not a GET, so the origin check applies to it.
 - The return from an MCP server sign-in completes only if the signed-in account's own pending sign-in holds the
   `state`.
+- The return from a Slack install completes only if the account that asked for it, named in the signed `state`, is the one
+  signed in. Otherwise a stranger could send their own install link, and the Slack user who approves it would hand their
+  direct messages to the stranger's account.
 
 ## Consequences
 

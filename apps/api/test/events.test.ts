@@ -31,6 +31,7 @@ describe.skipIf(!testServerUrl)("routine events", () => {
 		slackApi = createServer((request, response) => {
 			const url = new URL(request.url ?? "/", "http://slack");
 			const answer = (body: unknown) => response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(body));
+			if (url.pathname === "/oauth.v2.access") return answer({ ok: true, access_token: SLACK_TOKEN, team: { id: "T-INSTALL" }, authed_user: { id: "U-ALICE" } });
 			if (request.headers.authorization !== `Bearer ${SLACK_TOKEN}`) return answer({ ok: false, error: "invalid_auth" });
 			if (url.pathname === "/conversations.info" && url.searchParams.get("channel") === "C7") return answer({ ok: true, channel: { name: "deploys" } });
 			if (url.pathname === "/users.info" && url.searchParams.get("user") === "U7") return answer({ ok: true, user: { real_name: "Asha Rao", profile: { display_name: "asha" } } });
@@ -40,7 +41,7 @@ describe.skipIf(!testServerUrl)("routine events", () => {
 		const options = {
 			idleMs: 30_000,
 			connectors: { integration: new ComposioClient({ apiKey: COMPOSIO_TEST_KEY, baseUrl: composio.url }) },
-			channels: { slack: { signingSecret: SLACK_SECRET, apiUrl: `http://127.0.0.1:${(slackApi.address() as { port: number }).port}` } },
+			channels: { slack: { clientId: "slack-client", clientSecret: "slack-secret", signingSecret: SLACK_SECRET, apiUrl: `http://127.0.0.1:${(slackApi.address() as { port: number }).port}` } },
 			events: { githubApp: { appId: "4242", privateKey: "unused", webhookSecret: GITHUB_SECRET }, appEventsSecret: APP_EVENTS_SECRET },
 		};
 		front = (await harness.start(options)).base;
@@ -52,6 +53,23 @@ describe.skipIf(!testServerUrl)("routine events", () => {
 		await harness?.close();
 		await new Promise((resolve) => slackApi?.close(resolve));
 	});
+
+	it("connects Slack only for the account that is signed in when Slack sends the person back", async () => {
+		const mallory = await accountWithBot(front, "Mallory");
+		const alice = await accountWithBot(front, "Alice");
+		const { url } = (await (await mallory.client.post("/api/channels/slack/install", {})).json()) as { url: string };
+		const back = `/auth/slack/callback?state=${encodeURIComponent(new URL(url).searchParams.get("state")!)}&code=from-slack`;
+		const installed = async () => (await harness.database.query("SELECT account_id, owner_user_id FROM slack_teams WHERE team_id = 'T-INSTALL'")).rows;
+		const tricked = await alice.client.get(back);
+		expect([tricked.status, await tricked.text()]).toEqual([403, expect.stringMatching(/another HeyGofer account/)]);
+		const nobody = await fetch(`${front}${back}`, { redirect: "manual" });
+		expect(nobody.status).toBe(302);
+		expect(new URL(nobody.headers.get("location")!).searchParams.get("next")).toBe(back);
+		expect(await installed()).toEqual([]);
+		const own = await mallory.client.get(back);
+		expect(own.headers.get("location")).toMatch(/\/settings\/channels\?slack=installed$/);
+		expect(await installed()).toEqual([{ account_id: mallory.accountId, owner_user_id: "U-ALICE" }]);
+	}, 60_000);
 
 	const create = async (client: Browser, botId: string, fields: Pick<Routine, "name" | "prompt" | "triggers"> & { active?: boolean }) =>
 		(await (await client.post("/api/routines", { botId, active: true, grant, ...fields })).json()) as Routine;
