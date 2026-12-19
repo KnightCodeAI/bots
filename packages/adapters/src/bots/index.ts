@@ -146,3 +146,4 @@ export {
 	failureDetail,
 	setBackupModels,
 } from "./backup-models.ts";
+export { countedModels } from "./counted-models.ts";

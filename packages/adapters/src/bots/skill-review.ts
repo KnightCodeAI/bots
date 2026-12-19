@@ -54,7 +54,7 @@ export async function reviewSkills(
 		return { name: settings.name, log, since, skills };
 	});
 	if (!claimed) return undefined;
-	const helper = await helperOf(config, accountId, botId);
+	const helper = await helperOf(config, accountId, botId, { helper: true, routineId: null });
 	if (!helper) return undefined;
 	const view = viewOfFrames(await framesSince(config.pool, accountId, botId, undefined));
 	const messages = view.entries.flatMap((entry) =>

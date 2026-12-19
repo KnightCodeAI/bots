@@ -12,7 +12,7 @@ export async function stopTeaching(
 	botId: string,
 	sessionId: string,
 ): Promise<SkillDraft> {
-	const helper = await helperOf(config, accountId, botId);
+	const helper = await helperOf(config, accountId, botId, { helper: true, routineId: null });
 	if (!helper) throw new Error("The bot has no model to draft with.");
 	const shown = await config.database.account(accountId, (sql) => new Teaching(sql, accountId, botId).stop(sessionId));
 	const draft = await draftFromDemonstration(shown, helper);

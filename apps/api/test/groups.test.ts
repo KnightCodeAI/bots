@@ -109,6 +109,8 @@ describe.skipIf(!testServerUrl)("groups", () => {
 			.toEqual(["user: Draft the launch post", `${nova!.id}: Draft is ready.`, "event: Nova handed the next step to Finley", `${finley!.id}: Reviewed: looks good.`]);
 		await expect.poll(() => latest()?.running, { timeout: 10_000 }).toBe(false);
 		expect(((await (await client.post("/api/bots/query", {})).json()) as { groups: Group[] }).groups).toEqual([expect.objectContaining({ id: group.id, preview: "Reviewed: looks good." })]);
+		const { rows: used } = (await (await client.post("/api/usage", {})).json()) as { rows: { botId: string; runs: number; inputTokens: number }[] };
+		for (const bot of [nova!, finley!]) expect(used).toContainEqual(expect.objectContaining({ botId: bot.id, runs: 1, inputTokens: expect.any(Number) }));
 		await script({ passInGroups: ["Nova"] });
 		socket.send({ type: "submit", groupId: group.id, text: "anything else?", requestId: "r-group-2" });
 		await expect.poll(() => (latest()?.entries ?? []).some((entry) => entry.kind === "turn" && entry.botId === nova!.id && entry.outcome === "pass"), { timeout: 30_000 }).toBe(true);

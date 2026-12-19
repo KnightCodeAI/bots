@@ -101,6 +101,9 @@ describe.skipIf(!testServerUrl)("nudges", () => {
 		await new Promise((resolve) => setTimeout(resolve, 1_500));
 		expect((await checks(bot.id)).rows).toHaveLength(1);
 		expect(await nudgeCards(accountId, bot.id)).toHaveLength(1);
+		const used = (await harness.database.query("SELECT helper, routine_id FROM usage WHERE bot_id = $1 AND input > 0", [bot.id])).rows;
+		expect(used.length).toBeGreaterThanOrEqual(requests.length);
+		for (const row of used) expect(row).toEqual({ helper: true, routine_id: null });
 
 		const dismissed = (await (await client.post(`/api/prepared/${card!.matterId}`, { action: "dismiss" })).json()) as PreparedWork;
 		expect(dismissed.state).toBe("dismissed");
