@@ -285,10 +285,15 @@ export function useOffline(graceMs: number): boolean {
 			clearTimeout(grace);
 			setOffline(false);
 		});
+		const out = store.socket.onSignedOut(() => {
+			clearTimeout(grace);
+			setOffline(false);
+		});
 		return () => {
 			clearTimeout(grace);
 			down();
 			up();
+			out();
 		};
 	}, [store, graceMs]);
 	return offline;
@@ -301,6 +306,15 @@ export function useSocketErrors(listener: (code: string, message: string) => voi
 		latest.current = listener;
 	});
 	useEffect(() => store.socket.onError((code, message) => latest.current(code, message)), [store]);
+}
+
+export function useSignedOut(listener: () => void): void {
+	const store = useStore();
+	const latest = useRef(listener);
+	useLayoutEffect(() => {
+		latest.current = listener;
+	});
+	useEffect(() => store.socket.onSignedOut(() => latest.current()), [store]);
 }
 
 export interface BotsClient {

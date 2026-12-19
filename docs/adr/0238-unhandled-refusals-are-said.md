@@ -14,6 +14,8 @@ a room rule looked saved and was gone on the next load.
   `ApiError` only. The same reason is not shown again within 5 seconds.
 - A call that never reached the server is an `ApiError` too (`unreachable`), so it has words a person can read.
 - A button that can say something more useful catches the refusal itself, and the listener stays silent.
+- A 401 is said as "You are signed out", with a button that loads the sign-in page. The live connection
+  (`packages/ui/src/client/socket.ts`) stops at a 401 instead of trying again, and says so for each message sent.
 - A call the app makes by itself, not for a click, must catch its refusal; `useResource` and `usePromise` do when the
   call is awaited.
 
