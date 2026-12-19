@@ -26,24 +26,28 @@ export async function createClient(): Promise<Client> {
 	const seed = await chooseSeed();
 	if (seed.templates.length === 0) seed.templates = TEMPLATES;
 	const fake = createFakeBackend(seed, { clock: realtimeClock() });
-	const [refused, status] = viewParam("refuse")?.split(":") ?? [];
+	const refused = new Map<string, number>();
+	for (const one of viewParam("refuse")?.split(",") ?? []) {
+		const [route, status = "403"] = one.split(":");
+		if (route) refused.set(route, Number(status));
+	}
 	const answer: typeof fetch = async (input, init) => {
 		const request = new Request(input, init);
 		const route = matchRoute(request.method, new URL(request.url).pathname)?.route.name;
-		if (route !== refused) return fake.fetch(input, init);
+		if (!route || !refused.has(route)) return fake.fetch(input, init);
 		console.info(`refused ${route}`);
-		return Response.json({ error: "refused", message: "Refused for this test." }, { status: Number(status ?? 403) });
+		return Response.json({ error: "refused", message: "Refused for this test." }, { status: refused.get(route) });
 	};
 	const connect = () => {
 		const socket = fake.connect();
 		const send = socket.send.bind(socket);
 		socket.send = (data) => {
 			const frame = JSON.parse(data) as { type: string };
-			send(frame.type === refused ? JSON.stringify({ ...frame, type: "refused" }) : data);
+			send(refused.has(frame.type) ? JSON.stringify({ ...frame, type: "refused" }) : data);
 		};
 		return socket;
 	};
-	return { api: createApiClient(refused ? answer : fake.fetch, location.origin), connect };
+	return { api: createApiClient(refused.size > 0 ? answer : fake.fetch, location.origin), connect };
 }
 
 async function chooseSeed(): Promise<FakeSeed> {

@@ -27,7 +27,11 @@ async function bytesOf(blob: Blob, name: string): Promise<Uint8Array> {
 	try {
 		return new Uint8Array(await blob.arrayBuffer());
 	} catch (cause) {
-		const error = new ApiError(400, "unreadable_file", `${name} could not be read. Add it again in its place.`);
+		const error = new ApiError(
+			400,
+			"unreadable_file",
+			`${name} could not be read. Remove it if it is still attached, then add it again.`,
+		);
 		throw Object.assign(error, { cause });
 	}
 }
