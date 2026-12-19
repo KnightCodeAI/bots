@@ -72,7 +72,7 @@ describe.skipIf(!testServerUrl)("routine events", () => {
 		await harness.database.query("INSERT INTO slack_teams (team_id, account_id, owner_user_id) VALUES ('T-OTHER', $1, 'U-ALICE')", [mallory.accountId]);
 		expect((await mallory.client.post("/api/channels/slack/dms", {})).status).toBe(200);
 		const { links } = (await (await mallory.client.get("/api/channels")).json()) as { links: { label: string }[] };
-		expect(links.map((link) => link.label).sort()).toEqual(["Direct messages in Acme", "Direct messages in T-OTHER"]);
+		expect(links.map((link) => link.label)).toEqual(["Direct messages in Acme", "Direct messages in T-OTHER"]);
 	}, 60_000);
 
 	const create = async (client: Browser, botId: string, fields: Pick<Routine, "name" | "prompt" | "triggers"> & { active?: boolean }) =>

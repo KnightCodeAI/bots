@@ -19,7 +19,7 @@ export async function channels(sql: Sql, accountId: string, mailDomain?: string)
 		mode: string;
 		created_at: string;
 	}>(
-		"SELECT channel, external_chat, bot_id, mode, created_at FROM channel_links WHERE account_id = $1 ORDER BY created_at",
+		"SELECT channel, external_chat, bot_id, mode, created_at FROM channel_links WHERE account_id = $1 ORDER BY created_at, external_chat",
 		[accountId],
 	);
 	const slack = await sql.query("SELECT 1 FROM slack_teams WHERE account_id = $1 LIMIT 1", [accountId]);
@@ -131,8 +131,10 @@ export async function moveChat(sql: Sql, channel: ChannelId, from: string, to: s
 }
 
 export async function setChannelTitle(sql: Sql, accountId: string, id: string, title: string): Promise<void> {
+	const line = title.replace(/[\s\p{Cc}\p{Cs}]+/gu, " ").trim();
+	if (!line) return;
 	await updateDoc(sql, accountId, EXTRAS, noExtras, (extras) => {
-		extras[id] = { ...extras[id], title: title.slice(0, 200) };
+		extras[id] = { ...extras[id], title: [...line].slice(0, 200).join("") };
 	});
 }
 

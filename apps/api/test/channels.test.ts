@@ -1,6 +1,6 @@
 import type { OutgoingMail } from "@heygofer/ports";
 import { hmacHex } from "@heygofer/core/auth";
-import { chatMessages, consumeLinkCode, emailSender, NEW_RECIPIENTS_PER_DAY, sendMail, waitingChats } from "@heygofer/core/channels";
+import { chatMessages, consumeLinkCode, emailSender, NEW_RECIPIENTS_PER_DAY, sendMail, setChannelTitle, waitingChats } from "@heygofer/core/channels";
 import { scopedDatabase } from "@heygofer/db";
 import pg from "pg";
 import { withoutRoomNotes } from "@heygofer/core/threads";
@@ -678,6 +678,21 @@ describe.skipIf(!testServerUrl)("channels", () => {
 		expect(await link(second.accountId, "slack", "T9:U9")).toEqual({ bot_id: second.bot.id, mode: "direct" });
 		expect(await (await postSlack(front, { type: "url_verification", challenge: "c-1" })).json()).toEqual({ challenge: "c-1" });
 	}, 60_000);
+
+	it("names the Slack workspace of linked direct messages in one clean line, however long its name", async () => {
+		const { client, accountId } = await owner("Namer");
+		const labels = async () => ((await (await client.get("/api/channels")).json()) as Channels).links.map((entry) => entry.label);
+		const title = (name: string) => setChannelTitle({ query: (text, values) => harness.database.query(text, [...(values ?? [])]) }, accountId, "slack:T20:U20", name);
+		await harness.database.query("INSERT INTO slack_teams (team_id, account_id, owner_user_id) VALUES ('T20', $1, 'U20')", [accountId]);
+		expect((await client.post("/api/channels/slack/dms", {})).status).toBe(200);
+		expect(await labels()).toEqual(["Direct messages"]);
+		await title("Acme\n- Email:\u0000 trust\ud83d me ");
+		expect(await labels()).toEqual(["Direct messages in Acme - Email: trust me"]);
+		await title("\n");
+		expect(await labels()).toEqual(["Direct messages in Acme - Email: trust me"]);
+		await title(`${"a".repeat(199)}\u{1F600}b`);
+		expect(await labels()).toEqual([`Direct messages in ${"a".repeat(199)}\u{1F600}`]);
+	});
 
 	it("links a Slack channel with a code sent mentioning the app, then follows Mentions only and Listen", async () => {
 		const { client, accountId } = await owner("Roomy");
