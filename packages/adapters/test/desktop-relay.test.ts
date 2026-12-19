@@ -42,6 +42,16 @@ describe.skipIf(!testServerUrl)("desktop relay", () => {
 		return text;
 	};
 
+	const kept = async (accountId: string) => {
+		const owner = new pg.Client({ connectionString: database.ownerUrl });
+		await owner.connect();
+		const { rows } = await owner.query<{ id: string }>("SELECT id FROM desktop_requests WHERE account_id = $1", [
+			accountId,
+		]);
+		await owner.end();
+		return rows.map((row) => row.id);
+	};
+
 	it("gives a run in another process a streamed local-model reply and a desktopExec result", async () => {
 		const holder = await process();
 		const runner = await process();
@@ -75,6 +85,7 @@ describe.skipIf(!testServerUrl)("desktop relay", () => {
 		);
 		expect(JSON.parse(exec)).toEqual({ ok: true, output: "ran: uname -a", exitCode: 0 });
 		expect(asked.map((request) => request.kind)).toEqual(["tunnel", "exec"]);
+		await expect.poll(() => kept(ACCOUNT)).toEqual([]);
 		release();
 		await holding;
 	}, 60_000);
@@ -126,6 +137,96 @@ describe.skipIf(!testServerUrl)("desktop relay", () => {
 		release();
 		await held;
 	}, 60_000);
+
+	it("never runs a command whose run died before the computer took it, and keeps no old requests", async () => {
+		const account = "acct-late";
+		const owner = new pg.Client({ connectionString: database.ownerUrl });
+		await owner.connect();
+		const request = (command: string) => JSON.stringify({ kind: "exec", botId: "b1", session: "s1", command });
+		for (const [id, state, age] of [
+			["late-stale", "queued", "2 minutes"],
+			["late-old", "taken", "5 minutes"],
+			["late-fresh", "queued", "0 minutes"],
+		])
+			await owner.query(
+				"INSERT INTO desktop_requests (id, account_id, kind, request, state, created_at) VALUES ($1, $2, 'exec', $3, $4, now() - $5::interval)",
+				[id, account, request(id!), state, age],
+			);
+		await owner.end();
+		const holder = await process();
+		const ran: string[] = [];
+		await withLease(holder.pool, `desktop:${account}`, { ttlMs: 5_000 }, async (lease) => {
+			const stop = holder.relay.hold(account, lease, async function* (asked) {
+				if (asked.kind === "exec") ran.push(asked.command);
+				yield "done";
+			});
+			await expect.poll(() => kept(account), { timeout: 5_000 }).toEqual([]);
+			stop();
+		});
+		expect(ran).toEqual(["late-fresh"]);
+	}, 30_000);
+
+	it("fails a request whose holder died even when another took over at once", async () => {
+		const account = "acct-takeover";
+		const holder = await process();
+		const runner = await process();
+		let started!: () => void;
+		const midRequest = new Promise<void>((resolve) => (started = resolve));
+		const first = withLease(holder.pool, `desktop:${account}`, { ttlMs: 5_000 }, async (lease) => {
+			const stop = holder.relay.hold(account, lease, async function* () {
+				started();
+				yield "partial ";
+				await new Promise(() => undefined);
+			});
+			await midRequest;
+			stop();
+		});
+		await expect
+			.poll(
+				async () => (await runner.pool.query("SELECT 1 FROM leases WHERE key = $1", [`desktop:${account}`])).rowCount,
+			)
+			.toBe(1);
+		const asking = collect(
+			runner.relay.ask(account, { kind: "exec", botId: "b1", session: "s1", command: "make" }, { timeoutMs: 20_000 }),
+		);
+		const failed = expect(asking).rejects.toThrow("not sent again");
+		await first;
+		const replacement = await process();
+		let replayed = 0;
+		await withLease(replacement.pool, `desktop:${account}`, { ttlMs: 5_000 }, async (lease) => {
+			const stop = replacement.relay.hold(account, lease, async function* () {
+				replayed++;
+				yield "x";
+			});
+			await failed;
+			stop();
+		});
+		expect(replayed).toBe(0);
+	}, 30_000);
+
+	it("carries output full of quotes, line breaks and non-Latin text whole", async () => {
+		const account = "acct-output";
+		const holder = await process();
+		const runner = await process();
+		const outputs = [
+			"\u6f22\u5b57".repeat(7_000),
+			JSON.stringify({ a: '"\\\n' }, undefined, 2).repeat(1_500),
+			"\u{1f600}".repeat(5_000),
+			...[300, 318, 331, 340].map((quotes) => "a".repeat(6_000 - quotes) + '"'.repeat(quotes)),
+		];
+		await withLease(holder.pool, `desktop:${account}`, { ttlMs: 5_000 }, async (lease) => {
+			const stop = holder.relay.hold(account, lease, async function* (request) {
+				if (request.kind === "exec") yield outputs[Number(request.command)]!;
+			});
+			for (const [index, output] of outputs.entries())
+				expect(
+					(await collect(
+						runner.relay.ask(account, { kind: "exec", botId: "b1", session: "s1", command: String(index) }),
+					)) === output,
+				).toBe(true);
+			stop();
+		});
+	}, 30_000);
 
 	it("fails a request at once as offline when it comes just after the desktop's socket closed", async () => {
 		const holder = await process();

@@ -1,4 +1,5 @@
 import { FakeComputerProvider } from "@heygofer/adapters/testing";
+import { ACCOUNT_TABLES } from "@heygofer/core/account";
 import { testServerUrl } from "@heygofer/db/testing";
 import type { SearchHit } from "@heygofer/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -72,6 +73,16 @@ describe.skipIf(!testServerUrl)("account", () => {
 		const hits = (await json<{ hits: SearchHit[] }>(await client.post("/api/search", { q: "owl" }))).hits;
 		expect(hits).toEqual(expect.arrayContaining([expect.objectContaining({ kind: "bot", id: bot.id }), expect.objectContaining({ kind: "skill", title: "Owl care" })]));
 		expect((await json<{ hits: SearchHit[] }>(await client.post("/api/search", { q: "nothing-matches-this" }))).hits).toEqual([]);
+	}, 60_000);
+
+	it("deletes every table that holds an account's rows, by name or through its foreign key", async () => {
+		const { rows } = await harness.database.query<{ name: string }>(`
+			SELECT c.relname AS name FROM pg_class c
+			JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'account_id' AND NOT a.attisdropped
+			WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p') AND c.relname <> 'deleted_accounts'
+				AND NOT EXISTS (SELECT 1 FROM pg_constraint k WHERE k.conrelid = c.oid AND k.contype = 'f' AND k.confdeltype = 'c')`);
+		expect(rows.map((row) => row.name)).toContain("desktop_requests");
+		expect(rows.map((row) => row.name).filter((name) => !(ACCOUNT_TABLES as readonly string[]).includes(name) && name !== "durable_storages")).toEqual([]);
 	}, 60_000);
 
 	it("deletes the account from its route once the owner types their handle, computers and all", async () => {

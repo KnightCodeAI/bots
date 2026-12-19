@@ -6,7 +6,7 @@ export interface DeletionReport {
 	revoked: { composio: number; stripe: number };
 }
 
-const ACCOUNT_TABLES = [
+export const ACCOUNT_TABLES = [
 	"integration_accounts",
 	"shared_teams",
 	"meetings",
@@ -52,6 +52,7 @@ const ACCOUNT_TABLES = [
 	"push_subscriptions",
 	"held_pushes",
 	"coding_runs",
+	"desktop_requests",
 	"usage",
 	"purchases",
 	"spend_limits",
