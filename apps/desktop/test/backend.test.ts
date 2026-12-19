@@ -42,8 +42,11 @@ describe("the desktop app's calls", () => {
 		expect(used).toEqual(["expired", "fresh", "fresh"]);
 	});
 
-	it("answer 401 when the session has ended, as the web app's do", async () => {
-		const { api } = await backend({ tickets: ["expired"], good: "none" });
+	it.each([
+		["the server", ["expired"]],
+		["the app's own ticket request", []],
+	])("answer 401 when the session has ended, as the web app's do: found by %s", async (_, tickets) => {
+		const { api } = await backend({ tickets, good: "none" });
 		await expect(api.issueTicket({ scope: "socket" })).rejects.toMatchObject({ status: 401 });
 	});
 });

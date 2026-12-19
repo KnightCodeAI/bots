@@ -46,6 +46,16 @@ test.describe("a call the server refuses", () => {
 		await expect(page.getByText("Couldn't reach the server")).toHaveCount(0);
 	});
 
+	test("shows a notice that comes while the last one is leaving", async ({ page }) => {
+		await page.goto("/bots/reviewer?refuse=issueTicket:401");
+		await page.getByRole("textbox", { name: /Message/ }).fill("Please check the last pull request");
+		await page.locator("[data-sileo-toast][data-exiting=true]").waitFor({ state: "attached", timeout: 20_000 });
+		await page.keyboard.press("Enter");
+		await page.waitForTimeout(1_500);
+		await expect(page.locator("[data-sileo-toast]")).toContainText("Copy it before you sign in");
+		await expect(page.getByRole("main").getByText("Please check the last pull request")).toBeVisible();
+	});
+
 	test("takes someone who is signed out to the page that signs them in", async ({ page }) => {
 		await page.goto("/bots/reviewer?refuse=issueTicket:401");
 		const loaded = page.waitForEvent("load");
