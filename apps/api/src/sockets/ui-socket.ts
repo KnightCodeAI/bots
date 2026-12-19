@@ -14,7 +14,8 @@ export interface UiSocketDependencies {
 	presence?(principal: SocketPrincipal): Promise<void>;
 	groups?: {
 		view(principal: SocketPrincipal, groupId: string): Promise<ConversationView | undefined>;
-		submit(principal: SocketPrincipal, groupId: string, text: string, attachments?: readonly string[]): Promise<void>;
+		submit(principal: SocketPrincipal, groupId: string, text: string, requestId: string, attachments?: readonly string[]): Promise<void>;
+		stop(principal: SocketPrincipal, groupId: string): Promise<void>;
 	};
 }
 
@@ -69,9 +70,14 @@ export function uiSocket(socket: ServerSocket, dependencies: UiSocketDependencie
 			sendGroup(groupId);
 			return;
 		}
-		if (frame.type === "submit") {
+		try {
+			if (frame.type === "stop") return await dependencies.groups.stop(principal, groupId);
+			if (frame.type !== "submit") throw new Error("not supported in a group");
+			await dependencies.groups.submit(principal, groupId, frame.text, frame.requestId, frame.attachments);
 			send({ type: "ack", requestId: frame.requestId });
-			void dependencies.groups.submit(principal, groupId, frame.text, frame.attachments).catch((error: unknown) => console.error(`ui socket: group ${groupId} run failed`, error));
+		} catch (error) {
+			console.error(`ui socket: ${frame.type} for group ${groupId} failed`, error);
+			send({ type: "error", code: "failed", message: "the request failed", ...("requestId" in frame ? { requestId: frame.requestId } : {}) });
 		}
 	};
 	const send = (frame: ServerFrame) => {

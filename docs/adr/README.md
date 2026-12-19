@@ -162,6 +162,7 @@ The `/delete-comment` skill moves decision comments here.
 - [0113. Mail is always outside text, and only mail from known senders starts a run](0113-mail-never-lets-strangers-start-runs.md)
 - [0114. Slack channel posts from our own app are dropped](0114-slack-drops-its-own-app-posts.md)
 - [0237. A bot answers other bots ten times in a row in a chat, then waits for a person](0237-bot-turns-limit.md)
+- [0239. An owner's message in a group waits for the run, and Stop takes the group's lease away](0239-group-messages-wait-for-the-run.md)
 
 ### core/computers
 

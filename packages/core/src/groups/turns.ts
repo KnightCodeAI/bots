@@ -14,6 +14,7 @@ export interface TurnRequest {
 	peers: string[];
 	deadline: number;
 	windingDown: boolean;
+	signal?: AbortSignal;
 }
 
 export type TurnAnswer = { reply: string; handoff?: string } | { pass: true };
@@ -36,6 +37,30 @@ export function addressees(text: string, members: { id: string; name: string }[]
 	return members.some((member) => member.id === lead) ? [lead] : members.slice(0, 1).map((member) => member.id);
 }
 
+export async function addGroupMessage(
+	sql: Sql,
+	accountId: string,
+	groupId: string,
+	message: { author: string; text: string; at: number; requestId?: string },
+): Promise<number | undefined> {
+	await sql.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`group-message:${groupId}`]);
+	const { rows } = await sql.query<{ seq: number }>(
+		`INSERT INTO group_messages (account_id, group_id, seq, author, text, at, request_id, waiting)
+		 VALUES ($1, $2, (SELECT COALESCE(MAX(seq), 0) + 1 FROM group_messages WHERE group_id = $2), $3, $4, $5, $6, $7)
+		 ON CONFLICT (group_id, request_id) DO NOTHING RETURNING seq`,
+		[
+			accountId,
+			groupId,
+			message.author,
+			message.text,
+			message.at,
+			message.requestId ?? null,
+			message.requestId !== undefined,
+		],
+	);
+	return rows[0]?.seq;
+}
+
 export class GroupTurns {
 	readonly #database: Database;
 	readonly #accountId: string;
@@ -53,14 +78,36 @@ export class GroupTurns {
 
 	async post(groupId: string, author: string, text: string): Promise<GroupMessage> {
 		const at = this.#now();
+		const seq = await this.#sql((sql) => addGroupMessage(sql, this.#accountId, groupId, { author, text, at }));
+		return { seq: seq!, author, text, at };
+	}
+
+	async ask(groupId: string, text: string, requestId: string): Promise<void> {
+		const message = { author: "user", text, at: this.#now(), requestId };
+		await this.#sql((sql) => addGroupMessage(sql, this.#accountId, groupId, message));
+	}
+
+	async waiting(groupId: string): Promise<boolean> {
 		const { rows } = await this.#sql((sql) =>
-			sql.query<{ seq: number }>(
-				`INSERT INTO group_messages (account_id, group_id, seq, author, text, at)
-				 VALUES ($1, $2, (SELECT COALESCE(MAX(seq), 0) + 1 FROM group_messages WHERE group_id = $2), $3, $4, $5) RETURNING seq`,
-				[this.#accountId, groupId, author, text, at],
+			sql.query("SELECT 1 FROM group_messages WHERE group_id = $1 AND waiting LIMIT 1", [groupId]),
+		);
+		return rows.length > 0;
+	}
+
+	async take(groupId: string): Promise<string[]> {
+		const { rows } = await this.#sql((sql) =>
+			sql.query<{ seq: number; text: string }>(
+				"UPDATE group_messages SET waiting = false WHERE group_id = $1 AND waiting RETURNING seq, text",
+				[groupId],
 			),
 		);
-		return { seq: rows[0]!.seq, author, text, at };
+		return rows.sort((a, b) => a.seq - b.seq).map((row) => row.text);
+	}
+
+	async cancelAll(groupId: string): Promise<void> {
+		await this.#sql((sql) =>
+			sql.query("UPDATE group_turns SET state = 'cancelled' WHERE group_id = $1 AND state = 'open'", [groupId]),
+		);
 	}
 
 	async messages(groupId: string, afterSeq = 0): Promise<GroupMessage[]> {
@@ -73,7 +120,7 @@ export class GroupTurns {
 		return rows.map((row) => ({ ...row, at: Number(row.at) }));
 	}
 
-	async issue(groupId: string, member: string): Promise<string> {
+	async issue(groupId: string, member: string, seen: number): Promise<string> {
 		const turnId = `turn_${crypto.randomUUID()}`;
 		await this.#sql(async (sql) => {
 			await sql.query(
@@ -81,8 +128,8 @@ export class GroupTurns {
 				[groupId, member],
 			);
 			await sql.query(
-				"INSERT INTO group_turns (turn_id, account_id, group_id, member, state, issued_at) VALUES ($1, $2, $3, $4, 'open', $5)",
-				[turnId, this.#accountId, groupId, member, this.#now()],
+				"INSERT INTO group_turns (turn_id, account_id, group_id, member, state, issued_at, seen) VALUES ($1, $2, $3, $4, 'open', $5, $6)",
+				[turnId, this.#accountId, groupId, member, this.#now(), seen],
 			);
 		});
 		return turnId;
@@ -104,12 +151,15 @@ export class GroupTurns {
 	async requestTurn(
 		groupId: string,
 		member: string,
-		options: { since: number; peers: string[]; deadline: number; windingDown: boolean },
+		options: { since: number; peers: string[]; deadline: number; windingDown: boolean; signal?: AbortSignal },
 		ask: Asker,
 	): Promise<{ outcome: TurnOutcome; turnId?: string; handoff?: string }> {
 		const { rows } = await this.#sql((sql) =>
 			sql.query<{ seq: number }>(
-				"SELECT COALESCE(MAX(seq), 0) AS seq FROM group_messages WHERE group_id = $1 AND author = $2",
+				`SELECT COALESCE(
+					(SELECT MAX(seen) FROM group_turns WHERE group_id = $1 AND member = $2 AND state = 'answered'),
+					(SELECT MAX(seq) FROM group_messages WHERE group_id = $1 AND author = $2),
+					0) AS seq`,
 				[groupId, member],
 			),
 		);
@@ -117,23 +167,35 @@ export class GroupTurns {
 			(message) => message.author !== member,
 		);
 		if (since.length === 0) return { outcome: "skipped" };
-		const turnId = await this.issue(groupId, member);
+		const turnId = await this.issue(groupId, member, since.at(-1)!.seq);
 		const timeout = Math.max(0, options.deadline - this.#now());
 		let timer: ReturnType<typeof setTimeout> | undefined;
-		let answer: TurnAnswer | "timeout";
+		const { signal } = options;
+		let stop = () => undefined as void;
+		let answer: TurnAnswer | "timeout" | "stopped";
 		try {
 			answer = await Promise.race([
 				ask(
 					member,
-					{ since, peers: options.peers, deadline: options.deadline, windingDown: options.windingDown },
+					{ since, peers: options.peers, deadline: options.deadline, windingDown: options.windingDown, signal },
 					turnId,
 				),
 				new Promise<"timeout">((resolve) => (timer = setTimeout(() => resolve("timeout"), timeout))),
+				new Promise<"stopped">((resolve) => {
+					stop = () => resolve("stopped");
+					if (signal?.aborted) stop();
+					signal?.addEventListener("abort", stop, { once: true });
+				}),
 			]);
 		} catch {
 			return { outcome: (await this.close(turnId, "failed")) ? "error" : "cancelled", turnId };
 		} finally {
 			clearTimeout(timer);
+			signal?.removeEventListener("abort", stop);
+		}
+		if (answer === "stopped") {
+			await this.cancel(turnId);
+			return { outcome: "cancelled", turnId };
 		}
 		if (answer === "timeout")
 			return { outcome: (await this.close(turnId, "timed_out")) ? "timeout" : "cancelled", turnId };

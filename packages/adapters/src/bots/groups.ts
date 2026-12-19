@@ -21,7 +21,16 @@ import { reachedCap } from "@heygofer/core/billing";
 import { modelHelper } from "@heygofer/core/memory";
 import { AccountState, readDoc } from "@heygofer/core/account";
 import { type Reactions, splitAttachments } from "@heygofer/core/threads";
-import { appendAccountEvent, LeaseHeldError, publish, topics, withLease } from "@heygofer/db";
+import {
+	appendAccountEvent,
+	assertLeaseHeld,
+	type HeldLease,
+	LeaseHeldError,
+	LeaseLostError,
+	publish,
+	topics,
+	withLease,
+} from "@heygofer/db";
 import type { ConversationView } from "@heygofer/protocol";
 import type { Database } from "@heygofer/ports";
 import type pg from "pg";
@@ -36,6 +45,7 @@ export interface BotGroupsConfig {
 const TURN_MS = 120_000;
 const ROUTE_MS = 15_000;
 const GROUP_LEASE_MS = 60_000;
+const STOP_CHECK_MS = 1_000;
 
 const leaseKey = (groupId: string) => `group:${groupId}`;
 
@@ -69,96 +79,159 @@ export async function groupChanged(config: BotGroupsConfig, accountId: string, g
 	if (group) await appendAccountEvent(config.pool, accountId, { kind: "group", group });
 }
 
-export async function runGroup(
+export async function postToGroup(
 	config: BotGroupsConfig,
 	accountId: string,
 	groupId: string,
 	text: string,
-	posted = text,
-): Promise<boolean> {
-	const group = await config.database.account(accountId, (sql) => groupOf(sql, accountId, groupId));
-	if (!group) return false;
-	try {
-		await withLease(config.pool, leaseKey(groupId), { ttlMs: GROUP_LEASE_MS }, async () => {
-			const turns = new GroupTurns(config.database, accountId);
-			await turns.post(groupId, "user", posted);
-			const { rows } = await config.database.account(accountId, (sql) =>
-				sql.query<{ id: string; name: string }>(
-					"SELECT id, name FROM bots WHERE id IN (SELECT jsonb_array_elements_text($1::jsonb))",
-					[JSON.stringify(group.memberIds)],
-				),
-			);
-			const names = new Map(rows.map((row) => [row.id, row.name] as const));
+	requestId: string,
+): Promise<void> {
+	await new GroupTurns(config.database, accountId).ask(groupId, text, requestId);
+	await groupChanged(config, accountId, groupId);
+}
+
+export async function stopGroup(config: BotGroupsConfig, accountId: string, groupId: string): Promise<void> {
+	const turns = new GroupTurns(config.database, accountId);
+	const waiting = await turns.take(groupId);
+	const held = await config.pool.query("DELETE FROM leases WHERE key = $1", [leaseKey(groupId)]);
+	await turns.cancelAll(groupId);
+	if (held.rowCount || waiting.length > 0) await turns.post(groupId, GROUP_EVENT, "You stopped the group.");
+	await groupChanged(config, accountId, groupId);
+}
+
+export async function answerGroup(config: BotGroupsConfig, accountId: string, groupId: string): Promise<void> {
+	const turns = new GroupTurns(config.database, accountId);
+	while (await turns.waiting(groupId)) {
+		try {
+			await withLease(config.pool, leaseKey(groupId), { ttlMs: GROUP_LEASE_MS }, async (lease) => {
+				const stopped = new AbortController();
+				const watching = setInterval(
+					() =>
+						void assertLeaseHeld(config.pool, lease).catch(
+							(error: unknown) => error instanceof LeaseLostError && stopped.abort(error),
+						),
+					STOP_CHECK_MS,
+				);
+				try {
+					const signal = AbortSignal.any([lease.signal, stopped.signal]);
+					await takeTurns(config, accountId, groupId, turns, lease, signal);
+				} finally {
+					clearInterval(watching);
+				}
+			});
+		} catch (error) {
+			if (error instanceof LeaseHeldError || error instanceof LeaseLostError) return;
+			throw error;
+		}
+		await groupChanged(config, accountId, groupId);
+	}
+}
+
+async function presentMembers(config: BotGroupsConfig, accountId: string, groupId: string) {
+	return config.database.account(accountId, async (sql) => {
+		const group = await groupOf(sql, accountId, groupId);
+		if (!group) return undefined;
+		const { rows } = await sql.query<{ id: string; name: string }>(
+			"SELECT id, name FROM bots WHERE id IN (SELECT jsonb_array_elements_text($1::jsonb))",
+			[JSON.stringify(group.memberIds)],
+		);
+		const names = new Map(rows.map((row) => [row.id, row.name] as const));
+		const members: { id: string; name: string }[] = [];
+		for (const id of group.memberIds)
+			if (!(await restingText(sql, accountId, id)) && !(await reachedCap(sql, accountId, id, true)))
+				members.push({ id, name: names.get(id) ?? id });
+		return { group, names, members };
+	});
+}
+
+async function takeTurns(
+	config: BotGroupsConfig,
+	accountId: string,
+	groupId: string,
+	turns: GroupTurns,
+	lease: HeldLease,
+	signal: AbortSignal,
+): Promise<void> {
+	const queue: string[] = [];
+	const addressed = new Set<string>();
+	let present: Awaited<ReturnType<typeof presentMembers>>;
+	let spent = 0;
+	for (;;) {
+		await assertLeaseHeld(config.pool, lease);
+		for (const asked of await turns.take(groupId)) {
+			present = await presentMembers(config, accountId, groupId);
+			if (!present) return;
 			await groupChanged(config, accountId, groupId);
-			const resting = new Set(
-				await config.database.account(accountId, async (sql) => {
-					const out: string[] = [];
-					for (const id of group.memberIds)
-						if ((await restingText(sql, accountId, id)) || (await reachedCap(sql, accountId, id, true))) out.push(id);
-					return out;
-				}),
-			);
-			const members = group.memberIds.filter((id) => !resting.has(id)).map((id) => ({ id, name: names.get(id) ?? id }));
-			const queue = addressees(text, members, group.leadId);
-			if (queue.length === 0)
+			const { group, names, members } = present;
+			const { text } = splitAttachments(asked);
+			let called = addressees(text, members, group.leadId);
+			if (called.length === 0)
 				await turns.post(
 					groupId,
 					GROUP_EVENT,
 					"Nobody here can answer now: each bot is paused, archived or at its usage cap.",
 				);
-			const addressed = new Set(/@/.test(text) ? queue : []);
+			if (/@/.test(text)) for (const id of called) addressed.add(id);
 			if (group.autoAnswer && namedIn(text, members).length === 0 && members.length > 1) {
 				const picked = await pickAnswerer(config, accountId, groupId, group.leadId, members, names, text);
 				if (picked) {
-					queue.splice(0, queue.length, picked);
+					called = [picked];
 					addressed.add(picked);
 					await turns.post(groupId, GROUP_EVENT, `Auto answer picked ${names.get(picked) ?? picked}`);
 					await groupChanged(config, accountId, groupId);
 				}
 			}
-			for (let taken = 0; queue.length > 0 && taken < GROUP_TURN_BUDGET; taken++) {
-				const member = queue.shift()!;
-				const windingDown = taken >= GROUP_TURN_BUDGET - 2;
-				const turn = await turns.requestTurn(
-					groupId,
-					member,
-					{
-						since: 0,
-						peers: group.memberIds.filter((id) => id !== member).map((id) => names.get(id) ?? id),
-						deadline: Date.now() + TURN_MS,
-						windingDown,
-					},
-					(asked, request) =>
-						groupTurn(config, accountId, asked, {
-							group: group.name,
-							peers: request.peers,
-							since: request.since.map((message) => ({
-								author: message.author === "user" ? "Owner" : (names.get(message.author) ?? message.author),
-								text: message.text,
-							})),
-							windingDown: request.windingDown,
-							addressed: addressed.has(asked),
-						}),
-				);
-				const next = turn.handoff ? handoffTarget(turn.handoff, member, members) : undefined;
-				if (next && !windingDown) {
-					await turns.post(
-						groupId,
-						GROUP_EVENT,
-						`${names.get(member) ?? member} handed the next step to ${names.get(next) ?? next}`,
-					);
-					addressed.add(next);
-					queue.unshift(next);
-				}
-				await groupChanged(config, accountId, groupId);
-			}
-		});
-	} catch (error) {
-		if (error instanceof LeaseHeldError) return false;
-		throw error;
+			queue.push(...called.filter((id) => !queue.includes(id)));
+			spent = 0;
+		}
+		const member = queue.shift();
+		if (!member || !present || spent >= GROUP_TURN_BUDGET) return;
+		const { group, names, members } = present;
+		const windingDown = spent++ >= GROUP_TURN_BUDGET - 2;
+		const turn = await turns.requestTurn(
+			groupId,
+			member,
+			{
+				since: 0,
+				peers: group.memberIds.filter((id) => id !== member).map((id) => names.get(id) ?? id),
+				deadline: Date.now() + TURN_MS,
+				windingDown,
+				signal,
+			},
+			(asked, request) =>
+				groupTurn(config, accountId, asked, {
+					group: group.name,
+					peers: request.peers,
+					since: request.since.map((message) => ({
+						author: message.author === "user" ? "Owner" : (names.get(message.author) ?? message.author),
+						text: message.text,
+					})),
+					windingDown: request.windingDown,
+					addressed: addressed.has(asked),
+					signal: request.signal,
+				}).catch((error: unknown) => {
+					if (!signal.aborted) console.error(`group ${groupId}: ${asked} failed`, error);
+					throw error;
+				}),
+		);
+		if (turn.outcome === "error")
+			await turns.post(
+				groupId,
+				GROUP_EVENT,
+				`${names.get(member) ?? member} could not answer. Try again, or choose another model in its settings.`,
+			);
+		const next = turn.handoff ? handoffTarget(turn.handoff, member, members) : undefined;
+		if (next && !windingDown) {
+			await turns.post(
+				groupId,
+				GROUP_EVENT,
+				`${names.get(member) ?? member} handed the next step to ${names.get(next) ?? next}`,
+			);
+			addressed.add(next);
+			queue.unshift(next);
+		}
+		await groupChanged(config, accountId, groupId);
 	}
-	await groupChanged(config, accountId, groupId);
-	return true;
 }
 
 async function pickAnswerer(
@@ -213,6 +286,7 @@ export async function groupTurn(
 		since: { author: string; text: string }[];
 		windingDown: boolean;
 		addressed?: boolean;
+		signal?: AbortSignal;
 	},
 ): Promise<TurnAnswer> {
 	const { settings, model } = await config.database.account(accountId, async (sql) => ({
@@ -237,7 +311,7 @@ export async function groupTurn(
 		.filter(Boolean)
 		.join("\n\n");
 	const transcript = `${input.since.map((message) => `${message.author}: ${message.text}`).join("\n")}\n\n(Your turn now, ${settings.name}.)`;
-	const raw = (await helper(system, transcript)).trim();
+	const raw = (await helper(system, transcript, input.signal)).trim();
 	const text = raw.toLowerCase().startsWith(`${settings.name.toLowerCase()}:`)
 		? raw.slice(settings.name.length + 1).trim()
 		: raw;

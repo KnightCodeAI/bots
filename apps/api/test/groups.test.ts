@@ -125,6 +125,64 @@ describe.skipIf(!testServerUrl)("groups", () => {
 		expect((await harness.database.query("SELECT 1 FROM group_messages WHERE group_id = $1", [group.id])).rowCount).toBe(0);
 	}, 90_000);
 
+	const openGroup = async (names: string[], name: string) => {
+		const made = await team(names);
+		const group = await groupOf(made.client, name, made.bots.map((bot) => bot.id));
+		const socket = await uiSocket(front, await socketTicket(made.client));
+		socket.send({ type: "subscribe", groupId: group.id });
+		const latest = () => socket.groupView(group.id);
+		await expect.poll(latest, { timeout: 10_000 }).toBeDefined();
+		const said = () =>
+			(latest()?.entries ?? []).flatMap((entry) =>
+				entry.kind === "message" ? [`${made.bots.find((bot) => bot.id === entry.botId)?.name ?? "user"}: ${entry.text}`] : entry.kind === "event" ? [`event: ${entry.text}`] : [],
+			);
+		const submit = (text: string, requestId: string) => socket.send({ type: "submit", groupId: group.id, text, requestId });
+		const asked = async (bot: string) =>
+			((await (await fetch(`${models()}/__requests`)).json()) as { requests: { bot?: string; user: string; recent: string }[] }).requests.filter((request) => request.bot === bot);
+		return { group, socket, latest, said, submit, asked };
+	};
+
+	it("answers a message sent while the group is answering, and keeps one sent twice once", async () => {
+		const { socket, latest, said, submit, asked } = await openGroup(["Mia", "Noor"], "Busy");
+		await script({ forBot: { Mia: [{ text: "First answer.", delayMs: 2_000 }, "Second answer."] } });
+		submit("first question", "r-busy-1");
+		await expect.poll(async () => (await asked("Mia")).length, { timeout: 20_000 }).toBe(1);
+		submit("second question", "r-busy-2");
+		submit("second question", "r-busy-2");
+		await expect.poll(said, { timeout: 30_000 }).toEqual(["user: first question", "user: second question", "Mia: First answer.", "Mia: Second answer."]);
+		await expect.poll(() => latest()?.running, { timeout: 10_000 }).toBe(false);
+		const last = (await asked("Mia")).at(-1)!;
+		expect(`${last.user}${last.recent}`).toContain("second question");
+		expect(`${last.user}${last.recent}`).not.toContain("first question");
+		socket.ws.close();
+	}, 90_000);
+
+	it("stops at once when the owner presses Stop: no answer comes, the next bot is not asked, and a new message starts again", async () => {
+		const { group, socket, latest, said, submit, asked } = await openGroup(["Pip", "Rue"], "Halt");
+		await script({ forBot: { Pip: [{ text: "Too late.", delayMs: 6_000 }, "Back again."] } });
+		submit("@everyone go", "r-stop-1");
+		await expect.poll(async () => (await asked("Pip")).length, { timeout: 20_000 }).toBe(1);
+		await expect.poll(() => latest()?.running, { timeout: 10_000 }).toBe(true);
+		socket.send({ type: "stop", groupId: group.id });
+		await expect.poll(() => latest()?.running, { timeout: 3_000 }).toBe(false);
+		await new Promise((resolve) => setTimeout(resolve, 7_000));
+		expect(said()).toEqual(["user: @everyone go", "event: You stopped the group."]);
+		expect(await asked("Rue")).toEqual([]);
+		submit("and now?", "r-stop-2");
+		await expect.poll(said, { timeout: 30_000 }).toEqual(["user: @everyone go", "event: You stopped the group.", "user: and now?", "Pip: Back again."]);
+		socket.ws.close();
+	}, 90_000);
+
+	it("says which bot could not answer, and goes on with the next", async () => {
+		const { socket, said, submit } = await openGroup(["Sol", "Tess"], "Broken");
+		await script({ forBot: { Sol: [{ error: "bad key", status: 401 }], Tess: ["I can."] } });
+		submit("@everyone who can?", "r-broken-1");
+		await expect
+			.poll(said, { timeout: 60_000 })
+			.toEqual(["user: @everyone who can?", "event: Sol could not answer. Try again, or choose another model in its settings.", "Tess: I can."]);
+		socket.ws.close();
+	}, 90_000);
+
 	it("keeps the files the owner attaches in a group: shown on their message, read by the members, left out of the preview", async () => {
 		const { client, bots } = await team(["Iris", "Juno"]);
 		const [iris, juno] = bots;
